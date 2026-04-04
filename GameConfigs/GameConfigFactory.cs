@@ -28,6 +28,7 @@ namespace ECS_Base.GameConfigs
                 "platform" => new PlatformDemo(),
                 "platformer-prog" => new PlatformerProgrammaticConfig(),
                 "topdown-prog" => new TopDownProgrammaticConfig(),
+                "3d-prog" => new Programmatic3DConfig(),
                 null => new SimplePlatformerTest(), // Default to simple test
                 _ => new SimplePlatformerTest() // Default to simple test for unknown configs
             };
