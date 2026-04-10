@@ -18,7 +18,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
-            bool purchasePressed = (keyboard.IsKeyDown(Keys.F) && _previousKeyboard.IsKeyUp(Keys.F)) ||
+            bool interactPressed = (keyboard.IsKeyDown(Keys.F) && _previousKeyboard.IsKeyUp(Keys.F)) ||
                                   (gamePad.IsConnected && gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released);
 
             Entity playerEntity = null;
@@ -48,22 +48,43 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var collider = world.GetComponent<ColliderComponent>(entity);
                 var shape = world.GetComponent<ShapeComponent>(entity);
                 var bounds = DigWorldUtils.GetBounds(position, collider);
-                var interactionBounds = new Rectangle(bounds.X - 6, bounds.Y - 8, bounds.Width + 12, bounds.Height + 16);
+                var interactionBounds = new Rectangle(bounds.X - 8, bounds.Y - 10, bounds.Width + 16, bounds.Height + 20);
                 bool near = interactionBounds.Intersects(playerBounds);
 
                 shape.Color = GetItemColor(item.Type, item.Purchased, near);
-
-                if (near && purchasePressed && !item.Purchased && player.Gold >= item.Cost)
+                if (near && interactPressed && !item.Purchased && player.Gold >= item.Cost)
                 {
                     player.Gold -= item.Cost;
                     item.Purchased = true;
                     ApplyUpgrade(ref player, ref stats, item.Type);
-                    shape.Color = GetItemColor(item.Type, item.Purchased, false);
+                    shape.Color = GetItemColor(item.Type, true, false);
                     world.AddComponent(playerEntity, player);
                     world.AddComponent(playerEntity, stats);
                 }
 
                 world.AddComponent(entity, item);
+                world.AddComponent(entity, shape);
+            }
+
+            foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent, ShapeComponent>())
+            {
+                var deposit = world.GetComponent<DigDepositPointComponent>(entity);
+                var position = world.GetComponent<PositionComponent>(entity);
+                var collider = world.GetComponent<ColliderComponent>(entity);
+                var shape = world.GetComponent<ShapeComponent>(entity);
+                var bounds = DigWorldUtils.GetBounds(position, collider);
+                var interactionBounds = new Rectangle(bounds.X - 10, bounds.Y - 10, bounds.Width + 20, bounds.Height + 20);
+                bool near = interactionBounds.Intersects(playerBounds);
+                shape.Color = near ? new Color(180, 255, 220) : new Color(90, 220, 170);
+
+                if (near && interactPressed && player.Gold > 0)
+                {
+                    int paid = System.Math.Max(1, (int)System.MathF.Floor(player.Gold * deposit.ConversionRate));
+                    player.DebtPaid = System.Math.Min(player.DebtTarget, player.DebtPaid + paid);
+                    player.Gold = 0;
+                    world.AddComponent(playerEntity, player);
+                }
+
                 world.AddComponent(entity, shape);
             }
 
@@ -76,16 +97,22 @@ namespace ECS_Base.Mechanics.Dig.Systems
             switch (type)
             {
                 case DigShopItemType.DrillMod:
+                    player.HasDrillMod = true;
                     player.DrillTimer = 0f;
                     player.DrillRadius = System.Math.Min(player.DrillRadius + 1, 5);
                     break;
                 case DigShopItemType.BombPack:
+                    player.HasBombPack = true;
                     player.BombRadius = System.Math.Min(player.BombRadius + 2, 16);
                     player.BombCooldown = 0f;
                     break;
                 case DigShopItemType.ReinforcedSuit:
-                    stats.MaxHealth += 1f;
-                    stats.Health = System.Math.Min(stats.Health + 1f, stats.MaxHealth);
+                    if (!player.HasReinforcedSuit)
+                    {
+                        player.HasReinforcedSuit = true;
+                        stats.MaxHealth += 1f;
+                        stats.Health = System.Math.Min(stats.Health + 1f, stats.MaxHealth);
+                    }
                     break;
             }
         }

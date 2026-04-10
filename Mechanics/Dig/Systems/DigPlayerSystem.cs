@@ -332,6 +332,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
                 else
                 {
+                    bar.HitFlashTimer = 0.14f;
                     world.AddComponent(entity, bar);
                 }
                 return;

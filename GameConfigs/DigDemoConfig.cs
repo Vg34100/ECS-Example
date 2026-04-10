@@ -33,6 +33,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new DigTerrainSystem());
+            systemManager.AddSystem(new DigResourceBarSystem());
             systemManager.AddSystem(new DigBombSystem());
             systemManager.AddSystem(new DigBatSystem(statsSystem));
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
@@ -42,12 +43,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new DamageFlashSystem());
 
             var cameraEntity = world.CreateEntity();
-            world.AddComponent(cameraEntity, new CameraComponent(
-                initialPosition: Vector2.Zero,
-                lagFactor: 0.82f,
-                offset: Vector2.Zero,
-                zoom: 4.2f,
-                dampeningThreshold: 2f));
+            world.AddComponent(cameraEntity, new CameraComponent(Vector2.Zero, 0.82f, Vector2.Zero, 4.2f, 2f));
 
             const int worldWidth = 960;
             const int worldHeight = 520;
@@ -70,6 +66,11 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new InvulnerabilityOnHitComponent(0.7f));
             world.AddComponent(player, new DigAimVisualComponent());
 
+            SpawnDeposit(world, generated.PlayerSpawn.X + 16, surfaceY + 2, isSurface: true, conversionRate: 1f);
+
+            foreach (var relay in generated.RelayDeposits)
+                SpawnDeposit(world, relay.X, relay.Y, isSurface: false, conversionRate: 0.8f);
+
             foreach (var batSpawn in generated.BatSpawns)
             {
                 var bat = world.CreateEntity();
@@ -89,51 +90,57 @@ namespace ECS_Base.GameConfigs
                 world.AddComponent(entity, new PositionComponent(bar.Position.X, bar.Position.Y));
                 world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, bar.Size.X, bar.Size.Y), ColliderComponent.ColliderType.Static));
                 world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(bar.Size.X, bar.Size.Y)));
-                world.AddComponent(entity, new DigResourceBarComponent(bar.Type, hitPoints: 3, goldReward, ironReward));
+                world.AddComponent(entity, new DigResourceBarComponent(bar.Type, 3, goldReward, ironReward));
             }
 
             foreach (var shop in generated.Shops)
             {
                 var keeper = world.CreateEntity();
-                world.AddComponent(keeper, new PositionComponent(shop.RoomTopLeft.X + 4, shop.RoomTopLeft.Y + 5));
+                world.AddComponent(keeper, new PositionComponent(shop.RoomTopLeft.X + 5, shop.RoomTopLeft.Y + 10));
                 world.AddComponent(keeper, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(65, 85, 100), new Vector2(5, 8)));
 
-                SpawnShopItem(world, shop.RoomTopLeft.X + 7, shop.RoomTopLeft.Y + 8, DigShopItemType.DrillMod, 20);
-                SpawnShopItem(world, shop.RoomTopLeft.X + 16, shop.RoomTopLeft.Y + 8, DigShopItemType.BombPack, 18);
-                SpawnShopItem(world, shop.RoomTopLeft.X + 25, shop.RoomTopLeft.Y + 8, DigShopItemType.ReinforcedSuit, 24);
+                SpawnShopItem(world, shop.RoomTopLeft.X + 10, shop.RoomTopLeft.Y + 15, DigShopItemType.DrillMod, 20);
+                SpawnShopItem(world, shop.RoomTopLeft.X + 24, shop.RoomTopLeft.Y + 15, DigShopItemType.BombPack, 18);
+                SpawnShopItem(world, shop.RoomTopLeft.X + 38, shop.RoomTopLeft.Y + 15, DigShopItemType.ReinforcedSuit, 24);
             }
 
             var healthBar = world.CreateEntity();
             world.AddComponent(healthBar, new UISegmentedBarComponent(new Vector2(16, 16), player.Id, 5));
 
-            var goldText = world.CreateEntity();
-            world.AddComponent(goldText, new UITextComponent(null, "Gold: 0", new Vector2(16, 36)));
-            world.AddComponent(goldText, new DigHudLabelComponent(DigHudLabelKind.Gold));
+            AddHudText(world, "Gold: 0", new Vector2(16, 36), DigHudLabelKind.Gold);
+            AddHudText(world, "Iron: 0", new Vector2(16, 54), DigHudLabelKind.Iron);
+            AddHudText(world, "Depth: 0", new Vector2(16, 72), DigHudLabelKind.Depth);
+            AddHudText(world, "Tool: Pickaxe", new Vector2(16, 90), DigHudLabelKind.Tool);
+            AddHudText(world, "Debt: 0/300", new Vector2(16, 108), DigHudLabelKind.Debt);
+            AddHudText(world, string.Empty, new Vector2(16, 128), DigHudLabelKind.Context);
+            AddHudText(world, string.Empty, new Vector2(16, 148), DigHudLabelKind.Inventory);
+            AddHudText(world, string.Empty, new Vector2(16, 232), DigHudLabelKind.Help);
+        }
 
-            var ironText = world.CreateEntity();
-            world.AddComponent(ironText, new UITextComponent(null, "Iron: 0", new Vector2(16, 54)));
-            world.AddComponent(ironText, new DigHudLabelComponent(DigHudLabelKind.Iron));
-
-            var depthText = world.CreateEntity();
-            world.AddComponent(depthText, new UITextComponent(null, "Depth: 0", new Vector2(16, 72)));
-            world.AddComponent(depthText, new DigHudLabelComponent(DigHudLabelKind.Depth));
-
-            var toolText = world.CreateEntity();
-            world.AddComponent(toolText, new UITextComponent(null, "Tool: Pickaxe", new Vector2(16, 90)));
-            world.AddComponent(toolText, new DigHudLabelComponent(DigHudLabelKind.Tool));
-
-            var helpText = world.CreateEntity();
-            world.AddComponent(helpText, new UITextComponent(null, string.Empty, new Vector2(16, 110)));
-            world.AddComponent(helpText, new DigHudLabelComponent(DigHudLabelKind.Help));
+        private static void AddHudText(World world, string value, Vector2 position, DigHudLabelKind kind)
+        {
+            var entity = world.CreateEntity();
+            var text = new UITextComponent(null, value, position) { Scale = kind == DigHudLabelKind.Inventory ? 0.8f : 1f };
+            world.AddComponent(entity, text);
+            world.AddComponent(entity, new DigHudLabelComponent(kind));
         }
 
         private static void SpawnShopItem(World world, float x, float y, DigShopItemType type, int cost)
         {
             var entity = world.CreateEntity();
             world.AddComponent(entity, new PositionComponent(x, y));
-            world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, 3, 4), ColliderComponent.ColliderType.Static));
-            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, Color.White, new Vector2(3, 4)));
+            world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, 4, 5), ColliderComponent.ColliderType.Static));
+            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, Color.White, new Vector2(4, 5)));
             world.AddComponent(entity, new DigShopItemComponent(type, cost));
+        }
+
+        private static void SpawnDeposit(World world, float x, float y, bool isSurface, float conversionRate)
+        {
+            var entity = world.CreateEntity();
+            world.AddComponent(entity, new PositionComponent(x, y));
+            world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, 6, 10), ColliderComponent.ColliderType.Static));
+            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(90, 220, 170), new Vector2(6, 10)));
+            world.AddComponent(entity, new DigDepositPointComponent(isSurface, conversionRate));
         }
     }
 }

@@ -25,6 +25,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 Spawn;
         public int Gold;
         public int Iron;
+        public int DebtPaid;
+        public int DebtTarget;
         public Vector2 AimDirection;
         public DigToolType SelectedTool;
         public float DrillTimer;
@@ -39,6 +41,10 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float FallDamageThreshold;
         public float GrapplePullSpeed;
         public int StepHeight;
+        public bool HasDrillMod;
+        public bool HasBombPack;
+        public bool HasReinforcedSuit;
+        public bool InventoryOpen;
 
         public DigPlayerComponent(Vector2 spawn)
         {
@@ -55,6 +61,8 @@ namespace ECS_Base.Mechanics.Dig.Components
             Spawn = spawn;
             Gold = 0;
             Iron = 0;
+            DebtPaid = 0;
+            DebtTarget = 300;
             AimDirection = new Vector2(0.55f, 0.83f);
             SelectedTool = DigToolType.Pickaxe;
             DrillTimer = 0f;
@@ -69,6 +77,10 @@ namespace ECS_Base.Mechanics.Dig.Components
             FallDamageThreshold = 84f;
             GrapplePullSpeed = 155f;
             StepHeight = 3;
+            HasDrillMod = false;
+            HasBombPack = false;
+            HasReinforcedSuit = false;
+            InventoryOpen = false;
         }
     }
 }

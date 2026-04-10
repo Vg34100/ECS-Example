@@ -6,6 +6,9 @@ namespace ECS_Base.Mechanics.Dig.Components
         Iron,
         Depth,
         Tool,
+        Debt,
+        Context,
+        Inventory,
         Help
     }
 
