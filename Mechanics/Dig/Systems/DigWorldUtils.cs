@@ -1,0 +1,75 @@
+using System;
+using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Collision.Components;
+
+namespace ECS_Base.Mechanics.Dig.Systems
+{
+    public static class DigWorldUtils
+    {
+        public static bool TryGetWorld(World world, out Entity worldEntity, out DigWorldComponent digWorld)
+        {
+            foreach (var entity in world.Query<DigWorldComponent>())
+            {
+                worldEntity = entity;
+                digWorld = world.GetComponent<DigWorldComponent>(entity);
+                return true;
+            }
+
+            worldEntity = null;
+            digWorld = default;
+            return false;
+        }
+
+        public static DigCellType GetCell(in DigWorldComponent world, int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= world.Width || y >= world.Height)
+                return DigCellType.Rock;
+            return (DigCellType)world.Cells[world.Index(x, y)];
+        }
+
+        public static void SetCell(ref DigWorldComponent world, int x, int y, DigCellType value)
+        {
+            if (x < 0 || y < 0 || x >= world.Width || y >= world.Height)
+                return;
+
+            world.Cells[world.Index(x, y)] = (byte)value;
+            world.TextureDirty = true;
+        }
+
+        public static bool IsSolid(in DigWorldComponent world, int x, int y)
+        {
+            return GetCell(world, x, y) != DigCellType.Empty;
+        }
+
+        public static bool CollidesWithTerrain(in DigWorldComponent world, Rectangle bounds)
+        {
+            int left = bounds.Left;
+            int right = bounds.Right - 1;
+            int top = bounds.Top;
+            int bottom = bounds.Bottom - 1;
+
+            for (int y = top; y <= bottom; y++)
+            {
+                for (int x = left; x <= right; x++)
+                {
+                    if (IsSolid(world, x, y))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static Rectangle GetBounds(PositionComponent position, ColliderComponent collider)
+        {
+            return new Rectangle(
+                (int)MathF.Floor(position.Value.X + collider.Bounds.X),
+                (int)MathF.Floor(position.Value.Y + collider.Bounds.Y),
+                collider.Bounds.Width,
+                collider.Bounds.Height);
+        }
+    }
+}

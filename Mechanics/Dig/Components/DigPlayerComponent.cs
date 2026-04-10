@@ -1,0 +1,66 @@
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.Dig.Components
+{
+    public enum DigToolType
+    {
+        Pickaxe,
+        Drill,
+        Grapple,
+        Bomb
+    }
+
+    public struct DigPlayerComponent
+    {
+        public float MoveSpeed;
+        public float JumpSpeed;
+        public float Gravity;
+        public float MaxFallSpeed;
+        public float MiningReach;
+        public int MiningRadius;
+        public float SwingCooldown;
+        public Vector2 Remainder;
+        public int Facing;
+        public bool IsGrounded;
+        public Vector2 Spawn;
+        public int Gold;
+        public int Iron;
+        public Vector2 AimDirection;
+        public DigToolType SelectedTool;
+        public float DrillTimer;
+        public float BombCooldown;
+        public float InvulnerabilityTimer;
+        public bool GrappleAttached;
+        public Vector2 GrappleAnchor;
+        public float GrappleRange;
+        public int DrillRadius;
+        public int BombRadius;
+
+        public DigPlayerComponent(Vector2 spawn)
+        {
+            MoveSpeed = 28f;
+            JumpSpeed = 76f;
+            Gravity = 220f;
+            MaxFallSpeed = 120f;
+            MiningReach = 8f;
+            MiningRadius = 5;
+            SwingCooldown = 0f;
+            Remainder = Vector2.Zero;
+            Facing = 1;
+            IsGrounded = false;
+            Spawn = spawn;
+            Gold = 0;
+            Iron = 0;
+            AimDirection = new Vector2(0.55f, 0.83f);
+            SelectedTool = DigToolType.Pickaxe;
+            DrillTimer = 0f;
+            BombCooldown = 0f;
+            InvulnerabilityTimer = 0f;
+            GrappleAttached = false;
+            GrappleAnchor = Vector2.Zero;
+            GrappleRange = 84f;
+            DrillRadius = 3;
+            BombRadius = 11;
+        }
+    }
+}

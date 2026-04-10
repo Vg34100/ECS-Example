@@ -29,6 +29,7 @@ namespace ECS_Base.GameConfigs
                 "platformer-prog" => new PlatformerProgrammaticConfig(),
                 "topdown-prog" => new TopDownProgrammaticConfig(),
                 "3d-prog" => new Programmatic3DConfig(),
+                "dig" => new DigDemoConfig(),
                 null => new SimplePlatformerTest(), // Default to simple test
                 _ => new SimplePlatformerTest() // Default to simple test for unknown configs
             };
