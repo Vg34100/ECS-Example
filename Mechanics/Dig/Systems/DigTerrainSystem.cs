@@ -31,7 +31,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 for (int x = startX; x != endX; x += stepX)
                 {
                     DigCellType cell = DigWorldUtils.GetCell(digWorld, x, y);
-                    if (cell == DigCellType.Empty)
+                    if (cell == DigCellType.Empty || cell == DigCellType.Bedrock)
                         continue;
 
                     bool belowEmpty = DigWorldUtils.GetCell(digWorld, x, y + 1) == DigCellType.Empty;
@@ -76,11 +76,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private static bool IsStable(DigWorldComponent world, int x, int y, DigCellType cell)
         {
             if (cell == DigCellType.Dirt)
-            {
                 return CountSolidNeighbors(world, x, y, 2) >= 11;
-            }
 
-            return CountSolidNeighbors(world, x, y, 3) >= 18;
+            if (cell == DigCellType.Rock || cell == DigCellType.Iron || cell == DigCellType.Gold)
+                return CountSolidNeighbors(world, x, y, 3) >= 18;
+
+            return true;
         }
 
         private static int CountSolidNeighbors(DigWorldComponent world, int x, int y, int radius)

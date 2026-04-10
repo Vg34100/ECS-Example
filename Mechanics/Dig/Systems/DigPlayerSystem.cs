@@ -16,6 +16,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     public class DigPlayerSystem
     {
         private readonly StatsSystem _statsSystem;
+        private readonly DigToolType[] _toolCycle = new[] { DigToolType.Pickaxe, DigToolType.Drill, DigToolType.Grapple, DigToolType.Bomb };
         private KeyboardState _previousKeyboard;
         private MouseState _previousMouse;
         private GamePadState _previousGamePad;
@@ -77,7 +78,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                 bool jumpPressed = Pressed(keyboard, _previousKeyboard, Keys.Space) || Pressed(keyboard, _previousKeyboard, Keys.W) || Pressed(keyboard, _previousKeyboard, Keys.Up);
                 jumpPressed |= gamePad.IsConnected && gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released;
-                if (player.IsGrounded && jumpPressed && !player.GrappleAttached)
+                if (jumpPressed && player.GrappleAttached)
+                {
+                    player.GrappleAttached = false;
+                    velocity.Value = new Vector2(velocity.Value.X * 0.55f, -player.JumpSpeed * 0.9f);
+                }
+                else if (player.IsGrounded && jumpPressed && !player.GrappleAttached)
                 {
                     velocity.Value.Y = -player.JumpSpeed;
                     player.IsGrounded = false;
@@ -85,9 +91,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                 bool attackPressed = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
                 bool attackHeld = mouse.LeftButton == ButtonState.Pressed;
-                bool padAttackPressed = gamePad.IsConnected && (gamePad.Triggers.Right > 0.45f && _previousGamePad.Triggers.Right <= 0.45f ||
-                                       gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released);
-                bool padAttackHeld = gamePad.IsConnected && (gamePad.Triggers.Right > 0.45f || gamePad.Buttons.RightShoulder == ButtonState.Pressed);
+                bool padAttackPressed = gamePad.IsConnected && gamePad.Triggers.Right > 0.45f && _previousGamePad.Triggers.Right <= 0.45f;
+                bool padAttackHeld = gamePad.IsConnected && gamePad.Triggers.Right > 0.45f;
                 attackPressed |= padAttackPressed;
                 attackHeld |= padAttackHeld;
 
@@ -132,20 +137,33 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _previousGamePad = gamePad;
         }
 
-        private static void HandleToolSelection(ref DigPlayerComponent player, KeyboardState keyboard, GamePadState gamePad)
+        private void HandleToolSelection(ref DigPlayerComponent player, KeyboardState keyboard, GamePadState gamePad)
         {
-            if (keyboard.IsKeyDown(Keys.D1)) player.SelectedTool = DigToolType.Pickaxe;
-            if (keyboard.IsKeyDown(Keys.D2)) player.SelectedTool = DigToolType.Drill;
-            if (keyboard.IsKeyDown(Keys.D3)) player.SelectedTool = DigToolType.Grapple;
-            if (keyboard.IsKeyDown(Keys.D4)) player.SelectedTool = DigToolType.Bomb;
-
-            if (gamePad.IsConnected)
+            if (Pressed(keyboard, _previousKeyboard, Keys.Q) || (gamePad.IsConnected && gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released))
             {
-                if (gamePad.Buttons.X == ButtonState.Pressed) player.SelectedTool = DigToolType.Pickaxe;
-                if (gamePad.Buttons.Y == ButtonState.Pressed) player.SelectedTool = DigToolType.Drill;
-                if (gamePad.Buttons.B == ButtonState.Pressed) player.SelectedTool = DigToolType.Grapple;
-                if (gamePad.Buttons.LeftShoulder == ButtonState.Pressed) player.SelectedTool = DigToolType.Bomb;
+                CycleTool(ref player, -1);
             }
+
+            if (Pressed(keyboard, _previousKeyboard, Keys.E) || (gamePad.IsConnected && gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released))
+            {
+                CycleTool(ref player, 1);
+            }
+        }
+
+        private void CycleTool(ref DigPlayerComponent player, int delta)
+        {
+            int index = 0;
+            for (int i = 0; i < _toolCycle.Length; i++)
+            {
+                if (_toolCycle[i] == player.SelectedTool)
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            index = (index + delta + _toolCycle.Length) % _toolCycle.Length;
+            player.SelectedTool = _toolCycle[index];
         }
 
         private void HandleToolUsage(World world, Entity playerEntity, ref DigWorldComponent digWorld, ref DigPlayerComponent player, ref PositionComponent position, ref VelocityComponent velocity, ColliderComponent collider, StatsComponent stats, bool attackPressed, bool attackHeld, ref bool terrainChanged, List<Entity> batsToRemove)

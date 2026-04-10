@@ -2,9 +2,9 @@ namespace ECS_Base.Mechanics.Dig.Components
 {
     public enum DigShopItemType
     {
-        Medkit,
         DrillMod,
-        BombPack
+        BombPack,
+        ReinforcedSuit
     }
 
     public struct DigShopItemComponent

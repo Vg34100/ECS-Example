@@ -45,7 +45,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         text.Text = $"Tool: {tool}";
                         break;
                     case DigHudLabelKind.Help:
-                        text.Text = "1-4 tools  A/D move  Space jump  Click/RT use  Mouse/right stick aim";
+                        text.Text = "Q/E or L1/R1 tool  A/D move  Space jump  Click/RT use  F/X buy";
                         break;
                 }
 

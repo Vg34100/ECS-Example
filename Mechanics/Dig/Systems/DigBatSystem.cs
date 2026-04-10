@@ -4,7 +4,6 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
-using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 
 namespace ECS_Base.Mechanics.Dig.Systems
@@ -58,10 +57,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     }
                 }
 
+                Vector2 direction = Vector2.Zero;
                 if (desired.LengthSquared() > 1f)
                 {
                     desired.Normalize();
-                    velocity.Value = desired * speed;
+                    direction = FindNavigableDirection(desired, position, collider, digWorld);
+                    velocity.Value = direction * speed;
                 }
                 else
                 {
@@ -76,7 +77,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     var batBounds = DigWorldUtils.GetBounds(position, collider);
                     if (batBounds.Intersects(playerBounds))
                     {
-                        _statsSystem.ApplyDamage(world, playerEntity, 1f, entity);
+                        float damage = _statsSystem.ApplyDamage(world, playerEntity, 1f, entity);
+                        if (damage > 0f)
+                        {
+                            Vector2 away = playerCenter - new Vector2(batBounds.Center.X, batBounds.Center.Y);
+                            if (away.LengthSquared() > 0.001f)
+                            {
+                                away.Normalize();
+                                world.AddComponent(playerEntity, new KnockbackComponent(away * 7f, 10f));
+                                world.AddComponent(entity, new KnockbackComponent(-away * 4f, 8f));
+                            }
+                        }
                     }
                 }
 
@@ -84,6 +95,39 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.AddComponent(entity, position);
                 world.AddComponent(entity, velocity);
             }
+        }
+
+        private static Vector2 FindNavigableDirection(Vector2 desired, PositionComponent position, ColliderComponent collider, DigWorldComponent digWorld)
+        {
+            Span<float> offsets = stackalloc float[] { 0f, 0.35f, -0.35f, 0.7f, -0.7f, 1.05f, -1.05f, 1.4f, -1.4f, 1.75f, -1.75f };
+
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                Vector2 candidate = Rotate(desired, offsets[i]);
+                if (!WouldCollide(position, collider, digWorld, candidate))
+                    return candidate;
+            }
+
+            return Vector2.Zero;
+        }
+
+        private static bool WouldCollide(PositionComponent position, ColliderComponent collider, DigWorldComponent digWorld, Vector2 direction)
+        {
+            if (direction.LengthSquared() < 0.0001f)
+                return false;
+
+            Vector2 probe = direction * 5f;
+            var bounds = DigWorldUtils.GetBounds(position, collider);
+            bounds.Offset((int)MathF.Round(probe.X), (int)MathF.Round(probe.Y));
+            var padded = new Rectangle(bounds.X - 2, bounds.Y - 2, bounds.Width + 4, bounds.Height + 4);
+            return DigWorldUtils.CollidesWithTerrain(digWorld, padded);
+        }
+
+        private static Vector2 Rotate(Vector2 value, float radians)
+        {
+            float cos = MathF.Cos(radians);
+            float sin = MathF.Sin(radians);
+            return new Vector2(value.X * cos - value.Y * sin, value.X * sin + value.Y * cos);
         }
 
         private static Vector2 GetCenter(PositionComponent position, ColliderComponent collider)

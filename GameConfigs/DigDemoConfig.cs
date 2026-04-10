@@ -12,6 +12,7 @@ using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Rendering.Systems;
+using ECS_Base.Mechanics.Movement.Systems;
 
 namespace ECS_Base.GameConfigs
 {
@@ -29,10 +30,13 @@ namespace ECS_Base.GameConfigs
 
             var statsSystem = new StatsSystem();
             systemManager.AddSystem(statsSystem);
+            systemManager.AddSystem(new InvulnerabilitySystem());
+            systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new DigTerrainSystem());
             systemManager.AddSystem(new DigBombSystem());
             systemManager.AddSystem(new DigBatSystem(statsSystem));
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
+            systemManager.AddSystem(new DigShopSystem());
             systemManager.AddSystem(new DigHudSystem());
             systemManager.AddSystem(new DigTerrainRenderSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new DamageFlashSystem());
@@ -45,9 +49,9 @@ namespace ECS_Base.GameConfigs
                 zoom: 4.2f,
                 dampeningThreshold: 2f));
 
-            const int worldWidth = 520;
-            const int worldHeight = 300;
-            const int surfaceY = 22;
+            const int worldWidth = 960;
+            const int worldHeight = 520;
+            const int surfaceY = 28;
             const int seed = 1337;
             var generated = DigWorldGenerator.Generate(worldWidth, worldHeight, surfaceY, seed);
 
@@ -63,6 +67,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new DigPlayerComponent(generated.PlayerSpawn));
             world.AddComponent(player, new StatsComponent(maxHealth: 5f, attack: 1f, defense: 0f, speed: 1f));
             world.AddComponent(player, new DamageFlashOnHitComponent(Color.White, 0.15f));
+            world.AddComponent(player, new InvulnerabilityOnHitComponent(0.7f));
             world.AddComponent(player, new DigAimVisualComponent());
 
             foreach (var batSpawn in generated.BatSpawns)
@@ -73,6 +78,29 @@ namespace ECS_Base.GameConfigs
                 world.AddComponent(bat, new ColliderComponent(new Rectangle(0, 0, 6, 4), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(bat, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(110, 70, 150), new Vector2(6, 4)));
                 world.AddComponent(bat, new DigBatComponent(batSpawn));
+            }
+
+            foreach (var bar in generated.ResourceBars)
+            {
+                var entity = world.CreateEntity();
+                Color color = bar.Type == DigResourceBarType.Gold ? new Color(255, 200, 70) : new Color(170, 120, 95);
+                int goldReward = bar.Type == DigResourceBarType.Gold ? 18 : 0;
+                int ironReward = bar.Type == DigResourceBarType.Iron ? 14 : 0;
+                world.AddComponent(entity, new PositionComponent(bar.Position.X, bar.Position.Y));
+                world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, bar.Size.X, bar.Size.Y), ColliderComponent.ColliderType.Static));
+                world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(bar.Size.X, bar.Size.Y)));
+                world.AddComponent(entity, new DigResourceBarComponent(bar.Type, hitPoints: 3, goldReward, ironReward));
+            }
+
+            foreach (var shop in generated.Shops)
+            {
+                var keeper = world.CreateEntity();
+                world.AddComponent(keeper, new PositionComponent(shop.RoomTopLeft.X + 4, shop.RoomTopLeft.Y + 5));
+                world.AddComponent(keeper, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(65, 85, 100), new Vector2(5, 8)));
+
+                SpawnShopItem(world, shop.RoomTopLeft.X + 7, shop.RoomTopLeft.Y + 8, DigShopItemType.DrillMod, 20);
+                SpawnShopItem(world, shop.RoomTopLeft.X + 16, shop.RoomTopLeft.Y + 8, DigShopItemType.BombPack, 18);
+                SpawnShopItem(world, shop.RoomTopLeft.X + 25, shop.RoomTopLeft.Y + 8, DigShopItemType.ReinforcedSuit, 24);
             }
 
             var healthBar = world.CreateEntity();
@@ -95,8 +123,17 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(toolText, new DigHudLabelComponent(DigHudLabelKind.Tool));
 
             var helpText = world.CreateEntity();
-            world.AddComponent(helpText, new UITextComponent(null, "", new Vector2(16, 110)));
+            world.AddComponent(helpText, new UITextComponent(null, string.Empty, new Vector2(16, 110)));
             world.AddComponent(helpText, new DigHudLabelComponent(DigHudLabelKind.Help));
+        }
+
+        private static void SpawnShopItem(World world, float x, float y, DigShopItemType type, int cost)
+        {
+            var entity = world.CreateEntity();
+            world.AddComponent(entity, new PositionComponent(x, y));
+            world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, 3, 4), ColliderComponent.ColliderType.Static));
+            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, Color.White, new Vector2(3, 4)));
+            world.AddComponent(entity, new DigShopItemComponent(type, cost));
         }
     }
 }

@@ -5,11 +5,26 @@ using ECS_Base.Mechanics.Dig.Components;
 
 namespace ECS_Base.Mechanics.Dig.Data
 {
+    public sealed class DigResourceBarSpawn
+    {
+        public Vector2 Position { get; init; }
+        public Point Size { get; init; }
+        public DigResourceBarType Type { get; init; }
+    }
+
+    public sealed class DigShopSpawn
+    {
+        public Point RoomTopLeft { get; init; }
+        public Point RoomSize { get; init; }
+    }
+
     public sealed class DigWorldGenerationResult
     {
         public byte[] Cells { get; init; }
         public Vector2 PlayerSpawn { get; init; }
         public List<Vector2> BatSpawns { get; init; } = new();
+        public List<DigResourceBarSpawn> ResourceBars { get; init; } = new();
+        public List<DigShopSpawn> Shops { get; init; } = new();
     }
 
     public static class DigWorldGenerator
@@ -18,7 +33,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         {
             var random = new Random(seed);
             var cells = new byte[width * height];
-            int dirtDepth = Math.Min(height - 24, surfaceY + 140);
+            int dirtDepth = Math.Min(height - 32, surfaceY + 220);
 
             for (int y = surfaceY; y < height; y++)
             {
@@ -35,61 +50,82 @@ namespace ECS_Base.Mechanics.Dig.Data
                 for (int x = 3; x < width - 3; x++)
                 {
                     float depthT = (float)(y - caveStartY) / Math.Max(1, height - caveStartY);
-                    int chance = y < dirtDepth ? 42 : 36;
-                    chance += depthT > 0.55f ? -4 : 0;
+                    int chance = y < dirtDepth ? 46 : 41;
+                    chance += depthT > 0.55f ? -3 : 0;
                     open[(y * width) + x] = random.Next(100) < chance;
                 }
             }
 
             for (int i = 0; i < 5; i++)
-            {
                 open = Smooth(open, width, height, caveStartY);
+
+            for (int i = 0; i < 34; i++)
+            {
+                CarveWorm(open, width, height, random,
+                    random.Next(22, width - 22),
+                    random.Next(surfaceY + 18, dirtDepth - 12),
+                    random.Next(72, 148),
+                    5, 10,
+                    horizontalBias: 0.76f);
             }
 
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < 20; i++)
             {
-                CarveWorm(open, width, height, random, random.Next(16, width - 16), random.Next(surfaceY + 18, dirtDepth - 8), random.Next(42, 96), 3, 7, horizontalBias: 0.72f);
-            }
-
-            for (int i = 0; i < 10; i++)
-            {
-                CarveWorm(open, width, height, random, random.Next(18, width - 18), random.Next(dirtDepth - 10, height - 18), random.Next(34, 72), 2, 5, horizontalBias: 0.55f);
+                CarveWorm(open, width, height, random,
+                    random.Next(22, width - 22),
+                    random.Next(dirtDepth - 24, height - 24),
+                    random.Next(56, 116),
+                    4, 8,
+                    horizontalBias: 0.60f);
             }
 
             int spawnX = width / 2;
             int spawnY = surfaceY - 10;
-            CarveRect(open, width, height, spawnX - 18, surfaceY - 6, 36, 14);
-            CarveWorm(open, width, height, random, spawnX, surfaceY + 6, 36, 2, 4, horizontalBias: 0.35f);
+            CarveRect(open, width, height, spawnX - 20, surfaceY - 6, 40, 16);
+            CarveWorm(open, width, height, random, spawnX, surfaceY + 8, 44, 2, 5, horizontalBias: 0.35f);
 
             ApplyOpenMap(cells, open);
             CleanStrayPixels(cells, width, height, surfaceY, passes: 2);
             AddBedrockBounds(cells, width, height, surfaceY);
-            AddBedrockVeins(cells, width, height, random, surfaceY + 18, 9);
+            AddBedrockVeins(cells, width, height, random, surfaceY + 18, 26);
 
-            for (int i = 0; i < 34; i++)
+            var shops = new List<DigShopSpawn>();
+            for (int i = 0; i < 2; i++)
             {
-                int cx = random.Next(10, width - 10);
-                int cy = random.Next(surfaceY + 18, height - 12);
-                if (!HasAdjacentOpen(cells, width, height, cx, cy))
-                    continue;
-                PaintOreCluster(cells, width, height, cx, cy, random.Next(2, 5), random, DigCellType.Iron, 0.86);
+                if (TryAddShop(cells, width, height, random, surfaceY + 40, height - 90, shops))
+                {
+                    // Added in helper.
+                }
             }
 
-            for (int i = 0; i < 52; i++)
+            for (int i = 0; i < 88; i++)
             {
-                int cx = random.Next(10, width - 10);
-                int cy = random.Next(surfaceY + 14, height - 12);
+                int cx = random.Next(12, width - 12);
+                int cy = random.Next(surfaceY + 20, height - 14);
                 if (!HasAdjacentOpen(cells, width, height, cx, cy))
                     continue;
-                PaintOreCluster(cells, width, height, cx, cy, random.Next(2, 5), random, DigCellType.Gold, 0.82);
+                PaintOreCluster(cells, width, height, cx, cy, random.Next(3, 7), random, DigCellType.Iron, 0.93);
             }
+
+            for (int i = 0; i < 132; i++)
+            {
+                int cx = random.Next(12, width - 12);
+                int cy = random.Next(surfaceY + 16, height - 14);
+                if (!HasAdjacentOpen(cells, width, height, cx, cy))
+                    continue;
+                PaintOreCluster(cells, width, height, cx, cy, random.Next(3, 8), random, DigCellType.Gold, 0.90);
+            }
+
+            var resourceBars = new List<DigResourceBarSpawn>();
+            AddResourceBars(cells, width, height, random, surfaceY + 22, resourceBars, DigResourceBarType.Gold, 10);
+            AddResourceBars(cells, width, height, random, surfaceY + 28, resourceBars, DigResourceBarType.Iron, 8);
 
             var bats = new List<Vector2>();
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < 22; i++)
             {
                 for (int attempt = 0; attempt < 80; attempt++)
                 {
-                    int x = random.Next(16, width - 16);
+                    int x = random.Next(18, width - 18);
                     int y = random.Next(surfaceY + 14, height - 12);
                     if (IsOpenPocket(cells, width, height, x, y, 10, 6))
                     {
@@ -103,7 +139,9 @@ namespace ECS_Base.Mechanics.Dig.Data
             {
                 Cells = cells,
                 PlayerSpawn = new Vector2(spawnX, spawnY),
-                BatSpawns = bats
+                BatSpawns = bats,
+                ResourceBars = resourceBars,
+                Shops = shops
             };
         }
 
@@ -243,7 +281,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                         continue;
 
                     int index = (y * width) + x;
-                    if (cells[index] == (byte)DigCellType.Empty)
+                    if (cells[index] == (byte)DigCellType.Empty || cells[index] == (byte)DigCellType.Bedrock)
                         continue;
                     if (!HasAdjacentOpen(cells, width, height, x, y) && random.NextDouble() < 0.55)
                         continue;
@@ -252,6 +290,121 @@ namespace ECS_Base.Mechanics.Dig.Data
                         cells[index] = (byte)oreType;
                 }
             }
+        }
+
+        private static void AddResourceBars(byte[] cells, int width, int height, Random random, int startY, List<DigResourceBarSpawn> bars, DigResourceBarType type, int count)
+        {
+            int tries = 0;
+            while (bars.Count < count && tries < count * 50)
+            {
+                tries++;
+                int barWidth = random.Next(6, 10);
+                int barHeight = random.Next(3, 5);
+                int x = random.Next(12, width - barWidth - 12);
+                int y = random.Next(startY, height - barHeight - 16);
+                if (!CanPlaceBar(cells, width, height, x, y, barWidth, barHeight))
+                    continue;
+
+                bars.Add(new DigResourceBarSpawn
+                {
+                    Position = new Vector2(x, y),
+                    Size = new Point(barWidth, barHeight),
+                    Type = type
+                });
+            }
+        }
+
+        private static bool CanPlaceBar(byte[] cells, int width, int height, int x, int y, int barWidth, int barHeight)
+        {
+            bool touchesOpen = false;
+            for (int yy = y - 1; yy <= y + barHeight; yy++)
+            {
+                for (int xx = x - 1; xx <= x + barWidth; xx++)
+                {
+                    if (xx < 1 || yy < 1 || xx >= width - 1 || yy >= height - 1)
+                        return false;
+
+                    var cell = (DigCellType)cells[(yy * width) + xx];
+                    if (xx >= x && xx < x + barWidth && yy >= y && yy < y + barHeight)
+                    {
+                        if (cell == DigCellType.Empty || cell == DigCellType.Bedrock)
+                            return false;
+                    }
+                    else if (cell == DigCellType.Empty)
+                    {
+                        touchesOpen = true;
+                    }
+                }
+            }
+
+            return touchesOpen;
+        }
+
+        private static bool TryAddShop(byte[] cells, int width, int height, Random random, int minY, int maxY, List<DigShopSpawn> shops)
+        {
+            for (int attempt = 0; attempt < 80; attempt++)
+            {
+                int roomWidth = 34;
+                int roomHeight = 16;
+                int x = random.Next(24, width - roomWidth - 24);
+                int y = random.Next(minY, maxY);
+                if (!CanPlaceShop(cells, width, height, x, y, roomWidth, roomHeight))
+                    continue;
+
+                BuildShop(cells, width, height, x, y, roomWidth, roomHeight);
+                shops.Add(new DigShopSpawn
+                {
+                    RoomTopLeft = new Point(x, y),
+                    RoomSize = new Point(roomWidth, roomHeight)
+                });
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool CanPlaceShop(byte[] cells, int width, int height, int x, int y, int roomWidth, int roomHeight)
+        {
+            for (int yy = y - 2; yy < y + roomHeight + 2; yy++)
+            {
+                for (int xx = x - 2; xx < x + roomWidth + 2; xx++)
+                {
+                    if (xx < 1 || yy < 1 || xx >= width - 1 || yy >= height - 1)
+                        return false;
+                    if (cells[(yy * width) + xx] == (byte)DigCellType.Bedrock)
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        private static void BuildShop(byte[] cells, int width, int height, int x, int y, int roomWidth, int roomHeight)
+        {
+            for (int yy = y; yy < y + roomHeight; yy++)
+            {
+                for (int xx = x; xx < x + roomWidth; xx++)
+                {
+                    bool border = yy == y || yy == y + roomHeight - 1 || xx == x || xx == x + roomWidth - 1;
+                    cells[(yy * width) + xx] = border ? (byte)DigCellType.Bedrock : (byte)DigCellType.Empty;
+                }
+            }
+
+            for (int xx = x + 2; xx < x + roomWidth - 2; xx++)
+                cells[((y + roomHeight - 2) * width) + xx] = (byte)DigCellType.Bedrock;
+
+            for (int i = 0; i < 3; i++)
+            {
+                int pedestalX = x + 6 + (i * 9);
+                for (int py = y + roomHeight - 5; py < y + roomHeight - 2; py++)
+                {
+                    for (int px = pedestalX; px < pedestalX + 3; px++)
+                        cells[(py * width) + px] = (byte)DigCellType.Bedrock;
+                }
+            }
+
+            int doorY = y + roomHeight - 4;
+            for (int yy = doorY; yy < doorY + 4; yy++)
+                cells[(yy * width) + x] = (byte)DigCellType.Empty;
         }
 
         private static bool HasAdjacentOpen(byte[] cells, int width, int height, int x, int y)
@@ -274,7 +427,6 @@ namespace ECS_Base.Mechanics.Dig.Data
             return false;
         }
 
-
         private static void AddBedrockBounds(byte[] cells, int width, int height, int surfaceY)
         {
             for (int x = 0; x < width; x++)
@@ -282,14 +434,16 @@ namespace ECS_Base.Mechanics.Dig.Data
                 cells[x] = (byte)DigCellType.Empty;
                 cells[((height - 1) * width) + x] = (byte)DigCellType.Bedrock;
                 cells[((height - 2) * width) + x] = (byte)DigCellType.Bedrock;
+                cells[((height - 3) * width) + x] = (byte)DigCellType.Bedrock;
             }
 
             for (int y = surfaceY; y < height; y++)
             {
-                cells[(y * width)] = (byte)DigCellType.Bedrock;
-                cells[(y * width) + 1] = (byte)DigCellType.Bedrock;
-                cells[(y * width) + width - 1] = (byte)DigCellType.Bedrock;
-                cells[(y * width) + width - 2] = (byte)DigCellType.Bedrock;
+                for (int i = 0; i < 8; i++)
+                {
+                    cells[(y * width) + i] = (byte)DigCellType.Bedrock;
+                    cells[(y * width) + width - 1 - i] = (byte)DigCellType.Bedrock;
+                }
             }
         }
 
@@ -297,18 +451,18 @@ namespace ECS_Base.Mechanics.Dig.Data
         {
             for (int i = 0; i < count; i++)
             {
-                float x = random.Next(20, width - 20);
-                float y = random.Next(startY, height - 20);
+                float x = random.Next(24, width - 24);
+                float y = random.Next(startY, height - 24);
                 float angle = (float)(random.NextDouble() * Math.PI * 2.0);
-                int steps = random.Next(18, 38);
+                int steps = random.Next(44, 92);
                 for (int step = 0; step < steps; step++)
                 {
-                    PaintSolidCircle(cells, width, height, (int)x, (int)y, random.Next(1, 3), DigCellType.Bedrock);
-                    x += MathF.Cos(angle) * 2.3f;
-                    y += MathF.Sin(angle) * 1.2f;
-                    angle += (float)((random.NextDouble() - 0.5) * 0.55);
-                    x = Math.Clamp(x, 6, width - 7);
-                    y = Math.Clamp(y, startY, height - 8);
+                    PaintSolidCircle(cells, width, height, (int)x, (int)y, random.Next(3, 6), DigCellType.Bedrock);
+                    x += MathF.Cos(angle) * 2.6f;
+                    y += MathF.Sin(angle) * 1.4f;
+                    angle += (float)((random.NextDouble() - 0.5) * 0.50);
+                    x = Math.Clamp(x, 10, width - 11);
+                    y = Math.Clamp(y, startY, height - 10);
                 }
             }
         }
