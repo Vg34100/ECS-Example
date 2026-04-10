@@ -4,25 +4,35 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Stats.Systems;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
     public class DigBatSystem
     {
+        private readonly StatsSystem _statsSystem;
+
+        public DigBatSystem(StatsSystem statsSystem)
+        {
+            _statsSystem = statsSystem;
+        }
+
         public void Update(World world, float deltaTime)
         {
-            if (DigWorldUtils.TryGetWorld(world, out var _, out var digWorld) == false)
+            if (!DigWorldUtils.TryGetWorld(world, out var _, out var digWorld))
                 return;
 
+            Entity playerEntity = null;
             Vector2 playerCenter = Vector2.Zero;
-            bool hasPlayer = false;
-            foreach (var playerEntity in world.Query<DigPlayerComponent, PositionComponent, ColliderComponent>())
+            Rectangle playerBounds = Rectangle.Empty;
+            foreach (var entity in world.Query<DigPlayerComponent, PositionComponent, ColliderComponent>())
             {
-                var position = world.GetComponent<PositionComponent>(playerEntity);
-                var collider = world.GetComponent<ColliderComponent>(playerEntity);
-                var bounds = DigWorldUtils.GetBounds(position, collider);
-                playerCenter = new Vector2(bounds.Center.X, bounds.Center.Y);
-                hasPlayer = true;
+                playerEntity = entity;
+                var position = world.GetComponent<PositionComponent>(entity);
+                var collider = world.GetComponent<ColliderComponent>(entity);
+                playerBounds = DigWorldUtils.GetBounds(position, collider);
+                playerCenter = new Vector2(playerBounds.Center.X, playerBounds.Center.Y);
                 break;
             }
 
@@ -37,7 +47,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 Vector2 desired = bat.Home - boundsCenter;
                 float speed = bat.Speed * 0.45f;
 
-                if (hasPlayer)
+                if (playerEntity != null)
                 {
                     Vector2 toPlayer = playerCenter - boundsCenter;
                     float distance = toPlayer.Length();
@@ -60,6 +70,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                 MoveAxisX(ref position, ref velocity, ref bat, collider, digWorld, deltaTime);
                 MoveAxisY(ref position, ref velocity, ref bat, collider, digWorld, deltaTime);
+
+                if (playerEntity != null)
+                {
+                    var batBounds = DigWorldUtils.GetBounds(position, collider);
+                    if (batBounds.Intersects(playerBounds))
+                    {
+                        _statsSystem.ApplyDamage(world, playerEntity, 1f, entity);
+                    }
+                }
 
                 world.AddComponent(entity, bat);
                 world.AddComponent(entity, position);

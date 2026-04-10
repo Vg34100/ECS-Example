@@ -53,6 +53,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     DigCellType.Dirt => new Color(109, 72, 42),
                     DigCellType.Rock => new Color(78, 80, 88),
                     DigCellType.Gold => new Color(220, 182, 48),
+                    DigCellType.Iron => new Color(150, 110, 80),
+                    DigCellType.Bedrock => new Color(30, 30, 38),
                     _ => Color.Magenta
                 };
             }

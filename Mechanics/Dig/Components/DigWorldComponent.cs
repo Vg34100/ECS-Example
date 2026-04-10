@@ -1,5 +1,3 @@
-using Microsoft.Xna.Framework;
-
 namespace ECS_Base.Mechanics.Dig.Components
 {
     public enum DigCellType : byte
@@ -7,7 +5,9 @@ namespace ECS_Base.Mechanics.Dig.Components
         Empty = 0,
         Dirt = 1,
         Rock = 2,
-        Gold = 3
+        Gold = 3,
+        Iron = 4,
+        Bedrock = 5
     }
 
     public struct DigWorldComponent

@@ -63,6 +63,17 @@ namespace ECS_Base.Mechanics.Dig.Data
 
             ApplyOpenMap(cells, open);
             CleanStrayPixels(cells, width, height, surfaceY, passes: 2);
+            AddBedrockBounds(cells, width, height, surfaceY);
+            AddBedrockVeins(cells, width, height, random, surfaceY + 18, 9);
+
+            for (int i = 0; i < 34; i++)
+            {
+                int cx = random.Next(10, width - 10);
+                int cy = random.Next(surfaceY + 18, height - 12);
+                if (!HasAdjacentOpen(cells, width, height, cx, cy))
+                    continue;
+                PaintOreCluster(cells, width, height, cx, cy, random.Next(2, 5), random, DigCellType.Iron, 0.86);
+            }
 
             for (int i = 0; i < 52; i++)
             {
@@ -70,7 +81,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                 int cy = random.Next(surfaceY + 14, height - 12);
                 if (!HasAdjacentOpen(cells, width, height, cx, cy))
                     continue;
-                PaintGoldCluster(cells, width, height, cx, cy, random.Next(2, 5), random);
+                PaintOreCluster(cells, width, height, cx, cy, random.Next(2, 5), random, DigCellType.Gold, 0.82);
             }
 
             var bats = new List<Vector2>();
@@ -217,7 +228,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             }
         }
 
-        private static void PaintGoldCluster(byte[] cells, int width, int height, int cx, int cy, int radius, Random random)
+        private static void PaintOreCluster(byte[] cells, int width, int height, int cx, int cy, int radius, Random random, DigCellType oreType, double density)
         {
             for (int y = cy - radius; y <= cy + radius; y++)
             {
@@ -237,8 +248,8 @@ namespace ECS_Base.Mechanics.Dig.Data
                     if (!HasAdjacentOpen(cells, width, height, x, y) && random.NextDouble() < 0.55)
                         continue;
 
-                    if (random.NextDouble() < 0.82)
-                        cells[index] = (byte)DigCellType.Gold;
+                    if (random.NextDouble() < density)
+                        cells[index] = (byte)oreType;
                 }
             }
         }
@@ -261,6 +272,62 @@ namespace ECS_Base.Mechanics.Dig.Data
             }
 
             return false;
+        }
+
+
+        private static void AddBedrockBounds(byte[] cells, int width, int height, int surfaceY)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                cells[x] = (byte)DigCellType.Empty;
+                cells[((height - 1) * width) + x] = (byte)DigCellType.Bedrock;
+                cells[((height - 2) * width) + x] = (byte)DigCellType.Bedrock;
+            }
+
+            for (int y = surfaceY; y < height; y++)
+            {
+                cells[(y * width)] = (byte)DigCellType.Bedrock;
+                cells[(y * width) + 1] = (byte)DigCellType.Bedrock;
+                cells[(y * width) + width - 1] = (byte)DigCellType.Bedrock;
+                cells[(y * width) + width - 2] = (byte)DigCellType.Bedrock;
+            }
+        }
+
+        private static void AddBedrockVeins(byte[] cells, int width, int height, Random random, int startY, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float x = random.Next(20, width - 20);
+                float y = random.Next(startY, height - 20);
+                float angle = (float)(random.NextDouble() * Math.PI * 2.0);
+                int steps = random.Next(18, 38);
+                for (int step = 0; step < steps; step++)
+                {
+                    PaintSolidCircle(cells, width, height, (int)x, (int)y, random.Next(1, 3), DigCellType.Bedrock);
+                    x += MathF.Cos(angle) * 2.3f;
+                    y += MathF.Sin(angle) * 1.2f;
+                    angle += (float)((random.NextDouble() - 0.5) * 0.55);
+                    x = Math.Clamp(x, 6, width - 7);
+                    y = Math.Clamp(y, startY, height - 8);
+                }
+            }
+        }
+
+        private static void PaintSolidCircle(byte[] cells, int width, int height, int cx, int cy, int radius, DigCellType type)
+        {
+            int radiusSq = radius * radius;
+            for (int y = cy - radius; y <= cy + radius; y++)
+            {
+                for (int x = cx - radius; x <= cx + radius; x++)
+                {
+                    if (x < 1 || y < 1 || x >= width - 1 || y >= height - 1)
+                        continue;
+                    int dx = x - cx;
+                    int dy = y - cy;
+                    if ((dx * dx) + (dy * dy) <= radiusSq)
+                        cells[(y * width) + x] = (byte)type;
+                }
+            }
         }
 
         private static bool IsOpenPocket(byte[] cells, int width, int height, int cx, int cy, int halfWidth, int halfHeight)

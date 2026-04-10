@@ -10,14 +10,18 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public void Update(World world)
         {
             int gold = 0;
+            int iron = 0;
             int depth = 0;
+            DigToolType tool = DigToolType.Pickaxe;
 
             foreach (var entity in world.Query<DigPlayerComponent, PositionComponent>())
             {
                 var player = world.GetComponent<DigPlayerComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
                 gold = player.Gold;
+                iron = player.Iron;
                 depth = (int)position.Value.Y;
+                tool = player.SelectedTool;
                 break;
             }
 
@@ -31,11 +35,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case DigHudLabelKind.Gold:
                         text.Text = $"Gold: {gold}";
                         break;
+                    case DigHudLabelKind.Iron:
+                        text.Text = $"Iron: {iron}";
+                        break;
                     case DigHudLabelKind.Depth:
                         text.Text = $"Depth: {depth}";
                         break;
+                    case DigHudLabelKind.Tool:
+                        text.Text = $"Tool: {tool}";
+                        break;
                     case DigHudLabelKind.Help:
-                        text.Text = "A/D or left stick move  Space/Cross jump  Left Click or RT mine  Mouse/right stick aim";
+                        text.Text = "1-4 tools  A/D move  Space jump  Click/RT use  Mouse/right stick aim";
                         break;
                 }
 

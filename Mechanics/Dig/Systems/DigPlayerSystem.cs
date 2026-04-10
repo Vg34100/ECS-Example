@@ -7,14 +7,23 @@ using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Camera.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Stats.Systems;
+using ECS_Base.Mechanics.Rendering.Components;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
     public class DigPlayerSystem
     {
+        private readonly StatsSystem _statsSystem;
         private KeyboardState _previousKeyboard;
         private MouseState _previousMouse;
         private GamePadState _previousGamePad;
+
+        public DigPlayerSystem(StatsSystem statsSystem)
+        {
+            _statsSystem = statsSystem;
+        }
 
         public void Update(World world, float deltaTime)
         {
@@ -33,68 +42,87 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var position = world.GetComponent<PositionComponent>(entity);
                 var velocity = world.GetComponent<VelocityComponent>(entity);
                 var collider = world.GetComponent<ColliderComponent>(entity);
+                var stats = world.GetComponent<StatsComponent>(entity);
+
+                if (stats.IsDead)
+                {
+                    Respawn(ref position, ref velocity, ref player, ref stats);
+                }
 
                 player.SwingCooldown = Math.Max(0f, player.SwingCooldown - deltaTime);
+                player.BombCooldown = Math.Max(0f, player.BombCooldown - deltaTime);
+                player.DrillTimer = Math.Max(0f, player.DrillTimer - deltaTime);
+                player.InvulnerabilityTimer = Math.Max(0f, player.InvulnerabilityTimer - deltaTime);
+
+                HandleToolSelection(ref player, keyboard, gamePad);
 
                 float inputX = 0f;
                 if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left))
                     inputX -= 1f;
                 if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right))
                     inputX += 1f;
-
                 if (gamePad.IsConnected && MathF.Abs(gamePad.ThumbSticks.Left.X) > 0.18f)
                     inputX = gamePad.ThumbSticks.Left.X;
 
-                velocity.Value.X = inputX * player.MoveSpeed;
+                if (!player.GrappleAttached)
+                    velocity.Value.X = inputX * player.MoveSpeed;
+
                 if (inputX < -0.05f)
                     player.Facing = -1;
                 else if (inputX > 0.05f)
                     player.Facing = 1;
 
+                player.AimDirection = GetAimDirection(world, GetPlayerCenter(position, collider), player, mouse, gamePad);
                 player.IsGrounded = DigWorldUtils.CollidesWithTerrain(digWorld, OffsetBounds(position, collider, 0, 1));
+
                 bool jumpPressed = Pressed(keyboard, _previousKeyboard, Keys.Space) || Pressed(keyboard, _previousKeyboard, Keys.W) || Pressed(keyboard, _previousKeyboard, Keys.Up);
                 jumpPressed |= gamePad.IsConnected && gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released;
-                if (player.IsGrounded && jumpPressed)
+                if (player.IsGrounded && jumpPressed && !player.GrappleAttached)
                 {
                     velocity.Value.Y = -player.JumpSpeed;
                     player.IsGrounded = false;
                 }
 
-                velocity.Value.Y = Math.Min(velocity.Value.Y + (player.Gravity * deltaTime), player.MaxFallSpeed);
-
                 bool attackPressed = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
-                attackPressed |= gamePad.IsConnected && gamePad.Triggers.Right > 0.45f && _previousGamePad.Triggers.Right <= 0.45f;
-                attackPressed |= gamePad.IsConnected && gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released;
-                if (attackPressed && player.SwingCooldown <= 0f)
-                {
-                    Vector2 playerCenter = GetPlayerCenter(position, collider);
-                    Vector2 aimDirection = GetAimDirection(world, playerCenter, player, mouse, gamePad);
-                    Vector2 target = playerCenter + (aimDirection * player.MiningReach);
-                    MineCircle(ref digWorld, target, player.MiningRadius, ref player, world, batsToRemove);
-                    terrainChanged = true;
-                    player.SwingCooldown = 0.16f;
-                }
+                bool attackHeld = mouse.LeftButton == ButtonState.Pressed;
+                bool padAttackPressed = gamePad.IsConnected && (gamePad.Triggers.Right > 0.45f && _previousGamePad.Triggers.Right <= 0.45f ||
+                                       gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released);
+                bool padAttackHeld = gamePad.IsConnected && (gamePad.Triggers.Right > 0.45f || gamePad.Buttons.RightShoulder == ButtonState.Pressed);
+                attackPressed |= padAttackPressed;
+                attackHeld |= padAttackHeld;
 
+                HandleToolUsage(world, entity, ref digWorld, ref player, ref position, ref velocity, collider, stats, attackPressed, attackHeld, ref terrainChanged, batsToRemove);
+
+                player.PreviousVelocityY = velocity.Value.Y;
+                if (!player.GrappleAttached)
+                    velocity.Value.Y = Math.Min(velocity.Value.Y + (player.Gravity * deltaTime), player.MaxFallSpeed);
+
+                ResolveEmbedded(ref position, ref velocity, ref player, collider, digWorld);
                 MoveAxisX(ref position, ref velocity, ref player, collider, digWorld, deltaTime);
                 MoveAxisY(ref position, ref velocity, ref player, collider, digWorld, deltaTime);
+
+                bool wasGrounded = player.IsGrounded;
                 player.IsGrounded = DigWorldUtils.CollidesWithTerrain(digWorld, OffsetBounds(position, collider, 0, 1));
+                if (!wasGrounded && player.IsGrounded && player.PreviousVelocityY > player.FallDamageThreshold)
+                {
+                    _statsSystem.ApplyDamage(world, entity, MathF.Ceiling((player.PreviousVelocityY - player.FallDamageThreshold) / 20f));
+                }
 
                 if (position.Value.Y > digWorld.Height + 24)
                 {
-                    position.Value = player.Spawn;
-                    velocity.Value = Vector2.Zero;
-                    player.Remainder = Vector2.Zero;
+                    _statsSystem.ApplyDamage(world, entity, stats.MaxHealth + 1f);
+                    Respawn(ref position, ref velocity, ref player, ref stats);
                 }
 
+                UpdateAimVisual(world, entity, position, collider, player);
                 world.AddComponent(entity, player);
                 world.AddComponent(entity, position);
                 world.AddComponent(entity, velocity);
+                world.AddComponent(entity, stats);
             }
 
             foreach (var bat in batsToRemove)
-            {
                 world.RemoveEntity(bat);
-            }
 
             if (terrainChanged)
                 world.AddComponent(worldEntity, digWorld);
@@ -102,6 +130,113 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _previousKeyboard = keyboard;
             _previousMouse = mouse;
             _previousGamePad = gamePad;
+        }
+
+        private static void HandleToolSelection(ref DigPlayerComponent player, KeyboardState keyboard, GamePadState gamePad)
+        {
+            if (keyboard.IsKeyDown(Keys.D1)) player.SelectedTool = DigToolType.Pickaxe;
+            if (keyboard.IsKeyDown(Keys.D2)) player.SelectedTool = DigToolType.Drill;
+            if (keyboard.IsKeyDown(Keys.D3)) player.SelectedTool = DigToolType.Grapple;
+            if (keyboard.IsKeyDown(Keys.D4)) player.SelectedTool = DigToolType.Bomb;
+
+            if (gamePad.IsConnected)
+            {
+                if (gamePad.Buttons.X == ButtonState.Pressed) player.SelectedTool = DigToolType.Pickaxe;
+                if (gamePad.Buttons.Y == ButtonState.Pressed) player.SelectedTool = DigToolType.Drill;
+                if (gamePad.Buttons.B == ButtonState.Pressed) player.SelectedTool = DigToolType.Grapple;
+                if (gamePad.Buttons.LeftShoulder == ButtonState.Pressed) player.SelectedTool = DigToolType.Bomb;
+            }
+        }
+
+        private void HandleToolUsage(World world, Entity playerEntity, ref DigWorldComponent digWorld, ref DigPlayerComponent player, ref PositionComponent position, ref VelocityComponent velocity, ColliderComponent collider, StatsComponent stats, bool attackPressed, bool attackHeld, ref bool terrainChanged, List<Entity> batsToRemove)
+        {
+            Vector2 playerCenter = GetPlayerCenter(position, collider);
+            Vector2 target = playerCenter + (player.AimDirection * player.MiningReach);
+
+            switch (player.SelectedTool)
+            {
+                case DigToolType.Pickaxe:
+                    if (attackPressed && player.SwingCooldown <= 0f)
+                    {
+                        MineCircle(ref digWorld, target, player.MiningRadius, ref player, world, batsToRemove, weakMode: false);
+                        player.SwingCooldown = 0.16f;
+                        terrainChanged = true;
+                    }
+                    player.GrappleAttached = false;
+                    break;
+
+                case DigToolType.Drill:
+                    if (attackHeld && player.DrillTimer <= 0f)
+                    {
+                        MineCircle(ref digWorld, target, player.DrillRadius, ref player, world, batsToRemove, weakMode: true);
+                        player.DrillTimer = 0.05f;
+                        terrainChanged = true;
+                    }
+                    player.GrappleAttached = false;
+                    break;
+
+                case DigToolType.Grapple:
+                    if (attackPressed)
+                    {
+                        if (player.GrappleAttached)
+                        {
+                            player.GrappleAttached = false;
+                        }
+                        else if (DigWorldUtils.TryRaycastSolid(digWorld, playerCenter, player.AimDirection, player.GrappleRange, out var hit))
+                        {
+                            player.GrappleAttached = true;
+                            player.GrappleAnchor = hit.ToVector2();
+                        }
+                    }
+
+                    if (player.GrappleAttached)
+                    {
+                        Vector2 toAnchor = player.GrappleAnchor - playerCenter;
+                        if (toAnchor.LengthSquared() < 4f)
+                        {
+                            player.GrappleAttached = false;
+                            velocity.Value *= 0.35f;
+                        }
+                        else
+                        {
+                            toAnchor.Normalize();
+                            velocity.Value = toAnchor * player.GrapplePullSpeed;
+                        }
+                    }
+                    break;
+
+                case DigToolType.Bomb:
+                    if (attackPressed && player.BombCooldown <= 0f)
+                    {
+                        SpawnBomb(world, playerEntity, position, collider, player);
+                        player.BombCooldown = 0.35f;
+                    }
+                    player.GrappleAttached = false;
+                    break;
+            }
+        }
+
+        private static void SpawnBomb(World world, Entity owner, PositionComponent position, ColliderComponent collider, DigPlayerComponent player)
+        {
+            var bomb = world.CreateEntity();
+            Vector2 center = GetPlayerCenter(position, collider) + (player.AimDirection * 6f);
+            world.AddComponent(bomb, new PositionComponent(center.X - 2f, center.Y - 2f));
+            world.AddComponent(bomb, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(32, 32, 32), new Vector2(4, 4)));
+            world.AddComponent(bomb, new DigBombComponent(1.1f, player.BombRadius, owner));
+        }
+
+        private static void ResolveEmbedded(ref PositionComponent position, ref VelocityComponent velocity, ref DigPlayerComponent player, ColliderComponent collider, DigWorldComponent digWorld)
+        {
+            var bounds = DigWorldUtils.GetBounds(position, collider);
+            if (!DigWorldUtils.CollidesWithTerrain(digWorld, bounds))
+                return;
+
+            if (DigWorldUtils.TryFindNearestFreeSpot(digWorld, bounds, 8, out var offset))
+            {
+                position.Value += offset.ToVector2();
+                velocity.Value = Vector2.Zero;
+                player.Remainder = Vector2.Zero;
+            }
         }
 
         private static Rectangle OffsetBounds(PositionComponent position, ColliderComponent collider, int offsetX, int offsetY)
@@ -153,11 +288,36 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return delta;
         }
 
-        private static void MineCircle(ref DigWorldComponent digWorld, Vector2 center, int radius, ref DigPlayerComponent player, World world, List<Entity> batsToRemove)
+        private static void MineCircle(ref DigWorldComponent digWorld, Vector2 center, int radius, ref DigPlayerComponent player, World world, List<Entity> batsToRemove, bool weakMode)
         {
             int cx = (int)MathF.Round(center.X);
             int cy = (int)MathF.Round(center.Y);
             int radiusSq = radius * radius;
+
+            foreach (var entity in world.Query<DigResourceBarComponent, PositionComponent, ColliderComponent>())
+            {
+                var bar = world.GetComponent<DigResourceBarComponent>(entity);
+                var pos = world.GetComponent<PositionComponent>(entity);
+                var col = world.GetComponent<ColliderComponent>(entity);
+                var bounds = DigWorldUtils.GetBounds(pos, col);
+                if (!bounds.Contains(cx, cy))
+                    continue;
+
+                bar.HitPoints -= weakMode ? 1 : 2;
+                if (bar.HitPoints <= 0)
+                {
+                    if (bar.Type == DigResourceBarType.Gold)
+                        player.Gold += bar.GoldReward;
+                    else
+                        player.Iron += bar.IronReward;
+                    world.RemoveEntity(entity);
+                }
+                else
+                {
+                    world.AddComponent(entity, bar);
+                }
+                return;
+            }
 
             for (int y = cy - radius; y <= cy + radius; y++)
             {
@@ -169,11 +329,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         continue;
 
                     DigCellType cell = DigWorldUtils.GetCell(digWorld, x, y);
-                    if (cell == DigCellType.Empty)
+                    if (cell == DigCellType.Empty || cell == DigCellType.Bedrock)
+                        continue;
+                    if (weakMode && cell == DigCellType.Rock)
                         continue;
 
                     if (cell == DigCellType.Gold)
                         player.Gold += 1;
+                    else if (cell == DigCellType.Iron)
+                        player.Iron += 1;
 
                     DigWorldUtils.SetCell(ref digWorld, x, y, DigCellType.Empty);
                 }
@@ -204,10 +368,27 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 position.Value.X += step;
                 if (DigWorldUtils.CollidesWithTerrain(digWorld, DigWorldUtils.GetBounds(position, collider)))
                 {
-                    position.Value.X -= step;
-                    velocity.Value.X = 0f;
-                    player.Remainder.X = 0f;
-                    break;
+                    bool stepped = false;
+                    if (player.IsGrounded)
+                    {
+                        for (int i = 1; i <= player.StepHeight; i++)
+                        {
+                            position.Value.Y -= 1f;
+                            if (!DigWorldUtils.CollidesWithTerrain(digWorld, DigWorldUtils.GetBounds(position, collider)))
+                            {
+                                stepped = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!stepped)
+                    {
+                        position.Value.X -= step;
+                        velocity.Value.X = 0f;
+                        player.Remainder.X = 0f;
+                        break;
+                    }
                 }
                 move -= step;
             }
@@ -234,6 +415,44 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
                 move -= step;
             }
+        }
+
+        private static void UpdateAimVisual(World world, Entity playerEntity, PositionComponent position, ColliderComponent collider, DigPlayerComponent player)
+        {
+            Vector2 playerCenter = GetPlayerCenter(position, collider);
+            float rotation = MathF.Atan2(player.AimDirection.Y, player.AimDirection.X);
+            Vector2 size = player.SelectedTool switch
+            {
+                DigToolType.Pickaxe => new Vector2(8f, 2f),
+                DigToolType.Drill => new Vector2(10f, 2f),
+                DigToolType.Grapple => new Vector2(player.GrappleAttached ? Vector2.Distance(playerCenter, player.GrappleAnchor) : 9f, 1f),
+                DigToolType.Bomb => new Vector2(5f, 5f),
+                _ => new Vector2(8f, 2f)
+            };
+            Color color = player.SelectedTool switch
+            {
+                DigToolType.Pickaxe => new Color(205, 180, 110),
+                DigToolType.Drill => new Color(120, 190, 255),
+                DigToolType.Grapple => new Color(180, 180, 180),
+                DigToolType.Bomb => new Color(255, 120, 60),
+                _ => Color.White
+            };
+            Vector2 center = player.SelectedTool == DigToolType.Grapple && player.GrappleAttached
+                ? (playerCenter + player.GrappleAnchor) * 0.5f
+                : playerCenter + (player.AimDirection * MathF.Max(5f, player.MiningReach * 0.65f));
+
+            world.AddComponent(playerEntity, new RotatedRectComponent(center, size, rotation, color));
+        }
+
+        private static void Respawn(ref PositionComponent position, ref VelocityComponent velocity, ref DigPlayerComponent player, ref StatsComponent stats)
+        {
+            position.Value = player.Spawn;
+            velocity.Value = Vector2.Zero;
+            player.Remainder = Vector2.Zero;
+            player.GrappleAttached = false;
+            stats.Health = stats.MaxHealth;
+            stats.IsDead = false;
+            stats.IsInvulnerable = false;
         }
     }
 }

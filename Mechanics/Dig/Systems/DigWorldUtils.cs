@@ -63,6 +63,50 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return false;
         }
 
+        public static bool TryFindNearestFreeSpot(in DigWorldComponent world, Rectangle bounds, int maxRadius, out Point freeOffset)
+        {
+            for (int radius = 1; radius <= maxRadius; radius++)
+            {
+                for (int y = -radius; y <= radius; y++)
+                {
+                    for (int x = -radius; x <= radius; x++)
+                    {
+                        var shifted = bounds;
+                        shifted.Offset(x, y);
+                        if (!CollidesWithTerrain(world, shifted))
+                        {
+                            freeOffset = new Point(x, y);
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            freeOffset = Point.Zero;
+            return false;
+        }
+
+        public static bool TryRaycastSolid(in DigWorldComponent world, Vector2 origin, Vector2 direction, float maxDistance, out Point hit)
+        {
+            hit = Point.Zero;
+            if (direction.LengthSquared() < 0.0001f)
+                return false;
+
+            direction.Normalize();
+            for (float d = 1f; d <= maxDistance; d += 1f)
+            {
+                int x = (int)MathF.Round(origin.X + direction.X * d);
+                int y = (int)MathF.Round(origin.Y + direction.Y * d);
+                if (IsSolid(world, x, y))
+                {
+                    hit = new Point(x, y);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public static Rectangle GetBounds(PositionComponent position, ColliderComponent collider)
         {
             return new Rectangle(

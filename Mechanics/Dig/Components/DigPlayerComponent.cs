@@ -35,6 +35,10 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float GrappleRange;
         public int DrillRadius;
         public int BombRadius;
+        public float PreviousVelocityY;
+        public float FallDamageThreshold;
+        public float GrapplePullSpeed;
+        public int StepHeight;
 
         public DigPlayerComponent(Vector2 spawn)
         {
@@ -61,6 +65,10 @@ namespace ECS_Base.Mechanics.Dig.Components
             GrappleRange = 84f;
             DrillRadius = 3;
             BombRadius = 11;
+            PreviousVelocityY = 0f;
+            FallDamageThreshold = 84f;
+            GrapplePullSpeed = 155f;
+            StepHeight = 3;
         }
     }
 }
