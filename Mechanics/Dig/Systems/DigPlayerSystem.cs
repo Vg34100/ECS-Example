@@ -105,7 +105,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (!player.GrappleAttached)
                     velocity.Value.Y = Math.Min(velocity.Value.Y + (player.Gravity * deltaTime), player.MaxFallSpeed);
 
-                ResolveEmbedded(ref position, ref velocity, ref player, collider, digWorld);
+                bool crushedLooseTerrain = ResolveEmbedded(ref position, ref velocity, ref player, collider, ref digWorld);
+                if (crushedLooseTerrain)
+                    terrainChanged = true;
                 MoveAxisX(ref position, ref velocity, ref player, collider, digWorld, deltaTime);
                 MoveAxisY(ref position, ref velocity, ref player, collider, digWorld, deltaTime);
 
@@ -132,7 +134,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             foreach (var bat in batsToRemove)
                 world.RemoveEntity(bat);
 
-            if (terrainChanged)
+            if (terrainChanged || digWorld.TextureDirty)
                 world.AddComponent(worldEntity, digWorld);
 
             _previousKeyboard = keyboard;
@@ -246,11 +248,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
             world.AddComponent(bomb, new DigBombComponent(1.1f, player.BombRadius, owner));
         }
 
-        private static void ResolveEmbedded(ref PositionComponent position, ref VelocityComponent velocity, ref DigPlayerComponent player, ColliderComponent collider, DigWorldComponent digWorld)
+        private static bool ResolveEmbedded(ref PositionComponent position, ref VelocityComponent velocity, ref DigPlayerComponent player, ColliderComponent collider, ref DigWorldComponent digWorld)
         {
             var bounds = DigWorldUtils.GetBounds(position, collider);
             if (!DigWorldUtils.CollidesWithTerrain(digWorld, bounds))
-                return;
+                return false;
+
+            var expandedBounds = bounds;
+            expandedBounds.Inflate(1, 1);
+            bool crushedLooseTerrain = CrushLooseOverlappingCells(expandedBounds, ref digWorld);
+            if (crushedLooseTerrain && !DigWorldUtils.CollidesWithTerrain(digWorld, bounds))
+                return true;
 
             if (DigWorldUtils.TryFindNearestFreeSpot(digWorld, bounds, 8, out var offset))
             {
@@ -258,6 +266,120 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 velocity.Value = Vector2.Zero;
                 player.Remainder = Vector2.Zero;
             }
+
+            return crushedLooseTerrain;
+        }
+
+        private static bool CrushLooseOverlappingCells(Rectangle bounds, ref DigWorldComponent digWorld)
+        {
+            bool changed = false;
+            bool[,] visited = new bool[bounds.Width, bounds.Height];
+
+            for (int localY = 0; localY < bounds.Height; localY++)
+            {
+                for (int localX = 0; localX < bounds.Width; localX++)
+                {
+                    int x = bounds.Left + localX;
+                    int y = bounds.Top + localY;
+                    if (visited[localX, localY])
+                        continue;
+
+                    DigCellType startCell = DigWorldUtils.GetCell(digWorld, x, y);
+                    if (startCell == DigCellType.Empty || startCell == DigCellType.Bedrock)
+                        continue;
+
+                    var cluster = new List<Point>();
+                    var queue = new Queue<Point>();
+                    queue.Enqueue(new Point(x, y));
+                    visited[localX, localY] = true;
+                    bool tooLarge = false;
+
+                    while (queue.Count > 0 && !tooLarge)
+                    {
+                        var point = queue.Dequeue();
+                        cluster.Add(point);
+                        if (cluster.Count > 3)
+                        {
+                            tooLarge = true;
+                            break;
+                        }
+
+                        foreach (var neighbor in GetFourNeighbors(point))
+                        {
+                            if (neighbor.X < bounds.Left || neighbor.X >= bounds.Right || neighbor.Y < bounds.Top || neighbor.Y >= bounds.Bottom)
+                                continue;
+
+                            int nx = neighbor.X - bounds.Left;
+                            int ny = neighbor.Y - bounds.Top;
+                            if (visited[nx, ny])
+                                continue;
+
+                            if (DigWorldUtils.GetCell(digWorld, neighbor.X, neighbor.Y) != startCell)
+                                continue;
+
+                            visited[nx, ny] = true;
+                            queue.Enqueue(neighbor);
+                        }
+                    }
+
+                    if (tooLarge || cluster.Count == 0)
+                        continue;
+
+                    bool allLoose = true;
+                    foreach (var point in cluster)
+                    {
+                        if (DigWorldUtils.GetCell(digWorld, point.X, point.Y + 1) != DigCellType.Empty)
+                        {
+                            allLoose = false;
+                            break;
+                        }
+
+                        int support = CountSolidNeighbors(digWorld, point.X, point.Y, 1);
+                        if (support > 4)
+                        {
+                            allLoose = false;
+                            break;
+                        }
+                    }
+
+                    if (!allLoose)
+                        continue;
+
+                    foreach (var point in cluster)
+                    {
+                        DigWorldUtils.SetCell(ref digWorld, point.X, point.Y, DigCellType.Empty);
+                        changed = true;
+                    }
+                }
+            }
+
+            return changed;
+        }
+
+        private static IEnumerable<Point> GetFourNeighbors(Point point)
+        {
+            yield return new Point(point.X + 1, point.Y);
+            yield return new Point(point.X - 1, point.Y);
+            yield return new Point(point.X, point.Y + 1);
+            yield return new Point(point.X, point.Y - 1);
+        }
+
+        private static int CountSolidNeighbors(DigWorldComponent digWorld, int x, int y, int radius)
+        {
+            int count = 0;
+            for (int oy = -radius; oy <= radius; oy++)
+            {
+                for (int ox = -radius; ox <= radius; ox++)
+                {
+                    if (ox == 0 && oy == 0)
+                        continue;
+
+                    if (DigWorldUtils.GetCell(digWorld, x + ox, y + oy) != DigCellType.Empty)
+                        count++;
+                }
+            }
+
+            return count;
         }
 
         private static Rectangle OffsetBounds(PositionComponent position, ColliderComponent collider, int offsetX, int offsetY)

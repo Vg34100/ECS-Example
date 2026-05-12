@@ -35,8 +35,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (x < 0 || y < 0 || x >= world.Width || y >= world.Height)
                 return;
 
-            world.Cells[world.Index(x, y)] = (byte)value;
+            int index = world.Index(x, y);
+            if (world.Cells[index] == (byte)value)
+                return;
+
+            world.Cells[index] = (byte)value;
             world.TextureDirty = true;
+            world.MarkDirty(x, y);
         }
 
         public static bool IsSolid(in DigWorldComponent world, int x, int y)
