@@ -11,6 +11,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (DigFeedbackUtils.IsHitStopActive(world))
+                return;
+
             if (!DigWorldUtils.TryGetWorld(world, out _, out var digWorld))
                 return;
 

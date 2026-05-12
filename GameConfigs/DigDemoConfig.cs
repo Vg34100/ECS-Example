@@ -13,6 +13,7 @@ using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Rendering.Systems;
 using ECS_Base.Mechanics.Movement.Systems;
+using ECS_Base.Mechanics.Audio.Systems;
 
 namespace ECS_Base.GameConfigs
 {
@@ -30,8 +31,10 @@ namespace ECS_Base.GameConfigs
 
             var statsSystem = new StatsSystem();
             systemManager.AddSystem(statsSystem);
+            systemManager.AddSystem(new AudioSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new KnockbackSystem());
+            systemManager.AddSystem(new DigFeedbackSystem());
             systemManager.AddSystem(new DigTerrainSystem());
             systemManager.AddSystem(new DigResourceBarSystem());
             systemManager.AddSystem(new DigBombSystem());
@@ -53,6 +56,9 @@ namespace ECS_Base.GameConfigs
 
             var terrainEntity = world.CreateEntity();
             world.AddComponent(terrainEntity, new DigWorldComponent(worldWidth, worldHeight, surfaceY, generated.Cells, seed));
+
+            var feedbackEntity = world.CreateEntity();
+            world.AddComponent(feedbackEntity, new DigFeedbackStateComponent());
 
             var player = world.CreateEntity();
             world.AddComponent(player, new PositionComponent(generated.PlayerSpawn.X, generated.PlayerSpawn.Y));

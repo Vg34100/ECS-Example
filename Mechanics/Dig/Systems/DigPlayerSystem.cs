@@ -28,6 +28,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public void Update(World world, float deltaTime)
         {
+            if (DigFeedbackUtils.IsHitStopActive(world))
+                return;
+
             if (!DigWorldUtils.TryGetWorld(world, out var worldEntity, out var digWorld))
                 return;
 
@@ -176,9 +179,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 case DigToolType.Pickaxe:
                     if (attackPressed && player.SwingCooldown <= 0f)
                     {
-                        MineCircle(ref digWorld, target, player.MiningRadius, ref player, world, batsToRemove, weakMode: false);
-                        player.SwingCooldown = 0.16f;
-                        terrainChanged = true;
+                        if (MineCircle(ref digWorld, target, player.MiningRadius, ref player, world, batsToRemove, weakMode: false, player.AimDirection))
+                            terrainChanged = true;
+                        player.SwingCooldown = 0.18f;
                     }
                     player.GrappleAttached = false;
                     break;
@@ -186,9 +189,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 case DigToolType.Drill:
                     if (attackHeld && player.DrillTimer <= 0f)
                     {
-                        MineCircle(ref digWorld, target, player.DrillRadius, ref player, world, batsToRemove, weakMode: true);
-                        player.DrillTimer = 0.05f;
-                        terrainChanged = true;
+                        if (MineCircle(ref digWorld, target, player.DrillRadius, ref player, world, batsToRemove, weakMode: true, player.AimDirection))
+                            terrainChanged = true;
+                        player.DrillTimer = player.HasDrillMod ? 0.038f : 0.05f;
                     }
                     player.GrappleAttached = false;
                     break;
@@ -306,11 +309,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return delta;
         }
 
-        private static void MineCircle(ref DigWorldComponent digWorld, Vector2 center, int radius, ref DigPlayerComponent player, World world, List<Entity> batsToRemove, bool weakMode)
+        private static bool MineCircle(ref DigWorldComponent digWorld, Vector2 center, int radius, ref DigPlayerComponent player, World world, List<Entity> batsToRemove, bool weakMode, Vector2 aimDirection)
         {
             int cx = (int)MathF.Round(center.X);
             int cy = (int)MathF.Round(center.Y);
             int radiusSq = radius * radius;
+            int removedCount = 0;
+            int oreCount = 0;
+            DigImpactMaterial? impactMaterial = null;
 
             foreach (var entity in world.Query<DigResourceBarComponent, PositionComponent, ColliderComponent>())
             {
@@ -324,18 +330,28 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 bar.HitPoints -= weakMode ? 1 : 2;
                 if (bar.HitPoints <= 0)
                 {
+                    bar.HitFlashTimer = 0.14f;
                     if (bar.Type == DigResourceBarType.Gold)
+                    {
                         player.Gold += bar.GoldReward;
+                        impactMaterial = DigImpactMaterial.BarGold;
+                    }
                     else
+                    {
                         player.Iron += bar.IronReward;
+                        impactMaterial = DigImpactMaterial.BarIron;
+                    }
                     world.RemoveEntity(entity);
+                    DigFeedbackUtils.TriggerMiningImpact(world, center, aimDirection, impactMaterial.Value, 6, 2, weakMode);
                 }
                 else
                 {
                     bar.HitFlashTimer = 0.14f;
                     world.AddComponent(entity, bar);
+                    impactMaterial = bar.Type == DigResourceBarType.Gold ? DigImpactMaterial.BarGold : DigImpactMaterial.BarIron;
+                    DigFeedbackUtils.TriggerMiningImpact(world, center, aimDirection, impactMaterial.Value, 3, 0, weakMode);
                 }
-                return;
+                return true;
             }
 
             for (int y = cy - radius; y <= cy + radius; y++)
@@ -353,12 +369,30 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     if (weakMode && cell == DigCellType.Rock)
                         continue;
 
+                    if (impactMaterial == null)
+                    {
+                        impactMaterial = cell switch
+                        {
+                            DigCellType.Rock => DigImpactMaterial.Rock,
+                            DigCellType.Gold => DigImpactMaterial.Gold,
+                            DigCellType.Iron => DigImpactMaterial.Iron,
+                            _ => DigImpactMaterial.Dirt
+                        };
+                    }
+
                     if (cell == DigCellType.Gold)
+                    {
                         player.Gold += 1;
+                        oreCount++;
+                    }
                     else if (cell == DigCellType.Iron)
+                    {
                         player.Iron += 1;
+                        oreCount++;
+                    }
 
                     DigWorldUtils.SetCell(ref digWorld, x, y, DigCellType.Empty);
+                    removedCount++;
                 }
             }
 
@@ -371,6 +405,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (Vector2.DistanceSquared(batCenter, center) <= (radius + 5) * (radius + 5))
                     batsToRemove.Add(bat);
             }
+
+            if (removedCount > 0 && impactMaterial.HasValue)
+                DigFeedbackUtils.TriggerMiningImpact(world, center, aimDirection, impactMaterial.Value, removedCount, oreCount, weakMode);
+
+            return removedCount > 0;
         }
 
         private static void MoveAxisX(ref PositionComponent position, ref VelocityComponent velocity, ref DigPlayerComponent player, ColliderComponent collider, DigWorldComponent digWorld, float deltaTime)
@@ -440,10 +479,30 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             Vector2 playerCenter = GetPlayerCenter(position, collider);
             float rotation = MathF.Atan2(player.AimDirection.Y, player.AimDirection.X);
+            float reach = MathF.Max(5f, player.MiningReach * 0.65f);
+            float anticipationOffset = 0f;
+            float anticipationSize = 1f;
+
+            if (player.SelectedTool == DigToolType.Pickaxe && player.SwingCooldown > 0f)
+            {
+                float progress = 1f - MathHelper.Clamp(player.SwingCooldown / 0.18f, 0f, 1f);
+                if (progress < 0.35f)
+                    anticipationOffset = MathHelper.Lerp(-3.5f, -1f, progress / 0.35f);
+                else
+                    anticipationOffset = MathHelper.Lerp(-1f, 4.5f, (progress - 0.35f) / 0.65f);
+                anticipationSize = 1.2f + (MathF.Sin(progress * MathF.PI) * 0.18f);
+            }
+            else if (player.SelectedTool == DigToolType.Drill && player.DrillTimer > 0f)
+            {
+                float pulse = 1f - MathHelper.Clamp(player.DrillTimer / (player.HasDrillMod ? 0.038f : 0.05f), 0f, 1f);
+                anticipationOffset = 2.5f + (MathF.Sin(pulse * MathF.PI) * 1.5f);
+                anticipationSize = 1.15f;
+            }
+
             Vector2 size = player.SelectedTool switch
             {
-                DigToolType.Pickaxe => new Vector2(8f, 2f),
-                DigToolType.Drill => new Vector2(10f, 2f),
+                DigToolType.Pickaxe => new Vector2(8f, 2f) * anticipationSize,
+                DigToolType.Drill => new Vector2(10f, 2f) * anticipationSize,
                 DigToolType.Grapple => new Vector2(player.GrappleAttached ? Vector2.Distance(playerCenter, player.GrappleAnchor) : 9f, 1f),
                 DigToolType.Bomb => new Vector2(5f, 5f),
                 _ => new Vector2(8f, 2f)
@@ -458,7 +517,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             };
             Vector2 center = player.SelectedTool == DigToolType.Grapple && player.GrappleAttached
                 ? (playerCenter + player.GrappleAnchor) * 0.5f
-                : playerCenter + (player.AimDirection * MathF.Max(5f, player.MiningReach * 0.65f));
+                : playerCenter + (player.AimDirection * (reach + anticipationOffset));
 
             world.AddComponent(playerEntity, new RotatedRectComponent(center, size, rotation, color));
         }
