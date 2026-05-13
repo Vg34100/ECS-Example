@@ -55,7 +55,7 @@ namespace ECS_Base.GameConfigs
             var generated = DigWorldGenerator.Generate(worldWidth, worldHeight, surfaceY, seed);
 
             var terrainEntity = world.CreateEntity();
-            world.AddComponent(terrainEntity, new DigWorldComponent(worldWidth, worldHeight, surfaceY, generated.Cells, seed));
+            world.AddComponent(terrainEntity, new DigWorldComponent(worldWidth, worldHeight, surfaceY, generated.Cells, generated.WallCells, seed));
 
             var feedbackEntity = world.CreateEntity();
             world.AddComponent(feedbackEntity, new DigFeedbackStateComponent());

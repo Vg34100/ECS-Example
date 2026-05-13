@@ -9,7 +9,22 @@ namespace ECS_Base.Mechanics.Dig.Components
         Rock = 2,
         Gold = 3,
         Iron = 4,
-        Bedrock = 5
+        Bedrock = 5,
+        Stone = 6,
+        Andesite = 7,
+        Diorite = 8,
+        Granite = 9
+    }
+
+    public enum DigWallType : byte
+    {
+        Empty = 0,
+        Dirt = 1,
+        Stone = 2,
+        Andesite = 3,
+        Diorite = 4,
+        Granite = 5,
+        Shop = 6
     }
 
     public struct DigWorldComponent
@@ -19,6 +34,7 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int Height;
         public int SurfaceY;
         public byte[] Cells;
+        public byte[] WallCells;
         public bool TextureDirty;
         public bool[] DirtyChunks;
         public int ChunkColumns;
@@ -26,12 +42,13 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float SettleTimer;
         public int Seed;
 
-        public DigWorldComponent(int width, int height, int surfaceY, byte[] cells, int seed)
+        public DigWorldComponent(int width, int height, int surfaceY, byte[] cells, byte[] wallCells, int seed)
         {
             Width = width;
             Height = height;
             SurfaceY = surfaceY;
             Cells = cells;
+            WallCells = wallCells;
             TextureDirty = true;
             ChunkColumns = (width + ChunkSize - 1) / ChunkSize;
             ChunkRows = (height + ChunkSize - 1) / ChunkSize;

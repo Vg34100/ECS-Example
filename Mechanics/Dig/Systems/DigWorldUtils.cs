@@ -27,7 +27,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static DigCellType GetCell(in DigWorldComponent world, int x, int y)
         {
             if (x < 0 || y < 0 || x >= world.Width || y >= world.Height)
-                return DigCellType.Rock;
+                return DigCellType.Stone;
             return (DigCellType)world.Cells[world.Index(x, y)];
         }
 
@@ -47,6 +47,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static bool IsSolid(in DigWorldComponent world, int x, int y)
         {
             return GetCell(world, x, y) != DigCellType.Empty;
+        }
+
+        public static bool IsStoneLike(DigCellType cell)
+        {
+            return cell == DigCellType.Rock ||
+                   cell == DigCellType.Stone ||
+                   cell == DigCellType.Andesite ||
+                   cell == DigCellType.Diorite ||
+                   cell == DigCellType.Granite;
         }
 
         public static bool CollidesWithTerrain(in DigWorldComponent world, Rectangle bounds)

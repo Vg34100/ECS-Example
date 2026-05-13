@@ -2,7 +2,6 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
-using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Camera.Systems;
 
@@ -12,14 +11,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
     {
         private readonly SpriteBatch _spriteBatch;
         private readonly CameraSystem _cameraSystem;
-        private Texture2D[] _chunkTextures;
-        private Color[][] _chunkBuffers;
-        private int[] _chunkHashes;
+        private Texture2D[] _cellTextures;
+        private Texture2D[] _wallTextures;
+        private Color[][] _cellBuffers;
+        private Color[][] _wallBuffers;
+        private int[] _cellHashes;
+        private int[] _wallHashes;
         private int _chunkColumns;
         private int _chunkRows;
         private int _worldWidth;
         private int _worldHeight;
-        private Texture2D _pixel;
 
         public DigTerrainRenderSystem(GraphicsDevice graphicsDevice, CameraSystem cameraSystem)
         {
@@ -41,25 +42,19 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 return;
 
             EnsureTextures(worldEntity, ref digWorld, world);
-            EnsurePixel();
 
             var viewMatrix = _cameraSystem.GetViewMatrix(world);
             _spriteBatch.Begin(transformMatrix: viewMatrix, samplerState: SamplerState.PointClamp);
-            DrawCaveWalls(world, digWorld);
-
             for (int chunkY = 0; chunkY < _chunkRows; chunkY++)
             {
                 for (int chunkX = 0; chunkX < _chunkColumns; chunkX++)
                 {
                     int index = (chunkY * _chunkColumns) + chunkX;
-                    var texture = _chunkTextures[index];
-                    if (texture == null)
-                        continue;
-
-                    _spriteBatch.Draw(texture, new Vector2(chunkX * DigWorldComponent.ChunkSize, chunkY * DigWorldComponent.ChunkSize), Color.White);
+                    var position = new Vector2(chunkX * DigWorldComponent.ChunkSize, chunkY * DigWorldComponent.ChunkSize);
+                    _spriteBatch.Draw(_wallTextures[index], position, Color.White);
+                    _spriteBatch.Draw(_cellTextures[index], position, Color.White);
                 }
             }
-
             _spriteBatch.End();
         }
 
@@ -67,7 +62,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             digWorld.EnsureDirtyChunks();
 
-            if (_chunkTextures == null ||
+            if (_cellTextures == null ||
                 _worldWidth != digWorld.Width ||
                 _worldHeight != digWorld.Height ||
                 _chunkColumns != digWorld.ChunkColumns ||
@@ -78,9 +73,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 _worldHeight = digWorld.Height;
                 _chunkColumns = digWorld.ChunkColumns;
                 _chunkRows = digWorld.ChunkRows;
-                _chunkTextures = new Texture2D[_chunkColumns * _chunkRows];
-                _chunkBuffers = new Color[_chunkTextures.Length][];
-                _chunkHashes = new int[_chunkTextures.Length];
+                int chunkCount = _chunkColumns * _chunkRows;
+                _cellTextures = new Texture2D[chunkCount];
+                _wallTextures = new Texture2D[chunkCount];
+                _cellBuffers = new Color[chunkCount][];
+                _wallBuffers = new Color[chunkCount][];
+                _cellHashes = new int[chunkCount];
+                _wallHashes = new int[chunkCount];
 
                 for (int chunkY = 0; chunkY < _chunkRows; chunkY++)
                 {
@@ -89,9 +88,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         int index = (chunkY * _chunkColumns) + chunkX;
                         int width = GetChunkWidth(digWorld, chunkX);
                         int height = GetChunkHeight(digWorld, chunkY);
-                        _chunkTextures[index] = new Texture2D(_spriteBatch.GraphicsDevice, width, height);
-                        _chunkBuffers[index] = new Color[width * height];
-                        _chunkHashes[index] = int.MinValue;
+                        _cellTextures[index] = new Texture2D(_spriteBatch.GraphicsDevice, width, height);
+                        _wallTextures[index] = new Texture2D(_spriteBatch.GraphicsDevice, width, height);
+                        _cellBuffers[index] = new Color[width * height];
+                        _wallBuffers[index] = new Color[width * height];
+                        _cellHashes[index] = int.MinValue;
+                        _wallHashes[index] = int.MinValue;
                     }
                 }
 
@@ -99,22 +101,30 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             bool uploadedAny = false;
-            for (int chunkIndex = 0; chunkIndex < _chunkTextures.Length; chunkIndex++)
+            for (int chunkIndex = 0; chunkIndex < _cellTextures.Length; chunkIndex++)
             {
                 int chunkX = chunkIndex % _chunkColumns;
                 int chunkY = chunkIndex / _chunkColumns;
-                int hash = ComputeChunkHash(digWorld, chunkX, chunkY);
+                int cellHash = ComputeChunkHash(digWorld.Cells, digWorld, chunkX, chunkY, 17);
+                int wallHash = ComputeChunkHash(digWorld.WallCells, digWorld, chunkX, chunkY, 23);
                 bool markedDirty = digWorld.TextureDirty &&
                     digWorld.DirtyChunks != null &&
                     chunkIndex < digWorld.DirtyChunks.Length &&
                     digWorld.DirtyChunks[chunkIndex];
 
-                if (!markedDirty && _chunkHashes[chunkIndex] == hash)
-                    continue;
+                if (markedDirty || _cellHashes[chunkIndex] != cellHash)
+                {
+                    UpdateCellChunk(digWorld, chunkX, chunkY, chunkIndex);
+                    _cellHashes[chunkIndex] = cellHash;
+                    uploadedAny = true;
+                }
 
-                UpdateChunk(digWorld, chunkX, chunkY, chunkIndex);
-                _chunkHashes[chunkIndex] = hash;
-                uploadedAny = true;
+                if (markedDirty || _wallHashes[chunkIndex] != wallHash)
+                {
+                    UpdateWallChunk(digWorld, chunkX, chunkY, chunkIndex);
+                    _wallHashes[chunkIndex] = wallHash;
+                    uploadedAny = true;
+                }
             }
 
             if (digWorld.TextureDirty || uploadedAny)
@@ -124,13 +134,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
         }
 
-        private void UpdateChunk(DigWorldComponent digWorld, int chunkX, int chunkY, int chunkIndex)
+        private void UpdateCellChunk(DigWorldComponent digWorld, int chunkX, int chunkY, int chunkIndex)
         {
             int startX = chunkX * DigWorldComponent.ChunkSize;
             int startY = chunkY * DigWorldComponent.ChunkSize;
             int width = GetChunkWidth(digWorld, chunkX);
             int height = GetChunkHeight(digWorld, chunkY);
-            var buffer = _chunkBuffers[chunkIndex];
+            var buffer = _cellBuffers[chunkIndex];
 
             int write = 0;
             for (int y = 0; y < height; y++)
@@ -144,11 +154,37 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
             }
 
-            _chunkTextures[chunkIndex].SetData(buffer);
+            _cellTextures[chunkIndex].SetData(buffer);
         }
 
-        private static int ComputeChunkHash(DigWorldComponent digWorld, int chunkX, int chunkY)
+        private void UpdateWallChunk(DigWorldComponent digWorld, int chunkX, int chunkY, int chunkIndex)
         {
+            int startX = chunkX * DigWorldComponent.ChunkSize;
+            int startY = chunkY * DigWorldComponent.ChunkSize;
+            int width = GetChunkWidth(digWorld, chunkX);
+            int height = GetChunkHeight(digWorld, chunkY);
+            var buffer = _wallBuffers[chunkIndex];
+
+            int write = 0;
+            for (int y = 0; y < height; y++)
+            {
+                int worldY = startY + y;
+                int row = worldY * digWorld.Width;
+                for (int x = 0; x < width; x++)
+                {
+                    int worldX = startX + x;
+                    buffer[write++] = GetWallColor((DigWallType)digWorld.WallCells[row + worldX], worldX, worldY, digWorld);
+                }
+            }
+
+            _wallTextures[chunkIndex].SetData(buffer);
+        }
+
+        private static int ComputeChunkHash(byte[] source, DigWorldComponent digWorld, int chunkX, int chunkY, int seed)
+        {
+            if (source == null)
+                return 0;
+
             int startX = chunkX * DigWorldComponent.ChunkSize;
             int startY = chunkY * DigWorldComponent.ChunkSize;
             int width = GetChunkWidth(digWorld, chunkX);
@@ -156,12 +192,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             unchecked
             {
-                int hash = 17;
+                int hash = seed;
                 for (int y = 0; y < height; y++)
                 {
                     int row = (startY + y) * digWorld.Width;
                     for (int x = 0; x < width; x++)
-                        hash = (hash * 31) + digWorld.Cells[row + startX + x];
+                        hash = (hash * 31) + source[row + startX + x];
                 }
                 return hash;
             }
@@ -170,13 +206,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private static int GetChunkWidth(DigWorldComponent digWorld, int chunkX)
         {
             int startX = chunkX * DigWorldComponent.ChunkSize;
-            return System.Math.Min(DigWorldComponent.ChunkSize, digWorld.Width - startX);
+            return Math.Min(DigWorldComponent.ChunkSize, digWorld.Width - startX);
         }
 
         private static int GetChunkHeight(DigWorldComponent digWorld, int chunkY)
         {
             int startY = chunkY * DigWorldComponent.ChunkSize;
-            return System.Math.Min(DigWorldComponent.ChunkSize, digWorld.Height - startY);
+            return Math.Min(DigWorldComponent.ChunkSize, digWorld.Height - startY);
         }
 
         private static Color GetCellColor(DigCellType cell, int x, int y, DigWorldComponent digWorld)
@@ -184,22 +220,25 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (cell == DigCellType.Empty)
                 return Color.Transparent;
 
-            float depth = MathHelper.Clamp((float)(y - digWorld.SurfaceY) / Math.Max(1, digWorld.Height - digWorld.SurfaceY), 0f, 1f);
             int noise = Hash(x, y, digWorld.Seed);
             int shade = ((noise & 7) - 3);
             Color baseColor = cell switch
             {
                 DigCellType.Dirt => new Color(105 + shade, 69 + shade, 42 + shade),
                 DigCellType.Rock => new Color(76 + shade, 80 + shade, 88 + shade),
+                DigCellType.Stone => new Color(76 + shade, 80 + shade, 88 + shade),
+                DigCellType.Andesite => new Color(88 + shade, 94 + shade, 92 + shade),
+                DigCellType.Diorite => new Color(112 + shade, 112 + shade, 108 + shade),
+                DigCellType.Granite => new Color(104 + shade, 82 + shade, 74 + shade),
                 DigCellType.Gold => new Color(212 + (shade * 2), 166 + shade, 45),
                 DigCellType.Iron => new Color(142 + shade, 105 + shade, 84 + shade),
                 DigCellType.Bedrock => new Color(28, 30, 38),
                 _ => Color.Magenta
             };
 
+            float depth = MathHelper.Clamp((float)(y - digWorld.SurfaceY) / Math.Max(1, digWorld.Height - digWorld.SurfaceY), 0f, 1f);
             Color depthTint = Color.Lerp(new Color(116, 88, 58), new Color(60, 62, 70), depth);
-            float tintAmount = cell == DigCellType.Dirt ? 0.08f : 0.12f;
-            baseColor = Color.Lerp(baseColor, depthTint, tintAmount);
+            baseColor = Color.Lerp(baseColor, depthTint, cell == DigCellType.Dirt ? 0.08f : 0.12f);
 
             if (cell == DigCellType.Dirt)
             {
@@ -208,12 +247,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 else if ((noise % 53) == 0)
                     baseColor = Lighten(baseColor, 12);
             }
-            else if (cell == DigCellType.Rock || cell == DigCellType.Bedrock)
+            else if (DigWorldUtils.IsStoneLike(cell) || cell == DigCellType.Bedrock)
             {
-                if (cell == DigCellType.Rock)
-                    baseColor = GetRockVariantColor(x, y, digWorld, noise, baseColor);
-                else if ((noise % 83) == 0)
+                if ((noise % 83) == 0)
                     baseColor = Lighten(baseColor, 8);
+                else if ((noise % 47) == 0)
+                    baseColor = Darken(baseColor, 8);
             }
             else if (cell == DigCellType.Gold || cell == DigCellType.Iron)
             {
@@ -226,113 +265,30 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return baseColor;
         }
 
-        private static Color GetRockVariantColor(int x, int y, DigWorldComponent digWorld, int noise, Color fallback)
+        private static Color GetWallColor(DigWallType wall, int x, int y, DigWorldComponent digWorld)
         {
-            int coarse = Hash(x / 9, y / 9, digWorld.Seed + 211) % 4;
-            Color stone = coarse switch
+            if (wall == DigWallType.Empty)
+                return Color.Transparent;
+
+            int noise = Hash(x, y, digWorld.Seed + 811);
+            int shade = (noise & 7) - 3;
+            Color color = wall switch
             {
-                0 => new Color(78, 82, 90),   // stone
-                1 => new Color(88, 94, 92),   // andesite
-                2 => new Color(112, 112, 108), // diorite
-                3 => new Color(104, 82, 74),  // granite
-                _ => fallback
+                DigWallType.Dirt => new Color(58 + shade, 42 + shade, 31 + shade, 132),
+                DigWallType.Stone => new Color(42 + shade, 45 + shade, 52 + shade, 145),
+                DigWallType.Andesite => new Color(48 + shade, 54 + shade, 52 + shade, 145),
+                DigWallType.Diorite => new Color(68 + shade, 68 + shade, 65 + shade, 145),
+                DigWallType.Granite => new Color(62 + shade, 46 + shade, 42 + shade, 145),
+                DigWallType.Shop => new Color(55 + shade, 42 + shade, 34 + shade, 170),
+                _ => Color.Transparent
             };
 
-            int speckle = ((noise >> 3) & 5) - 2;
-            stone = new Color(
-                Math.Clamp(stone.R + speckle, 0, 255),
-                Math.Clamp(stone.G + speckle, 0, 255),
-                Math.Clamp(stone.B + speckle, 0, 255));
+            if ((noise % 19) == 0)
+                color = Lighten(color, 10);
+            else if ((noise % 23) == 0)
+                color = Darken(color, 12);
 
-            if ((noise % 37) == 0)
-                stone = Darken(stone, 12);
-            else if ((noise % 61) == 0)
-                stone = Lighten(stone, 10);
-
-            return stone;
-        }
-
-        private void DrawCaveWalls(World world, DigWorldComponent digWorld)
-        {
-            if (!TryGetCamera(world, out var camera))
-                return;
-
-            var view = GetVisibleBounds(camera, digWorld, padding: 0);
-            int step = 8;
-            for (int y = AlignDown(view.Top, step); y < view.Bottom; y += step)
-            {
-                for (int x = AlignDown(view.Left, step); x < view.Right; x += step)
-                {
-                    if (!IsMostlyOpen(digWorld, x, y, step))
-                        continue;
-
-                    float depth = MathHelper.Clamp((float)(y - digWorld.SurfaceY) / Math.Max(1, digWorld.Height - digWorld.SurfaceY), 0f, 1f);
-                    int hash = Hash(x / step, y / step, digWorld.Seed + 503);
-                    Color baseWall = Color.Lerp(new Color(38, 31, 29, 150), new Color(28, 33, 39, 170), depth);
-                    int shade = (hash & 7) - 3;
-                    var color = new Color(
-                        Math.Clamp(baseWall.R + shade, 0, 255),
-                        Math.Clamp(baseWall.G + shade, 0, 255),
-                        Math.Clamp(baseWall.B + shade, 0, 255),
-                        baseWall.A);
-
-                    _spriteBatch.Draw(_pixel, new Rectangle(x, y, step, step), color);
-
-                    if ((hash % 11) == 0)
-                        _spriteBatch.Draw(_pixel, new Rectangle(x + 1, y + 1, 2, 1), new Color(75, 66, 58, 95));
-                    else if ((hash % 17) == 0)
-                        _spriteBatch.Draw(_pixel, new Rectangle(x + 4, y + 2, 1, 3), new Color(18, 20, 24, 85));
-                }
-            }
-        }
-
-        private static bool IsMostlyOpen(DigWorldComponent digWorld, int x, int y, int size)
-        {
-            int open = 0;
-            int total = 0;
-            for (int yy = y; yy < y + size && yy < digWorld.Height; yy += 2)
-            {
-                for (int xx = x; xx < x + size && xx < digWorld.Width; xx += 2)
-                {
-                    total++;
-                    if (DigWorldUtils.GetCell(digWorld, xx, yy) == DigCellType.Empty)
-                        open++;
-                }
-            }
-
-            return total > 0 && open >= total - 1;
-        }
-
-        private bool TryGetCamera(World world, out CameraComponent camera)
-        {
-            foreach (var entity in world.Query<CameraComponent>())
-            {
-                camera = world.GetComponent<CameraComponent>(entity);
-                if (camera.IsActive)
-                    return true;
-            }
-
-            camera = default;
-            return false;
-        }
-
-        private Rectangle GetVisibleBounds(CameraComponent camera, DigWorldComponent digWorld, int padding)
-        {
-            var viewport = _spriteBatch.GraphicsDevice.Viewport;
-            int left = Math.Max(0, (int)Math.Floor(camera.Position.X) - padding);
-            int top = Math.Max(0, (int)Math.Floor(camera.Position.Y) - padding);
-            int right = Math.Min(digWorld.Width, (int)Math.Ceiling(camera.Position.X + (viewport.Width / camera.Zoom)) + padding);
-            int bottom = Math.Min(digWorld.Height, (int)Math.Ceiling(camera.Position.Y + (viewport.Height / camera.Zoom)) + padding);
-            return new Rectangle(left, top, Math.Max(1, right - left), Math.Max(1, bottom - top));
-        }
-
-        private void EnsurePixel()
-        {
-            if (_pixel != null)
-                return;
-
-            _pixel = new Texture2D(_spriteBatch.GraphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            return color;
         }
 
         private static int Hash(int x, int y, int seed)
@@ -346,17 +302,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 h *= 1274126177;
                 return h & 0x7fffffff;
             }
-        }
-
-        private static int PositiveModulo(int value, int divisor)
-        {
-            int result = value % divisor;
-            return result < 0 ? result + divisor : result;
-        }
-
-        private static int AlignDown(int value, int step)
-        {
-            return value - PositiveModulo(value, step);
         }
 
         private static Color Lighten(Color color, int amount)
@@ -379,15 +324,20 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         private void DisposeTextures()
         {
-            if (_chunkTextures == null)
-                return;
+            if (_cellTextures != null)
+                foreach (var texture in _cellTextures)
+                    texture?.Dispose();
 
-            foreach (var texture in _chunkTextures)
-                texture?.Dispose();
+            if (_wallTextures != null)
+                foreach (var texture in _wallTextures)
+                    texture?.Dispose();
 
-            _chunkTextures = null;
-            _chunkBuffers = null;
-            _chunkHashes = null;
+            _cellTextures = null;
+            _wallTextures = null;
+            _cellBuffers = null;
+            _wallBuffers = null;
+            _cellHashes = null;
+            _wallHashes = null;
         }
     }
 }

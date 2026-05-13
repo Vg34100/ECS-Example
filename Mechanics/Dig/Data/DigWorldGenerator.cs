@@ -21,6 +21,7 @@ namespace ECS_Base.Mechanics.Dig.Data
     public sealed class DigWorldGenerationResult
     {
         public byte[] Cells { get; init; }
+        public byte[] WallCells { get; init; }
         public Vector2 PlayerSpawn { get; init; }
         public List<Vector2> BatSpawns { get; init; } = new();
         public List<DigResourceBarSpawn> ResourceBars { get; init; } = new();
@@ -34,13 +35,18 @@ namespace ECS_Base.Mechanics.Dig.Data
         {
             var random = new Random(seed);
             var cells = new byte[width * height];
+            var wallCells = new byte[width * height];
             int dirtDepth = Math.Min(height - 32, surfaceY + 220);
 
             for (int y = surfaceY; y < height; y++)
             {
                 for (int x = 0; x < width; x++)
-                    cells[(y * width) + x] = y < dirtDepth ? (byte)DigCellType.Dirt : (byte)DigCellType.Rock;
+                    cells[(y * width) + x] = y < dirtDepth ? (byte)DigCellType.Dirt : (byte)DigCellType.Stone;
             }
+
+            AddStoneMaterialBlobs(cells, width, height, random, dirtDepth - 18, DigCellType.Andesite, 22, 18, 46);
+            AddStoneMaterialBlobs(cells, width, height, random, dirtDepth + 8, DigCellType.Diorite, 18, 16, 40);
+            AddStoneMaterialBlobs(cells, width, height, random, dirtDepth + 34, DigCellType.Granite, 20, 18, 48);
 
             int caveStartY = surfaceY + 10;
             bool[] open = new bool[width * height];
@@ -84,9 +90,11 @@ namespace ECS_Base.Mechanics.Dig.Data
             CarveWorm(open, width, height, random, spawnX, surfaceY + 8, 44, 2, 5, 0.35f);
 
             ApplyOpenMap(cells, open);
+            GenerateWallLayer(wallCells, cells, width, height, random, surfaceY, dirtDepth);
             CleanStrayPixels(cells, width, height, surfaceY, 2);
             AddBedrockBounds(cells, width, height, surfaceY);
             AddBedrockVeins(cells, width, height, random, surfaceY + 18, 26);
+            PreSettleTerrain(cells, width, height, surfaceY, 160);
 
             var shops = new List<DigShopSpawn>();
             for (int i = 0; i < 2; i++)
@@ -143,6 +151,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             return new DigWorldGenerationResult
             {
                 Cells = cells,
+                WallCells = wallCells,
                 PlayerSpawn = new Vector2(spawnX, spawnY),
                 BatSpawns = bats,
                 ResourceBars = resourceBars,
@@ -225,6 +234,147 @@ namespace ECS_Base.Mechanics.Dig.Data
             for (int i = 0; i < cells.Length; i++)
                 if (open[i])
                     cells[i] = (byte)DigCellType.Empty;
+        }
+
+        private static void GenerateWallLayer(byte[] walls, byte[] cells, int width, int height, Random random, int surfaceY, int dirtDepth)
+        {
+            for (int i = 0; i < walls.Length; i++)
+                walls[i] = (byte)DigWallType.Empty;
+
+            for (int y = surfaceY + 8; y < height - 4; y++)
+            {
+                for (int x = 4; x < width - 4; x++)
+                {
+                    float depthT = (float)(y - surfaceY) / Math.Max(1, height - surfaceY);
+                    int chance = y < dirtDepth ? 8 : 12;
+                    chance += depthT > 0.65f ? 4 : 0;
+                    if (random.Next(100) < chance)
+                        PaintWallBlob(walls, cells, width, height, x, y, random.Next(9, 24), random.Next(6, 18), PickWallForCell(cells[(y * width) + x], y, dirtDepth));
+                }
+            }
+
+            for (int pass = 0; pass < 3; pass++)
+                SmoothWalls(walls, width, height, surfaceY);
+        }
+
+        private static DigWallType PickWallForCell(byte cell, int y, int dirtDepth)
+        {
+            var type = (DigCellType)cell;
+            if (type == DigCellType.Dirt || y < dirtDepth)
+                return DigWallType.Dirt;
+
+            return type switch
+            {
+                DigCellType.Andesite => DigWallType.Andesite,
+                DigCellType.Diorite => DigWallType.Diorite,
+                DigCellType.Granite => DigWallType.Granite,
+                _ => DigWallType.Stone
+            };
+        }
+
+        private static void PaintWallBlob(byte[] walls, byte[] cells, int width, int height, int cx, int cy, int radiusX, int radiusY, DigWallType type)
+        {
+            int minX = Math.Max(1, cx - radiusX);
+            int maxX = Math.Min(width - 2, cx + radiusX);
+            int minY = Math.Max(1, cy - radiusY);
+            int maxY = Math.Min(height - 2, cy + radiusY);
+
+            for (int y = minY; y <= maxY; y++)
+            {
+                for (int x = minX; x <= maxX; x++)
+                {
+                    float nx = (float)(x - cx) / Math.Max(1, radiusX);
+                    float ny = (float)(y - cy) / Math.Max(1, radiusY);
+                    if ((nx * nx) + (ny * ny) > 1f)
+                        continue;
+
+                    if ((DigCellType)cells[(y * width) + x] == DigCellType.Bedrock)
+                        continue;
+
+                    walls[(y * width) + x] = (byte)type;
+                }
+            }
+        }
+
+        private static void SmoothWalls(byte[] walls, int width, int height, int surfaceY)
+        {
+            var copy = (byte[])walls.Clone();
+            for (int y = surfaceY + 2; y < height - 2; y++)
+            {
+                for (int x = 2; x < width - 2; x++)
+                {
+                    int index = (y * width) + x;
+                    if (copy[index] == (byte)DigWallType.Empty)
+                        continue;
+
+                    int same = 0;
+                    int solid = 0;
+                    for (int oy = -1; oy <= 1; oy++)
+                    {
+                        for (int ox = -1; ox <= 1; ox++)
+                        {
+                            if (ox == 0 && oy == 0)
+                                continue;
+
+                            byte neighbor = copy[((y + oy) * width) + (x + ox)];
+                            if (neighbor != (byte)DigWallType.Empty)
+                                solid++;
+                            if (neighbor == copy[index])
+                                same++;
+                        }
+                    }
+
+                    if (solid <= 2)
+                        walls[index] = (byte)DigWallType.Empty;
+                    else if (same <= 1)
+                        walls[index] = MostCommonWall(copy, width, x, y);
+                }
+            }
+        }
+
+        private static byte MostCommonWall(byte[] walls, int width, int x, int y)
+        {
+            Span<int> counts = stackalloc int[7];
+            for (int oy = -1; oy <= 1; oy++)
+                for (int ox = -1; ox <= 1; ox++)
+                    counts[walls[((y + oy) * width) + (x + ox)]]++;
+
+            int best = 0;
+            for (int i = 1; i < counts.Length; i++)
+                if (counts[i] > counts[best])
+                    best = i;
+            return (byte)best;
+        }
+
+        private static void AddStoneMaterialBlobs(byte[] cells, int width, int height, Random random, int startY, DigCellType type, int count, int minRadius, int maxRadius)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                int cx = random.Next(20, width - 20);
+                int cy = random.Next(Math.Clamp(startY, 4, height - 24), height - 16);
+                PaintStoneBlob(cells, width, height, cx, cy, random.Next(minRadius, maxRadius + 1), random.Next(minRadius / 2, maxRadius), type);
+            }
+        }
+
+        private static void PaintStoneBlob(byte[] cells, int width, int height, int cx, int cy, int radiusX, int radiusY, DigCellType type)
+        {
+            for (int y = cy - radiusY; y <= cy + radiusY; y++)
+            {
+                for (int x = cx - radiusX; x <= cx + radiusX; x++)
+                {
+                    if (x < 1 || y < 1 || x >= width - 1 || y >= height - 1)
+                        continue;
+
+                    float nx = (float)(x - cx) / Math.Max(1, radiusX);
+                    float ny = (float)(y - cy) / Math.Max(1, radiusY);
+                    if ((nx * nx) + (ny * ny) > 1f)
+                        continue;
+
+                    var cell = (DigCellType)cells[(y * width) + x];
+                    if (cell == DigCellType.Stone || cell == DigCellType.Rock || cell == DigCellType.Andesite || cell == DigCellType.Diorite || cell == DigCellType.Granite)
+                        cells[(y * width) + x] = (byte)type;
+                }
+            }
         }
 
         private static void CleanStrayPixels(byte[] cells, int width, int height, int surfaceY, int passes)
@@ -369,6 +519,108 @@ namespace ECS_Base.Mechanics.Dig.Data
                 for (int yy = y + roomHeight - 8; yy < y + roomHeight - 3; yy++)
                     if (xx >= 1 && yy >= 1 && xx < width - 1 && yy < height - 1)
                         cells[(yy * width) + xx] = (byte)DigCellType.Empty;
+        }
+
+        private static void PreSettleTerrain(byte[] cells, int width, int height, int surfaceY, int maxPasses)
+        {
+            bool leftToRight = true;
+            for (int pass = 0; pass < maxPasses; pass++)
+            {
+                bool changed = false;
+                int startX = leftToRight ? 1 : width - 2;
+                int endX = leftToRight ? width - 1 : 0;
+                int stepX = leftToRight ? 1 : -1;
+                leftToRight = !leftToRight;
+
+                for (int y = height - 2; y >= surfaceY; y--)
+                {
+                    for (int x = startX; x != endX; x += stepX)
+                    {
+                        var cell = (DigCellType)cells[(y * width) + x];
+                        if (cell == DigCellType.Empty || cell == DigCellType.Bedrock)
+                            continue;
+
+                        bool belowEmpty = cells[((y + 1) * width) + x] == (byte)DigCellType.Empty;
+                        bool lowerLeftEmpty = cells[((y + 1) * width) + x - 1] == (byte)DigCellType.Empty;
+                        bool lowerRightEmpty = cells[((y + 1) * width) + x + 1] == (byte)DigCellType.Empty;
+                        bool leftEmpty = cells[(y * width) + x - 1] == (byte)DigCellType.Empty;
+                        bool rightEmpty = cells[(y * width) + x + 1] == (byte)DigCellType.Empty;
+
+                        if (!belowEmpty && !(cell == DigCellType.Dirt && ((leftEmpty && lowerLeftEmpty) || (rightEmpty && lowerRightEmpty))))
+                            continue;
+
+                        if (IsStable(cells, width, height, x, y, cell))
+                            continue;
+
+                        if (belowEmpty)
+                        {
+                            cells[((y + 1) * width) + x] = (byte)cell;
+                            cells[(y * width) + x] = (byte)DigCellType.Empty;
+                            changed = true;
+                        }
+                        else if (cell == DigCellType.Dirt && leftEmpty && lowerLeftEmpty)
+                        {
+                            cells[((y + 1) * width) + x - 1] = (byte)cell;
+                            cells[(y * width) + x] = (byte)DigCellType.Empty;
+                            changed = true;
+                        }
+                        else if (cell == DigCellType.Dirt && rightEmpty && lowerRightEmpty)
+                        {
+                            cells[((y + 1) * width) + x + 1] = (byte)cell;
+                            cells[(y * width) + x] = (byte)DigCellType.Empty;
+                            changed = true;
+                        }
+                    }
+                }
+
+                if (!changed)
+                    break;
+            }
+        }
+
+        private static bool IsStable(byte[] cells, int width, int height, int x, int y, DigCellType cell)
+        {
+            if (cell == DigCellType.Dirt)
+                return CountSolidNeighbors(cells, width, height, x, y, 2) >= 11;
+
+            if (IsStoneLike(cell) || cell == DigCellType.Iron || cell == DigCellType.Gold)
+                return CountSolidNeighbors(cells, width, height, x, y, 3) >= 18;
+
+            return true;
+        }
+
+        private static int CountSolidNeighbors(byte[] cells, int width, int height, int x, int y, int radius)
+        {
+            int count = 0;
+            for (int oy = -radius; oy <= radius; oy++)
+            {
+                for (int ox = -radius; ox <= radius; ox++)
+                {
+                    if (ox == 0 && oy == 0)
+                        continue;
+
+                    int xx = x + ox;
+                    int yy = y + oy;
+                    if (xx < 0 || yy < 0 || xx >= width || yy >= height)
+                    {
+                        count++;
+                        continue;
+                    }
+
+                    if (cells[(yy * width) + xx] != (byte)DigCellType.Empty)
+                        count++;
+                }
+            }
+            return count;
+        }
+
+        private static bool IsStoneLike(DigCellType cell)
+        {
+            return cell == DigCellType.Rock ||
+                   cell == DigCellType.Stone ||
+                   cell == DigCellType.Andesite ||
+                   cell == DigCellType.Diorite ||
+                   cell == DigCellType.Granite;
         }
 
         private static bool TryFindOpenPocket(byte[] cells, int width, int height, Random random, int minY, int maxY, int halfWidth, int halfHeight, out Vector2 point)

@@ -366,7 +366,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     DigCellType cell = DigWorldUtils.GetCell(digWorld, x, y);
                     if (cell == DigCellType.Empty || cell == DigCellType.Bedrock)
                         continue;
-                    if (weakMode && cell == DigCellType.Rock)
+                    if (weakMode && DigWorldUtils.IsStoneLike(cell))
                         continue;
 
                     if (impactMaterial == null)
@@ -374,6 +374,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         impactMaterial = cell switch
                         {
                             DigCellType.Rock => DigImpactMaterial.Rock,
+                            DigCellType.Stone => DigImpactMaterial.Rock,
+                            DigCellType.Andesite => DigImpactMaterial.Rock,
+                            DigCellType.Diorite => DigImpactMaterial.Rock,
+                            DigCellType.Granite => DigImpactMaterial.Rock,
                             DigCellType.Gold => DigImpactMaterial.Gold,
                             DigCellType.Iron => DigImpactMaterial.Iron,
                             _ => DigImpactMaterial.Dirt

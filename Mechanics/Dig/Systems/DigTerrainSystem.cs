@@ -81,7 +81,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (cell == DigCellType.Dirt)
                 return CountSolidNeighbors(world, x, y, 2) >= 11;
 
-            if (cell == DigCellType.Rock || cell == DigCellType.Iron || cell == DigCellType.Gold)
+            if (DigWorldUtils.IsStoneLike(cell) || cell == DigCellType.Iron || cell == DigCellType.Gold)
                 return CountSolidNeighbors(world, x, y, 3) >= 18;
 
             return true;
