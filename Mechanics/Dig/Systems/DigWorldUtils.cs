@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
@@ -41,7 +42,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             world.Cells[index] = (byte)value;
             world.TextureDirty = true;
-            world.MarkDirty(x, y);
         }
 
         public static bool IsSolid(in DigWorldComponent world, int x, int y)
@@ -50,6 +50,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
         }
 
         public static bool CollidesWithTerrain(in DigWorldComponent world, Rectangle bounds)
+        {
+            return CollidesWithTerrain(world, bounds, ignoreLooseDebris: false);
+        }
+
+        public static bool CollidesWithTerrain(in DigWorldComponent world, Rectangle bounds, bool ignoreLooseDebris)
         {
             int left = bounds.Left;
             int right = bounds.Right - 1;
@@ -60,7 +65,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 for (int x = left; x <= right; x++)
                 {
-                    if (IsSolid(world, x, y))
+                    if (IsSolid(world, x, y) && !(ignoreLooseDebris && IsLooseDebrisCell(world, x, y)))
                         return true;
                 }
             }
@@ -70,6 +75,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public static bool TryFindNearestFreeSpot(in DigWorldComponent world, Rectangle bounds, int maxRadius, out Point freeOffset)
         {
+            return TryFindNearestFreeSpot(world, bounds, maxRadius, ignoreLooseDebris: false, out freeOffset);
+        }
+
+        public static bool TryFindNearestFreeSpot(in DigWorldComponent world, Rectangle bounds, int maxRadius, bool ignoreLooseDebris, out Point freeOffset)
+        {
             for (int radius = 1; radius <= maxRadius; radius++)
             {
                 for (int y = -radius; y <= radius; y++)
@@ -78,7 +88,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     {
                         var shifted = bounds;
                         shifted.Offset(x, y);
-                        if (!CollidesWithTerrain(world, shifted))
+                        if (!CollidesWithTerrain(world, shifted, ignoreLooseDebris))
                         {
                             freeOffset = new Point(x, y);
                             return true;
@@ -89,6 +99,58 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             freeOffset = Point.Zero;
             return false;
+        }
+
+        public static bool IsLooseDebrisCell(in DigWorldComponent world, int x, int y)
+        {
+            DigCellType cell = GetCell(world, x, y);
+            if (cell == DigCellType.Empty || cell == DigCellType.Bedrock)
+                return false;
+
+            var cluster = new List<Point>();
+            var queue = new Queue<Point>();
+            var visited = new HashSet<Point>();
+            var start = new Point(x, y);
+            queue.Enqueue(start);
+            visited.Add(start);
+
+            while (queue.Count > 0)
+            {
+                var point = queue.Dequeue();
+                cluster.Add(point);
+                if (cluster.Count > 3)
+                    return false;
+
+                foreach (var neighbor in GetFourNeighbors(point))
+                {
+                    if (visited.Contains(neighbor))
+                        continue;
+
+                    if (GetCell(world, neighbor.X, neighbor.Y) != cell)
+                        continue;
+
+                    visited.Add(neighbor);
+                    queue.Enqueue(neighbor);
+                }
+            }
+
+            foreach (var point in cluster)
+            {
+                var below = new Point(point.X, point.Y + 1);
+                DigCellType belowCell = GetCell(world, below.X, below.Y);
+                if (belowCell != DigCellType.Empty && !visited.Contains(below))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static IEnumerable<Point> GetFourNeighbors(Point point)
+        {
+            yield return new Point(point.X + 1, point.Y);
+            yield return new Point(point.X - 1, point.Y);
+            yield return new Point(point.X, point.Y + 1);
+            yield return new Point(point.X, point.Y - 1);
         }
 
         public static bool TryRaycastSolid(in DigWorldComponent world, Vector2 origin, Vector2 direction, float maxDistance, out Point hit)
