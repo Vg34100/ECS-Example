@@ -12,6 +12,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private readonly CameraSystem _cameraSystem;
         private Texture2D[] _chunkTextures;
         private Color[][] _chunkBuffers;
+        private int[] _chunkHashes;
         private int _chunkColumns;
         private int _chunkRows;
         private int _worldWidth;
@@ -72,6 +73,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 _chunkRows = digWorld.ChunkRows;
                 _chunkTextures = new Texture2D[_chunkColumns * _chunkRows];
                 _chunkBuffers = new Color[_chunkTextures.Length][];
+                _chunkHashes = new int[_chunkTextures.Length];
 
                 for (int chunkY = 0; chunkY < _chunkRows; chunkY++)
                 {
@@ -82,27 +84,37 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         int height = GetChunkHeight(digWorld, chunkY);
                         _chunkTextures[index] = new Texture2D(_spriteBatch.GraphicsDevice, width, height);
                         _chunkBuffers[index] = new Color[width * height];
+                        _chunkHashes[index] = int.MinValue;
                     }
                 }
 
                 digWorld.MarkAllChunksDirty();
             }
 
-            if (!digWorld.TextureDirty)
-                return;
-
-            for (int chunkIndex = 0; chunkIndex < digWorld.DirtyChunks.Length; chunkIndex++)
+            bool uploadedAny = false;
+            for (int chunkIndex = 0; chunkIndex < _chunkTextures.Length; chunkIndex++)
             {
-                if (!digWorld.DirtyChunks[chunkIndex])
-                    continue;
-
                 int chunkX = chunkIndex % _chunkColumns;
                 int chunkY = chunkIndex / _chunkColumns;
+                int hash = ComputeChunkHash(digWorld, chunkX, chunkY);
+                bool markedDirty = digWorld.TextureDirty &&
+                    digWorld.DirtyChunks != null &&
+                    chunkIndex < digWorld.DirtyChunks.Length &&
+                    digWorld.DirtyChunks[chunkIndex];
+
+                if (!markedDirty && _chunkHashes[chunkIndex] == hash)
+                    continue;
+
                 UpdateChunk(digWorld, chunkX, chunkY, chunkIndex);
+                _chunkHashes[chunkIndex] = hash;
+                uploadedAny = true;
             }
 
-            digWorld.ClearDirtyChunks();
-            world.AddComponent(worldEntity, digWorld);
+            if (digWorld.TextureDirty || uploadedAny)
+            {
+                digWorld.ClearDirtyChunks();
+                world.AddComponent(worldEntity, digWorld);
+            }
         }
 
         private void UpdateChunk(DigWorldComponent digWorld, int chunkX, int chunkY, int chunkIndex)
@@ -125,6 +137,26 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             _chunkTextures[chunkIndex].SetData(buffer);
+        }
+
+        private static int ComputeChunkHash(DigWorldComponent digWorld, int chunkX, int chunkY)
+        {
+            int startX = chunkX * DigWorldComponent.ChunkSize;
+            int startY = chunkY * DigWorldComponent.ChunkSize;
+            int width = GetChunkWidth(digWorld, chunkX);
+            int height = GetChunkHeight(digWorld, chunkY);
+
+            unchecked
+            {
+                int hash = 17;
+                for (int y = 0; y < height; y++)
+                {
+                    int row = (startY + y) * digWorld.Width;
+                    for (int x = 0; x < width; x++)
+                        hash = (hash * 31) + digWorld.Cells[row + startX + x];
+                }
+                return hash;
+            }
         }
 
         private static int GetChunkWidth(DigWorldComponent digWorld, int chunkX)
