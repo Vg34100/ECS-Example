@@ -41,7 +41,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 return;
 
             world.Cells[index] = (byte)value;
-            world.TextureDirty = true;
+            world.MarkChunkDirty(x, y);
         }
 
         public static bool IsSolid(in DigWorldComponent world, int x, int y)
@@ -118,7 +118,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var point = queue.Dequeue();
                 cluster.Add(point);
-                if (cluster.Count > 3)
+                if (cluster.Count > 6)
                     return false;
 
                 foreach (var neighbor in GetFourNeighbors(point))
