@@ -20,7 +20,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private int _worldWidth;
         private int _worldHeight;
         private Texture2D _pixel;
-        private float _time;
 
         public DigTerrainRenderSystem(GraphicsDevice graphicsDevice, CameraSystem cameraSystem)
         {
@@ -30,7 +29,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public void Update(World world, float deltaTime)
         {
-            _time += deltaTime;
             if (!DigWorldUtils.TryGetWorld(world, out var worldEntity, out var digWorld))
                 return;
 
@@ -47,7 +45,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             var viewMatrix = _cameraSystem.GetViewMatrix(world);
             _spriteBatch.Begin(transformMatrix: viewMatrix, samplerState: SamplerState.PointClamp);
-            DrawCaveBackdrops(world, digWorld);
+            DrawCaveWalls(world, digWorld);
 
             for (int chunkY = 0; chunkY < _chunkRows; chunkY++)
             {
@@ -62,8 +60,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
             }
 
-            DrawAtmosphere(world, digWorld);
-            DrawOreGlints(world, digWorld);
             _spriteBatch.End();
         }
 
@@ -201,11 +197,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 _ => Color.Magenta
             };
 
-            Color depthTint = depth < 0.38f
-                ? Color.Lerp(new Color(130, 86, 48), new Color(95, 80, 72), depth / 0.38f)
-                : Color.Lerp(new Color(84, 82, 92), new Color(42, 48, 66), (depth - 0.38f) / 0.62f);
-
-            baseColor = Color.Lerp(baseColor, depthTint, cell == DigCellType.Dirt ? 0.18f : 0.28f);
+            Color depthTint = Color.Lerp(new Color(116, 88, 58), new Color(60, 62, 70), depth);
+            float tintAmount = cell == DigCellType.Dirt ? 0.08f : 0.12f;
+            baseColor = Color.Lerp(baseColor, depthTint, tintAmount);
 
             if (cell == DigCellType.Dirt)
             {
@@ -216,10 +210,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
             else if (cell == DigCellType.Rock || cell == DigCellType.Bedrock)
             {
-                if (((x + (y * 2) + (noise & 3)) % 19) == 0)
-                    baseColor = Darken(baseColor, cell == DigCellType.Bedrock ? 12 : 20);
-                else if ((noise % 67) == 0)
-                    baseColor = Lighten(baseColor, 10);
+                if (cell == DigCellType.Rock)
+                    baseColor = GetRockVariantColor(x, y, digWorld, noise, baseColor);
+                else if ((noise % 83) == 0)
+                    baseColor = Lighten(baseColor, 8);
             }
             else if (cell == DigCellType.Gold || cell == DigCellType.Iron)
             {
@@ -232,87 +226,81 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return baseColor;
         }
 
-        private void DrawCaveBackdrops(World world, DigWorldComponent digWorld)
+        private static Color GetRockVariantColor(int x, int y, DigWorldComponent digWorld, int noise, Color fallback)
         {
-            if (!TryGetCamera(world, out var camera))
-                return;
-
-            var view = GetVisibleBounds(camera, digWorld, padding: 8);
-            int step = 16;
-            for (int y = AlignDown(view.Top, step); y < view.Bottom; y += step)
+            int coarse = Hash(x / 9, y / 9, digWorld.Seed + 211) % 4;
+            Color stone = coarse switch
             {
-                for (int x = AlignDown(view.Left, step); x < view.Right; x += step)
-                {
-                    if (DigWorldUtils.GetCell(digWorld, x, y) != DigCellType.Empty)
-                        continue;
+                0 => new Color(78, 82, 90),   // stone
+                1 => new Color(88, 94, 92),   // andesite
+                2 => new Color(112, 112, 108), // diorite
+                3 => new Color(104, 82, 74),  // granite
+                _ => fallback
+            };
 
-                    int hash = Hash(x / step, y / step, digWorld.Seed + 91);
-                    if ((hash % 5) != 0)
-                        continue;
+            int speckle = ((noise >> 3) & 5) - 2;
+            stone = new Color(
+                Math.Clamp(stone.R + speckle, 0, 255),
+                Math.Clamp(stone.G + speckle, 0, 255),
+                Math.Clamp(stone.B + speckle, 0, 255));
 
-                    float depth = MathHelper.Clamp((float)(y - digWorld.SurfaceY) / Math.Max(1, digWorld.Height - digWorld.SurfaceY), 0f, 1f);
-                    var color = Color.Lerp(new Color(18, 22, 30, 95), new Color(10, 15, 28, 145), depth);
-                    int width = 18 + (hash & 31);
-                    int height = 5 + ((hash >> 5) & 15);
-                    _spriteBatch.Draw(_pixel, new Rectangle(x, y, width, height), color);
-                }
-            }
+            if ((noise % 37) == 0)
+                stone = Darken(stone, 12);
+            else if ((noise % 61) == 0)
+                stone = Lighten(stone, 10);
+
+            return stone;
         }
 
-        private void DrawAtmosphere(World world, DigWorldComponent digWorld)
+        private void DrawCaveWalls(World world, DigWorldComponent digWorld)
         {
             if (!TryGetCamera(world, out var camera))
                 return;
 
             var view = GetVisibleBounds(camera, digWorld, padding: 0);
-            float depth = MathHelper.Clamp((camera.Position.Y + (view.Height * 0.5f) - digWorld.SurfaceY) / Math.Max(1, digWorld.Height - digWorld.SurfaceY), 0f, 1f);
-            int dustCount = 22 + (int)(depth * 34f);
-
-            for (int i = 0; i < dustCount; i++)
+            int step = 8;
+            for (int y = AlignDown(view.Top, step); y < view.Bottom; y += step)
             {
-                int hash = Hash(i * 17, (int)(_time * 7f), digWorld.Seed + 311);
-                float px = view.Left + PositiveModulo(hash, Math.Max(1, view.Width));
-                float drift = (float)Math.Sin((_time * 0.7f) + (i * 1.73f)) * 5f;
-                float fall = PositiveModulo((int)(_time * (7f + (i % 5))) + (hash >> 8), Math.Max(1, view.Height + 60)) - 30;
-                float py = view.Top + fall;
-                int alpha = (int)(28 + (depth * 42));
-                _spriteBatch.Draw(_pixel, new Rectangle((int)(px + drift), (int)py, 1, 1), new Color(210, 190, 150, alpha));
-            }
-
-            int darkness = (int)(MathHelper.Clamp(depth * 95f, 0f, 95f));
-            if (darkness > 0)
-                _spriteBatch.Draw(_pixel, view, new Color(8, 12, 22, darkness));
-        }
-
-        private void DrawOreGlints(World world, DigWorldComponent digWorld)
-        {
-            if (!TryGetCamera(world, out var camera))
-                return;
-
-            var view = GetVisibleBounds(camera, digWorld, padding: 4);
-            for (int y = view.Top; y < view.Bottom; y++)
-            {
-                int row = y * digWorld.Width;
-                for (int x = view.Left; x < view.Right; x++)
+                for (int x = AlignDown(view.Left, step); x < view.Right; x += step)
                 {
-                    var cell = (DigCellType)digWorld.Cells[row + x];
-                    if (cell != DigCellType.Gold && cell != DigCellType.Iron)
+                    if (!IsMostlyOpen(digWorld, x, y, step))
                         continue;
 
-                    int hash = Hash(x, y, digWorld.Seed + 701);
-                    if ((hash % 29) != 0)
-                        continue;
+                    float depth = MathHelper.Clamp((float)(y - digWorld.SurfaceY) / Math.Max(1, digWorld.Height - digWorld.SurfaceY), 0f, 1f);
+                    int hash = Hash(x / step, y / step, digWorld.Seed + 503);
+                    Color baseWall = Color.Lerp(new Color(38, 31, 29, 150), new Color(28, 33, 39, 170), depth);
+                    int shade = (hash & 7) - 3;
+                    var color = new Color(
+                        Math.Clamp(baseWall.R + shade, 0, 255),
+                        Math.Clamp(baseWall.G + shade, 0, 255),
+                        Math.Clamp(baseWall.B + shade, 0, 255),
+                        baseWall.A);
 
-                    float pulse = (float)Math.Sin(_time * 4.5f + (hash & 31));
-                    if (pulse < 0.35f)
-                        continue;
+                    _spriteBatch.Draw(_pixel, new Rectangle(x, y, step, step), color);
 
-                    var color = cell == DigCellType.Gold
-                        ? new Color(255, 247, 165, (int)(80 + pulse * 100))
-                        : new Color(230, 220, 205, (int)(45 + pulse * 70));
-                    _spriteBatch.Draw(_pixel, new Rectangle(x, y, 1, 1), color);
+                    if ((hash % 11) == 0)
+                        _spriteBatch.Draw(_pixel, new Rectangle(x + 1, y + 1, 2, 1), new Color(75, 66, 58, 95));
+                    else if ((hash % 17) == 0)
+                        _spriteBatch.Draw(_pixel, new Rectangle(x + 4, y + 2, 1, 3), new Color(18, 20, 24, 85));
                 }
             }
+        }
+
+        private static bool IsMostlyOpen(DigWorldComponent digWorld, int x, int y, int size)
+        {
+            int open = 0;
+            int total = 0;
+            for (int yy = y; yy < y + size && yy < digWorld.Height; yy += 2)
+            {
+                for (int xx = x; xx < x + size && xx < digWorld.Width; xx += 2)
+                {
+                    total++;
+                    if (DigWorldUtils.GetCell(digWorld, xx, yy) == DigCellType.Empty)
+                        open++;
+                }
+            }
+
+            return total > 0 && open >= total - 1;
         }
 
         private bool TryGetCamera(World world, out CameraComponent camera)

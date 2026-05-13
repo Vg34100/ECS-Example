@@ -27,7 +27,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 bar.HitFlashTimer = System.Math.Max(0f, bar.HitFlashTimer - deltaTime);
 
                 MoveBar(world, entity, ref bar, ref position, collider, digWorld, deltaTime);
-                UpdateVisual(ref shape, collider, bar);
+                UpdateVisual(ref shape, collider, bar, position);
 
                 world.AddComponent(entity, bar);
                 world.AddComponent(entity, position);
@@ -78,13 +78,54 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return false;
         }
 
-        private static void UpdateVisual(ref ShapeComponent shape, ColliderComponent collider, DigResourceBarComponent bar)
+        private static void UpdateVisual(ref ShapeComponent shape, ColliderComponent collider, DigResourceBarComponent bar, PositionComponent position)
         {
-            Color baseColor = bar.Type == DigResourceBarType.Gold ? new Color(255, 200, 70) : new Color(170, 120, 95);
+            int noise = Hash((int)position.Value.X, (int)position.Value.Y);
+            int shade = (noise & 9) - 4;
+            Color baseColor = bar.Type == DigResourceBarType.Gold
+                ? new Color(246 + shade, 194 + shade, 68)
+                : new Color(156 + shade, 116 + shade, 96 + shade);
+
+            if ((noise % 5) == 0)
+                baseColor = Lighten(baseColor, bar.Type == DigResourceBarType.Gold ? 22 : 14);
+            else if ((noise % 7) == 0)
+                baseColor = Darken(baseColor, 16);
+
             float healthT = bar.MaxHitPoints <= 0 ? 0f : (float)bar.HitPoints / bar.MaxHitPoints;
             var damaged = Color.Lerp(new Color(90, 70, 60), baseColor, healthT);
             shape.Color = bar.HitFlashTimer > 0f ? Color.White : damaged;
             shape.Size = new Vector2(collider.Bounds.Width, System.Math.Max(1, collider.Bounds.Height - (bar.MaxHitPoints - bar.HitPoints)));
+        }
+
+        private static int Hash(int x, int y)
+        {
+            unchecked
+            {
+                int h = 1847;
+                h = (h * 397) ^ x;
+                h = (h * 397) ^ y;
+                h ^= h >> 13;
+                h *= 1274126177;
+                return h & 0x7fffffff;
+            }
+        }
+
+        private static Color Lighten(Color color, int amount)
+        {
+            return new Color(
+                System.Math.Min(255, color.R + amount),
+                System.Math.Min(255, color.G + amount),
+                System.Math.Min(255, color.B + amount),
+                color.A);
+        }
+
+        private static Color Darken(Color color, int amount)
+        {
+            return new Color(
+                System.Math.Max(0, color.R - amount),
+                System.Math.Max(0, color.G - amount),
+                System.Math.Max(0, color.B - amount),
+                color.A);
         }
     }
 }
