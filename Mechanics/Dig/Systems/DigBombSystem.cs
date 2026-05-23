@@ -4,6 +4,7 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Rendering.Components;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
@@ -21,18 +22,27 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var bombsToRemove = new List<Entity>();
             var batsToRemove = new List<Entity>();
 
-            foreach (var entity in world.Query<DigBombComponent, PositionComponent>())
+            foreach (var entity in world.Query<DigBombComponent, PositionComponent, ColliderComponent, ShapeComponent>())
             {
                 var bomb = world.GetComponent<DigBombComponent>(entity);
+                var position = world.GetComponent<PositionComponent>(entity);
+                var collider = world.GetComponent<ColliderComponent>(entity);
+                var shape = world.GetComponent<ShapeComponent>(entity);
+
+                SimulateBomb(ref bomb, ref position, collider, digWorld, deltaTime);
                 bomb.Fuse -= deltaTime;
                 if (bomb.Fuse > 0f)
                 {
                     world.AddComponent(entity, bomb);
+                    world.AddComponent(entity, position);
+                    shape.Color = bomb.Fuse < 0.28f
+                        ? Color.Lerp(new Color(32, 32, 32), new Color(255, 160, 80), 0.75f)
+                        : (bomb.Fuse < 0.6f ? new Color(76, 48, 36) : new Color(32, 32, 32));
+                    world.AddComponent(entity, shape);
                     continue;
                 }
 
-                var pos = world.GetComponent<PositionComponent>(entity);
-                Vector2 center = pos.Value + new Vector2(2f, 2f);
+                Vector2 center = position.Value + new Vector2(2f, 2f);
                 Explode(ref digWorld, center, bomb.Radius, world, batsToRemove);
                 terrainChanged = true;
                 bombsToRemove.Add(entity);
@@ -88,6 +98,55 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 Vector2 batCenter = new Vector2(batBounds.Center.X, batBounds.Center.Y);
                 if (Vector2.DistanceSquared(batCenter, center) <= radiusSq)
                     batsToRemove.Add(bat);
+            }
+
+            DigFeedbackUtils.TriggerMiningImpact(world, center, new Vector2(0f, -1f), DigImpactMaterial.Rock, 10, 0, false);
+        }
+
+        private static void SimulateBomb(ref DigBombComponent bomb, ref PositionComponent position, ColliderComponent collider, DigWorldComponent digWorld, float deltaTime)
+        {
+            bomb.Velocity.Y = System.MathF.Min(bomb.Velocity.Y + (92f * deltaTime), 88f);
+
+            bomb.Remainder.X += bomb.Velocity.X * deltaTime;
+            int moveX = (int)System.MathF.Round(bomb.Remainder.X);
+            if (moveX != 0)
+            {
+                bomb.Remainder.X -= moveX;
+                int step = System.Math.Sign(moveX);
+                while (moveX != 0)
+                {
+                    position.Value.X += step;
+                    if (DigWorldUtils.CollidesWithTerrain(digWorld, DigWorldUtils.GetBounds(position, collider)))
+                    {
+                        position.Value.X -= step;
+                        bomb.Velocity.X *= -0.28f;
+                        bomb.Remainder.X = 0f;
+                        break;
+                    }
+                    moveX -= step;
+                }
+            }
+
+            bomb.Remainder.Y += bomb.Velocity.Y * deltaTime;
+            int moveY = (int)System.MathF.Round(bomb.Remainder.Y);
+            if (moveY != 0)
+            {
+                bomb.Remainder.Y -= moveY;
+                int step = System.Math.Sign(moveY);
+                while (moveY != 0)
+                {
+                    position.Value.Y += step;
+                    if (DigWorldUtils.CollidesWithTerrain(digWorld, DigWorldUtils.GetBounds(position, collider)))
+                    {
+                        position.Value.Y -= step;
+                        if (step > 0)
+                            bomb.Velocity.X *= 0.82f;
+                        bomb.Velocity.Y = step > 0 ? -System.MathF.Abs(bomb.Velocity.Y) * 0.18f : 0f;
+                        bomb.Remainder.Y = 0f;
+                        break;
+                    }
+                    moveY -= step;
+                }
             }
         }
     }

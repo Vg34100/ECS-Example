@@ -97,7 +97,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
             string drill = player.HasDrillMod ? "owned" : "none";
             string bombs = player.HasBombPack ? "owned" : "none";
             string suit = player.HasReinforcedSuit ? "owned" : "none";
-            return $"Inventory\nDrill Mod: {drill}\nBomb Pack: {bombs}\nReinforced Suit: {suit}\nGold: {player.Gold}  Iron: {player.Iron}";
+            return "+--------------------+\n" +
+                   "| Inventory          |\n" +
+                   $"| Drill Mod: {drill,-7} |\n" +
+                   $"| Bomb Pack: {bombs,-7} |\n" +
+                   $"| Reinforced: {suit,-7} |\n" +
+                   $"| Gold: {player.Gold,-4} Iron: {player.Iron,-4} |\n" +
+                   "+--------------------+";
         }
 
         private static string FindContextText(World world, Rectangle playerBounds)
@@ -111,7 +117,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     continue;
 
                 string state = item.Purchased ? "sold" : $"{item.Cost} gold";
-                return $"{GetItemName(item.Type)} - {state}";
+                return $"[F/X] {GetItemName(item.Type)} - {state}";
             }
 
             foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent>())
@@ -122,7 +128,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (!interactionBounds.Intersects(playerBounds))
                     continue;
 
-                return deposit.IsSurface ? "Surface terminal - deposit all carried gold" : "Relay terminal - deposit all carried gold at 80% value";
+                return deposit.IsSurface ? "[F/X] Surface terminal - deposit all carried gold" : "[F/X] Relay terminal - deposit all carried gold at 80% value";
             }
 
             return string.Empty;

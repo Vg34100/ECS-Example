@@ -58,6 +58,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     item.Purchased = true;
                     ApplyUpgrade(ref player, ref stats, item.Type);
                     shape.Color = GetItemColor(item.Type, true, false);
+                    DigFeedbackUtils.TriggerRewardBurst(world, new Vector2(bounds.Center.X, bounds.Center.Y), GetItemColor(item.Type, false, false), 9);
                     world.AddComponent(playerEntity, player);
                     world.AddComponent(playerEntity, stats);
                 }
@@ -79,9 +80,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                 if (near && interactPressed && player.Gold > 0)
                 {
+                    int carried = player.Gold;
                     int paid = System.Math.Max(1, (int)System.MathF.Floor(player.Gold * deposit.ConversionRate));
                     player.DebtPaid = System.Math.Min(player.DebtTarget, player.DebtPaid + paid);
                     player.Gold = 0;
+                    DigFeedbackUtils.TriggerRewardBurst(world, new Vector2(bounds.Center.X, bounds.Y - 2), deposit.IsSurface ? new Color(140, 255, 215) : new Color(145, 215, 255), System.Math.Clamp(6 + (carried / 8), 8, 18));
                     world.AddComponent(playerEntity, player);
                 }
 

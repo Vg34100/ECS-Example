@@ -97,6 +97,9 @@ namespace ECS_Base.Mechanics.Dig.Data
             for (int i = 0; i < 2; i++)
                 TryAddShop(cells, wallCells, width, height, random, surfaceY + 40, height - 90, shops);
 
+            for (int i = 0; i < 4; i++)
+                TryAddOreVault(cells, width, height, random, surfaceY + 54, height - 70);
+
             GenerateWallLayer(wallCells, cells, width, height, surfaceY, dirtDepth, seed, shops);
 
             var relayDeposits = new List<Vector2>();
@@ -110,7 +113,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                     break;
             }
 
-            for (int i = 0; i < 88; i++)
+            for (int i = 0; i < 132; i++)
             {
                 int cx = random.Next(12, width - 12);
                 int cy = random.Next(surfaceY + 20, height - 14);
@@ -119,7 +122,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                 PaintOreCluster(cells, width, height, cx, cy, random.Next(3, 7), random, DigCellType.Iron, 0.93);
             }
 
-            for (int i = 0; i < 132; i++)
+            for (int i = 0; i < 196; i++)
             {
                 int cx = random.Next(12, width - 12);
                 int cy = random.Next(surfaceY + 16, height - 14);
@@ -129,8 +132,8 @@ namespace ECS_Base.Mechanics.Dig.Data
             }
 
             var resourceBars = new List<DigResourceBarSpawn>();
-            AddResourceBars(cells, width, height, random, surfaceY + 22, resourceBars, DigResourceBarType.Gold, 12);
-            AddResourceBars(cells, width, height, random, surfaceY + 28, resourceBars, DigResourceBarType.Iron, 10);
+            AddResourceBars(cells, width, height, random, surfaceY + 22, resourceBars, DigResourceBarType.Gold, 18);
+            AddResourceBars(cells, width, height, random, surfaceY + 28, resourceBars, DigResourceBarType.Iron, 14);
 
             var bats = new List<Vector2>();
             for (int i = 0; i < 22; i++)
@@ -559,6 +562,34 @@ namespace ECS_Base.Mechanics.Dig.Data
                     continue;
                 bars.Add(new DigResourceBarSpawn { Position = new Vector2(x, y), Size = new Point(barWidth, barHeight), Type = type });
             }
+        }
+
+        private static bool TryAddOreVault(byte[] cells, int width, int height, Random random, int minY, int maxY)
+        {
+            for (int attempt = 0; attempt < 60; attempt++)
+            {
+                int roomWidth = random.Next(18, 28);
+                int roomHeight = random.Next(10, 16);
+                int x = random.Next(20, width - roomWidth - 20);
+                int y = random.Next(minY, maxY);
+                if (!CanPlaceShop(cells, width, height, x, y, roomWidth, roomHeight))
+                    continue;
+
+                for (int yy = y; yy < y + roomHeight; yy++)
+                    for (int xx = x; xx < x + roomWidth; xx++)
+                        cells[(yy * width) + xx] = (byte)DigCellType.Empty;
+
+                for (int i = 0; i < 4; i++)
+                {
+                    int cx = random.Next(x + 3, x + roomWidth - 3);
+                    int cy = random.Next(y + 2, y + roomHeight - 2);
+                    PaintOreCluster(cells, width, height, cx, cy, random.Next(2, 4), random, random.NextDouble() < 0.65 ? DigCellType.Gold : DigCellType.Iron, 0.96);
+                }
+
+                return true;
+            }
+
+            return false;
         }
 
         private static bool CanPlaceBar(byte[] cells, int width, int height, int x, int y, int barWidth, int barHeight)

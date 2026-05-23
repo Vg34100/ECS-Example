@@ -63,6 +63,21 @@ namespace ECS_Base.Mechanics.Dig.Systems
             PlayMaterialSound(world, center, material, oreCount > 0);
         }
 
+        public static void TriggerRewardBurst(World world, Vector2 center, Color color, int count = 8)
+        {
+            EnsureFeedbackEntity(world);
+
+            for (int i = 0; i < count; i++)
+            {
+                float angle = ((float)Random.NextDouble() * MathF.Tau);
+                float speed = 18f + ((float)Random.NextDouble() * 20f);
+                Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle) * 0.9f - 0.15f) * speed;
+                SpawnParticle(world, center, velocity, new Vector2(0f, 18f), 0.24f + ((float)Random.NextDouble() * 0.12f), 2.0f, 0.2f, color, Color.Transparent);
+            }
+
+            SpawnAudio(world, center, _pickup ?? CreateToneHit(520f, 860f, 0.06f, 0.16f), 0.22f, 0.12f);
+        }
+
         private static Entity EnsureFeedbackEntity(World world)
         {
             foreach (var entity in world.Query<DigFeedbackStateComponent>())

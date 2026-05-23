@@ -241,9 +241,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             var bomb = world.CreateEntity();
             Vector2 center = GetPlayerCenter(position, collider) + (player.AimDirection * 6f);
+            Vector2 throwVelocity = new Vector2(player.AimDirection.X * 42f, (player.AimDirection.Y * 28f) - 16f);
             world.AddComponent(bomb, new PositionComponent(center.X - 2f, center.Y - 2f));
+            world.AddComponent(bomb, new ColliderComponent(new Rectangle(0, 0, 4, 4), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(bomb, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(32, 32, 32), new Vector2(4, 4)));
-            world.AddComponent(bomb, new DigBombComponent(1.1f, player.BombRadius, owner));
+            world.AddComponent(bomb, new DigBombComponent(1.1f, player.BombRadius, owner, throwVelocity));
         }
 
         private static void ResolveEmbedded(ref PositionComponent position, ref VelocityComponent velocity, ref DigPlayerComponent player, ColliderComponent collider, DigWorldComponent digWorld)

@@ -72,6 +72,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new InvulnerabilityOnHitComponent(0.7f));
             world.AddComponent(player, new DigAimVisualComponent());
 
+            BuildSurfaceOutpost(world, generated.PlayerSpawn.X, surfaceY);
             SpawnDeposit(world, generated.PlayerSpawn.X + 16, surfaceY + 2, isSurface: true, conversionRate: 1f);
 
             foreach (var relay in generated.RelayDeposits)
@@ -91,12 +92,12 @@ namespace ECS_Base.GameConfigs
             {
                 var entity = world.CreateEntity();
                 Color color = bar.Type == DigResourceBarType.Gold ? new Color(255, 200, 70) : new Color(170, 120, 95);
-                int goldReward = bar.Type == DigResourceBarType.Gold ? 18 : 0;
-                int ironReward = bar.Type == DigResourceBarType.Iron ? 14 : 0;
+                int goldReward = bar.Type == DigResourceBarType.Gold ? 30 : 0;
+                int ironReward = bar.Type == DigResourceBarType.Iron ? 24 : 0;
                 world.AddComponent(entity, new PositionComponent(bar.Position.X, bar.Position.Y));
                 world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, bar.Size.X, bar.Size.Y), ColliderComponent.ColliderType.Static));
                 world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(bar.Size.X, bar.Size.Y)));
-                world.AddComponent(entity, new DigResourceBarComponent(bar.Type, 3, goldReward, ironReward));
+                world.AddComponent(entity, new DigResourceBarComponent(bar.Type, 4, goldReward, ironReward));
             }
 
             foreach (var shop in generated.Shops)
@@ -133,20 +134,55 @@ namespace ECS_Base.GameConfigs
 
         private static void SpawnShopItem(World world, float x, float y, DigShopItemType type, int cost)
         {
+            SpawnRectangle(world, x - 2, y + 4, 8, 2, new Color(78, 70, 58));
+            SpawnRectangle(world, x - 1, y + 2, 6, 2, new Color(108, 96, 82));
+
             var entity = world.CreateEntity();
             world.AddComponent(entity, new PositionComponent(x, y));
             world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, 4, 5), ColliderComponent.ColliderType.Static));
-            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, Color.White, new Vector2(4, 5)));
+            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, GetShopItemColor(type), new Vector2(4, 5)));
             world.AddComponent(entity, new DigShopItemComponent(type, cost));
         }
 
         private static void SpawnDeposit(World world, float x, float y, bool isSurface, float conversionRate)
         {
+            SpawnRectangle(world, x - 2, y + 8, 10, 3, isSurface ? new Color(46, 56, 66) : new Color(38, 44, 52));
+            SpawnRectangle(world, x + 2, y - 10, 2, 18, new Color(120, 255, 210, 80));
+            SpawnRectangle(world, x + 1, y - 2, 4, 4, new Color(200, 255, 235, 180));
+
             var entity = world.CreateEntity();
             world.AddComponent(entity, new PositionComponent(x, y));
             world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, 6, 10), ColliderComponent.ColliderType.Static));
-            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(90, 220, 170), new Vector2(6, 10)));
+            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, isSurface ? new Color(90, 220, 170) : new Color(110, 205, 255), new Vector2(6, 10)));
             world.AddComponent(entity, new DigDepositPointComponent(isSurface, conversionRate));
+        }
+
+        private static void BuildSurfaceOutpost(World world, float spawnX, float surfaceY)
+        {
+            float left = spawnX - 30;
+            SpawnRectangle(world, left, surfaceY - 10, 64, 3, new Color(68, 74, 86));
+            SpawnRectangle(world, left + 3, surfaceY - 18, 4, 8, new Color(74, 82, 96));
+            SpawnRectangle(world, left + 56, surfaceY - 18, 4, 8, new Color(74, 82, 96));
+            SpawnRectangle(world, left + 10, surfaceY - 16, 18, 6, new Color(92, 36, 36));
+            SpawnRectangle(world, left + 34, surfaceY - 16, 18, 6, new Color(52, 58, 68));
+        }
+
+        private static void SpawnRectangle(World world, float x, float y, int width, int height, Color color)
+        {
+            var entity = world.CreateEntity();
+            world.AddComponent(entity, new PositionComponent(x, y));
+            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(width, height)));
+        }
+
+        private static Color GetShopItemColor(DigShopItemType type)
+        {
+            return type switch
+            {
+                DigShopItemType.DrillMod => new Color(100, 180, 255),
+                DigShopItemType.BombPack => new Color(255, 140, 80),
+                DigShopItemType.ReinforcedSuit => new Color(160, 220, 120),
+                _ => Color.White
+            };
         }
     }
 }

@@ -88,6 +88,7 @@ namespace ECS_Base
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
             _font = Content.Load<SpriteFont>("Default");
+            _previousMouseWheel = Mouse.GetState().ScrollWheelValue;
 
             System.Console.WriteLine("=== LoadContent Started ===");
 
@@ -197,7 +198,7 @@ namespace ECS_Base
 
                 if (cameraEntity != null && _world.TryGetComponent<ECS_Base.Mechanics.Camera.Components.CameraComponent>(cameraEntity, out var camComp))
                 {
-                    camComp.Zoom = MathHelper.Clamp(camComp.Zoom + (wheelDelta * 0.001f), 0.6f, 3.0f);
+                    camComp.Zoom = MathHelper.Clamp(camComp.Zoom + (wheelDelta * 0.001f), 0.82f, 6.0f);
                     _world.AddComponent(cameraEntity, camComp);
                 }
             }
