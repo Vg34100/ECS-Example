@@ -24,6 +24,8 @@ namespace ECS_Base
         private IGameConfig _config;
         private UISystem _uiSystem;
         private int _previousMouseWheel;
+        private KeyboardState _previousKeyboardState;
+        private GamePadState _previousGamePadState;
         private bool _restartRequested;
 
         // Public properties for systems that configs might need to set
@@ -177,19 +179,6 @@ namespace ECS_Base
                 return;
             }
 
-            bool gameplayBlocked = UIStateUtils.IsGameplayBlocked(_world);
-
-            // Handle global input
-            if (GamePad.GetState(PlayerIndex.One).Buttons.Start == ButtonState.Pressed ||
-                (Keyboard.GetState().IsKeyDown(Keys.Escape) && !gameplayBlocked))
-                Exit();
-
-            if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed ||
-                Keyboard.GetState().IsKeyDown(Keys.Back))
-            {
-                Restart();
-            }
-
             // Mouse wheel zoom for active camera
             var mouse = Mouse.GetState();
             int wheelDelta = mouse.ScrollWheelValue - _previousMouseWheel;
@@ -207,9 +196,33 @@ namespace ECS_Base
             _previousMouseWheel = mouse.ScrollWheelValue;
 
             float deltaTime = (float)gameTime.ElapsedGameTime.TotalSeconds;
+            bool wasGameplayBlocked = UIStateUtils.IsGameplayBlocked(_world);
 
             // Update all systems through the system manager
             _systemManager.Update(_world, deltaTime);
+
+            var keyboard = Keyboard.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+            bool gameplayBlocked = UIStateUtils.IsGameplayBlocked(_world);
+
+            if (!wasGameplayBlocked && !gameplayBlocked)
+            {
+                bool exitPressed = (gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePadState.Buttons.Start == ButtonState.Released) ||
+                                   (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboardState.IsKeyUp(Keys.Escape));
+                if (exitPressed)
+                    Exit();
+
+                bool restartPressed = (gamePad.Buttons.Back == ButtonState.Pressed && _previousGamePadState.Buttons.Back == ButtonState.Released) ||
+                                      (keyboard.IsKeyDown(Keys.Back) && _previousKeyboardState.IsKeyUp(Keys.Back));
+                if (restartPressed)
+                {
+                    Restart();
+                    return;
+                }
+            }
+
+            _previousKeyboardState = keyboard;
+            _previousGamePadState = gamePad;
 
             base.Update(gameTime);
         }

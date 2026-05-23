@@ -127,8 +127,8 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private void DrawHorizontalMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
-            int cardWidth = 118;
-            int cardHeight = 118;
+            int cardWidth = 126;
+            int cardHeight = 122;
             int gap = 12;
             int totalWidth = (menu.Entries.Length * cardWidth) + ((menu.Entries.Length - 1) * gap);
             int startX = menu.Bounds.X + (menu.Bounds.Width - totalWidth) / 2;
@@ -143,10 +143,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
                     _iconSystem.DrawSingle(spriteBatch, menu.EntryIcons[i], new Vector2(card.X + 43, card.Y + 10), selected ? Color.White : new Color(192, 198, 208), 3);
 
-                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(card.Center.X, card.Y + 40), selected ? Color.White : new Color(214, 218, 226), 0.9f, TextAlignment.Center);
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(card.Center.X, card.Y + 42), selected ? Color.White : new Color(214, 218, 226), 0.85f, TextAlignment.Center);
 
                 if (menu.Details != null && i < menu.Details.Length)
-                    DrawText(spriteBatch, font, menu.Details[i], new Vector2(card.Center.X, card.Y + 66), selected ? new Color(232, 236, 242) : new Color(176, 182, 192), 0.78f, TextAlignment.Center);
+                    DrawText(spriteBatch, font, menu.Details[i], new Vector2(card.Center.X, card.Y + 68), selected ? new Color(232, 236, 242) : new Color(176, 182, 192), 0.72f, TextAlignment.Center);
             }
         }
 

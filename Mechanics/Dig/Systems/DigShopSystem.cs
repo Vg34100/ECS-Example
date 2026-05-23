@@ -308,9 +308,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             return item.Type switch
             {
-                DigShopItemType.DrillMod => $"{item.Cost}g  Faster cuts / wider bite",
-                DigShopItemType.BombPack => $"{item.Cost}g  Larger blast radius",
-                DigShopItemType.ReinforcedSuit => $"{item.Cost}g  Adds one extra hit",
+                DigShopItemType.DrillMod => $"{item.Cost}g\nFaster cuts",
+                DigShopItemType.BombPack => $"{item.Cost}g\nLarger blast",
+                DigShopItemType.ReinforcedSuit => $"{item.Cost}g\nExtra hit",
                 _ => "No description."
             };
         }
