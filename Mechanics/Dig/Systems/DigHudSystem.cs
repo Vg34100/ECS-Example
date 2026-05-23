@@ -5,6 +5,7 @@ using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.UI.Components;
+using System.Collections.Generic;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
@@ -27,6 +28,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             string inventoryText = string.Empty;
             string contextText = string.Empty;
             Rectangle playerBounds = Rectangle.Empty;
+            bool modalOpen = false;
 
             foreach (var entity in world.Query<DigPlayerComponent, PositionComponent, ColliderComponent>())
             {
@@ -52,7 +54,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 break;
             }
 
-            contextText = FindContextText(world, playerBounds);
+            foreach (var entity in world.Query<UIModalStateComponent>())
+            {
+                var modal = world.GetComponent<UIModalStateComponent>(entity);
+                modalOpen = modal.IsOpen;
+                break;
+            }
+
+            contextText = FindContextText(world, playerBounds, modalOpen);
 
             foreach (var entity in world.Query<DigHudLabelComponent, UITextComponent>())
             {
@@ -61,32 +70,37 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 switch (label.Kind)
                 {
                     case DigHudLabelKind.Gold:
-                        text.Text = $"Gold: {gold}";
+                        text.Text = string.Empty;
                         break;
                     case DigHudLabelKind.Iron:
-                        text.Text = $"Iron: {iron}";
+                        text.Text = string.Empty;
                         break;
                     case DigHudLabelKind.Depth:
-                        text.Text = $"Depth: {depth}";
+                        text.Text = string.Empty;
                         break;
                     case DigHudLabelKind.Tool:
-                        text.Text = $"Tool: {tool}";
+                        text.Text = string.Empty;
                         break;
                     case DigHudLabelKind.Debt:
-                        text.Text = $"Debt: {debtPaid}/{debtTarget}";
+                        text.Text = string.Empty;
                         break;
                     case DigHudLabelKind.Context:
-                        text.Text = contextText;
+                        text.Text = string.Empty;
                         break;
                     case DigHudLabelKind.Inventory:
-                        text.Text = inventoryOpen ? inventoryText : string.Empty;
+                        text.Text = string.Empty;
                         break;
                     case DigHudLabelKind.Help:
-                        text.Text = "Q/E or L1/R1 tool  A/D move  Space jump  Click/RT use  F/X interact  Tab/View inventory";
+                        text.Text = string.Empty;
                         break;
                 }
                 world.AddComponent(entity, text);
             }
+
+            UpdateResourceDisplays(world, gold, iron, debtPaid, debtTarget);
+            UpdateToolPalette(world, tool);
+            UpdateContextPrompt(world, contextText, modalOpen);
+            UpdateMenuAndInventory(world, inventoryOpen, inventoryText, modalOpen);
 
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;
@@ -106,8 +120,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
                    "+--------------------+";
         }
 
-        private static string FindContextText(World world, Rectangle playerBounds)
+        private static string FindContextText(World world, Rectangle playerBounds, bool modalOpen)
         {
+            if (modalOpen)
+                return string.Empty;
+
             foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
             {
                 var item = world.GetComponent<DigShopItemComponent>(entity);
@@ -116,8 +133,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (!interactionBounds.Intersects(playerBounds))
                     continue;
 
-                string state = item.Purchased ? "sold" : $"{item.Cost} gold";
-                return $"[F/X] {GetItemName(item.Type)} - {state}";
+                if (item.Purchased)
+                    return $"Browse wares\n{GetItemName(item.Type)} is sold";
+
+                return $"Browse wares\n{GetItemName(item.Type)}  {item.Cost} gold";
             }
 
             foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent>())
@@ -128,10 +147,99 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (!interactionBounds.Intersects(playerBounds))
                     continue;
 
-                return deposit.IsSurface ? "[F/X] Surface terminal - deposit all carried gold" : "[F/X] Relay terminal - deposit all carried gold at 80% value";
+                return deposit.IsSurface ? "Deposit carried gold\nSurface terminal" : "Deposit carried gold\nRelay terminal pays 80%";
             }
 
             return string.Empty;
+        }
+
+        private static void UpdateResourceDisplays(World world, int gold, int iron, int debtPaid, int debtTarget)
+        {
+            foreach (var entity in world.Query<UIResourceDisplayComponent>())
+            {
+                var display = world.GetComponent<UIResourceDisplayComponent>(entity);
+                switch (display.Label)
+                {
+                    case "Gold":
+                        display.Value = gold.ToString();
+                        break;
+                    case "Iron":
+                        display.Value = iron.ToString();
+                        break;
+                    case "Debt":
+                        display.Value = $"{debtPaid}/{debtTarget}";
+                        break;
+                }
+                world.AddComponent(entity, display);
+            }
+        }
+
+        private static void UpdateToolPalette(World world, DigToolType selectedTool)
+        {
+            foreach (var entity in world.Query<UIToolPaletteComponent>())
+            {
+                var palette = world.GetComponent<UIToolPaletteComponent>(entity);
+                palette.SelectedIndex = selectedTool switch
+                {
+                    DigToolType.Pickaxe => 0,
+                    DigToolType.Drill => 1,
+                    DigToolType.Grapple => 2,
+                    DigToolType.Bomb => 3,
+                    _ => 0
+                };
+                world.AddComponent(entity, palette);
+            }
+        }
+
+        private static void UpdateContextPrompt(World world, string contextText, bool modalOpen)
+        {
+            foreach (var entity in world.Query<UIContextPromptComponent>())
+            {
+                var prompt = world.GetComponent<UIContextPromptComponent>(entity);
+                prompt.Visible = !modalOpen && !string.IsNullOrWhiteSpace(contextText);
+                prompt.KeyText = "F";
+                prompt.ActionText = string.Empty;
+                prompt.DetailText = string.Empty;
+
+                if (prompt.Visible)
+                {
+                    var lines = contextText.Split('\n');
+                    prompt.ActionText = lines.Length > 0 ? lines[0] : contextText;
+                    prompt.DetailText = lines.Length > 1 ? lines[1] : string.Empty;
+                }
+
+                world.AddComponent(entity, prompt);
+            }
+        }
+
+        private static void UpdateMenuAndInventory(World world, bool inventoryOpen, string inventoryText, bool modalOpen)
+        {
+            foreach (var entity in world.Query<UISelectionMenuComponent>())
+            {
+                var menu = world.GetComponent<UISelectionMenuComponent>(entity);
+                if (menu.Title == "Inventory")
+                {
+                    menu.Visible = inventoryOpen && !modalOpen;
+                    if (menu.Visible)
+                    {
+                        var lines = inventoryText.Split('\n');
+                        var entries = new List<string>();
+                        foreach (var line in lines)
+                        {
+                            if (!line.StartsWith("|"))
+                                continue;
+                            if (line.Contains("Inventory"))
+                                continue;
+                            entries.Add(line.Trim('|', ' '));
+                        }
+                        menu.Entries = entries.ToArray();
+                        menu.Details = System.Array.Empty<string>();
+                        menu.EntryEntityIds = System.Array.Empty<int>();
+                        menu.SelectedIndex = 0;
+                    }
+                }
+                world.AddComponent(entity, menu);
+            }
         }
 
         private static string GetItemName(DigShopItemType type)

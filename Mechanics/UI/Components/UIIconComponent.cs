@@ -26,10 +26,15 @@ namespace ECS_Base.Mechanics.UI.Components
     public enum UIIconType
     {
         Coin,
+        Iron,
         Star,
         Rupee,
         Arrow,
         Mushroom,
-        Bomb
+        Bomb,
+        Pickaxe,
+        Drill,
+        Grapple,
+        Debt
     }
 }

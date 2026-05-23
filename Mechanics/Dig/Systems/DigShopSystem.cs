@@ -6,6 +6,8 @@ using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.UI.Components;
+using System.Collections.Generic;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
@@ -20,6 +22,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var gamePad = GamePad.GetState(PlayerIndex.One);
             bool interactPressed = (keyboard.IsKeyDown(Keys.F) && _previousKeyboard.IsKeyUp(Keys.F)) ||
                                   (gamePad.IsConnected && gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released);
+            bool cancelPressed = (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||
+                                 (gamePad.IsConnected && gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
+            bool moveDown = (keyboard.IsKeyDown(Keys.S) && _previousKeyboard.IsKeyUp(Keys.S)) ||
+                            (keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) ||
+                            (gamePad.IsConnected && gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released);
+            bool moveUp = (keyboard.IsKeyDown(Keys.W) && _previousKeyboard.IsKeyUp(Keys.W)) ||
+                          (keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) ||
+                          (gamePad.IsConnected && gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released);
 
             Entity playerEntity = null;
             DigPlayerComponent player = default;
@@ -41,6 +51,81 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 return;
             }
 
+            Entity modalEntity = null;
+            UIModalStateComponent modalState = default;
+            foreach (var entity in world.Query<UIModalStateComponent>())
+            {
+                modalEntity = entity;
+                modalState = world.GetComponent<UIModalStateComponent>(entity);
+                break;
+            }
+
+            Entity menuEntity = null;
+            UISelectionMenuComponent shopMenu = default;
+            foreach (var entity in world.Query<UISelectionMenuComponent>())
+            {
+                var candidate = world.GetComponent<UISelectionMenuComponent>(entity);
+                if (candidate.Title != "Shop")
+                    continue;
+                menuEntity = entity;
+                shopMenu = candidate;
+                break;
+            }
+
+            if (modalEntity != null && menuEntity != null && modalState.IsOpen && shopMenu.Visible)
+            {
+                if (cancelPressed)
+                {
+                    modalState.IsOpen = false;
+                    shopMenu.Visible = false;
+                    world.AddComponent(modalEntity, modalState);
+                    world.AddComponent(menuEntity, shopMenu);
+                    _previousKeyboard = keyboard;
+                    _previousGamePad = gamePad;
+                    return;
+                }
+
+                if (shopMenu.Entries.Length > 0)
+                {
+                    if (moveDown)
+                        shopMenu.SelectedIndex = (shopMenu.SelectedIndex + 1) % shopMenu.Entries.Length;
+                    if (moveUp)
+                        shopMenu.SelectedIndex = (shopMenu.SelectedIndex - 1 + shopMenu.Entries.Length) % shopMenu.Entries.Length;
+
+                    if (interactPressed && shopMenu.EntryEntityIds != null && shopMenu.SelectedIndex < shopMenu.EntryEntityIds.Length)
+                    {
+                        int targetId = shopMenu.EntryEntityIds[shopMenu.SelectedIndex];
+                        foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent, ShapeComponent>())
+                        {
+                            if (entity.Id != targetId)
+                                continue;
+
+                            var item = world.GetComponent<DigShopItemComponent>(entity);
+                            var shape = world.GetComponent<ShapeComponent>(entity);
+                            if (!item.Purchased && player.Gold >= item.Cost)
+                            {
+                                player.Gold -= item.Cost;
+                                item.Purchased = true;
+                                ApplyUpgrade(ref player, ref stats, item.Type);
+                                shape.Color = GetItemColor(item.Type, true, false);
+                                DigFeedbackUtils.TriggerRewardBurst(world, GetEntityCenter(world, entity), GetItemColor(item.Type, false, false), 9);
+                                world.AddComponent(playerEntity, player);
+                                world.AddComponent(playerEntity, stats);
+                                world.AddComponent(entity, item);
+                                world.AddComponent(entity, shape);
+                                RebuildShopMenu(world, ref shopMenu, playerBounds);
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                world.AddComponent(menuEntity, shopMenu);
+                _previousKeyboard = keyboard;
+                _previousGamePad = gamePad;
+                return;
+            }
+
             foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent, ShapeComponent>())
             {
                 var item = world.GetComponent<DigShopItemComponent>(entity);
@@ -52,19 +137,25 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 bool near = interactionBounds.Intersects(playerBounds);
 
                 shape.Color = GetItemColor(item.Type, item.Purchased, near);
-                if (near && interactPressed && !item.Purchased && player.Gold >= item.Cost)
-                {
-                    player.Gold -= item.Cost;
-                    item.Purchased = true;
-                    ApplyUpgrade(ref player, ref stats, item.Type);
-                    shape.Color = GetItemColor(item.Type, true, false);
-                    DigFeedbackUtils.TriggerRewardBurst(world, new Vector2(bounds.Center.X, bounds.Center.Y), GetItemColor(item.Type, false, false), 9);
-                    world.AddComponent(playerEntity, player);
-                    world.AddComponent(playerEntity, stats);
-                }
 
                 world.AddComponent(entity, item);
                 world.AddComponent(entity, shape);
+            }
+
+            if (interactPressed && modalEntity != null && menuEntity != null)
+            {
+                var nearbyShopItems = GetNearbyShopItems(world, playerBounds);
+                if (nearbyShopItems.Count > 0)
+                {
+                    modalState.IsOpen = true;
+                    RebuildShopMenu(world, ref shopMenu, playerBounds);
+                    shopMenu.Visible = shopMenu.Entries.Length > 0;
+                    world.AddComponent(modalEntity, modalState);
+                    world.AddComponent(menuEntity, shopMenu);
+                    _previousKeyboard = keyboard;
+                    _previousGamePad = gamePad;
+                    return;
+                }
             }
 
             foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent, ShapeComponent>())
@@ -93,6 +184,48 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;
+        }
+
+        private static List<Entity> GetNearbyShopItems(World world, Rectangle playerBounds)
+        {
+            var items = new List<Entity>();
+            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
+            {
+                var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
+                var interactionBounds = new Rectangle(bounds.X - 12, bounds.Y - 12, bounds.Width + 24, bounds.Height + 24);
+                if (interactionBounds.Intersects(playerBounds))
+                    items.Add(entity);
+            }
+            return items;
+        }
+
+        private static void RebuildShopMenu(World world, ref UISelectionMenuComponent menu, Rectangle playerBounds)
+        {
+            var nearby = GetNearbyShopItems(world, playerBounds);
+            var entries = new List<string>();
+            var details = new List<string>();
+            var ids = new List<int>();
+
+            foreach (var entity in nearby)
+            {
+                var item = world.GetComponent<DigShopItemComponent>(entity);
+                entries.Add(item.Purchased ? $"{GetItemName(item.Type)}  SOLD" : $"{GetItemName(item.Type)}  {item.Cost}g");
+                details.Add(GetItemDescription(item));
+                ids.Add(entity.Id);
+            }
+
+            menu.Entries = entries.ToArray();
+            menu.Details = details.ToArray();
+            menu.EntryEntityIds = ids.ToArray();
+            menu.SelectedIndex = menu.Entries.Length == 0 ? 0 : System.Math.Clamp(menu.SelectedIndex, 0, menu.Entries.Length - 1);
+        }
+
+        private static Vector2 GetEntityCenter(World world, Entity entity)
+        {
+            var pos = world.GetComponent<PositionComponent>(entity);
+            var col = world.GetComponent<ColliderComponent>(entity);
+            var bounds = DigWorldUtils.GetBounds(pos, col);
+            return new Vector2(bounds.Center.X, bounds.Center.Y);
         }
 
         private static void ApplyUpgrade(ref DigPlayerComponent player, ref StatsComponent stats, DigShopItemType type)
@@ -135,6 +268,31 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (near)
                 return Color.Lerp(baseColor, Color.White, 0.35f);
             return baseColor;
+        }
+
+        private static string GetItemName(DigShopItemType type)
+        {
+            return type switch
+            {
+                DigShopItemType.DrillMod => "Drill Mod",
+                DigShopItemType.BombPack => "Bomb Pack",
+                DigShopItemType.ReinforcedSuit => "Reinforced Suit",
+                _ => type.ToString()
+            };
+        }
+
+        private static string GetItemDescription(DigShopItemComponent item)
+        {
+            if (item.Purchased)
+                return "Already purchased.";
+
+            return item.Type switch
+            {
+                DigShopItemType.DrillMod => "Cuts faster and widens drill bites.",
+                DigShopItemType.BombPack => "Boosts your bomb blast radius.",
+                DigShopItemType.ReinforcedSuit => "Adds one extra hit of protection.",
+                _ => "No description."
+            };
         }
     }
 }

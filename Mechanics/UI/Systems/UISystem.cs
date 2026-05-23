@@ -19,6 +19,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         private readonly UICounterSystem _counterSystem;
         private readonly UIIconSystem _iconSystem;
         private readonly UIActionIndicatorSystem _actionIndicatorSystem;
+        private readonly UIOverlayPanelSystem _overlayPanelSystem;
 
         public UISystem(GraphicsDevice graphicsDevice, SpriteBatch spriteBatch, SpriteFont defaultFont)
         {
@@ -33,6 +34,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             _counterSystem = new UICounterSystem();
             _iconSystem = new UIIconSystem(graphicsDevice);
             _actionIndicatorSystem = new UIActionIndicatorSystem();
+            _overlayPanelSystem = new UIOverlayPanelSystem(graphicsDevice, _iconSystem);
         }
 
         public void Update(World world)
@@ -50,6 +52,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             _segmentedBarSystem.Draw(world, _spriteBatch);
             _heartsSystem.Draw(world, _spriteBatch);
             _progressBarSystem.Draw(world, _spriteBatch);
+            _overlayPanelSystem.Draw(world, _spriteBatch, _defaultFont);
             _iconSystem.Draw(world, _spriteBatch);
             _textSystem.Draw(world, _spriteBatch);
             _buttonSystem.Draw(world, _spriteBatch, _defaultFont);

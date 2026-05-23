@@ -10,6 +10,7 @@ using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Rendering.Components;
+using ECS_Base.Mechanics.UI.Systems;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
@@ -37,6 +38,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var keyboard = Keyboard.GetState();
             var mouse = Mouse.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
+            if (UIStateUtils.IsGameplayBlocked(world))
+            {
+                _previousKeyboard = keyboard;
+                _previousMouse = mouse;
+                _previousGamePad = gamePad;
+                return;
+            }
             bool terrainChanged = false;
             var batsToRemove = new List<Entity>();
 

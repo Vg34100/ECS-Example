@@ -116,6 +116,36 @@ namespace ECS_Base.GameConfigs
             var healthBar = world.CreateEntity();
             world.AddComponent(healthBar, new UISegmentedBarComponent(new Vector2(16, 16), player.Id, 5));
 
+            var goldDisplay = world.CreateEntity();
+            world.AddComponent(goldDisplay, new UIResourceDisplayComponent(new Rectangle(16, 42, 112, 34), UIIconType.Coin, "Gold", "0", new Color(232, 190, 82)));
+
+            var ironDisplay = world.CreateEntity();
+            world.AddComponent(ironDisplay, new UIResourceDisplayComponent(new Rectangle(16, 82, 112, 34), UIIconType.Iron, "Iron", "0", new Color(176, 136, 112)));
+
+            var debtDisplay = world.CreateEntity();
+            world.AddComponent(debtDisplay, new UIResourceDisplayComponent(new Rectangle(1000, 16, 240, 42), UIIconType.Debt, "Debt", "0/300", new Color(128, 210, 184)));
+
+            var toolPalette = world.CreateEntity();
+            world.AddComponent(toolPalette, new UIToolPaletteComponent(
+                new Rectangle(16, 628, 188, 52),
+                new[] { UIIconType.Pickaxe, UIIconType.Drill, UIIconType.Grapple, UIIconType.Bomb },
+                new[] { "Pickaxe", "Drill", "Grapple", "Bomb" },
+                0,
+                "Q",
+                "E"));
+
+            var prompt = world.CreateEntity();
+            world.AddComponent(prompt, new UIContextPromptComponent(new Rectangle(430, 628, 420, 44)));
+
+            var shopMenu = world.CreateEntity();
+            world.AddComponent(shopMenu, new UISelectionMenuComponent(new Rectangle(420, 160, 440, 290), "Shop"));
+
+            var inventoryMenu = world.CreateEntity();
+            world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(900, 420, 340, 210), "Inventory") { ShowControls = false });
+
+            var modalState = world.CreateEntity();
+            world.AddComponent(modalState, new UIModalStateComponent("Shop", false, true));
+
             AddHudText(world, "Gold: 0", new Vector2(16, 36), DigHudLabelKind.Gold);
             AddHudText(world, "Iron: 0", new Vector2(16, 54), DigHudLabelKind.Iron);
             AddHudText(world, "Depth: 0", new Vector2(16, 72), DigHudLabelKind.Depth);

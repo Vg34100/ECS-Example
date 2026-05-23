@@ -5,6 +5,7 @@ using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Stats.Systems;
+using ECS_Base.Mechanics.UI.Systems;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
@@ -20,6 +21,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public void Update(World world, float deltaTime)
         {
             if (DigFeedbackUtils.IsHitStopActive(world))
+                return;
+
+            if (UIStateUtils.IsGameplayBlocked(world))
                 return;
 
             if (!DigWorldUtils.TryGetWorld(world, out var _, out var digWorld))

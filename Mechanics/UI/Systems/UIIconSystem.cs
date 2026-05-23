@@ -84,6 +84,66 @@ namespace ECS_Base.Mechanics.UI.Systems
             "00011000"
         };
 
+        private static readonly string[] IronMask =
+        {
+            "00111100",
+            "01111110",
+            "11111111",
+            "11100111",
+            "11100111",
+            "11111111",
+            "01111110",
+            "00111100"
+        };
+
+        private static readonly string[] PickaxeMask =
+        {
+            "11000011",
+            "01100110",
+            "00111100",
+            "00011000",
+            "00011000",
+            "00011000",
+            "00011000",
+            "00011000"
+        };
+
+        private static readonly string[] DrillMask =
+        {
+            "11111100",
+            "11111110",
+            "11111111",
+            "11111110",
+            "11111100",
+            "00110000",
+            "00110000",
+            "00110000"
+        };
+
+        private static readonly string[] GrappleMask =
+        {
+            "00011000",
+            "00111100",
+            "01111110",
+            "00111100",
+            "00011000",
+            "00011000",
+            "00100100",
+            "01000010"
+        };
+
+        private static readonly string[] DebtMask =
+        {
+            "01111110",
+            "11000011",
+            "11011011",
+            "11011011",
+            "11011011",
+            "11000011",
+            "01111110",
+            "00011000"
+        };
+
         public UIIconSystem(GraphicsDevice graphicsDevice)
         {
             _pixel = new Texture2D(graphicsDevice, 1, 1);
@@ -100,16 +160,42 @@ namespace ECS_Base.Mechanics.UI.Systems
                 var mask = icon.Type switch
                 {
                     UIIconType.Coin => CoinMask,
+                    UIIconType.Iron => IronMask,
                     UIIconType.Star => StarMask,
                     UIIconType.Rupee => RupeeMask,
                     UIIconType.Arrow => ArrowMask,
                     UIIconType.Mushroom => MushroomMask,
                     UIIconType.Bomb => BombMask,
+                    UIIconType.Pickaxe => PickaxeMask,
+                    UIIconType.Drill => DrillMask,
+                    UIIconType.Grapple => GrappleMask,
+                    UIIconType.Debt => DebtMask,
                     _ => CoinMask
                 };
 
                 DrawMask(spriteBatch, icon.Position, mask, icon.Color, icon.PixelSize, icon.Rotation);
             }
+        }
+
+        public void DrawSingle(SpriteBatch spriteBatch, UIIconType type, Vector2 position, Color color, int pixelSize, float rotation = 0f)
+        {
+            var mask = type switch
+            {
+                UIIconType.Coin => CoinMask,
+                UIIconType.Iron => IronMask,
+                UIIconType.Star => StarMask,
+                UIIconType.Rupee => RupeeMask,
+                UIIconType.Arrow => ArrowMask,
+                UIIconType.Mushroom => MushroomMask,
+                UIIconType.Bomb => BombMask,
+                UIIconType.Pickaxe => PickaxeMask,
+                UIIconType.Drill => DrillMask,
+                UIIconType.Grapple => GrappleMask,
+                UIIconType.Debt => DebtMask,
+                _ => CoinMask
+            };
+
+            DrawMask(spriteBatch, position, mask, color, pixelSize, rotation);
         }
 
         private void DrawMask(SpriteBatch spriteBatch, Vector2 pos, string[] mask, Color color, int pixelSize, float rotation)
