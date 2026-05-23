@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
@@ -100,7 +101,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     batsToRemove.Add(bat);
             }
 
-            DigFeedbackUtils.TriggerExplosionBurst(world, center);
+            var explosion = world.CreateEntity();
+            world.AddComponent(explosion, new PositionComponent(center.X, center.Y));
+            world.AddComponent(explosion, new ExplosionComponent(center, duration: 0.32f, maxRadius: radius, color: new Color(255, 160, 80)));
+            world.AddComponent(explosion, new ShapeComponent(ShapeComponent.ShapeType.Circle, new Color(255, 160, 80), new Vector2(8, 8)));
         }
 
         private static void SimulateBomb(ref DigBombComponent bomb, ref PositionComponent position, ColliderComponent collider, DigWorldComponent digWorld, float deltaTime)

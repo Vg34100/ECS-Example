@@ -14,6 +14,7 @@ using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Rendering.Systems;
 using ECS_Base.Mechanics.Movement.Systems;
 using ECS_Base.Mechanics.Audio.Systems;
+using ECS_Base.Mechanics.Combat.Systems;
 
 namespace ECS_Base.GameConfigs
 {
@@ -38,6 +39,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new DigTerrainSystem());
             systemManager.AddSystem(new DigResourceBarSystem());
             systemManager.AddSystem(new DigBombSystem());
+            systemManager.AddSystem(new ExplosionSystem());
             systemManager.AddSystem(new DigBatSystem(statsSystem));
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
             systemManager.AddSystem(new DigShopSystem());
