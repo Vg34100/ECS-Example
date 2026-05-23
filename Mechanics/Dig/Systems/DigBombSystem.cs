@@ -100,7 +100,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     batsToRemove.Add(bat);
             }
 
-            DigFeedbackUtils.TriggerMiningImpact(world, center, new Vector2(0f, -1f), DigImpactMaterial.Rock, 10, 0, false);
+            DigFeedbackUtils.TriggerExplosionBurst(world, center);
         }
 
         private static void SimulateBomb(ref DigBombComponent bomb, ref PositionComponent position, ColliderComponent collider, DigWorldComponent digWorld, float deltaTime)

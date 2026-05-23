@@ -27,6 +27,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private static SoundEffect _oreHit;
         private static SoundEffect _barHit;
         private static SoundEffect _pickup;
+        private static SoundEffect _explosion;
 
         public static bool IsHitStopActive(World world)
         {
@@ -76,6 +77,39 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             SpawnAudio(world, center, _pickup ?? CreateToneHit(520f, 860f, 0.06f, 0.16f), 0.22f, 0.12f);
+        }
+
+        public static void TriggerExplosionBurst(World world, Vector2 center, float strength = 1.35f)
+        {
+            Entity feedbackEntity = EnsureFeedbackEntity(world);
+            var feedback = world.GetComponent<DigFeedbackStateComponent>(feedbackEntity);
+            feedback.CameraKickTimer = 0.12f;
+            feedback.CameraKickDuration = 0.12f;
+            feedback.CameraKickStrength = Math.Max(feedback.CameraKickStrength, strength);
+            feedback.CameraKickDirection = new Vector2(0f, -1f);
+            world.AddComponent(feedbackEntity, feedback);
+
+            Color smoke = new Color(98, 88, 82);
+            Color ember = new Color(255, 176, 92);
+
+            for (int i = 0; i < 14; i++)
+            {
+                float angle = ((float)Random.NextDouble() * MathF.Tau);
+                float speed = 18f + ((float)Random.NextDouble() * 26f);
+                Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed;
+                SpawnParticle(world, center, velocity, new Vector2(0f, 22f), 0.18f + ((float)Random.NextDouble() * 0.16f), 2.3f, 0.3f, ember, Color.Transparent);
+            }
+
+            for (int i = 0; i < 10; i++)
+            {
+                Vector2 velocity = new Vector2(
+                    ((float)Random.NextDouble() - 0.5f) * 10f,
+                    -3f - ((float)Random.NextDouble() * 10f));
+                SpawnParticle(world, center, velocity, new Vector2(0f, 8f), 0.38f + ((float)Random.NextDouble() * 0.18f), 2.8f, 1.0f, new Color(smoke, 180), Color.Transparent);
+            }
+
+            EnsureSounds();
+            SpawnAudio(world, center, _explosion, 0.28f, -0.18f);
         }
 
         private static Entity EnsureFeedbackEntity(World world)
@@ -204,6 +238,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _oreHit ??= CreateToneHit(540f, 760f, 0.055f, 0.22f);
             _barHit ??= CreateToneHit(160f, 105f, 0.08f, 0.26f);
             _pickup ??= CreateToneHit(520f, 860f, 0.06f, 0.16f);
+            _explosion ??= CreateNoiseHit(78f, 0.14f, 0.34f);
         }
 
         private static SoundEffect CreateNoiseHit(float lowpass, float duration, float volume)
