@@ -11,6 +11,18 @@ namespace ECS_Base.Mechanics.Dig.Systems
 {
     public class DigBombSystem
     {
+        private readonly struct PendingExplosion
+        {
+            public readonly Vector2 Center;
+            public readonly int Radius;
+
+            public PendingExplosion(Vector2 center, int radius)
+            {
+                Center = center;
+                Radius = radius;
+            }
+        }
+
         public void Update(World world, float deltaTime)
         {
             if (DigFeedbackUtils.IsHitStopActive(world))
@@ -22,6 +34,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             bool terrainChanged = false;
             var bombsToRemove = new List<Entity>();
             var batsToRemove = new List<Entity>();
+            var barsToRemove = new List<Entity>();
+            var pendingExplosions = new List<PendingExplosion>();
 
             foreach (var entity in world.Query<DigBombComponent, PositionComponent, ColliderComponent, ShapeComponent>())
             {
@@ -44,21 +58,32 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
 
                 Vector2 center = position.Value + new Vector2(2f, 2f);
-                Explode(ref digWorld, center, bomb.Radius, world, batsToRemove);
+                Explode(ref digWorld, center, bomb.Radius, world, batsToRemove, barsToRemove, pendingExplosions);
                 terrainChanged = true;
                 bombsToRemove.Add(entity);
             }
 
+            foreach (var bar in barsToRemove)
+                world.RemoveEntity(bar);
             foreach (var bat in batsToRemove)
                 world.RemoveEntity(bat);
             foreach (var bomb in bombsToRemove)
                 world.RemoveEntity(bomb);
+            foreach (var explosion in pendingExplosions)
+                SpawnExplosionVisual(world, explosion.Center, explosion.Radius);
 
             if (terrainChanged)
                 world.AddComponent(worldEntity, digWorld);
         }
 
-        private static void Explode(ref DigWorldComponent digWorld, Vector2 center, int radius, World world, List<Entity> batsToRemove)
+        private static void Explode(
+            ref DigWorldComponent digWorld,
+            Vector2 center,
+            int radius,
+            World world,
+            List<Entity> batsToRemove,
+            List<Entity> barsToRemove,
+            List<PendingExplosion> pendingExplosions)
         {
             int cx = (int)center.X;
             int cy = (int)center.Y;
@@ -70,9 +95,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var collider = world.GetComponent<ColliderComponent>(entity);
                 var bounds = DigWorldUtils.GetBounds(pos, collider);
                 if (Vector2.DistanceSquared(new Vector2(bounds.Center.X, bounds.Center.Y), center) <= radiusSq)
-                {
-                    world.RemoveEntity(entity);
-                }
+                    barsToRemove.Add(entity);
             }
 
             for (int y = cy - radius; y <= cy + radius; y++)
@@ -101,6 +124,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     batsToRemove.Add(bat);
             }
 
+            pendingExplosions.Add(new PendingExplosion(center, radius));
+        }
+
+        private static void SpawnExplosionVisual(World world, Vector2 center, int radius)
+        {
             var explosion = world.CreateEntity();
             world.AddComponent(explosion, new PositionComponent(center.X, center.Y));
             world.AddComponent(explosion, new ExplosionComponent(center, duration: 0.32f, maxRadius: radius, color: new Color(255, 160, 80)));
