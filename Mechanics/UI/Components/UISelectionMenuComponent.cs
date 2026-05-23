@@ -9,9 +9,11 @@ namespace ECS_Base.Mechanics.UI.Components
         public string[] Entries;
         public string[] Details;
         public int[] EntryEntityIds;
+        public UIIconType[] EntryIcons;
         public int SelectedIndex;
         public bool Visible;
         public bool ShowControls;
+        public bool HorizontalLayout;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -20,9 +22,11 @@ namespace ECS_Base.Mechanics.UI.Components
             Entries = System.Array.Empty<string>();
             Details = System.Array.Empty<string>();
             EntryEntityIds = System.Array.Empty<int>();
+            EntryIcons = System.Array.Empty<UIIconType>();
             SelectedIndex = 0;
             Visible = false;
             ShowControls = true;
+            HorizontalLayout = false;
         }
     }
 }

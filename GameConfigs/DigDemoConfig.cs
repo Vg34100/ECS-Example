@@ -138,10 +138,10 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(prompt, new UIContextPromptComponent(new Rectangle(430, 628, 420, 44)));
 
             var shopMenu = world.CreateEntity();
-            world.AddComponent(shopMenu, new UISelectionMenuComponent(new Rectangle(420, 160, 440, 290), "Shop"));
+            world.AddComponent(shopMenu, new UISelectionMenuComponent(new Rectangle(320, 188, 640, 220), "Shop") { HorizontalLayout = true });
 
             var inventoryMenu = world.CreateEntity();
-            world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(900, 420, 340, 210), "Inventory") { ShowControls = false });
+            world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(884, 404, 356, 224), "Inventory") { ShowControls = false });
 
             var modalState = world.CreateEntity();
             world.AddComponent(modalState, new UIModalStateComponent("Shop", false, true));

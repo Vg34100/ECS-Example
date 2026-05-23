@@ -24,12 +24,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
                                   (gamePad.IsConnected && gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released);
             bool cancelPressed = (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||
                                  (gamePad.IsConnected && gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
-            bool moveDown = (keyboard.IsKeyDown(Keys.S) && _previousKeyboard.IsKeyUp(Keys.S)) ||
-                            (keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) ||
-                            (gamePad.IsConnected && gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released);
-            bool moveUp = (keyboard.IsKeyDown(Keys.W) && _previousKeyboard.IsKeyUp(Keys.W)) ||
-                          (keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) ||
-                          (gamePad.IsConnected && gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released);
+            bool moveRight = (keyboard.IsKeyDown(Keys.D) && _previousKeyboard.IsKeyUp(Keys.D)) ||
+                             (keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) ||
+                             (gamePad.IsConnected && gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released);
+            bool moveLeft = (keyboard.IsKeyDown(Keys.A) && _previousKeyboard.IsKeyUp(Keys.A)) ||
+                            (keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) ||
+                            (gamePad.IsConnected && gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released);
 
             Entity playerEntity = null;
             DigPlayerComponent player = default;
@@ -87,9 +87,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                 if (shopMenu.Entries.Length > 0)
                 {
-                    if (moveDown)
+                    if (moveRight)
                         shopMenu.SelectedIndex = (shopMenu.SelectedIndex + 1) % shopMenu.Entries.Length;
-                    if (moveUp)
+                    if (moveLeft)
                         shopMenu.SelectedIndex = (shopMenu.SelectedIndex - 1 + shopMenu.Entries.Length) % shopMenu.Entries.Length;
 
                     if (interactPressed && shopMenu.EntryEntityIds != null && shopMenu.SelectedIndex < shopMenu.EntryEntityIds.Length)
@@ -188,14 +188,31 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         private static List<Entity> GetNearbyShopItems(World world, Rectangle playerBounds)
         {
-            var items = new List<Entity>();
+            var anchorItems = new List<(Entity entity, Rectangle bounds)>();
             foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
             {
                 var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
                 var interactionBounds = new Rectangle(bounds.X - 12, bounds.Y - 12, bounds.Width + 24, bounds.Height + 24);
                 if (interactionBounds.Intersects(playerBounds))
-                    items.Add(entity);
+                    anchorItems.Add((entity, bounds));
             }
+
+            var items = new List<Entity>();
+            if (anchorItems.Count == 0)
+                return items;
+
+            var anchor = anchorItems[0].bounds;
+            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
+            {
+                var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
+                if (System.Math.Abs(bounds.Center.Y - anchor.Center.Y) <= 8 &&
+                    System.Math.Abs(bounds.Center.X - anchor.Center.X) <= 40)
+                {
+                    items.Add(entity);
+                }
+            }
+
+            items.Sort((a, b) => world.GetComponent<PositionComponent>(a).Value.X.CompareTo(world.GetComponent<PositionComponent>(b).Value.X));
             return items;
         }
 
@@ -205,18 +222,21 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var entries = new List<string>();
             var details = new List<string>();
             var ids = new List<int>();
+            var icons = new List<UIIconType>();
 
             foreach (var entity in nearby)
             {
                 var item = world.GetComponent<DigShopItemComponent>(entity);
-                entries.Add(item.Purchased ? $"{GetItemName(item.Type)}  SOLD" : $"{GetItemName(item.Type)}  {item.Cost}g");
+                entries.Add(item.Purchased ? $"{GetItemName(item.Type)} SOLD" : $"{GetItemName(item.Type)}");
                 details.Add(GetItemDescription(item));
                 ids.Add(entity.Id);
+                icons.Add(GetItemIcon(item.Type));
             }
 
             menu.Entries = entries.ToArray();
             menu.Details = details.ToArray();
             menu.EntryEntityIds = ids.ToArray();
+            menu.EntryIcons = icons.ToArray();
             menu.SelectedIndex = menu.Entries.Length == 0 ? 0 : System.Math.Clamp(menu.SelectedIndex, 0, menu.Entries.Length - 1);
         }
 
@@ -288,10 +308,21 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             return item.Type switch
             {
-                DigShopItemType.DrillMod => "Cuts faster and widens drill bites.",
-                DigShopItemType.BombPack => "Boosts your bomb blast radius.",
-                DigShopItemType.ReinforcedSuit => "Adds one extra hit of protection.",
+                DigShopItemType.DrillMod => $"{item.Cost}g  Faster cuts / wider bite",
+                DigShopItemType.BombPack => $"{item.Cost}g  Larger blast radius",
+                DigShopItemType.ReinforcedSuit => $"{item.Cost}g  Adds one extra hit",
                 _ => "No description."
+            };
+        }
+
+        private static UIIconType GetItemIcon(DigShopItemType type)
+        {
+            return type switch
+            {
+                DigShopItemType.DrillMod => UIIconType.Drill,
+                DigShopItemType.BombPack => UIIconType.Bomb,
+                DigShopItemType.ReinforcedSuit => UIIconType.Mushroom,
+                _ => UIIconType.Star
             };
         }
     }

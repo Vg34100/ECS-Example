@@ -2,6 +2,7 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.UI.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using System;
 
 namespace ECS_Base.Mechanics.UI.Systems
 {
@@ -94,26 +95,58 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
                 DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
 
-                int lineY = menu.Bounds.Y + 38;
-                for (int i = 0; i < menu.Entries.Length; i++)
+                if (menu.HorizontalLayout)
                 {
-                    var row = new Rectangle(menu.Bounds.X + 12, lineY + (i * 26), menu.Bounds.Width - 24, 22);
-                    bool selected = i == menu.SelectedIndex;
-                    if (selected)
-                        spriteBatch.Draw(_pixel, row, new Color(42, 58, 84, 200));
-
-                    DrawText(spriteBatch, font, menu.Entries[i], new Vector2(row.X + 8, row.Y + 3), selected ? Color.White : new Color(206, 210, 220), 0.82f);
+                    DrawHorizontalMenu(spriteBatch, font, menu);
                 }
-
-                if (menu.SelectedIndex >= 0 && menu.Details != null && menu.SelectedIndex < menu.Details.Length)
+                else
                 {
-                    var detailBounds = new Rectangle(menu.Bounds.X + 12, menu.Bounds.Bottom - 62, menu.Bounds.Width - 24, 48);
-                    spriteBatch.Draw(_pixel, detailBounds, new Color(20, 24, 34, 220));
-                    DrawText(spriteBatch, font, menu.Details[menu.SelectedIndex], new Vector2(detailBounds.X + 8, detailBounds.Y + 8), new Color(210, 214, 222), 0.72f);
+                    int lineY = menu.Bounds.Y + 38;
+                    for (int i = 0; i < menu.Entries.Length; i++)
+                    {
+                        var row = new Rectangle(menu.Bounds.X + 12, lineY + (i * 26), menu.Bounds.Width - 24, 22);
+                        bool selected = i == menu.SelectedIndex;
+                        if (selected)
+                            spriteBatch.Draw(_pixel, row, new Color(42, 58, 84, 200));
+
+                        DrawText(spriteBatch, font, menu.Entries[i], new Vector2(row.X + 8, row.Y + 3), selected ? Color.White : new Color(206, 210, 220), 1.0f);
+                    }
+
+                    if (menu.SelectedIndex >= 0 && menu.Details != null && menu.SelectedIndex < menu.Details.Length)
+                    {
+                        var detailBounds = new Rectangle(menu.Bounds.X + 12, menu.Bounds.Bottom - 70, menu.Bounds.Width - 24, 56);
+                        spriteBatch.Draw(_pixel, detailBounds, new Color(20, 24, 34, 220));
+                        DrawText(spriteBatch, font, menu.Details[menu.SelectedIndex], new Vector2(detailBounds.X + 8, detailBounds.Y + 8), new Color(210, 214, 222), 0.85f);
+                    }
                 }
 
                 if (menu.ShowControls)
-                    DrawText(spriteBatch, font, "[F/X] Select   [Esc/B] Close", new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 16), new Color(184, 190, 202), 0.65f);
+                    DrawText(spriteBatch, font, "[F/X] Select   [Esc/B] Close", new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 20), new Color(184, 190, 202), 0.85f);
+            }
+        }
+
+        private void DrawHorizontalMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            int cardWidth = 118;
+            int cardHeight = 118;
+            int gap = 12;
+            int totalWidth = (menu.Entries.Length * cardWidth) + ((menu.Entries.Length - 1) * gap);
+            int startX = menu.Bounds.X + (menu.Bounds.Width - totalWidth) / 2;
+            int y = menu.Bounds.Y + 42;
+
+            for (int i = 0; i < menu.Entries.Length; i++)
+            {
+                var card = new Rectangle(startX + (i * (cardWidth + gap)), y, cardWidth, cardHeight);
+                bool selected = i == menu.SelectedIndex;
+                DrawPanel(spriteBatch, card, selected ? new Color(36, 50, 76, 235) : new Color(22, 26, 34, 220), selected ? new Color(182, 206, 255) : new Color(88, 94, 108));
+
+                if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
+                    _iconSystem.DrawSingle(spriteBatch, menu.EntryIcons[i], new Vector2(card.X + 43, card.Y + 10), selected ? Color.White : new Color(192, 198, 208), 3);
+
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(card.Center.X, card.Y + 40), selected ? Color.White : new Color(214, 218, 226), 0.9f, TextAlignment.Center);
+
+                if (menu.Details != null && i < menu.Details.Length)
+                    DrawText(spriteBatch, font, menu.Details[i], new Vector2(card.Center.X, card.Y + 66), selected ? new Color(232, 236, 242) : new Color(176, 182, 192), 0.78f, TextAlignment.Center);
             }
         }
 
@@ -129,7 +162,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         private void DrawKeycap(SpriteBatch spriteBatch, SpriteFont font, Rectangle bounds, string text)
         {
             DrawPanel(spriteBatch, bounds, new Color(30, 36, 46, 255), new Color(162, 172, 188));
-            DrawText(spriteBatch, font, text, new Vector2(bounds.Center.X, bounds.Y + 4), Color.White, 0.68f, TextAlignment.Center);
+            DrawText(spriteBatch, font, text, new Vector2(bounds.Center.X, bounds.Y + 2), Color.White, 0.9f, TextAlignment.Center);
         }
 
         private static void DrawText(SpriteBatch spriteBatch, SpriteFont font, string text, Vector2 position, Color color, float scale, TextAlignment alignment = TextAlignment.Left)
@@ -137,6 +170,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             if (font == null || string.IsNullOrEmpty(text))
                 return;
 
+            scale = (float)Math.Round(scale * 4f) / 4f;
             if (alignment != TextAlignment.Left)
             {
                 Vector2 size = font.MeasureString(text) * scale;
@@ -146,6 +180,9 @@ namespace ECS_Base.Mechanics.UI.Systems
                     position.X -= size.X;
             }
 
+            position.X = (float)Math.Round(position.X);
+            position.Y = (float)Math.Round(position.Y);
+            spriteBatch.DrawString(font, text, position + new Vector2(1f, 1f), new Color((byte)0, (byte)0, (byte)0, (byte)color.A), 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             spriteBatch.DrawString(font, text, position, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
         }
     }

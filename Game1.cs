@@ -177,9 +177,11 @@ namespace ECS_Base
                 return;
             }
 
+            bool gameplayBlocked = UIStateUtils.IsGameplayBlocked(_world);
+
             // Handle global input
             if (GamePad.GetState(PlayerIndex.One).Buttons.Start == ButtonState.Pressed ||
-                Keyboard.GetState().IsKeyDown(Keys.Escape))
+                (Keyboard.GetState().IsKeyDown(Keys.Escape) && !gameplayBlocked))
                 Exit();
 
             if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed ||
