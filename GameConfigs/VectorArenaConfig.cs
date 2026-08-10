@@ -1,0 +1,93 @@
+using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Camera.Components;
+using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Collision.Systems;
+using ECS_Base.Mechanics.Input.Components;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Movement.Systems;
+using ECS_Base.Mechanics.PlayerController.Components;
+using ECS_Base.Mechanics.Rendering.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Stats.Systems;
+using ECS_Base.Mechanics.UI.Components;
+using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Systems;
+
+namespace ECS_Base.GameConfigs
+{
+    public class VectorArenaConfig : IGameConfig
+    {
+        public string Name => "Vector Arena";
+
+        public void Initialize(Game1 game, World world, SystemManager systemManager)
+        {
+            var arena = new Rectangle(0, 0, 1280, 720);
+            var cameraSystem = new CameraSystem(new Vector2(
+                game.GraphicsDeviceManager.PreferredBackBufferWidth,
+                game.GraphicsDeviceManager.PreferredBackBufferHeight));
+            game.CameraSystem = cameraSystem;
+
+            var statsSystem = new StatsSystem();
+            systemManager.AddSystem(new ArenaInputSystem(new Vector2(1280, 720)));
+            systemManager.AddSystem(new TopDownMovementSystem());
+            systemManager.AddSystem(new ArenaEnemySystem());
+            systemManager.AddSystem(new ArenaWeaponSystem());
+            systemManager.AddSystem(new MovementSystem());
+            systemManager.AddSystem(new CollisionSystem());
+            systemManager.AddSystem(statsSystem);
+            systemManager.AddSystem(new InvulnerabilitySystem());
+            systemManager.AddSystem(new ArenaCombatSystem(statsSystem));
+            systemManager.AddSystem(new ArenaPickupSystem());
+            systemManager.AddSystem(new ArenaRunSystem(arena));
+            systemManager.AddSystem(cameraSystem);
+            systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
+            systemManager.AddSystem(new ArenaHudSystem());
+            systemManager.AddSystem(new ArenaRestartSystem(game));
+
+            var camera = world.CreateEntity();
+            world.AddComponent(camera, new CameraComponent(Vector2.Zero, 0.12f, Vector2.Zero, 1f, 1f));
+
+            var run = world.CreateEntity();
+            world.AddComponent(run, new ArenaRunComponent());
+
+            var player = world.CreateEntity();
+            world.AddComponent(player, new PositionComponent(632, 352));
+            world.AddComponent(player, new VelocityComponent());
+            world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 16, 16), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(player, new TopDownMovementComponent(155f));
+            world.AddComponent(player, new InputComponent());
+            world.AddComponent(player, new PlayerComponent());
+            world.AddComponent(player, new CameraTargetComponent(true));
+            world.AddComponent(player, new StatsComponent(10f, 1f, 0f, 1f));
+            world.AddComponent(player, new InvulnerabilityOnHitComponent(0.65f));
+            world.AddComponent(player, new ArenaAimComponent(Vector2.UnitX));
+            world.AddComponent(player, new ArenaWeaponComponent());
+            world.AddComponent(player, new ArenaEvolutionComponent());
+            world.AddComponent(player, new ArenaVisualComponent(new Vector2(16, 16), Color.White, Color.Black));
+
+            CreateBoundary(world, arena.Left - 16, arena.Top - 16, arena.Width + 32, 16);
+            CreateBoundary(world, arena.Left - 16, arena.Bottom, arena.Width + 32, 16);
+            CreateBoundary(world, arena.Left - 16, arena.Top, 16, arena.Height);
+            CreateBoundary(world, arena.Right, arena.Top, 16, arena.Height);
+
+            var health = world.CreateEntity();
+            world.AddComponent(health, new UIHeartsComponent(new Vector2(18, 18), player.Id, 2, 16, 4));
+
+            var hud = world.CreateEntity();
+            world.AddComponent(hud, new UITextComponent(null, "ARENA: 0", new Vector2(18, 56)) { Color = new Color(218, 228, 240), Scale = 1f });
+
+            var modal = world.CreateEntity();
+            world.AddComponent(modal, new UIModalStateComponent("ArenaRunOver", false, true));
+        }
+
+        private static void CreateBoundary(World world, int x, int y, int width, int height)
+        {
+            var wall = world.CreateEntity();
+            world.AddComponent(wall, new PositionComponent(x, y));
+            world.AddComponent(wall, new ColliderComponent(new Rectangle(0, 0, width, height), ColliderComponent.ColliderType.Static));
+            world.AddComponent(wall, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(53, 67, 84), new Vector2(width, height)));
+        }
+    }
+}

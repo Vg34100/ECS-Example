@@ -30,6 +30,7 @@ namespace ECS_Base.GameConfigs
                 "topdown-prog" => new TopDownProgrammaticConfig(),
                 "3d-prog" => new Programmatic3DConfig(),
                 "dig" => new DigDemoConfig(),
+                "vector" => new VectorArenaConfig(),
                 null => new SimplePlatformerTest(), // Default to simple test
                 _ => new SimplePlatformerTest() // Default to simple test for unknown configs
             };

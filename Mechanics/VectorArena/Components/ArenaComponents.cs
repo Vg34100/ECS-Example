@@ -1,0 +1,160 @@
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.VectorArena.Components
+{
+    public enum ArenaEnemyRole
+    {
+        Chaser,
+        Shooter,
+        Tank
+    }
+
+    public enum ArenaEnergyType
+    {
+        Chaser,
+        Shooter,
+        Tank
+    }
+
+    public struct ArenaAimComponent
+    {
+        public Vector2 Direction;
+        public bool HasAim;
+
+        public ArenaAimComponent(Vector2 direction)
+        {
+            Direction = direction;
+            HasAim = direction.LengthSquared() > 0.001f;
+        }
+    }
+
+    public struct ArenaWeaponComponent
+    {
+        public float FireCooldown;
+        public float FireInterval;
+        public float ProjectileSpeed;
+        public float ProjectileDamage;
+        public int FireRateLevel;
+        public int SpreadLevel;
+        public int PierceLevel;
+
+        public ArenaWeaponComponent()
+        {
+            FireCooldown = 0f;
+            FireInterval = 0.22f;
+            ProjectileSpeed = 330f;
+            ProjectileDamage = 2f;
+            FireRateLevel = 0;
+            SpreadLevel = 0;
+            PierceLevel = 0;
+        }
+    }
+
+    public struct ArenaEnemyComponent
+    {
+        public ArenaEnemyRole Role;
+        public float Speed;
+        public float ContactCooldown;
+        public float ShotCooldown;
+        public float PreferredRange;
+
+        public ArenaEnemyComponent(ArenaEnemyRole role, float speed, float preferredRange = 0f)
+        {
+            Role = role;
+            Speed = speed;
+            ContactCooldown = 0f;
+            ShotCooldown = role == ArenaEnemyRole.Shooter ? 1.15f : 0f;
+            PreferredRange = preferredRange;
+        }
+    }
+
+    public struct ArenaProjectileComponent
+    {
+        public bool IsPlayerOwned;
+        public float Damage;
+        public float Lifetime;
+        public int RemainingPierces;
+        public Vector2 Direction;
+
+        public ArenaProjectileComponent(bool isPlayerOwned, float damage, float lifetime, int remainingPierces, Vector2 direction)
+        {
+            IsPlayerOwned = isPlayerOwned;
+            Damage = damage;
+            Lifetime = lifetime;
+            RemainingPierces = remainingPierces;
+            Direction = direction;
+        }
+    }
+
+    public struct ArenaPickupComponent
+    {
+        public ArenaEnergyType Type;
+        public float MagnetRange;
+        public float MagnetSpeed;
+
+        public ArenaPickupComponent(ArenaEnergyType type)
+        {
+            Type = type;
+            MagnetRange = 88f;
+            MagnetSpeed = 180f;
+        }
+    }
+
+    public struct ArenaEvolutionComponent
+    {
+        public int ChaserEnergy;
+        public int ShooterEnergy;
+        public int TankEnergy;
+        public int ChaserLevel;
+        public int ShooterLevel;
+        public int TankLevel;
+
+        public ArenaEvolutionComponent()
+        {
+            ChaserEnergy = 0;
+            ShooterEnergy = 0;
+            TankEnergy = 0;
+            ChaserLevel = 0;
+            ShooterLevel = 0;
+            TankLevel = 0;
+        }
+    }
+
+    public struct ArenaRunComponent
+    {
+        public float ElapsedTime;
+        public float SpawnTimer;
+        public int Kills;
+        public int Score;
+        public bool IsGameOver;
+
+        public ArenaRunComponent()
+        {
+            ElapsedTime = 0f;
+            SpawnTimer = 0.8f;
+            Kills = 0;
+            Score = 0;
+            IsGameOver = false;
+        }
+    }
+
+    public struct ArenaVisualComponent
+    {
+        public Vector2 BaseSize;
+        public Vector2 DisplaySize;
+        public Color FillColor;
+        public Color OutlineColor;
+        public float OutlineThickness;
+        public float RecoilTimer;
+
+        public ArenaVisualComponent(Vector2 baseSize, Color fillColor, Color outlineColor, float outlineThickness = 2f)
+        {
+            BaseSize = baseSize;
+            DisplaySize = baseSize;
+            FillColor = fillColor;
+            OutlineColor = outlineColor;
+            OutlineThickness = outlineThickness;
+            RecoilTimer = 0f;
+        }
+    }
+}
