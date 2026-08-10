@@ -126,10 +126,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     else
                     {
                         if (back) { meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
+                        if (up) meta.MenuSelection = (meta.MenuSelection + 3) % 4;
+                        if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 4;
                         if (confirm && meta.MenuSelection == 3) meta.HomeOpen = false;
-                        if (purchaseFire && meta.Currency >= 8) { meta.Currency -= 8; meta.FireLevel++; ApplyToPlayer(world, meta); Save(meta); }
-                        if (purchaseHull && meta.Currency >= 10) { meta.Currency -= 10; meta.HullLevel++; ApplyToPlayer(world, meta); Save(meta); }
-                        if (purchaseBomb && meta.Currency >= 12) { meta.Currency -= 12; meta.BombLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                        if ((purchaseFire || confirm && meta.MenuSelection == 0) && meta.Currency >= 8) { meta.Currency -= 8; meta.FireLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                        if ((purchaseHull || confirm && meta.MenuSelection == 1) && meta.Currency >= 10) { meta.Currency -= 10; meta.HullLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                        if ((purchaseBomb || confirm && meta.MenuSelection == 2) && meta.Currency >= 12) { meta.Currency -= 12; meta.BombLevel++; ApplyToPlayer(world, meta); Save(meta); }
                     }
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
