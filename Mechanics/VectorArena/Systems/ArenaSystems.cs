@@ -1700,10 +1700,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     experience.SelectedIndex = (experience.SelectedIndex + 2) % 3;
                 if (experience.InputLockout <= 0f && ((keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released)))
                     experience.SelectedIndex = (experience.SelectedIndex + 1) % 3;
-                if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.Space) && _previousKeyboard.IsKeyUp(Keys.Space) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released)) choice = experience.SelectedIndex + 1;
-                if (experience.InputLockout <= 0f && keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1)) choice = 1;
-                if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.D2) && _previousKeyboard.IsKeyUp(Keys.D2) || gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released)) choice = 2;
-                if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.D3) && _previousKeyboard.IsKeyUp(Keys.D3) || gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released)) choice = 3;
+                if (experience.InputLockout <= 0f && ((keyboard.IsKeyDown(Keys.Space) && _previousKeyboard.IsKeyUp(Keys.Space)) || (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) || (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released))) choice = experience.SelectedIndex + 1;
                 if (choice != 0)
                 {
                     ApplyUpgrade(world, player, choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third);
@@ -1729,8 +1726,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
                 menu.Visible = experience.Choosing;
                 menu.Title = "LEVEL UP // CHOOSE A MODULE";
-                menu.Entries = new[] { Describe(experience.First), Describe(experience.Second), Describe(experience.Third) };
-                menu.Details = new[] { "1 / A", "2 / B", "3 / X" };
+                menu.Entries = new[] { UpgradeName(experience.First), UpgradeName(experience.Second), UpgradeName(experience.Third) };
+                menu.Details = new[] { UpgradeDescription(experience.First) + "\nA / ENTER SELECT", UpgradeDescription(experience.Second) + "\nA / ENTER SELECT", UpgradeDescription(experience.Third) + "\nA / ENTER SELECT" };
                 menu.HorizontalLayout = true;
                 menu.SelectedIndex = experience.SelectedIndex;
                 menu.ShowControls = false;
@@ -1755,6 +1752,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.RayCapacitor => "RAY CAPACITOR  // ray recharges faster",
             ArenaUpgradeKind.BombCapacitor => "BOMB CAPACITOR  // bomb recharges faster",
             _ => "REINFORCED HULL  // restore 2 health"
+        };
+
+        private static string UpgradeName(ArenaUpgradeKind upgrade) => upgrade switch
+        {
+            ArenaUpgradeKind.RapidFire => "RAPID FIRE",
+            ArenaUpgradeKind.PowerShot => "POWER SHOT",
+            ArenaUpgradeKind.SpreadShot => "SPLIT SHOT",
+            ArenaUpgradeKind.RayCapacitor => "RAY CAPACITOR",
+            ArenaUpgradeKind.BombCapacitor => "BOMB CAPACITOR",
+            _ => "REINFORCED HULL"
+        };
+
+        private static string UpgradeDescription(ArenaUpgradeKind upgrade) => upgrade switch
+        {
+            ArenaUpgradeKind.RapidFire => "Increase primary firing cadence.",
+            ArenaUpgradeKind.PowerShot => "Increase primary projectile damage.",
+            ArenaUpgradeKind.SpreadShot => "Fire two extra side rounds.",
+            ArenaUpgradeKind.RayCapacitor => "Shorten secondary ray recharge.",
+            ArenaUpgradeKind.BombCapacitor => "Shorten bomb recharge.",
+            _ => "Restore two points of hull integrity."
         };
 
         private static void ApplyUpgrade(World world, Entity player, ArenaUpgradeKind upgrade)

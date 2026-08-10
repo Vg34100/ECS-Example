@@ -129,7 +129,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(endMenu, new UISelectionMenuComponent(new Rectangle(390, 220, 500, 280), "RUN COMPLETE"));
             world.AddComponent(endMenu, new ArenaEndRunMenuComponent());
             var upgradeMenu = world.CreateEntity();
-            world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(200, 220, 880, 290), "LEVEL UP"));
+            world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(100, 165, 1080, 390), "LEVEL UP"));
             world.AddComponent(upgradeMenu, new ArenaUpgradeMenuComponent());
 
             var modal = world.CreateEntity();
