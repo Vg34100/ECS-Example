@@ -126,12 +126,37 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     else
                     {
                         if (back) { meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
-                        if (up) meta.MenuSelection = (meta.MenuSelection + 3) % 4;
-                        if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 4;
-                        if (confirm && meta.MenuSelection == 3) meta.HomeOpen = false;
-                        if ((purchaseFire || confirm && meta.MenuSelection == 0) && meta.Currency >= 8) { meta.Currency -= 8; meta.FireLevel++; ApplyToPlayer(world, meta); Save(meta); }
-                        if ((purchaseHull || confirm && meta.MenuSelection == 1) && meta.Currency >= 10) { meta.Currency -= 10; meta.HullLevel++; ApplyToPlayer(world, meta); Save(meta); }
-                        if ((purchaseBomb || confirm && meta.MenuSelection == 2) && meta.Currency >= 12) { meta.Currency -= 12; meta.BombLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                        if (meta.FrontEndScreen == 1)
+                        {
+                            if (up) meta.MenuSelection = (meta.MenuSelection + 4) % 5;
+                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 5;
+                            if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
+                            if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
+                            if (confirm && meta.MenuSelection == 2) { meta.FrontEndScreen = 3; meta.MenuSelection = 0; }
+                            if (confirm && meta.MenuSelection == 3) { meta.FrontEndScreen = 4; meta.MenuSelection = 0; }
+                            if (confirm && meta.MenuSelection == 4) meta.HomeOpen = false;
+                        }
+                        else if (meta.FrontEndScreen == 2)
+                        {
+                            if (up) meta.MenuSelection = (meta.MenuSelection + 2) % 3;
+                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 3;
+                            if (confirm) { if (meta.InventorySlot == 0) meta.PrimaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; else meta.SecondaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
+                        }
+                        else if (meta.FrontEndScreen == 3)
+                        {
+                            if (up) meta.MenuSelection = (meta.MenuSelection + 2) % 3;
+                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 3;
+                            if (confirm) { meta.Ability = (ArenaLoadoutAbility)meta.MenuSelection; meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
+                        }
+                        else if (meta.FrontEndScreen == 4)
+                        {
+                            if (up) meta.MenuSelection = (meta.MenuSelection + 4) % 5;
+                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 5;
+                            if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) != 0) meta.EquippedMetaMask ^= 1 << meta.MenuSelection;
+                            if (purchaseFire && meta.Currency >= 8) { meta.Currency -= 8; meta.UnlockedMetaMask |= 1; Save(meta); }
+                            if (purchaseHull && meta.Currency >= 10) { meta.Currency -= 10; meta.UnlockedMetaMask |= 2; Save(meta); }
+                            if (purchaseBomb && meta.Currency >= 12) { meta.Currency -= 12; meta.UnlockedMetaMask |= 4; Save(meta); }
+                        }
                     }
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -165,11 +190,39 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 1;
-                menu.Title = $"VECTOR ARENA // META CORE {meta.Currency}";
-                menu.Entries = new[] { $"[1] FIRE CIRCUIT       8 CORE   LV {meta.FireLevel}", $"[2] HULL PLATING     10 CORE   LV {meta.HullLevel}", $"[3] BOMB CELL        12 CORE   LV {meta.BombLevel}", "[ENTER / A] BEGIN ENDLESS RUN" };
-                menu.Details = new[] { "Permanent primary-fire cadence.", "Permanent maximum health.", "Permanent bomb recharge.", "RT primary  LT ray  LB dash  RB bomb" };
+                menu.Title = $"ARCADE LOADOUT // META CORE {meta.Currency}";
+                menu.Entries = new[] { $"PRIMARY  {meta.PrimaryWeapon}", $"SECONDARY  {meta.SecondaryWeapon}", $"ABILITY  {meta.Ability}", "UNLOCKS & META UPGRADES", "BEGIN ENDLESS RUN" };
+                menu.Details = new[] { "Select your main weapon.", "Select your alternate weapon.", "Select your active ability.", "Buy, equip, or unequip persistent upgrades.", "A / ENTER to launch with this loadout." };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
+                world.AddComponent(entity, menu);
+            }
+            foreach (var entity in world.Query<UISelectionMenuComponent, ArenaInventoryMenuComponent>())
+            {
+                var menu = world.GetComponent<UISelectionMenuComponent>(entity);
+                ArenaMetaProgressionComponent meta = default;
+                foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
+                menu.Visible = meta.HomeOpen && meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 4;
+                menu.SelectedIndex = meta.MenuSelection;
+                menu.ShowControls = false;
+                if (meta.FrontEndScreen == 2)
+                {
+                    menu.Title = meta.InventorySlot == 0 ? "PRIMARY WEAPON INVENTORY" : "SECONDARY WEAPON INVENTORY";
+                    menu.Entries = new[] { "PULSE", "SCATTER", "PRISM RAY" };
+                    menu.Details = new[] { "Accurate rapid bolts.", "A close-range three-round spread.", "A focused long-range beam." };
+                }
+                else if (meta.FrontEndScreen == 3)
+                {
+                    menu.Title = "ABILITY INVENTORY";
+                    menu.Entries = new[] { "MASS BOMB", "PHASE DASH", "REPAIR PULSE" };
+                    menu.Details = new[] { "Damages every enemy in range.", "Shorter dash cooldown and longer i-frames.", "Restore hull instead of detonating." };
+                }
+                else
+                {
+                    menu.Title = $"META INVENTORY // CORE {meta.Currency}";
+                    menu.Entries = new[] { "FIRE CIRCUIT", "HULL PLATING", "BOMB CELL", "RAY CAPACITOR", "DASH CORE" };
+                    menu.Details = new[] { "Equipped upgrades are bright; locked ones are unavailable.", "Buy: 1 Fire (8), 2 Hull (10), 3 Bomb (12).", "A equips or unequips unlocked upgrades.", "", "" };
+                }
                 world.AddComponent(entity, menu);
             }
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaMainMenuComponent>())
@@ -242,6 +295,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (!File.Exists(SavePath)) return;
                 var saved = JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(File.ReadAllText(SavePath), new JsonSerializerOptions { IncludeFields = true });
                 meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
+                meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask;
             }
             catch { }
         }

@@ -121,6 +121,9 @@ namespace ECS_Base.GameConfigs
             var mainMenu = world.CreateEntity();
             world.AddComponent(mainMenu, new UISelectionMenuComponent(new Rectangle(390, 180, 500, 330), "VECTOR ARENA"));
             world.AddComponent(mainMenu, new ArenaMainMenuComponent());
+            var inventoryMenu = world.CreateEntity();
+            world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(330, 155, 620, 400), "INVENTORY"));
+            world.AddComponent(inventoryMenu, new ArenaInventoryMenuComponent());
 
             var endText = world.CreateEntity();
             world.AddComponent(endText, new UITextComponent(null, "", new Vector2(435, 275)) { Color = new Color(247, 234, 205), Scale = 1.25f });

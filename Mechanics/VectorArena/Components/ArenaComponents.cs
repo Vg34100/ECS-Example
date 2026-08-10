@@ -24,6 +24,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
 
     public enum ArenaBossKind { Eye, Worm, Brain }
     public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, RayCapacitor, BombCapacitor, ReinforcedHull }
+    public enum ArenaLoadoutWeapon { Pulse, Scatter, PrismRay }
+    public enum ArenaLoadoutAbility { MassBomb, PhaseDash, RepairPulse }
+    public enum ArenaMetaUpgrade { FireCircuit, HullPlating, BombCell, RayCapacitor, DashCore }
 
     public struct ArenaExperienceComponent
     {
@@ -409,6 +412,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaEndRunTextComponent { }
     public struct ArenaHomeMenuComponent { }
     public struct ArenaMainMenuComponent { }
+    public struct ArenaInventoryMenuComponent { }
     public struct ArenaUpgradeMenuComponent { }
     public struct ArenaEndRunMenuComponent { }
     public struct ArenaHudTextComponent { }
@@ -425,11 +429,20 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int LastRunReward;
         public int FrontEndScreen;
         public int MenuSelection;
+        public ArenaLoadoutWeapon PrimaryWeapon;
+        public ArenaLoadoutWeapon SecondaryWeapon;
+        public ArenaLoadoutAbility Ability;
+        public int UnlockedMetaMask;
+        public int EquippedMetaMask;
+        public int InventorySlot;
 
         public ArenaMetaProgressionComponent()
         {
             Currency = 0; FireLevel = 0; HullLevel = 0; BombLevel = 0;
             HomeOpen = true; Applied = false; RunRewarded = false; LastRunReward = 0; FrontEndScreen = 0; MenuSelection = 0;
+            PrimaryWeapon = ArenaLoadoutWeapon.Pulse; SecondaryWeapon = ArenaLoadoutWeapon.PrismRay; Ability = ArenaLoadoutAbility.MassBomb;
+            UnlockedMetaMask = 1; EquippedMetaMask = 1;
+            InventorySlot = 0;
         }
     }
 
