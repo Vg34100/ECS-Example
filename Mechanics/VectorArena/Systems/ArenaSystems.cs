@@ -110,7 +110,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (meta.HomeOpen)
                 {
-                    bool confirm = keyboard.IsKeyDown(Keys.Enter) || gamePad.Buttons.A == ButtonState.Pressed;
+                    bool confirm = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) ||
+                                   (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released);
                     bool up = keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up) || gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released;
                     bool down = keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down) || gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released;
                     bool back = keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape) || gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released;
