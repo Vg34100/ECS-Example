@@ -135,6 +135,40 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    public struct ArenaDashComponent
+    {
+        public float Cooldown;
+        public float ActiveTime;
+        public float TrailTimer;
+        public Vector2 Direction;
+
+        public ArenaDashComponent()
+        {
+            Cooldown = 0f;
+            ActiveTime = 0f;
+            TrailTimer = 0f;
+            Direction = Vector2.UnitX;
+        }
+
+        public bool IsDashing => ActiveTime > 0f;
+    }
+
+    public struct ArenaAfterimageComponent
+    {
+        public Vector2 Size;
+        public float Lifetime;
+        public float InitialLifetime;
+        public Color Color;
+
+        public ArenaAfterimageComponent(Vector2 size, Color color, float lifetime)
+        {
+            Size = size;
+            Lifetime = lifetime;
+            InitialLifetime = lifetime;
+            Color = color;
+        }
+    }
+
     public struct ArenaRunComponent
     {
         public float ElapsedTime;

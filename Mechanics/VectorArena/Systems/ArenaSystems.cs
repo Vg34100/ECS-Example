@@ -14,6 +14,7 @@ using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 
@@ -154,6 +155,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new VelocityComponent());
             world.AddComponent(enemy, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(enemy, new StatsComponent(health, 1f, 0f, 1f));
+            world.AddComponent(enemy, new EnemyComponent());
+            world.AddComponent(enemy, new DeathDespawnComponent(1f));
             world.AddComponent(enemy, new ArenaEnemyComponent(role, speed, range));
             ArenaGlyphType glyph = role switch
             {
@@ -162,6 +165,84 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 _ => ArenaGlyphType.Triangle
             };
             world.AddComponent(enemy, new ArenaVisualComponent(size, color, Color.Black, 2f, glyph));
+        }
+    }
+
+    public class ArenaDashSystem
+    {
+        private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
+
+        public void Update(World world, float deltaTime)
+        {
+            var keyboard = Keyboard.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+            bool dashPressed = (keyboard.IsKeyDown(Keys.LeftShift) && _previousKeyboard.IsKeyUp(Keys.LeftShift)) ||
+                               (gamePad.IsConnected && gamePad.Triggers.Left > 0.6f && _previousGamePad.Triggers.Left <= 0.6f);
+            if (!ArenaRunSystem.IsGameOver(world))
+            {
+                foreach (var entity in world.Query<ArenaDashComponent>())
+                {
+                    if (!world.HasComponent<InputComponent>(entity) || !world.HasComponent<ArenaAimComponent>(entity) ||
+                        !world.HasComponent<VelocityComponent>(entity) || !world.HasComponent<PositionComponent>(entity) ||
+                        !world.HasComponent<ArenaVisualComponent>(entity))
+                        continue;
+                    var dash = world.GetComponent<ArenaDashComponent>(entity);
+                    var input = world.GetComponent<InputComponent>(entity);
+                    var aim = world.GetComponent<ArenaAimComponent>(entity);
+                    var velocity = world.GetComponent<VelocityComponent>(entity);
+                    var position = world.GetComponent<PositionComponent>(entity);
+                    var visual = world.GetComponent<ArenaVisualComponent>(entity);
+                    dash.Cooldown = Math.Max(0f, dash.Cooldown - deltaTime);
+                    dash.ActiveTime = Math.Max(0f, dash.ActiveTime - deltaTime);
+                    dash.TrailTimer = Math.Max(0f, dash.TrailTimer - deltaTime);
+                    if (dashPressed && dash.Cooldown <= 0f)
+                    {
+                        dash.Direction = input.Movement.LengthSquared() > 0.01f ? Vector2.Normalize(input.Movement) : aim.Direction;
+                        dash.ActiveTime = 0.14f;
+                        dash.Cooldown = 0.65f;
+                        dash.TrailTimer = 0f;
+                    }
+                    if (dash.IsDashing)
+                    {
+                        velocity.Value = dash.Direction * 430f;
+                        if (dash.TrailTimer <= 0f)
+                        {
+                            SpawnAfterimage(world, position.Value, visual);
+                            dash.TrailTimer = 0.035f;
+                        }
+                    }
+                    world.AddComponent(entity, dash);
+                    world.AddComponent(entity, velocity);
+                }
+            }
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
+        }
+
+        private static void SpawnAfterimage(World world, Vector2 position, ArenaVisualComponent visual)
+        {
+            var afterimage = world.CreateEntity();
+            world.AddComponent(afterimage, new PositionComponent(position.X, position.Y));
+            world.AddComponent(afterimage, new ArenaAfterimageComponent(visual.DisplaySize, new Color(166, 206, 222), 0.18f));
+        }
+    }
+
+    public class ArenaAfterimageSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            var removals = new List<Entity>();
+            foreach (var entity in world.Query<ArenaAfterimageComponent>())
+            {
+                var afterimage = world.GetComponent<ArenaAfterimageComponent>(entity);
+                afterimage.Lifetime -= deltaTime;
+                if (afterimage.Lifetime <= 0f)
+                    removals.Add(entity);
+                else
+                    world.AddComponent(entity, afterimage);
+            }
+            foreach (var entity in removals) world.RemoveEntity(entity);
         }
     }
 
@@ -269,6 +350,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(projectile, new ColliderComponent(new Rectangle(0, 0, size, size), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(projectile, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(size, size)));
             world.AddComponent(projectile, new ArenaProjectileComponent(playerOwned, damage, 1.7f, pierces, direction));
+            if (playerOwned)
+                world.AddComponent(projectile, new ProjectileComponent((int)MathF.Ceiling(damage), 1.7f, direction * speed, ProjectileComponent.ProjectileOwner.Player));
         }
     }
 
@@ -360,17 +443,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     continue;
                 }
                 Rectangle bounds = SweptBounds(world, entity, projectile.PreviousPosition);
-                if (projectile.IsPlayerOwned)
-                {
-                    foreach (var target in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent, ColliderComponent>())
-                    {
-                        if (!bounds.Intersects(Bounds(world, target))) continue;
-                        _stats.ApplyDamage(world, target, projectile.Damage, player);
-                        if (projectile.RemainingPierces-- <= 0) removals.Add(entity);
-                        break;
-                    }
-                }
-                else if (bounds.Intersects(playerBounds))
+                if (!projectile.IsPlayerOwned && bounds.Intersects(playerBounds))
                 {
                     _stats.ApplyDamage(world, player, projectile.Damage, entity);
                     removals.Add(entity);
@@ -387,25 +460,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, enemy);
             }
 
-            foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
-            {
-                var stats = world.GetComponent<StatsComponent>(entity);
-                var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
-                if (enemy.IsResolved || (!stats.IsDead && stats.Health > 0f)) continue;
-                enemy.IsResolved = true;
-                world.AddComponent(entity, enemy);
-                SpawnPickup(world, ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value), world.GetComponent<ArenaEnemyComponent>(entity).Role);
-                removals.Add(entity);
-                IncrementKills(world);
-            }
-
             if (world.TryGetComponent<StatsComponent>(player, out var playerStats) && (playerStats.IsDead || playerStats.Health <= 0f))
                 SetGameOver(world);
             foreach (var entity in removals)
                 if (world.GetEntities().Contains(entity)) world.RemoveEntity(entity);
         }
 
-        private static void SpawnPickup(World world, Vector2 position, ArenaEnemyRole role)
+        internal static void SpawnPickup(World world, Vector2 position, ArenaEnemyRole role)
         {
             var pickup = world.CreateEntity();
             ArenaEnergyType type = (ArenaEnergyType)role;
@@ -421,7 +482,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(pickup, new ArenaVisualComponent(new Vector2(8, 8), color, Color.Black, 1f, ArenaGlyphType.Pickup));
         }
 
-        private static void IncrementKills(World world)
+        internal static void IncrementKills(World world)
         {
             foreach (var entity in world.Query<ArenaRunComponent>())
             {
@@ -529,6 +590,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
+    public class ArenaDeathSystem
+    {
+        public void Update(World world)
+        {
+            var removals = new List<Entity>();
+            foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
+            {
+                var stats = world.GetComponent<StatsComponent>(entity);
+                var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
+                if (!stats.IsDead || enemy.IsResolved) continue;
+
+                enemy.IsResolved = true;
+                world.AddComponent(entity, enemy);
+                ArenaCombatSystem.SpawnPickup(world, ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value), enemy.Role);
+                ArenaCombatSystem.IncrementKills(world);
+                removals.Add(entity);
+            }
+            foreach (var entity in removals) world.RemoveEntity(entity);
+        }
+    }
+
     public class ArenaVisualSystem
     {
         private readonly SpriteBatch _spriteBatch;
@@ -570,6 +652,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.PointClamp);
             _spriteBatch.Draw(_pixel, _arena, new Color(20, 28, 40));
+            foreach (var entity in world.Query<ArenaAfterimageComponent, PositionComponent>())
+            {
+                var afterimage = world.GetComponent<ArenaAfterimageComponent>(entity);
+                var position = world.GetComponent<PositionComponent>(entity).Value;
+                float alpha = MathHelper.Clamp(afterimage.Lifetime / afterimage.InitialLifetime, 0f, 1f) * 0.38f;
+                var color = new Color(afterimage.Color.R, afterimage.Color.G, afterimage.Color.B, (byte)(alpha * 255));
+                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X, (int)position.Y, (int)afterimage.Size.X, (int)afterimage.Size.Y), color);
+            }
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);

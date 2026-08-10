@@ -11,6 +11,7 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
+using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
@@ -32,14 +33,18 @@ namespace ECS_Base.GameConfigs
             var statsSystem = new StatsSystem();
             systemManager.AddSystem(new ArenaInputSystem(new Vector2(1280, 720)));
             systemManager.AddSystem(new TopDownMovementSystem());
+            systemManager.AddSystem(new ArenaDashSystem());
             systemManager.AddSystem(new ArenaEnemySystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
             systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new CollisionSystem());
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new InvulnerabilitySystem());
+            systemManager.AddSystem(new CombatSystem(statsSystem));
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
+            systemManager.AddSystem(new ArenaDeathSystem());
             systemManager.AddSystem(new ArenaPickupSystem());
+            systemManager.AddSystem(new ArenaAfterimageSystem());
             systemManager.AddSystem(new ArenaRunSystem(arena));
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
@@ -65,6 +70,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new ArenaAimComponent(Vector2.UnitX));
             world.AddComponent(player, new ArenaWeaponComponent());
             world.AddComponent(player, new ArenaEvolutionComponent());
+            world.AddComponent(player, new ArenaDashComponent());
             world.AddComponent(player, new ArenaVisualComponent(new Vector2(16, 16), Color.White, Color.Black));
 
             CreateBoundary(world, arena.Left - 16, arena.Top - 16, arena.Width + 32, 16);
