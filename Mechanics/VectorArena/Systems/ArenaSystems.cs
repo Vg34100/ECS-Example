@@ -208,9 +208,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         velocity.Value = dash.Direction * 430f;
                         if (dash.TrailTimer <= 0f)
                         {
-                            SpawnAfterimage(world, position.Value, visual);
+                            SpawnAfterimage(world, position.Value, visual, new Color(180, 224, 240), 0.20f);
                             dash.TrailTimer = 0.035f;
                         }
+                    }
+                    else if (velocity.Value.LengthSquared() > 900f && dash.TrailTimer <= 0f)
+                    {
+                        SpawnAfterimage(world, position.Value, visual, new Color(122, 162, 180), 0.14f);
+                        dash.TrailTimer = 0.085f;
                     }
                     world.AddComponent(entity, dash);
                     world.AddComponent(entity, velocity);
@@ -220,11 +225,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _previousGamePad = gamePad;
         }
 
-        private static void SpawnAfterimage(World world, Vector2 position, ArenaVisualComponent visual)
+        private static void SpawnAfterimage(World world, Vector2 position, ArenaVisualComponent visual, Color color, float lifetime)
         {
             var afterimage = world.CreateEntity();
             world.AddComponent(afterimage, new PositionComponent(position.X, position.Y));
-            world.AddComponent(afterimage, new ArenaAfterimageComponent(visual.DisplaySize, new Color(166, 206, 222), 0.18f));
+            world.AddComponent(afterimage, new ArenaAfterimageComponent(visual.DisplaySize, color, lifetime));
         }
     }
 
@@ -316,7 +321,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (distance < enemy.PreferredRange * 0.75f) velocity.Value = -direction * enemy.Speed;
                     if (distance < 260f && enemy.ShotCooldown <= 0f)
                     {
-                        SpawnProjectile(world, GetCenter(world, entity, position.Value), direction, false, new Color(171, 119, 206), 1f, 180f, 0);
+                        SpawnProjectile(world, GetCenter(world, entity, position.Value), direction, false, new Color(235, 95, 175), 1f, 110f, 0, 2.1f);
                         enemy.ShotCooldown = 1.35f;
                     }
                 }
@@ -345,19 +350,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return position;
         }
 
-        internal static void SpawnProjectile(World world, Vector2 center, Vector2 direction, bool playerOwned, Color color, float damage, float speed, int pierces)
+        internal static void SpawnProjectile(World world, Vector2 center, Vector2 direction, bool playerOwned, Color color, float damage, float speed, int pierces, float lifetime = 1.2f)
         {
             if (direction.LengthSquared() < 0.001f) return;
             direction.Normalize();
             var projectile = world.CreateEntity();
-            const int size = 5;
+            int size = playerOwned ? 5 : 8;
             world.AddComponent(projectile, new PositionComponent(center.X - size / 2f, center.Y - size / 2f));
             world.AddComponent(projectile, new VelocityComponent(direction.X * speed, direction.Y * speed));
             world.AddComponent(projectile, new ColliderComponent(new Rectangle(0, 0, size, size), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(projectile, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(size, size)));
-            world.AddComponent(projectile, new ArenaProjectileComponent(playerOwned, damage, 1.7f, pierces, direction));
+            world.AddComponent(projectile, new ArenaProjectileComponent(playerOwned, damage, lifetime, pierces, direction));
             if (playerOwned)
-                world.AddComponent(projectile, new ProjectileComponent((int)MathF.Ceiling(damage), 1.7f, direction * speed, ProjectileComponent.ProjectileOwner.Player));
+                world.AddComponent(projectile, new ProjectileComponent((int)MathF.Ceiling(damage), lifetime, direction * speed, ProjectileComponent.ProjectileOwner.Player));
         }
     }
 
