@@ -29,7 +29,7 @@ namespace ECS_Base
         private GamePadState _previousGamePadState;
         private bool _restartRequested;
         private RenderTarget2D _presentationTarget;
-        private Effect _pixelateEffect;
+        private Effect _presentationEffect;
 
         // Public properties for systems that configs might need to set
         public CameraSystem CameraSystem { get; set; }
@@ -93,7 +93,7 @@ namespace ECS_Base
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
             _font = Content.Load<SpriteFont>("Default");
-            _pixelateEffect = Content.Load<Effect>("Pixelate");
+            _presentationEffect = Content.Load<Effect>("Presentation");
             _previousMouseWheel = Mouse.GetState().ScrollWheelValue;
 
             System.Console.WriteLine("=== LoadContent Started ===");
@@ -233,7 +233,7 @@ namespace ECS_Base
 
         protected override void Draw(GameTime gameTime)
         {
-            bool usePresentationFilter = TryGetPresentationFilter(out var pixelSize);
+            bool usePresentationFilter = TryGetPresentationFilter(out var filter);
             if (usePresentationFilter)
             {
                 EnsurePresentationTarget();
@@ -255,9 +255,10 @@ namespace ECS_Base
             {
                 GraphicsDevice.SetRenderTarget(null);
                 GraphicsDevice.Clear(Color.Black);
-                _pixelateEffect.Parameters["PixelSize"].SetValue(pixelSize);
-                _pixelateEffect.Parameters["ScreenSize"].SetValue(new Vector2(_presentationTarget.Width, _presentationTarget.Height));
-                _spriteBatch.Begin(samplerState: SamplerState.PointClamp, effect: _pixelateEffect);
+                _presentationEffect.Parameters["VignetteStrength"].SetValue(filter.VignetteStrength);
+                _presentationEffect.Parameters["ChromaticOffset"].SetValue(filter.ChromaticOffset);
+                _presentationEffect.Parameters["ScreenSize"].SetValue(new Vector2(_presentationTarget.Width, _presentationTarget.Height));
+                _spriteBatch.Begin(samplerState: SamplerState.LinearClamp, effect: _presentationEffect);
                 _spriteBatch.Draw(_presentationTarget, GraphicsDevice.Viewport.Bounds, Color.White);
                 _spriteBatch.End();
             }
@@ -271,14 +272,14 @@ namespace ECS_Base
             base.UnloadContent();
         }
 
-        private bool TryGetPresentationFilter(out float pixelSize)
+        private bool TryGetPresentationFilter(out PresentationFilterComponent filter)
         {
             foreach (var entity in _world.Query<PresentationFilterComponent>())
             {
-                pixelSize = _world.GetComponent<PresentationFilterComponent>(entity).PixelSize;
+                filter = _world.GetComponent<PresentationFilterComponent>(entity);
                 return true;
             }
-            pixelSize = 1f;
+            filter = default;
             return false;
         }
 

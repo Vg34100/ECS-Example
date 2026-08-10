@@ -1,0 +1,46 @@
+# ECS Base Findings
+
+This is a short, practical record of recurring failures, their underlying cause, and the guardrail used to prevent regressions. Update it when a bug is confirmed—not for ordinary unfinished ideas.
+
+## Vector Arena
+
+### Dead enemies could still damage the player
+
+- **Symptom:** The kill counter increased and an enemy appeared gone, but moving through its former position could still hurt the player.
+- **Cause:** A projectile could set an enemy's `StatsComponent.IsDead` during `CombatSystem`; `ArenaCombatSystem` then ran before `ArenaDeathSystem` and still treated that dead entity's collider as a contact hazard for the remainder of the update.
+- **Fix:** Run `ArenaDeathSystem` immediately after `CombatSystem`, before arena contact damage. `ArenaCombatSystem` also ignores enemies whose stats are dead. The death system then removes the entity and all of its components, including the collider, in that same update.
+- **Guardrail:** Any system that applies collision/contact damage must ignore `IsDead` entities. Keep destruction before subsequent contact checks in system order.
+
+### Enemy deaths must use one owner
+
+- **Symptom:** Enemies could visually persist, despawn at the wrong time, or score/loot behavior could disagree with deletion.
+- **Cause:** Generic combat and arena-specific death handling both had partial responsibility for enemy cleanup.
+- **Fix:** Generic `CombatSystem` applies projectile damage; `ArenaDeathSystem` alone resolves arena enemy death (pickup, kill increment, entity removal). Arena enemies carry `DeathDespawnComponent` so generic combat does not remove them first.
+- **Guardrail:** Do not add another enemy-removal path without preserving this ownership split.
+
+### Post-process shaders require the Windows MonoGame pipeline
+
+- **Symptom:** A shader change could compile inconsistently in Linux or previously lead to a black game view.
+- **Cause:** MonoGame effect compilation in this workspace depends on the Windows toolchain; a shader can also compile while using the wrong SpriteBatch effect contract.
+- **Fix:** Presentation effects follow MonoGame's SpriteBatch template: `SpriteTexture`, a compatible sampler, `VertexShaderOutput`, and the `SpriteDrawing` technique. Validate with:
+
+  `cmd.exe /d /c 'cd ECS-Base && dotnet build ECS-Base.csproj --no-restore --verbosity:minimal'`
+
+- **Guardrail:** Do not introduce scanlines, animated background lines, or an unvalidated effect as a visual experiment. Build through Windows before reporting the effect as working.
+
+### Arena presentation should remain calm and readable
+
+- **Decision:** The arena background is a solid color. The current presentation pass is deliberately restrained: vignette and a sub-pixel chromatic fringe, with no pixelation, scanlines, or moving field lines.
+- **Guardrail:** Treat visual effects as opt-in presentation polish; they must not obscure collision, aim, or enemy silhouettes.
+
+### Player trail should be a continuous ribbon, not afterimage tiles
+
+- **Symptom:** A handful of square afterimages appeared during dash or every few frames while moving.
+- **Cause:** The old effect spawned individual temporary square entities on a timer.
+- **Fix:** `ArenaTrailComponent` keeps a short per-frame position history. `ArenaTrailSystem` records movement each update, and `ArenaVisualSystem` draws a tapered, slightly waving line ribbon from that history. Dash only increases its width and intensity.
+- **Guardrail:** Do not revert player trails to periodic sprite/shape stamps unless that is explicitly the intended aesthetic.
+
+## Repository hygiene
+
+- `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.
+- The Git repository is the nested `ECS-Base/` directory. Use its path explicitly for Git commands.

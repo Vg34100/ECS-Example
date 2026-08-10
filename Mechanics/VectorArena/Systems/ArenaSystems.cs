@@ -184,38 +184,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var entity in world.Query<ArenaDashComponent>())
                 {
                     if (!world.HasComponent<InputComponent>(entity) || !world.HasComponent<ArenaAimComponent>(entity) ||
-                        !world.HasComponent<VelocityComponent>(entity) || !world.HasComponent<PositionComponent>(entity) ||
-                        !world.HasComponent<ArenaVisualComponent>(entity))
+                        !world.HasComponent<VelocityComponent>(entity) || !world.HasComponent<PositionComponent>(entity))
                         continue;
                     var dash = world.GetComponent<ArenaDashComponent>(entity);
                     var input = world.GetComponent<InputComponent>(entity);
                     var aim = world.GetComponent<ArenaAimComponent>(entity);
                     var velocity = world.GetComponent<VelocityComponent>(entity);
-                    var position = world.GetComponent<PositionComponent>(entity);
-                    var visual = world.GetComponent<ArenaVisualComponent>(entity);
                     dash.Cooldown = Math.Max(0f, dash.Cooldown - deltaTime);
                     dash.ActiveTime = Math.Max(0f, dash.ActiveTime - deltaTime);
-                    dash.TrailTimer = Math.Max(0f, dash.TrailTimer - deltaTime);
                     if (dashPressed && dash.Cooldown <= 0f)
                     {
                         dash.Direction = input.Movement.LengthSquared() > 0.01f ? Vector2.Normalize(input.Movement) : aim.Direction;
                         dash.ActiveTime = 0.14f;
                         dash.Cooldown = 0.65f;
-                        dash.TrailTimer = 0f;
                     }
                     if (dash.IsDashing)
                     {
                         velocity.Value = dash.Direction * 430f;
-                        if (dash.TrailTimer <= 0f)
-                        {
-                            SpawnAfterimage(world, position.Value, visual, new Color(180, 224, 240), 0.20f);
-                            dash.TrailTimer = 0.035f;
-                        }
-                    }
-                    else if (velocity.Value.LengthSquared() > 900f && dash.TrailTimer <= 0f)
-                    {
-                        SpawnAfterimage(world, position.Value, visual, new Color(122, 162, 180), 0.14f);
-                        dash.TrailTimer = 0.085f;
                     }
                     world.AddComponent(entity, dash);
                     world.AddComponent(entity, velocity);
@@ -225,29 +210,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _previousGamePad = gamePad;
         }
 
-        private static void SpawnAfterimage(World world, Vector2 position, ArenaVisualComponent visual, Color color, float lifetime)
-        {
-            var afterimage = world.CreateEntity();
-            world.AddComponent(afterimage, new PositionComponent(position.X, position.Y));
-            world.AddComponent(afterimage, new ArenaAfterimageComponent(visual.DisplaySize, color, lifetime));
-        }
     }
 
-    public class ArenaAfterimageSystem
+    public class ArenaTrailSystem
     {
         public void Update(World world, float deltaTime)
         {
-            var removals = new List<Entity>();
-            foreach (var entity in world.Query<ArenaAfterimageComponent>())
+            foreach (var entity in world.Query<ArenaTrailComponent, PositionComponent, VelocityComponent>())
             {
-                var afterimage = world.GetComponent<ArenaAfterimageComponent>(entity);
-                afterimage.Lifetime -= deltaTime;
-                if (afterimage.Lifetime <= 0f)
-                    removals.Add(entity);
+                var trail = world.GetComponent<ArenaTrailComponent>(entity);
+                var position = world.GetComponent<PositionComponent>(entity).Value;
+                var velocity = world.GetComponent<VelocityComponent>(entity).Value;
+                trail.WavePhase += deltaTime * (velocity.LengthSquared() > 25f ? 13f : 5f);
+                if (velocity.LengthSquared() > 25f)
+                    trail.Record(position + new Vector2(8f, 8f));
                 else
-                    world.AddComponent(entity, afterimage);
+                    trail.Count = Math.Max(0, trail.Count - 2);
+                world.AddComponent(entity, trail);
             }
-            foreach (var entity in removals) world.RemoveEntity(entity);
         }
     }
 
@@ -464,6 +444,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
             foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, ColliderComponent>())
             {
+                if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
+                    continue;
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 if (enemy.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, entity))) continue;
                 _stats.ApplyDamage(world, player, enemy.Role == ArenaEnemyRole.Tank ? 2f : 1f, entity);
@@ -663,13 +645,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.PointClamp);
             _spriteBatch.Draw(_pixel, _arena, new Color(20, 28, 40));
-            foreach (var entity in world.Query<ArenaAfterimageComponent, PositionComponent>())
+            foreach (var entity in world.Query<ArenaTrailComponent>())
             {
-                var afterimage = world.GetComponent<ArenaAfterimageComponent>(entity);
-                var position = world.GetComponent<PositionComponent>(entity).Value;
-                float alpha = MathHelper.Clamp(afterimage.Lifetime / afterimage.InitialLifetime, 0f, 1f) * 0.38f;
-                var color = new Color(afterimage.Color.R, afterimage.Color.G, afterimage.Color.B, (byte)(alpha * 255));
-                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X, (int)position.Y, (int)afterimage.Size.X, (int)afterimage.Size.Y), color);
+                var trail = world.GetComponent<ArenaTrailComponent>(entity);
+                bool isDashing = world.TryGetComponent<ArenaDashComponent>(entity, out var dash) && dash.IsDashing;
+                DrawTrail(trail, isDashing);
             }
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
@@ -680,6 +660,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawGlyph(pos, visual);
             }
             _spriteBatch.End();
+        }
+
+        private void DrawTrail(ArenaTrailComponent trail, bool isDashing)
+        {
+            if (trail.Count < 2) return;
+            for (int age = trail.Count - 1; age > 0; age--)
+            {
+                float headness = 1f - age / (float)trail.Count;
+                Vector2 tail = trail.GetNewest(age);
+                Vector2 head = trail.GetNewest(age - 1);
+                Vector2 direction = head - tail;
+                if (direction.LengthSquared() < 0.01f) continue;
+                direction.Normalize();
+                Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
+                float wave = MathF.Sin(trail.WavePhase + age * 0.82f) * (isDashing ? 4f : 2f) * (1f - headness * 0.45f);
+                Color outer = new Color((byte)81, (byte)151, (byte)184, (byte)(20 + headness * (isDashing ? 110 : 70)));
+                Color inner = new Color((byte)189, (byte)234, (byte)245, (byte)(15 + headness * (isDashing ? 110 : 65)));
+                float width = MathHelper.Lerp(isDashing ? 2f : 1f, isDashing ? 8f : 4f, headness);
+                DrawLine(tail + perpendicular * wave, head + perpendicular * wave * 0.4f, outer, width);
+                DrawLine(tail + perpendicular * wave * 0.6f, head + perpendicular * wave * 0.25f, inner, Math.Max(1f, width * 0.28f));
+            }
         }
 
         private void DrawGlyph(Vector2 position, ArenaVisualComponent visual)
