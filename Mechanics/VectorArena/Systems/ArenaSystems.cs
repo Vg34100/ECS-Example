@@ -212,25 +212,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
     }
 
-    public class ArenaTrailSystem
-    {
-        public void Update(World world, float deltaTime)
-        {
-            foreach (var entity in world.Query<ArenaTrailComponent, PositionComponent, VelocityComponent>())
-            {
-                var trail = world.GetComponent<ArenaTrailComponent>(entity);
-                var position = world.GetComponent<PositionComponent>(entity).Value;
-                var velocity = world.GetComponent<VelocityComponent>(entity).Value;
-                trail.WavePhase += deltaTime * (velocity.LengthSquared() > 25f ? 13f : 5f);
-                if (velocity.LengthSquared() > 25f)
-                    trail.Record(position + new Vector2(8f, 8f));
-                else
-                    trail.Count = Math.Max(0, trail.Count - 2);
-                world.AddComponent(entity, trail);
-            }
-        }
-    }
-
     public class ArenaCameraSystem
     {
         private readonly Rectangle _arena;
@@ -645,11 +626,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.PointClamp);
             _spriteBatch.Draw(_pixel, _arena, new Color(20, 28, 40));
-            foreach (var entity in world.Query<ArenaTrailComponent>())
+            foreach (var entity in world.Query<PlayerComponent, PositionComponent, VelocityComponent, ArenaDashComponent>())
             {
-                var trail = world.GetComponent<ArenaTrailComponent>(entity);
-                bool isDashing = world.TryGetComponent<ArenaDashComponent>(entity, out var dash) && dash.IsDashing;
-                DrawTrail(trail, isDashing);
+                Vector2 position = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
+                Vector2 velocity = world.GetComponent<VelocityComponent>(entity).Value;
+                bool isDashing = world.GetComponent<ArenaDashComponent>(entity).IsDashing;
+                DrawExhaust(position, velocity, isDashing);
             }
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
@@ -662,25 +644,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _spriteBatch.End();
         }
 
-        private void DrawTrail(ArenaTrailComponent trail, bool isDashing)
+        private void DrawExhaust(Vector2 center, Vector2 velocity, bool isDashing)
         {
-            if (trail.Count < 2) return;
-            for (int age = trail.Count - 1; age > 0; age--)
-            {
-                float headness = 1f - age / (float)trail.Count;
-                Vector2 tail = trail.GetNewest(age);
-                Vector2 head = trail.GetNewest(age - 1);
-                Vector2 direction = head - tail;
-                if (direction.LengthSquared() < 0.01f) continue;
-                direction.Normalize();
-                Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
-                float wave = MathF.Sin(trail.WavePhase + age * 0.82f) * (isDashing ? 4f : 2f) * (1f - headness * 0.45f);
-                Color outer = new Color((byte)81, (byte)151, (byte)184, (byte)(20 + headness * (isDashing ? 110 : 70)));
-                Color inner = new Color((byte)189, (byte)234, (byte)245, (byte)(15 + headness * (isDashing ? 110 : 65)));
-                float width = MathHelper.Lerp(isDashing ? 2f : 1f, isDashing ? 8f : 4f, headness);
-                DrawLine(tail + perpendicular * wave, head + perpendicular * wave * 0.4f, outer, width);
-                DrawLine(tail + perpendicular * wave * 0.6f, head + perpendicular * wave * 0.25f, inner, Math.Max(1f, width * 0.28f));
-            }
+            float speed = velocity.Length();
+            if (speed < 12f) return;
+            Vector2 direction = velocity / speed;
+            Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
+            float length = MathHelper.Clamp(10f + speed * 0.06f, 14f, isDashing ? 48f : 22f);
+            float halfWidth = isDashing ? 8f : 4.5f;
+            Vector2 exhaustBase = center - direction * 7f;
+            Vector2 tip = center - direction * length;
+            DrawFilledPolygon(new[] { exhaustBase + perpendicular * halfWidth, exhaustBase - perpendicular * halfWidth, tip }, new Color(78, 151, 187, isDashing ? 205 : 135));
+            DrawFilledPolygon(new[] { exhaustBase + perpendicular * halfWidth * 0.38f, exhaustBase - perpendicular * halfWidth * 0.38f, Vector2.Lerp(exhaustBase, tip, 0.82f) }, new Color(207, 241, 248, isDashing ? 230 : 185));
         }
 
         private void DrawGlyph(Vector2 position, ArenaVisualComponent visual)

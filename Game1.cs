@@ -257,6 +257,7 @@ namespace ECS_Base
                 GraphicsDevice.Clear(Color.Black);
                 _presentationEffect.Parameters["VignetteStrength"].SetValue(filter.VignetteStrength);
                 _presentationEffect.Parameters["ChromaticOffset"].SetValue(filter.ChromaticOffset);
+                _presentationEffect.Parameters["Curvature"].SetValue(filter.Curvature);
                 _presentationEffect.Parameters["ScreenSize"].SetValue(new Vector2(_presentationTarget.Width, _presentationTarget.Height));
                 _spriteBatch.Begin(samplerState: SamplerState.LinearClamp, effect: _presentationEffect);
                 _spriteBatch.Draw(_presentationTarget, GraphicsDevice.Viewport.Bounds, Color.White);

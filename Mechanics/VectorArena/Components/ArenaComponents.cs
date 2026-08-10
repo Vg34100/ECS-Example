@@ -1,4 +1,3 @@
-using System;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Components
@@ -152,35 +151,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
 
         public bool IsDashing => ActiveTime > 0f;
-    }
-
-    public struct ArenaTrailComponent
-    {
-        public Vector2[] Points;
-        public int Head;
-        public int Count;
-        public float WavePhase;
-
-        public ArenaTrailComponent(int capacity)
-        {
-            Points = new Vector2[Math.Max(8, capacity)];
-            Head = 0;
-            Count = 0;
-            WavePhase = 0f;
-        }
-
-        public void Record(Vector2 point)
-        {
-            Points[Head] = point;
-            Head = (Head + 1) % Points.Length;
-            Count = Math.Min(Count + 1, Points.Length);
-        }
-
-        public Vector2 GetNewest(int age)
-        {
-            int index = (Head - 1 - age + Points.Length) % Points.Length;
-            return Points[index];
-        }
     }
 
     public struct ArenaRunComponent
