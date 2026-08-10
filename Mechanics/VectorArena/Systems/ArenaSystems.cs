@@ -353,13 +353,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 enemy.ContactCooldown = Math.Max(0f, enemy.ContactCooldown - deltaTime);
                 enemy.ShotCooldown = Math.Max(0f, enemy.ShotCooldown - deltaTime);
                 velocity.Value = direction * enemy.Speed;
-                if (enemy.Role == ArenaEnemyRole.Shooter)
+                if (enemy.Role == ArenaEnemyRole.Turret)
+                    velocity.Value = Vector2.Zero;
+                if (enemy.Role is ArenaEnemyRole.Shooter or ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret)
                 {
-                    if (distance < enemy.PreferredRange * 0.75f) velocity.Value = -direction * enemy.Speed;
+                    if (enemy.Role != ArenaEnemyRole.Turret && distance < enemy.PreferredRange * 0.75f) velocity.Value = -direction * enemy.Speed;
                     if (distance < 260f && enemy.ShotCooldown <= 0f)
                     {
-                        SpawnProjectile(world, GetCenter(world, entity, position.Value), direction, false, new Color(235, 95, 175), 1f, 110f, 0, 2.1f);
-                        enemy.ShotCooldown = 1.35f;
+                        int spread = enemy.Role == ArenaEnemyRole.Gunner ? 2 : 0;
+                        for (int i = -spread; i <= spread; i++)
+                            SpawnProjectile(world, GetCenter(world, entity, position.Value), Rotate(direction, i * (enemy.Role == ArenaEnemyRole.Gunner ? .20f : .06f)), false, enemy.Role == ArenaEnemyRole.Turret ? new Color(245, 201, 72) : new Color(235, 95, 175), 1f, enemy.Role == ArenaEnemyRole.Turret ? 145f : 110f, 0, 2.1f);
+                        enemy.ShotCooldown = enemy.Role == ArenaEnemyRole.Turret ? .8f : 1.35f;
                     }
                 }
                 world.AddComponent(entity, enemy);
@@ -400,6 +404,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(projectile, new ArenaProjectileComponent(playerOwned, damage, lifetime, pierces, direction));
             if (playerOwned)
                 world.AddComponent(projectile, new ProjectileComponent((int)MathF.Ceiling(damage), lifetime, direction * speed, ProjectileComponent.ProjectileOwner.Player));
+        }
+
+        private static Vector2 Rotate(Vector2 vector, float angle)
+        {
+            float cos = MathF.Cos(angle); float sin = MathF.Sin(angle);
+            return new Vector2(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
         }
     }
 

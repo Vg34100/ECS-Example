@@ -15,9 +15,10 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 
         public static ArenaEnemyRole PickEnemyRole(float elapsedTime, float roll)
         {
-            if (elapsedTime < 18f) return ArenaEnemyRole.Chaser;
-            if (elapsedTime < 48f) return roll < 0.73f ? ArenaEnemyRole.Chaser : ArenaEnemyRole.Shooter;
-            return roll < 0.50f ? ArenaEnemyRole.Chaser : roll < 0.78f ? ArenaEnemyRole.Shooter : ArenaEnemyRole.Tank;
+            if (elapsedTime < 20f) return roll < .7f ? ArenaEnemyRole.Seeker : ArenaEnemyRole.Hunter;
+            if (elapsedTime < 55f) return roll < .35f ? ArenaEnemyRole.Seeker : roll < .55f ? ArenaEnemyRole.Gunner : roll < .72f ? ArenaEnemyRole.Splitter : ArenaEnemyRole.Charger;
+            if (elapsedTime < 110f) return roll < .16f ? ArenaEnemyRole.Turret : roll < .32f ? ArenaEnemyRole.Orbiter : roll < .48f ? ArenaEnemyRole.Bomber : roll < .64f ? ArenaEnemyRole.Shielder : roll < .82f ? ArenaEnemyRole.Gunner : ArenaEnemyRole.Tank;
+            return roll < .10f ? ArenaEnemyRole.Sweeper : roll < .20f ? ArenaEnemyRole.Spikes : roll < .34f ? ArenaEnemyRole.Turret : roll < .49f ? ArenaEnemyRole.Orbiter : roll < .64f ? ArenaEnemyRole.Charger : roll < .79f ? ArenaEnemyRole.Splitter : ArenaEnemyRole.Tank;
         }
 
         public static void ApplyEnergy(ref ArenaEvolutionComponent evolution, ref ArenaWeaponComponent weapon, ArenaEnergyType type)
