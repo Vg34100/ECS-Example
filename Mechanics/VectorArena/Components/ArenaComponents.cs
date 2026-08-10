@@ -22,6 +22,15 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         Pickup
     }
 
+    public enum ArenaBossKind { Eye, Worm, Brain }
+    public struct ArenaBossComponent
+    {
+        public ArenaBossKind Kind;
+        public float PhaseTimer;
+        public int Spawned;
+        public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; PhaseTimer = 2f; Spawned = 0; }
+    }
+
     public struct ArenaAimComponent
     {
         public Vector2 Direction;

@@ -47,6 +47,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
             systemManager.AddSystem(new ArenaPickupSystem());
             systemManager.AddSystem(new ArenaRunSystem(arena));
+            systemManager.AddSystem(new ArenaBossSystem(arena));
             systemManager.AddSystem(new ArenaFeedbackSystem());
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));

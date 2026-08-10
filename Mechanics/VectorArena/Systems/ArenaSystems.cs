@@ -204,6 +204,33 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
+    public class ArenaBossSystem
+    {
+        private readonly Rectangle _arena;
+        public ArenaBossSystem(Rectangle arena) { _arena = arena; }
+        public void Update(World world)
+        {
+            foreach (var runEntity in world.Query<ArenaRunComponent>())
+            {
+                var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                if (run.Wave < 5 || run.Wave % 5 != 0 || run.SpawnRemaining > 0 || HasBoss(world)) continue;
+                ArenaBossKind kind = (run.Wave / 5) % 3 == 1 ? ArenaBossKind.Eye : (run.Wave / 5) % 3 == 2 ? ArenaBossKind.Worm : ArenaBossKind.Brain;
+                var boss = world.CreateEntity();
+                Vector2 size = kind == ArenaBossKind.Worm ? new Vector2(32, 32) : new Vector2(40, 40);
+                world.AddComponent(boss, new PositionComponent(_arena.Center.X - size.X / 2f, _arena.Top + 36));
+                world.AddComponent(boss, new VelocityComponent());
+                world.AddComponent(boss, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(boss, new StatsComponent(kind == ArenaBossKind.Eye ? 80 : kind == ArenaBossKind.Worm ? 110 : 95, 1f, 0f, 1f));
+                world.AddComponent(boss, new EnemyComponent());
+                world.AddComponent(boss, new DeathDespawnComponent(1f));
+                world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, kind == ArenaBossKind.Eye ? 58f : 40f));
+                world.AddComponent(boss, new ArenaBossComponent(kind));
+                world.AddComponent(boss, new ArenaVisualComponent(size, kind == ArenaBossKind.Eye ? new Color(220, 72, 92) : kind == ArenaBossKind.Worm ? new Color(101, 190, 111) : new Color(164, 92, 220), Color.Black, 3f, ArenaGlyphType.Octagon));
+            }
+        }
+        private static bool HasBoss(World world) { foreach (var e in world.Query<ArenaBossComponent>()) return true; return false; }
+    }
+
     public class ArenaDashSystem
     {
         private KeyboardState _previousKeyboard;
