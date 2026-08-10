@@ -54,8 +54,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 input.Movement = movement;
 
                 Vector2 controllerAim = new Vector2(gamePad.ThumbSticks.Right.X, -gamePad.ThumbSticks.Right.Y);
-                Vector2 mouseAim = GetMouseAim(world, entity, mouse);
-                Vector2 nextAim = controllerAim.LengthSquared() > 0.08f ? controllerAim : mouseAim;
+                // A connected controller owns aim. Do not let an off-screen mouse override its last stick direction.
+                Vector2 nextAim = gamePad.IsConnected ? controllerAim : GetMouseAim(world, entity, mouse);
                 if (nextAim.LengthSquared() > 36f)
                 {
                     nextAim.Normalize();
@@ -181,7 +181,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             bool dashPressed = (keyboard.IsKeyDown(Keys.LeftShift) && _previousKeyboard.IsKeyUp(Keys.LeftShift)) ||
-                               (gamePad.IsConnected && gamePad.Triggers.Left > 0.6f && _previousGamePad.Triggers.Left <= 0.6f);
+                               (gamePad.IsConnected && ((gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released) ||
+                                                        (gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released)));
             if (!ArenaRunSystem.IsGameOver(world))
             {
                 foreach (var entity in world.Query<ArenaDashComponent>())
@@ -373,12 +374,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             if (ArenaRunSystem.IsGameOver(world)) return;
+            var mouse = Mouse.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+            bool primaryHeld = gamePad.IsConnected ? gamePad.Triggers.Right > 0.20f : mouse.LeftButton == ButtonState.Pressed;
             foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(entity);
                 var aim = world.GetComponent<ArenaAimComponent>(entity);
                 weapon.FireCooldown = Math.Max(0f, weapon.FireCooldown - deltaTime);
-                if (aim.HasAim && weapon.FireCooldown <= 0f)
+                if (primaryHeld && aim.HasAim && weapon.FireCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                     ArenaEnemySystem.SpawnProjectile(world, center, aim.Direction, true, Color.White, weapon.ProjectileDamage, weapon.ProjectileSpeed, weapon.PierceLevel);
@@ -729,6 +733,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var trail = world.GetComponent<ArenaTrailComponent>(entity);
                 bool isDashing = world.GetComponent<ArenaDashComponent>(entity).IsDashing;
                 DrawTrail(trail, isDashing);
+            }
+            foreach (var entity in world.Query<PlayerComponent, ArenaAimComponent, PositionComponent>())
+            {
+                var aim = world.GetComponent<ArenaAimComponent>(entity);
+                if (!aim.HasAim) continue;
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
+                DrawLine(center + aim.Direction * 13f, center + aim.Direction * 42f, new Color(235, 240, 244, 150), 1.25f);
             }
             DrawFeedback(world);
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())

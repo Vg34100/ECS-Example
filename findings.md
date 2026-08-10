@@ -4,6 +4,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 ## Vector Arena
 
+### Controller aim must not fall back to mouse input
+
+- **Symptom:** A controller player could not reliably direct bullets with the right stick.
+- **Cause:** When the stick returned to neutral, mouse aim immediately became the active aim source, creating a hidden competing input device.
+- **Fix:** A connected controller exclusively owns aim. The right stick updates aim when deflected and otherwise preserves its last direction. Right trigger is primary fire; A/X is dash.
+- **Guardrail:** Never merge a connected controller's aim with a live mouse fallback in the same frame.
+
 ### Dead enemies could still damage the player
 
 - **Symptom:** The kill counter increased and an enemy appeared gone, but moving through its former position could still hurt the player.
