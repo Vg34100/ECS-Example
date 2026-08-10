@@ -406,6 +406,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaUpgradeTextComponent { }
     public struct ArenaHomeTextComponent { }
     public struct ArenaEndRunTextComponent { }
+    public struct ArenaHomeMenuComponent { }
+    public struct ArenaUpgradeMenuComponent { }
+    public struct ArenaEndRunMenuComponent { }
 
     public struct ArenaMetaProgressionComponent
     {

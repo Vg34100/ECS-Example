@@ -113,10 +113,19 @@ namespace ECS_Base.GameConfigs
             var homeText = world.CreateEntity();
             world.AddComponent(homeText, new UITextComponent(null, "", new Vector2(410, 160)) { Color = new Color(239, 230, 207), Scale = 1.15f });
             world.AddComponent(homeText, new ArenaHomeTextComponent());
+            var homeMenu = world.CreateEntity();
+            world.AddComponent(homeMenu, new UISelectionMenuComponent(new Rectangle(300, 135, 680, 410), "VECTOR ARENA"));
+            world.AddComponent(homeMenu, new ArenaHomeMenuComponent());
 
             var endText = world.CreateEntity();
             world.AddComponent(endText, new UITextComponent(null, "", new Vector2(435, 275)) { Color = new Color(247, 234, 205), Scale = 1.25f });
             world.AddComponent(endText, new ArenaEndRunTextComponent());
+            var endMenu = world.CreateEntity();
+            world.AddComponent(endMenu, new UISelectionMenuComponent(new Rectangle(390, 220, 500, 280), "RUN COMPLETE"));
+            world.AddComponent(endMenu, new ArenaEndRunMenuComponent());
+            var upgradeMenu = world.CreateEntity();
+            world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(200, 220, 880, 290), "LEVEL UP"));
+            world.AddComponent(upgradeMenu, new ArenaUpgradeMenuComponent());
 
             var modal = world.CreateEntity();
             world.AddComponent(modal, new UIModalStateComponent("ArenaRunOver", false, true));

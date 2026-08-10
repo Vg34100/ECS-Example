@@ -140,6 +140,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     : string.Empty;
                 world.AddComponent(entity, text);
             }
+            foreach (var entity in world.Query<UISelectionMenuComponent, ArenaHomeMenuComponent>())
+            {
+                var menu = world.GetComponent<UISelectionMenuComponent>(entity);
+                ArenaMetaProgressionComponent meta = default;
+                foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
+                menu.Visible = meta.HomeOpen;
+                menu.Title = $"VECTOR ARENA // META CORE {meta.Currency}";
+                menu.Entries = new[] { $"[1] FIRE CIRCUIT       8 CORE   LV {meta.FireLevel}", $"[2] HULL PLATING     10 CORE   LV {meta.HullLevel}", $"[3] BOMB CELL        12 CORE   LV {meta.BombLevel}", "[ENTER / START] BEGIN ENDLESS RUN" };
+                menu.Details = new[] { "Permanent primary-fire cadence.", "Permanent maximum health.", "Permanent bomb recharge.", "RT primary  LT ray  LB dash  RB bomb" };
+                menu.SelectedIndex = 3;
+                menu.ShowControls = false;
+                world.AddComponent(entity, menu);
+            }
             foreach (var entity in world.Query<UITextComponent, ArenaEndRunTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
@@ -151,6 +164,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ? $"RUN COMPLETE\nSCORE {run.Score}   WAVE {run.Wave}\nMETA CORE +{meta.LastRunReward}   TOTAL {meta.Currency}\n\nR / START  RUN AGAIN"
                     : string.Empty;
                 world.AddComponent(entity, text);
+            }
+            foreach (var entity in world.Query<UISelectionMenuComponent, ArenaEndRunMenuComponent>())
+            {
+                var menu = world.GetComponent<UISelectionMenuComponent>(entity);
+                ArenaMetaProgressionComponent meta = default;
+                foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
+                ArenaRunComponent run = default;
+                foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
+                menu.Visible = run.IsGameOver;
+                menu.Title = $"RUN COMPLETE // SCORE {run.Score}";
+                menu.Entries = new[] { $"WAVE {run.Wave}   KILLS {run.Kills}", $"META CORE +{meta.LastRunReward}   TOTAL {meta.Currency}", "R / START  RUN AGAIN" };
+                menu.Details = new[] { "", "Persistent currency has been saved.", "" };
+                menu.SelectedIndex = 2;
+                menu.ShowControls = false;
+                world.AddComponent(entity, menu);
             }
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;
@@ -1593,6 +1621,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var experience = world.GetComponent<ArenaExperienceComponent>(player);
                 if (!experience.Choosing) continue;
                 experience.InputLockout = Math.Max(0f, experience.InputLockout - deltaTime);
+                foreach (var inputEntity in world.Query<InputComponent>())
+                {
+                    var input = world.GetComponent<InputComponent>(inputEntity);
+                    input.Movement = Vector2.Zero;
+                    world.AddComponent(inputEntity, input);
+                }
                 // Freeze every already-moving body before movement systems run this frame.
                 foreach (var entity in world.Query<VelocityComponent>())
                 {
@@ -1623,6 +1657,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ? $"UPGRADE: CHOOSE ONE  (GAME PAUSED)\n[1 / A] {Describe(experience.First)}\n[2 / B] {Describe(experience.Second)}\n[3 / X] {Describe(experience.Third)}"
                     : string.Empty;
                 world.AddComponent(entity, text);
+            }
+            foreach (var entity in world.Query<UISelectionMenuComponent, ArenaUpgradeMenuComponent>())
+            {
+                var menu = world.GetComponent<UISelectionMenuComponent>(entity);
+                ArenaExperienceComponent experience = default;
+                foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
+                menu.Visible = experience.Choosing;
+                menu.Title = "LEVEL UP // CHOOSE A MODULE";
+                menu.Entries = new[] { Describe(experience.First), Describe(experience.Second), Describe(experience.Third) };
+                menu.Details = new[] { "1 / A", "2 / B", "3 / X" };
+                menu.HorizontalLayout = true;
+                menu.ShowControls = false;
+                world.AddComponent(entity, menu);
             }
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;
