@@ -212,6 +212,42 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
     }
 
+    public class ArenaTrailSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            foreach (var entity in world.Query<ArenaTrailComponent, PositionComponent, VelocityComponent, ArenaDashComponent>())
+            {
+                var trail = world.GetComponent<ArenaTrailComponent>(entity);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
+                Vector2 velocity = world.GetComponent<VelocityComponent>(entity).Value;
+                bool isDashing = world.GetComponent<ArenaDashComponent>(entity).IsDashing;
+                trail.FlowTime += deltaTime;
+
+                for (int i = 0; i < trail.Count; i++)
+                {
+                    var point = trail.GetOldest(i);
+                    point.Age += deltaTime;
+                    trail.SetOldest(i, point);
+                }
+
+                float maxAge = isDashing ? 0.48f : 0.34f;
+                while (trail.Count > 0 && trail.GetOldest(0).Age > maxAge)
+                {
+                    int oldest = (trail.Head - trail.Count + trail.Points.Length) % trail.Points.Length;
+                    trail.Count--;
+                }
+
+                float speed = velocity.Length();
+                float spacing = isDashing ? 2.5f : 3.5f;
+                if (speed > 12f && (!trail.HasLastEmission || Vector2.DistanceSquared(center, trail.LastEmission) >= spacing * spacing))
+                    trail.Add(center);
+
+                world.AddComponent(entity, trail);
+            }
+        }
+    }
+
     public class ArenaCameraSystem
     {
         private readonly Rectangle _arena;
@@ -626,12 +662,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.PointClamp);
             _spriteBatch.Draw(_pixel, _arena, new Color(20, 28, 40));
-            foreach (var entity in world.Query<PlayerComponent, PositionComponent, VelocityComponent, ArenaDashComponent>())
+            foreach (var entity in world.Query<ArenaTrailComponent, ArenaDashComponent>())
             {
-                Vector2 position = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
-                Vector2 velocity = world.GetComponent<VelocityComponent>(entity).Value;
+                var trail = world.GetComponent<ArenaTrailComponent>(entity);
                 bool isDashing = world.GetComponent<ArenaDashComponent>(entity).IsDashing;
-                DrawExhaust(position, velocity, isDashing);
+                DrawTrail(trail, isDashing);
             }
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
@@ -644,18 +679,44 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _spriteBatch.End();
         }
 
-        private void DrawExhaust(Vector2 center, Vector2 velocity, bool isDashing)
+        private void DrawTrail(ArenaTrailComponent trail, bool isDashing)
         {
-            float speed = velocity.Length();
-            if (speed < 12f) return;
-            Vector2 direction = velocity / speed;
-            Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
-            float length = MathHelper.Clamp(10f + speed * 0.06f, 14f, isDashing ? 48f : 22f);
-            float halfWidth = isDashing ? 8f : 4.5f;
-            Vector2 exhaustBase = center - direction * 7f;
-            Vector2 tip = center - direction * length;
-            DrawFilledPolygon(new[] { exhaustBase + perpendicular * halfWidth, exhaustBase - perpendicular * halfWidth, tip }, new Color(78, 151, 187, isDashing ? 205 : 135));
-            DrawFilledPolygon(new[] { exhaustBase + perpendicular * halfWidth * 0.38f, exhaustBase - perpendicular * halfWidth * 0.38f, Vector2.Lerp(exhaustBase, tip, 0.82f) }, new Color(207, 241, 248, isDashing ? 230 : 185));
+            if (trail.Count < 3) return;
+            for (int i = 0; i < trail.Count - 1; i++)
+            {
+                ArenaTrailPoint a = trail.GetOldest(i);
+                ArenaTrailPoint b = trail.GetOldest(i + 1);
+                float age = (a.Age + b.Age) * 0.5f;
+                float life = isDashing ? 0.48f : 0.34f;
+                float freshness = MathHelper.Clamp(1f - age / life, 0f, 1f);
+                Vector2 direction = b.Position - a.Position;
+                if (direction.LengthSquared() < 0.01f) continue;
+                direction.Normalize();
+                Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
+                float wind = MathF.Sin(trail.FlowTime * 14f - age * 21f) * (isDashing ? 2.2f : 1.15f) * freshness;
+                float halfWidth = MathHelper.Lerp(0.35f, isDashing ? 7f : 3.5f, freshness);
+                Vector2 offset = perpendicular * wind;
+                Color outer = new Color(69, 140, 178, (int)(freshness * (isDashing ? 150f : 90f)));
+                DrawFilledPolygon(new[]
+                {
+                    a.Position + offset + perpendicular * halfWidth,
+                    a.Position + offset - perpendicular * halfWidth,
+                    b.Position + offset - perpendicular * halfWidth * 1.12f,
+                    b.Position + offset + perpendicular * halfWidth * 1.12f
+                }, outer);
+                if (freshness > 0.32f)
+                {
+                    float core = halfWidth * 0.34f;
+                    Color inner = new Color(200, 237, 246, (int)(freshness * (isDashing ? 145f : 90f)));
+                    DrawFilledPolygon(new[]
+                    {
+                        a.Position + offset + perpendicular * core,
+                        a.Position + offset - perpendicular * core,
+                        b.Position + offset - perpendicular * core,
+                        b.Position + offset + perpendicular * core
+                    }, inner);
+                }
+            }
         }
 
         private void DrawGlyph(Vector2 position, ArenaVisualComponent visual)

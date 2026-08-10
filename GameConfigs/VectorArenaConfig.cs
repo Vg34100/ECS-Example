@@ -38,6 +38,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaWeaponSystem());
             systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new CollisionSystem());
+            systemManager.AddSystem(new ArenaTrailSystem());
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new CombatSystem(statsSystem));
@@ -73,6 +74,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new ArenaWeaponComponent());
             world.AddComponent(player, new ArenaEvolutionComponent());
             world.AddComponent(player, new ArenaDashComponent());
+            world.AddComponent(player, new ArenaTrailComponent(28));
             world.AddComponent(player, new ArenaVisualComponent(new Vector2(16, 16), Color.White, Color.Black));
 
             CreateBoundary(world, arena.Left - 16, arena.Top - 16, arena.Width + 32, 16);

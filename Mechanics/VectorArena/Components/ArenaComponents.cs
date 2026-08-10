@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Components
@@ -151,6 +152,59 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
 
         public bool IsDashing => ActiveTime > 0f;
+    }
+
+    public struct ArenaTrailPoint
+    {
+        public Vector2 Position;
+        public float Age;
+
+        public ArenaTrailPoint(Vector2 position)
+        {
+            Position = position;
+            Age = 0f;
+        }
+    }
+
+    public struct ArenaTrailComponent
+    {
+        public ArenaTrailPoint[] Points;
+        public int Head;
+        public int Count;
+        public float FlowTime;
+        public Vector2 LastEmission;
+        public bool HasLastEmission;
+
+        public ArenaTrailComponent(int capacity)
+        {
+            Points = new ArenaTrailPoint[Math.Max(12, capacity)];
+            Head = 0;
+            Count = 0;
+            FlowTime = 0f;
+            LastEmission = Vector2.Zero;
+            HasLastEmission = false;
+        }
+
+        public void Add(Vector2 position)
+        {
+            Points[Head] = new ArenaTrailPoint(position);
+            Head = (Head + 1) % Points.Length;
+            Count = Math.Min(Count + 1, Points.Length);
+            LastEmission = position;
+            HasLastEmission = true;
+        }
+
+        public ArenaTrailPoint GetOldest(int index)
+        {
+            int oldest = (Head - Count + Points.Length) % Points.Length;
+            return Points[(oldest + index) % Points.Length];
+        }
+
+        public void SetOldest(int index, ArenaTrailPoint point)
+        {
+            int oldest = (Head - Count + Points.Length) % Points.Length;
+            Points[(oldest + index) % Points.Length] = point;
+        }
     }
 
     public struct ArenaRunComponent

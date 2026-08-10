@@ -37,8 +37,8 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - **Symptom:** A handful of square afterimages appeared during dash or every few frames while moving.
 - **Cause:** The old effect spawned individual temporary square entities on a timer.
-- **Fix:** `ArenaVisualSystem` draws one filled, velocity-aligned triangular exhaust directly behind the player. Dash only increases its length, width, and brightness.
-- **Guardrail:** Do not use periodic stamps, position-history ribbons, or a world-axis-aligned trail unless that is explicitly the intended aesthetic.
+- **Fix:** `ArenaTrailSystem` records a short path of player positions. `ArenaVisualSystem` draws that path as a continuous tapered strip with restrained, time-based lateral flow. Dash increases the strip's lifetime, width, and turbulence.
+- **Guardrail:** Do not substitute a static exhaust shape for a path-following motion trail. The trail must visibly bend with the player's route and evolve over time.
 
 ## Repository hygiene
 
