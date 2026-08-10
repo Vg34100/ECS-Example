@@ -416,16 +416,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var enemy = world.CreateEntity();
             var (size, color, speed, health, range) = role switch
             {
-                ArenaEnemyRole.Hunter => (new Vector2(11, 11), new Color(245, 116, 128), 110f, 2f, 0f),
-                ArenaEnemyRole.Splitter => (new Vector2(24, 24), new Color(190, 108, 218), 44f, 7f, 0f),
-                ArenaEnemyRole.Gunner => (new Vector2(13, 13), new Color(80, 190, 184), 55f, 3f, 180f),
-                ArenaEnemyRole.Turret => (new Vector2(17, 17), new Color(239, 184, 73), 0f, 5f, 280f),
-                ArenaEnemyRole.Charger => (new Vector2(18, 18), new Color(240, 91, 54), 96f, 6f, 0f),
-                ArenaEnemyRole.Bomber => (new Vector2(18, 18), new Color(245, 142, 72), 42f, 5f, 0f),
-                ArenaEnemyRole.Spikes => (new Vector2(16, 16), new Color(164, 82, 121), 0f, 4f, 0f),
-                ArenaEnemyRole.Shielder => (new Vector2(15, 15), new Color(98, 149, 241), 38f, 5f, 145f),
-                ArenaEnemyRole.Sweeper => (new Vector2(19, 19), new Color(222, 70, 166), 28f, 8f, 260f),
-                ArenaEnemyRole.Orbiter => (new Vector2(13, 13), new Color(92, 220, 151), 74f, 3f, 115f),
+                ArenaEnemyRole.Hunter => (new Vector2(15, 15), new Color(245, 116, 128), 110f, 2f, 0f),
+                ArenaEnemyRole.Splitter => (new Vector2(30, 30), new Color(190, 108, 218), 44f, 7f, 0f),
+                ArenaEnemyRole.Gunner => (new Vector2(18, 18), new Color(80, 190, 184), 55f, 3f, 180f),
+                ArenaEnemyRole.Turret => (new Vector2(23, 23), new Color(239, 184, 73), 0f, 5f, 280f),
+                ArenaEnemyRole.Charger => (new Vector2(24, 24), new Color(240, 91, 54), 96f, 6f, 0f),
+                ArenaEnemyRole.Bomber => (new Vector2(24, 24), new Color(245, 142, 72), 42f, 5f, 0f),
+                ArenaEnemyRole.Spikes => (new Vector2(21, 21), new Color(164, 82, 121), 0f, 4f, 0f),
+                ArenaEnemyRole.Shielder => (new Vector2(20, 20), new Color(98, 149, 241), 38f, 5f, 145f),
+                ArenaEnemyRole.Sweeper => (new Vector2(25, 25), new Color(222, 70, 166), 28f, 8f, 260f),
+                ArenaEnemyRole.Orbiter => (new Vector2(18, 18), new Color(92, 220, 151), 74f, 3f, 115f),
                 ArenaEnemyRole.Tank => (new Vector2(25, 25), new Color(183, 132, 99), 27f, 15f, 0f),
                 _ => (new Vector2(14, 14), new Color(191, 107, 121), 62f, 2f, 0f)
             };
@@ -1417,6 +1417,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     float stretch = MathHelper.Clamp(velocity.Value.Length() / 180f, 0f, 0.24f);
                     target = new Vector2(visual.BaseSize.X * (1f + stretch), visual.BaseSize.Y * (1f - stretch * 0.45f));
+                    visual.Rotation = MathF.Atan2(velocity.Value.Y, velocity.Value.X);
                 }
                 if (visual.RecoilTimer > 0f)
                 {
@@ -1594,8 +1595,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (visual.Glyph == ArenaGlyphType.Square)
             {
                 int outline = Math.Max(1, (int)visual.OutlineThickness);
-                _spriteBatch.Draw(_pixel, new Rectangle((int)(position.X - outline), (int)(position.Y - outline), (int)width + outline * 2, (int)height + outline * 2), visual.OutlineColor);
-                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X, (int)position.Y, (int)width, (int)height), visual.FillColor);
+                Vector2 center = position + new Vector2(width, height) * .5f;
+                _spriteBatch.Draw(_pixel, center, null, visual.OutlineColor, visual.Rotation, new Vector2(.5f, .5f), new Vector2(width + outline * 2, height + outline * 2), SpriteEffects.None, 0f);
+                _spriteBatch.Draw(_pixel, center, null, visual.FillColor, visual.Rotation, new Vector2(.5f, .5f), new Vector2(width, height), SpriteEffects.None, 0f);
                 return;
             }
 

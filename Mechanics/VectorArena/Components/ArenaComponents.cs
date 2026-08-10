@@ -465,6 +465,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public Color OutlineColor;
         public float OutlineThickness;
         public float RecoilTimer;
+        public float Rotation;
         public ArenaGlyphType Glyph;
 
         public ArenaVisualComponent(Vector2 baseSize, Color fillColor, Color outlineColor, float outlineThickness = 2f, ArenaGlyphType glyph = ArenaGlyphType.Square)
@@ -475,6 +476,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             OutlineColor = outlineColor;
             OutlineThickness = outlineThickness;
             RecoilTimer = 0f;
+            Rotation = 0f;
             Glyph = glyph;
         }
     }
