@@ -54,6 +54,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** `ArenaTrailSystem` records a short path of player positions. `ArenaVisualSystem` draws that path as a continuous tapered strip with restrained, time-based lateral flow. Dash increases the strip's lifetime, width, and turbulence.
 - **Guardrail:** Do not substitute a static exhaust shape for a path-following motion trail. The trail must visibly bend with the player's route and evolve over time.
 
+### Persistent meta saves must serialize component fields explicitly
+
+- **Symptom:** Meta currency and purchases could appear to save but load as defaults after restart.
+- **Cause:** `System.Text.Json` does not serialize public fields unless `IncludeFields` is enabled; ECS components intentionally use fields rather than properties.
+- **Fix:** The Vector Arena profile uses `JsonSerializerOptions { IncludeFields = true }` for both writing and reading.
+- **Guardrail:** Never serialize a field-based component with the default JSON options.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

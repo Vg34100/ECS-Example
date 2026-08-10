@@ -405,6 +405,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaDebugTextComponent { }
     public struct ArenaUpgradeTextComponent { }
     public struct ArenaHomeTextComponent { }
+    public struct ArenaEndRunTextComponent { }
 
     public struct ArenaMetaProgressionComponent
     {
@@ -415,11 +416,12 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool HomeOpen;
         public bool Applied;
         public bool RunRewarded;
+        public int LastRunReward;
 
         public ArenaMetaProgressionComponent()
         {
             Currency = 0; FireLevel = 0; HullLevel = 0; BombLevel = 0;
-            HomeOpen = true; Applied = false; RunRewarded = false;
+            HomeOpen = true; Applied = false; RunRewarded = false; LastRunReward = 0;
         }
     }
 

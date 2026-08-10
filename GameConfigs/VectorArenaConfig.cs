@@ -114,6 +114,10 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(homeText, new UITextComponent(null, "", new Vector2(410, 160)) { Color = new Color(239, 230, 207), Scale = 1.15f });
             world.AddComponent(homeText, new ArenaHomeTextComponent());
 
+            var endText = world.CreateEntity();
+            world.AddComponent(endText, new UITextComponent(null, "", new Vector2(435, 275)) { Color = new Color(247, 234, 205), Scale = 1.25f });
+            world.AddComponent(endText, new ArenaEndRunTextComponent());
+
             var modal = world.CreateEntity();
             world.AddComponent(modal, new UIModalStateComponent("ArenaRunOver", false, true));
         }

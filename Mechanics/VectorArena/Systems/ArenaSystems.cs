@@ -124,6 +124,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     int reward = 2;
                     foreach (var run in world.Query<ArenaRunComponent>()) reward += world.GetComponent<ArenaRunComponent>(run).Wave + world.GetComponent<ArenaRunComponent>(run).Kills / 8;
                     meta.Currency += reward;
+                    meta.LastRunReward = reward;
                     meta.RunRewarded = true;
                     Save(meta);
                 }
@@ -136,6 +137,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 text.Text = meta.HomeOpen
                     ? $"VECTOR ARENA\nENDLESS ARCADE\n\nMETA CORE {meta.Currency}\n[1] FIRE CIRCUIT  +fire rate  (8)  LV {meta.FireLevel}\n[2] HULL PLATING  +max health (10)  LV {meta.HullLevel}\n[3] BOMB CELL  +bomb recharge (12)  LV {meta.BombLevel}\n\nENTER / START  BEGIN RUN\nRT PRIMARY  LT RAY  LB DASH  RB BOMB"
+                    : string.Empty;
+                world.AddComponent(entity, text);
+            }
+            foreach (var entity in world.Query<UITextComponent, ArenaEndRunTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                ArenaMetaProgressionComponent meta = default;
+                foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
+                ArenaRunComponent run = default;
+                foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
+                text.Text = run.IsGameOver
+                    ? $"RUN COMPLETE\nSCORE {run.Score}   WAVE {run.Wave}\nMETA CORE +{meta.LastRunReward}   TOTAL {meta.Currency}\n\nR / START  RUN AGAIN"
                     : string.Empty;
                 world.AddComponent(entity, text);
             }
@@ -169,7 +182,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             try
             {
                 if (!File.Exists(SavePath)) return;
-                var saved = JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(File.ReadAllText(SavePath));
+                var saved = JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(File.ReadAllText(SavePath), new JsonSerializerOptions { IncludeFields = true });
                 meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
             }
             catch { }
@@ -177,7 +190,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static void Save(ArenaMetaProgressionComponent meta)
         {
-            try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath)); File.WriteAllText(SavePath, JsonSerializer.Serialize(meta)); } catch { }
+            try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath)); File.WriteAllText(SavePath, JsonSerializer.Serialize(meta, new JsonSerializerOptions { IncludeFields = true })); } catch { }
         }
     }
 
