@@ -1345,6 +1345,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 SpawnDeathBurst(world, center, accent, entity.Id);
                 if (enemy.Role == ArenaEnemyRole.Splitter)
                     SpawnSplitChildren(world, center);
+                if (world.TryGetComponent<ArenaBossComponent>(entity, out _))
+                {
+                    var ghosts = new List<Entity>();
+                    foreach (var ghost in world.Query<ArenaBossGhostComponent>())
+                        if (world.GetComponent<ArenaBossGhostComponent>(ghost).CoreId == entity.Id) ghosts.Add(ghost);
+                    foreach (var ghost in ghosts) world.RemoveEntity(ghost);
+                }
                 ArenaCombatSystem.IncrementKills(world);
                 removals.Add(entity);
             }
@@ -1444,7 +1451,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.TryGetComponent<VelocityComponent>(entity, out var velocity) && velocity.Value.LengthSquared() > 16f)
                 {
                     float stretch = MathHelper.Clamp(velocity.Value.Length() / 180f, 0f, 0.24f);
-                    target = new Vector2(visual.BaseSize.X * (1f + stretch), visual.BaseSize.Y * (1f - stretch * 0.45f));
+                    if (MathF.Abs(velocity.Value.Y) > MathF.Abs(velocity.Value.X))
+                        target = new Vector2(visual.BaseSize.X * (1f - stretch * .45f), visual.BaseSize.Y * (1f + stretch));
+                    else
+                        target = new Vector2(visual.BaseSize.X * (1f + stretch), visual.BaseSize.Y * (1f - stretch * .45f));
                 }
                 if (visual.RecoilTimer > 0f)
                 {
