@@ -75,7 +75,7 @@ namespace ECS_Base.GameConfigs
             var player = world.CreateEntity();
             world.AddComponent(player, new PositionComponent(472, 262));
             world.AddComponent(player, new VelocityComponent());
-            world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 16, 16), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 22, 22), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(player, new TopDownMovementComponent(155f));
             world.AddComponent(player, new InputComponent());
             world.AddComponent(player, new PlayerComponent());
@@ -88,7 +88,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new ArenaExperienceComponent());
             world.AddComponent(player, new ArenaDashComponent());
             world.AddComponent(player, new ArenaTrailComponent(28));
-            world.AddComponent(player, new ArenaVisualComponent(new Vector2(16, 16), Color.White, Color.Black));
+            world.AddComponent(player, new ArenaVisualComponent(new Vector2(22, 22), Color.White, Color.Black));
 
             CreateBoundary(world, arena.Left - 16, arena.Top - 16, arena.Width + 32, 16);
             CreateBoundary(world, arena.Left - 16, arena.Bottom, arena.Width + 32, 16);
@@ -101,6 +101,12 @@ namespace ECS_Base.GameConfigs
             var hud = world.CreateEntity();
             world.AddComponent(hud, new UITextComponent(null, "ARENA: 0", new Vector2(18, 56)) { Color = new Color(218, 228, 240), Scale = 1f });
             world.AddComponent(hud, new ArenaHudTextComponent());
+            var xpBar = world.CreateEntity();
+            world.AddComponent(xpBar, new UIProgressBarComponent(new Rectangle(250, 682, 780, 18), 0, 1) { BackgroundColor = new Color(18, 36, 25), ForegroundColor = new Color(83, 220, 112), BorderColor = new Color(192, 255, 203), BorderThickness = 2 });
+            world.AddComponent(xpBar, new ArenaXpBarComponent());
+            var bossBar = world.CreateEntity();
+            world.AddComponent(bossBar, new UIProgressBarComponent(new Rectangle(320, 22, 640, 16), 0, 1) { BackgroundColor = new Color(44, 20, 28), ForegroundColor = new Color(236, 87, 109), BorderColor = Color.Black, BorderThickness = 2 });
+            world.AddComponent(bossBar, new ArenaBossBarComponent());
 
             var debug = world.CreateEntity();
             world.AddComponent(debug, new ArenaDebugComponent());

@@ -1743,6 +1743,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 world.AddComponent(entity, text);
             }
+            ArenaExperienceComponent xp = default;
+            foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { xp = world.GetComponent<ArenaExperienceComponent>(player); break; }
+            foreach (var entity in world.Query<UIProgressBarComponent, ArenaXpBarComponent>())
+            {
+                var bar = world.GetComponent<UIProgressBarComponent>(entity);
+                bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required;
+                world.AddComponent(entity, bar);
+            }
+            bool hasBoss = false;
+            float bossHealth = 0f, bossMax = 1f;
+            foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>()) { var stats = world.GetComponent<StatsComponent>(boss); hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth; break; }
+            foreach (var entity in world.Query<UIProgressBarComponent, ArenaBossBarComponent>())
+            {
+                var bar = world.GetComponent<UIProgressBarComponent>(entity);
+                bar.CurrentValue = hasBoss ? bossHealth : 0; bar.MaxValue = hasBoss ? bossMax : 1; bar.BorderColor = hasBoss ? Color.Black : Color.Transparent;
+                world.AddComponent(entity, bar);
+            }
         }
     }
 
