@@ -47,7 +47,8 @@ namespace ECS_Base.Mechanics.Combat.Systems
                     foreach (var enemyEntity in world.GetEntities())
                     {
                         if (!world.TryGetComponent<EnemyComponent>(enemyEntity, out _) ||
-                            !world.TryGetComponent<StatsComponent>(enemyEntity, out _) ||
+                            !world.TryGetComponent<StatsComponent>(enemyEntity, out var enemyStats) ||
+                            enemyStats.IsDead ||
                             !world.TryGetComponent<PositionComponent>(enemyEntity, out var enemyPos) ||
                             !world.TryGetComponent<ColliderComponent>(enemyEntity, out var enemyCollider))
                             continue;

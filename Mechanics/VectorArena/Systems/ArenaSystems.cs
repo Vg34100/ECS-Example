@@ -165,6 +165,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 _ => ArenaGlyphType.Triangle
             };
             world.AddComponent(enemy, new ArenaVisualComponent(size, color, Color.Black, 2f, glyph));
+            var telegraph = world.CreateEntity();
+            world.AddComponent(telegraph, new PositionComponent(spawn.X, spawn.Y));
+            world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent());
         }
     }
 
@@ -277,6 +280,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var velocity = world.GetComponent<VelocityComponent>(entity).Value;
                 Vector2 viewport = _screenSize / camera.Zoom;
                 Vector2 drag = velocity * 0.16f;
+                if (world.TryGetComponent<ArenaHurtFeedbackComponent>(entity, out var hurt))
+                    drag += hurt.NudgeDirection * (hurt.Lifetime / hurt.InitialLifetime) * 6f;
                 Vector2 target = position + new Vector2(8f, 8f) - viewport * 0.5f + drag;
                 float maxX = Math.Max(_arena.Left, _arena.Right - viewport.X);
                 float maxY = Math.Max(_arena.Top, _arena.Bottom - viewport.Y);
@@ -389,6 +394,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         visual.RecoilTimer = 0.10f;
                         world.AddComponent(entity, visual);
                     }
+                    var flash = world.CreateEntity();
+                    world.AddComponent(flash, new PositionComponent(center.X + aim.Direction.X * 10f, center.Y + aim.Direction.Y * 10f));
+                    world.AddComponent(flash, new ArenaMuzzleFlashComponent(aim.Direction));
                 }
                 world.AddComponent(entity, weapon);
             }
@@ -453,7 +461,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Rectangle bounds = SweptBounds(world, entity, projectile.PreviousPosition);
                 if (!projectile.IsPlayerOwned && bounds.Intersects(playerBounds))
                 {
-                    _stats.ApplyDamage(world, player, projectile.Damage, entity);
+                    if (_stats.ApplyDamage(world, player, projectile.Damage, entity) > 0f)
+                        world.AddComponent(player, new ArenaHurtFeedbackComponent(projectile.Direction));
                     removals.Add(entity);
                 }
                 if (!removals.Contains(entity)) world.AddComponent(entity, projectile);
@@ -465,7 +474,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     continue;
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 if (enemy.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, entity))) continue;
-                _stats.ApplyDamage(world, player, enemy.Role == ArenaEnemyRole.Tank ? 2f : 1f, entity);
+                Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, entity).Center.ToVector2();
+                if (_stats.ApplyDamage(world, player, enemy.Role == ArenaEnemyRole.Tank ? 2f : 1f, entity) > 0f)
+                    world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
                 enemy.ContactCooldown = 0.7f;
                 world.AddComponent(entity, enemy);
             }
@@ -614,8 +625,57 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 enemy.IsResolved = true;
                 world.AddComponent(entity, enemy);
                 ArenaCombatSystem.SpawnPickup(world, ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value), enemy.Role);
+                Vector2 center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                Color accent = world.TryGetComponent<ArenaVisualComponent>(entity, out var visual) ? visual.FillColor : Color.White;
+                SpawnDeathBurst(world, center, accent, entity.Id);
                 ArenaCombatSystem.IncrementKills(world);
                 removals.Add(entity);
+            }
+            foreach (var entity in removals) world.RemoveEntity(entity);
+        }
+
+        private static void SpawnDeathBurst(World world, Vector2 center, Color accent, int seed)
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                float angle = (seed * 0.37f) + i * MathF.Tau / 5f;
+                var shard = world.CreateEntity();
+                world.AddComponent(shard, new PositionComponent(center.X, center.Y));
+                world.AddComponent(shard, new ArenaShardComponent(new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 105f + i * 10f, 5f + (i % 2) * 3f, i % 2 == 0 ? Color.Black : accent));
+            }
+        }
+    }
+
+    public class ArenaFeedbackSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            var removals = new List<Entity>();
+            foreach (var entity in world.Query<ArenaMuzzleFlashComponent>())
+            {
+                var flash = world.GetComponent<ArenaMuzzleFlashComponent>(entity);
+                flash.Lifetime -= deltaTime;
+                if (flash.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, flash);
+            }
+            foreach (var entity in world.Query<ArenaSpawnTelegraphComponent>())
+            {
+                var telegraph = world.GetComponent<ArenaSpawnTelegraphComponent>(entity);
+                telegraph.Lifetime -= deltaTime;
+                if (telegraph.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, telegraph);
+            }
+            foreach (var entity in world.Query<ArenaShardComponent, PositionComponent>())
+            {
+                var shard = world.GetComponent<ArenaShardComponent>(entity);
+                var position = world.GetComponent<PositionComponent>(entity);
+                shard.Lifetime -= deltaTime;
+                position.Value += shard.Direction * shard.Speed * deltaTime;
+                if (shard.Lifetime <= 0f) removals.Add(entity); else { world.AddComponent(entity, shard); world.AddComponent(entity, position); }
+            }
+            foreach (var entity in world.Query<ArenaHurtFeedbackComponent>())
+            {
+                var hurt = world.GetComponent<ArenaHurtFeedbackComponent>(entity);
+                hurt.Lifetime -= deltaTime;
+                if (hurt.Lifetime <= 0f) world.RemoveComponent<ArenaHurtFeedbackComponent>(entity); else world.AddComponent(entity, hurt);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
         }
@@ -625,6 +685,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
+        private readonly Texture2D _trailBrush;
         private readonly CameraSystem _cameraSystem;
         private readonly Rectangle _arena;
 
@@ -633,6 +694,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _spriteBatch = new SpriteBatch(graphicsDevice);
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
+            _trailBrush = CreateTrailBrush(graphicsDevice);
             _cameraSystem = cameraSystem;
             _arena = arena;
         }
@@ -660,7 +722,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Draw(World world)
         {
-            _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.PointClamp);
+            _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
             _spriteBatch.Draw(_pixel, _arena, new Color(20, 28, 40));
             foreach (var entity in world.Query<ArenaTrailComponent, ArenaDashComponent>())
             {
@@ -668,6 +730,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 bool isDashing = world.GetComponent<ArenaDashComponent>(entity).IsDashing;
                 DrawTrail(trail, isDashing);
             }
+            DrawFeedback(world);
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
@@ -693,30 +756,74 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (direction.LengthSquared() < 0.01f) continue;
                 direction.Normalize();
                 Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
-                float wind = MathF.Sin(trail.FlowTime * 14f - age * 21f) * (isDashing ? 2.2f : 1.15f) * freshness;
+                float wind = MathF.Sin(trail.FlowTime * 10f - age * 15f) * (isDashing ? 1.25f : 0.65f) * freshness;
                 float halfWidth = MathHelper.Lerp(0.35f, isDashing ? 7f : 3.5f, freshness);
                 Vector2 offset = perpendicular * wind;
-                Color outer = new Color(69, 140, 178, (int)(freshness * (isDashing ? 150f : 90f)));
-                DrawFilledPolygon(new[]
-                {
-                    a.Position + offset + perpendicular * halfWidth,
-                    a.Position + offset - perpendicular * halfWidth,
-                    b.Position + offset - perpendicular * halfWidth * 1.12f,
-                    b.Position + offset + perpendicular * halfWidth * 1.12f
-                }, outer);
+                Vector2 midpoint = (a.Position + b.Position) * 0.5f + offset;
+                float length = Vector2.Distance(a.Position, b.Position) + halfWidth * 2f;
+                float rotation = MathF.Atan2(direction.Y, direction.X);
+                DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 2f, new Color(205, 212, 216, (int)(freshness * (isDashing ? 160f : 105f))));
                 if (freshness > 0.32f)
                 {
-                    float core = halfWidth * 0.34f;
-                    Color inner = new Color(200, 237, 246, (int)(freshness * (isDashing ? 145f : 90f)));
-                    DrawFilledPolygon(new[]
-                    {
-                        a.Position + offset + perpendicular * core,
-                        a.Position + offset - perpendicular * core,
-                        b.Position + offset - perpendicular * core,
-                        b.Position + offset + perpendicular * core
-                    }, inner);
+                    DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 0.72f, new Color(255, 255, 255, (int)(freshness * (isDashing ? 130f : 85f))));
                 }
             }
+        }
+
+        private void DrawFeedback(World world)
+        {
+            foreach (var entity in world.Query<ArenaSpawnTelegraphComponent, PositionComponent>())
+            {
+                var telegraph = world.GetComponent<ArenaSpawnTelegraphComponent>(entity);
+                float progress = 1f - telegraph.Lifetime / telegraph.InitialLifetime;
+                float radius = MathHelper.Lerp(3f, telegraph.Radius, progress);
+                byte alpha = (byte)(MathHelper.Clamp(1f - progress, 0f, 1f) * 150f);
+                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, radius), new Color((byte)220, (byte)228, (byte)235, alpha), 1.2f);
+            }
+            foreach (var entity in world.Query<ArenaShardComponent, PositionComponent>())
+            {
+                var shard = world.GetComponent<ArenaShardComponent>(entity);
+                float fade = MathHelper.Clamp(shard.Lifetime / shard.InitialLifetime, 0f, 1f);
+                Color color = new Color(shard.Color.R, shard.Color.G, shard.Color.B, (byte)(fade * 220f));
+                Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
+                DrawLine(position - shard.Direction * shard.Length * (1f - fade), position + shard.Direction * shard.Length * fade, color, 1.5f);
+            }
+            foreach (var entity in world.Query<ArenaMuzzleFlashComponent, PositionComponent>())
+            {
+                var flash = world.GetComponent<ArenaMuzzleFlashComponent>(entity);
+                float fade = MathHelper.Clamp(flash.Lifetime / flash.InitialLifetime, 0f, 1f);
+                Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
+                DrawLine(position - flash.Direction * 3f, position + flash.Direction * (8f + fade * 5f), new Color((byte)255, (byte)255, (byte)255, (byte)(fade * 230f)), 2f);
+            }
+            foreach (var entity in world.Query<ArenaHurtFeedbackComponent, PositionComponent>())
+            {
+                var hurt = world.GetComponent<ArenaHurtFeedbackComponent>(entity);
+                float fade = MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
+                var pos = world.GetComponent<PositionComponent>(entity).Value;
+                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 3, (int)pos.Y - 3, 22, 22), new Color((byte)225, (byte)102, (byte)120, (byte)(fade * 80f)));
+            }
+        }
+
+        private void DrawSoftTrailSegment(Vector2 position, float rotation, float length, float width, Color color)
+        {
+            _spriteBatch.Draw(_trailBrush, position, null, color, rotation, new Vector2(16f, 16f), new Vector2(length / 32f, width / 32f), SpriteEffects.None, 0f);
+        }
+
+        private static Texture2D CreateTrailBrush(GraphicsDevice graphicsDevice)
+        {
+            const int size = 32;
+            var brush = new Texture2D(graphicsDevice, size, size);
+            var data = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - size * 0.5f) / (size * 0.5f);
+                float dy = (y + 0.5f - size * 0.5f) / (size * 0.5f);
+                float alpha = MathHelper.Clamp(1f - MathF.Sqrt(dx * dx + dy * dy), 0f, 1f);
+                data[y * size + x] = new Color((byte)255, (byte)255, (byte)255, (byte)(alpha * alpha * 255f));
+            }
+            brush.SetData(data);
+            return brush;
         }
 
         private void DrawGlyph(Vector2 position, ArenaVisualComponent visual)

@@ -207,6 +207,68 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    public struct ArenaMuzzleFlashComponent
+    {
+        public Vector2 Direction;
+        public float Lifetime;
+        public float InitialLifetime;
+
+        public ArenaMuzzleFlashComponent(Vector2 direction, float lifetime = 0.055f)
+        {
+            Direction = direction;
+            Lifetime = lifetime;
+            InitialLifetime = lifetime;
+        }
+    }
+
+    public struct ArenaSpawnTelegraphComponent
+    {
+        public float Lifetime;
+        public float InitialLifetime;
+        public float Radius;
+
+        public ArenaSpawnTelegraphComponent(float lifetime = 0.32f, float radius = 22f)
+        {
+            Lifetime = lifetime;
+            InitialLifetime = lifetime;
+            Radius = radius;
+        }
+    }
+
+    public struct ArenaShardComponent
+    {
+        public Vector2 Direction;
+        public float Speed;
+        public float Length;
+        public float Lifetime;
+        public float InitialLifetime;
+        public Color Color;
+
+        public ArenaShardComponent(Vector2 direction, float speed, float length, Color color, float lifetime = 0.16f)
+        {
+            Direction = direction;
+            Speed = speed;
+            Length = length;
+            Lifetime = lifetime;
+            InitialLifetime = lifetime;
+            Color = color;
+        }
+    }
+
+    public struct ArenaHurtFeedbackComponent
+    {
+        public Vector2 NudgeDirection;
+        public float Lifetime;
+        public float InitialLifetime;
+
+        public ArenaHurtFeedbackComponent(Vector2 nudgeDirection, float lifetime = 0.12f)
+        {
+            NudgeDirection = nudgeDirection.LengthSquared() > 0.001f ? Vector2.Normalize(nudgeDirection) : Vector2.UnitY;
+            Lifetime = lifetime;
+            InitialLifetime = lifetime;
+        }
+    }
+
     public struct ArenaRunComponent
     {
         public float ElapsedTime;

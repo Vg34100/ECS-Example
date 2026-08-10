@@ -11,6 +11,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** Run `ArenaDeathSystem` immediately after `CombatSystem`, before arena contact damage. `ArenaCombatSystem` also ignores enemies whose stats are dead. The death system then removes the entity and all of its components, including the collider, in that same update.
 - **Guardrail:** Any system that applies collision/contact damage must ignore `IsDead` entities. Keep destruction before subsequent contact checks in system order.
 
+### Player shots could stop on a dead enemy
+
+- **Symptom:** A player projectile sometimes disappeared in open space near the location of a recently killed enemy.
+- **Cause:** Shared `CombatSystem` still considered `EnemyComponent` targets with `StatsComponent.IsDead` during its projectile loop, even though arena cleanup would remove the entity later in that update.
+- **Fix:** Shared projectile targeting skips `IsDead` enemies before testing bounds.
+- **Guardrail:** Every targeting loop must reject resolved/dead targets before collision bounds are evaluated.
+
 ### Enemy deaths must use one owner
 
 - **Symptom:** Enemies could visually persist, despawn at the wrong time, or score/loot behavior could disagree with deletion.
