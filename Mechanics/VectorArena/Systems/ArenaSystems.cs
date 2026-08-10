@@ -723,7 +723,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Draw(World world)
         {
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
-            _spriteBatch.Draw(_pixel, _arena, new Color(20, 28, 40));
+            _spriteBatch.Draw(_pixel, _arena, new Color(34, 24, 42));
             foreach (var entity in world.Query<ArenaTrailComponent, ArenaDashComponent>())
             {
                 var trail = world.GetComponent<ArenaTrailComponent>(entity);
