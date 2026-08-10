@@ -110,7 +110,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (meta.HomeOpen)
                 {
-                    bool start = keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter) || gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released;
+                    bool start = keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released;
                     bool purchaseFire = keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1);
                     bool purchaseHull = keyboard.IsKeyDown(Keys.D2) && _previousKeyboard.IsKeyUp(Keys.D2);
                     bool purchaseBomb = keyboard.IsKeyDown(Keys.D3) && _previousKeyboard.IsKeyUp(Keys.D3);
@@ -135,9 +135,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var text = world.GetComponent<UITextComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                text.Text = meta.HomeOpen
-                    ? $"VECTOR ARENA\nENDLESS ARCADE\n\nMETA CORE {meta.Currency}\n[1] FIRE CIRCUIT  +fire rate  (8)  LV {meta.FireLevel}\n[2] HULL PLATING  +max health (10)  LV {meta.HullLevel}\n[3] BOMB CELL  +bomb recharge (12)  LV {meta.BombLevel}\n\nENTER / START  BEGIN RUN\nRT PRIMARY  LT RAY  LB DASH  RB BOMB"
-                    : string.Empty;
+                text.Text = string.Empty;
                 world.AddComponent(entity, text);
             }
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaHomeMenuComponent>())
@@ -147,7 +145,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen;
                 menu.Title = $"VECTOR ARENA // META CORE {meta.Currency}";
-                menu.Entries = new[] { $"[1] FIRE CIRCUIT       8 CORE   LV {meta.FireLevel}", $"[2] HULL PLATING     10 CORE   LV {meta.HullLevel}", $"[3] BOMB CELL        12 CORE   LV {meta.BombLevel}", "[ENTER / START] BEGIN ENDLESS RUN" };
+                menu.Entries = new[] { $"[1] FIRE CIRCUIT       8 CORE   LV {meta.FireLevel}", $"[2] HULL PLATING     10 CORE   LV {meta.HullLevel}", $"[3] BOMB CELL        12 CORE   LV {meta.BombLevel}", "[ENTER / A] BEGIN ENDLESS RUN" };
                 menu.Details = new[] { "Permanent primary-fire cadence.", "Permanent maximum health.", "Permanent bomb recharge.", "RT primary  LT ray  LB dash  RB bomb" };
                 menu.SelectedIndex = 3;
                 menu.ShowControls = false;
@@ -160,9 +158,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 ArenaRunComponent run = default;
                 foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
-                text.Text = run.IsGameOver
-                    ? $"RUN COMPLETE\nSCORE {run.Score}   WAVE {run.Wave}\nMETA CORE +{meta.LastRunReward}   TOTAL {meta.Currency}\n\nR / START  RUN AGAIN"
-                    : string.Empty;
+                text.Text = string.Empty;
                 world.AddComponent(entity, text);
             }
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaEndRunMenuComponent>())
@@ -1576,6 +1572,36 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
+    /// <summary>Dedicated full-screen state treatment for menu, upgrade, and results screens.
+    /// It is drawn after the arena but before the shared UI panels, so these screens never read
+    /// as text laid on top of live gameplay.</summary>
+    public class ArenaMenuScreenSystem
+    {
+        private readonly SpriteBatch _spriteBatch;
+        private readonly Texture2D _pixel;
+        private readonly GraphicsDevice _graphicsDevice;
+
+        public ArenaMenuScreenSystem(GraphicsDevice graphicsDevice)
+        {
+            _graphicsDevice = graphicsDevice;
+            _spriteBatch = new SpriteBatch(graphicsDevice);
+            _pixel = new Texture2D(graphicsDevice, 1, 1);
+            _pixel.SetData(new[] { Color.White });
+        }
+
+        public void Draw(World world)
+        {
+            bool home = ArenaMetaSystem.IsHomeOpen(world);
+            bool upgrade = ArenaProgressionSystem.IsUpgradeOpen(world);
+            bool gameOver = ArenaRunSystem.IsGameOver(world);
+            if (!home && !upgrade && !gameOver) return;
+            Color fill = home ? new Color(19, 14, 28, 255) : new Color(14, 12, 21, 242);
+            _spriteBatch.Begin();
+            _spriteBatch.Draw(_pixel, new Rectangle(0, 0, _graphicsDevice.Viewport.Width, _graphicsDevice.Viewport.Height), fill);
+            _spriteBatch.End();
+        }
+    }
+
     public class ArenaHudSystem
     {
         public void Update(World world)
@@ -1635,7 +1661,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(entity, velocity);
                 }
                 int choice = 0;
-                if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released)) choice = 1;
+                if (experience.InputLockout <= 0f && ((keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released)))
+                    experience.SelectedIndex = (experience.SelectedIndex + 2) % 3;
+                if (experience.InputLockout <= 0f && ((keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released)))
+                    experience.SelectedIndex = (experience.SelectedIndex + 1) % 3;
+                if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.Space) && _previousKeyboard.IsKeyUp(Keys.Space) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released)) choice = experience.SelectedIndex + 1;
+                if (experience.InputLockout <= 0f && keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1)) choice = 1;
                 if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.D2) && _previousKeyboard.IsKeyUp(Keys.D2) || gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released)) choice = 2;
                 if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.D3) && _previousKeyboard.IsKeyUp(Keys.D3) || gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released)) choice = 3;
                 if (choice != 0)
@@ -1668,6 +1699,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Entries = new[] { Describe(experience.First), Describe(experience.Second), Describe(experience.Third) };
                 menu.Details = new[] { "1 / A", "2 / B", "3 / X" };
                 menu.HorizontalLayout = true;
+                menu.SelectedIndex = experience.SelectedIndex;
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
             }
