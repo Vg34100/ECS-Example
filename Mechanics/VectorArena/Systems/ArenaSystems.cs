@@ -1595,9 +1595,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (visual.Glyph == ArenaGlyphType.Square)
             {
                 int outline = Math.Max(1, (int)visual.OutlineThickness);
-                Vector2 center = position + new Vector2(width, height) * .5f;
-                _spriteBatch.Draw(_pixel, center, null, visual.OutlineColor, visual.Rotation, new Vector2(.5f, .5f), new Vector2(width + outline * 2, height + outline * 2), SpriteEffects.None, 0f);
-                _spriteBatch.Draw(_pixel, center, null, visual.FillColor, visual.Rotation, new Vector2(.5f, .5f), new Vector2(width, height), SpriteEffects.None, 0f);
+                Vector2 squareCenter = position + new Vector2(width, height) * .5f;
+                _spriteBatch.Draw(_pixel, squareCenter, null, visual.OutlineColor, visual.Rotation, new Vector2(.5f, .5f), new Vector2(width + outline * 2, height + outline * 2), SpriteEffects.None, 0f);
+                _spriteBatch.Draw(_pixel, squareCenter, null, visual.FillColor, visual.Rotation, new Vector2(.5f, .5f), new Vector2(width, height), SpriteEffects.None, 0f);
                 return;
             }
 
