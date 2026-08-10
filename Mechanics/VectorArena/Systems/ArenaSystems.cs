@@ -350,11 +350,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 toPlayer = playerPosition - GetCenter(world, entity, position.Value);
                 float distance = toPlayer.Length();
                 Vector2 direction = distance > 0.01f ? toPlayer / distance : Vector2.Zero;
+                if (enemy.Role == ArenaEnemyRole.Orbiter && distance > 0.01f)
+                    direction = Vector2.Normalize(direction * 0.35f + new Vector2(-direction.Y, direction.X) * 0.9f);
+                if (enemy.Role == ArenaEnemyRole.Charger && distance < 210f)
+                    velocity.Value = direction * (enemy.Speed * 2.2f);
                 enemy.ContactCooldown = Math.Max(0f, enemy.ContactCooldown - deltaTime);
                 enemy.ShotCooldown = Math.Max(0f, enemy.ShotCooldown - deltaTime);
                 velocity.Value = direction * enemy.Speed;
                 if (enemy.Role == ArenaEnemyRole.Turret)
                     velocity.Value = Vector2.Zero;
+                if (enemy.Role == ArenaEnemyRole.Spikes)
+                    velocity.Value = Vector2.Zero;
+                if (enemy.Role == ArenaEnemyRole.Bomber && distance < 36f && enemy.ShotCooldown <= 0f)
+                {
+                    for (int i = 0; i < 8; i++) SpawnProjectile(world, GetCenter(world, entity, position.Value), Rotate(Vector2.UnitX, i * MathF.Tau / 8f), false, new Color(245, 142, 72), 1f, 135f, 0, 1.4f);
+                    stats.Health = 0f; stats.IsDead = true; world.AddComponent(entity, stats); continue;
+                }
+                if (enemy.Role == ArenaEnemyRole.Sweeper && enemy.ShotCooldown <= 0f)
+                {
+                    for (int i = -2; i <= 2; i++) SpawnProjectile(world, GetCenter(world, entity, position.Value), Rotate(direction, i * .09f), false, new Color(222, 70, 166), 1f, 190f, 0, 1.8f);
+                    enemy.ShotCooldown = .45f;
+                }
                 if (enemy.Role is ArenaEnemyRole.Shooter or ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret)
                 {
                     if (enemy.Role != ArenaEnemyRole.Turret && distance < enemy.PreferredRange * 0.75f) velocity.Value = -direction * enemy.Speed;
@@ -739,6 +755,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                 Color accent = world.TryGetComponent<ArenaVisualComponent>(entity, out var visual) ? visual.FillColor : Color.White;
                 SpawnDeathBurst(world, center, accent, entity.Id);
+                if (enemy.Role == ArenaEnemyRole.Splitter)
+                    SpawnSplitChildren(world, center);
                 ArenaCombatSystem.IncrementKills(world);
                 removals.Add(entity);
             }
@@ -753,6 +771,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var shard = world.CreateEntity();
                 world.AddComponent(shard, new PositionComponent(center.X, center.Y));
                 world.AddComponent(shard, new ArenaShardComponent(new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 105f + i * 10f, 5f + (i % 2) * 3f, i % 2 == 0 ? Color.Black : accent));
+            }
+        }
+
+        private static void SpawnSplitChildren(World world, Vector2 center)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                float angle = i * MathF.Tau / 3f;
+                var child = world.CreateEntity();
+                world.AddComponent(child, new PositionComponent(center.X + MathF.Cos(angle) * 8f, center.Y + MathF.Sin(angle) * 8f));
+                world.AddComponent(child, new VelocityComponent());
+                world.AddComponent(child, new ColliderComponent(new Rectangle(0, 0, 8, 8), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(child, new StatsComponent(1f, 1f, 0f, 1f));
+                world.AddComponent(child, new EnemyComponent());
+                world.AddComponent(child, new DeathDespawnComponent(1f));
+                world.AddComponent(child, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, 92f));
+                world.AddComponent(child, new ArenaVisualComponent(new Vector2(8, 8), new Color(213, 150, 239), Color.Black, 1f, ArenaGlyphType.Triangle));
             }
         }
     }
@@ -891,6 +926,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private void DrawFeedback(World world)
         {
+            foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
+            {
+                var ray = world.GetComponent<ArenaRayComponent>(entity);
+                Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
+                DrawLine(start, start + ray.Direction * ray.Range, new Color(245, 238, 214, 190), 3f);
+                DrawLine(start, start + ray.Direction * ray.Range, Color.White, 1f);
+            }
+            foreach (var entity in world.Query<ArenaBombComponent, PositionComponent>())
+            {
+                var bomb = world.GetComponent<ArenaBombComponent>(entity);
+                float progress = 1f - bomb.Lifetime / .2f;
+                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, MathHelper.Lerp(10f, 170f, progress)), new Color((byte)255, (byte)238, (byte)214, (byte)((1f - progress) * 220f)), 2f);
+            }
             foreach (var entity in world.Query<ArenaSpawnTelegraphComponent, PositionComponent>())
             {
                 var telegraph = world.GetComponent<ArenaSpawnTelegraphComponent>(entity);
