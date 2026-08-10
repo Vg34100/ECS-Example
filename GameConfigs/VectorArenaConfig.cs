@@ -107,6 +107,9 @@ namespace ECS_Base.GameConfigs
             var bossBar = world.CreateEntity();
             world.AddComponent(bossBar, new UIProgressBarComponent(new Rectangle(320, 22, 640, 16), 0, 1) { BackgroundColor = new Color(44, 20, 28), ForegroundColor = new Color(236, 87, 109), BorderColor = Color.Black, BorderThickness = 2 });
             world.AddComponent(bossBar, new ArenaBossBarComponent());
+            var bossName = world.CreateEntity();
+            world.AddComponent(bossName, new UITextComponent(null, "", new Vector2(640, 4)) { Color = new Color(255, 232, 210), Scale = 1f, Alignment = TextAlignment.Center });
+            world.AddComponent(bossName, new ArenaBossNameTextComponent());
 
             var debug = world.CreateEntity();
             world.AddComponent(debug, new ArenaDebugComponent());

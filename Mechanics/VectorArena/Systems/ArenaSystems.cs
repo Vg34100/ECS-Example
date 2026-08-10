@@ -296,12 +296,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 weapon.SpreadLevel = meta.PrimaryWeapon == ArenaLoadoutWeapon.Scatter ? 1 : 0;
                 weapon.ProjectileDamage = meta.PrimaryWeapon == ArenaLoadoutWeapon.Scatter ? 1.4f : meta.PrimaryWeapon == ArenaLoadoutWeapon.PrismRay ? 3f : 2f;
                 weapon.AbilityInterval = (meta.EquippedMetaMask & 4) != 0 ? Math.Max(3f, 6f - meta.BombLevel * .55f) : Math.Max(3f, 8f - meta.BombLevel * .55f);
+                weapon.SecondaryInterval = (meta.EquippedMetaMask & 8) != 0 ? .85f : 1.2f;
                 var stats = world.GetComponent<StatsComponent>(player);
                 stats.MaxHealth = 10f + meta.HullLevel * 2f + ((meta.EquippedMetaMask & 2) != 0 ? 2f : 0f);
                 stats.Health = stats.MaxHealth;
                 world.AddComponent(player, weapon);
                 world.AddComponent(player, stats);
                 world.AddComponent(player, new ArenaLoadoutComponent(meta.PrimaryWeapon, meta.SecondaryWeapon, meta.Ability));
+                if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = (meta.EquippedMetaMask & 16) != 0 ? .42f : .65f; world.AddComponent(player, dash); }
             }
         }
 
@@ -462,11 +464,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (run.Wave < 5 || run.Wave % 5 != 0 || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
                 ArenaBossKind kind = (run.Wave / 5) % 3 == 1 ? ArenaBossKind.Eye : (run.Wave / 5) % 3 == 2 ? ArenaBossKind.Worm : ArenaBossKind.Brain;
                 var boss = world.CreateEntity();
-                Vector2 size = kind == ArenaBossKind.Worm ? new Vector2(32, 32) : new Vector2(40, 40);
+                Vector2 size = kind == ArenaBossKind.Eye ? new Vector2(68, 68) : kind == ArenaBossKind.Worm ? new Vector2(42, 42) : new Vector2(52, 52);
                 world.AddComponent(boss, new PositionComponent(_arena.Center.X - size.X / 2f, _arena.Top + 36));
                 world.AddComponent(boss, new VelocityComponent());
                 world.AddComponent(boss, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(boss, new StatsComponent(kind == ArenaBossKind.Eye ? 220 : kind == ArenaBossKind.Worm ? 260 : 240, 1f, 0f, 1f));
+                world.AddComponent(boss, new StatsComponent(kind == ArenaBossKind.Eye ? 320 : kind == ArenaBossKind.Worm ? 300 : 280, 1f, 0f, 1f));
                 world.AddComponent(boss, new EnemyComponent());
                 world.AddComponent(boss, new DeathDespawnComponent(1f));
                 world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, kind == ArenaBossKind.Eye ? 58f : 40f));
@@ -676,7 +678,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         dash.Direction = input.Movement.LengthSquared() > 0.01f ? Vector2.Normalize(input.Movement) : aim.Direction;
                         dash.ActiveTime = 0.14f;
-                        dash.Cooldown = 0.65f;
+                        dash.Cooldown = dash.CooldownDuration;
                         world.AddComponent(entity, new InvulnerabilityComponent(0.16f));
                     }
                     if (dash.IsDashing)
@@ -1005,17 +1007,43 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (secondaryHeld && aim.HasAim && weapon.SecondaryCooldown <= 0f)
                 {
-                    var ray = world.CreateEntity();
-                    world.AddComponent(ray, new PositionComponent(world.GetComponent<PositionComponent>(entity).Value.X + 8f, world.GetComponent<PositionComponent>(entity).Value.Y + 8f));
-                    world.AddComponent(ray, new ArenaRayComponent(aim.Direction));
+                    var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                    ArenaLoadoutWeapon secondary = world.TryGetComponent<ArenaLoadoutComponent>(entity, out var loadout) ? loadout.Secondary : ArenaLoadoutWeapon.PrismRay;
+                    if (secondary == ArenaLoadoutWeapon.PrismRay)
+                    {
+                        var ray = world.CreateEntity();
+                        world.AddComponent(ray, new PositionComponent(center.X, center.Y));
+                        world.AddComponent(ray, new ArenaRayComponent(aim.Direction));
+                    }
+                    else if (secondary == ArenaLoadoutWeapon.Scatter)
+                    {
+                        for (int i = -2; i <= 2; i++) ArenaEnemySystem.SpawnProjectile(world, center, Rotate(aim.Direction, i * .14f), true, new Color(186, 232, 218), 2f, 290f, 0);
+                    }
+                    else
+                        ArenaEnemySystem.SpawnProjectile(world, center, aim.Direction, true, new Color(245, 232, 177), 5f, 420f, 1);
                     weapon.SecondaryCooldown = weapon.SecondaryInterval;
                 }
                 if (abilityPressed && weapon.AbilityCooldown <= 0f)
                 {
-                    var bomb = world.CreateEntity();
-                    var center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
-                    world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
-                    world.AddComponent(bomb, new ArenaBombComponent());
+                    var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                    ArenaLoadoutAbility ability = world.TryGetComponent<ArenaLoadoutComponent>(entity, out var loadout) ? loadout.Ability : ArenaLoadoutAbility.MassBomb;
+                    if (ability == ArenaLoadoutAbility.MassBomb)
+                    {
+                        var bomb = world.CreateEntity();
+                        world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
+                        world.AddComponent(bomb, new ArenaBombComponent());
+                    }
+                    else if (ability == ArenaLoadoutAbility.RepairPulse && world.TryGetComponent<StatsComponent>(entity, out var stats))
+                    {
+                        stats.Health = Math.Min(stats.MaxHealth, stats.Health + 3f);
+                        world.AddComponent(entity, stats);
+                    }
+                    else if (world.TryGetComponent<ArenaDashComponent>(entity, out var dash))
+                    {
+                        dash.Cooldown = 0f;
+                        world.AddComponent(entity, dash);
+                        world.AddComponent(entity, new InvulnerabilityComponent(.45f));
+                    }
                     weapon.AbilityCooldown = weapon.AbilityInterval;
                 }
                 world.AddComponent(entity, weapon);
@@ -1755,12 +1783,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             bool hasBoss = false;
             float bossHealth = 0f, bossMax = 1f;
-            foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>()) { var stats = world.GetComponent<StatsComponent>(boss); hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth; break; }
+            string bossName = string.Empty;
+            foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>()) { var stats = world.GetComponent<StatsComponent>(boss); var kind = world.GetComponent<ArenaBossComponent>(boss).Kind; hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth; bossName = kind == ArenaBossKind.Eye ? "THE WATCHER" : kind == ArenaBossKind.Worm ? "THE DIVIDER" : "THE FALSE MIND"; break; }
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaBossBarComponent>())
             {
                 var bar = world.GetComponent<UIProgressBarComponent>(entity);
                 bar.CurrentValue = hasBoss ? bossHealth : 0; bar.MaxValue = hasBoss ? bossMax : 1; bar.BorderColor = hasBoss ? Color.Black : Color.Transparent;
                 world.AddComponent(entity, bar);
+            }
+            foreach (var entity in world.Query<UITextComponent, ArenaBossNameTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                text.Text = hasBoss ? bossName : string.Empty;
+                world.AddComponent(entity, text);
             }
         }
     }

@@ -244,6 +244,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaDashComponent
     {
         public float Cooldown;
+        public float CooldownDuration;
         public float ActiveTime;
         public float TrailTimer;
         public Vector2 Direction;
@@ -251,6 +252,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaDashComponent()
         {
             Cooldown = 0f;
+            CooldownDuration = .65f;
             ActiveTime = 0f;
             TrailTimer = 0f;
             Direction = Vector2.UnitX;
@@ -418,6 +420,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaHudTextComponent { }
     public struct ArenaXpBarComponent { }
     public struct ArenaBossBarComponent { }
+    public struct ArenaBossNameTextComponent { }
 
     public struct ArenaMetaProgressionComponent
     {
