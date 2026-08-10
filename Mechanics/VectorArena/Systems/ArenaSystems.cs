@@ -299,6 +299,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
                 var velocity = world.GetComponent<VelocityComponent>(entity);
+                if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
+                {
+                    velocity.Value = Vector2.Zero;
+                    world.AddComponent(entity, velocity);
+                    continue;
+                }
                 Vector2 toPlayer = playerPosition - GetCenter(world, entity, position.Value);
                 float distance = toPlayer.Length();
                 Vector2 direction = distance > 0.01f ? toPlayer / distance : Vector2.Zero;
@@ -662,6 +668,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
+                if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
+                    continue;
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
                 var pos = world.GetComponent<PositionComponent>(entity).Value;
                 DrawGlyph(pos, visual);
@@ -698,10 +706,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     center + new Vector2(0, -height * 0.5f), center + new Vector2(width * 0.5f, 0), center + new Vector2(0, height * 0.5f), center + new Vector2(-width * 0.5f, 0)
                 }
             };
-            DrawFilledPolygon(points, visual.FillColor);
-            DrawPolygon(points, visual.OutlineColor, Math.Max(2f, visual.OutlineThickness));
+            DrawFilledPolygon(points, visual.OutlineColor);
+            DrawFilledPolygon(ScalePoints(points, center, 0.70f), visual.FillColor);
             if (visual.Glyph == ArenaGlyphType.Octagon)
                 _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - 2, (int)center.Y - 2, 4, 4), visual.FillColor);
+        }
+
+        private static Vector2[] ScalePoints(Vector2[] points, Vector2 center, float scale)
+        {
+            var scaled = new Vector2[points.Length];
+            for (int i = 0; i < points.Length; i++)
+                scaled[i] = center + (points[i] - center) * scale;
+            return scaled;
         }
 
         private static Vector2[] Octagon(Vector2 center, float radius)
