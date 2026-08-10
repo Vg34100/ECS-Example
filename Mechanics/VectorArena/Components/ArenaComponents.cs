@@ -404,6 +404,24 @@ namespace ECS_Base.Mechanics.VectorArena.Components
 
     public struct ArenaDebugTextComponent { }
     public struct ArenaUpgradeTextComponent { }
+    public struct ArenaHomeTextComponent { }
+
+    public struct ArenaMetaProgressionComponent
+    {
+        public int Currency;
+        public int FireLevel;
+        public int HullLevel;
+        public int BombLevel;
+        public bool HomeOpen;
+        public bool Applied;
+        public bool RunRewarded;
+
+        public ArenaMetaProgressionComponent()
+        {
+            Currency = 0; FireLevel = 0; HullLevel = 0; BombLevel = 0;
+            HomeOpen = true; Applied = false; RunRewarded = false;
+        }
+    }
 
     public struct ArenaVisualComponent
     {

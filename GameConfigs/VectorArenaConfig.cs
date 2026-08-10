@@ -31,6 +31,7 @@ namespace ECS_Base.GameConfigs
             game.CameraSystem = cameraSystem;
 
             var statsSystem = new StatsSystem();
+            systemManager.AddSystem(new ArenaMetaSystem());
             systemManager.AddSystem(new ArenaInputSystem(new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaProgressionSystem());
             systemManager.AddSystem(new TopDownMovementSystem());
@@ -63,6 +64,9 @@ namespace ECS_Base.GameConfigs
 
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());
+
+            var meta = world.CreateEntity();
+            world.AddComponent(meta, new ArenaMetaProgressionComponent());
 
             var presentation = world.CreateEntity();
             world.AddComponent(presentation, new PresentationFilterComponent(0.18f, 0.75f, 0.012f));
@@ -105,6 +109,10 @@ namespace ECS_Base.GameConfigs
             var upgradeText = world.CreateEntity();
             world.AddComponent(upgradeText, new UITextComponent(null, "", new Vector2(385, 260)) { Color = new Color(247, 234, 205), Scale = 1.25f });
             world.AddComponent(upgradeText, new ArenaUpgradeTextComponent());
+
+            var homeText = world.CreateEntity();
+            world.AddComponent(homeText, new UITextComponent(null, "", new Vector2(410, 160)) { Color = new Color(239, 230, 207), Scale = 1.15f });
+            world.AddComponent(homeText, new ArenaHomeTextComponent());
 
             var modal = world.CreateEntity();
             world.AddComponent(modal, new UIModalStateComponent("ArenaRunOver", false, true));

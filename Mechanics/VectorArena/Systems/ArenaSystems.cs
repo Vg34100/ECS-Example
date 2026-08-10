@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -31,7 +33,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             var mouse = Mouse.GetState();
@@ -87,6 +89,98 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
+    public class ArenaMetaSystem
+    {
+        private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
+        private static readonly string SavePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ECS-Base", "vector-arena-meta.json");
+
+        public void Update(World world)
+        {
+            var keyboard = Keyboard.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
+                if (!meta.Applied)
+                {
+                    Load(ref meta);
+                    ApplyToPlayer(world, meta);
+                    meta.Applied = true;
+                }
+                if (meta.HomeOpen)
+                {
+                    bool start = keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter) || gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released;
+                    bool purchaseFire = keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1);
+                    bool purchaseHull = keyboard.IsKeyDown(Keys.D2) && _previousKeyboard.IsKeyUp(Keys.D2);
+                    bool purchaseBomb = keyboard.IsKeyDown(Keys.D3) && _previousKeyboard.IsKeyUp(Keys.D3);
+                    if (purchaseFire && meta.Currency >= 8) { meta.Currency -= 8; meta.FireLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                    if (purchaseHull && meta.Currency >= 10) { meta.Currency -= 10; meta.HullLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                    if (purchaseBomb && meta.Currency >= 12) { meta.Currency -= 12; meta.BombLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                    if (start) meta.HomeOpen = false;
+                }
+                if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
+                {
+                    int reward = 2;
+                    foreach (var run in world.Query<ArenaRunComponent>()) reward += world.GetComponent<ArenaRunComponent>(run).Wave + world.GetComponent<ArenaRunComponent>(run).Kills / 8;
+                    meta.Currency += reward;
+                    meta.RunRewarded = true;
+                    Save(meta);
+                }
+                world.AddComponent(entity, meta);
+            }
+            foreach (var entity in world.Query<UITextComponent, ArenaHomeTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                ArenaMetaProgressionComponent meta = default;
+                foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
+                text.Text = meta.HomeOpen
+                    ? $"VECTOR ARENA\nENDLESS ARCADE\n\nMETA CORE {meta.Currency}\n[1] FIRE CIRCUIT  +fire rate  (8)  LV {meta.FireLevel}\n[2] HULL PLATING  +max health (10)  LV {meta.HullLevel}\n[3] BOMB CELL  +bomb recharge (12)  LV {meta.BombLevel}\n\nENTER / START  BEGIN RUN\nRT PRIMARY  LT RAY  LB DASH  RB BOMB"
+                    : string.Empty;
+                world.AddComponent(entity, text);
+            }
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
+        }
+
+        public static bool IsHomeOpen(World world)
+        {
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>()) return world.GetComponent<ArenaMetaProgressionComponent>(entity).HomeOpen;
+            return false;
+        }
+
+        private static void ApplyToPlayer(World world, ArenaMetaProgressionComponent meta)
+        {
+            foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>())
+            {
+                var weapon = world.GetComponent<ArenaWeaponComponent>(player);
+                weapon.FireRateLevel = meta.FireLevel;
+                weapon.AbilityInterval = Math.Max(3f, 8f - meta.BombLevel * .55f);
+                var stats = world.GetComponent<StatsComponent>(player);
+                stats.MaxHealth = 10f + meta.HullLevel * 2f;
+                stats.Health = stats.MaxHealth;
+                world.AddComponent(player, weapon);
+                world.AddComponent(player, stats);
+            }
+        }
+
+        private static void Load(ref ArenaMetaProgressionComponent meta)
+        {
+            try
+            {
+                if (!File.Exists(SavePath)) return;
+                var saved = JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(File.ReadAllText(SavePath));
+                meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
+            }
+            catch { }
+        }
+
+        private static void Save(ArenaMetaProgressionComponent meta)
+        {
+            try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath)); File.WriteAllText(SavePath, JsonSerializer.Serialize(meta)); } catch { }
+        }
+    }
+
     public class ArenaRunSystem
     {
         private readonly Random _random = new(42042);
@@ -99,7 +193,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
             foreach (var entity in world.Query<ArenaRunComponent>())
             {
                 var run = world.GetComponent<ArenaRunComponent>(entity);
@@ -212,7 +306,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public ArenaBossSystem(Rectangle arena) { _arena = arena; }
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
             foreach (var runEntity in world.Query<ArenaRunComponent>())
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
@@ -409,7 +503,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             bool dashPressed = (keyboard.IsKeyDown(Keys.LeftShift) && _previousKeyboard.IsKeyUp(Keys.LeftShift)) ||
