@@ -110,14 +110,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (meta.HomeOpen)
                 {
-                    bool start = keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released;
+                    bool confirm = keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released;
+                    bool up = keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up) || gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released;
+                    bool down = keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down) || gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released;
+                    bool back = keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape) || gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released;
                     bool purchaseFire = keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1);
                     bool purchaseHull = keyboard.IsKeyDown(Keys.D2) && _previousKeyboard.IsKeyUp(Keys.D2);
                     bool purchaseBomb = keyboard.IsKeyDown(Keys.D3) && _previousKeyboard.IsKeyUp(Keys.D3);
-                    if (purchaseFire && meta.Currency >= 8) { meta.Currency -= 8; meta.FireLevel++; ApplyToPlayer(world, meta); Save(meta); }
-                    if (purchaseHull && meta.Currency >= 10) { meta.Currency -= 10; meta.HullLevel++; ApplyToPlayer(world, meta); Save(meta); }
-                    if (purchaseBomb && meta.Currency >= 12) { meta.Currency -= 12; meta.BombLevel++; ApplyToPlayer(world, meta); Save(meta); }
-                    if (start) meta.HomeOpen = false;
+                    if (meta.FrontEndScreen == 0)
+                    {
+                        if (up) meta.MenuSelection = (meta.MenuSelection + 3) % 4;
+                        if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 4;
+                        if (confirm && meta.MenuSelection == 0) { meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
+                    }
+                    else
+                    {
+                        if (back) { meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
+                        if (confirm && meta.MenuSelection == 3) meta.HomeOpen = false;
+                        if (purchaseFire && meta.Currency >= 8) { meta.Currency -= 8; meta.FireLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                        if (purchaseHull && meta.Currency >= 10) { meta.Currency -= 10; meta.HullLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                        if (purchaseBomb && meta.Currency >= 12) { meta.Currency -= 12; meta.BombLevel++; ApplyToPlayer(world, meta); Save(meta); }
+                    }
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
                 {
@@ -143,11 +156,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen;
+                menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 1;
                 menu.Title = $"VECTOR ARENA // META CORE {meta.Currency}";
                 menu.Entries = new[] { $"[1] FIRE CIRCUIT       8 CORE   LV {meta.FireLevel}", $"[2] HULL PLATING     10 CORE   LV {meta.HullLevel}", $"[3] BOMB CELL        12 CORE   LV {meta.BombLevel}", "[ENTER / A] BEGIN ENDLESS RUN" };
                 menu.Details = new[] { "Permanent primary-fire cadence.", "Permanent maximum health.", "Permanent bomb recharge.", "RT primary  LT ray  LB dash  RB bomb" };
-                menu.SelectedIndex = 3;
+                menu.SelectedIndex = meta.MenuSelection;
+                menu.ShowControls = false;
+                world.AddComponent(entity, menu);
+            }
+            foreach (var entity in world.Query<UISelectionMenuComponent, ArenaMainMenuComponent>())
+            {
+                var menu = world.GetComponent<UISelectionMenuComponent>(entity);
+                ArenaMetaProgressionComponent meta = default;
+                foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
+                menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 0;
+                menu.Title = "VECTOR ARENA";
+                menu.Entries = new[] { "ARCADE MODE", "STORY MODE  // coming soon", "SETTINGS  // coming soon", "EXIT" };
+                menu.Details = new[] { "Build a loadout and begin an endless run.", "", "", "" };
+                menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
             }

@@ -408,6 +408,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaHomeTextComponent { }
     public struct ArenaEndRunTextComponent { }
     public struct ArenaHomeMenuComponent { }
+    public struct ArenaMainMenuComponent { }
     public struct ArenaUpgradeMenuComponent { }
     public struct ArenaEndRunMenuComponent { }
 
@@ -421,11 +422,13 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool Applied;
         public bool RunRewarded;
         public int LastRunReward;
+        public int FrontEndScreen;
+        public int MenuSelection;
 
         public ArenaMetaProgressionComponent()
         {
             Currency = 0; FireLevel = 0; HullLevel = 0; BombLevel = 0;
-            HomeOpen = true; Applied = false; RunRewarded = false; LastRunReward = 0;
+            HomeOpen = true; Applied = false; RunRewarded = false; LastRunReward = 0; FrontEndScreen = 0; MenuSelection = 0;
         }
     }
 
