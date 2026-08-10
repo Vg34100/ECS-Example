@@ -24,7 +24,7 @@ namespace ECS_Base.GameConfigs
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {
-            var arena = new Rectangle(0, 0, 1280, 720);
+            var arena = new Rectangle(0, 0, 960, 540);
             var cameraSystem = new CameraSystem(new Vector2(
                 game.GraphicsDeviceManager.PreferredBackBufferWidth,
                 game.GraphicsDeviceManager.PreferredBackBufferHeight));
@@ -61,7 +61,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaRestartSystem(game));
 
             var camera = world.CreateEntity();
-            world.AddComponent(camera, new CameraComponent(Vector2.Zero, 0.12f, Vector2.Zero, 1.15f, 1f));
+            world.AddComponent(camera, new CameraComponent(Vector2.Zero, 0.12f, Vector2.Zero, 1.5f, 1f));
 
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());
@@ -73,7 +73,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(presentation, new PresentationFilterComponent(0.18f, 0.75f, 0.012f));
 
             var player = world.CreateEntity();
-            world.AddComponent(player, new PositionComponent(632, 352));
+            world.AddComponent(player, new PositionComponent(472, 262));
             world.AddComponent(player, new VelocityComponent());
             world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 16, 16), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(player, new TopDownMovementComponent(155f));
