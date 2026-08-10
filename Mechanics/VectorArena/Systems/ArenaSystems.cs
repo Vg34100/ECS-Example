@@ -171,9 +171,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var enemy = world.CreateEntity();
             var (size, color, speed, health, range) = role switch
             {
-                ArenaEnemyRole.Shooter => (new Vector2(12, 12), new Color(116, 171, 207), 46f, 2f, 165f),
-                ArenaEnemyRole.Tank => (new Vector2(23, 23), new Color(183, 132, 99), 30f, 6f, 0f),
-                _ => (new Vector2(14, 14), new Color(191, 107, 121), 62f, 1f, 0f)
+                ArenaEnemyRole.Hunter => (new Vector2(11, 11), new Color(245, 116, 128), 110f, 2f, 0f),
+                ArenaEnemyRole.Splitter => (new Vector2(16, 16), new Color(190, 108, 218), 48f, 4f, 0f),
+                ArenaEnemyRole.Gunner => (new Vector2(13, 13), new Color(80, 190, 184), 55f, 3f, 180f),
+                ArenaEnemyRole.Turret => (new Vector2(17, 17), new Color(239, 184, 73), 0f, 5f, 280f),
+                ArenaEnemyRole.Charger => (new Vector2(18, 18), new Color(240, 91, 54), 96f, 6f, 0f),
+                ArenaEnemyRole.Bomber => (new Vector2(18, 18), new Color(245, 142, 72), 42f, 5f, 0f),
+                ArenaEnemyRole.Spikes => (new Vector2(16, 16), new Color(164, 82, 121), 0f, 4f, 0f),
+                ArenaEnemyRole.Shielder => (new Vector2(15, 15), new Color(98, 149, 241), 38f, 5f, 145f),
+                ArenaEnemyRole.Sweeper => (new Vector2(19, 19), new Color(222, 70, 166), 28f, 8f, 260f),
+                ArenaEnemyRole.Orbiter => (new Vector2(13, 13), new Color(92, 220, 151), 74f, 3f, 115f),
+                ArenaEnemyRole.Tank => (new Vector2(25, 25), new Color(183, 132, 99), 27f, 15f, 0f),
+                _ => (new Vector2(14, 14), new Color(191, 107, 121), 62f, 2f, 0f)
             };
             world.AddComponent(enemy, new PositionComponent(spawn.X - size.X / 2f, spawn.Y - size.Y / 2f));
             world.AddComponent(enemy, new VelocityComponent());
@@ -184,7 +193,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new ArenaEnemyComponent(role, speed, range));
             ArenaGlyphType glyph = role switch
             {
-                ArenaEnemyRole.Shooter => ArenaGlyphType.Diamond,
+                ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret or ArenaEnemyRole.Sweeper => ArenaGlyphType.Diamond,
                 ArenaEnemyRole.Tank => ArenaGlyphType.Octagon,
                 _ => ArenaGlyphType.Triangle
             };
@@ -488,7 +497,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<ArenaBombComponent, PositionComponent>())
             {
                 var bomb = world.GetComponent<ArenaBombComponent>(entity); bomb.Lifetime -= deltaTime;
-                if (bomb.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, bomb);
+                if (bomb.Lifetime <= 0f)
+                {
+                    Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                    foreach (var enemy in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
+                        if (Vector2.DistanceSquared(center, ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value)) < 170f * 170f)
+                            _stats.ApplyDamage(world, enemy, 12f, entity);
+                    removals.Add(entity);
+                }
+                else world.AddComponent(entity, bomb);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
         }
