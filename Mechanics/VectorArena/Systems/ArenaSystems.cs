@@ -53,7 +53,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 input.Movement = movement;
 
                 Vector2 controllerAim = new Vector2(gamePad.ThumbSticks.Right.X, -gamePad.ThumbSticks.Right.Y);
-                Vector2 mouseAim = new Vector2(mouse.X, mouse.Y) - _screenCenter;
+                Vector2 mouseAim = GetMouseAim(world, entity, mouse);
                 Vector2 nextAim = controllerAim.LengthSquared() > 0.08f ? controllerAim : mouseAim;
                 if (nextAim.LengthSquared() > 36f)
                 {
@@ -64,6 +64,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, input);
                 world.AddComponent(entity, aim);
             }
+        }
+
+        private Vector2 GetMouseAim(World world, Entity player, MouseState mouse)
+        {
+            Vector2 mouseWorld = new Vector2(mouse.X, mouse.Y);
+            foreach (var cameraEntity in world.Query<CameraComponent>())
+            {
+                var camera = world.GetComponent<CameraComponent>(cameraEntity);
+                mouseWorld = (mouseWorld / camera.Zoom) + camera.Position;
+                break;
+            }
+            if (!world.TryGetComponent<PositionComponent>(player, out var position))
+                return new Vector2(mouse.X, mouse.Y) - _screenCenter;
+            Vector2 playerCenter = position.Value;
+            if (world.TryGetComponent<ColliderComponent>(player, out var collider))
+                playerCenter += new Vector2(collider.Bounds.Width, collider.Bounds.Height) * 0.5f;
+            return mouseWorld - playerCenter;
         }
     }
 
@@ -129,9 +146,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var enemy = world.CreateEntity();
             var (size, color, speed, health, range) = role switch
             {
-                ArenaEnemyRole.Shooter => (new Vector2(12, 12), new Color(116, 171, 207), 46f, 4f, 165f),
-                ArenaEnemyRole.Tank => (new Vector2(23, 23), new Color(183, 132, 99), 30f, 16f, 0f),
-                _ => (new Vector2(14, 14), new Color(191, 107, 121), 62f, 3f, 0f)
+                ArenaEnemyRole.Shooter => (new Vector2(12, 12), new Color(116, 171, 207), 46f, 2f, 165f),
+                ArenaEnemyRole.Tank => (new Vector2(23, 23), new Color(183, 132, 99), 30f, 6f, 0f),
+                _ => (new Vector2(14, 14), new Color(191, 107, 121), 62f, 1f, 0f)
             };
             world.AddComponent(enemy, new PositionComponent(spawn.X - size.X / 2f, spawn.Y - size.Y / 2f));
             world.AddComponent(enemy, new VelocityComponent());
@@ -553,8 +570,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.PointClamp);
             _spriteBatch.Draw(_pixel, _arena, new Color(20, 28, 40));
-            for (int y = _arena.Top; y < _arena.Bottom; y += 8)
-                _spriteBatch.Draw(_pixel, new Rectangle(_arena.Left, y, _arena.Width, 1), new Color(120, 145, 170, 12));
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
@@ -593,8 +608,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     center + new Vector2(0, -height * 0.5f), center + new Vector2(width * 0.5f, 0), center + new Vector2(0, height * 0.5f), center + new Vector2(-width * 0.5f, 0)
                 }
             };
-            DrawPolygon(points, visual.OutlineColor, Math.Max(3f, visual.OutlineThickness + 2f));
-            DrawPolygon(points, visual.FillColor, Math.Max(1f, visual.OutlineThickness));
+            DrawFilledPolygon(points, visual.FillColor);
+            DrawPolygon(points, visual.OutlineColor, Math.Max(2f, visual.OutlineThickness));
             if (visual.Glyph == ArenaGlyphType.Octagon)
                 _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - 2, (int)center.Y - 2, 4, 4), visual.FillColor);
         }
@@ -614,6 +629,36 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             for (int i = 0; i < points.Length; i++)
                 DrawLine(points[i], points[(i + 1) % points.Length], color, thickness);
+        }
+
+        private void DrawFilledPolygon(Vector2[] points, Color color)
+        {
+            float minY = points[0].Y;
+            float maxY = points[0].Y;
+            for (int i = 1; i < points.Length; i++)
+            {
+                minY = Math.Min(minY, points[i].Y);
+                maxY = Math.Max(maxY, points[i].Y);
+            }
+            for (int y = (int)MathF.Ceiling(minY); y <= (int)MathF.Floor(maxY); y++)
+            {
+                var intersections = new List<float>();
+                for (int i = 0; i < points.Length; i++)
+                {
+                    Vector2 a = points[i];
+                    Vector2 b = points[(i + 1) % points.Length];
+                    if ((a.Y <= y && b.Y > y) || (b.Y <= y && a.Y > y))
+                        intersections.Add(a.X + (y - a.Y) * (b.X - a.X) / (b.Y - a.Y));
+                }
+                intersections.Sort();
+                for (int i = 0; i + 1 < intersections.Count; i += 2)
+                {
+                    int left = (int)MathF.Ceiling(intersections[i]);
+                    int right = (int)MathF.Floor(intersections[i + 1]);
+                    if (right >= left)
+                        _spriteBatch.Draw(_pixel, new Rectangle(left, y, right - left + 1, 1), color);
+                }
+            }
         }
 
         private void DrawLine(Vector2 start, Vector2 end, Color color, float thickness)
