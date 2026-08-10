@@ -710,6 +710,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
     public class ArenaWeaponSystem
     {
+        private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
+
         public void Update(World world, float deltaTime)
         {
             if (ArenaRunSystem.IsGameOver(world)) return;
@@ -717,7 +720,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var gamePad = GamePad.GetState(PlayerIndex.One);
             bool primaryHeld = gamePad.IsConnected ? gamePad.Triggers.Right > 0.20f : mouse.LeftButton == ButtonState.Pressed;
             bool secondaryHeld = gamePad.IsConnected ? gamePad.Triggers.Left > 0.20f : mouse.RightButton == ButtonState.Pressed;
-            bool abilityPressed = gamePad.IsConnected ? gamePad.Buttons.LeftShoulder == ButtonState.Pressed : Keyboard.GetState().IsKeyDown(Keys.Q);
+            var keyboard = Keyboard.GetState();
+            bool abilityPressed = gamePad.IsConnected
+                ? gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released
+                : keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q);
             foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(entity);
@@ -762,6 +768,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 world.AddComponent(entity, weapon);
             }
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
         }
 
         private static Vector2 Rotate(Vector2 vector, float angle)
@@ -1398,9 +1406,44 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var text = world.GetComponent<UITextComponent>(entity);
                 if (text.Text.StartsWith("ARENA:"))
-                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nR / START TO RESTART" : $"ARENA: {run.Score}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}";
+                {
+                    ArenaWeaponComponent weapon = default;
+                    foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent>()) { weapon = world.GetComponent<ArenaWeaponComponent>(player); break; }
+                    string readiness = $"RT PRIMARY   LT RAY {(weapon.SecondaryCooldown <= 0f ? "READY" : weapon.SecondaryCooldown.ToString("0.0"))}   LB BOMB {(weapon.AbilityCooldown <= 0f ? "READY" : weapon.AbilityCooldown.ToString("0.0"))}";
+                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nR / START TO RESTART" : $"ARENA: {run.Score}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}\n{readiness}";
+                }
                 world.AddComponent(entity, text);
             }
+        }
+    }
+
+    public class ArenaDebugSystem
+    {
+        private KeyboardState _previousKeyboard;
+
+        public void Update(World world)
+        {
+            var keyboard = Keyboard.GetState();
+            bool toggle = keyboard.IsKeyDown(Keys.F3) && _previousKeyboard.IsKeyUp(Keys.F3);
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+            ArenaDebugComponent debug = default;
+            Entity state = null;
+            foreach (var entity in world.Query<ArenaDebugComponent>()) { state = entity; debug = world.GetComponent<ArenaDebugComponent>(entity); break; }
+            if (state != null && toggle) { debug.Enabled = !debug.Enabled; world.AddComponent(state, debug); }
+            int enemies = 0, projectiles = 0, beams = 0;
+            foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>()) if (!world.GetComponent<StatsComponent>(entity).IsDead) enemies++;
+            foreach (var entity in world.Query<ArenaProjectileComponent>()) projectiles++;
+            foreach (var entity in world.Query<ArenaSweepBeamComponent>()) beams++;
+            foreach (var entity in world.Query<UITextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                if (!text.Text.StartsWith("DEBUG:")) continue;
+                text.Text = debug.Enabled
+                    ? $"DEBUG: F3 toggle\nENTITIES {world.GetEntities().Count}  ENEMIES {enemies}  PROJECTILES {projectiles}  BEAMS {beams}\nPAD {(gamePad.IsConnected ? "CONNECTED" : "NONE")}  AIM {gamePad.ThumbSticks.Right.X:0.00}, {-gamePad.ThumbSticks.Right.Y:0.00}\nTRIGGERS L {gamePad.Triggers.Left:0.00}  R {gamePad.Triggers.Right:0.00}"
+                    : "DEBUG:";
+                world.AddComponent(entity, text);
+            }
+            _previousKeyboard = keyboard;
         }
     }
 

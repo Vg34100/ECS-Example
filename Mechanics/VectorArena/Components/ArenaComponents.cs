@@ -372,6 +372,12 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    public struct ArenaDebugComponent
+    {
+        public bool Enabled;
+        public ArenaDebugComponent(bool enabled = false) { Enabled = enabled; }
+    }
+
     public struct ArenaVisualComponent
     {
         public Vector2 BaseSize;

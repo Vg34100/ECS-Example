@@ -54,6 +54,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
             systemManager.AddSystem(new ArenaHudSystem());
+            systemManager.AddSystem(new ArenaDebugSystem());
             systemManager.AddSystem(new ArenaRestartSystem(game));
 
             var camera = world.CreateEntity();
@@ -92,6 +93,11 @@ namespace ECS_Base.GameConfigs
 
             var hud = world.CreateEntity();
             world.AddComponent(hud, new UITextComponent(null, "ARENA: 0", new Vector2(18, 56)) { Color = new Color(218, 228, 240), Scale = 1f });
+
+            var debug = world.CreateEntity();
+            world.AddComponent(debug, new ArenaDebugComponent());
+            var debugText = world.CreateEntity();
+            world.AddComponent(debugText, new UITextComponent(null, "DEBUG:", new Vector2(18, 125)) { Color = new Color(155, 189, 202), Scale = .8f });
 
             var modal = world.CreateEntity();
             world.AddComponent(modal, new UIModalStateComponent("ArenaRunOver", false, true));
