@@ -28,7 +28,22 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaBossKind Kind;
         public float PhaseTimer;
         public int Spawned;
-        public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; PhaseTimer = 2f; Spawned = 0; }
+        public Vector2 DashDirection;
+        public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; PhaseTimer = 1.4f; Spawned = 0; DashDirection = Vector2.Zero; }
+    }
+
+    public struct ArenaWormSegmentComponent
+    {
+        public int LeaderId;
+        public int Index;
+        public ArenaWormSegmentComponent(int leaderId, int index) { LeaderId = leaderId; Index = index; }
+    }
+
+    public struct ArenaBossGhostComponent
+    {
+        public int CoreId;
+        public float OrbitAngle;
+        public ArenaBossGhostComponent(int coreId, float orbitAngle) { CoreId = coreId; OrbitAngle = orbitAngle; }
     }
 
     /// <summary>Temporary protection supplied by a nearby shielder. It is deliberately separate
@@ -340,6 +355,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int SpawnRemaining;
         public int Kills;
         public int Score;
+        public int BossSpawnedWave;
         public bool IsGameOver;
 
         public ArenaRunComponent()
@@ -351,6 +367,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             SpawnRemaining = 0;
             Kills = 0;
             Score = 0;
+            BossSpawnedWave = 0;
             IsGameOver = false;
         }
     }
