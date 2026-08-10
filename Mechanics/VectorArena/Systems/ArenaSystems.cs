@@ -1708,8 +1708,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     experience.Level++;
                     experience.Required = 6 + experience.Level * 3;
                     experience.Choosing = false;
-                    world.AddComponent(player, experience);
                 }
+                // Persist the lockout countdown and selection cursor even before a choice is made.
+                world.AddComponent(player, experience);
             }
             foreach (var entity in world.Query<UITextComponent, ArenaUpgradeTextComponent>())
             {
