@@ -1445,7 +1445,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     float stretch = MathHelper.Clamp(velocity.Value.Length() / 180f, 0f, 0.24f);
                     target = new Vector2(visual.BaseSize.X * (1f + stretch), visual.BaseSize.Y * (1f - stretch * 0.45f));
-                    visual.Rotation = MathF.Atan2(velocity.Value.Y, velocity.Value.X);
                 }
                 if (visual.RecoilTimer > 0f)
                 {
@@ -1623,9 +1622,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (visual.Glyph == ArenaGlyphType.Square)
             {
                 int outline = Math.Max(1, (int)visual.OutlineThickness);
-                Vector2 squareCenter = position + new Vector2(width, height) * .5f;
-                _spriteBatch.Draw(_pixel, squareCenter, null, visual.OutlineColor, visual.Rotation, new Vector2(.5f, .5f), new Vector2(width + outline * 2, height + outline * 2), SpriteEffects.None, 0f);
-                _spriteBatch.Draw(_pixel, squareCenter, null, visual.FillColor, visual.Rotation, new Vector2(.5f, .5f), new Vector2(width, height), SpriteEffects.None, 0f);
+                _spriteBatch.Draw(_pixel, new Rectangle((int)(position.X - outline), (int)(position.Y - outline), (int)width + outline * 2, (int)height + outline * 2), visual.OutlineColor);
+                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X, (int)position.Y, (int)width, (int)height), visual.FillColor);
                 return;
             }
 
@@ -1778,7 +1776,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaXpBarComponent>())
             {
                 var bar = world.GetComponent<UIProgressBarComponent>(entity);
-                bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required;
+                bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = !frontEndOpen;
                 world.AddComponent(entity, bar);
             }
             bool hasBoss = false;
@@ -1788,7 +1786,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaBossBarComponent>())
             {
                 var bar = world.GetComponent<UIProgressBarComponent>(entity);
-                bar.CurrentValue = hasBoss ? bossHealth : 0; bar.MaxValue = hasBoss ? bossMax : 1; bar.BorderColor = hasBoss ? Color.Black : Color.Transparent;
+                bar.CurrentValue = hasBoss ? bossHealth : 0; bar.MaxValue = hasBoss ? bossMax : 1; bar.Visible = hasBoss && !frontEndOpen;
                 world.AddComponent(entity, bar);
             }
             foreach (var entity in world.Query<UITextComponent, ArenaBossNameTextComponent>())

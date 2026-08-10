@@ -30,6 +30,7 @@ namespace ECS_Base.Mechanics.UI.Components
 
         /// <summary>Direction the bar fills</summary>
         public FillDirection Direction;
+        public bool Visible;
 
         /// <summary>Gets the fill percentage (0.0 to 1.0)</summary>
         public readonly float FillPercentage => MaxValue > 0 ? MathHelper.Clamp(CurrentValue / MaxValue, 0f, 1f) : 0f;
@@ -44,6 +45,7 @@ namespace ECS_Base.Mechanics.UI.Components
             BorderColor = Color.White;
             BorderThickness = 1;
             Direction = FillDirection.LeftToRight;
+            Visible = true;
         }
     }
 

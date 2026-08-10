@@ -25,6 +25,8 @@ namespace ECS_Base.Mechanics.UI.Systems
             {
                 if (!world.TryGetComponent<UIProgressBarComponent>(entity, out var bar))
                     continue;
+                if (!bar.Visible)
+                    continue;
 
                 // Draw background
                 spriteBatch.Draw(
