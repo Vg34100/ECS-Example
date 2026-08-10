@@ -402,11 +402,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var mouse = Mouse.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             bool primaryHeld = gamePad.IsConnected ? gamePad.Triggers.Right > 0.20f : mouse.LeftButton == ButtonState.Pressed;
+            bool secondaryHeld = gamePad.IsConnected ? gamePad.Triggers.Left > 0.20f : mouse.RightButton == ButtonState.Pressed;
+            bool abilityPressed = gamePad.IsConnected ? gamePad.Buttons.LeftShoulder == ButtonState.Pressed : Keyboard.GetState().IsKeyDown(Keys.Q);
             foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(entity);
                 var aim = world.GetComponent<ArenaAimComponent>(entity);
                 weapon.FireCooldown = Math.Max(0f, weapon.FireCooldown - deltaTime);
+                weapon.SecondaryCooldown = Math.Max(0f, weapon.SecondaryCooldown - deltaTime);
+                weapon.AbilityCooldown = Math.Max(0f, weapon.AbilityCooldown - deltaTime);
                 if (primaryHeld && aim.HasAim && weapon.FireCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
@@ -427,6 +431,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(flash, new PositionComponent(center.X + aim.Direction.X * 10f, center.Y + aim.Direction.Y * 10f));
                     world.AddComponent(flash, new ArenaMuzzleFlashComponent(aim.Direction));
                 }
+                if (secondaryHeld && aim.HasAim && weapon.SecondaryCooldown <= 0f)
+                {
+                    var ray = world.CreateEntity();
+                    world.AddComponent(ray, new PositionComponent(world.GetComponent<PositionComponent>(entity).Value.X + 8f, world.GetComponent<PositionComponent>(entity).Value.Y + 8f));
+                    world.AddComponent(ray, new ArenaRayComponent(aim.Direction));
+                    weapon.SecondaryCooldown = 1.2f;
+                }
+                if (abilityPressed && weapon.AbilityCooldown <= 0f)
+                {
+                    var bomb = world.CreateEntity();
+                    var center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
+                    world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
+                    world.AddComponent(bomb, new ArenaBombComponent());
+                    weapon.AbilityCooldown = 8f;
+                }
                 world.AddComponent(entity, weapon);
             }
         }
@@ -436,6 +455,42 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float cos = MathF.Cos(angle);
             float sin = MathF.Sin(angle);
             return new Vector2(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
+        }
+    }
+
+    public class ArenaRaySystem
+    {
+        private readonly StatsSystem _stats;
+        public ArenaRaySystem(StatsSystem stats) { _stats = stats; }
+        public void Update(World world, float deltaTime)
+        {
+            var removals = new List<Entity>();
+            foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
+            {
+                var ray = world.GetComponent<ArenaRayComponent>(entity);
+                ray.Lifetime -= deltaTime;
+                if (!ray.HasHit)
+                {
+                    Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
+                    foreach (var enemy in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
+                    {
+                        var stats = world.GetComponent<StatsComponent>(enemy);
+                        if (stats.IsDead) continue;
+                        Vector2 offset = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value) - start;
+                        float along = Vector2.Dot(offset, ray.Direction);
+                        if (along >= 0f && along <= ray.Range && (offset - ray.Direction * along).LengthSquared() < 18f * 18f)
+                            _stats.ApplyDamage(world, enemy, ray.Damage, entity);
+                    }
+                    ray.HasHit = true;
+                }
+                if (ray.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, ray);
+            }
+            foreach (var entity in world.Query<ArenaBombComponent, PositionComponent>())
+            {
+                var bomb = world.GetComponent<ArenaBombComponent>(entity); bomb.Lifetime -= deltaTime;
+                if (bomb.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, bomb);
+            }
+            foreach (var entity in removals) world.RemoveEntity(entity);
         }
     }
 

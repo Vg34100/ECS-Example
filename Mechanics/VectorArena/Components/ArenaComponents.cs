@@ -106,6 +106,23 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    public struct ArenaRayComponent
+    {
+        public Vector2 Direction;
+        public float Lifetime;
+        public float Range;
+        public float Damage;
+        public bool HasHit;
+        public ArenaRayComponent(Vector2 direction, float range = 280f, float damage = 6f, float lifetime = 0.16f)
+        { Direction = direction; Range = range; Damage = damage; Lifetime = lifetime; HasHit = false; }
+    }
+
+    public struct ArenaBombComponent
+    {
+        public float Lifetime;
+        public ArenaBombComponent(float lifetime = 0.2f) { Lifetime = lifetime; }
+    }
+
     public struct ArenaPickupComponent
     {
         public ArenaEnergyType Type;
