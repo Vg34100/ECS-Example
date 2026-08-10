@@ -104,11 +104,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (run.IsGameOver)
                     continue;
                 run.ElapsedTime += deltaTime;
-                run.SpawnTimer -= deltaTime;
-                if (run.SpawnTimer <= 0f)
+                if (run.SpawnRemaining <= 0 && CountEnemies(world) == 0)
                 {
-                    SpawnEnemy(world, ArenaRules.PickEnemyRole(run.ElapsedTime, (float)_random.NextDouble()), FindPlayerPosition(world));
-                    run.SpawnTimer = ArenaRules.GetSpawnInterval(run.ElapsedTime, (float)_random.NextDouble() * 0.12f);
+                    run.Intermission -= deltaTime;
+                    if (run.Intermission <= 0f)
+                    {
+                        run.Wave++;
+                        run.SpawnRemaining = 4 + run.Wave * 2;
+                        run.SpawnTimer = 0f;
+                        run.Intermission = 1.25f;
+                    }
+                }
+                else if (run.SpawnRemaining > 0)
+                {
+                    run.SpawnTimer -= deltaTime;
+                    if (run.SpawnTimer <= 0f)
+                    {
+                        SpawnEnemy(world, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)_random.NextDouble()), FindPlayerPosition(world));
+                        run.SpawnRemaining--;
+                        run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f);
+                    }
                 }
                 run.Score = ArenaRules.CalculateScore(run.Kills, run.ElapsedTime);
                 world.AddComponent(entity, run);
@@ -127,6 +142,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<PlayerComponent, PositionComponent>())
                 return world.GetComponent<PositionComponent>(entity).Value;
             return new Vector2(_arena.Center.X, _arena.Center.Y);
+        }
+
+        private static int CountEnemies(World world)
+        {
+            int count = 0;
+            foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>())
+                if (!world.GetComponent<StatsComponent>(entity).IsDead) count++;
+            return count;
         }
 
         private void SpawnEnemy(World world, ArenaEnemyRole role, Vector2 playerPosition)
@@ -741,8 +764,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (!aim.HasAim) continue;
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
                 Vector2 reticle = center + aim.Direction * 42f;
-                DrawPolygon(Octagon(reticle, 5f), new Color(235, 240, 244, 170), 1.25f);
-                _spriteBatch.Draw(_pixel, new Rectangle((int)reticle.X - 1, (int)reticle.Y - 1, 3, 3), new Color(235, 240, 244, 210));
+                DrawFilledPolygon(Octagon(reticle, 4f), new Color(235, 240, 244, 210));
             }
             DrawFeedback(world);
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
@@ -947,7 +969,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var text = world.GetComponent<UITextComponent>(entity);
                 if (text.Text.StartsWith("ARENA:"))
-                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\n{run.Kills} KILLS  {run.ElapsedTime:0.0}s\nR / START TO RESTART" : $"ARENA: {run.Score}\nKILLS {run.Kills}   TIME {run.ElapsedTime:0.0}";
+                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nR / START TO RESTART" : $"ARENA: {run.Score}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}";
                 world.AddComponent(entity, text);
             }
         }

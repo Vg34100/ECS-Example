@@ -273,6 +273,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     {
         public float ElapsedTime;
         public float SpawnTimer;
+        public float Intermission;
+        public int Wave;
+        public int SpawnRemaining;
         public int Kills;
         public int Score;
         public bool IsGameOver;
@@ -280,7 +283,10 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaRunComponent()
         {
             ElapsedTime = 0f;
-            SpawnTimer = 0.8f;
+            SpawnTimer = 0f;
+            Intermission = 1.4f;
+            Wave = 0;
+            SpawnRemaining = 0;
             Kills = 0;
             Score = 0;
             IsGameOver = false;
