@@ -12,6 +12,7 @@ using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
@@ -137,7 +138,55 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(enemy, new StatsComponent(health, 1f, 0f, 1f));
             world.AddComponent(enemy, new ArenaEnemyComponent(role, speed, range));
-            world.AddComponent(enemy, new ArenaVisualComponent(size, color, Color.Black));
+            ArenaGlyphType glyph = role switch
+            {
+                ArenaEnemyRole.Shooter => ArenaGlyphType.Diamond,
+                ArenaEnemyRole.Tank => ArenaGlyphType.Octagon,
+                _ => ArenaGlyphType.Triangle
+            };
+            world.AddComponent(enemy, new ArenaVisualComponent(size, color, Color.Black, 2f, glyph));
+        }
+    }
+
+    public class ArenaCameraSystem
+    {
+        private readonly Rectangle _arena;
+        private readonly Vector2 _screenSize;
+
+        public ArenaCameraSystem(Rectangle arena, Vector2 screenSize)
+        {
+            _arena = arena;
+            _screenSize = screenSize;
+        }
+
+        public void Update(World world, float deltaTime)
+        {
+            Entity cameraEntity = null;
+            CameraComponent camera = default;
+            foreach (var entity in world.Query<CameraComponent>())
+            {
+                cameraEntity = entity;
+                camera = world.GetComponent<CameraComponent>(entity);
+                break;
+            }
+            if (cameraEntity == null) return;
+
+            foreach (var entity in world.Query<PlayerComponent, PositionComponent, VelocityComponent>())
+            {
+                var position = world.GetComponent<PositionComponent>(entity).Value;
+                var velocity = world.GetComponent<VelocityComponent>(entity).Value;
+                Vector2 viewport = _screenSize / camera.Zoom;
+                Vector2 drag = velocity * 0.16f;
+                Vector2 target = position + new Vector2(8f, 8f) - viewport * 0.5f + drag;
+                float maxX = Math.Max(_arena.Left, _arena.Right - viewport.X);
+                float maxY = Math.Max(_arena.Top, _arena.Bottom - viewport.Y);
+                target.X = MathHelper.Clamp(target.X, _arena.Left, maxX);
+                target.Y = MathHelper.Clamp(target.Y, _arena.Top, maxY);
+                camera.Position = Vector2.Lerp(camera.Position, target, MathHelper.Clamp(deltaTime * 4f, 0f, 1f));
+                camera.TargetPosition = target;
+                world.AddComponent(cameraEntity, camera);
+                return;
+            }
         }
     }
 
@@ -245,13 +294,39 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
+    public class ArenaProjectileSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            var removals = new List<Entity>();
+            foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
+            {
+                var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
+                var position = world.GetComponent<PositionComponent>(entity);
+                projectile.PreviousPosition = position.Value;
+                projectile.Lifetime -= deltaTime;
+                if (world.TryGetComponent<VelocityComponent>(entity, out var velocity) && velocity.Value.LengthSquared() < 1f)
+                    projectile.StationaryTime += deltaTime;
+                else
+                    projectile.StationaryTime = 0f;
+                if (projectile.Lifetime <= 0f || projectile.StationaryTime > 0.04f)
+                    removals.Add(entity);
+                else
+                    world.AddComponent(entity, projectile);
+            }
+            foreach (var entity in removals) world.RemoveEntity(entity);
+        }
+    }
+
     public class ArenaCombatSystem
     {
         private readonly StatsSystem _stats;
+        private readonly Rectangle _arena;
 
-        public ArenaCombatSystem(StatsSystem stats)
+        public ArenaCombatSystem(StatsSystem stats, Rectangle arena)
         {
             _stats = stats;
+            _arena = arena;
         }
 
         public void Update(World world, float deltaTime)
@@ -262,13 +337,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent, ColliderComponent>())
             {
                 var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
-                projectile.Lifetime -= deltaTime;
-                if (projectile.Lifetime <= 0f)
+                if (!Bounds(world, entity).Intersects(_arena))
                 {
                     removals.Add(entity);
                     continue;
                 }
-                Rectangle bounds = Bounds(world, entity);
+                Rectangle bounds = SweptBounds(world, entity, projectile.PreviousPosition);
                 if (projectile.IsPlayerOwned)
                 {
                     foreach (var target in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent, ColliderComponent>())
@@ -284,7 +358,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     _stats.ApplyDamage(world, player, projectile.Damage, entity);
                     removals.Add(entity);
                 }
-                world.AddComponent(entity, projectile);
+                if (!removals.Contains(entity)) world.AddComponent(entity, projectile);
             }
 
             foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, ColliderComponent>())
@@ -299,7 +373,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
             {
                 var stats = world.GetComponent<StatsComponent>(entity);
-                if (!stats.IsDead && stats.Health > 0f) continue;
+                var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
+                if (enemy.IsResolved || (!stats.IsDead && stats.Health > 0f)) continue;
+                enemy.IsResolved = true;
+                world.AddComponent(entity, enemy);
                 SpawnPickup(world, ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value), world.GetComponent<ArenaEnemyComponent>(entity).Role);
                 removals.Add(entity);
                 IncrementKills(world);
@@ -323,8 +400,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             };
             world.AddComponent(pickup, new PositionComponent(position.X - 4, position.Y - 4));
             world.AddComponent(pickup, new ColliderComponent(new Rectangle(0, 0, 8, 8), ColliderComponent.ColliderType.Dynamic));
-            world.AddComponent(pickup, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(8, 8)));
             world.AddComponent(pickup, new ArenaPickupComponent(type));
+            world.AddComponent(pickup, new ArenaVisualComponent(new Vector2(8, 8), color, Color.Black, 1f, ArenaGlyphType.Pickup));
         }
 
         private static void IncrementKills(World world)
@@ -372,6 +449,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var pos = world.GetComponent<PositionComponent>(entity);
             var collider = world.GetComponent<ColliderComponent>(entity);
             return new Rectangle((int)pos.Value.X + collider.Bounds.X, (int)pos.Value.Y + collider.Bounds.Y, collider.Bounds.Width, collider.Bounds.Height);
+        }
+
+        private static Rectangle SweptBounds(World world, Entity entity, Vector2 previousPosition)
+        {
+            var current = Bounds(world, entity);
+            if (previousPosition == Vector2.Zero) return current;
+            var collider = world.GetComponent<ColliderComponent>(entity);
+            var previous = new Rectangle((int)previousPosition.X + collider.Bounds.X, (int)previousPosition.Y + collider.Bounds.Y, collider.Bounds.Width, collider.Bounds.Height);
+            return Rectangle.Union(previous, current);
         }
     }
 
@@ -467,18 +553,73 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.PointClamp);
             _spriteBatch.Draw(_pixel, _arena, new Color(20, 28, 40));
+            for (int y = _arena.Top; y < _arena.Bottom; y += 8)
+                _spriteBatch.Draw(_pixel, new Rectangle(_arena.Left, y, _arena.Width, 1), new Color(120, 145, 170, 12));
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
                 var pos = world.GetComponent<PositionComponent>(entity).Value;
-                int width = Math.Max(1, (int)visual.DisplaySize.X);
-                int height = Math.Max(1, (int)visual.DisplaySize.Y);
-                int outline = Math.Max(1, (int)visual.OutlineThickness);
-                var outer = new Rectangle((int)(pos.X - outline), (int)(pos.Y - outline), width + outline * 2, height + outline * 2);
-                _spriteBatch.Draw(_pixel, outer, visual.OutlineColor);
-                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X, (int)pos.Y, width, height), visual.FillColor);
+                DrawGlyph(pos, visual);
             }
             _spriteBatch.End();
+        }
+
+        private void DrawGlyph(Vector2 position, ArenaVisualComponent visual)
+        {
+            float width = Math.Max(1, visual.DisplaySize.X);
+            float height = Math.Max(1, visual.DisplaySize.Y);
+            if (visual.Glyph == ArenaGlyphType.Square)
+            {
+                int outline = Math.Max(1, (int)visual.OutlineThickness);
+                _spriteBatch.Draw(_pixel, new Rectangle((int)(position.X - outline), (int)(position.Y - outline), (int)width + outline * 2, (int)height + outline * 2), visual.OutlineColor);
+                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X, (int)position.Y, (int)width, (int)height), visual.FillColor);
+                return;
+            }
+
+            Vector2 center = position + new Vector2(width, height) * 0.5f;
+            Vector2[] points = visual.Glyph switch
+            {
+                ArenaGlyphType.Triangle => new[]
+                {
+                    center + new Vector2(0, -height * 0.65f), center + new Vector2(width * 0.6f, height * 0.5f), center + new Vector2(-width * 0.6f, height * 0.5f)
+                },
+                ArenaGlyphType.Diamond => new[]
+                {
+                    center + new Vector2(0, -height * 0.65f), center + new Vector2(width * 0.65f, 0), center + new Vector2(0, height * 0.65f), center + new Vector2(-width * 0.65f, 0)
+                },
+                ArenaGlyphType.Octagon => Octagon(center, Math.Max(width, height) * 0.62f),
+                _ => new[]
+                {
+                    center + new Vector2(0, -height * 0.5f), center + new Vector2(width * 0.5f, 0), center + new Vector2(0, height * 0.5f), center + new Vector2(-width * 0.5f, 0)
+                }
+            };
+            DrawPolygon(points, visual.OutlineColor, Math.Max(3f, visual.OutlineThickness + 2f));
+            DrawPolygon(points, visual.FillColor, Math.Max(1f, visual.OutlineThickness));
+            if (visual.Glyph == ArenaGlyphType.Octagon)
+                _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - 2, (int)center.Y - 2, 4, 4), visual.FillColor);
+        }
+
+        private static Vector2[] Octagon(Vector2 center, float radius)
+        {
+            var points = new Vector2[8];
+            for (int i = 0; i < points.Length; i++)
+            {
+                float angle = MathF.PI / 8f + i * MathF.Tau / 8f;
+                points[i] = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+            }
+            return points;
+        }
+
+        private void DrawPolygon(Vector2[] points, Color color, float thickness)
+        {
+            for (int i = 0; i < points.Length; i++)
+                DrawLine(points[i], points[(i + 1) % points.Length], color, thickness);
+        }
+
+        private void DrawLine(Vector2 start, Vector2 end, Color color, float thickness)
+        {
+            Vector2 delta = end - start;
+            _spriteBatch.Draw(_pixel, start, null, color, MathF.Atan2(delta.Y, delta.X), Vector2.Zero, new Vector2(delta.Length(), thickness), SpriteEffects.None, 0f);
         }
     }
 

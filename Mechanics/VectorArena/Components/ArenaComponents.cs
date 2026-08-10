@@ -16,6 +16,15 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         Tank
     }
 
+    public enum ArenaGlyphType
+    {
+        Square,
+        Triangle,
+        Diamond,
+        Octagon,
+        Pickup
+    }
+
     public struct ArenaAimComponent
     {
         public Vector2 Direction;
@@ -57,6 +66,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float ContactCooldown;
         public float ShotCooldown;
         public float PreferredRange;
+        public bool IsResolved;
 
         public ArenaEnemyComponent(ArenaEnemyRole role, float speed, float preferredRange = 0f)
         {
@@ -65,6 +75,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             ContactCooldown = 0f;
             ShotCooldown = role == ArenaEnemyRole.Shooter ? 1.15f : 0f;
             PreferredRange = preferredRange;
+            IsResolved = false;
         }
     }
 
@@ -75,6 +86,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Lifetime;
         public int RemainingPierces;
         public Vector2 Direction;
+        public Vector2 PreviousPosition;
+        public float StationaryTime;
 
         public ArenaProjectileComponent(bool isPlayerOwned, float damage, float lifetime, int remainingPierces, Vector2 direction)
         {
@@ -83,6 +96,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             Lifetime = lifetime;
             RemainingPierces = remainingPierces;
             Direction = direction;
+            PreviousPosition = Vector2.Zero;
+            StationaryTime = 0f;
         }
     }
 
@@ -146,8 +161,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public Color OutlineColor;
         public float OutlineThickness;
         public float RecoilTimer;
+        public ArenaGlyphType Glyph;
 
-        public ArenaVisualComponent(Vector2 baseSize, Color fillColor, Color outlineColor, float outlineThickness = 2f)
+        public ArenaVisualComponent(Vector2 baseSize, Color fillColor, Color outlineColor, float outlineThickness = 2f, ArenaGlyphType glyph = ArenaGlyphType.Square)
         {
             BaseSize = baseSize;
             DisplaySize = baseSize;
@@ -155,6 +171,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             OutlineColor = outlineColor;
             OutlineThickness = outlineThickness;
             RecoilTimer = 0f;
+            Glyph = glyph;
         }
     }
 }

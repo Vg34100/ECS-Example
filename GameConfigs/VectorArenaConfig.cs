@@ -34,20 +34,20 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new TopDownMovementSystem());
             systemManager.AddSystem(new ArenaEnemySystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
-            systemManager.AddSystem(new MovementSystem());
+            systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new CollisionSystem());
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new InvulnerabilitySystem());
-            systemManager.AddSystem(new ArenaCombatSystem(statsSystem));
+            systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
             systemManager.AddSystem(new ArenaPickupSystem());
             systemManager.AddSystem(new ArenaRunSystem(arena));
-            systemManager.AddSystem(cameraSystem);
+            systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
             systemManager.AddSystem(new ArenaHudSystem());
             systemManager.AddSystem(new ArenaRestartSystem(game));
 
             var camera = world.CreateEntity();
-            world.AddComponent(camera, new CameraComponent(Vector2.Zero, 0.12f, Vector2.Zero, 1f, 1f));
+            world.AddComponent(camera, new CameraComponent(Vector2.Zero, 0.12f, Vector2.Zero, 1.15f, 1f));
 
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());
