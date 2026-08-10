@@ -56,7 +56,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 controllerAim = new Vector2(gamePad.ThumbSticks.Right.X, -gamePad.ThumbSticks.Right.Y);
                 // A connected controller owns aim. Do not let an off-screen mouse override its last stick direction.
                 Vector2 nextAim = gamePad.IsConnected ? controllerAim : GetMouseAim(world, entity, mouse);
-                if (nextAim.LengthSquared() > 36f)
+                float aimThreshold = gamePad.IsConnected ? 0.08f : 36f;
+                if (nextAim.LengthSquared() > aimThreshold)
                 {
                     nextAim.Normalize();
                     aim.Direction = nextAim;
@@ -739,7 +740,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var aim = world.GetComponent<ArenaAimComponent>(entity);
                 if (!aim.HasAim) continue;
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
-                DrawLine(center + aim.Direction * 13f, center + aim.Direction * 42f, new Color(235, 240, 244, 150), 1.25f);
+                Vector2 reticle = center + aim.Direction * 42f;
+                DrawPolygon(Octagon(reticle, 5f), new Color(235, 240, 244, 170), 1.25f);
+                _spriteBatch.Draw(_pixel, new Rectangle((int)reticle.X - 1, (int)reticle.Y - 1, 3, 3), new Color(235, 240, 244, 210));
             }
             DrawFeedback(world);
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
