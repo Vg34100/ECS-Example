@@ -30,6 +30,7 @@ namespace ECS_Base.Mechanics.UI.Components
 
         /// <summary>Color for heart outline</summary>
         public Color OutlineColor;
+        public bool Visible;
 
         public UIHeartsComponent(Vector2 position, int targetEntityId, int unitsPerHeart = 2, int heartSize = 16, int heartSpacing = 4)
         {
@@ -41,6 +42,7 @@ namespace ECS_Base.Mechanics.UI.Components
             FillColor = new Color(220, 40, 40);
             EmptyColor = new Color(40, 40, 40);
             OutlineColor = new Color(10, 10, 10);
+            Visible = true;
         }
     }
 }

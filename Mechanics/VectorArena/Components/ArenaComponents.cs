@@ -411,6 +411,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaMainMenuComponent { }
     public struct ArenaUpgradeMenuComponent { }
     public struct ArenaEndRunMenuComponent { }
+    public struct ArenaHudTextComponent { }
 
     public struct ArenaMetaProgressionComponent
     {

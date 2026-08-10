@@ -110,7 +110,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (meta.HomeOpen)
                 {
-                    bool confirm = keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released;
+                    bool confirm = keyboard.IsKeyDown(Keys.Enter) || gamePad.Buttons.A == ButtonState.Pressed;
                     bool up = keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up) || gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released;
                     bool down = keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down) || gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released;
                     bool back = keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape) || gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released;
@@ -142,6 +142,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Save(meta);
                 }
                 world.AddComponent(entity, meta);
+            }
+            foreach (var entity in world.Query<UIHeartsComponent>())
+            {
+                var hearts = world.GetComponent<UIHeartsComponent>(entity);
+                hearts.Visible = !IsHomeOpen(world);
+                world.AddComponent(entity, hearts);
             }
             foreach (var entity in world.Query<UITextComponent, ArenaHomeTextComponent>())
             {
@@ -1632,13 +1638,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world)
         {
+            bool frontEndOpen = ArenaMetaSystem.IsHomeOpen(world);
             ArenaRunComponent run = default;
             foreach (var entity in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(entity); break; }
-            foreach (var entity in world.Query<UITextComponent>())
+            foreach (var entity in world.Query<UITextComponent, ArenaHudTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                if (text.Text.StartsWith("ARENA:"))
                 {
+                    if (frontEndOpen) { text.Text = string.Empty; world.AddComponent(entity, text); continue; }
                     ArenaWeaponComponent weapon = default;
                     foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent>()) { weapon = world.GetComponent<ArenaWeaponComponent>(player); break; }
                     string readiness = $"RT PRIMARY   LT RAY {(weapon.SecondaryCooldown <= 0f ? "READY" : weapon.SecondaryCooldown.ToString("0.0"))}   LB BOMB {(weapon.AbilityCooldown <= 0f ? "READY" : weapon.AbilityCooldown.ToString("0.0"))}";
@@ -1710,9 +1717,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var text = world.GetComponent<UITextComponent>(entity);
                 ArenaExperienceComponent experience = default;
                 foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
-                text.Text = experience.Choosing
-                    ? $"UPGRADE: CHOOSE ONE  (GAME PAUSED)\n[1 / A] {Describe(experience.First)}\n[2 / B] {Describe(experience.Second)}\n[3 / X] {Describe(experience.Third)}"
-                    : string.Empty;
+                text.Text = string.Empty;
                 world.AddComponent(entity, text);
             }
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaUpgradeMenuComponent>())

@@ -37,6 +37,8 @@ namespace ECS_Base.Mechanics.UI.Systems
             {
                 if (!world.TryGetComponent<UIHeartsComponent>(entity, out var hearts))
                     continue;
+                if (!hearts.Visible)
+                    continue;
 
                 if (!TryGetStats(world, hearts.TargetEntityId, out var stats))
                     continue;

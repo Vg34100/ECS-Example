@@ -100,6 +100,7 @@ namespace ECS_Base.GameConfigs
 
             var hud = world.CreateEntity();
             world.AddComponent(hud, new UITextComponent(null, "ARENA: 0", new Vector2(18, 56)) { Color = new Color(218, 228, 240), Scale = 1f });
+            world.AddComponent(hud, new ArenaHudTextComponent());
 
             var debug = world.CreateEntity();
             world.AddComponent(debug, new ArenaDebugComponent());
