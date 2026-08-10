@@ -12,7 +12,9 @@ using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Data;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
@@ -85,11 +87,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 run.SpawnTimer -= deltaTime;
                 if (run.SpawnTimer <= 0f)
                 {
-                    SpawnEnemy(world, PickRole(run.ElapsedTime), FindPlayerPosition(world));
-                    float intensity = MathHelper.Clamp(run.ElapsedTime / 180f, 0f, 1f);
-                    run.SpawnTimer = MathHelper.Lerp(0.84f, 0.24f, intensity) + ((float)_random.NextDouble() * 0.12f);
+                    SpawnEnemy(world, ArenaRules.PickEnemyRole(run.ElapsedTime, (float)_random.NextDouble()), FindPlayerPosition(world));
+                    run.SpawnTimer = ArenaRules.GetSpawnInterval(run.ElapsedTime, (float)_random.NextDouble() * 0.12f);
                 }
-                run.Score = run.Kills * 100 + (int)(run.ElapsedTime * 8f);
+                run.Score = ArenaRules.CalculateScore(run.Kills, run.ElapsedTime);
                 world.AddComponent(entity, run);
             }
         }
@@ -99,14 +100,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<ArenaRunComponent>())
                 return world.GetComponent<ArenaRunComponent>(entity).IsGameOver;
             return false;
-        }
-
-        private ArenaEnemyRole PickRole(float elapsed)
-        {
-            float roll = (float)_random.NextDouble();
-            if (elapsed < 18f) return ArenaEnemyRole.Chaser;
-            if (elapsed < 48f) return roll < 0.73f ? ArenaEnemyRole.Chaser : ArenaEnemyRole.Shooter;
-            return roll < 0.50f ? ArenaEnemyRole.Chaser : roll < 0.78f ? ArenaEnemyRole.Shooter : ArenaEnemyRole.Tank;
         }
 
         private Vector2 FindPlayerPosition(World world)
@@ -427,18 +420,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (!world.TryGetComponent<ArenaEvolutionComponent>(player, out var evolution) ||
                 !world.TryGetComponent<ArenaWeaponComponent>(player, out var weapon)) return;
-            switch (type)
-            {
-                case ArenaEnergyType.Chaser:
-                    if (++evolution.ChaserEnergy % 5 == 0) { evolution.ChaserLevel++; weapon.FireRateLevel++; }
-                    break;
-                case ArenaEnergyType.Shooter:
-                    if (++evolution.ShooterEnergy % 5 == 0) { evolution.ShooterLevel++; weapon.SpreadLevel = 1; }
-                    break;
-                case ArenaEnergyType.Tank:
-                    if (++evolution.TankEnergy % 4 == 0) { evolution.TankLevel++; weapon.PierceLevel++; }
-                    break;
-            }
+            ArenaRules.ApplyEnergy(ref evolution, ref weapon, type);
             world.AddComponent(player, evolution);
             world.AddComponent(player, weapon);
         }
