@@ -41,6 +41,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaWeaponComponent
     {
         public float FireCooldown;
+        public float SecondaryCooldown;
+        public float AbilityCooldown;
         public float FireInterval;
         public float ProjectileSpeed;
         public float ProjectileDamage;
@@ -51,6 +53,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaWeaponComponent()
         {
             FireCooldown = 0f;
+            SecondaryCooldown = 0f;
+            AbilityCooldown = 0f;
             FireInterval = 0.22f;
             ProjectileSpeed = 330f;
             ProjectileDamage = 2f;

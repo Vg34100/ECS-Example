@@ -225,6 +225,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         dash.Direction = input.Movement.LengthSquared() > 0.01f ? Vector2.Normalize(input.Movement) : aim.Direction;
                         dash.ActiveTime = 0.14f;
                         dash.Cooldown = 0.65f;
+                        world.AddComponent(entity, new InvulnerabilityComponent(0.16f));
                     }
                     if (dash.IsDashing)
                     {
