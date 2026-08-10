@@ -31,6 +31,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             var mouse = Mouse.GetState();
@@ -98,6 +99,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             foreach (var entity in world.Query<ArenaRunComponent>())
             {
                 var run = world.GetComponent<ArenaRunComponent>(entity);
@@ -210,6 +212,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public ArenaBossSystem(Rectangle arena) { _arena = arena; }
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             foreach (var runEntity in world.Query<ArenaRunComponent>())
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
@@ -406,6 +409,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             bool dashPressed = (keyboard.IsKeyDown(Keys.LeftShift) && _previousKeyboard.IsKeyUp(Keys.LeftShift)) ||
@@ -529,6 +533,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             if (ArenaRunSystem.IsGameOver(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerPosition)) return;
             foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, VelocityComponent>())
@@ -641,6 +646,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             var remove = new List<Entity>();
             foreach (var entity in world.Query<ArenaShieldedComponent>())
             {
@@ -676,6 +682,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             Entity player = null;
             Vector2 playerCenter = Vector2.Zero;
             foreach (var entity in world.Query<PlayerComponent, PositionComponent>())
@@ -715,6 +722,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             if (ArenaRunSystem.IsGameOver(world)) return;
             var mouse = Mouse.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
@@ -756,7 +764,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     var ray = world.CreateEntity();
                     world.AddComponent(ray, new PositionComponent(world.GetComponent<PositionComponent>(entity).Value.X + 8f, world.GetComponent<PositionComponent>(entity).Value.Y + 8f));
                     world.AddComponent(ray, new ArenaRayComponent(aim.Direction));
-                    weapon.SecondaryCooldown = 1.2f;
+                    weapon.SecondaryCooldown = weapon.SecondaryInterval;
                 }
                 if (abilityPressed && weapon.AbilityCooldown <= 0f)
                 {
@@ -764,7 +772,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     var center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
                     world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
                     world.AddComponent(bomb, new ArenaBombComponent());
-                    weapon.AbilityCooldown = 8f;
+                    weapon.AbilityCooldown = weapon.AbilityInterval;
                 }
                 world.AddComponent(entity, weapon);
             }
@@ -786,6 +794,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public ArenaRaySystem(StatsSystem stats) { _stats = stats; }
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             var removals = new List<Entity>();
             foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
             {
@@ -833,6 +842,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             var removals = new List<Entity>();
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
@@ -866,6 +876,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
+            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             if (ArenaRunSystem.IsGameOver(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerBounds)) return;
             var removals = new List<Entity>();
@@ -990,7 +1001,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            if (ArenaRunSystem.IsGameOver(world)) return;
+            if (ArenaRunSystem.IsGameOver(world) || ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerCenter)) return;
             var removals = new List<Entity>();
             foreach (var entity in world.Query<ArenaPickupComponent, PositionComponent>())
@@ -1007,7 +1018,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (distance < 13f)
                 {
-                    AddEnergy(world, player, pickup.Type);
+                    AddExperience(world, player);
                     removals.Add(entity);
                 }
             }
@@ -1027,13 +1038,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
-        private static void AddEnergy(World world, Entity player, ArenaEnergyType type)
+        private static void AddExperience(World world, Entity player)
         {
-            if (!world.TryGetComponent<ArenaEvolutionComponent>(player, out var evolution) ||
-                !world.TryGetComponent<ArenaWeaponComponent>(player, out var weapon)) return;
-            ArenaRules.ApplyEnergy(ref evolution, ref weapon, type);
-            world.AddComponent(player, evolution);
-            world.AddComponent(player, weapon);
+            if (!world.TryGetComponent<ArenaExperienceComponent>(player, out var experience)) return;
+            experience.Current++;
+            if (experience.Current >= experience.Required && !experience.Choosing)
+            {
+                experience.Choosing = true;
+                experience.First = (ArenaUpgradeKind)(experience.Level % 6);
+                experience.Second = (ArenaUpgradeKind)((experience.Level + 2) % 6);
+                experience.Third = (ArenaUpgradeKind)((experience.Level + 4) % 6);
+            }
+            world.AddComponent(player, experience);
         }
     }
 
@@ -1410,10 +1426,96 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ArenaWeaponComponent weapon = default;
                     foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent>()) { weapon = world.GetComponent<ArenaWeaponComponent>(player); break; }
                     string readiness = $"RT PRIMARY   LT RAY {(weapon.SecondaryCooldown <= 0f ? "READY" : weapon.SecondaryCooldown.ToString("0.0"))}   LB BOMB {(weapon.AbilityCooldown <= 0f ? "READY" : weapon.AbilityCooldown.ToString("0.0"))}";
-                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nR / START TO RESTART" : $"ARENA: {run.Score}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}\n{readiness}";
+                    ArenaExperienceComponent experience = default;
+                    foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
+                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nR / START TO RESTART" : $"ARENA: {run.Score}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}\nXP {experience.Current}/{experience.Required}  LEVEL {experience.Level}\n{readiness}";
                 }
                 world.AddComponent(entity, text);
             }
+        }
+    }
+
+    public class ArenaProgressionSystem
+    {
+        private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
+
+        public void Update(World world)
+        {
+            var keyboard = Keyboard.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+            foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>())
+            {
+                var experience = world.GetComponent<ArenaExperienceComponent>(player);
+                if (!experience.Choosing) continue;
+                // Freeze every already-moving body before movement systems run this frame.
+                foreach (var entity in world.Query<VelocityComponent>())
+                {
+                    var velocity = world.GetComponent<VelocityComponent>(entity);
+                    velocity.Value = Vector2.Zero;
+                    world.AddComponent(entity, velocity);
+                }
+                int choice = 0;
+                if (keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released) choice = 1;
+                if (keyboard.IsKeyDown(Keys.D2) && _previousKeyboard.IsKeyUp(Keys.D2) || gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released) choice = 2;
+                if (keyboard.IsKeyDown(Keys.D3) && _previousKeyboard.IsKeyUp(Keys.D3) || gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released) choice = 3;
+                if (choice != 0)
+                {
+                    ApplyUpgrade(world, player, choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third);
+                    experience.Current -= experience.Required;
+                    experience.Level++;
+                    experience.Required = 6 + experience.Level * 3;
+                    experience.Choosing = false;
+                    world.AddComponent(player, experience);
+                }
+            }
+            foreach (var entity in world.Query<UITextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                if (!text.Text.StartsWith("UPGRADE:")) continue;
+                ArenaExperienceComponent experience = default;
+                foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
+                text.Text = experience.Choosing
+                    ? $"UPGRADE: CHOOSE ONE  (GAME PAUSED)\n[1 / A] {Describe(experience.First)}\n[2 / B] {Describe(experience.Second)}\n[3 / X] {Describe(experience.Third)}"
+                    : "UPGRADE:";
+                world.AddComponent(entity, text);
+            }
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
+        }
+
+        public static bool IsUpgradeOpen(World world)
+        {
+            foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>())
+                return world.GetComponent<ArenaExperienceComponent>(player).Choosing;
+            return false;
+        }
+
+        private static string Describe(ArenaUpgradeKind upgrade) => upgrade switch
+        {
+            ArenaUpgradeKind.RapidFire => "RAPID FIRE  // faster primary shots",
+            ArenaUpgradeKind.PowerShot => "POWER SHOT  // +1 primary damage",
+            ArenaUpgradeKind.SpreadShot => "SPLIT SHOT  // add two side rounds",
+            ArenaUpgradeKind.RayCapacitor => "RAY CAPACITOR  // ray recharges faster",
+            ArenaUpgradeKind.BombCapacitor => "BOMB CAPACITOR  // bomb recharges faster",
+            _ => "REINFORCED HULL  // restore 2 health"
+        };
+
+        private static void ApplyUpgrade(World world, Entity player, ArenaUpgradeKind upgrade)
+        {
+            var weapon = world.GetComponent<ArenaWeaponComponent>(player);
+            switch (upgrade)
+            {
+                case ArenaUpgradeKind.RapidFire: weapon.FireRateLevel++; break;
+                case ArenaUpgradeKind.PowerShot: weapon.ProjectileDamage += 1f; break;
+                case ArenaUpgradeKind.SpreadShot: weapon.SpreadLevel = Math.Min(1, weapon.SpreadLevel + 1); break;
+                case ArenaUpgradeKind.RayCapacitor: weapon.SecondaryInterval = Math.Max(.35f, weapon.SecondaryInterval - .2f); break;
+                case ArenaUpgradeKind.BombCapacitor: weapon.AbilityInterval = Math.Max(3f, weapon.AbilityInterval - 1f); break;
+                case ArenaUpgradeKind.ReinforcedHull:
+                    if (world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = Math.Min(stats.MaxHealth, stats.Health + 2f); world.AddComponent(player, stats); }
+                    break;
+            }
+            world.AddComponent(player, weapon);
         }
     }
 

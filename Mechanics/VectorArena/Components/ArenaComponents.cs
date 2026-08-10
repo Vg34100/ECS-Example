@@ -23,6 +23,24 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     }
 
     public enum ArenaBossKind { Eye, Worm, Brain }
+    public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, RayCapacitor, BombCapacitor, ReinforcedHull }
+
+    public struct ArenaExperienceComponent
+    {
+        public int Current;
+        public int Required;
+        public int Level;
+        public bool Choosing;
+        public ArenaUpgradeKind First;
+        public ArenaUpgradeKind Second;
+        public ArenaUpgradeKind Third;
+
+        public ArenaExperienceComponent()
+        {
+            Current = 0; Required = 6; Level = 0; Choosing = false;
+            First = ArenaUpgradeKind.RapidFire; Second = ArenaUpgradeKind.PowerShot; Third = ArenaUpgradeKind.ReinforcedHull;
+        }
+    }
     public struct ArenaBossComponent
     {
         public ArenaBossKind Kind;
@@ -102,6 +120,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float FireInterval;
         public float ProjectileSpeed;
         public float ProjectileDamage;
+        public float SecondaryInterval;
+        public float AbilityInterval;
         public int FireRateLevel;
         public int SpreadLevel;
         public int PierceLevel;
@@ -114,6 +134,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             FireInterval = 0.22f;
             ProjectileSpeed = 330f;
             ProjectileDamage = 2f;
+            SecondaryInterval = 1.2f;
+            AbilityInterval = 8f;
             FireRateLevel = 0;
             SpreadLevel = 0;
             PierceLevel = 0;
