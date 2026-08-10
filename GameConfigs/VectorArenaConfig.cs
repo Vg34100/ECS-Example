@@ -99,10 +99,12 @@ namespace ECS_Base.GameConfigs
             var debug = world.CreateEntity();
             world.AddComponent(debug, new ArenaDebugComponent());
             var debugText = world.CreateEntity();
-            world.AddComponent(debugText, new UITextComponent(null, "DEBUG:", new Vector2(18, 125)) { Color = new Color(155, 189, 202), Scale = .8f });
+            world.AddComponent(debugText, new UITextComponent(null, "", new Vector2(18, 165)) { Color = new Color(155, 189, 202), Scale = .8f });
+            world.AddComponent(debugText, new ArenaDebugTextComponent());
 
             var upgradeText = world.CreateEntity();
-            world.AddComponent(upgradeText, new UITextComponent(null, "UPGRADE:", new Vector2(385, 260)) { Color = new Color(247, 234, 205), Scale = 1.25f });
+            world.AddComponent(upgradeText, new UITextComponent(null, "", new Vector2(385, 260)) { Color = new Color(247, 234, 205), Scale = 1.25f });
+            world.AddComponent(upgradeText, new ArenaUpgradeTextComponent());
 
             var modal = world.CreateEntity();
             world.AddComponent(modal, new UIModalStateComponent("ArenaRunOver", false, true));

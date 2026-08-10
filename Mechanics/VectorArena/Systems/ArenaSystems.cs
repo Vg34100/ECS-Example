@@ -174,7 +174,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var (size, color, speed, health, range) = role switch
             {
                 ArenaEnemyRole.Hunter => (new Vector2(11, 11), new Color(245, 116, 128), 110f, 2f, 0f),
-                ArenaEnemyRole.Splitter => (new Vector2(16, 16), new Color(190, 108, 218), 48f, 4f, 0f),
+                ArenaEnemyRole.Splitter => (new Vector2(24, 24), new Color(190, 108, 218), 44f, 7f, 0f),
                 ArenaEnemyRole.Gunner => (new Vector2(13, 13), new Color(80, 190, 184), 55f, 3f, 180f),
                 ArenaEnemyRole.Turret => (new Vector2(17, 17), new Color(239, 184, 73), 0f, 5f, 280f),
                 ArenaEnemyRole.Charger => (new Vector2(18, 18), new Color(240, 91, 54), 96f, 6f, 0f),
@@ -223,7 +223,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, new PositionComponent(_arena.Center.X - size.X / 2f, _arena.Top + 36));
                 world.AddComponent(boss, new VelocityComponent());
                 world.AddComponent(boss, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(boss, new StatsComponent(kind == ArenaBossKind.Eye ? 80 : kind == ArenaBossKind.Worm ? 110 : 95, 1f, 0f, 1f));
+                world.AddComponent(boss, new StatsComponent(kind == ArenaBossKind.Eye ? 220 : kind == ArenaBossKind.Worm ? 260 : 240, 1f, 0f, 1f));
                 world.AddComponent(boss, new EnemyComponent());
                 world.AddComponent(boss, new DeathDespawnComponent(1f));
                 world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, kind == ArenaBossKind.Eye ? 58f : 40f));
@@ -317,7 +317,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(segment, new PositionComponent(center.X - size.X * .5f, center.Y + (i + 1) * 25f));
                 world.AddComponent(segment, new VelocityComponent());
                 world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 22, 22), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(segment, new StatsComponent(18f, 1f, 0f, 1f));
+                world.AddComponent(segment, new StatsComponent(35f, 1f, 0f, 1f));
                 world.AddComponent(segment, new EnemyComponent());
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 0f));
@@ -413,7 +413,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             bool dashPressed = (keyboard.IsKeyDown(Keys.LeftShift) && _previousKeyboard.IsKeyUp(Keys.LeftShift)) ||
-                               (gamePad.IsConnected && ((gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released) ||
+                               (gamePad.IsConnected && ((gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released) ||
+                                                        (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released) ||
                                                         (gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released)));
             if (!ArenaRunSystem.IsGameOver(world))
             {
@@ -730,7 +731,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool secondaryHeld = gamePad.IsConnected ? gamePad.Triggers.Left > 0.20f : mouse.RightButton == ButtonState.Pressed;
             var keyboard = Keyboard.GetState();
             bool abilityPressed = gamePad.IsConnected
-                ? gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released
+                ? gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released
                 : keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q);
             foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>())
             {
@@ -1048,6 +1049,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 experience.First = (ArenaUpgradeKind)(experience.Level % 6);
                 experience.Second = (ArenaUpgradeKind)((experience.Level + 2) % 6);
                 experience.Third = (ArenaUpgradeKind)((experience.Level + 4) % 6);
+                experience.InputLockout = .35f;
             }
             world.AddComponent(player, experience);
         }
@@ -1055,7 +1057,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
     public class ArenaDeathSystem
     {
-        public void Update(World world)
+        public void Update(World world, float deltaTime)
         {
             var removals = new List<Entity>();
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
@@ -1097,12 +1099,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var child = world.CreateEntity();
                 world.AddComponent(child, new PositionComponent(center.X + MathF.Cos(angle) * 8f, center.Y + MathF.Sin(angle) * 8f));
                 world.AddComponent(child, new VelocityComponent());
-                world.AddComponent(child, new ColliderComponent(new Rectangle(0, 0, 8, 8), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(child, new StatsComponent(1f, 1f, 0f, 1f));
+                world.AddComponent(child, new ColliderComponent(new Rectangle(0, 0, 12, 12), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(child, new StatsComponent(2f, 1f, 0f, 1f));
                 world.AddComponent(child, new EnemyComponent());
                 world.AddComponent(child, new DeathDespawnComponent(1f));
                 world.AddComponent(child, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, 92f));
-                world.AddComponent(child, new ArenaVisualComponent(new Vector2(8, 8), new Color(213, 150, 239), Color.Black, 1f, ArenaGlyphType.Triangle));
+                world.AddComponent(child, new ArenaVisualComponent(new Vector2(12, 12), new Color(213, 150, 239), Color.Black, 1f, ArenaGlyphType.Triangle));
             }
         }
     }
@@ -1147,11 +1149,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly Texture2D _trailBrush;
+        private readonly GraphicsDevice _graphicsDevice;
         private readonly CameraSystem _cameraSystem;
         private readonly Rectangle _arena;
 
         public ArenaVisualSystem(GraphicsDevice graphicsDevice, CameraSystem cameraSystem, Rectangle arena)
         {
+            _graphicsDevice = graphicsDevice;
             _spriteBatch = new SpriteBatch(graphicsDevice);
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
@@ -1200,6 +1204,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawFilledPolygon(Octagon(reticle, 4f), new Color(235, 240, 244, 210));
             }
             DrawFeedback(world);
+            DrawOffscreenEnemyMarkers(world);
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
@@ -1290,6 +1295,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float fade = MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
                 var pos = world.GetComponent<PositionComponent>(entity).Value;
                 _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 3, (int)pos.Y - 3, 22, 22), new Color((byte)225, (byte)102, (byte)120, (byte)(fade * 80f)));
+            }
+        }
+
+        private void DrawOffscreenEnemyMarkers(World world)
+        {
+            CameraComponent camera = default;
+            bool hasCamera = false;
+            foreach (var entity in world.Query<CameraComponent>()) { camera = world.GetComponent<CameraComponent>(entity); hasCamera = true; break; }
+            if (!hasCamera) return;
+            Vector2 visible = new Vector2(_graphicsDevice.Viewport.Width, _graphicsDevice.Viewport.Height) / camera.Zoom;
+            float left = camera.Position.X, top = camera.Position.Y;
+            float right = left + visible.X, bottom = top + visible.Y;
+            foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent, StatsComponent>())
+            {
+                if (world.GetComponent<StatsComponent>(enemy).IsDead) continue;
+                Vector2 target = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
+                if (target.X >= left && target.X <= right && target.Y >= top && target.Y <= bottom) continue;
+                Vector2 clamped = new Vector2(MathHelper.Clamp(target.X, left + 18f, right - 18f), MathHelper.Clamp(target.Y, top + 18f, bottom - 18f));
+                Vector2 direction = target - clamped;
+                if (direction.LengthSquared() < .01f) continue;
+                direction.Normalize();
+                Vector2 side = new Vector2(-direction.Y, direction.X) * 4f;
+                Color color = world.TryGetComponent<ArenaBossComponent>(enemy, out _) ? new Color(255, 225, 135) : new Color(220, 228, 235, 180);
+                DrawFilledPolygon(new[] { clamped + direction * 8f, clamped - direction * 5f + side, clamped - direction * 5f - side }, color);
             }
         }
 
@@ -1428,7 +1457,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     string readiness = $"RT PRIMARY   LT RAY {(weapon.SecondaryCooldown <= 0f ? "READY" : weapon.SecondaryCooldown.ToString("0.0"))}   LB BOMB {(weapon.AbilityCooldown <= 0f ? "READY" : weapon.AbilityCooldown.ToString("0.0"))}";
                     ArenaExperienceComponent experience = default;
                     foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
-                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nR / START TO RESTART" : $"ARENA: {run.Score}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}\nXP {experience.Current}/{experience.Required}  LEVEL {experience.Level}\n{readiness}";
+                    string boss = string.Empty;
+                    foreach (var bossEntity in world.Query<ArenaBossComponent, StatsComponent>())
+                    {
+                        var bossComponent = world.GetComponent<ArenaBossComponent>(bossEntity);
+                        var bossStats = world.GetComponent<StatsComponent>(bossEntity);
+                        boss = $"\nBOSS {bossComponent.Kind.ToString().ToUpper()}  HP {Math.Max(0, bossStats.Health):0}/{bossStats.MaxHealth:0}";
+                        break;
+                    }
+                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nR / START TO RESTART" : $"ARENA: {run.Score}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}\nXP {experience.Current}/{experience.Required}  LEVEL {experience.Level}\n{readiness}{boss}";
                 }
                 world.AddComponent(entity, text);
             }
@@ -1440,7 +1477,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private KeyboardState _previousKeyboard;
         private GamePadState _previousGamePad;
 
-        public void Update(World world)
+        public void Update(World world, float deltaTime)
         {
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
@@ -1448,6 +1485,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var experience = world.GetComponent<ArenaExperienceComponent>(player);
                 if (!experience.Choosing) continue;
+                experience.InputLockout = Math.Max(0f, experience.InputLockout - deltaTime);
                 // Freeze every already-moving body before movement systems run this frame.
                 foreach (var entity in world.Query<VelocityComponent>())
                 {
@@ -1456,9 +1494,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(entity, velocity);
                 }
                 int choice = 0;
-                if (keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released) choice = 1;
-                if (keyboard.IsKeyDown(Keys.D2) && _previousKeyboard.IsKeyUp(Keys.D2) || gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released) choice = 2;
-                if (keyboard.IsKeyDown(Keys.D3) && _previousKeyboard.IsKeyUp(Keys.D3) || gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released) choice = 3;
+                if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1) || gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released)) choice = 1;
+                if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.D2) && _previousKeyboard.IsKeyUp(Keys.D2) || gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released)) choice = 2;
+                if (experience.InputLockout <= 0f && (keyboard.IsKeyDown(Keys.D3) && _previousKeyboard.IsKeyUp(Keys.D3) || gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released)) choice = 3;
                 if (choice != 0)
                 {
                     ApplyUpgrade(world, player, choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third);
@@ -1469,15 +1507,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(player, experience);
                 }
             }
-            foreach (var entity in world.Query<UITextComponent>())
+            foreach (var entity in world.Query<UITextComponent, ArenaUpgradeTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                if (!text.Text.StartsWith("UPGRADE:")) continue;
                 ArenaExperienceComponent experience = default;
                 foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
                 text.Text = experience.Choosing
                     ? $"UPGRADE: CHOOSE ONE  (GAME PAUSED)\n[1 / A] {Describe(experience.First)}\n[2 / B] {Describe(experience.Second)}\n[3 / X] {Describe(experience.Third)}"
-                    : "UPGRADE:";
+                    : string.Empty;
                 world.AddComponent(entity, text);
             }
             _previousKeyboard = keyboard;
@@ -1536,13 +1573,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>()) if (!world.GetComponent<StatsComponent>(entity).IsDead) enemies++;
             foreach (var entity in world.Query<ArenaProjectileComponent>()) projectiles++;
             foreach (var entity in world.Query<ArenaSweepBeamComponent>()) beams++;
-            foreach (var entity in world.Query<UITextComponent>())
+            foreach (var entity in world.Query<UITextComponent, ArenaDebugTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                if (!text.Text.StartsWith("DEBUG:")) continue;
                 text.Text = debug.Enabled
                     ? $"DEBUG: F3 toggle\nENTITIES {world.GetEntities().Count}  ENEMIES {enemies}  PROJECTILES {projectiles}  BEAMS {beams}\nPAD {(gamePad.IsConnected ? "CONNECTED" : "NONE")}  AIM {gamePad.ThumbSticks.Right.X:0.00}, {-gamePad.ThumbSticks.Right.Y:0.00}\nTRIGGERS L {gamePad.Triggers.Left:0.00}  R {gamePad.Triggers.Right:0.00}"
-                    : "DEBUG:";
+                    : string.Empty;
                 world.AddComponent(entity, text);
             }
             _previousKeyboard = keyboard;

@@ -34,11 +34,13 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaUpgradeKind First;
         public ArenaUpgradeKind Second;
         public ArenaUpgradeKind Third;
+        public float InputLockout;
 
         public ArenaExperienceComponent()
         {
             Current = 0; Required = 6; Level = 0; Choosing = false;
             First = ArenaUpgradeKind.RapidFire; Second = ArenaUpgradeKind.PowerShot; Third = ArenaUpgradeKind.ReinforcedHull;
+            InputLockout = 0f;
         }
     }
     public struct ArenaBossComponent
@@ -399,6 +401,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool Enabled;
         public ArenaDebugComponent(bool enabled = false) { Enabled = enabled; }
     }
+
+    public struct ArenaDebugTextComponent { }
+    public struct ArenaUpgradeTextComponent { }
 
     public struct ArenaVisualComponent
     {
