@@ -379,15 +379,25 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 direction = distance > 0.01f ? toPlayer / distance : Vector2.Zero;
                 if (enemy.Role == ArenaEnemyRole.Orbiter && distance > 0.01f)
                     direction = Vector2.Normalize(direction * 0.35f + new Vector2(-direction.Y, direction.X) * 0.9f);
-                if (enemy.Role == ArenaEnemyRole.Charger && distance < 210f)
-                    velocity.Value = direction * (enemy.Speed * 2.2f);
                 enemy.ContactCooldown = Math.Max(0f, enemy.ContactCooldown - deltaTime);
                 enemy.ShotCooldown = Math.Max(0f, enemy.ShotCooldown - deltaTime);
-                velocity.Value = direction * enemy.Speed;
+                float moveSpeed = enemy.Speed;
+                if (enemy.Role == ArenaEnemyRole.Charger && distance < 210f)
+                    moveSpeed *= 2.2f;
+                velocity.Value = direction * moveSpeed;
                 if (enemy.Role == ArenaEnemyRole.Turret)
                     velocity.Value = Vector2.Zero;
                 if (enemy.Role == ArenaEnemyRole.Spikes)
+                {
                     velocity.Value = Vector2.Zero;
+                    if (enemy.ShotCooldown <= 0f && distance < 230f)
+                    {
+                        Vector2 center = GetCenter(world, entity, position.Value);
+                        for (int i = 0; i < 4; i++)
+                            SpawnProjectile(world, center, Rotate(Vector2.UnitX, i * MathF.Tau / 4f), false, new Color(164, 82, 121), 1f, 105f, 0, 1.55f);
+                        enemy.ShotCooldown = 1.15f;
+                    }
+                }
                 if (enemy.Role == ArenaEnemyRole.Bomber && distance < 36f && enemy.ShotCooldown <= 0f)
                 {
                     for (int i = 0; i < 8; i++) SpawnProjectile(world, GetCenter(world, entity, position.Value), Rotate(Vector2.UnitX, i * MathF.Tau / 8f), false, new Color(245, 142, 72), 1f, 135f, 0, 1.4f);
@@ -395,8 +405,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (enemy.Role == ArenaEnemyRole.Sweeper && enemy.ShotCooldown <= 0f)
                 {
-                    for (int i = -2; i <= 2; i++) SpawnProjectile(world, GetCenter(world, entity, position.Value), Rotate(direction, i * .09f), false, new Color(222, 70, 166), 1f, 190f, 0, 1.8f);
-                    enemy.ShotCooldown = .45f;
+                    var beam = world.CreateEntity();
+                    Vector2 beamOrigin = GetCenter(world, entity, position.Value);
+                    world.AddComponent(beam, new PositionComponent(beamOrigin.X, beamOrigin.Y));
+                    world.AddComponent(beam, new ArenaSweepBeamComponent(direction));
+                    enemy.ShotCooldown = 2.3f;
                 }
                 if (enemy.Role is ArenaEnemyRole.Shooter or ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret)
                 {
@@ -453,6 +466,77 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             float cos = MathF.Cos(angle); float sin = MathF.Sin(angle);
             return new Vector2(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
+        }
+    }
+
+    public class ArenaShieldSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            var remove = new List<Entity>();
+            foreach (var entity in world.Query<ArenaShieldedComponent>())
+            {
+                var shield = world.GetComponent<ArenaShieldedComponent>(entity);
+                shield.Lifetime -= deltaTime;
+                if (shield.Lifetime <= 0f) remove.Add(entity); else world.AddComponent(entity, shield);
+            }
+            foreach (var entity in remove) world.RemoveComponent<ArenaShieldedComponent>(entity);
+
+            foreach (var shielder in world.Query<ArenaEnemyComponent, PositionComponent, StatsComponent>())
+            {
+                var shielderStats = world.GetComponent<StatsComponent>(shielder);
+                var shielderEnemy = world.GetComponent<ArenaEnemyComponent>(shielder);
+                if (shielderStats.IsDead || shielderEnemy.Role != ArenaEnemyRole.Shielder) continue;
+                Vector2 origin = ArenaEnemySystem.GetCenter(world, shielder, world.GetComponent<PositionComponent>(shielder).Value);
+                Entity target = null;
+                float nearest = shielderEnemy.PreferredRange * shielderEnemy.PreferredRange;
+                foreach (var candidate in world.Query<ArenaEnemyComponent, PositionComponent, StatsComponent>())
+                {
+                    if (candidate.Id == shielder.Id || world.GetComponent<StatsComponent>(candidate).IsDead) continue;
+                    float distance = Vector2.DistanceSquared(origin, ArenaEnemySystem.GetCenter(world, candidate, world.GetComponent<PositionComponent>(candidate).Value));
+                    if (distance < nearest) { nearest = distance; target = candidate; }
+                }
+                if (target != null) world.AddComponent(target, new ArenaShieldedComponent());
+            }
+        }
+    }
+
+    public class ArenaSweepBeamSystem
+    {
+        private readonly StatsSystem _stats;
+        public ArenaSweepBeamSystem(StatsSystem stats) { _stats = stats; }
+
+        public void Update(World world, float deltaTime)
+        {
+            Entity player = null;
+            Vector2 playerCenter = Vector2.Zero;
+            foreach (var entity in world.Query<PlayerComponent, PositionComponent>())
+            {
+                player = entity;
+                playerCenter = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                break;
+            }
+            var remove = new List<Entity>();
+            foreach (var entity in world.Query<ArenaSweepBeamComponent, PositionComponent>())
+            {
+                var beam = world.GetComponent<ArenaSweepBeamComponent>(entity);
+                if (beam.ChargeTime > 0f) beam.ChargeTime -= deltaTime;
+                else beam.ActiveTime -= deltaTime;
+                if (beam.IsActive && !beam.HasDamaged && player != null)
+                {
+                    Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
+                    Vector2 offset = playerCenter - start;
+                    float along = Vector2.Dot(offset, beam.Direction);
+                    if (along >= 0f && along <= beam.Range && (offset - beam.Direction * along).LengthSquared() <= 13f * 13f)
+                    {
+                        if (_stats.ApplyDamage(world, player, 2f, entity) > 0f)
+                            world.AddComponent(player, new ArenaHurtFeedbackComponent(-beam.Direction));
+                        beam.HasDamaged = true;
+                    }
+                }
+                if (beam.ActiveTime <= 0f) remove.Add(entity); else world.AddComponent(entity, beam);
+            }
+            foreach (var entity in remove) world.RemoveEntity(entity);
         }
     }
 
@@ -541,7 +625,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         Vector2 offset = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value) - start;
                         float along = Vector2.Dot(offset, ray.Direction);
                         if (along >= 0f && along <= ray.Range && (offset - ray.Direction * along).LengthSquared() < 18f * 18f)
-                            _stats.ApplyDamage(world, enemy, ray.Damage, entity);
+                            _stats.ApplyDamage(world, enemy, ApplyShield(world, enemy, ray.Damage), entity);
                     }
                     ray.HasHit = true;
                 }
@@ -555,12 +639,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
                     foreach (var enemy in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
                         if (Vector2.DistanceSquared(center, ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value)) < 170f * 170f)
-                            _stats.ApplyDamage(world, enemy, 12f, entity);
+                            _stats.ApplyDamage(world, enemy, ApplyShield(world, enemy, 12f), entity);
                     removals.Add(entity);
                 }
                 else world.AddComponent(entity, bomb);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
+        }
+
+        private static float ApplyShield(World world, Entity target, float damage)
+        {
+            return world.TryGetComponent<ArenaShieldedComponent>(target, out var shield) ? damage * shield.DamageMultiplier : damage;
         }
     }
 
@@ -644,7 +733,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static void SpawnPickup(World world, Vector2 position, ArenaEnemyRole role)
         {
             var pickup = world.CreateEntity();
-            ArenaEnergyType type = (ArenaEnergyType)role;
+            ArenaEnergyType type = role switch
+            {
+                ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret or ArenaEnemyRole.Sweeper => ArenaEnergyType.Shooter,
+                ArenaEnemyRole.Tank or ArenaEnemyRole.Charger or ArenaEnemyRole.Bomber => ArenaEnergyType.Tank,
+                ArenaEnemyRole.Hunter or ArenaEnemyRole.Orbiter => ArenaEnergyType.Hunter,
+                ArenaEnemyRole.Splitter => ArenaEnergyType.Splitter,
+                _ => ArenaEnergyType.Chaser
+            };
             Color color = type switch
             {
                 ArenaEnergyType.Shooter => new Color(116, 171, 207),
@@ -973,6 +1069,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float radius = MathHelper.Lerp(3f, telegraph.Radius, progress);
                 byte alpha = (byte)(MathHelper.Clamp(1f - progress, 0f, 1f) * 150f);
                 DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, radius), new Color((byte)220, (byte)228, (byte)235, alpha), 1.2f);
+            }
+            foreach (var entity in world.Query<ArenaSweepBeamComponent, PositionComponent>())
+            {
+                var beam = world.GetComponent<ArenaSweepBeamComponent>(entity);
+                Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
+                Color color = beam.IsActive ? new Color(255, 109, 188, 225) : new Color(255, 156, 211, 125);
+                DrawLine(start, start + beam.Direction * beam.Range, color, beam.IsActive ? 4f : 1f);
             }
             foreach (var entity in world.Query<ArenaShardComponent, PositionComponent>())
             {
