@@ -129,34 +129,41 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         if (back) { meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
                         if (meta.FrontEndScreen == 1)
                         {
-                            if (up) meta.MenuSelection = (meta.MenuSelection + 4) % 5;
-                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 5;
+                            if (up) meta.MenuSelection = (meta.MenuSelection + 5) % 6;
+                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 6;
                             if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
                             if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
                             if (confirm && meta.MenuSelection == 2) { meta.FrontEndScreen = 3; meta.MenuSelection = 0; }
                             if (confirm && meta.MenuSelection == 3) { meta.FrontEndScreen = 4; meta.MenuSelection = 0; }
-                            if (confirm && meta.MenuSelection == 4) meta.HomeOpen = false;
+                            if (confirm && meta.MenuSelection == 4) { meta.FrontEndScreen = 5; meta.MenuSelection = 0; }
+                            if (confirm && meta.MenuSelection == 5) meta.HomeOpen = false;
                         }
                         else if (meta.FrontEndScreen == 2)
                         {
                             if (up) meta.MenuSelection = (meta.MenuSelection + 2) % 3;
                             if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 3;
-                            if (confirm) { if (meta.InventorySlot == 0) meta.PrimaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; else meta.SecondaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
+                            if (confirm) { if (meta.InventorySlot == 0) meta.PrimaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; else meta.SecondaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; ApplyToPlayer(world, meta); meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
                         }
                         else if (meta.FrontEndScreen == 3)
                         {
                             if (up) meta.MenuSelection = (meta.MenuSelection + 2) % 3;
                             if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 3;
-                            if (confirm) { meta.Ability = (ArenaLoadoutAbility)meta.MenuSelection; meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
+                            if (confirm) { meta.Ability = (ArenaLoadoutAbility)meta.MenuSelection; ApplyToPlayer(world, meta); meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
                         }
                         else if (meta.FrontEndScreen == 4)
                         {
                             if (up) meta.MenuSelection = (meta.MenuSelection + 4) % 5;
                             if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 5;
                             if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) != 0) meta.EquippedMetaMask ^= 1 << meta.MenuSelection;
-                            if (purchaseFire && meta.Currency >= 8) { meta.Currency -= 8; meta.UnlockedMetaMask |= 1; Save(meta); }
-                            if (purchaseHull && meta.Currency >= 10) { meta.Currency -= 10; meta.UnlockedMetaMask |= 2; Save(meta); }
-                            if (purchaseBomb && meta.Currency >= 12) { meta.Currency -= 12; meta.UnlockedMetaMask |= 4; Save(meta); }
+                            if (confirm) ApplyToPlayer(world, meta);
+                        }
+                        else if (meta.FrontEndScreen == 5)
+                        {
+                            if (up) meta.MenuSelection = (meta.MenuSelection + 4) % 5;
+                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 5;
+                            int price = 8 + meta.MenuSelection * 4;
+                            if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) == 0 && meta.Currency >= price)
+                            { meta.Currency -= price; meta.UnlockedMetaMask |= 1 << meta.MenuSelection; Save(meta); }
                         }
                     }
                 }
@@ -192,8 +199,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 1;
                 menu.Title = $"ARCADE LOADOUT // META CORE {meta.Currency}";
-                menu.Entries = new[] { $"PRIMARY  {meta.PrimaryWeapon}", $"SECONDARY  {meta.SecondaryWeapon}", $"ABILITY  {meta.Ability}", "UNLOCKS & META UPGRADES", "BEGIN ENDLESS RUN" };
-                menu.Details = new[] { "Select your main weapon.", "Select your alternate weapon.", "Select your active ability.", "Buy, equip, or unequip persistent upgrades.", "A / ENTER to launch with this loadout." };
+                menu.Entries = new[] { $"PRIMARY  {meta.PrimaryWeapon}", $"SECONDARY  {meta.SecondaryWeapon}", $"ABILITY  {meta.Ability}", "META INVENTORY", "META SHOP", "BEGIN ENDLESS RUN" };
+                menu.Details = new[] { "Select your main weapon.", "Select your alternate weapon.", "Select your active ability.", "Equip or unequip unlocked upgrades.", "Buy locked upgrades with Meta Core.", "A / ENTER to launch with this loadout." };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
@@ -203,7 +210,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen && meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 4;
+                menu.Visible = meta.HomeOpen && meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 5;
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 if (meta.FrontEndScreen == 2)
@@ -218,11 +225,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.Entries = new[] { "MASS BOMB", "PHASE DASH", "REPAIR PULSE" };
                     menu.Details = new[] { "Damages every enemy in range.", "Shorter dash cooldown and longer i-frames.", "Restore hull instead of detonating." };
                 }
+                else if (meta.FrontEndScreen == 4)
+                {
+                    menu.Title = "META INVENTORY";
+                    menu.Entries = new[] { MetaLabel(meta, 0, "FIRE CIRCUIT"), MetaLabel(meta, 1, "HULL PLATING"), MetaLabel(meta, 2, "BOMB CELL"), MetaLabel(meta, 3, "RAY CAPACITOR"), MetaLabel(meta, 4, "DASH CORE") };
+                    menu.Details = new[] { "A equips or unequips unlocked upgrades.", "", "", "", "" };
+                }
                 else
                 {
-                    menu.Title = $"META INVENTORY // CORE {meta.Currency}";
-                    menu.Entries = new[] { "FIRE CIRCUIT", "HULL PLATING", "BOMB CELL", "RAY CAPACITOR", "DASH CORE" };
-                    menu.Details = new[] { "Equipped upgrades are bright; locked ones are unavailable.", "Buy: 1 Fire (8), 2 Hull (10), 3 Bomb (12).", "A equips or unequips unlocked upgrades.", "", "" };
+                    menu.Title = $"META SHOP // CORE {meta.Currency}";
+                    menu.Entries = new[] { "FIRE CIRCUIT  8", "HULL PLATING  12", "BOMB CELL  16", "RAY CAPACITOR  20", "DASH CORE  24" };
+                    menu.Details = new[] { "A purchases a locked upgrade.", "", "", "", "" };
                 }
                 world.AddComponent(entity, menu);
             }
@@ -279,14 +292,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);
-                weapon.FireRateLevel = meta.FireLevel;
-                weapon.AbilityInterval = Math.Max(3f, 8f - meta.BombLevel * .55f);
+                weapon.FireRateLevel = (meta.EquippedMetaMask & 1) != 0 ? 1 + meta.FireLevel : meta.FireLevel;
+                weapon.SpreadLevel = meta.PrimaryWeapon == ArenaLoadoutWeapon.Scatter ? 1 : 0;
+                weapon.ProjectileDamage = meta.PrimaryWeapon == ArenaLoadoutWeapon.Scatter ? 1.4f : meta.PrimaryWeapon == ArenaLoadoutWeapon.PrismRay ? 3f : 2f;
+                weapon.AbilityInterval = (meta.EquippedMetaMask & 4) != 0 ? Math.Max(3f, 6f - meta.BombLevel * .55f) : Math.Max(3f, 8f - meta.BombLevel * .55f);
                 var stats = world.GetComponent<StatsComponent>(player);
-                stats.MaxHealth = 10f + meta.HullLevel * 2f;
+                stats.MaxHealth = 10f + meta.HullLevel * 2f + ((meta.EquippedMetaMask & 2) != 0 ? 2f : 0f);
                 stats.Health = stats.MaxHealth;
                 world.AddComponent(player, weapon);
                 world.AddComponent(player, stats);
+                world.AddComponent(player, new ArenaLoadoutComponent(meta.PrimaryWeapon, meta.SecondaryWeapon, meta.Ability));
             }
+        }
+
+        private static string MetaLabel(ArenaMetaProgressionComponent meta, int index, string name)
+        {
+            bool unlocked = (meta.UnlockedMetaMask & (1 << index)) != 0;
+            bool equipped = (meta.EquippedMetaMask & (1 << index)) != 0;
+            return unlocked ? (equipped ? "[EQUIPPED] " + name : "[OWNED] " + name) : "[LOCKED] " + name;
         }
 
         private static void Load(ref ArenaMetaProgressionComponent meta)

@@ -446,6 +446,15 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    public struct ArenaLoadoutComponent
+    {
+        public ArenaLoadoutWeapon Primary;
+        public ArenaLoadoutWeapon Secondary;
+        public ArenaLoadoutAbility Ability;
+        public ArenaLoadoutComponent(ArenaLoadoutWeapon primary, ArenaLoadoutWeapon secondary, ArenaLoadoutAbility ability)
+        { Primary = primary; Secondary = secondary; Ability = ability; }
+    }
+
     public struct ArenaVisualComponent
     {
         public Vector2 BaseSize;
