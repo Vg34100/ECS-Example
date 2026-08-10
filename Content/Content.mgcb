@@ -32,3 +32,8 @@
 /processorParam:TextureFormat=Color
 /build:monochrome_tilemap_packed.png
 
+#begin Pixelate.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:Pixelate.fx
+

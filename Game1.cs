@@ -7,6 +7,7 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Level.Systems;
 using ECS_Base.Mechanics.Collision.Systems;
 using ECS_Base.Mechanics.Rendering.Systems;
+using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.Editor.Systems;
 using ECS_Base.GameConfigs;
@@ -27,6 +28,8 @@ namespace ECS_Base
         private KeyboardState _previousKeyboardState;
         private GamePadState _previousGamePadState;
         private bool _restartRequested;
+        private RenderTarget2D _presentationTarget;
+        private Effect _pixelateEffect;
 
         // Public properties for systems that configs might need to set
         public CameraSystem CameraSystem { get; set; }
@@ -90,6 +93,7 @@ namespace ECS_Base
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
             _font = Content.Load<SpriteFont>("Default");
+            _pixelateEffect = Content.Load<Effect>("Pixelate");
             _previousMouseWheel = Mouse.GetState().ScrollWheelValue;
 
             System.Console.WriteLine("=== LoadContent Started ===");
@@ -229,6 +233,13 @@ namespace ECS_Base
 
         protected override void Draw(GameTime gameTime)
         {
+            bool usePresentationFilter = TryGetPresentationFilter(out var pixelSize);
+            if (usePresentationFilter)
+            {
+                EnsurePresentationTarget();
+                GraphicsDevice.SetRenderTarget(_presentationTarget);
+            }
+
             GraphicsDevice.Clear(Color.Black);
 
             // Update camera matrix for sprite system
@@ -240,7 +251,45 @@ namespace ECS_Base
             // Draw all systems through the system manager
             _systemManager.Draw(_world);
 
+            if (usePresentationFilter)
+            {
+                GraphicsDevice.SetRenderTarget(null);
+                GraphicsDevice.Clear(Color.Black);
+                _pixelateEffect.Parameters["PixelSize"]?.SetValue(pixelSize);
+                _pixelateEffect.Parameters["ScreenSize"]?.SetValue(new Vector2(_presentationTarget.Width, _presentationTarget.Height));
+                _spriteBatch.Begin(samplerState: SamplerState.PointClamp, effect: _pixelateEffect);
+                _spriteBatch.Draw(_presentationTarget, GraphicsDevice.Viewport.Bounds, Color.White);
+                _spriteBatch.End();
+            }
+
             base.Draw(gameTime);
+        }
+
+        protected override void UnloadContent()
+        {
+            _presentationTarget?.Dispose();
+            base.UnloadContent();
+        }
+
+        private bool TryGetPresentationFilter(out float pixelSize)
+        {
+            foreach (var entity in _world.Query<PresentationFilterComponent>())
+            {
+                pixelSize = _world.GetComponent<PresentationFilterComponent>(entity).PixelSize;
+                return true;
+            }
+            pixelSize = 1f;
+            return false;
+        }
+
+        private void EnsurePresentationTarget()
+        {
+            int width = GraphicsDevice.PresentationParameters.BackBufferWidth;
+            int height = GraphicsDevice.PresentationParameters.BackBufferHeight;
+            if (_presentationTarget != null && _presentationTarget.Width == width && _presentationTarget.Height == height)
+                return;
+            _presentationTarget?.Dispose();
+            _presentationTarget = new RenderTarget2D(GraphicsDevice, width, height);
         }
     }
 }

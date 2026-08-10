@@ -57,6 +57,9 @@ namespace ECS_Base.GameConfigs
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());
 
+            var presentation = world.CreateEntity();
+            world.AddComponent(presentation, new PresentationFilterComponent(2f));
+
             var player = world.CreateEntity();
             world.AddComponent(player, new PositionComponent(632, 352));
             world.AddComponent(player, new VelocityComponent());
