@@ -417,41 +417,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             } while (Vector2.DistanceSquared(spawn, playerPosition) < safeDistance * safeDistance);
 
             var enemy = world.CreateEntity();
-            var (size, color, speed, health, range) = role switch
-            {
-                ArenaEnemyRole.Hunter => (new Vector2(15, 15), new Color(245, 116, 128), 110f, 2f, 0f),
-                ArenaEnemyRole.Splitter => (new Vector2(30, 30), new Color(190, 108, 218), 44f, 7f, 0f),
-                ArenaEnemyRole.Gunner => (new Vector2(18, 18), new Color(80, 190, 184), 55f, 3f, 180f),
-                ArenaEnemyRole.Turret => (new Vector2(23, 23), new Color(239, 184, 73), 0f, 5f, 280f),
-                ArenaEnemyRole.Charger => (new Vector2(24, 24), new Color(240, 91, 54), 96f, 6f, 0f),
-                ArenaEnemyRole.Bomber => (new Vector2(24, 24), new Color(245, 142, 72), 42f, 5f, 0f),
-                ArenaEnemyRole.Spikes => (new Vector2(21, 21), new Color(164, 82, 121), 0f, 4f, 0f),
-                ArenaEnemyRole.Shielder => (new Vector2(20, 20), new Color(98, 149, 241), 38f, 5f, 145f),
-                ArenaEnemyRole.Sweeper => (new Vector2(25, 25), new Color(222, 70, 166), 28f, 8f, 260f),
-                ArenaEnemyRole.Orbiter => (new Vector2(18, 18), new Color(92, 220, 151), 74f, 3f, 115f),
-                ArenaEnemyRole.Tank => (new Vector2(25, 25), new Color(183, 132, 99), 27f, 15f, 0f),
-                _ => (new Vector2(14, 14), new Color(191, 107, 121), 62f, 2f, 0f)
-            };
+            var definition = ArenaArchetypes.Enemy(role);
+            Vector2 size = definition.Size;
             world.AddComponent(enemy, new PositionComponent(spawn.X - size.X / 2f, spawn.Y - size.Y / 2f));
             world.AddComponent(enemy, new VelocityComponent());
             world.AddComponent(enemy, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
-            world.AddComponent(enemy, new StatsComponent(health, 1f, 0f, 1f));
+            world.AddComponent(enemy, new StatsComponent(definition.Health, 1f, 0f, 1f));
             world.AddComponent(enemy, new EnemyComponent());
             world.AddComponent(enemy, new FactionComponent(Faction.Enemy));
             world.AddComponent(enemy, new SeekTargetComponent(Faction.Player));
             world.AddComponent(enemy, new DeathDespawnComponent(1f));
-            world.AddComponent(enemy, new ArenaEnemyComponent(role, speed, range));
+            world.AddComponent(enemy, new ArenaEnemyComponent(role, definition.Speed, definition.PreferredRange));
             if (role == ArenaEnemyRole.Orbiter)
-                world.AddComponent(enemy, new OrbitTargetComponent(speed, range));
+                world.AddComponent(enemy, new OrbitTargetComponent(definition.Speed, definition.PreferredRange));
             if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Hunter or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
-                world.AddComponent(enemy, new ChaseTargetComponent(speed));
-            ArenaGlyphType glyph = role switch
-            {
-                ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret or ArenaEnemyRole.Sweeper => ArenaGlyphType.Diamond,
-                ArenaEnemyRole.Tank => ArenaGlyphType.Octagon,
-                _ => ArenaGlyphType.Triangle
-            };
-            world.AddComponent(enemy, new ArenaVisualComponent(size, color, Color.Black, 2f, glyph));
+                world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
+            world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
             var telegraph = world.CreateEntity();
             world.AddComponent(telegraph, new PositionComponent(spawn.X, spawn.Y));
             world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent());
