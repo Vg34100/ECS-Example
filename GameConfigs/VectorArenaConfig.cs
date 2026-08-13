@@ -11,12 +11,12 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
-using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.AI.Systems;
+using ECS_Base.Mechanics.Combat.Systems;
 
 namespace ECS_Base.GameConfigs
 {
@@ -44,6 +44,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaShieldSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
+            systemManager.AddSystem(new AreaAttackSystem(statsSystem));
             systemManager.AddSystem(new ArenaSweepBeamSystem(statsSystem));
             systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new CollisionSystem());

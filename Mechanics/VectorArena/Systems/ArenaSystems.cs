@@ -475,6 +475,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(boss, new StatsComponent(kind == ArenaBossKind.Eye ? 320 : kind == ArenaBossKind.Worm ? 300 : 280, 1f, 0f, 1f));
                 world.AddComponent(boss, new EnemyComponent());
+                world.AddComponent(boss, new FactionComponent(Faction.Enemy));
                 world.AddComponent(boss, new DeathDespawnComponent(1f));
                 world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, kind == ArenaBossKind.Eye ? 58f : 40f));
                 world.AddComponent(boss, new ArenaBossComponent(kind));
@@ -569,6 +570,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 22, 22), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(segment, new StatsComponent(35f, 1f, 0f, 1f));
                 world.AddComponent(segment, new EnemyComponent());
+                world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 0f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent(leaderId, i));
@@ -599,6 +601,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(minion, new ColliderComponent(new Rectangle(0, 0, 12, 12), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(minion, new StatsComponent(2f, 1f, 0f, 1f));
                 world.AddComponent(minion, new EnemyComponent());
+                world.AddComponent(minion, new FactionComponent(Faction.Enemy));
                 world.AddComponent(minion, new DeathDespawnComponent(1f));
                 world.AddComponent(minion, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, 118f));
                 world.AddComponent(minion, new ArenaVisualComponent(new Vector2(12, 12), new Color(238, 103, 119), Color.Black, 2f, ArenaGlyphType.Triangle));
@@ -1019,6 +1022,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         var ray = world.CreateEntity();
                         world.AddComponent(ray, new PositionComponent(center.X, center.Y));
                         world.AddComponent(ray, new ArenaRayComponent(aim.Direction));
+                        world.AddComponent(ray, new LineDamageComponent(aim.Direction, 280f, 18f, 6f, Faction.Enemy));
                     }
                     else if (secondary == ArenaLoadoutWeapon.Scatter)
                     {
@@ -1037,6 +1041,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         var bomb = world.CreateEntity();
                         world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
                         world.AddComponent(bomb, new ArenaBombComponent());
+                        world.AddComponent(bomb, new AreaDamageComponent(170f, 12f, Faction.Enemy, .2f));
                     }
                     else if (ability == ArenaLoadoutAbility.RepairPulse && world.TryGetComponent<StatsComponent>(entity, out var stats))
                     {
@@ -1077,20 +1082,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var ray = world.GetComponent<ArenaRayComponent>(entity);
                 ray.Lifetime -= deltaTime;
-                if (!ray.HasHit)
-                {
-                    Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
-                    foreach (var enemy in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
-                    {
-                        var stats = world.GetComponent<StatsComponent>(enemy);
-                        if (stats.IsDead) continue;
-                        Vector2 offset = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value) - start;
-                        float along = Vector2.Dot(offset, ray.Direction);
-                        if (along >= 0f && along <= ray.Range && (offset - ray.Direction * along).LengthSquared() < 18f * 18f)
-                            _stats.ApplyDamage(world, enemy, ApplyShield(world, enemy, ray.Damage), entity);
-                    }
-                    ray.HasHit = true;
-                }
+                ray.HasHit = true;
                 if (ray.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, ray);
             }
             foreach (var entity in world.Query<ArenaBombComponent, PositionComponent>())
@@ -1098,10 +1090,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var bomb = world.GetComponent<ArenaBombComponent>(entity); bomb.Lifetime -= deltaTime;
                 if (bomb.Lifetime <= 0f)
                 {
-                    Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
-                    foreach (var enemy in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
-                        if (Vector2.DistanceSquared(center, ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value)) < 170f * 170f)
-                            _stats.ApplyDamage(world, enemy, ApplyShield(world, enemy, 12f), entity);
                     removals.Add(entity);
                 }
                 else world.AddComponent(entity, bomb);
@@ -1385,6 +1373,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(child, new ColliderComponent(new Rectangle(0, 0, 12, 12), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(child, new StatsComponent(2f, 1f, 0f, 1f));
                 world.AddComponent(child, new EnemyComponent());
+                world.AddComponent(child, new FactionComponent(Faction.Enemy));
                 world.AddComponent(child, new DeathDespawnComponent(1f));
                 world.AddComponent(child, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, 92f));
                 world.AddComponent(child, new ArenaVisualComponent(new Vector2(12, 12), new Color(213, 150, 239), Color.Black, 1f, ArenaGlyphType.Triangle));
