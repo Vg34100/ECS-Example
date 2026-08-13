@@ -443,6 +443,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new ArenaEnemyComponent(role, speed, range));
             if (role == ArenaEnemyRole.Orbiter)
                 world.AddComponent(enemy, new OrbitTargetComponent(speed, range));
+            if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Hunter or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
+                world.AddComponent(enemy, new ChaseTargetComponent(speed));
             ArenaGlyphType glyph = role switch
             {
                 ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret or ArenaEnemyRole.Sweeper => ArenaGlyphType.Diamond,
@@ -799,6 +801,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     velocity.Value = Vector2.Zero;
                     world.AddComponent(entity, velocity);
+                    continue;
+                }
+                // Core chase archetypes are owned by the shared targeting movement system.
+                if (world.HasComponent<ChaseTargetComponent>(entity))
+                {
+                    enemy.ContactCooldown = Math.Max(0f, enemy.ContactCooldown - deltaTime);
+                    world.AddComponent(entity, enemy);
                     continue;
                 }
                 Vector2 toPlayer = playerPosition - GetCenter(world, entity, position.Value);

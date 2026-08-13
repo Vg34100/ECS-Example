@@ -38,6 +38,13 @@ namespace ECS_Base.Mechanics.AI.Systems
         {
             foreach (var entity in world.Query<SeekTargetComponent, PositionComponent, VelocityComponent>())
             {
+                if (world.TryGetComponent<StatsComponent>(entity, out var selfStats) && selfStats.IsDead)
+                {
+                    var stopped = world.GetComponent<VelocityComponent>(entity);
+                    stopped.Value = Vector2.Zero;
+                    world.AddComponent(entity, stopped);
+                    continue;
+                }
                 var seek = world.GetComponent<SeekTargetComponent>(entity);
                 Entity target = FindEntity(world, seek.TargetId);
                 if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
