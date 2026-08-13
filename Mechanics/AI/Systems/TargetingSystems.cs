@@ -1,0 +1,73 @@
+using System;
+using ECS_Base.Mechanics.AI.Components;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.AI.Systems
+{
+    public class TargetSelectionSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            foreach (var entity in world.Query<SeekTargetComponent, PositionComponent>())
+            {
+                var seek = world.GetComponent<SeekTargetComponent>(entity);
+                seek.RetargetTimer -= deltaTime;
+                if (seek.RetargetTimer > 0f) { world.AddComponent(entity, seek); continue; }
+                seek.RetargetTimer = seek.RetargetInterval;
+                seek.TargetId = -1;
+                float bestDistance = float.MaxValue;
+                Vector2 origin = world.GetComponent<PositionComponent>(entity).Value;
+                foreach (var candidate in world.Query<TargetableComponent, FactionComponent, PositionComponent>())
+                {
+                    if (candidate.Id == entity.Id || world.GetComponent<FactionComponent>(candidate).Value != seek.DesiredFaction) continue;
+                    if (world.TryGetComponent<StatsComponent>(candidate, out var stats) && stats.IsDead) continue;
+                    float distance = Vector2.DistanceSquared(origin, world.GetComponent<PositionComponent>(candidate).Value);
+                    if (distance < bestDistance) { bestDistance = distance; seek.TargetId = candidate.Id; }
+                }
+                world.AddComponent(entity, seek);
+            }
+        }
+    }
+
+    public class TargetMovementSystem
+    {
+        public void Update(World world)
+        {
+            foreach (var entity in world.Query<SeekTargetComponent, PositionComponent, VelocityComponent>())
+            {
+                var seek = world.GetComponent<SeekTargetComponent>(entity);
+                Entity target = FindEntity(world, seek.TargetId);
+                if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
+                Vector2 offset = targetPosition.Value - world.GetComponent<PositionComponent>(entity).Value;
+                if (offset.LengthSquared() < .001f) continue;
+                Vector2 direction = Vector2.Normalize(offset);
+                var velocity = world.GetComponent<VelocityComponent>(entity);
+                if (world.TryGetComponent<ChaseTargetComponent>(entity, out var chase))
+                    velocity.Value = offset.Length() > chase.StopDistance ? direction * chase.Speed : Vector2.Zero;
+                else if (world.TryGetComponent<MaintainRangeComponent>(entity, out var range))
+                {
+                    float distance = offset.Length();
+                    velocity.Value = distance > range.PreferredDistance + range.Tolerance ? direction * range.Speed :
+                        distance < range.PreferredDistance - range.Tolerance ? -direction * range.Speed : Vector2.Zero;
+                }
+                else if (world.TryGetComponent<OrbitTargetComponent>(entity, out var orbit))
+                {
+                    float distance = offset.Length();
+                    Vector2 tangent = new Vector2(-direction.Y, direction.X) * orbit.Direction;
+                    float correction = MathHelper.Clamp((distance - orbit.PreferredDistance) / Math.Max(1f, orbit.PreferredDistance), -.55f, .55f);
+                    velocity.Value = Vector2.Normalize(tangent + direction * correction) * orbit.Speed;
+                }
+                world.AddComponent(entity, velocity);
+            }
+        }
+
+        private static Entity FindEntity(World world, int id)
+        {
+            foreach (var entity in world.GetEntities()) if (entity.Id == id) return entity;
+            return null;
+        }
+    }
+}

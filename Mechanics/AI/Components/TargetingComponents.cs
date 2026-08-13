@@ -1,0 +1,56 @@
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.AI.Components
+{
+    /// <summary>Small, reusable relationship label used by target selection and damage rules.</summary>
+    public enum Faction { Neutral, Player, Enemy }
+
+    public struct FactionComponent
+    {
+        public Faction Value;
+        public FactionComponent(Faction value) { Value = value; }
+    }
+
+    /// <summary>Marks an entity as an eligible target. It does not prescribe who may target it.</summary>
+    public struct TargetableComponent { }
+
+    /// <summary>Continuously resolves the closest alive target from a faction.</summary>
+    public struct SeekTargetComponent
+    {
+        public Faction DesiredFaction;
+        public int TargetId;
+        public float RetargetTimer;
+        public float RetargetInterval;
+
+        public SeekTargetComponent(Faction desiredFaction, float retargetInterval = .2f)
+        { DesiredFaction = desiredFaction; TargetId = -1; RetargetTimer = 0f; RetargetInterval = retargetInterval; }
+    }
+
+    /// <summary>Moves toward a resolved target until StopDistance is reached.</summary>
+    public struct ChaseTargetComponent
+    {
+        public float Speed;
+        public float StopDistance;
+        public ChaseTargetComponent(float speed, float stopDistance = 0f) { Speed = speed; StopDistance = stopDistance; }
+    }
+
+    /// <summary>Maintains a preferred distance instead of always rushing the target.</summary>
+    public struct MaintainRangeComponent
+    {
+        public float Speed;
+        public float PreferredDistance;
+        public float Tolerance;
+        public MaintainRangeComponent(float speed, float preferredDistance, float tolerance = 18f)
+        { Speed = speed; PreferredDistance = preferredDistance; Tolerance = tolerance; }
+    }
+
+    /// <summary>Moves tangentially around a resolved target while lightly correcting inward/outward.</summary>
+    public struct OrbitTargetComponent
+    {
+        public float Speed;
+        public float PreferredDistance;
+        public float Direction;
+        public OrbitTargetComponent(float speed, float preferredDistance, float direction = 1f)
+        { Speed = speed; PreferredDistance = preferredDistance; Direction = direction; }
+    }
+}

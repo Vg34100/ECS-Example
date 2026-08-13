@@ -19,6 +19,7 @@ using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
+using ECS_Base.Mechanics.AI.Components;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
@@ -436,8 +437,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(enemy, new StatsComponent(health, 1f, 0f, 1f));
             world.AddComponent(enemy, new EnemyComponent());
+            world.AddComponent(enemy, new FactionComponent(Faction.Enemy));
+            world.AddComponent(enemy, new SeekTargetComponent(Faction.Player));
             world.AddComponent(enemy, new DeathDespawnComponent(1f));
             world.AddComponent(enemy, new ArenaEnemyComponent(role, speed, range));
+            if (role == ArenaEnemyRole.Orbiter)
+                world.AddComponent(enemy, new OrbitTargetComponent(speed, range));
             ArenaGlyphType glyph = role switch
             {
                 ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret or ArenaEnemyRole.Sweeper => ArenaGlyphType.Diamond,

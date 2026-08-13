@@ -15,6 +15,8 @@ using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
+using ECS_Base.Mechanics.AI.Components;
+using ECS_Base.Mechanics.AI.Systems;
 
 namespace ECS_Base.GameConfigs
 {
@@ -36,7 +38,9 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaProgressionSystem());
             systemManager.AddSystem(new TopDownMovementSystem());
             systemManager.AddSystem(new ArenaDashSystem());
+            systemManager.AddSystem(new TargetSelectionSystem());
             systemManager.AddSystem(new ArenaEnemySystem());
+            systemManager.AddSystem(new TargetMovementSystem());
             systemManager.AddSystem(new ArenaShieldSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
@@ -79,6 +83,8 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new TopDownMovementComponent(155f));
             world.AddComponent(player, new InputComponent());
             world.AddComponent(player, new PlayerComponent());
+            world.AddComponent(player, new FactionComponent(Faction.Player));
+            world.AddComponent(player, new TargetableComponent());
             world.AddComponent(player, new CameraTargetComponent(true));
             world.AddComponent(player, new StatsComponent(10f, 1f, 0f, 1f));
             world.AddComponent(player, new InvulnerabilityOnHitComponent(0.65f));
