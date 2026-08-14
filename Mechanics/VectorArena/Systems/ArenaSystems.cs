@@ -789,7 +789,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     var beam = world.CreateEntity();
                     Vector2 beamOrigin = GetCenter(world, entity, position.Value);
                     world.AddComponent(beam, new PositionComponent(beamOrigin.X, beamOrigin.Y));
-                    world.AddComponent(beam, new ArenaSweepBeamComponent(direction));
+                    world.AddComponent(beam, new TelegraphedLineHazardComponent(direction, 420f, 13f, 2f, Faction.Player));
                     enemy.ShotCooldown = 2.3f;
                 }
                 if (enemy.Role == ArenaEnemyRole.Shooter)
@@ -864,46 +864,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             float cos = MathF.Cos(angle); float sin = MathF.Sin(angle);
             return new Vector2(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
-        }
-    }
-
-    public class ArenaSweepBeamSystem
-    {
-        private readonly StatsSystem _stats;
-        public ArenaSweepBeamSystem(StatsSystem stats) { _stats = stats; }
-
-        public void Update(World world, float deltaTime)
-        {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
-            Entity player = null;
-            Vector2 playerCenter = Vector2.Zero;
-            foreach (var entity in world.Query<PlayerComponent, PositionComponent>())
-            {
-                player = entity;
-                playerCenter = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                break;
-            }
-            var remove = new List<Entity>();
-            foreach (var entity in world.Query<ArenaSweepBeamComponent, PositionComponent>())
-            {
-                var beam = world.GetComponent<ArenaSweepBeamComponent>(entity);
-                if (beam.ChargeTime > 0f) beam.ChargeTime -= deltaTime;
-                else beam.ActiveTime -= deltaTime;
-                if (beam.IsActive && !beam.HasDamaged && player != null)
-                {
-                    Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
-                    Vector2 offset = playerCenter - start;
-                    float along = Vector2.Dot(offset, beam.Direction);
-                    if (along >= 0f && along <= beam.Range && (offset - beam.Direction * along).LengthSquared() <= 13f * 13f)
-                    {
-                        if (_stats.ApplyDamage(world, player, 2f, entity) > 0f)
-                            world.AddComponent(player, new ArenaHurtFeedbackComponent(-beam.Direction));
-                        beam.HasDamaged = true;
-                    }
-                }
-                if (beam.ActiveTime <= 0f) remove.Add(entity); else world.AddComponent(entity, beam);
-            }
-            foreach (var entity in remove) world.RemoveEntity(entity);
         }
     }
 
@@ -1483,9 +1443,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 byte alpha = (byte)(MathHelper.Clamp(1f - progress, 0f, 1f) * 150f);
                 DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, radius), new Color((byte)220, (byte)228, (byte)235, alpha), 1.2f);
             }
-            foreach (var entity in world.Query<ArenaSweepBeamComponent, PositionComponent>())
+            foreach (var entity in world.Query<TelegraphedLineHazardComponent, PositionComponent>())
             {
-                var beam = world.GetComponent<ArenaSweepBeamComponent>(entity);
+                var beam = world.GetComponent<TelegraphedLineHazardComponent>(entity);
                 Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
                 Color color = beam.IsActive ? new Color(255, 109, 188, 225) : new Color(255, 156, 211, 125);
                 DrawLine(start, start + beam.Direction * beam.Range, color, beam.IsActive ? 4f : 1f);
@@ -1889,7 +1849,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int enemies = 0, projectiles = 0, beams = 0;
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>()) if (!world.GetComponent<StatsComponent>(entity).IsDead) enemies++;
             foreach (var entity in world.Query<ArenaProjectileComponent>()) projectiles++;
-            foreach (var entity in world.Query<ArenaSweepBeamComponent>()) beams++;
+            foreach (var entity in world.Query<TelegraphedLineHazardComponent>()) beams++;
             foreach (var entity in world.Query<UITextComponent, ArenaDebugTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);

@@ -51,7 +51,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaWeaponSystem());
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));
-            systemManager.AddSystem(new ArenaSweepBeamSystem(statsSystem));
+            systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem));
             systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new CollisionSystem());
             systemManager.AddSystem(new ArenaTrailSystem());
