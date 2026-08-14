@@ -470,6 +470,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, new DeathDespawnComponent(1f));
                 world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, kind == ArenaBossKind.Eye ? 58f : 40f));
                 world.AddComponent(boss, new ArenaBossComponent(kind));
+                world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
+                world.AddComponent(boss, new BossPresentationComponent(kind == ArenaBossKind.Eye ? "THE WATCHER" : kind == ArenaBossKind.Worm ? "THE DIVIDER" : "THE FALSE MIND"));
                 world.AddComponent(boss, new ArenaVisualComponent(size, kind == ArenaBossKind.Eye ? new Color(220, 72, 92) : kind == ArenaBossKind.Worm ? new Color(101, 190, 111) : new Color(164, 92, 220), Color.Black, 3f, ArenaGlyphType.Octagon));
                 Vector2 arenaCenter = new Vector2(_arena.Center.X, _arena.Center.Y);
                 if (kind == ArenaBossKind.Worm) SpawnWormSegments(world, boss, arenaCenter);
