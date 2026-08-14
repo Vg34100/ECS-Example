@@ -432,6 +432,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new OrbitTargetComponent(definition.Speed, definition.PreferredRange));
             if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Hunter or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
                 world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
+            if (role == ArenaEnemyRole.Charger)
+                world.AddComponent(enemy, new ChargeAtTargetComponent(definition.Speed, definition.Speed * 2.2f, 210f));
             if (role == ArenaEnemyRole.Splitter)
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
@@ -787,7 +789,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     continue;
                 }
                 // Core chase archetypes are owned by the shared targeting movement system.
-                if (world.HasComponent<ChaseTargetComponent>(entity))
+                if (world.HasComponent<ChaseTargetComponent>(entity) || world.HasComponent<ChargeAtTargetComponent>(entity))
                 {
                     enemy.ContactCooldown = Math.Max(0f, enemy.ContactCooldown - deltaTime);
                     world.AddComponent(entity, enemy);

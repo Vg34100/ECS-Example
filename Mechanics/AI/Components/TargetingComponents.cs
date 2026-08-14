@@ -53,4 +53,14 @@ namespace ECS_Base.Mechanics.AI.Components
         public OrbitTargetComponent(float speed, float preferredDistance, float direction = 1f)
         { Speed = speed; PreferredDistance = preferredDistance; Direction = direction; }
     }
+
+    /// <summary>Reusable acceleration phase for an entity that charges once it reaches a trigger range.</summary>
+    public struct ChargeAtTargetComponent
+    {
+        public float CruiseSpeed;
+        public float ChargeSpeed;
+        public float TriggerDistance;
+        public ChargeAtTargetComponent(float cruiseSpeed, float chargeSpeed, float triggerDistance)
+        { CruiseSpeed = cruiseSpeed; ChargeSpeed = chargeSpeed; TriggerDistance = triggerDistance; }
+    }
 }

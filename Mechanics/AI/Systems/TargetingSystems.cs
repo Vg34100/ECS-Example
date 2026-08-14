@@ -54,6 +54,8 @@ namespace ECS_Base.Mechanics.AI.Systems
                 var velocity = world.GetComponent<VelocityComponent>(entity);
                 if (world.TryGetComponent<ChaseTargetComponent>(entity, out var chase))
                     velocity.Value = offset.Length() > chase.StopDistance ? direction * chase.Speed : Vector2.Zero;
+                else if (world.TryGetComponent<ChargeAtTargetComponent>(entity, out var charge))
+                    velocity.Value = direction * (offset.Length() <= charge.TriggerDistance ? charge.ChargeSpeed : charge.CruiseSpeed);
                 else if (world.TryGetComponent<MaintainRangeComponent>(entity, out var range))
                 {
                     float distance = offset.Length();
