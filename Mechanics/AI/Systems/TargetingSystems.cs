@@ -79,4 +79,28 @@ namespace ECS_Base.Mechanics.AI.Systems
             return null;
         }
     }
+
+    public class FollowEntitySystem
+    {
+        public void Update(World world)
+        {
+            foreach (var entity in world.Query<FollowEntityComponent, PositionComponent, VelocityComponent>())
+            {
+                var follow = world.GetComponent<FollowEntityComponent>(entity);
+                var velocity = world.GetComponent<VelocityComponent>(entity);
+                if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
+                { velocity.Value = Vector2.Zero; world.AddComponent(entity, velocity); continue; }
+                Entity leader = FindEntity(world, follow.LeaderId);
+                if (leader == null || !world.TryGetComponent<PositionComponent>(leader, out var leaderPosition))
+                { velocity.Value = Vector2.Zero; world.AddComponent(entity, velocity); continue; }
+                Vector2 offset = leaderPosition.Value - world.GetComponent<PositionComponent>(entity).Value;
+                velocity.Value = offset.LengthSquared() > follow.DesiredDistance * follow.DesiredDistance
+                    ? Vector2.Normalize(offset) * follow.Speed : Vector2.Zero;
+                world.AddComponent(entity, velocity);
+            }
+        }
+
+        private static Entity FindEntity(World world, int id)
+        { foreach (var entity in world.GetEntities()) if (entity.Id == id) return entity; return null; }
+    }
 }

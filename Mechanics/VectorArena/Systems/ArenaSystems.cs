@@ -535,7 +535,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, velocity);
             }
 
-            UpdateWormSegments(world, deltaTime);
             UpdateBrainGhosts(world, deltaTime);
         }
         private static bool HasBoss(World world) { foreach (var e in world.Query<ArenaBossComponent>()) return true; return false; }
@@ -566,7 +565,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 0f));
-                world.AddComponent(segment, new ArenaWormSegmentComponent(leaderId, i));
+                world.AddComponent(segment, new FollowEntityComponent(leaderId, 150f, 20f));
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205 - i * 9, 123), Color.Black, 2f, ArenaGlyphType.Octagon));
                 leaderId = segment.Id;
             }
@@ -607,24 +606,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var telegraph = world.CreateEntity();
             world.AddComponent(telegraph, new PositionComponent(center.X, center.Y));
             world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(.28f, radius));
-        }
-
-        private static void UpdateWormSegments(World world, float deltaTime)
-        {
-            foreach (var segment in world.Query<ArenaWormSegmentComponent, PositionComponent, VelocityComponent, StatsComponent>())
-            {
-                if (world.GetComponent<StatsComponent>(segment).IsDead) continue;
-                var link = world.GetComponent<ArenaWormSegmentComponent>(segment);
-                Entity leader = null;
-                foreach (var candidate in world.GetEntities()) if (candidate.Id == link.LeaderId) { leader = candidate; break; }
-                if (leader == null || !world.TryGetComponent<PositionComponent>(leader, out var leaderPosition)) continue;
-                Vector2 target = ArenaEnemySystem.GetCenter(world, leader, leaderPosition.Value);
-                Vector2 current = ArenaEnemySystem.GetCenter(world, segment, world.GetComponent<PositionComponent>(segment).Value);
-                Vector2 offset = target - current;
-                var velocity = world.GetComponent<VelocityComponent>(segment);
-                velocity.Value = offset.LengthSquared() > 20f * 20f ? Vector2.Normalize(offset) * 150f : Vector2.Zero;
-                world.AddComponent(segment, velocity);
-            }
         }
 
         private static void UpdateBrainGhosts(World world, float deltaTime)

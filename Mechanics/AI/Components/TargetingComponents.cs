@@ -63,4 +63,14 @@ namespace ECS_Base.Mechanics.AI.Components
         public ChargeAtTargetComponent(float cruiseSpeed, float chargeSpeed, float triggerDistance)
         { CruiseSpeed = cruiseSpeed; ChargeSpeed = chargeSpeed; TriggerDistance = triggerDistance; }
     }
+
+    /// <summary>Follows a specific entity while preserving a small separation, useful for chains and companions.</summary>
+    public struct FollowEntityComponent
+    {
+        public int LeaderId;
+        public float Speed;
+        public float DesiredDistance;
+        public FollowEntityComponent(int leaderId, float speed, float desiredDistance = 20f)
+        { LeaderId = leaderId; Speed = speed; DesiredDistance = desiredDistance; }
+    }
 }
