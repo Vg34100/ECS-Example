@@ -432,6 +432,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new OrbitTargetComponent(definition.Speed, definition.PreferredRange));
             if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Hunter or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
                 world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
+            if (role == ArenaEnemyRole.Splitter)
+                world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
             var telegraph = world.CreateEntity();
             world.AddComponent(telegraph, new PositionComponent(spawn.X, spawn.Y));
@@ -1326,8 +1328,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                 Color accent = world.TryGetComponent<ArenaVisualComponent>(entity, out var visual) ? visual.FillColor : Color.White;
                 SpawnDeathBurst(world, center, accent, entity.Id);
-                if (enemy.Role == ArenaEnemyRole.Splitter)
-                    SpawnSplitChildren(world, center);
+                if (world.TryGetComponent<SplitOnDeathComponent>(entity, out var split))
+                    SpawnSplitChildren(world, center, split);
                 if (world.TryGetComponent<ArenaBossComponent>(entity, out _))
                 {
                     var ghosts = new List<Entity>();
@@ -1352,20 +1354,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
-        private static void SpawnSplitChildren(World world, Vector2 center)
+        private static void SpawnSplitChildren(World world, Vector2 center, SplitOnDeathComponent split)
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < split.Count; i++)
             {
-                float angle = i * MathF.Tau / 3f;
+                float angle = i * MathF.Tau / split.Count;
                 var child = world.CreateEntity();
                 world.AddComponent(child, new PositionComponent(center.X + MathF.Cos(angle) * 8f, center.Y + MathF.Sin(angle) * 8f));
                 world.AddComponent(child, new VelocityComponent());
                 world.AddComponent(child, new ColliderComponent(new Rectangle(0, 0, 12, 12), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(child, new StatsComponent(2f, 1f, 0f, 1f));
+                world.AddComponent(child, new StatsComponent(split.ChildHealth, 1f, 0f, 1f));
                 world.AddComponent(child, new EnemyComponent());
                 world.AddComponent(child, new FactionComponent(Faction.Enemy));
                 world.AddComponent(child, new DeathDespawnComponent(1f));
-                world.AddComponent(child, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, 92f));
+                world.AddComponent(child, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, split.ChildSpeed));
                 world.AddComponent(child, new ArenaVisualComponent(new Vector2(12, 12), new Color(213, 150, 239), Color.Black, 1f, ArenaGlyphType.Triangle));
             }
         }
