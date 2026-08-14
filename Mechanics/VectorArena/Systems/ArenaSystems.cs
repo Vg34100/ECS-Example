@@ -465,6 +465,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, new StatsComponent(definition.Health, 1f, 0f, 1f));
                 world.AddComponent(boss, new EnemyComponent());
                 world.AddComponent(boss, new FactionComponent(Faction.Enemy));
+                world.AddComponent(boss, new SeekTargetComponent(Faction.Player));
                 world.AddComponent(boss, new DeathDespawnComponent(1f));
                 world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, definition.Speed));
                 world.AddComponent(boss, new ArenaBossComponent(kind));
@@ -474,90 +475,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 arenaCenter = new Vector2(_arena.Center.X, _arena.Center.Y);
                 if (kind == ArenaBossKind.Worm) SpawnWormSegments(world, boss, arenaCenter);
                 if (kind == ArenaBossKind.Brain) SpawnBrainGhosts(world, boss, arenaCenter);
+                if (kind == ArenaBossKind.Eye)
+                    world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "eye-tell", "eye-dash", "eye-recover" }, new[] { .22f, .48f, 1.5f }));
+                else if (kind == ArenaBossKind.Brain)
+                {
+                    world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "brain-telegraph" }, new[] { 1.15f }));
+                    world.AddComponent(boss, new OrbitTargetComponent(43f, 100f));
+                }
+                else
+                    world.AddComponent(boss, new ChaseTargetComponent(52f));
                 run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
 
-            if (!TryGetPlayer(world, out var playerCenter)) return;
-            foreach (var boss in world.Query<ArenaBossComponent, PositionComponent, VelocityComponent, StatsComponent>().ToList())
-            {
-                var stats = world.GetComponent<StatsComponent>(boss);
-                if (stats.IsDead) continue;
-                if (!world.TryGetComponent<BossPhaseComponent>(boss, out var phase)) continue;
-                var component = world.GetComponent<ArenaBossComponent>(boss);
-                var position = world.GetComponent<PositionComponent>(boss);
-                var velocity = world.GetComponent<VelocityComponent>(boss);
-                Vector2 center = ArenaEnemySystem.GetCenter(world, boss, position.Value);
-                Vector2 towardPlayer = playerCenter - center;
-                if (towardPlayer.LengthSquared() > .01f) towardPlayer.Normalize();
-                phase.Timer -= deltaTime;
-                switch (component.Kind)
-                {
-                    case ArenaBossKind.Eye:
-                        // A short tell, then a committed cross-arena dash and two small eyes.
-                        if (phase.Timer <= 0f && component.Spawned == 0)
-                        {
-                            component.DashDirection = towardPlayer;
-                            phase.Timer = .22f;
-                            phase.Phase = 1;
-                            component.Spawned = 1;
-                            velocity.Value = Vector2.Zero;
-                            RequestBossAction(world, "telegraph", center, component.DashDirection, 48f);
-                        }
-                        else if (component.Spawned == 1 && phase.Timer <= 0f)
-                        {
-                            phase.Timer = .48f;
-                            phase.Phase = 2;
-                            component.Spawned = 2;
-                            velocity.Value = component.DashDirection * 330f;
-                            RequestBossAction(world, "eye-minions", center, component.DashDirection);
-                        }
-                        else if (component.Spawned == 2 && phase.Timer <= 0f)
-                        {
-                            phase.Timer = 1.5f;
-                            phase.Phase = 0;
-                            component.Spawned = 0;
-                            velocity.Value = towardPlayer * 48f;
-                        }
-                        break;
-                    case ArenaBossKind.Worm:
-                        velocity.Value = towardPlayer * 52f;
-                        break;
-                    case ArenaBossKind.Brain:
-                        // The core gently drifts while harmless decoys orbit it; only the core owns a collider.
-                        velocity.Value = towardPlayer * 34f + new Vector2(-towardPlayer.Y, towardPlayer.X) * 26f;
-                        if (phase.Timer <= 0f)
-                        {
-                            phase.Timer = 1.15f;
-                            phase.Phase++;
-                            RequestBossAction(world, "telegraph", center, towardPlayer, 55f);
-                        }
-                        break;
-                }
-                world.AddComponent(boss, component);
-                world.AddComponent(boss, phase);
-                world.AddComponent(boss, velocity);
-            }
-
         }
         private static bool HasBoss(World world) { foreach (var e in world.Query<ArenaBossComponent>()) return true; return false; }
-
-        private static bool TryGetPlayer(World world, out Vector2 center)
-        {
-            foreach (var player in world.Query<PlayerComponent, PositionComponent>())
-            {
-                center = ArenaEnemySystem.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value);
-                return true;
-            }
-            center = Vector2.Zero;
-            return false;
-        }
-
-        private static void RequestBossAction(World world, string actionId, Vector2 position, Vector2 direction, float magnitude = 0f)
-        {
-            var request = world.CreateEntity();
-            world.AddComponent(request, new BossActionRequestComponent(actionId, position, direction, magnitude));
-        }
 
         internal static void SpawnWormSegments(World world, Entity head, Vector2 center)
         {
@@ -628,11 +560,32 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<BossActionRequestComponent>().ToList())
             {
                 var request = world.GetComponent<BossActionRequestComponent>(entity);
-                if (request.ActionId == "telegraph") ArenaBossSystem.SpawnBossTelegraph(world, request.Position, request.Magnitude);
-                else if (request.ActionId == "eye-minions") ArenaBossSystem.SpawnEyeMinions(world, request.Position);
+                Entity source = EntityLookup.Find(world, request.SourceId);
+                Vector2 center = request.Position;
+                if (source != null && world.TryGetComponent<PositionComponent>(source, out var sourcePosition))
+                    center = ArenaEnemySystem.GetCenter(world, source, sourcePosition.Value);
+                if (request.ActionId == "eye-tell")
+                {
+                    ArenaBossSystem.SpawnBossTelegraph(world, center, 48f);
+                    SetVelocity(world, source, Vector2.Zero);
+                }
+                else if (request.ActionId == "eye-dash")
+                {
+                    SetVelocity(world, source, request.Direction * 330f);
+                    ArenaBossSystem.SpawnEyeMinions(world, center);
+                }
+                else if (request.ActionId == "eye-recover") SetVelocity(world, source, request.Direction * 48f);
+                else if (request.ActionId == "brain-telegraph") ArenaBossSystem.SpawnBossTelegraph(world, center, 55f);
                 remove.Add(entity);
             }
             foreach (var entity in remove) world.RemoveEntity(entity);
+        }
+
+        private static void SetVelocity(World world, Entity entity, Vector2 value)
+        {
+            if (entity == null || !world.TryGetComponent<VelocityComponent>(entity, out var velocity)) return;
+            velocity.Value = value;
+            world.AddComponent(entity, velocity);
         }
     }
 
