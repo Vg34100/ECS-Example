@@ -12,6 +12,7 @@ using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.UI.Components;
+using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.AI.Components;
@@ -35,6 +36,7 @@ namespace ECS_Base.GameConfigs
 
             var statsSystem = new StatsSystem();
             systemManager.AddSystem(new ArenaMetaSystem());
+            systemManager.AddSystem(new UINavigationSystem());
             systemManager.AddSystem(new ArenaInputSystem(new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaProgressionSystem());
             systemManager.AddSystem(new TopDownMovementSystem());
@@ -80,6 +82,9 @@ namespace ECS_Base.GameConfigs
             var meta = world.CreateEntity();
             world.AddComponent(meta, new ArenaMetaProgressionComponent());
             world.AddComponent(meta, new UnlockStateComponent(1, 1));
+            world.AddComponent(meta, new UIScreenComponent("vector-arena-front-end", true));
+            world.AddComponent(meta, new UISelectionCursorComponent(4));
+            world.AddComponent(meta, new UISelectionCommandComponent());
 
             var presentation = world.CreateEntity();
             world.AddComponent(presentation, new PresentationFilterComponent(0.18f, 0.75f, 0.012f));

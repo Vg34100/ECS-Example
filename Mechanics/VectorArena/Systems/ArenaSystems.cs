@@ -93,14 +93,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
     public class ArenaMetaSystem
     {
-        private KeyboardState _previousKeyboard;
-        private GamePadState _previousGamePad;
         private static readonly string SavePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ECS-Base", "vector-arena-meta.json");
 
         public void Update(World world)
         {
-            var keyboard = Keyboard.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>())
             {
                 var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
@@ -112,18 +108,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (meta.HomeOpen)
                 {
-                    bool confirm = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) ||
-                                   (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released);
-                    bool up = keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up) || gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released;
-                    bool down = keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down) || gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released;
-                    bool back = keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape) || gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released;
-                    bool purchaseFire = keyboard.IsKeyDown(Keys.D1) && _previousKeyboard.IsKeyUp(Keys.D1);
-                    bool purchaseHull = keyboard.IsKeyDown(Keys.D2) && _previousKeyboard.IsKeyUp(Keys.D2);
-                    bool purchaseBomb = keyboard.IsKeyDown(Keys.D3) && _previousKeyboard.IsKeyUp(Keys.D3);
+                    var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
+                    var command = world.GetComponent<UISelectionCommandComponent>(entity);
+                    int itemCount = meta.FrontEndScreen == 0 ? 4 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 3 : 5;
+                    cursor.Count = itemCount;
+                    meta.MenuSelection = cursor.Index;
+                    bool confirm = command.Confirm;
+                    bool back = command.Cancel;
                     if (meta.FrontEndScreen == 0)
                     {
-                        if (up) meta.MenuSelection = (meta.MenuSelection + 3) % 4;
-                        if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 4;
                         if (confirm && meta.MenuSelection == 0) { meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
                     }
                     else
@@ -131,8 +124,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         if (back) { meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
                         if (meta.FrontEndScreen == 1)
                         {
-                            if (up) meta.MenuSelection = (meta.MenuSelection + 5) % 6;
-                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 6;
                             if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
                             if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
                             if (confirm && meta.MenuSelection == 2) { meta.FrontEndScreen = 3; meta.MenuSelection = 0; }
@@ -142,32 +133,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 2)
                         {
-                            if (up) meta.MenuSelection = (meta.MenuSelection + 2) % 3;
-                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 3;
                             if (confirm) { if (meta.InventorySlot == 0) meta.PrimaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; else meta.SecondaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; ApplyToPlayer(world, meta); meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
                         }
                         else if (meta.FrontEndScreen == 3)
                         {
-                            if (up) meta.MenuSelection = (meta.MenuSelection + 2) % 3;
-                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 3;
                             if (confirm) { meta.Ability = (ArenaLoadoutAbility)meta.MenuSelection; ApplyToPlayer(world, meta); meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
                         }
                         else if (meta.FrontEndScreen == 4)
                         {
-                            if (up) meta.MenuSelection = (meta.MenuSelection + 4) % 5;
-                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 5;
                             if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) != 0) meta.EquippedMetaMask ^= 1 << meta.MenuSelection;
                             if (confirm) ApplyToPlayer(world, meta);
                         }
                         else if (meta.FrontEndScreen == 5)
                         {
-                            if (up) meta.MenuSelection = (meta.MenuSelection + 4) % 5;
-                            if (down) meta.MenuSelection = (meta.MenuSelection + 1) % 5;
                             int price = 8 + meta.MenuSelection * 4;
                             if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) == 0 && meta.Currency >= price)
                             { meta.Currency -= price; meta.UnlockedMetaMask |= 1 << meta.MenuSelection; Save(meta); }
                         }
                     }
+                    cursor.Index = meta.MenuSelection;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 4 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 3 : 5;
+                    world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
                 {
@@ -180,6 +166,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 world.AddComponent(entity, meta);
                 world.AddComponent(entity, new UnlockStateComponent(meta.UnlockedMetaMask, meta.EquippedMetaMask));
+                var screen = world.GetComponent<UIScreenComponent>(entity);
+                screen.Visible = meta.HomeOpen;
+                world.AddComponent(entity, screen);
             }
             foreach (var entity in world.Query<UIHeartsComponent>())
             {
@@ -280,8 +269,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
             }
-            _previousKeyboard = keyboard;
-            _previousGamePad = gamePad;
         }
 
         public static bool IsHomeOpen(World world)
