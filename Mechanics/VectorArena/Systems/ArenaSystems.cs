@@ -501,7 +501,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             phase.Phase = 1;
                             component.Spawned = 1;
                             velocity.Value = Vector2.Zero;
-                            SpawnBossTelegraph(world, center, 48f);
+                            RequestBossAction(world, "telegraph", center, component.DashDirection, 48f);
                         }
                         else if (component.Spawned == 1 && phase.Timer <= 0f)
                         {
@@ -509,7 +509,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             phase.Phase = 2;
                             component.Spawned = 2;
                             velocity.Value = component.DashDirection * 330f;
-                            SpawnEyeMinions(world, center);
+                            RequestBossAction(world, "eye-minions", center, component.DashDirection);
                         }
                         else if (component.Spawned == 2 && phase.Timer <= 0f)
                         {
@@ -529,7 +529,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         {
                             phase.Timer = 1.15f;
                             phase.Phase++;
-                            SpawnBossTelegraph(world, center, 55f);
+                            RequestBossAction(world, "telegraph", center, towardPlayer, 55f);
                         }
                         break;
                 }
@@ -552,7 +552,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
-        private static void SpawnWormSegments(World world, Entity head, Vector2 center)
+        private static void RequestBossAction(World world, string actionId, Vector2 position, Vector2 direction, float magnitude = 0f)
+        {
+            var request = world.CreateEntity();
+            world.AddComponent(request, new BossActionRequestComponent(actionId, position, direction, magnitude));
+        }
+
+        internal static void SpawnWormSegments(World world, Entity head, Vector2 center)
         {
             int leaderId = head.Id;
             for (int i = 0; i < 6; i++)
@@ -573,7 +579,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
-        private static void SpawnBrainGhosts(World world, Entity brain, Vector2 center)
+        internal static void SpawnBrainGhosts(World world, Entity brain, Vector2 center)
         {
             for (int i = 0; i < 3; i++)
             {
@@ -584,7 +590,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
-        private static void SpawnEyeMinions(World world, Vector2 center)
+        internal static void SpawnEyeMinions(World world, Vector2 center)
         {
             for (int i = -1; i <= 1; i += 2)
             {
@@ -603,13 +609,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
-        private static void SpawnBossTelegraph(World world, Vector2 center, float radius)
+        internal static void SpawnBossTelegraph(World world, Vector2 center, float radius)
         {
             var telegraph = world.CreateEntity();
             world.AddComponent(telegraph, new PositionComponent(center.X, center.Y));
             world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(.28f, radius));
         }
 
+    }
+
+    /// <summary>Vector Arena content adapter for reusable boss action events.</summary>
+    public class ArenaBossActionRequestSystem
+    {
+        public void Update(World world)
+        {
+            var remove = new List<Entity>();
+            foreach (var entity in world.Query<BossActionRequestComponent>())
+            {
+                var request = world.GetComponent<BossActionRequestComponent>(entity);
+                if (request.ActionId == "telegraph") ArenaBossSystem.SpawnBossTelegraph(world, request.Position, request.Magnitude);
+                else if (request.ActionId == "eye-minions") ArenaBossSystem.SpawnEyeMinions(world, request.Position);
+                remove.Add(entity);
+            }
+            foreach (var entity in remove) world.RemoveEntity(entity);
+        }
     }
 
     public class ArenaDashSystem
