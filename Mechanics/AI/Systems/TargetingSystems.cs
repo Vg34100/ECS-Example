@@ -46,7 +46,7 @@ namespace ECS_Base.Mechanics.AI.Systems
                     continue;
                 }
                 var seek = world.GetComponent<SeekTargetComponent>(entity);
-                Entity target = FindEntity(world, seek.TargetId);
+                Entity target = EntityLookup.Find(world, seek.TargetId);
                 if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
                 Vector2 offset = targetPosition.Value - world.GetComponent<PositionComponent>(entity).Value;
                 if (offset.LengthSquared() < .001f) continue;
@@ -73,11 +73,6 @@ namespace ECS_Base.Mechanics.AI.Systems
             }
         }
 
-        private static Entity FindEntity(World world, int id)
-        {
-            foreach (var entity in world.GetEntities()) if (entity.Id == id) return entity;
-            return null;
-        }
     }
 
     public class FollowEntitySystem
@@ -90,7 +85,7 @@ namespace ECS_Base.Mechanics.AI.Systems
                 var velocity = world.GetComponent<VelocityComponent>(entity);
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
                 { velocity.Value = Vector2.Zero; world.AddComponent(entity, velocity); continue; }
-                Entity leader = FindEntity(world, follow.LeaderId);
+                Entity leader = EntityLookup.Find(world, follow.LeaderId);
                 if (leader == null || !world.TryGetComponent<PositionComponent>(leader, out var leaderPosition))
                 { velocity.Value = Vector2.Zero; world.AddComponent(entity, velocity); continue; }
                 Vector2 offset = leaderPosition.Value - world.GetComponent<PositionComponent>(entity).Value;
@@ -100,8 +95,6 @@ namespace ECS_Base.Mechanics.AI.Systems
             }
         }
 
-        private static Entity FindEntity(World world, int id)
-        { foreach (var entity in world.GetEntities()) if (entity.Id == id) return entity; return null; }
     }
 
     /// <summary>Updates parent-relative orbital children and removes them when their parent no longer exists.</summary>
@@ -113,7 +106,7 @@ namespace ECS_Base.Mechanics.AI.Systems
             foreach (var entity in world.Query<OrbitEntityComponent, PositionComponent>())
             {
                 var orbit = world.GetComponent<OrbitEntityComponent>(entity);
-                Entity centerEntity = FindEntity(world, orbit.CenterEntityId);
+                Entity centerEntity = EntityLookup.Find(world, orbit.CenterEntityId);
                 if (centerEntity == null || !world.TryGetComponent<PositionComponent>(centerEntity, out var center) ||
                     (world.TryGetComponent<StatsComponent>(centerEntity, out var stats) && stats.IsDead))
                 { remove.Add(entity); continue; }
@@ -126,7 +119,5 @@ namespace ECS_Base.Mechanics.AI.Systems
             foreach (var entity in remove) world.RemoveEntity(entity);
         }
 
-        private static Entity FindEntity(World world, int id)
-        { foreach (var entity in world.GetEntities()) if (entity.Id == id) return entity; return null; }
     }
 }
