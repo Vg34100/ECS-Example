@@ -1723,16 +1723,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
     public class ArenaProgressionSystem
     {
-        private KeyboardState _previousKeyboard;
-        private GamePadState _previousGamePad;
-
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
             foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>())
             {
                 var experience = world.GetComponent<ArenaExperienceComponent>(player);
+                var screen = world.GetComponent<UIScreenComponent>(player);
+                screen.Visible = experience.Choosing;
+                world.AddComponent(player, screen);
                 if (!experience.Choosing) continue;
                 experience.InputLockout = Math.Max(0f, experience.InputLockout - deltaTime);
                 foreach (var inputEntity in world.Query<InputComponent>())
@@ -1748,12 +1746,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     velocity.Value = Vector2.Zero;
                     world.AddComponent(entity, velocity);
                 }
-                int choice = 0;
-                if (experience.InputLockout <= 0f && ((keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released)))
-                    experience.SelectedIndex = (experience.SelectedIndex + 2) % 3;
-                if (experience.InputLockout <= 0f && ((keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released)))
-                    experience.SelectedIndex = (experience.SelectedIndex + 1) % 3;
-                if (experience.InputLockout <= 0f && ((keyboard.IsKeyDown(Keys.Space) && _previousKeyboard.IsKeyUp(Keys.Space)) || (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) || (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released))) choice = experience.SelectedIndex + 1;
+                var cursor = world.GetComponent<UISelectionCursorComponent>(player);
+                var command = world.GetComponent<UISelectionCommandComponent>(player);
+                cursor.Count = 3;
+                experience.SelectedIndex = cursor.Index;
+                int choice = experience.InputLockout <= 0f && command.Confirm ? experience.SelectedIndex + 1 : 0;
                 if (choice != 0)
                 {
                     ApplyUpgrade(world, player, choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third);
@@ -1764,6 +1761,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 // Persist the lockout countdown and selection cursor even before a choice is made.
                 world.AddComponent(player, experience);
+                cursor.Index = experience.SelectedIndex;
+                world.AddComponent(player, cursor);
                 var sharedExperience = world.TryGetComponent<ExperienceComponent>(player, out var existing) ? existing : new ExperienceComponent(experience.Required);
                 sharedExperience.Current = experience.Current;
                 sharedExperience.Required = experience.Required;
@@ -1792,8 +1791,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
             }
-            _previousKeyboard = keyboard;
-            _previousGamePad = gamePad;
         }
 
         public static bool IsUpgradeOpen(World world)
