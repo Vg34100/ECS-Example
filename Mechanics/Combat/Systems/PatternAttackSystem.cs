@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
@@ -14,7 +15,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            foreach (var entity in world.Query<TimedRadialFireComponent, PositionComponent>())
+            foreach (var entity in world.Query<TimedRadialFireComponent, PositionComponent>().ToList())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead) continue;
                 var fire = world.GetComponent<TimedRadialFireComponent>(entity);
@@ -24,7 +25,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             }
 
             var detonated = new List<Entity>();
-            foreach (var entity in world.Query<ProximityDetonationComponent, SeekTargetComponent, PositionComponent>())
+            foreach (var entity in world.Query<ProximityDetonationComponent, SeekTargetComponent, PositionComponent>().ToList())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead) continue;
                 var detonation = world.GetComponent<ProximityDetonationComponent>(entity);

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
@@ -11,7 +12,8 @@ namespace ECS_Base.Mechanics.Combat.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            foreach (var entity in world.Query<TimedTargetedFireComponent, SeekTargetComponent, PositionComponent>())
+            // Requests create entities; snapshot first so the World's live entity list is never mutated mid-enumeration.
+            foreach (var entity in world.Query<TimedTargetedFireComponent, SeekTargetComponent, PositionComponent>().ToList())
             {
                 var fire = world.GetComponent<TimedTargetedFireComponent>(entity);
                 fire.Cooldown -= deltaTime;

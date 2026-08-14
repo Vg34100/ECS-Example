@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -450,7 +451,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
-            foreach (var runEntity in world.Query<ArenaRunComponent>())
+            foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
                 if (run.Wave < 5 || run.Wave % 5 != 0 || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
@@ -478,7 +479,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
 
             if (!TryGetPlayer(world, out var playerCenter)) return;
-            foreach (var boss in world.Query<ArenaBossComponent, PositionComponent, VelocityComponent, StatsComponent>())
+            foreach (var boss in world.Query<ArenaBossComponent, PositionComponent, VelocityComponent, StatsComponent>().ToList())
             {
                 var stats = world.GetComponent<StatsComponent>(boss);
                 if (stats.IsDead) continue;
@@ -624,7 +625,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world)
         {
             var remove = new List<Entity>();
-            foreach (var entity in world.Query<BossActionRequestComponent>())
+            foreach (var entity in world.Query<BossActionRequestComponent>().ToList())
             {
                 var request = world.GetComponent<BossActionRequestComponent>(entity);
                 if (request.ActionId == "telegraph") ArenaBossSystem.SpawnBossTelegraph(world, request.Position, request.Magnitude);
