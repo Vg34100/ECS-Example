@@ -50,10 +50,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaBossComponent
     {
         public ArenaBossKind Kind;
-        public float PhaseTimer;
         public int Spawned;
         public Vector2 DashDirection;
-        public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; PhaseTimer = 1.4f; Spawned = 0; DashDirection = Vector2.Zero; }
+        public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; Spawned = 0; DashDirection = Vector2.Zero; }
     }
 
     public struct ArenaAimComponent

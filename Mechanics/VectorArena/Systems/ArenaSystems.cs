@@ -493,35 +493,39 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var stats = world.GetComponent<StatsComponent>(boss);
                 if (stats.IsDead) continue;
+                if (!world.TryGetComponent<BossPhaseComponent>(boss, out var phase)) continue;
                 var component = world.GetComponent<ArenaBossComponent>(boss);
                 var position = world.GetComponent<PositionComponent>(boss);
                 var velocity = world.GetComponent<VelocityComponent>(boss);
                 Vector2 center = ArenaEnemySystem.GetCenter(world, boss, position.Value);
                 Vector2 towardPlayer = playerCenter - center;
                 if (towardPlayer.LengthSquared() > .01f) towardPlayer.Normalize();
-                component.PhaseTimer -= deltaTime;
+                phase.Timer -= deltaTime;
                 switch (component.Kind)
                 {
                     case ArenaBossKind.Eye:
                         // A short tell, then a committed cross-arena dash and two small eyes.
-                        if (component.PhaseTimer <= 0f && component.Spawned == 0)
+                        if (phase.Timer <= 0f && component.Spawned == 0)
                         {
                             component.DashDirection = towardPlayer;
-                            component.PhaseTimer = .22f;
+                            phase.Timer = .22f;
+                            phase.Phase = 1;
                             component.Spawned = 1;
                             velocity.Value = Vector2.Zero;
                             SpawnBossTelegraph(world, center, 48f);
                         }
-                        else if (component.Spawned == 1 && component.PhaseTimer <= 0f)
+                        else if (component.Spawned == 1 && phase.Timer <= 0f)
                         {
-                            component.PhaseTimer = .48f;
+                            phase.Timer = .48f;
+                            phase.Phase = 2;
                             component.Spawned = 2;
                             velocity.Value = component.DashDirection * 330f;
                             SpawnEyeMinions(world, center);
                         }
-                        else if (component.Spawned == 2 && component.PhaseTimer <= 0f)
+                        else if (component.Spawned == 2 && phase.Timer <= 0f)
                         {
-                            component.PhaseTimer = 1.5f;
+                            phase.Timer = 1.5f;
+                            phase.Phase = 0;
                             component.Spawned = 0;
                             velocity.Value = towardPlayer * 48f;
                         }
@@ -532,14 +536,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     case ArenaBossKind.Brain:
                         // The core gently drifts while harmless decoys orbit it; only the core owns a collider.
                         velocity.Value = towardPlayer * 34f + new Vector2(-towardPlayer.Y, towardPlayer.X) * 26f;
-                        if (component.PhaseTimer <= 0f)
+                        if (phase.Timer <= 0f)
                         {
-                            component.PhaseTimer = 1.15f;
+                            phase.Timer = 1.15f;
+                            phase.Phase++;
                             SpawnBossTelegraph(world, center, 55f);
                         }
                         break;
                 }
                 world.AddComponent(boss, component);
+                world.AddComponent(boss, phase);
                 world.AddComponent(boss, velocity);
             }
 
