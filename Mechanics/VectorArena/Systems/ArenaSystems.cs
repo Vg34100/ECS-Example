@@ -443,6 +443,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new TimedRadialFireComponent(1.15f, 4, 1f, 105f, Faction.Enemy, size * .5f));
             if (role == ArenaEnemyRole.Bomber)
                 world.AddComponent(enemy, new ProximityDetonationComponent(36f, 8, 1f, 135f, Faction.Player, Faction.Enemy, size * .5f));
+            if (role == ArenaEnemyRole.Shielder)
+                world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, .45f, Faction.Enemy));
             if (role == ArenaEnemyRole.Splitter)
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
@@ -864,39 +866,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
-    public class ArenaShieldSystem
-    {
-        public void Update(World world, float deltaTime)
-        {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
-            var remove = new List<Entity>();
-            foreach (var entity in world.Query<ArenaShieldedComponent>())
-            {
-                var shield = world.GetComponent<ArenaShieldedComponent>(entity);
-                shield.Lifetime -= deltaTime;
-                if (shield.Lifetime <= 0f) remove.Add(entity); else world.AddComponent(entity, shield);
-            }
-            foreach (var entity in remove) world.RemoveComponent<ArenaShieldedComponent>(entity);
-
-            foreach (var shielder in world.Query<ArenaEnemyComponent, PositionComponent, StatsComponent>())
-            {
-                var shielderStats = world.GetComponent<StatsComponent>(shielder);
-                var shielderEnemy = world.GetComponent<ArenaEnemyComponent>(shielder);
-                if (shielderStats.IsDead || shielderEnemy.Role != ArenaEnemyRole.Shielder) continue;
-                Vector2 origin = ArenaEnemySystem.GetCenter(world, shielder, world.GetComponent<PositionComponent>(shielder).Value);
-                Entity target = null;
-                float nearest = shielderEnemy.PreferredRange * shielderEnemy.PreferredRange;
-                foreach (var candidate in world.Query<ArenaEnemyComponent, PositionComponent, StatsComponent>())
-                {
-                    if (candidate.Id == shielder.Id || world.GetComponent<StatsComponent>(candidate).IsDead) continue;
-                    float distance = Vector2.DistanceSquared(origin, ArenaEnemySystem.GetCenter(world, candidate, world.GetComponent<PositionComponent>(candidate).Value));
-                    if (distance < nearest) { nearest = distance; target = candidate; }
-                }
-                if (target != null) world.AddComponent(target, new ArenaShieldedComponent());
-            }
-        }
-    }
-
     public class ArenaSweepBeamSystem
     {
         private readonly StatsSystem _stats;
@@ -1067,7 +1036,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static float ApplyShield(World world, Entity target, float damage)
         {
-            return world.TryGetComponent<ArenaShieldedComponent>(target, out var shield) ? damage * shield.DamageMultiplier : damage;
+            return world.TryGetComponent<TimedDamageModifierComponent>(target, out var shield) ? damage * shield.Multiplier : damage;
         }
     }
 

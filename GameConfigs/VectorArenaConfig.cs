@@ -47,7 +47,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new FollowEntitySystem());
             systemManager.AddSystem(new OrbitEntitySystem());
             systemManager.AddSystem(new ArenaEnemySystem.ArenaProjectileRequestSystem());
-            systemManager.AddSystem(new ArenaShieldSystem());
+            systemManager.AddSystem(new ProtectionSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));

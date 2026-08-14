@@ -5,7 +5,6 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Movement.Components;
-using ECS_Base.Mechanics.VectorArena.Components;
 using Microsoft.Xna.Framework;
 using System.Collections.Generic;
 
@@ -170,8 +169,8 @@ namespace ECS_Base.Mechanics.Combat.Systems
         {
             if (_statsSystem != null)
             {
-                if (world.TryGetComponent<ArenaShieldedComponent>(target, out var shield))
-                    damage *= shield.DamageMultiplier;
+                if (world.TryGetComponent<TimedDamageModifierComponent>(target, out var shield))
+                    damage *= shield.Multiplier;
                 _statsSystem.ApplyDamage(world, target, damage);
                 return;
             }

@@ -1,0 +1,18 @@
+using ECS_Base.Mechanics.AI.Components;
+
+namespace ECS_Base.Mechanics.Combat.Components
+{
+    public struct TimedDamageModifierComponent
+    {
+        public float Multiplier, Remaining;
+        public TimedDamageModifierComponent(float multiplier, float remaining) { Multiplier = multiplier; Remaining = remaining; }
+    }
+
+    public struct NearbyAllyProtectionComponent
+    {
+        public float Range, Duration, Multiplier;
+        public Faction AllyFaction;
+        public NearbyAllyProtectionComponent(float range, float duration, float multiplier, Faction allyFaction)
+        { Range = range; Duration = duration; Multiplier = multiplier; AllyFaction = allyFaction; }
+    }
+}

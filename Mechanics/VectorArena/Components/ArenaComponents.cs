@@ -56,20 +56,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; PhaseTimer = 1.4f; Spawned = 0; DashDirection = Vector2.Zero; }
     }
 
-    /// <summary>Temporary protection supplied by a nearby shielder. It is deliberately separate
-    /// from base defense so it cannot leak onto an entity after its guardian dies.</summary>
-    public struct ArenaShieldedComponent
-    {
-        public float Lifetime;
-        public float DamageMultiplier;
-
-        public ArenaShieldedComponent(float lifetime = .28f, float damageMultiplier = .45f)
-        {
-            Lifetime = lifetime;
-            DamageMultiplier = damageMultiplier;
-        }
-    }
-
     /// <summary>A charged enemy laser. The charge window is the dodge telegraph; only the
     /// active window damages, and normal player invulnerability still applies.</summary>
     public struct ArenaSweepBeamComponent
