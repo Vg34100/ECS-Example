@@ -179,6 +179,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Save(meta);
                 }
                 world.AddComponent(entity, meta);
+                world.AddComponent(entity, new UnlockStateComponent(meta.UnlockedMetaMask, meta.EquippedMetaMask));
             }
             foreach (var entity in world.Query<UIHeartsComponent>())
             {
@@ -305,6 +306,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(player, weapon);
                 world.AddComponent(player, stats);
                 world.AddComponent(player, new ArenaLoadoutComponent(meta.PrimaryWeapon, meta.SecondaryWeapon, meta.Ability));
+                world.AddComponent(player, new LoadoutSlotsComponent(meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString()));
                 if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = (meta.EquippedMetaMask & 16) != 0 ? .42f : .65f; world.AddComponent(player, dash); }
             }
         }
@@ -1835,7 +1837,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = Math.Min(stats.MaxHealth, stats.Health + 2f); world.AddComponent(player, stats); }
                     break;
             }
-            world.AddComponent(player, weapon);
+                world.AddComponent(player, weapon);
         }
     }
 

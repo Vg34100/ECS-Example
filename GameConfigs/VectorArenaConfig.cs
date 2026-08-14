@@ -79,6 +79,7 @@ namespace ECS_Base.GameConfigs
 
             var meta = world.CreateEntity();
             world.AddComponent(meta, new ArenaMetaProgressionComponent());
+            world.AddComponent(meta, new UnlockStateComponent(1, 1));
 
             var presentation = world.CreateEntity();
             world.AddComponent(presentation, new PresentationFilterComponent(0.18f, 0.75f, 0.012f));
