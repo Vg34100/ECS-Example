@@ -73,4 +73,17 @@ namespace ECS_Base.Mechanics.AI.Components
         public FollowEntityComponent(int leaderId, float speed, float desiredDistance = 20f)
         { LeaderId = leaderId; Speed = speed; DesiredDistance = desiredDistance; }
     }
+
+    /// <summary>Keeps a visual or gameplay child orbiting a parent entity without prototype-specific update code.</summary>
+    public struct OrbitEntityComponent
+    {
+        public int CenterEntityId;
+        public float Radius;
+        public float AngularSpeed;
+        public float Angle;
+        public Vector2 CenterOffset;
+        public Vector2 LocalOffset;
+        public OrbitEntityComponent(int centerEntityId, float radius, float angularSpeed, float angle = 0f, Vector2? centerOffset = null, Vector2? localOffset = null)
+        { CenterEntityId = centerEntityId; Radius = radius; AngularSpeed = angularSpeed; Angle = angle; CenterOffset = centerOffset ?? Vector2.Zero; LocalOffset = localOffset ?? Vector2.Zero; }
+    }
 }

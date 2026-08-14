@@ -103,4 +103,30 @@ namespace ECS_Base.Mechanics.AI.Systems
         private static Entity FindEntity(World world, int id)
         { foreach (var entity in world.GetEntities()) if (entity.Id == id) return entity; return null; }
     }
+
+    /// <summary>Updates parent-relative orbital children and removes them when their parent no longer exists.</summary>
+    public class OrbitEntitySystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            var remove = new System.Collections.Generic.List<Entity>();
+            foreach (var entity in world.Query<OrbitEntityComponent, PositionComponent>())
+            {
+                var orbit = world.GetComponent<OrbitEntityComponent>(entity);
+                Entity centerEntity = FindEntity(world, orbit.CenterEntityId);
+                if (centerEntity == null || !world.TryGetComponent<PositionComponent>(centerEntity, out var center) ||
+                    (world.TryGetComponent<StatsComponent>(centerEntity, out var stats) && stats.IsDead))
+                { remove.Add(entity); continue; }
+                orbit.Angle += orbit.AngularSpeed * deltaTime;
+                var position = world.GetComponent<PositionComponent>(entity);
+                position.Value = center.Value + orbit.CenterOffset + new Vector2(MathF.Cos(orbit.Angle), MathF.Sin(orbit.Angle)) * orbit.Radius + orbit.LocalOffset;
+                world.AddComponent(entity, position);
+                world.AddComponent(entity, orbit);
+            }
+            foreach (var entity in remove) world.RemoveEntity(entity);
+        }
+
+        private static Entity FindEntity(World world, int id)
+        { foreach (var entity in world.GetEntities()) if (entity.Id == id) return entity; return null; }
+    }
 }

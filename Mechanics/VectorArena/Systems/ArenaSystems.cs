@@ -535,7 +535,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, velocity);
             }
 
-            UpdateBrainGhosts(world, deltaTime);
         }
         private static bool HasBoss(World world) { foreach (var e in world.Query<ArenaBossComponent>()) return true; return false; }
 
@@ -577,7 +576,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var ghost = world.CreateEntity();
                 world.AddComponent(ghost, new PositionComponent(center.X, center.Y));
-                world.AddComponent(ghost, new ArenaBossGhostComponent(brain.Id, i * MathF.Tau / 3f));
+                world.AddComponent(ghost, new OrbitEntityComponent(brain.Id, 72f, 1.5f, i * MathF.Tau / 3f, new Vector2(26f, 26f), new Vector2(-18.5f, -18.5f)));
                 world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(37, 37), new Color(109, 77, 152, 135), Color.Black, 2f, ArenaGlyphType.Octagon));
             }
         }
@@ -608,25 +607,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(.28f, radius));
         }
 
-        private static void UpdateBrainGhosts(World world, float deltaTime)
-        {
-            var remove = new List<Entity>();
-            foreach (var ghost in world.Query<ArenaBossGhostComponent, PositionComponent>())
-            {
-                var component = world.GetComponent<ArenaBossGhostComponent>(ghost);
-                Entity core = null;
-                foreach (var candidate in world.GetEntities()) if (candidate.Id == component.CoreId) { core = candidate; break; }
-                if (core == null || !world.TryGetComponent<PositionComponent>(core, out var corePosition) || (world.TryGetComponent<StatsComponent>(core, out var stats) && stats.IsDead)) { remove.Add(ghost); continue; }
-                component.OrbitAngle += deltaTime * 1.5f;
-                Vector2 center = ArenaEnemySystem.GetCenter(world, core, corePosition.Value);
-                Vector2 orbit = new Vector2(MathF.Cos(component.OrbitAngle), MathF.Sin(component.OrbitAngle)) * 72f;
-                var position = world.GetComponent<PositionComponent>(ghost);
-                position.Value = center + orbit - new Vector2(18.5f, 18.5f);
-                world.AddComponent(ghost, position);
-                world.AddComponent(ghost, component);
-            }
-            foreach (var entity in remove) world.RemoveEntity(entity);
-        }
     }
 
     public class ArenaDashSystem
