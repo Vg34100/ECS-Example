@@ -434,6 +434,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
             if (role == ArenaEnemyRole.Charger)
                 world.AddComponent(enemy, new ChargeAtTargetComponent(definition.Speed, definition.Speed * 2.2f, 210f));
+            if (role == ArenaEnemyRole.Gunner)
+                world.AddComponent(enemy, new TimedTargetedFireComponent(1.35f, 260f, 1f, 110f, Faction.Player, 2, .20f));
+            if (role == ArenaEnemyRole.Turret)
+                world.AddComponent(enemy, new TimedTargetedFireComponent(.8f, 280f, 1f, 145f, Faction.Player));
             if (role == ArenaEnemyRole.Splitter)
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
@@ -832,7 +836,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(beam, new ArenaSweepBeamComponent(direction));
                     enemy.ShotCooldown = 2.3f;
                 }
-                if (enemy.Role is ArenaEnemyRole.Shooter or ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret)
+                if (enemy.Role == ArenaEnemyRole.Shooter)
                 {
                     if (enemy.Role != ArenaEnemyRole.Turret && distance < enemy.PreferredRange * 0.75f) velocity.Value = -direction * enemy.Speed;
                     if (distance < 260f && enemy.ShotCooldown <= 0f)
@@ -847,6 +851,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, velocity);
             }
         }
+
+    /// <summary>Vector Arena presentation adapter for reusable combat projectile requests.</summary>
+    public class ArenaProjectileRequestSystem
+    {
+        public void Update(World world)
+        {
+            var remove = new List<Entity>();
+            foreach (var requestEntity in world.Query<ProjectileSpawnRequestComponent, PositionComponent>())
+            {
+                var request = world.GetComponent<ProjectileSpawnRequestComponent>(requestEntity);
+                Color color = request.OwnerFaction == Faction.Enemy ? new Color(235, 95, 175) : Color.White;
+                ArenaEnemySystem.SpawnProjectile(world, world.GetComponent<PositionComponent>(requestEntity).Value, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, 2.1f);
+                remove.Add(requestEntity);
+            }
+            foreach (var entity in remove) world.RemoveEntity(entity);
+        }
+    }
 
         private static bool TryGetPlayer(World world, out Entity player, out Vector2 position)
         {
