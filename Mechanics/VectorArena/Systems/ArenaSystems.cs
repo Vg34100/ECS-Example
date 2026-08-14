@@ -1327,13 +1327,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 SpawnDeathBurst(world, center, accent, entity.Id);
                 if (world.TryGetComponent<SplitOnDeathComponent>(entity, out var split))
                     SpawnSplitChildren(world, center, split);
-                if (world.TryGetComponent<ArenaBossComponent>(entity, out _))
-                {
-                    var ghosts = new List<Entity>();
-                    foreach (var ghost in world.Query<ArenaBossGhostComponent>())
-                        if (world.GetComponent<ArenaBossGhostComponent>(ghost).CoreId == entity.Id) ghosts.Add(ghost);
-                    foreach (var ghost in ghosts) world.RemoveEntity(ghost);
-                }
                 ArenaCombatSystem.IncrementKills(world);
                 removals.Add(entity);
             }

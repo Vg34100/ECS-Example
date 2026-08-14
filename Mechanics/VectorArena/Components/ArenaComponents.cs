@@ -56,20 +56,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; PhaseTimer = 1.4f; Spawned = 0; DashDirection = Vector2.Zero; }
     }
 
-    public struct ArenaWormSegmentComponent
-    {
-        public int LeaderId;
-        public int Index;
-        public ArenaWormSegmentComponent(int leaderId, int index) { LeaderId = leaderId; Index = index; }
-    }
-
-    public struct ArenaBossGhostComponent
-    {
-        public int CoreId;
-        public float OrbitAngle;
-        public ArenaBossGhostComponent(int coreId, float orbitAngle) { CoreId = coreId; OrbitAngle = orbitAngle; }
-    }
-
     /// <summary>Temporary protection supplied by a nearby shielder. It is deliberately separate
     /// from base defense so it cannot leak onto an entity after its guardian dies.</summary>
     public struct ArenaShieldedComponent
