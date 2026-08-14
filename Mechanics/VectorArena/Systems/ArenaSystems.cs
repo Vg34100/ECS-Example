@@ -833,7 +833,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world)
         {
             var remove = new List<Entity>();
-            foreach (var requestEntity in world.Query<ProjectileSpawnRequestComponent, PositionComponent>())
+            // This adapter spawns a projectile for each request, so it must snapshot the live entity list first.
+            foreach (var requestEntity in world.Query<ProjectileSpawnRequestComponent, PositionComponent>().ToList())
             {
                 var request = world.GetComponent<ProjectileSpawnRequestComponent>(requestEntity);
                 Color color = request.OwnerFaction == Faction.Enemy ? new Color(235, 95, 175) : Color.White;
@@ -897,12 +898,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (ArenaRunSystem.IsGameOver(world)) return;
             var mouse = Mouse.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
-            bool primaryHeld = gamePad.IsConnected ? gamePad.Triggers.Right > 0.20f : mouse.LeftButton == ButtonState.Pressed;
-            bool secondaryHeld = gamePad.IsConnected ? gamePad.Triggers.Left > 0.20f : mouse.RightButton == ButtonState.Pressed;
             var keyboard = Keyboard.GetState();
-            bool abilityPressed = gamePad.IsConnected
-                ? gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released
-                : keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q);
+            // Keyboard: Space primary, E secondary, Q ability, Left Shift dash. Mouse/controller remain available too.
+            bool primaryHeld = mouse.LeftButton == ButtonState.Pressed || keyboard.IsKeyDown(Keys.Space) || (gamePad.IsConnected && gamePad.Triggers.Right > 0.20f);
+            bool secondaryHeld = mouse.RightButton == ButtonState.Pressed || keyboard.IsKeyDown(Keys.E) || (gamePad.IsConnected && gamePad.Triggers.Left > 0.20f);
+            bool abilityPressed = (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q)) ||
+                (gamePad.IsConnected && gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released);
             foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(entity);
