@@ -32,6 +32,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** Generic `CombatSystem` applies projectile damage; `ArenaDeathSystem` alone resolves arena enemy death (pickup, kill increment, entity removal). Arena enemies carry `DeathDespawnComponent` so generic combat does not remove them first.
 - **Guardrail:** Do not add another enemy-removal path without preserving this ownership split.
 
+### Spawn requests must snapshot before creating entities
+
+- **Symptom:** A pink enemy projectile request produced a long, harmful beam of hundreds of boxes instead of one shot.
+- **Cause:** `World.Query` enumerates the live entity list. The projectile-request adapter spawned its projectile while iterating that list, interrupting the loop before the request was removed. The same request survived and spawned another projectile each update.
+- **Fix:** Any system that creates entities while processing a query snapshots it with `.ToList()` first. This now covers targeted fire, radial patterns, projectile request consumption, boss action requests, and boss spawning.
+- **Guardrail:** Never call `CreateEntity` or remove entities directly inside a live `World.Query` enumeration unless the query has first been materialized.
+
 ### Post-process shaders require the Windows MonoGame pipeline
 
 - **Symptom:** A shader change could compile inconsistently in Linux or previously lead to a black game view.
