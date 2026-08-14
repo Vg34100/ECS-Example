@@ -439,6 +439,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new TimedTargetedFireComponent(1.35f, 260f, 1f, 110f, Faction.Player, 2, .20f));
             if (role == ArenaEnemyRole.Turret)
                 world.AddComponent(enemy, new TimedTargetedFireComponent(.8f, 280f, 1f, 145f, Faction.Player));
+            if (role == ArenaEnemyRole.Spikes)
+                world.AddComponent(enemy, new TimedRadialFireComponent(1.15f, 4, 1f, 105f, Faction.Enemy, size * .5f));
+            if (role == ArenaEnemyRole.Bomber)
+                world.AddComponent(enemy, new ProximityDetonationComponent(36f, 8, 1f, 135f, Faction.Player, Faction.Enemy, size * .5f));
             if (role == ArenaEnemyRole.Splitter)
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
@@ -776,22 +780,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 velocity.Value = direction * moveSpeed;
                 if (enemy.Role == ArenaEnemyRole.Turret)
                     velocity.Value = Vector2.Zero;
-                if (enemy.Role == ArenaEnemyRole.Spikes)
-                {
-                    velocity.Value = Vector2.Zero;
-                    if (enemy.ShotCooldown <= 0f && distance < 230f)
-                    {
-                        Vector2 center = GetCenter(world, entity, position.Value);
-                        for (int i = 0; i < 4; i++)
-                            SpawnProjectile(world, center, Rotate(Vector2.UnitX, i * MathF.Tau / 4f), false, new Color(164, 82, 121), 1f, 105f, 0, 1.55f);
-                        enemy.ShotCooldown = 1.15f;
-                    }
-                }
-                if (enemy.Role == ArenaEnemyRole.Bomber && distance < 36f && enemy.ShotCooldown <= 0f)
-                {
-                    for (int i = 0; i < 8; i++) SpawnProjectile(world, GetCenter(world, entity, position.Value), Rotate(Vector2.UnitX, i * MathF.Tau / 8f), false, new Color(245, 142, 72), 1f, 135f, 0, 1.4f);
-                    stats.Health = 0f; stats.IsDead = true; world.AddComponent(entity, stats); continue;
-                }
+                if (enemy.Role == ArenaEnemyRole.Spikes) velocity.Value = Vector2.Zero;
                 if (enemy.Role == ArenaEnemyRole.Sweeper && enemy.ShotCooldown <= 0f)
                 {
                     var beam = world.CreateEntity();

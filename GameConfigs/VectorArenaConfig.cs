@@ -41,6 +41,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaDashSystem());
             systemManager.AddSystem(new TargetSelectionSystem());
             systemManager.AddSystem(new TargetedAttackSystem());
+            systemManager.AddSystem(new PatternAttackSystem());
             systemManager.AddSystem(new ArenaEnemySystem());
             systemManager.AddSystem(new TargetMovementSystem());
             systemManager.AddSystem(new FollowEntitySystem());
