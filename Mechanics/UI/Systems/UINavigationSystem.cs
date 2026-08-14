@@ -1,0 +1,51 @@
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.UI.Components;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+
+namespace ECS_Base.Mechanics.UI.Systems
+{
+    /// <summary>
+    /// Converts keyboard/controller edge presses into reusable menu navigation commands.
+    /// Content systems decide what each cursor entry means; this system owns only input and wrapping.
+    /// </summary>
+    public class UINavigationSystem
+    {
+        private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
+
+        public void Update(World world)
+        {
+            var keyboard = Keyboard.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+            bool previous = Pressed(keyboard, _previousKeyboard, Keys.Up) || Pressed(gamePad.DPad.Up, _previousGamePad.DPad.Up) || Pressed(gamePad.ThumbSticks.Left.Y > .6f, _previousGamePad.ThumbSticks.Left.Y > .6f);
+            bool next = Pressed(keyboard, _previousKeyboard, Keys.Down) || Pressed(gamePad.DPad.Down, _previousGamePad.DPad.Down) || Pressed(gamePad.ThumbSticks.Left.Y < -.6f, _previousGamePad.ThumbSticks.Left.Y < -.6f);
+            bool confirm = Pressed(keyboard, _previousKeyboard, Keys.Enter) || Pressed(keyboard, _previousKeyboard, Keys.Space) || Pressed(gamePad.Buttons.A, _previousGamePad.Buttons.A);
+            bool cancel = Pressed(keyboard, _previousKeyboard, Keys.Escape) || Pressed(gamePad.Buttons.B, _previousGamePad.Buttons.B);
+
+            foreach (var entity in world.Query<UIScreenComponent, UISelectionCursorComponent, UISelectionCommandComponent>())
+            {
+                var screen = world.GetComponent<UIScreenComponent>(entity);
+                if (!screen.Visible) continue;
+                var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
+                var command = world.GetComponent<UISelectionCommandComponent>(entity);
+                command.Clear();
+                if (cursor.Count > 0)
+                {
+                    if (previous) { cursor.Index = (cursor.Index + cursor.Count - 1) % cursor.Count; command.Previous = true; }
+                    if (next) { cursor.Index = (cursor.Index + 1) % cursor.Count; command.Next = true; }
+                }
+                command.Confirm = confirm;
+                command.Cancel = cancel;
+                world.AddComponent(entity, cursor);
+                world.AddComponent(entity, command);
+            }
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
+        }
+
+        private static bool Pressed(KeyboardState current, KeyboardState previous, Keys key) => current.IsKeyDown(key) && previous.IsKeyUp(key);
+        private static bool Pressed(ButtonState current, ButtonState previous) => current == ButtonState.Pressed && previous == ButtonState.Released;
+        private static bool Pressed(bool current, bool previous) => current && !previous;
+    }
+}
