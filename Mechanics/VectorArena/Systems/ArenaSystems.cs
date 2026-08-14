@@ -20,6 +20,7 @@ using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.AI.Components;
+using ECS_Base.Mechanics.Progression.Components;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
@@ -1294,6 +1295,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 experience.InputLockout = .35f;
             }
             world.AddComponent(player, experience);
+            SyncSharedExperience(world, player, experience);
+        }
+
+        private static void SyncSharedExperience(World world, Entity player, ArenaExperienceComponent arenaExperience)
+        {
+            var experience = world.TryGetComponent<ExperienceComponent>(player, out var existing) ? existing : new ExperienceComponent(arenaExperience.Required);
+            experience.Current = arenaExperience.Current;
+            experience.Required = arenaExperience.Required;
+            experience.Level = arenaExperience.Level;
+            world.AddComponent(player, experience);
         }
     }
 
@@ -1823,6 +1834,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 // Persist the lockout countdown and selection cursor even before a choice is made.
                 world.AddComponent(player, experience);
+                var sharedExperience = world.TryGetComponent<ExperienceComponent>(player, out var existing) ? existing : new ExperienceComponent(experience.Required);
+                sharedExperience.Current = experience.Current;
+                sharedExperience.Required = experience.Required;
+                sharedExperience.Level = experience.Level;
+                world.AddComponent(player, sharedExperience);
             }
             foreach (var entity in world.Query<UITextComponent, ArenaUpgradeTextComponent>())
             {

@@ -17,6 +17,7 @@ using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.AI.Systems;
 using ECS_Base.Mechanics.Combat.Systems;
+using ECS_Base.Mechanics.Progression.Components;
 
 namespace ECS_Base.GameConfigs
 {
@@ -97,6 +98,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new ArenaWeaponComponent());
             world.AddComponent(player, new ArenaEvolutionComponent());
             world.AddComponent(player, new ArenaExperienceComponent());
+            world.AddComponent(player, new ExperienceComponent(6));
             world.AddComponent(player, new ArenaDashComponent());
             world.AddComponent(player, new ArenaTrailComponent(28));
             world.AddComponent(player, new ArenaVisualComponent(new Vector2(22, 22), Color.White, Color.Black));
