@@ -480,7 +480,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
             if (role == ArenaEnemyRole.Charger)
             {
-                world.AddComponent(enemy, new ChargeAtTargetComponent(definition.Speed, definition.Speed * 2.2f, 210f));
+                world.AddComponent(enemy, new ArenaLeapChargeComponent());
                 world.AddComponent(enemy, new ArenaDashComponent());
                 world.AddComponent(enemy, new ArenaTrailComponent(20));
             }
@@ -565,6 +565,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         new[] { .28f, .42f, .20f, .42f, .20f, .42f, 1.25f }));
                 else if (kind == ArenaBossKind.Brain)
                 {
+                    world.AddComponent(boss, new ArenaBrainStateComponent());
+                    SpawnBrainCreepers(world, boss, arenaCenter);
                     world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "brain-telegraph", "brain-teleport", "brain-duplicates" }, new[] { 1.0f, .24f, 3.4f }));
                 }
                 else if (kind != ArenaBossKind.Worm)
@@ -618,10 +620,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 0f));
-                if (i == 0) { world.AddComponent(segment, new SeekTargetComponent(Faction.Player)); world.AddComponent(segment, new ChaseTargetComponent(58f)); }
+                if (i == 0) { world.AddComponent(segment, new SeekTargetComponent(Faction.Player)); world.AddComponent(segment, new ArenaLeapChargeComponent(.85f)); }
                 else world.AddComponent(segment, new FollowEntityComponent(leaderId, 150f, 21f));
-                world.AddComponent(segment, new ArenaWormSegmentComponent());
-                world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Circle));
+                world.AddComponent(segment, new ArenaWormSegmentComponent(112f));
+                world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Hexagon));
                 leaderId = segment.Id;
             }
         }
@@ -632,11 +634,28 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var ghost = world.CreateEntity();
                 float angle = i * MathF.Tau / 4f + (float)Random.Shared.NextDouble() * .42f;
-                Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (82f + Random.Shared.Next(0, 68));
+                Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (92f + Random.Shared.Next(0, 48));
                 world.AddComponent(ghost, new PositionComponent(center.X + offset.X - 46f, center.Y + offset.Y - 46f));
                 world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 92, 92), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(ghost, new ArenaBrainGhostComponent());
-                world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(92, 92), new Color(164, 92, 220, 165), Color.Black, 3f, ArenaGlyphType.Octagon));
+                world.AddComponent(ghost, new ArenaBrainGhostComponent(brain.Id, offset));
+                world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(92, 92), new Color(164, 92, 220), Color.Black, 3f, ArenaGlyphType.Octagon));
+            }
+        }
+
+        internal static void SpawnBrainCreepers(World world, Entity brain, Vector2 center)
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                var creeper = world.CreateEntity();
+                float angle = i * MathF.Tau / 20f;
+                world.AddComponent(creeper, new PositionComponent(center.X + MathF.Cos(angle) * 118f - 9f, center.Y + MathF.Sin(angle) * 118f - 9f));
+                world.AddComponent(creeper, new VelocityComponent());
+                world.AddComponent(creeper, new ColliderComponent(new Rectangle(0, 0, 18, 18), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(creeper, new StatsComponent(5f, 1f, 0f, 1f));
+                world.AddComponent(creeper, new EnemyComponent());
+                world.AddComponent(creeper, new FactionComponent(Faction.Enemy));
+                world.AddComponent(creeper, new ArenaBrainCreeperComponent(brain.Id, angle));
+                world.AddComponent(creeper, new ArenaVisualComponent(new Vector2(18, 18), new Color(203, 104, 221), Color.Black, 2f, ArenaGlyphType.Circle));
             }
         }
 
@@ -678,6 +697,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var request = world.GetComponent<BossActionRequestComponent>(entity);
                 Entity source = EntityLookup.Find(world, request.SourceId);
+                // The False Mind's first phase is controlled by ArenaBrainSystem.  Do not let
+                // its generic boss sequence teleport or create copies before creepers are gone.
+                if (request.ActionId.StartsWith("brain-") &&
+                    (source == null || !world.TryGetComponent<ArenaBrainStateComponent>(source, out var brainState) || !brainState.PhaseTwo))
+                {
+                    remove.Add(entity);
+                    continue;
+                }
                 Vector2 center = request.Position;
                 if (source != null && world.TryGetComponent<PositionComponent>(source, out var sourcePosition))
                     center = ArenaEnemySystem.GetCenter(world, source, sourcePosition.Value);
@@ -701,8 +728,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Vector2 destination = new Vector2(Random.Shared.Next(110, 850), Random.Shared.Next(90, 450));
                     if (source != null && world.TryGetComponent<PositionComponent>(source, out var teleportPosition))
                     {
-                        teleportPosition.Value = destination - new Vector2(28f, 28f);
+                        teleportPosition.Value = destination - new Vector2(46f, 46f);
                         world.AddComponent(source, teleportPosition);
+                        SetVelocity(world, source, Vector2.Zero);
                     }
                     ArenaBossSystem.SpawnBossTelegraph(world, destination, 55f);
                 }
@@ -849,6 +877,123 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
+    /// <summary>Runs the False Mind's two-phase body/creeper behavior independently of generic boss action scheduling.</summary>
+    public class ArenaBrainSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            Vector2 playerPosition = Vector2.Zero;
+            foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = ArenaEnemySystem.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value); break; }
+            var remove = new List<Entity>();
+            foreach (var brain in world.Query<ArenaBrainStateComponent, PositionComponent, StatsComponent>())
+            {
+                var state = world.GetComponent<ArenaBrainStateComponent>(brain);
+                int alive = 0;
+                foreach (var creeper in world.Query<ArenaBrainCreeperComponent, StatsComponent>())
+                {
+                    var creep = world.GetComponent<ArenaBrainCreeperComponent>(creeper);
+                    if (creep.BrainId != brain.Id) continue;
+                    if (world.GetComponent<StatsComponent>(creeper).IsDead) remove.Add(creeper); else alive++;
+                }
+                if (!state.PhaseTwo && alive == 0)
+                {
+                    state.PhaseTwo = true;
+                    world.RemoveComponent<TimedDamageModifierComponent>(brain);
+                    world.AddComponent(brain, new ChaseTargetComponent(74f));
+                    state.TeleportTimer = .85f;
+                    state.CloneTimer = 1.45f;
+                }
+                if (!state.PhaseTwo)
+                {
+                    world.AddComponent(brain, new TimedDamageModifierComponent(0f, .22f));
+                    if (world.TryGetComponent<ArenaVisualComponent>(brain, out var visual)) { visual.FillColor = new Color(164, 92, 220, 110); world.AddComponent(brain, visual); }
+                    // Phase one is an invulnerable controller: it drifts toward the player,
+                    // then relocates around them while the creepers make the actual attacks.
+                    state.TeleportTimer -= deltaTime;
+                    var position = world.GetComponent<PositionComponent>(brain);
+                    Vector2 center = ArenaEnemySystem.GetCenter(world, brain, position.Value);
+                    Vector2 toPlayer = playerPosition - center;
+                    if (toPlayer.LengthSquared() > 36f) position.Value += Vector2.Normalize(toPlayer) * 18f * deltaTime;
+                    if (state.TeleportTimer <= 0f)
+                    {
+                        float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
+                        float distance = 130f + (float)Random.Shared.NextDouble() * 95f;
+                        Vector2 destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
+                        destination.X = MathHelper.Clamp(destination.X, 65f, 895f);
+                        destination.Y = MathHelper.Clamp(destination.Y, 65f, 475f);
+                        position.Value = destination - new Vector2(46f, 46f);
+                        ArenaBossSystem.SpawnBossTelegraph(world, destination, 55f);
+                        state.TeleportTimer = 2.1f + (float)Random.Shared.NextDouble() * .9f;
+                    }
+                    world.AddComponent(brain, position);
+                }
+                else
+                {
+                    if (world.TryGetComponent<ArenaVisualComponent>(brain, out var visible)) { visible.FillColor = new Color(164, 92, 220); world.AddComponent(brain, visible); }
+                    state.TeleportTimer -= deltaTime;
+                    state.CloneTimer -= deltaTime;
+                    if (state.TeleportTimer <= 0f)
+                    {
+                        float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
+                        Vector2 destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (88f + (float)Random.Shared.NextDouble() * 70f);
+                        destination.X = MathHelper.Clamp(destination.X, 65f, 895f);
+                        destination.Y = MathHelper.Clamp(destination.Y, 65f, 475f);
+                        var position = world.GetComponent<PositionComponent>(brain);
+                        position.Value = destination - new Vector2(46f, 46f);
+                        world.AddComponent(brain, position);
+                        ArenaBossSystem.SpawnBossTelegraph(world, destination, 58f);
+                        state.TeleportTimer = 1.15f + (float)Random.Shared.NextDouble() * .65f;
+                    }
+                    if (state.CloneTimer <= 0f)
+                    {
+                        ArenaBossSystem.SpawnBrainGhosts(world, brain, playerPosition);
+                        state.CloneTimer = 3.0f;
+                    }
+                }
+                world.AddComponent(brain, state);
+            }
+
+            foreach (var creeper in world.Query<ArenaBrainCreeperComponent, PositionComponent, StatsComponent>().ToList())
+            {
+                var stats = world.GetComponent<StatsComponent>(creeper);
+                if (stats.IsDead) { remove.Add(creeper); continue; }
+                var creep = world.GetComponent<ArenaBrainCreeperComponent>(creeper);
+                Entity brain = EntityLookup.Find(world, creep.BrainId);
+                if (brain == null || !world.TryGetComponent<PositionComponent>(brain, out var brainPosition)) { remove.Add(creeper); continue; }
+                Vector2 brainCenter = ArenaEnemySystem.GetCenter(world, brain, brainPosition.Value);
+                var position = world.GetComponent<PositionComponent>(creeper);
+                creep.AttackTimer -= deltaTime;
+                creep.ContactCooldown = Math.Max(0f, creep.ContactCooldown - deltaTime);
+                if (creep.ChargeRemaining > 0f)
+                {
+                    creep.ChargeRemaining -= deltaTime;
+                    Vector2 direction = playerPosition - (position.Value + new Vector2(9f, 9f));
+                    if (direction.LengthSquared() > .01f) position.Value += Vector2.Normalize(direction) * 190f * deltaTime;
+                }
+                else
+                {
+                    creep.Angle += deltaTime * (1.4f + MathF.Sin(creep.Angle * 3f) * .45f);
+                    Vector2 orbit = brainCenter + new Vector2(MathF.Cos(creep.Angle) * 118f, MathF.Sin(creep.Angle * 84f));
+                    position.Value = Vector2.Lerp(position.Value, orbit - new Vector2(9f, 9f), MathHelper.Clamp(deltaTime * 3.6f, 0f, 1f));
+                    if (creep.AttackTimer <= 0f) { creep.ChargeRemaining = .42f; creep.AttackTimer = 1.25f + (float)Random.Shared.NextDouble() * .8f; }
+                }
+                world.AddComponent(creeper, position);
+                world.AddComponent(creeper, creep);
+            }
+            foreach (var ghost in world.Query<ArenaBrainGhostComponent, PositionComponent>().ToList())
+            {
+                var ghostData = world.GetComponent<ArenaBrainGhostComponent>(ghost);
+                Entity brain = EntityLookup.Find(world, ghostData.BrainId);
+                if (brain == null || !world.TryGetComponent<PositionComponent>(brain, out var brainPosition)) continue;
+                Vector2 brainCenter = ArenaEnemySystem.GetCenter(world, brain, brainPosition.Value);
+                var position = world.GetComponent<PositionComponent>(ghost);
+                position.Value = brainCenter + ghostData.Offset - new Vector2(46f, 46f);
+                world.AddComponent(ghost, position);
+            }
+            foreach (var entity in remove.Distinct()) if (world.GetEntities().Contains(entity)) world.RemoveEntity(entity);
+        }
+    }
+
     public class ArenaCameraSystem
     {
         private readonly Rectangle _arena;
@@ -919,6 +1064,38 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(entity, velocity);
                     continue;
                 }
+                if (world.TryGetComponent<ArenaLeapChargeComponent>(entity, out var leap))
+                {
+                    leap.Cooldown = Math.Max(0f, leap.Cooldown - deltaTime);
+                    Vector2 leapOffset = playerPosition - GetCenter(world, entity, position.Value);
+                    float leapDistance = leapOffset.Length();
+                    if (leap.IsWindingUp)
+                    {
+                        leap.WindupRemaining -= deltaTime;
+                        velocity.Value = Vector2.Zero;
+                        if (world.TryGetComponent<ArenaVisualComponent>(entity, out var windingVisual)) { windingVisual.FillColor = new Color(255, 224, 178); world.AddComponent(entity, windingVisual); }
+                        if (leap.WindupRemaining <= 0f) leap.LeapRemaining = enemy.Role == ArenaEnemyRole.Charger ? .42f : .32f;
+                    }
+                    else if (leap.IsLeaping)
+                    {
+                        leap.LeapRemaining -= deltaTime;
+                        velocity.Value = leap.Direction * (enemy.Role == ArenaEnemyRole.Charger ? 355f : 300f);
+                    }
+                    else if (leap.Cooldown <= 0f && leapDistance < (enemy.Role == ArenaEnemyRole.Charger ? 285f : 240f) && leapDistance > 38f)
+                    {
+                        leap.Direction = leapDistance > .01f ? leapOffset / leapDistance : Vector2.UnitX;
+                        leap.WindupRemaining = enemy.Role == ArenaEnemyRole.Charger ? .38f : .24f;
+                        leap.Cooldown = enemy.Role == ArenaEnemyRole.Charger ? 2.0f : 2.7f;
+                        velocity.Value = Vector2.Zero;
+                    }
+                    else if (enemy.Role == ArenaEnemyRole.Charger)
+                        velocity.Value = leapDistance > .01f ? leapOffset / leapDistance * enemy.Speed : Vector2.Zero;
+                    else
+                        velocity.Value = leapDistance > .01f ? leapOffset / leapDistance * enemy.Speed : Vector2.Zero;
+                    world.AddComponent(entity, leap);
+                    world.AddComponent(entity, velocity);
+                    continue;
+                }
                 if (enemy.Role == ArenaEnemyRole.Bomber && world.TryGetComponent<ArenaBomberFuseComponent>(entity, out var fuse))
                 {
                     float bomberDistance = Vector2.Distance(playerPosition, GetCenter(world, entity, position.Value));
@@ -960,7 +1137,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 velocity.Value = direction * moveSpeed;
                 if (enemy.Role == ArenaEnemyRole.Turret)
                     velocity.Value = Vector2.Zero;
-                if (enemy.Role is ArenaEnemyRole.Walls or ArenaEnemyRole.Spikes) velocity.Value = Vector2.Zero;
+                // Spikes are stationary only until a player shot imparts knockback.  Leaving
+                // their velocity alone while the impulse exists makes Piercer shots visibly
+                // shove them through the arena instead of immediately cancelling that force.
+                if (enemy.Role == ArenaEnemyRole.Walls ||
+                    (enemy.Role == ArenaEnemyRole.Spikes && !world.HasComponent<KnockbackComponent>(entity)))
+                    velocity.Value = Vector2.Zero;
                 if (enemy.Role == ArenaEnemyRole.Rayer && enemy.ShotCooldown <= 0f)
                 {
                     var beam = world.CreateEntity();
@@ -1331,6 +1513,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ghost.ContactCooldown = .75f;
                 world.AddComponent(ghostEntity, ghost);
             }
+            foreach (var creeperEntity in world.Query<ArenaBrainCreeperComponent, PositionComponent, ColliderComponent>())
+            {
+                var creeper = world.GetComponent<ArenaBrainCreeperComponent>(creeperEntity);
+                if (creeper.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, creeperEntity))) continue;
+                Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, creeperEntity).Center.ToVector2();
+                if (_stats.ApplyDamage(world, player, 1f, creeperEntity) > 0f)
+                    world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                creeper.ContactCooldown = .65f;
+                world.AddComponent(creeperEntity, creeper);
+            }
 
             if (world.TryGetComponent<StatsComponent>(player, out var playerStats) && (playerStats.IsDead || playerStats.Health <= 0f))
                 SetGameOver(world);
@@ -1539,7 +1731,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (follow.LeaderId != destroyed.Id) continue;
                 world.RemoveComponent<FollowEntityComponent>(segment);
                 world.AddComponent(segment, new SeekTargetComponent(Faction.Player));
-                world.AddComponent(segment, new ChaseTargetComponent(worm.HeadSpeed));
+                world.AddComponent(segment, new ArenaLeapChargeComponent(.9f));
                 if (world.TryGetComponent<ArenaEnemyComponent>(segment, out var enemy))
                 {
                     enemy.Speed = worm.HeadSpeed;
@@ -1974,8 +2166,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsRoundedPlus(Vector2 point)
         {
-            return DistanceToSegment(point, new Vector2(-.52f, 0f), new Vector2(.52f, 0f)) <= .31f ||
-                   DistanceToSegment(point, new Vector2(0f, -.52f), new Vector2(0f, .52f)) <= .31f;
+            // This is deliberately a thick rectangular cross (rather than two round pills),
+            // which gives Walls a more decisive silhouette at arena scale.
+            return (MathF.Abs(point.X) <= .75f && MathF.Abs(point.Y) <= .32f) ||
+                   (MathF.Abs(point.X) <= .32f && MathF.Abs(point.Y) <= .75f);
         }
 
         private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)

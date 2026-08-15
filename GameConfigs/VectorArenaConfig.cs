@@ -48,6 +48,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaEnemySystem());
             systemManager.AddSystem(new TargetMovementSystem());
             systemManager.AddSystem(new ArenaChargerTrailSystem());
+            systemManager.AddSystem(new ArenaBrainSystem());
             systemManager.AddSystem(new FollowEntitySystem());
             systemManager.AddSystem(new OrbitEntitySystem());
             systemManager.AddSystem(new ArenaAbilityEffectSystem());
@@ -58,6 +59,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));
             systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem));
             systemManager.AddSystem(new ArenaProjectileSystem());
+            systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new CollisionSystem());
             systemManager.AddSystem(new ArenaProjectileWallCleanupSystem(arena));
             systemManager.AddSystem(new ArenaTrailSystem());
@@ -67,7 +69,6 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new CombatSystem(statsSystem));
             systemManager.AddSystem(new ArenaDeathSystem());
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
-            systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new ArenaPickupSystem());
             systemManager.AddSystem(new ArenaRunSystem(arena));
             systemManager.AddSystem(new ArenaBossSystem(arena));

@@ -72,9 +72,11 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     /// <summary>Temporary untargetable but harmful duplicate used by the False Mind boss.</summary>
     public struct ArenaBrainGhostComponent
     {
+        public int BrainId;
+        public Vector2 Offset;
         public float Remaining;
         public float ContactCooldown;
-        public ArenaBrainGhostComponent(float remaining = 3.25f) { Remaining = remaining; ContactCooldown = 0f; }
+        public ArenaBrainGhostComponent(int brainId, Vector2 offset, float remaining = 2.3f) { BrainId = brainId; Offset = offset; Remaining = remaining; ContactCooldown = 0f; }
     }
 
     public struct ArenaBomberFuseComponent
@@ -82,6 +84,36 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool Armed;
         public float Remaining;
         public ArenaBomberFuseComponent() { Armed = false; Remaining = .8f; }
+    }
+
+    /// <summary>Committed directional leap: wind up, travel without retargeting, then recover.</summary>
+    public struct ArenaLeapChargeComponent
+    {
+        public float Cooldown;
+        public float WindupRemaining;
+        public float LeapRemaining;
+        public Vector2 Direction;
+        public ArenaLeapChargeComponent(float cooldown = 1.8f) { Cooldown = cooldown; WindupRemaining = 0f; LeapRemaining = 0f; Direction = Vector2.UnitX; }
+        public bool IsWindingUp => WindupRemaining > 0f;
+        public bool IsLeaping => LeapRemaining > 0f;
+    }
+
+    public struct ArenaBrainStateComponent
+    {
+        public bool PhaseTwo;
+        public float TeleportTimer;
+        public float CloneTimer;
+        public ArenaBrainStateComponent(bool phaseTwo = false) { PhaseTwo = phaseTwo; TeleportTimer = 1.7f; CloneTimer = 2.7f; }
+    }
+
+    public struct ArenaBrainCreeperComponent
+    {
+        public int BrainId;
+        public float Angle;
+        public float AttackTimer;
+        public float ChargeRemaining;
+        public float ContactCooldown;
+        public ArenaBrainCreeperComponent(int brainId, float angle) { BrainId = brainId; Angle = angle; AttackTimer = .8f + (float)Random.Shared.NextDouble() * .9f; ChargeRemaining = 0f; ContactCooldown = 0f; }
     }
 
     public struct ArenaAimComponent
