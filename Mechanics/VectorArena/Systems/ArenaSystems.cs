@@ -543,6 +543,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, new ArenaBossComponent(kind));
                 world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
                 world.AddComponent(boss, new BossPresentationComponent(definition.Name));
+                world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));
                 world.AddComponent(boss, new ArenaVisualComponent(size, definition.Color, Color.Black, 3f, ArenaGlyphType.Octagon));
                 Vector2 arenaCenter = new Vector2(_arena.Center.X, _arena.Center.Y);
                 if (kind == ArenaBossKind.Worm)
@@ -608,20 +609,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             for (int i = 0; i < 30; i++)
             {
                 var segment = world.CreateEntity();
-                Vector2 size = new Vector2(64, 64);
+                Vector2 size = new Vector2(52, 52);
                 float angle = i * MathF.Tau / 30f;
                 Vector2 start = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 155f;
                 world.AddComponent(segment, new PositionComponent(start.X - size.X * .5f, start.Y - size.Y * .5f));
                 world.AddComponent(segment, new VelocityComponent());
-                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 64, 64), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 52, 52), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(segment, new StatsComponent(28f, 1f, 0f, 1f));
                 world.AddComponent(segment, new EnemyComponent());
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
-                world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 112f));
+                world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 138f));
                 if (i == 0) { world.AddComponent(segment, new SeekTargetComponent(Faction.Player)); world.AddComponent(segment, new ArenaLeapChargeComponent(.85f)); }
-                else world.AddComponent(segment, new FollowEntityComponent(leaderId, 184f, 56f));
-                world.AddComponent(segment, new ArenaWormSegmentComponent(112f));
+                else world.AddComponent(segment, new FollowEntityComponent(leaderId, 205f, 46f));
+                world.AddComponent(segment, new ArenaWormSegmentComponent(138f));
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Hexagon));
                 leaderId = segment.Id;
             }
@@ -629,14 +630,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         internal static void SpawnBrainGhosts(World world, Entity brain, Vector2 center)
         {
-            // Three readable mirrors: enough uncertainty to sell the phase, without turning
-            // the fight into an indistinguishable cloud of copies.
-            for (int i = 0; i < 3; i++)
+            // The actual brain occupies a random cell in a 2×2 formation.  The other three
+            // cells are exact mirrors, so the formation provides genuine ambiguity rather
+            // than merely decorating a boss that is always obvious in the centre.
+            Vector2[] cells =
             {
+                new Vector2(-58f, -58f), new Vector2(58f, -58f),
+                new Vector2(-58f, 58f), new Vector2(58f, 58f)
+            };
+            int realIndex = Random.Shared.Next(cells.Length);
+            if (world.TryGetComponent<PositionComponent>(brain, out var brainPosition))
+            {
+                brainPosition.Value = center + cells[realIndex] - new Vector2(46f, 46f);
+                world.AddComponent(brain, brainPosition);
+            }
+            for (int i = 0; i < cells.Length; i++)
+            {
+                if (i == realIndex) continue;
                 var ghost = world.CreateEntity();
-                float angle = i * MathF.Tau / 3f + (float)Random.Shared.NextDouble() * .24f;
-                Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (92f + Random.Shared.Next(0, 48));
-                world.AddComponent(ghost, new PositionComponent(center.X + offset.X - 46f, center.Y + offset.Y - 46f));
+                Vector2 offset = cells[i] - cells[realIndex];
+                Vector2 ghostPosition = center + cells[i] - new Vector2(46f, 46f);
+                world.AddComponent(ghost, new PositionComponent(ghostPosition.X, ghostPosition.Y));
                 world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 92, 92), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(ghost, new ArenaBrainGhostComponent(brain.Id, offset, 1.35f));
                 world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(92, 92), new Color(164, 92, 220), Color.Black, 3f, ArenaGlyphType.Octagon));
@@ -943,19 +957,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             Vector2 destination = state.PendingDestination;
                             ArenaBossSystem.SpawnBrainGhosts(world, brain, destination);
                             state.TeleportTimer = 3.1f + (float)Random.Shared.NextDouble() * .75f;
+                            state.PendingDestination = Vector2.Zero;
                         }
                     }
                     else
                     {
                         state.TeleportTimer -= deltaTime;
                         if (state.TeleportTimer <= 0f) BeginBrainTeleportTell(world, ref state, playerPosition, 185f, 245f);
-                    }
-                    if (state.TeleportTellRemaining <= 0f && state.PendingDestination != Vector2.Zero && state.TeleportTimer > 2.9f)
-                    {
-                        var position = world.GetComponent<PositionComponent>(brain);
-                        position.Value = state.PendingDestination - new Vector2(46f, 46f);
-                        world.AddComponent(brain, position);
-                        state.PendingDestination = Vector2.Zero;
                     }
                 }
                 world.AddComponent(brain, state);
