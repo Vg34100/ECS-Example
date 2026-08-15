@@ -430,20 +430,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new ArenaEnemyComponent(role, definition.Speed, definition.PreferredRange));
             if (role == ArenaEnemyRole.Orbiter)
                 world.AddComponent(enemy, new OrbitTargetComponent(definition.Speed, definition.PreferredRange));
-            if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Hunter or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
+            if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
                 world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
             if (role == ArenaEnemyRole.Charger)
                 world.AddComponent(enemy, new ChargeAtTargetComponent(definition.Speed, definition.Speed * 2.2f, 210f));
             if (role == ArenaEnemyRole.Sprayer)
                 world.AddComponent(enemy, new TimedTargetedFireComponent(1.35f, 260f, 1f, 110f, Faction.Player, 2, .20f));
+            if (role == ArenaEnemyRole.Shooter)
+            {
+                world.AddComponent(enemy, new MaintainRangeComponent(definition.Speed, definition.PreferredRange));
+                world.AddComponent(enemy, new TimedTargetedFireComponent(1.28f, 270f, 1f, 135f, Faction.Player));
+            }
+            if (role == ArenaEnemyRole.Hunter)
+            {
+                world.AddComponent(enemy, new MaintainRangeComponent(definition.Speed, definition.PreferredRange, 42f));
+                world.AddComponent(enemy, new TimedTargetedFireComponent(1.85f, 450f, 2f, 210f, Faction.Player));
+            }
             if (role == ArenaEnemyRole.Turret)
                 world.AddComponent(enemy, new TimedTargetedFireComponent(.8f, 280f, 1f, 145f, Faction.Player));
             if (role == ArenaEnemyRole.Walls)
                 world.AddComponent(enemy, new TimedRadialFireComponent(1.15f, 4, 1f, 105f, Faction.Enemy, size * .5f));
             if (role == ArenaEnemyRole.Bomber)
-                world.AddComponent(enemy, new ProximityDetonationComponent(36f, 8, 1f, 135f, Faction.Player, Faction.Enemy, size * .5f));
+                world.AddComponent(enemy, new ProximityDetonationComponent(72f, 8, 1f, 135f, Faction.Player, Faction.Enemy, size * .5f));
             if (role == ArenaEnemyRole.Shielder)
-                world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, .45f, Faction.Enemy));
+                world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, 0f, Faction.Enemy));
             if (role == ArenaEnemyRole.Warder)
                 world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, .68f, Faction.Enemy));
             if (role == ArenaEnemyRole.Splitter)
@@ -799,19 +809,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     var beam = world.CreateEntity();
                     Vector2 beamOrigin = GetCenter(world, entity, position.Value);
                     world.AddComponent(beam, new PositionComponent(beamOrigin.X, beamOrigin.Y));
-                    world.AddComponent(beam, new TelegraphedLineHazardComponent(direction, 420f, 13f, 2f, Faction.Player));
+                    world.AddComponent(beam, new TelegraphedLineHazardComponent(direction, 1200f, 13f, 2f, Faction.Player));
                     enemy.ShotCooldown = 2.3f;
-                }
-                if (enemy.Role == ArenaEnemyRole.Shooter)
-                {
-                    if (enemy.Role != ArenaEnemyRole.Turret && distance < enemy.PreferredRange * 0.75f) velocity.Value = -direction * enemy.Speed;
-                    if (distance < 260f && enemy.ShotCooldown <= 0f)
-                    {
-                        int spread = enemy.Role == ArenaEnemyRole.Sprayer ? 2 : 0;
-                        for (int i = -spread; i <= spread; i++)
-                            SpawnProjectile(world, GetCenter(world, entity, position.Value), Rotate(direction, i * (enemy.Role == ArenaEnemyRole.Sprayer ? .20f : .06f)), false, enemy.Role == ArenaEnemyRole.Turret ? new Color(245, 201, 72) : new Color(235, 95, 175), 1f, enemy.Role == ArenaEnemyRole.Turret ? 145f : 110f, 0, 2.1f);
-                        enemy.ShotCooldown = enemy.Role == ArenaEnemyRole.Turret ? .8f : 1.35f;
-                    }
                 }
                 world.AddComponent(entity, enemy);
                 world.AddComponent(entity, velocity);
@@ -1153,8 +1152,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 if (enemy.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, entity))) continue;
                 Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, entity).Center.ToVector2();
-                if (_stats.ApplyDamage(world, player, enemy.Role == ArenaEnemyRole.Tank ? 2f : 1f, entity) > 0f)
+                float contactDamage = enemy.Role == ArenaEnemyRole.Tank ? 2f : 1f;
+                if (_stats.ApplyDamage(world, player, contactDamage, entity) > 0f)
+                {
                     world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                    if (enemy.Role == ArenaEnemyRole.Spikes && world.TryGetComponent<VelocityComponent>(player, out var playerVelocity))
+                    {
+                        Vector2 direction = nudge.LengthSquared() > .001f ? Vector2.Normalize(nudge) : Vector2.UnitX;
+                        playerVelocity.Value += direction * 240f;
+                        world.AddComponent(player, playerVelocity);
+                    }
+                }
                 enemy.ContactCooldown = 0.7f;
                 world.AddComponent(entity, enemy);
             }
