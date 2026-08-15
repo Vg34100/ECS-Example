@@ -473,7 +473,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (kind == ArenaBossKind.Worm) SpawnWormSegments(world, boss, arenaCenter);
                 if (kind == ArenaBossKind.Brain) SpawnBrainGhosts(world, boss, arenaCenter);
                 if (kind == ArenaBossKind.Eye)
-                    world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "eye-tell", "eye-dash", "eye-recover" }, new[] { .22f, .48f, 1.5f }));
+                    // Three linked, telegraphed dashes make the Eye an arena-wide dodge check rather than a slow chaser.
+                    world.AddComponent(boss, new BossPhaseSequenceComponent(
+                        new[] { "eye-tell", "eye-dash", "eye-tell", "eye-dash", "eye-tell", "eye-dash", "eye-recover" },
+                        new[] { .28f, .42f, .20f, .42f, .20f, .42f, 1.25f }));
                 else if (kind == ArenaBossKind.Brain)
                 {
                     world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "brain-telegraph" }, new[] { 1.15f }));
