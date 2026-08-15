@@ -73,12 +73,19 @@ namespace ECS_Base.Mechanics.Combat.Systems
                             if (knockDir.LengthSquared() > 0.01f)
                             {
                                 knockDir.Normalize();
-                                // Spikes are deliberately physics-reactive arena hazards.  A
-                                // Piercer should launch one hard enough for its path to matter.
-                                if (world.TryGetComponent<ArenaEnemyComponent>(enemyEntity, out var arenaEnemy) && arenaEnemy.Role == ArenaEnemyRole.Spikes)
-                                    world.AddComponent(enemyEntity, new KnockbackComponent(knockDir * 620f, decay: 3.2f));
+                                // Arena enemies own their movement patterns.  The only
+                                // deliberately physics-reactive arena role is Spikes; applying
+                                // generic projectile knockback to every ArenaEnemy was pushing
+                                // bosses out of their authored behavior and even into walls.
+                                if (world.TryGetComponent<ArenaEnemyComponent>(enemyEntity, out var arenaEnemy))
+                                {
+                                    if (arenaEnemy.Role == ArenaEnemyRole.Spikes)
+                                        world.AddComponent(enemyEntity, new KnockbackComponent(knockDir * 620f, decay: 3.2f));
+                                }
                                 else
+                                {
                                     world.AddComponent(enemyEntity, new KnockbackComponent(knockDir * 140f, decay: 10f));
+                                }
                             }
 
                             // Arena projectiles can retain a finite number of hits; ordinary shared projectiles retain legacy one-hit behavior.
