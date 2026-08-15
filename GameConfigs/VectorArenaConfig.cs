@@ -149,6 +149,7 @@ namespace ECS_Base.GameConfigs
             var debug = world.CreateEntity();
             world.AddComponent(debug, new ArenaDebugComponent());
             world.AddComponent(debug, new ArenaDebugSandboxComponent());
+            world.AddComponent(debug, new UIScreenComponent("vector-arena-sandbox", false));
             var debugText = world.CreateEntity();
             world.AddComponent(debugText, new UITextComponent(null, "", new Vector2(18, 165)) { Color = new Color(155, 189, 202), Scale = .8f });
             world.AddComponent(debugText, new ArenaDebugTextComponent());

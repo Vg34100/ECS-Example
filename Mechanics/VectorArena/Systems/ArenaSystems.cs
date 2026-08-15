@@ -2335,6 +2335,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (state != null && toggle) { debug.Enabled = !debug.Enabled; world.AddComponent(state, debug); }
             ArenaDebugSandboxComponent sandboxState = default;
             bool sandbox = state != null && world.TryGetComponent<ArenaDebugSandboxComponent>(state, out sandboxState) && sandboxState.Active;
+            if (state != null && world.TryGetComponent<UIScreenComponent>(state, out var sandboxScreen))
+            {
+                sandboxScreen.Visible = sandbox && sandboxState.MenuOpen;
+                world.AddComponent(state, sandboxScreen);
+            }
             if (sandbox)
             {
                 bool menuToggle = (keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M)) ||
