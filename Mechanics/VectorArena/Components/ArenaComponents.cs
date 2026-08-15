@@ -66,6 +66,14 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaWormSegmentComponent(float headSpeed = 58f) { HeadSpeed = headSpeed; }
     }
 
+    /// <summary>Temporary untargetable but harmful duplicate used by the False Mind boss.</summary>
+    public struct ArenaBrainGhostComponent
+    {
+        public float Remaining;
+        public float ContactCooldown;
+        public ArenaBrainGhostComponent(float remaining = 1.35f) { Remaining = remaining; ContactCooldown = 0f; }
+    }
+
     public struct ArenaAimComponent
     {
         public Vector2 Direction;

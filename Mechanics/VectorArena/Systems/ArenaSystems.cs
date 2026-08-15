@@ -512,8 +512,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         new[] { .28f, .42f, .20f, .42f, .20f, .42f, 1.25f }));
                 else if (kind == ArenaBossKind.Brain)
                 {
-                    world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "brain-telegraph" }, new[] { 1.15f }));
-                    world.AddComponent(boss, new OrbitTargetComponent(43f, 100f));
+                    world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "brain-telegraph", "brain-teleport", "brain-duplicates" }, new[] { .55f, .18f, 1.15f }));
                 }
                 else
                     world.AddComponent(boss, new ChaseTargetComponent(52f));
@@ -551,8 +550,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             for (int i = 0; i < 3; i++)
             {
                 var ghost = world.CreateEntity();
-                world.AddComponent(ghost, new PositionComponent(center.X, center.Y));
-                world.AddComponent(ghost, new OrbitEntityComponent(brain.Id, 72f, 1.5f, i * MathF.Tau / 3f, new Vector2(26f, 26f), new Vector2(-18.5f, -18.5f)));
+                float angle = i * MathF.Tau / 3f + (float)Random.Shared.NextDouble() * .55f;
+                Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (64f + Random.Shared.Next(0, 44));
+                world.AddComponent(ghost, new PositionComponent(center.X + offset.X - 18.5f, center.Y + offset.Y - 18.5f));
+                world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 37, 37), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(ghost, new ArenaBrainGhostComponent());
                 world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(37, 37), new Color(109, 77, 152, 135), Color.Black, 2f, ArenaGlyphType.Octagon));
             }
         }
@@ -613,6 +615,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (request.ActionId == "eye-recover") SetVelocity(world, source, request.Direction * 48f);
                 else if (request.ActionId == "brain-telegraph") ArenaBossSystem.SpawnBossTelegraph(world, center, 55f);
+                else if (request.ActionId == "brain-teleport")
+                {
+                    Vector2 destination = new Vector2(Random.Shared.Next(110, 850), Random.Shared.Next(90, 450));
+                    if (source != null && world.TryGetComponent<PositionComponent>(source, out var teleportPosition))
+                    {
+                        teleportPosition.Value = destination - new Vector2(28f, 28f);
+                        world.AddComponent(source, teleportPosition);
+                    }
+                    ArenaBossSystem.SpawnBossTelegraph(world, destination, 55f);
+                }
+                else if (request.ActionId == "brain-duplicates") ArenaBossSystem.SpawnBrainGhosts(world, source, center);
                 remove.Add(entity);
             }
             foreach (var entity in remove) world.RemoveEntity(entity);
@@ -1176,6 +1189,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 enemy.ContactCooldown = 0.7f;
                 world.AddComponent(entity, enemy);
             }
+            foreach (var ghostEntity in world.Query<ArenaBrainGhostComponent, PositionComponent, ColliderComponent>())
+            {
+                var ghost = world.GetComponent<ArenaBrainGhostComponent>(ghostEntity);
+                if (ghost.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, ghostEntity))) continue;
+                Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, ghostEntity).Center.ToVector2();
+                if (_stats.ApplyDamage(world, player, 1f, ghostEntity) > 0f) world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                ghost.ContactCooldown = .75f;
+                world.AddComponent(ghostEntity, ghost);
+            }
 
             if (world.TryGetComponent<StatsComponent>(player, out var playerStats) && (playerStats.IsDead || playerStats.Health <= 0f))
                 SetGameOver(world);
@@ -1430,6 +1452,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var hurt = world.GetComponent<ArenaHurtFeedbackComponent>(entity);
                 hurt.Lifetime -= deltaTime;
                 if (hurt.Lifetime <= 0f) world.RemoveComponent<ArenaHurtFeedbackComponent>(entity); else world.AddComponent(entity, hurt);
+            }
+            foreach (var entity in world.Query<ArenaBrainGhostComponent>())
+            {
+                var ghost = world.GetComponent<ArenaBrainGhostComponent>(entity);
+                ghost.Remaining -= deltaTime;
+                ghost.ContactCooldown = Math.Max(0f, ghost.ContactCooldown - deltaTime);
+                if (ghost.Remaining <= 0f) removals.Add(entity); else world.AddComponent(entity, ghost);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
         }
