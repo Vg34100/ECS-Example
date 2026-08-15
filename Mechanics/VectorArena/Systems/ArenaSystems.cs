@@ -337,7 +337,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
-            foreach (var entity in world.Query<ArenaRunComponent>())
+            // Spawning enemies adds entities, so snapshot the run state before mutating the World's live entity list.
+            foreach (var entity in world.Query<ArenaRunComponent>().ToList())
             {
                 var run = world.GetComponent<ArenaRunComponent>(entity);
                 if (run.IsGameOver)
