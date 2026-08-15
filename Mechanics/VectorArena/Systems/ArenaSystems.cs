@@ -1356,7 +1356,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.TryGetComponent<VelocityComponent>(entity, out var velocity))
                 {
                     float speed = velocity.Value.Length();
-                    float accelerationPulse = MathHelper.Clamp((speed - visual.LastMotionSpeed) / 260f, -0.10f, 0.16f);
+                    float speedDelta = speed - visual.LastMotionSpeed;
+                    if (MathF.Abs(speedDelta) > 24f) visual.AccelerationPulse = MathHelper.Clamp(MathF.Abs(speedDelta) / 170f, 0f, .22f);
+                    visual.AccelerationPulse = Math.Max(0f, visual.AccelerationPulse - deltaTime * 2.8f);
+                    float accelerationPulse = MathHelper.Clamp(speedDelta / 260f + visual.AccelerationPulse, -0.10f, 0.24f);
                     float stretch = MathHelper.Clamp(speed / 180f + accelerationPulse, 0f, 0.32f);
                     if (MathF.Abs(velocity.Value.Y) > MathF.Abs(velocity.Value.X))
                         target = new Vector2(visual.BaseSize.X * (1f - stretch * .45f), visual.BaseSize.Y * (1f + stretch));
@@ -1364,13 +1367,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         target = new Vector2(visual.BaseSize.X * (1f + stretch), visual.BaseSize.Y * (1f - stretch * .45f));
                     visual.LastMotionSpeed = speed;
                 }
+                else
+                {
+                    visual.AccelerationPulse = Math.Max(0f, visual.AccelerationPulse - deltaTime * 2.8f);
+                    visual.LastMotionSpeed = 0f;
+                }
                 if (visual.RecoilTimer > 0f)
                 {
                     visual.RecoilTimer = Math.Max(0f, visual.RecoilTimer - deltaTime);
                     target *= new Vector2(0.86f, 1.15f);
                 }
                 // Critically-damped-ish spring makes acceleration/deceleration visibly elastic without rotating the body.
-                visual.DeformationVelocity += (target - visual.DisplaySize) * (150f * deltaTime) - visual.DeformationVelocity * (20f * deltaTime);
+                visual.DeformationVelocity += (target - visual.DisplaySize) * (190f * deltaTime) - visual.DeformationVelocity * (15f * deltaTime);
                 visual.DisplaySize += visual.DeformationVelocity * deltaTime;
                 world.AddComponent(entity, visual);
             }

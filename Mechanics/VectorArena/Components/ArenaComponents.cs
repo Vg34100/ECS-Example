@@ -445,6 +445,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float RecoilTimer;
         public Vector2 DeformationVelocity;
         public float LastMotionSpeed;
+        public float AccelerationPulse;
         public float Rotation;
         public ArenaGlyphType Glyph;
 
@@ -458,6 +459,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             RecoilTimer = 0f;
             DeformationVelocity = Vector2.Zero;
             LastMotionSpeed = 0f;
+            AccelerationPulse = 0f;
             Rotation = 0f;
             Glyph = glyph;
         }
