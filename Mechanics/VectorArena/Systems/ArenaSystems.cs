@@ -1885,18 +1885,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (menuToggle) { sandboxState.MenuOpen = !sandboxState.MenuOpen; sandboxState.Selection = 0; world.AddComponent(state, sandboxState); }
                 if (sandboxState.MenuOpen)
                 {
-                    int count = sandboxState.Page == 0 ? 2 : sandboxState.Page == 1 ? 3 : 6;
-                    if ((keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) || (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + 1) % count;
-                    if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
-                    if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released))) { sandboxState.EnemyPage = (sandboxState.EnemyPage + 1) % 5; sandboxState.Selection = 0; }
-                    if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released))) { sandboxState.EnemyPage = (sandboxState.EnemyPage + 4) % 5; sandboxState.Selection = 0; }
+                    int count = sandboxState.Page == 0 ? 2 : sandboxState.Page == 1 ? 17 : 6;
+                    int step = sandboxState.Page == 1 ? 4 : 1;
+                    if ((keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) || (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + step) % count;
+                    if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Pressed)) sandboxState.Selection = (sandboxState.Selection + count - step) % count;
+                    if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released))) sandboxState.Selection = (sandboxState.Selection + 1) % count;
+                    if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released))) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
                     bool accept = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) || (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released);
                     bool back = (keyboard.IsKeyDown(Keys.Back) && _previousKeyboard.IsKeyUp(Keys.Back)) || (gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
                     if (back) { sandboxState.Page = 0; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 0) { sandboxState.Page = sandboxState.Selection + 1; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 1)
                     {
-                        int index = sandboxState.EnemyPage * 3 + sandboxState.Selection;
+                        int index = sandboxState.Selection;
                         if (index < Enum.GetValues(typeof(ArenaEnemyRole)).Length)
                         {
                             Vector2 playerPosition = new Vector2(480, 270);
@@ -1941,13 +1942,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (sandboxState.Page == 1)
                 {
-                    menu.Title = $"SANDBOX // ENEMIES // PAGE {sandboxState.EnemyPage + 1}/5 // BACKSPACE BACK";
+                    menu.Title = "SANDBOX // ENEMIES + BOSSES // BACKSPACE BACK";
                     string[] all = Enum.GetNames(typeof(ArenaEnemyRole));
-                    string[] cards = new string[3];
-                    for (int i = 0; i < 3; i++) { int index = sandboxState.EnemyPage * 3 + i; cards[i] = index < all.Length ? all[index] : index == 14 ? "THE WATCHER" : index == 15 ? "THE DIVIDER" : "THE FALSE MIND"; }
-                    menu.Entries = cards;
-                    menu.Details = new[] { "LEFT / RIGHT changes card page. ENTER spawns the selected card." };
-                    menu.HorizontalLayout = true;
+                    menu.Entries = new[] { all[0], all[1], all[2], all[3], all[4], all[5], all[6], all[7], all[8], all[9], all[10], all[11], all[12], all[13], "THE WATCHER", "THE DIVIDER", "THE FALSE MIND" };
+                    menu.EntryIcons = new[] { UIIconType.Arrow, UIIconType.Arrow, UIIconType.Iron, UIIconType.Arrow, UIIconType.Arrow, UIIconType.Rupee, UIIconType.Grapple, UIIconType.Drill, UIIconType.Bomb, UIIconType.Star, UIIconType.Star, UIIconType.Rupee, UIIconType.Debt, UIIconType.Star, UIIconType.Star, UIIconType.Grapple, UIIconType.Debt };
+                    menu.Details = new[] { "Arrow keys / D-pad move the grid. ENTER / A spawns the selected card." };
+                    menu.GridColumns = 4;
                 }
                 else
                 {

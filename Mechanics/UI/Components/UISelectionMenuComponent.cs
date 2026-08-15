@@ -14,6 +14,7 @@ namespace ECS_Base.Mechanics.UI.Components
         public bool Visible;
         public bool ShowControls;
         public bool HorizontalLayout;
+        public int GridColumns;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -27,6 +28,7 @@ namespace ECS_Base.Mechanics.UI.Components
             Visible = false;
             ShowControls = true;
             HorizontalLayout = false;
+            GridColumns = 0;
         }
     }
 }

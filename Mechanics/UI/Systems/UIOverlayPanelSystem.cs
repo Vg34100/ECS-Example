@@ -95,7 +95,11 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
                 DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
 
-                if (menu.HorizontalLayout)
+                if (menu.GridColumns > 0)
+                {
+                    DrawGridMenu(spriteBatch, font, menu);
+                }
+                else if (menu.HorizontalLayout)
                 {
                     DrawHorizontalMenu(spriteBatch, font, menu);
                 }
@@ -122,6 +126,25 @@ namespace ECS_Base.Mechanics.UI.Systems
 
                 if (menu.ShowControls)
                     DrawText(spriteBatch, font, "[F/X] Select   [Esc/B] Close", new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 20), new Color(184, 190, 202), 0.85f);
+            }
+        }
+
+        private void DrawGridMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            int columns = System.Math.Max(1, menu.GridColumns);
+            int rows = (menu.Entries.Length + columns - 1) / columns;
+            int gap = 10;
+            int cardWidth = (menu.Bounds.Width - 28 - gap * (columns - 1)) / columns;
+            int cardHeight = System.Math.Max(72, (menu.Bounds.Height - 70 - gap * (rows - 1)) / System.Math.Max(1, rows));
+            for (int i = 0; i < menu.Entries.Length; i++)
+            {
+                int column = i % columns, row = i / columns;
+                var card = new Rectangle(menu.Bounds.X + 14 + column * (cardWidth + gap), menu.Bounds.Y + 42 + row * (cardHeight + gap), cardWidth, cardHeight);
+                bool selected = i == menu.SelectedIndex;
+                DrawPanel(spriteBatch, card, selected ? new Color(38, 56, 82, 245) : new Color(22, 26, 34, 230), selected ? new Color(206, 232, 255) : new Color(88, 94, 108));
+                if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
+                    _iconSystem.DrawSingle(spriteBatch, menu.EntryIcons[i], new Vector2(card.Center.X - 14, card.Y + 8), selected ? Color.White : new Color(205, 210, 220), 3);
+                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 6, card.Y + 43, card.Width - 12, card.Height - 48), selected ? Color.White : new Color(214, 218, 226), .72f);
             }
         }
 
