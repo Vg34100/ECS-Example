@@ -1324,6 +1324,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly Texture2D _triangleMask;
         private readonly Texture2D _diamondMask;
         private readonly Texture2D _octagonMask;
+        private readonly Texture2D _circleMask;
         private readonly GraphicsDevice _graphicsDevice;
         private readonly CameraSystem _cameraSystem;
         private readonly Rectangle _arena;
@@ -1338,6 +1339,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _triangleMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Triangle);
             _diamondMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Diamond);
             _octagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Octagon);
+            _circleMask = CreatePremultipliedCircleMask(graphicsDevice);
             _cameraSystem = cameraSystem;
             _arena = arena;
         }
@@ -1382,7 +1384,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (!aim.HasAim) continue;
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
                 Vector2 reticle = center + aim.Direction * 42f;
-                DrawFilledPolygon(Octagon(reticle, 4f), new Color(235, 240, 244, 210));
+                DrawSmoothCircle(reticle, 4f, new Color(235, 240, 244, 210));
             }
             DrawFeedback(world);
             DrawOffscreenEnemyMarkers(world);
@@ -1436,8 +1438,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float radius = projectile.IsPlayerOwned ? 3.5f : 5.5f;
                 Color fill = projectile.IsPlayerOwned ? new Color(240, 244, 238) : new Color(238, 72, 82);
                 // Deliberately drawn as a larger vector disc with an offset ink shadow, not a pixel tile.
-                DrawFilledPolygon(Octagon(center + new Vector2(1.5f, 2f), radius + 1f), new Color(12, 10, 16, 210));
-                DrawFilledPolygon(Octagon(center, radius), fill);
+                DrawSmoothCircle(center + new Vector2(1.5f, 2f), radius + 1f, new Color(12, 10, 16, 210));
+                DrawSmoothCircle(center, radius, fill);
             }
             foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
             {
@@ -1577,6 +1579,33 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             texture.SetData(pixels);
             return texture;
+        }
+
+        private static Texture2D CreatePremultipliedCircleMask(GraphicsDevice graphicsDevice)
+        {
+            const int size = 128, supersample = 4;
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int coverage = 0;
+                for (int sy = 0; sy < supersample; sy++) for (int sx = 0; sx < supersample; sx++)
+                {
+                    float px = ((x + (sx + .5f) / supersample) / size) * 2f - 1f;
+                    float py = ((y + (sy + .5f) / supersample) / size) * 2f - 1f;
+                    if (px * px + py * py <= .82f * .82f) coverage++;
+                }
+                byte alpha = (byte)(coverage * 255 / (supersample * supersample));
+                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+            }
+            texture.SetData(pixels);
+            return texture;
+        }
+
+        private void DrawSmoothCircle(Vector2 center, float radius, Color color)
+        {
+            int diameter = Math.Max(1, (int)MathF.Ceiling(radius * 2f));
+            _spriteBatch.Draw(_circleMask, new Rectangle((int)(center.X - radius), (int)(center.Y - radius), diameter, diameter), color);
         }
 
         private void DrawGlyph(Vector2 position, ArenaVisualComponent visual)
