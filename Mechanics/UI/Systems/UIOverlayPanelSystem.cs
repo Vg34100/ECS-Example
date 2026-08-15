@@ -109,7 +109,11 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
                 DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
 
-                if (menu.GridColumns > 0)
+                if (menu.UseLoadoutLayout)
+                {
+                    DrawLoadoutLayout(spriteBatch, font, menu);
+                }
+                else if (menu.GridColumns > 0)
                 {
                     DrawGridMenu(spriteBatch, font, menu);
                 }
@@ -141,6 +145,49 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (menu.ShowControls)
                     DrawText(spriteBatch, font, "[F/X] Select   [Esc/B] Close", new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 20), new Color(184, 190, 202), 0.85f);
             }
+        }
+
+        private void DrawLoadoutLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            Vector2 playerCenter = new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 70);
+            DrawPreviewShape(spriteBatch, playerCenter, UIPreviewShape.RoundedSquare, Color.White);
+
+            const int slotWidth = 190, slotHeight = 78;
+            int slotY = menu.Bounds.Y + 112;
+            int slotStart = menu.Bounds.Center.X - (slotWidth * 3 + 20 * 2) / 2;
+            for (int i = 0; i < 3; i++)
+            {
+                var card = new Rectangle(slotStart + i * (slotWidth + 20), slotY, slotWidth, slotHeight);
+                DrawLoadoutCard(spriteBatch, font, menu, i, card, .70f, .56f);
+            }
+
+            int metaY = slotY + 98;
+            int metaGap = 8;
+            int metaWidth = (menu.Bounds.Width - 28 - metaGap * 4) / 5;
+            for (int i = 0; i < 5; i++)
+            {
+                var card = new Rectangle(menu.Bounds.X + 14 + i * (metaWidth + metaGap), metaY, metaWidth, 62);
+                DrawLoadoutCard(spriteBatch, font, menu, i + 3, card, .60f, .48f);
+            }
+
+            int actionY = metaY + 80;
+            for (int i = 0; i < 2; i++)
+            {
+                int index = 8 + i;
+                var action = new Rectangle(menu.Bounds.X + 14, actionY + i * 38, menu.Bounds.Width - 28, 30);
+                bool selected = menu.SelectedIndex == index;
+                DrawPanel(spriteBatch, action, selected ? new Color(42, 61, 88, 245) : new Color(24, 28, 37, 230), selected ? new Color(210, 235, 255) : new Color(92, 100, 114));
+                DrawText(spriteBatch, font, menu.Entries[index], new Vector2(action.Center.X, action.Y + 6), selected ? Color.White : new Color(215, 220, 228), .76f, TextAlignment.Center);
+            }
+        }
+
+        private void DrawLoadoutCard(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, int index, Rectangle card, float titleScale, float detailScale)
+        {
+            bool selected = menu.SelectedIndex == index;
+            DrawPanel(spriteBatch, card, selected ? new Color(38, 56, 82, 245) : new Color(22, 26, 34, 230), selected ? new Color(206, 232, 255) : new Color(88, 94, 108));
+            if (menu.EntryPreviewShapes != null && index < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[index] != UIPreviewShape.None)
+                DrawPreviewShape(spriteBatch, new Vector2(card.X + 22, card.Center.Y), menu.EntryPreviewShapes[index], menu.EntryPreviewColors != null && index < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[index] : Color.White);
+            DrawWrappedText(spriteBatch, font, menu.Entries[index], new Rectangle(card.X + 42, card.Y + 7, card.Width - 48, card.Height - 12), selected ? Color.White : new Color(214, 218, 226), titleScale);
         }
 
         private void DrawGridMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
@@ -243,7 +290,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         {
             if (shape == UIPreviewShape.Circle) return point.LengthSquared() <= .82f * .82f;
             if (shape == UIPreviewShape.Plus)
-                return DistanceToSegment(point, new Vector2(-.57f, 0f), new Vector2(.57f, 0f)) <= .23f || DistanceToSegment(point, new Vector2(0f, -.57f), new Vector2(0f, .57f)) <= .23f;
+                return DistanceToSegment(point, new Vector2(-.52f, 0f), new Vector2(.52f, 0f)) <= .31f || DistanceToSegment(point, new Vector2(0f, -.52f), new Vector2(0f, .52f)) <= .31f;
             if (shape == UIPreviewShape.Diamond) return IsRoundedPolygon(point, new[] { new Vector2(0f, -.69f), new Vector2(.69f, 0f), new Vector2(0f, .69f), new Vector2(-.69f, 0f) }, .12f);
             if (shape == UIPreviewShape.Pentagon) return IsRoundedRegularPolygon(point, 5, -MathF.PI / 2f);
             if (shape == UIPreviewShape.Hexagon) return IsRoundedRegularPolygon(point, 6, MathF.PI / 6f);

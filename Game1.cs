@@ -28,6 +28,7 @@ namespace ECS_Base
         private KeyboardState _previousKeyboardState;
         private GamePadState _previousGamePadState;
         private bool _restartRequested;
+        private bool _restartIntoGameplay;
         private RenderTarget2D _presentationTarget;
         private Effect _presentationEffect;
 
@@ -71,10 +72,26 @@ namespace ECS_Base
 
             Initialize();
             LoadContent();
+            if (_restartIntoGameplay)
+            {
+                foreach (var entity in _world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaMetaProgressionComponent>())
+                {
+                    var meta = _world.GetComponent<ECS_Base.Mechanics.VectorArena.Components.ArenaMetaProgressionComponent>(entity);
+                    meta.HomeOpen = false;
+                    _world.AddComponent(entity, meta);
+                }
+                _restartIntoGameplay = false;
+            }
         }
 
         public void RequestRestart()
         {
+            _restartRequested = true;
+        }
+
+        public void RequestRestartIntoGameplay()
+        {
+            _restartIntoGameplay = true;
             _restartRequested = true;
         }
 

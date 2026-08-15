@@ -14,6 +14,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                     return true;
             }
 
+            foreach (var entity in world.Query<UIScreenComponent>())
+                if (world.GetComponent<UIScreenComponent>(entity).Visible)
+                    return true;
+
             return false;
         }
     }

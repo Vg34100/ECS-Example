@@ -111,7 +111,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : 5;
+                    int itemCount = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : 5;
                     cursor.Count = itemCount;
                     meta.MenuSelection = cursor.Index;
                     bool confirm = command.Confirm;
@@ -139,9 +139,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
                             if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
                             if (confirm && meta.MenuSelection == 2) { meta.FrontEndScreen = 3; meta.MenuSelection = 0; }
-                            if (confirm && meta.MenuSelection == 3) { meta.FrontEndScreen = 4; meta.MenuSelection = 0; }
-                            if (confirm && meta.MenuSelection == 4) { meta.FrontEndScreen = 5; meta.MenuSelection = 0; }
-                            if (confirm && meta.MenuSelection == 5) meta.HomeOpen = false;
+                            if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) { meta.FrontEndScreen = 4; meta.MenuSelection = 0; }
+                            if (confirm && meta.MenuSelection == 8) { meta.FrontEndScreen = 5; meta.MenuSelection = 0; }
+                            if (confirm && meta.MenuSelection == 9) meta.HomeOpen = false;
                         }
                         else if (meta.FrontEndScreen == 2)
                         {
@@ -164,7 +164,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : 5;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : 5;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -203,14 +203,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 1;
                 menu.Title = $"ARCADE LOADOUT // META CORE {meta.Currency}";
-                menu.Entries = new[] { $"PRIMARY  {meta.PrimaryWeapon}", $"SECONDARY  {meta.SecondaryWeapon}", $"ABILITY  {meta.Ability}", "META INVENTORY", "META SHOP", "BEGIN ENDLESS RUN" };
-                menu.Details = new[] { "Select your main weapon.", "Select your alternate weapon.", "Select your active ability.", "Equip or unequip unlocked upgrades.", "Buy locked upgrades with Meta Core.", "A / ENTER to launch with this loadout." };
+                menu.Entries = new[] { $"PRIMARY\n{meta.PrimaryWeapon}", $"SECONDARY\n{meta.SecondaryWeapon}", $"ABILITY\n{meta.Ability}", MetaLabel(meta, 0, "FIRE CIRCUIT"), MetaLabel(meta, 1, "HULL PLATING"), MetaLabel(meta, 2, "BOMB CELL"), MetaLabel(meta, 3, "RAY CAPACITOR"), MetaLabel(meta, 4, "DASH CORE"), "META SHOP", "BEGIN ENDLESS RUN" };
+                menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Spend Meta Core on permanent upgrades.", "Launch this endless run." };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.HorizontalLayout = false;
-                menu.GridColumns = 3;
-                menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Octagon, UIPreviewShape.Pentagon, UIPreviewShape.Triangle };
-                menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(243, 200, 110), new Color(117, 188, 247), new Color(235, 242, 230) };
+                menu.GridColumns = 0;
+                menu.UseLoadoutLayout = true;
+                menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None };
+                menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White };
                 world.AddComponent(entity, menu);
             }
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaInventoryMenuComponent>())
@@ -222,6 +223,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
+                menu.UseLoadoutLayout = false;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
                 if (meta.FrontEndScreen == 2)
@@ -477,7 +479,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
                 world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
             if (role == ArenaEnemyRole.Charger)
+            {
                 world.AddComponent(enemy, new ChargeAtTargetComponent(definition.Speed, definition.Speed * 2.2f, 210f));
+                world.AddComponent(enemy, new ArenaDashComponent());
+                world.AddComponent(enemy, new ArenaTrailComponent(20));
+            }
             if (role == ArenaEnemyRole.Sprayer)
                 world.AddComponent(enemy, new TimedTargetedFireComponent(1.35f, 260f, 1f, 110f, Faction.Player, 2, .20f));
             if (role == ArenaEnemyRole.Shooter)
@@ -495,7 +501,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (role == ArenaEnemyRole.Walls)
                 world.AddComponent(enemy, new TimedRadialFireComponent(1.15f, 4, 1f, 105f, Faction.Enemy, size * .5f));
             if (role == ArenaEnemyRole.Bomber)
-                world.AddComponent(enemy, new ProximityDetonationComponent(72f, 8, 1f, 135f, Faction.Player, Faction.Enemy, size * .5f));
+                world.AddComponent(enemy, new ArenaBomberFuseComponent());
             if (role == ArenaEnemyRole.Shielder)
                 world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, 0f, Faction.Enemy));
             if (role == ArenaEnemyRole.Warder)
@@ -547,7 +553,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         new[] { .28f, .42f, .20f, .42f, .20f, .42f, 1.25f }));
                 else if (kind == ArenaBossKind.Brain)
                 {
-                    world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "brain-telegraph", "brain-teleport", "brain-duplicates" }, new[] { .55f, .18f, 1.15f }));
+                    world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "brain-telegraph", "brain-teleport", "brain-duplicates" }, new[] { 1.0f, .24f, 3.4f }));
                 }
                 else
                     world.AddComponent(boss, new ChaseTargetComponent(52f));
@@ -573,6 +579,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 0f));
+                world.AddComponent(segment, new ArenaBossComponent(ArenaBossKind.Worm));
                 world.AddComponent(segment, new FollowEntityComponent(leaderId, 150f, 14f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent());
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205 - i * 9, 123), Color.Black, 2f, ArenaGlyphType.Octagon));
@@ -582,15 +589,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         internal static void SpawnBrainGhosts(World world, Entity brain, Vector2 center)
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
                 var ghost = world.CreateEntity();
-                float angle = i * MathF.Tau / 3f + (float)Random.Shared.NextDouble() * .55f;
-                Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (64f + Random.Shared.Next(0, 44));
-                world.AddComponent(ghost, new PositionComponent(center.X + offset.X - 18.5f, center.Y + offset.Y - 18.5f));
-                world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 37, 37), ColliderComponent.ColliderType.Dynamic));
+                float angle = i * MathF.Tau / 4f + (float)Random.Shared.NextDouble() * .42f;
+                Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (82f + Random.Shared.Next(0, 68));
+                world.AddComponent(ghost, new PositionComponent(center.X + offset.X - 46f, center.Y + offset.Y - 46f));
+                world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 92, 92), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(ghost, new ArenaBrainGhostComponent());
-                world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(37, 37), new Color(109, 77, 152, 135), Color.Black, 2f, ArenaGlyphType.Octagon));
+                world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(92, 92), new Color(164, 92, 220, 165), Color.Black, 3f, ArenaGlyphType.Octagon));
             }
         }
 
@@ -840,6 +847,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     velocity.Value = Vector2.Zero;
                     world.AddComponent(entity, velocity);
                     continue;
+                }
+                if (enemy.Role == ArenaEnemyRole.Bomber && world.TryGetComponent<ArenaBomberFuseComponent>(entity, out var fuse))
+                {
+                    float bomberDistance = Vector2.Distance(playerPosition, GetCenter(world, entity, position.Value));
+                    if (!fuse.Armed && bomberDistance < 92f) { fuse.Armed = true; fuse.Remaining = .78f; }
+                    if (fuse.Armed)
+                    {
+                        fuse.Remaining -= deltaTime;
+                        velocity.Value = Vector2.Zero;
+                        if (world.TryGetComponent<ArenaVisualComponent>(entity, out var visual)) { visual.FillColor = Color.Lerp(new Color(62, 105, 202), new Color(255, 100, 86), 1f - MathHelper.Clamp(fuse.Remaining / .78f, 0f, 1f)); world.AddComponent(entity, visual); }
+                        if (fuse.Remaining <= 0f)
+                        {
+                            Vector2 origin = GetCenter(world, entity, position.Value);
+                            for (int i = 0; i < 8; i++) SpawnProjectile(world, origin, new Vector2(MathF.Cos(i * MathF.Tau / 8f), MathF.Sin(i * MathF.Tau / 8f)), false, new Color(238, 72, 82), 1.2f, 145f, 0, 3f);
+                            stats.Health = 0f; stats.IsDead = true; world.AddComponent(entity, stats);
+                        }
+                        world.AddComponent(entity, fuse);
+                        world.AddComponent(entity, velocity);
+                        continue;
+                    }
+                    world.AddComponent(entity, fuse);
                 }
                 // Core chase archetypes are owned by the shared targeting movement system.
                 if (world.HasComponent<ChaseTargetComponent>(entity) || world.HasComponent<ChargeAtTargetComponent>(entity))
@@ -1662,15 +1690,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
                 var protection = world.GetComponent<NearbyAllyProtectionComponent>(provider);
                 Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
-                Entity nearest = null; float best = protection.Range * protection.Range;
-                foreach (var candidate in world.Query<PositionComponent, FactionComponent, StatsComponent>())
-                {
-                    if (candidate.Id == provider.Id || world.GetComponent<FactionComponent>(candidate).Value != protection.AllyFaction || world.GetComponent<StatsComponent>(candidate).IsDead) continue;
-                    float distance = Vector2.DistanceSquared(origin, ArenaEnemySystem.GetCenter(world, candidate, world.GetComponent<PositionComponent>(candidate).Value));
-                    if (distance < best) { best = distance; nearest = candidate; }
-                }
-                if (nearest == null) continue;
-                Vector2 protectedCenter = ArenaEnemySystem.GetCenter(world, nearest, world.GetComponent<PositionComponent>(nearest).Value);
+                Entity target = EntityLookup.Find(world, protection.ProtectedEntityId);
+                if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
+                Vector2 protectedCenter = ArenaEnemySystem.GetCenter(world, target, targetPosition.Value);
                 DrawLine(origin, protectedCenter, new Color(102, 165, 255, 175), 2f);
                 DrawSmoothCircle(protectedCenter, 24f, new Color(165, 210, 255, 95));
                 DrawSmoothCircle(protectedCenter, 21f, new Color(102, 165, 255, 26));
@@ -1881,8 +1903,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsRoundedPlus(Vector2 point)
         {
-            return DistanceToSegment(point, new Vector2(-.57f, 0f), new Vector2(.57f, 0f)) <= .23f ||
-                   DistanceToSegment(point, new Vector2(0f, -.57f), new Vector2(0f, .57f)) <= .23f;
+            return DistanceToSegment(point, new Vector2(-.52f, 0f), new Vector2(.52f, 0f)) <= .31f ||
+                   DistanceToSegment(point, new Vector2(0f, -.52f), new Vector2(0f, .52f)) <= .31f;
         }
 
         private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)
@@ -2446,7 +2468,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 bool restart = (keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R)) ||
                                (gamePad.IsConnected && gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released);
-                if (restart) _game.RequestRestart();
+                if (restart) _game.RequestRestartIntoGameplay();
             }
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;

@@ -11,9 +11,10 @@ namespace ECS_Base.Mechanics.Combat.Components
     public struct NearbyAllyProtectionComponent
     {
         public float Range, Duration, Multiplier;
+        public int ProtectedEntityId;
         public Faction AllyFaction;
         public NearbyAllyProtectionComponent(float range, float duration, float multiplier, Faction allyFaction)
-        { Range = range; Duration = duration; Multiplier = multiplier; AllyFaction = allyFaction; }
+        { Range = range; Duration = duration; Multiplier = multiplier; AllyFaction = allyFaction; ProtectedEntityId = -1; }
     }
 
     /// <summary>Applies a temporary modifier to every nearby friendly entity, useful for readable support-zone enemies.</summary>

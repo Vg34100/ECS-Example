@@ -71,7 +71,14 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     {
         public float Remaining;
         public float ContactCooldown;
-        public ArenaBrainGhostComponent(float remaining = 1.35f) { Remaining = remaining; ContactCooldown = 0f; }
+        public ArenaBrainGhostComponent(float remaining = 3.25f) { Remaining = remaining; ContactCooldown = 0f; }
+    }
+
+    public struct ArenaBomberFuseComponent
+    {
+        public bool Armed;
+        public float Remaining;
+        public ArenaBomberFuseComponent() { Armed = false; Remaining = .8f; }
     }
 
     public struct ArenaAimComponent

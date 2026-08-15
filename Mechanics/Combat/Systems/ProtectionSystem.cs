@@ -21,14 +21,21 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
                 var protection = world.GetComponent<NearbyAllyProtectionComponent>(provider);
                 var origin = world.GetComponent<PositionComponent>(provider).Value;
-                Entity nearest = null; float best = protection.Range * protection.Range;
-                foreach (var candidate in world.Query<PositionComponent, FactionComponent, StatsComponent>())
+                Entity target = EntityLookup.Find(world, protection.ProtectedEntityId);
+                bool targetValid = target != null && target.Id != provider.Id && world.TryGetComponent<FactionComponent>(target, out var targetFaction) && targetFaction.Value == protection.AllyFaction && world.TryGetComponent<StatsComponent>(target, out var targetStats) && !targetStats.IsDead && !world.HasComponent<NearbyAllyProtectionComponent>(target);
+                if (!targetValid)
                 {
-                    if (candidate.Id == provider.Id || world.GetComponent<FactionComponent>(candidate).Value != protection.AllyFaction || world.GetComponent<StatsComponent>(candidate).IsDead) continue;
-                    float distance = Vector2.DistanceSquared(origin, world.GetComponent<PositionComponent>(candidate).Value);
-                    if (distance < best) { best = distance; nearest = candidate; }
+                    target = null; float best = float.MaxValue;
+                    foreach (var candidate in world.Query<PositionComponent, FactionComponent, StatsComponent>())
+                    {
+                        if (candidate.Id == provider.Id || world.GetComponent<FactionComponent>(candidate).Value != protection.AllyFaction || world.GetComponent<StatsComponent>(candidate).IsDead || world.HasComponent<NearbyAllyProtectionComponent>(candidate)) continue;
+                        float distance = Vector2.DistanceSquared(origin, world.GetComponent<PositionComponent>(candidate).Value);
+                        if (distance < best) { best = distance; target = candidate; }
+                    }
+                    protection.ProtectedEntityId = target?.Id ?? -1;
+                    world.AddComponent(provider, protection);
                 }
-                if (nearest != null) world.AddComponent(nearest, new TimedDamageModifierComponent(protection.Multiplier, protection.Duration));
+                if (target != null) world.AddComponent(target, new TimedDamageModifierComponent(protection.Multiplier, protection.Duration));
             }
             foreach (var provider in world.Query<AreaAllyProtectionComponent, PositionComponent, StatsComponent>())
             {
