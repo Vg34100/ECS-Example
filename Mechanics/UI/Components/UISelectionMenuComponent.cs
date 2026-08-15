@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.UI.Components
 {
-    public enum UIPreviewShape { None, RoundedSquare, Triangle, Diamond, Octagon }
+    public enum UIPreviewShape { None, RoundedSquare, Triangle, Diamond, Octagon, Circle, Pentagon, Hexagon, Plus }
     public struct UISelectionMenuComponent
     {
         public Rectangle Bounds;

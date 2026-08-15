@@ -19,7 +19,11 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         Triangle,
         Diamond,
         Octagon,
-        Pickup
+        Pickup,
+        Circle,
+        Pentagon,
+        Hexagon,
+        Plus
     }
 
     public enum ArenaBossKind { Eye, Worm, Brain }

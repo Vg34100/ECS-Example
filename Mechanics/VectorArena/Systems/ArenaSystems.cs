@@ -1338,6 +1338,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly Texture2D _diamondMask;
         private readonly Texture2D _octagonMask;
         private readonly Texture2D _circleMask;
+        private readonly Texture2D _pentagonMask;
+        private readonly Texture2D _hexagonMask;
+        private readonly Texture2D _plusMask;
         private readonly Texture2D _roundedSquareMask;
         private readonly GraphicsDevice _graphicsDevice;
         private readonly CameraSystem _cameraSystem;
@@ -1354,6 +1357,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _diamondMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Diamond);
             _octagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Octagon);
             _circleMask = CreatePremultipliedCircleMask(graphicsDevice);
+            _pentagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Pentagon);
+            _hexagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Hexagon);
+            _plusMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Plus);
             _roundedSquareMask = CreateRoundedSquareMask(graphicsDevice);
             _cameraSystem = cameraSystem;
             _arena = arena;
@@ -1619,11 +1625,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     float px = ((x + (sx + .5f) / supersample) / size) * 2f - 1f;
                     float py = ((y + (sy + .5f) / supersample) / size) * 2f - 1f;
-                    bool inside = glyph == ArenaGlyphType.Triangle
-                        ? IsRoundedTriangle(new Vector2(px, py))
-                        : glyph == ArenaGlyphType.Diamond
-                            ? IsRoundedDiamond(new Vector2(px, py))
-                            : MathF.Max(MathF.Abs(px), MathF.Abs(py)) + .4142f * MathF.Min(MathF.Abs(px), MathF.Abs(py)) <= .82f;
+                    var point = new Vector2(px, py);
+                    bool inside = glyph switch
+                    {
+                        ArenaGlyphType.Triangle => IsRoundedTriangle(point),
+                        ArenaGlyphType.Diamond => IsRoundedDiamond(point),
+                        ArenaGlyphType.Pentagon => IsRoundedRegularPolygon(point, 5, -MathF.PI / 2f),
+                        ArenaGlyphType.Hexagon => IsRoundedRegularPolygon(point, 6, MathF.PI / 6f),
+                        ArenaGlyphType.Plus => IsRoundedPlus(point),
+                        _ => MathF.Max(MathF.Abs(px), MathF.Abs(py)) + .4142f * MathF.Min(MathF.Abs(px), MathF.Abs(py)) <= .82f
+                    };
                     if (inside) coverage++;
                 }
                 byte alpha = (byte)(coverage * 255 / (supersample * supersample));
@@ -1646,6 +1657,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             Vector2[] vertices = { new Vector2(0f, -.69f), new Vector2(.69f, 0f), new Vector2(0f, .69f), new Vector2(-.69f, 0f) };
             return IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= .12f;
+        }
+
+        private static bool IsRoundedRegularPolygon(Vector2 point, int sides, float startAngle)
+        {
+            var vertices = new Vector2[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float angle = startAngle + MathF.Tau * i / sides;
+                vertices[i] = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * .68f;
+            }
+            return IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= .105f;
+        }
+
+        private static bool IsRoundedPlus(Vector2 point)
+        {
+            return DistanceToSegment(point, new Vector2(-.57f, 0f), new Vector2(.57f, 0f)) <= .23f ||
+                   DistanceToSegment(point, new Vector2(0f, -.57f), new Vector2(0f, .57f)) <= .23f;
+        }
+
+        private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)
+        {
+            Vector2 edge = b - a;
+            float t = MathHelper.Clamp(Vector2.Dot(point - a, edge) / edge.LengthSquared(), 0f, 1f);
+            return Vector2.Distance(point, a + edge * t);
         }
 
         private static bool IsInsideConvex(Vector2 point, Vector2[] vertices)
@@ -1730,7 +1765,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 return;
             }
 
-            Texture2D mask = visual.Glyph == ArenaGlyphType.Triangle ? _triangleMask : visual.Glyph == ArenaGlyphType.Diamond || visual.Glyph == ArenaGlyphType.Pickup ? _diamondMask : _octagonMask;
+            Texture2D mask = visual.Glyph switch
+            {
+                ArenaGlyphType.Triangle => _triangleMask,
+                ArenaGlyphType.Diamond or ArenaGlyphType.Pickup => _diamondMask,
+                ArenaGlyphType.Circle => _circleMask,
+                ArenaGlyphType.Pentagon => _pentagonMask,
+                ArenaGlyphType.Hexagon => _hexagonMask,
+                ArenaGlyphType.Plus => _plusMask,
+                _ => _octagonMask
+            };
             float glyphScale = visual.Glyph == ArenaGlyphType.Triangle ? 1.25f : 1f;
             float drawWidth = width * glyphScale, drawHeight = height * glyphScale;
             Vector2 drawPosition = position + new Vector2((width - drawWidth) * .5f, (height - drawHeight) * .5f);
@@ -2164,6 +2208,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaGlyphType.Triangle => UIPreviewShape.Triangle,
             ArenaGlyphType.Diamond or ArenaGlyphType.Pickup => UIPreviewShape.Diamond,
             ArenaGlyphType.Octagon => UIPreviewShape.Octagon,
+            ArenaGlyphType.Circle => UIPreviewShape.Circle,
+            ArenaGlyphType.Pentagon => UIPreviewShape.Pentagon,
+            ArenaGlyphType.Hexagon => UIPreviewShape.Hexagon,
+            ArenaGlyphType.Plus => UIPreviewShape.Plus,
             _ => UIPreviewShape.RoundedSquare
         };
     }

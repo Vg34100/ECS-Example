@@ -21,18 +21,21 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     {
         public static ArenaEnemyDefinition Enemy(ArenaEnemyRole role) => role switch
         {
+            ArenaEnemyRole.Chaser => new(new Vector2(24, 24), new Color(225, 92, 109), 62f, 2f, 0f, ArenaGlyphType.Triangle),
+            ArenaEnemyRole.Shooter => new(new Vector2(26, 26), new Color(205, 104, 187), 48f, 3f, 185f, ArenaGlyphType.Diamond),
+            ArenaEnemyRole.Seeker => new(new Vector2(23, 23), new Color(245, 156, 89), 82f, 2f, 0f, ArenaGlyphType.Triangle),
             ArenaEnemyRole.Hunter => new(new Vector2(20, 20), new Color(245, 116, 128), 110f, 2f, 0f, ArenaGlyphType.Triangle),
-            ArenaEnemyRole.Splitter => new(new Vector2(38, 38), new Color(190, 108, 218), 44f, 7f, 0f, ArenaGlyphType.Octagon),
+            ArenaEnemyRole.Splitter => new(new Vector2(38, 38), new Color(181, 116, 226), 44f, 7f, 0f, ArenaGlyphType.Circle),
             ArenaEnemyRole.Gunner => new(new Vector2(24, 24), new Color(80, 190, 184), 55f, 3f, 180f, ArenaGlyphType.Diamond),
             ArenaEnemyRole.Turret => new(new Vector2(30, 30), new Color(239, 184, 73), 0f, 5f, 280f, ArenaGlyphType.Diamond),
-            ArenaEnemyRole.Charger => new(new Vector2(32, 32), new Color(240, 91, 54), 96f, 6f, 0f, ArenaGlyphType.Diamond),
-            ArenaEnemyRole.Bomber => new(new Vector2(32, 32), new Color(245, 142, 72), 42f, 5f, 0f, ArenaGlyphType.Octagon),
-            ArenaEnemyRole.Spikes => new(new Vector2(28, 28), new Color(164, 82, 121), 0f, 4f, 0f, ArenaGlyphType.Triangle),
-            ArenaEnemyRole.Shielder => new(new Vector2(27, 27), new Color(98, 149, 241), 38f, 5f, 145f, ArenaGlyphType.Diamond),
-            ArenaEnemyRole.Sweeper => new(new Vector2(33, 33), new Color(222, 70, 166), 28f, 8f, 260f, ArenaGlyphType.Diamond),
-            ArenaEnemyRole.Orbiter => new(new Vector2(24, 24), new Color(92, 220, 151), 74f, 3f, 115f, ArenaGlyphType.Diamond),
+            ArenaEnemyRole.Charger => new(new Vector2(32, 32), new Color(255, 104, 65), 96f, 6f, 0f, ArenaGlyphType.Circle),
+            ArenaEnemyRole.Bomber => new(new Vector2(32, 32), new Color(239, 196, 78), 42f, 5f, 0f, ArenaGlyphType.Circle),
+            ArenaEnemyRole.Spikes => new(new Vector2(28, 28), new Color(180, 72, 118), 0f, 4f, 0f, ArenaGlyphType.Plus),
+            ArenaEnemyRole.Shielder => new(new Vector2(27, 27), new Color(91, 146, 246), 38f, 5f, 145f, ArenaGlyphType.Pentagon),
+            ArenaEnemyRole.Sweeper => new(new Vector2(33, 33), new Color(185, 90, 230), 28f, 8f, 260f, ArenaGlyphType.Hexagon),
+            ArenaEnemyRole.Orbiter => new(new Vector2(24, 24), new Color(73, 214, 174), 74f, 3f, 115f, ArenaGlyphType.Pentagon),
             ArenaEnemyRole.Tank => new(new Vector2(33, 33), new Color(183, 132, 99), 27f, 15f, 0f, ArenaGlyphType.Octagon),
-            _ => new(new Vector2(24, 24), new Color(191, 107, 121), 62f, 2f, 0f, ArenaGlyphType.Triangle)
+            _ => new(new Vector2(24, 24), new Color(225, 92, 109), 62f, 2f, 0f, ArenaGlyphType.Triangle)
         };
     }
 }

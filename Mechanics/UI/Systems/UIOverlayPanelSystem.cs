@@ -10,6 +10,12 @@ namespace ECS_Base.Mechanics.UI.Systems
     {
         private readonly Texture2D _pixel;
         private readonly Texture2D _trianglePreviewMask;
+        private readonly Texture2D _diamondPreviewMask;
+        private readonly Texture2D _octagonPreviewMask;
+        private readonly Texture2D _circlePreviewMask;
+        private readonly Texture2D _pentagonPreviewMask;
+        private readonly Texture2D _hexagonPreviewMask;
+        private readonly Texture2D _plusPreviewMask;
         private readonly UIIconSystem _iconSystem;
 
         public UIOverlayPanelSystem(GraphicsDevice graphicsDevice, UIIconSystem iconSystem)
@@ -18,6 +24,12 @@ namespace ECS_Base.Mechanics.UI.Systems
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
             _trianglePreviewMask = CreateTrianglePreviewMask(graphicsDevice);
+            _diamondPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Diamond);
+            _octagonPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Octagon);
+            _circlePreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Circle);
+            _pentagonPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Pentagon);
+            _hexagonPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Hexagon);
+            _plusPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Plus);
         }
 
         public void Draw(World world, SpriteBatch spriteBatch, SpriteFont defaultFont)
@@ -154,17 +166,24 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private void DrawPreviewShape(SpriteBatch spriteBatch, Vector2 center, UIPreviewShape shape, Color color)
         {
-            const int size = 26;
             var shadow = new Color(8, 7, 13, 210);
             Action<Vector2, Color> draw = (at, tint) =>
             {
                 if (shape == UIPreviewShape.RoundedSquare) spriteBatch.Draw(_pixel, new Rectangle((int)at.X - 12, (int)at.Y - 12, 24, 24), tint);
-                else if (shape == UIPreviewShape.Triangle)
-                    spriteBatch.Draw(_trianglePreviewMask, new Rectangle((int)at.X - 14, (int)at.Y - 13, 28, 26), tint);
-                else if (shape == UIPreviewShape.Diamond)
-                    for (int row = -12; row <= 12; row++) { int half = 12 - Math.Abs(row); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y + row, half * 2 + 1, 1), tint); }
                 else
-                    for (int row = -12; row <= 12; row++) { int half = Math.Min(12, 7 + (12 - Math.Abs(row))); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y + row, half * 2, 1), tint); }
+                {
+                    Texture2D mask = shape switch
+                    {
+                        UIPreviewShape.Triangle => _trianglePreviewMask,
+                        UIPreviewShape.Diamond => _diamondPreviewMask,
+                        UIPreviewShape.Circle => _circlePreviewMask,
+                        UIPreviewShape.Pentagon => _pentagonPreviewMask,
+                        UIPreviewShape.Hexagon => _hexagonPreviewMask,
+                        UIPreviewShape.Plus => _plusPreviewMask,
+                        _ => _octagonPreviewMask
+                    };
+                    spriteBatch.Draw(mask, new Rectangle((int)at.X - 14, (int)at.Y - 14, 28, 28), tint);
+                }
             };
             draw(center + new Vector2(2, 3), shadow); draw(center, color);
         }
@@ -181,13 +200,90 @@ namespace ECS_Base.Mechanics.UI.Systems
                 {
                     float px = ((x + (sx + .5f) / samples) / size) * 2f - 1f;
                     float py = ((y + (sy + .5f) / samples) / size) * 2f - 1f;
-                    if (py >= -.64f && py <= .58f && MathF.Abs(px) <= (py + .64f) * .578f) covered++;
+                    Vector2 center = new Vector2(0f, .16f);
+                    Vector2[] triangle =
+                    {
+                        Vector2.Lerp(new Vector2(0f, -.64f), center, .13f),
+                        Vector2.Lerp(new Vector2(.705f, .58f), center, .13f),
+                        Vector2.Lerp(new Vector2(-.705f, .58f), center, .13f)
+                    };
+                    if (IsRoundedPolygon(new Vector2(px, py), triangle, .105f)) covered++;
                 }
                 byte alpha = (byte)(covered * 255 / (samples * samples));
                 pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
             }
             texture.SetData(pixels);
             return texture;
+        }
+
+        private static Texture2D CreatePreviewMask(GraphicsDevice graphicsDevice, UIPreviewShape shape)
+        {
+            const int size = 64, samples = 4;
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int covered = 0;
+                for (int sy = 0; sy < samples; sy++) for (int sx = 0; sx < samples; sx++)
+                {
+                    float px = ((x + (sx + .5f) / samples) / size) * 2f - 1f;
+                    float py = ((y + (sy + .5f) / samples) / size) * 2f - 1f;
+                    if (IsInsidePreviewShape(new Vector2(px, py), shape)) covered++;
+                }
+                byte alpha = (byte)(covered * 255 / (samples * samples));
+                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+            }
+            texture.SetData(pixels);
+            return texture;
+        }
+
+        private static bool IsInsidePreviewShape(Vector2 point, UIPreviewShape shape)
+        {
+            if (shape == UIPreviewShape.Circle) return point.LengthSquared() <= .82f * .82f;
+            if (shape == UIPreviewShape.Plus)
+                return DistanceToSegment(point, new Vector2(-.57f, 0f), new Vector2(.57f, 0f)) <= .23f || DistanceToSegment(point, new Vector2(0f, -.57f), new Vector2(0f, .57f)) <= .23f;
+            if (shape == UIPreviewShape.Diamond) return IsRoundedPolygon(point, new[] { new Vector2(0f, -.69f), new Vector2(.69f, 0f), new Vector2(0f, .69f), new Vector2(-.69f, 0f) }, .12f);
+            if (shape == UIPreviewShape.Pentagon) return IsRoundedRegularPolygon(point, 5, -MathF.PI / 2f);
+            if (shape == UIPreviewShape.Hexagon) return IsRoundedRegularPolygon(point, 6, MathF.PI / 6f);
+            return IsRoundedPolygon(point, RegularPolygon(8, MathF.PI / 8f, .68f), .105f);
+        }
+
+        private static bool IsRoundedRegularPolygon(Vector2 point, int sides, float angle) => IsRoundedPolygon(point, RegularPolygon(sides, angle, .68f), .105f);
+
+        private static Vector2[] RegularPolygon(int sides, float startAngle, float radius)
+        {
+            var vertices = new Vector2[sides];
+            for (int i = 0; i < sides; i++) { float angle = startAngle + MathF.Tau * i / sides; vertices[i] = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius; }
+            return vertices;
+        }
+
+        private static bool IsRoundedPolygon(Vector2 point, Vector2[] vertices, float radius) => IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= radius;
+
+        private static bool IsInsideConvex(Vector2 point, Vector2[] vertices)
+        {
+            float sign = 0f;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector2 a = vertices[i], edge = vertices[(i + 1) % vertices.Length] - a;
+                float cross = edge.X * (point.Y - a.Y) - edge.Y * (point.X - a.X);
+                if (MathF.Abs(cross) < .0001f) continue;
+                if (sign == 0f) sign = MathF.Sign(cross); else if (MathF.Sign(cross) != sign) return false;
+            }
+            return true;
+        }
+
+        private static float DistanceToPolygon(Vector2 point, Vector2[] vertices)
+        {
+            float nearest = float.MaxValue;
+            for (int i = 0; i < vertices.Length; i++) nearest = Math.Min(nearest, DistanceToSegment(point, vertices[i], vertices[(i + 1) % vertices.Length]));
+            return nearest;
+        }
+
+        private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)
+        {
+            Vector2 edge = b - a;
+            float t = MathHelper.Clamp(Vector2.Dot(point - a, edge) / edge.LengthSquared(), 0f, 1f);
+            return Vector2.Distance(point, a + edge * t);
         }
 
         private void DrawHorizontalMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
