@@ -1439,17 +1439,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (direction.LengthSquared() < 0.01f) continue;
                 direction.Normalize();
                 Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
-                float wind = MathF.Sin(trail.FlowTime * 8f - age * 12f) * MathHelper.Lerp(.25f, 1.1f, trail.Strength) * freshness;
-                float lineWidth = MathHelper.Lerp(.55f, MathHelper.Lerp(2.2f, 4.2f, trail.Strength), freshness);
+                float wind = MathF.Sin(trail.FlowTime * 10f - age * 15f) * MathHelper.Lerp(.3f, 1.4f, trail.Strength) * freshness;
+                float halfWidth = MathHelper.Lerp(.35f, MathHelper.Lerp(2f, 6.5f, trail.Strength), freshness);
                 Vector2 offset = perpendicular * wind;
-                // A continuous vector wind-line, rather than a brush/ribbon texture.
-                DrawLine(a.Position + offset, b.Position + offset, new Color(205, 212, 216, (int)(freshness * MathHelper.Lerp(75f, 170f, trail.Strength))), lineWidth);
+                Vector2 midpoint = (a.Position + b.Position) * 0.5f + offset;
+                float length = Vector2.Distance(a.Position, b.Position) + halfWidth * 2f;
+                float rotation = MathF.Atan2(direction.Y, direction.X);
+                DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 2f, new Color(205, 212, 216, (int)(freshness * MathHelper.Lerp(75f, 170f, trail.Strength))));
                 if (freshness > 0.32f)
                 {
-                    DrawLine(a.Position + offset, b.Position + offset, new Color(255, 255, 255, (int)(freshness * MathHelper.Lerp(55f, 135f, trail.Strength))), Math.Max(.45f, lineWidth * .38f));
+                    DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 0.72f, new Color(255, 255, 255, (int)(freshness * MathHelper.Lerp(55f, 135f, trail.Strength))));
                 }
             }
-            // Connect the live emitter to the sampled wind line; no extra triangle/brush geometry.
+            // Connect the sampled wind trail to the player every draw; this eliminates the visible gap at the emitter.
             if (trail.HasHeadPosition)
             {
                 ArenaTrailPoint last = trail.GetOldest(trail.Count - 1);
@@ -1457,9 +1459,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (direction.LengthSquared() > .01f)
                 {
                     float length = direction.Length(); direction /= length;
-                    float headWidth = MathHelper.Lerp(2.5f, 5f, trail.Strength);
-                    DrawLine(trail.HeadPosition, last.Position, new Color(220, 226, 230, (int)MathHelper.Lerp(95f, 185f, trail.Strength)), headWidth);
-                    DrawLine(trail.HeadPosition, last.Position, new Color(255, 255, 255, (int)MathHelper.Lerp(65f, 145f, trail.Strength)), Math.Max(.65f, headWidth * .38f));
+                    float rotation = MathF.Atan2(direction.Y, direction.X);
+                    Vector2 midpoint = (trail.HeadPosition + last.Position) * .5f;
+                    // The emitter starts at roughly the player's own width, then naturally tapers into the wind trail.
+                    float headWidth = MathHelper.Lerp(11f, 15f, trail.Strength);
+                    DrawSoftTrailSegment(midpoint, rotation, length + headWidth, headWidth * 2f, new Color(220, 226, 230, (int)MathHelper.Lerp(95f, 185f, trail.Strength)));
+                    DrawSoftTrailSegment(midpoint, rotation, length + headWidth, headWidth * 1.1f, new Color(255, 255, 255, (int)MathHelper.Lerp(65f, 145f, trail.Strength)));
                 }
             }
         }
