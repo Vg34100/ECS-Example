@@ -1439,7 +1439,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (direction.LengthSquared() < 0.01f) continue;
                 direction.Normalize();
                 Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
-                float wind = MathF.Sin(trail.FlowTime * 10f - age * 15f) * MathHelper.Lerp(.3f, 1.4f, trail.Strength) * freshness;
+                // The plume leaves the player's exact center, then develops its wave farther back.
+                float wind = MathF.Sin(trail.FlowTime * 10f - age * 15f) * MathHelper.Lerp(.3f, 1.4f, trail.Strength) * freshness * (1f - freshness);
                 float halfWidth = MathHelper.Lerp(.65f, MathHelper.Lerp(3.5f, 8f, trail.Strength), freshness);
                 Vector2 offset = perpendicular * wind;
                 Vector2 midpoint = (a.Position + b.Position) * 0.5f + offset;
