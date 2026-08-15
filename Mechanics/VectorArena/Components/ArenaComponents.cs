@@ -357,6 +357,12 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaDebugComponent(bool enabled = false) { Enabled = enabled; }
     }
 
+    /// <summary>Marks a no-wave arena session intended for direct combat testing.</summary>
+    public struct ArenaDebugSandboxComponent
+    {
+        public bool Active;
+    }
+
     public struct ArenaDebugTextComponent { }
     public struct ArenaUpgradeTextComponent { }
     public struct ArenaHomeTextComponent { }

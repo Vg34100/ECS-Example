@@ -111,7 +111,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 4 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 3 : 5;
+                    int itemCount = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 3 : 5;
                     cursor.Count = itemCount;
                     meta.MenuSelection = cursor.Index;
                     bool confirm = command.Confirm;
@@ -119,6 +119,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (meta.FrontEndScreen == 0)
                     {
                         if (confirm && meta.MenuSelection == 0) { meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
+                        if (confirm && meta.MenuSelection == 1)
+                        {
+                            meta.HomeOpen = false;
+                            foreach (var debugEntity in world.Query<ArenaDebugComponent, ArenaDebugSandboxComponent>())
+                            {
+                                var sandbox = world.GetComponent<ArenaDebugSandboxComponent>(debugEntity);
+                                sandbox.Active = true;
+                                world.AddComponent(debugEntity, sandbox);
+                                var debug = world.GetComponent<ArenaDebugComponent>(debugEntity); debug.Enabled = true; world.AddComponent(debugEntity, debug);
+                            }
+                        }
                     }
                     else
                     {
@@ -153,7 +164,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 4 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 3 : 5;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 3 : 5;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -239,8 +250,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 0;
                 menu.Title = "VECTOR ARENA";
-                menu.Entries = new[] { "ARCADE MODE", "STORY MODE  // coming soon", "SETTINGS  // coming soon", "EXIT" };
-                menu.Details = new[] { "Build a loadout and begin an endless run.", "", "", "" };
+                menu.Entries = new[] { "ARCADE MODE", "DEBUG SANDBOX", "STORY MODE  // coming soon", "SETTINGS  // coming soon", "EXIT" };
+                menu.Details = new[] { "Build a loadout and begin an endless run.", "Direct arena testing: F5 Eye, F6 Worm, F7 Brain.", "", "", "" };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
@@ -337,6 +348,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
+            foreach (var debug in world.Query<ArenaDebugSandboxComponent>()) if (world.GetComponent<ArenaDebugSandboxComponent>(debug).Active) return;
             // Spawning enemies adds entities, so snapshot the run state before mutating the World's live entity list.
             foreach (var entity in world.Query<ArenaRunComponent>().ToList())
             {
@@ -912,7 +924,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
                         world.AddComponent(bomb, new ArenaBombComponent());
                         // The generic area component owns the lifecycle so the detonation can be seen after it hits.
-                        world.AddComponent(bomb, new AreaDamageComponent(240f, 24f, Faction.Enemy, .2f, .28f));
+                        world.AddComponent(bomb, new AreaDamageComponent(270f, 40f, Faction.Enemy, 0f, .45f));
                     }
                     else if (ability == ArenaLoadoutAbility.RepairPulse && world.TryGetComponent<StatsComponent>(entity, out var stats))
                     {
@@ -1841,6 +1853,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Entity state = null;
             foreach (var entity in world.Query<ArenaDebugComponent>()) { state = entity; debug = world.GetComponent<ArenaDebugComponent>(entity); break; }
             if (state != null && toggle) { debug.Enabled = !debug.Enabled; world.AddComponent(state, debug); }
+            bool sandbox = state != null && world.TryGetComponent<ArenaDebugSandboxComponent>(state, out var sandboxState) && sandboxState.Active;
+            if (sandbox)
+            {
+                int requestedWave = keyboard.IsKeyDown(Keys.F5) && _previousKeyboard.IsKeyUp(Keys.F5) ? 5 :
+                    keyboard.IsKeyDown(Keys.F6) && _previousKeyboard.IsKeyUp(Keys.F6) ? 10 :
+                    keyboard.IsKeyDown(Keys.F7) && _previousKeyboard.IsKeyUp(Keys.F7) ? 15 : 0;
+                if (requestedWave != 0)
+                {
+                    foreach (var runEntity in world.Query<ArenaRunComponent>())
+                    {
+                        var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                        run.Wave = requestedWave;
+                        run.SpawnRemaining = 0;
+                        run.BossSpawnedWave = -1;
+                        world.AddComponent(runEntity, run);
+                    }
+                }
+            }
             int enemies = 0, projectiles = 0, beams = 0;
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>()) if (!world.GetComponent<StatsComponent>(entity).IsDead) enemies++;
             foreach (var entity in world.Query<ArenaProjectileComponent>()) projectiles++;
@@ -1849,7 +1879,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var text = world.GetComponent<UITextComponent>(entity);
                 text.Text = debug.Enabled
-                    ? $"DEBUG: F3 toggle\nENTITIES {world.GetEntities().Count}  ENEMIES {enemies}  PROJECTILES {projectiles}  BEAMS {beams}\nPAD {(gamePad.IsConnected ? "CONNECTED" : "NONE")}  AIM {gamePad.ThumbSticks.Right.X:0.00}, {-gamePad.ThumbSticks.Right.Y:0.00}\nTRIGGERS L {gamePad.Triggers.Left:0.00}  R {gamePad.Triggers.Right:0.00}"
+                    ? $"DEBUG SANDBOX {(sandbox ? "ACTIVE" : "OVERLAY")}  |  F5 WATCHER  F6 DIVIDER  F7 FALSE MIND\nENTITIES {world.GetEntities().Count}  ENEMIES {enemies}  PROJECTILES {projectiles}  BEAMS {beams}\nPAD {(gamePad.IsConnected ? "CONNECTED" : "NONE")}  AIM {gamePad.ThumbSticks.Right.X:0.00}, {-gamePad.ThumbSticks.Right.Y:0.00}\nTRIGGERS L {gamePad.Triggers.Left:0.00}  R {gamePad.Triggers.Right:0.00}"
                     : string.Empty;
                 world.AddComponent(entity, text);
             }

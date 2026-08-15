@@ -94,8 +94,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(meta, new UISelectionCursorComponent(4));
             world.AddComponent(meta, new UISelectionCommandComponent());
 
-            var presentation = world.CreateEntity();
-            world.AddComponent(presentation, new PresentationFilterComponent(0.18f, 0.75f, 0.012f));
+            // Temporarily disabled for direct visual evaluation of the arena art.
 
             var player = world.CreateEntity();
             world.AddComponent(player, new PositionComponent(472, 262));
@@ -146,6 +145,7 @@ namespace ECS_Base.GameConfigs
 
             var debug = world.CreateEntity();
             world.AddComponent(debug, new ArenaDebugComponent());
+            world.AddComponent(debug, new ArenaDebugSandboxComponent());
             var debugText = world.CreateEntity();
             world.AddComponent(debugText, new UITextComponent(null, "", new Vector2(18, 165)) { Color = new Color(155, 189, 202), Scale = .8f });
             world.AddComponent(debugText, new ArenaDebugTextComponent());
