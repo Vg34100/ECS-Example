@@ -522,6 +522,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
+            UpdateWormControllers(world);
             foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
@@ -544,8 +545,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, new BossPresentationComponent(definition.Name));
                 world.AddComponent(boss, new ArenaVisualComponent(size, definition.Color, Color.Black, 3f, ArenaGlyphType.Octagon));
                 Vector2 arenaCenter = new Vector2(_arena.Center.X, _arena.Center.Y);
-                if (kind == ArenaBossKind.Worm) SpawnWormSegments(world, boss, arenaCenter);
-                if (kind == ArenaBossKind.Brain) SpawnBrainGhosts(world, boss, arenaCenter);
+                if (kind == ArenaBossKind.Worm)
+                {
+                    world.RemoveComponent<ColliderComponent>(boss);
+                    world.RemoveComponent<EnemyComponent>(boss);
+                    world.RemoveComponent<FactionComponent>(boss);
+                    world.RemoveComponent<SeekTargetComponent>(boss);
+                    world.RemoveComponent<DeathDespawnComponent>(boss);
+                    world.RemoveComponent<ArenaEnemyComponent>(boss);
+                    world.RemoveComponent<ArenaVisualComponent>(boss);
+                    world.RemoveComponent<VelocityComponent>(boss);
+                    world.AddComponent(boss, new ArenaWormControllerComponent());
+                    SpawnWormSegments(world, boss, arenaCenter);
+                }
                 if (kind == ArenaBossKind.Eye)
                     // Three linked, telegraphed dashes make the Eye an arena-wide dodge check rather than a slow chaser.
                     world.AddComponent(boss, new BossPhaseSequenceComponent(
@@ -555,14 +567,39 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "brain-telegraph", "brain-teleport", "brain-duplicates" }, new[] { 1.0f, .24f, 3.4f }));
                 }
-                else
+                else if (kind != ArenaBossKind.Worm)
                     world.AddComponent(boss, new ChaseTargetComponent(52f));
                 run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
 
         }
-        private static bool HasBoss(World world) { foreach (var e in world.Query<ArenaBossComponent>()) return true; return false; }
+        private static bool HasBoss(World world)
+        {
+            foreach (var e in world.Query<ArenaBossComponent>())
+                if (!world.TryGetComponent<StatsComponent>(e, out var stats) || !stats.IsDead)
+                    return true;
+            return false;
+        }
+
+        private static void UpdateWormControllers(World world)
+        {
+            foreach (var controller in world.Query<ArenaWormControllerComponent, StatsComponent>())
+            {
+                float total = 0f, maximum = 0f;
+                foreach (var segment in world.Query<ArenaWormSegmentComponent, StatsComponent>())
+                {
+                    var stats = world.GetComponent<StatsComponent>(segment);
+                    if (!stats.IsDead) total += Math.Max(0f, stats.Health);
+                    maximum += stats.MaxHealth;
+                }
+                var controllerStats = world.GetComponent<StatsComponent>(controller);
+                controllerStats.MaxHealth = Math.Max(1f, maximum);
+                controllerStats.Health = total;
+                controllerStats.IsDead = total <= 0f;
+                world.AddComponent(controller, controllerStats);
+            }
+        }
 
         internal static void SpawnWormSegments(World world, Entity head, Vector2 center)
         {
@@ -570,19 +607,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             for (int i = 0; i < 30; i++)
             {
                 var segment = world.CreateEntity();
-                Vector2 size = new Vector2(16, 16);
-                world.AddComponent(segment, new PositionComponent(center.X - size.X * .5f, center.Y - 205f + (i + 1) * 15f));
+                Vector2 size = new Vector2(24, 24);
+                float angle = i * MathF.Tau / 30f;
+                Vector2 start = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 155f;
+                world.AddComponent(segment, new PositionComponent(start.X - size.X * .5f, start.Y - size.Y * .5f));
                 world.AddComponent(segment, new VelocityComponent());
-                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 16, 16), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(segment, new StatsComponent(10f, 1f, 0f, 1f));
+                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 24, 24), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(segment, new StatsComponent(14f, 1f, 0f, 1f));
                 world.AddComponent(segment, new EnemyComponent());
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 0f));
-                world.AddComponent(segment, new ArenaBossComponent(ArenaBossKind.Worm));
-                world.AddComponent(segment, new FollowEntityComponent(leaderId, 150f, 14f));
+                if (i == 0) { world.AddComponent(segment, new SeekTargetComponent(Faction.Player)); world.AddComponent(segment, new ChaseTargetComponent(58f)); }
+                else world.AddComponent(segment, new FollowEntityComponent(leaderId, 150f, 21f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent());
-                world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205 - i * 9, 123), Color.Black, 2f, ArenaGlyphType.Octagon));
+                world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Circle));
                 leaderId = segment.Id;
             }
         }
@@ -667,7 +706,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     ArenaBossSystem.SpawnBossTelegraph(world, destination, 55f);
                 }
-                else if (request.ActionId == "brain-duplicates") ArenaBossSystem.SpawnBrainGhosts(world, source, center);
+                else if (request.ActionId == "brain-duplicates")
+                {
+                    if (source != null && world.TryGetComponent<PositionComponent>(source, out var brainPosition))
+                        center = ArenaEnemySystem.GetCenter(world, source, brainPosition.Value);
+                    ArenaBossSystem.SpawnBrainGhosts(world, source, center);
+                }
                 remove.Add(entity);
             }
             foreach (var entity in remove) world.RemoveEntity(entity);
@@ -736,6 +780,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<ArenaTrailComponent, PositionComponent, VelocityComponent, ArenaDashComponent>())
             {
                 var trail = world.GetComponent<ArenaTrailComponent>(entity);
+                var dash = world.GetComponent<ArenaDashComponent>(entity);
+                bool isPlayer = world.HasComponent<PlayerComponent>(entity);
+                if (!isPlayer && !dash.IsDashing)
+                {
+                    trail.Count = 0;
+                    trail.AfterimageTimer = 0f;
+                    world.AddComponent(entity, trail);
+                    continue;
+                }
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(14f, 14f);
                 if (world.TryGetComponent<ArenaVisualComponent>(entity, out var visual))
                     center = world.GetComponent<PositionComponent>(entity).Value + visual.DisplaySize * .5f;
@@ -774,6 +827,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
 
                 world.AddComponent(entity, trail);
+            }
+        }
+    }
+
+    /// <summary>Turns the charger's high-speed phase into a visible dash state without giving enemies player input.</summary>
+    public class ArenaChargerTrailSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            foreach (var entity in world.Query<ArenaEnemyComponent, ArenaDashComponent, VelocityComponent>())
+            {
+                var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
+                if (enemy.Role != ArenaEnemyRole.Charger) continue;
+                var dash = world.GetComponent<ArenaDashComponent>(entity);
+                dash.ActiveTime = Math.Max(0f, dash.ActiveTime - deltaTime);
+                if (world.GetComponent<VelocityComponent>(entity).Value.LengthSquared() >= 150f * 150f)
+                    dash.ActiveTime = .12f;
+                world.AddComponent(entity, dash);
             }
         }
     }

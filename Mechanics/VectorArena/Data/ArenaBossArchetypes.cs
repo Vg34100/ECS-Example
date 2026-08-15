@@ -19,7 +19,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static ArenaBossDefinition Boss(ArenaBossKind kind) => kind switch
         {
             ArenaBossKind.Eye => new(new Vector2(104, 104), 420f, 58f, "THE WATCHER", new Color(220, 72, 92)),
-            ArenaBossKind.Worm => new(new Vector2(16, 16), 10f, 58f, "THE DIVIDER", new Color(113, 205, 123)),
+            ArenaBossKind.Worm => new(new Vector2(1, 1), 420f, 58f, "THE DIVIDER", new Color(113, 205, 123)),
             _ => new(new Vector2(92, 92), 420f, 40f, "THE FALSE MIND", new Color(164, 92, 220))
         };
     }

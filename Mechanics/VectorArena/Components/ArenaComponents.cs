@@ -66,6 +66,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaWormSegmentComponent(float headSpeed = 58f) { HeadSpeed = headSpeed; }
     }
 
+    /// <summary>Invisible health/progression owner for a Divider made entirely from equal body segments.</summary>
+    public struct ArenaWormControllerComponent { }
+
     /// <summary>Temporary untargetable but harmful duplicate used by the False Mind boss.</summary>
     public struct ArenaBrainGhostComponent
     {
