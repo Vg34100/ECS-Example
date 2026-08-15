@@ -11,6 +11,7 @@ namespace ECS_Base.Mechanics.AI.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (GameplayPause.IsActive(world)) return;
             foreach (var entity in world.Query<SeekTargetComponent, PositionComponent>())
             {
                 var seek = world.GetComponent<SeekTargetComponent>(entity);
@@ -36,6 +37,7 @@ namespace ECS_Base.Mechanics.AI.Systems
     {
         public void Update(World world)
         {
+            if (GameplayPause.IsActive(world)) return;
             foreach (var entity in world.Query<SeekTargetComponent, PositionComponent, VelocityComponent>())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var selfStats) && selfStats.IsDead)
@@ -79,6 +81,7 @@ namespace ECS_Base.Mechanics.AI.Systems
     {
         public void Update(World world)
         {
+            if (GameplayPause.IsActive(world)) return;
             var remove = new System.Collections.Generic.List<Entity>();
             foreach (var entity in world.Query<FollowEntityComponent, PositionComponent, VelocityComponent>())
             {
@@ -107,6 +110,7 @@ namespace ECS_Base.Mechanics.AI.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (GameplayPause.IsActive(world)) return;
             var remove = new System.Collections.Generic.List<Entity>();
             foreach (var entity in world.Query<OrbitEntityComponent, PositionComponent>())
             {

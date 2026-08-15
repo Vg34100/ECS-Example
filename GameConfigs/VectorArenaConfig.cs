@@ -82,6 +82,9 @@ namespace ECS_Base.GameConfigs
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());
 
+            var gameplayPause = world.CreateEntity();
+            world.AddComponent(gameplayPause, new GameplayPauseComponent());
+
             var meta = world.CreateEntity();
             world.AddComponent(meta, new ArenaMetaProgressionComponent());
             world.AddComponent(meta, new UnlockStateComponent(1, 1));

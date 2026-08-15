@@ -15,6 +15,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (GameplayPause.IsActive(world)) return;
             foreach (var entity in world.Query<TimedRadialFireComponent, PositionComponent>().ToList())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead) continue;

@@ -1224,7 +1224,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             var removals = new List<Entity>();
-            foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
+            // Death effects create pickup/shard/child entities; materialize before mutating the World's live list.
+            foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>().ToList())
             {
                 var stats = world.GetComponent<StatsComponent>(entity);
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
@@ -1699,6 +1700,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            bool upgradeOpen = IsUpgradeOpen(world);
+            foreach (var pauseEntity in world.Query<GameplayPauseComponent>())
+                world.AddComponent(pauseEntity, new GameplayPauseComponent(upgradeOpen));
             foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>())
             {
                 var experience = world.GetComponent<ArenaExperienceComponent>(player);

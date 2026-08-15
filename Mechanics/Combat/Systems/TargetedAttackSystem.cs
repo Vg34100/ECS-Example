@@ -14,6 +14,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (GameplayPause.IsActive(world)) return;
             // Requests create entities; snapshot first so the World's live entity list is never mutated mid-enumeration.
             foreach (var entity in world.Query<TimedTargetedFireComponent, SeekTargetComponent, PositionComponent>().ToList())
             {
