@@ -677,7 +677,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float speed = velocity.Length();
                 float targetStrength = MathHelper.Clamp((speed - 28f) / 360f, 0f, 1f);
                 trail.Strength = MathHelper.Lerp(trail.Strength, targetStrength, MathHelper.Clamp(deltaTime * 9f, 0f, 1f));
-                float maxAge = .18f + trail.Strength * .36f;
+                // Ghost frames own their lifetime after emission; slowing down must not pull old frames along or erase them.
+                float maxAge = .42f;
                 while (trail.Count > 0 && trail.GetOldest(0).Age > maxAge)
                 {
                     int oldest = (trail.Head - trail.Count + trail.Points.Length) % trail.Points.Length;
@@ -1433,7 +1434,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (trail.Count < 1) return;
             // Afterimage version: discrete player-shaped shadow frames, sampled from real movement history.
-            float afterimageLife = .16f + trail.Strength * .26f;
+            const float afterimageLife = .42f;
             for (int i = 0; i < trail.Count; i++)
             {
                 // Keep a readable motion echo, not a solid stack of duplicate bodies.
