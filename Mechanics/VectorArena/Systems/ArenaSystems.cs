@@ -1865,6 +1865,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     public class ArenaDebugSystem
     {
         private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
 
         public void Update(World world)
         {
@@ -1879,17 +1880,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool sandbox = state != null && world.TryGetComponent<ArenaDebugSandboxComponent>(state, out sandboxState) && sandboxState.Active;
             if (sandbox)
             {
-                bool menuToggle = keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M);
+                bool menuToggle = (keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M)) ||
+                    (gamePad.IsConnected && gamePad.Buttons.Y == ButtonState.Pressed && _previousGamePad.Buttons.Y == ButtonState.Released);
                 if (menuToggle) { sandboxState.MenuOpen = !sandboxState.MenuOpen; sandboxState.Selection = 0; world.AddComponent(state, sandboxState); }
                 if (sandboxState.MenuOpen)
                 {
                     int count = sandboxState.Page == 0 ? 2 : sandboxState.Page == 1 ? 3 : 6;
-                    if (keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) sandboxState.Selection = (sandboxState.Selection + 1) % count;
-                    if (keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
-                    if (sandboxState.Page == 1 && keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) { sandboxState.EnemyPage = (sandboxState.EnemyPage + 1) % 5; sandboxState.Selection = 0; }
-                    if (sandboxState.Page == 1 && keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) { sandboxState.EnemyPage = (sandboxState.EnemyPage + 4) % 5; sandboxState.Selection = 0; }
-                    bool accept = keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter);
-                    bool back = keyboard.IsKeyDown(Keys.Back) && _previousKeyboard.IsKeyUp(Keys.Back);
+                    if ((keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) || (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + 1) % count;
+                    if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
+                    if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released))) { sandboxState.EnemyPage = (sandboxState.EnemyPage + 1) % 5; sandboxState.Selection = 0; }
+                    if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released))) { sandboxState.EnemyPage = (sandboxState.EnemyPage + 4) % 5; sandboxState.Selection = 0; }
+                    bool accept = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) || (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released);
+                    bool back = (keyboard.IsKeyDown(Keys.Back) && _previousKeyboard.IsKeyUp(Keys.Back)) || (gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
                     if (back) { sandboxState.Page = 0; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 0) { sandboxState.Page = sandboxState.Selection + 1; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 1)
@@ -1968,6 +1970,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, text);
             }
             _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
         }
     }
 
