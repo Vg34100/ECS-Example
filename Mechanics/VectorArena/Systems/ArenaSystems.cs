@@ -1440,7 +1440,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 direction.Normalize();
                 Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
                 float wind = MathF.Sin(trail.FlowTime * 10f - age * 15f) * MathHelper.Lerp(.3f, 1.4f, trail.Strength) * freshness;
-                float halfWidth = MathHelper.Lerp(.35f, MathHelper.Lerp(2f, 6.5f, trail.Strength), freshness);
+                float halfWidth = MathHelper.Lerp(.65f, MathHelper.Lerp(3.5f, 8f, trail.Strength), freshness);
                 Vector2 offset = perpendicular * wind;
                 Vector2 midpoint = (a.Position + b.Position) * 0.5f + offset;
                 float length = Vector2.Distance(a.Position, b.Position) + halfWidth * 2f;
@@ -1449,22 +1449,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (freshness > 0.32f)
                 {
                     DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 0.72f, new Color(255, 255, 255, (int)(freshness * MathHelper.Lerp(55f, 135f, trail.Strength))));
-                }
-            }
-            // Connect the sampled wind trail to the player every draw; this eliminates the visible gap at the emitter.
-            if (trail.HasHeadPosition)
-            {
-                ArenaTrailPoint last = trail.GetOldest(trail.Count - 1);
-                Vector2 direction = trail.HeadPosition - last.Position;
-                if (direction.LengthSquared() > .01f)
-                {
-                    float length = direction.Length(); direction /= length;
-                    float rotation = MathF.Atan2(direction.Y, direction.X);
-                    Vector2 midpoint = (trail.HeadPosition + last.Position) * .5f;
-                    // The emitter starts at roughly the player's own width, then naturally tapers into the wind trail.
-                    float headWidth = MathHelper.Lerp(11f, 15f, trail.Strength);
-                    DrawSoftTrailSegment(midpoint, rotation, length + headWidth, headWidth * 2f, new Color(220, 226, 230, (int)MathHelper.Lerp(95f, 185f, trail.Strength)));
-                    DrawSoftTrailSegment(midpoint, rotation, length + headWidth, headWidth * 1.1f, new Color(255, 255, 255, (int)MathHelper.Lerp(65f, 145f, trail.Strength)));
                 }
             }
         }
