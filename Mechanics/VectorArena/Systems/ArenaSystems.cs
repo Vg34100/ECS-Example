@@ -1330,6 +1330,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly Texture2D _diamondMask;
         private readonly Texture2D _octagonMask;
         private readonly Texture2D _circleMask;
+        private readonly Texture2D _roundedSquareMask;
         private readonly GraphicsDevice _graphicsDevice;
         private readonly CameraSystem _cameraSystem;
         private readonly Rectangle _arena;
@@ -1345,6 +1346,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _diamondMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Diamond);
             _octagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Octagon);
             _circleMask = CreatePremultipliedCircleMask(graphicsDevice);
+            _roundedSquareMask = CreateRoundedSquareMask(graphicsDevice);
             _cameraSystem = cameraSystem;
             _arena = arena;
         }
@@ -1594,9 +1596,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     float px = ((x + (sx + .5f) / supersample) / size) * 2f - 1f;
                     float py = ((y + (sy + .5f) / supersample) / size) * 2f - 1f;
                     bool inside = glyph == ArenaGlyphType.Triangle
-                        ? py >= -.82f && py <= .76f && MathF.Abs(px) <= .78f - (py + .82f) * .48f
+                        ? IsRoundedTriangle(new Vector2(px, py))
                         : glyph == ArenaGlyphType.Diamond
-                            ? MathF.Abs(px) + MathF.Abs(py) <= .82f
+                            ? IsRoundedDiamond(new Vector2(px, py))
                             : MathF.Max(MathF.Abs(px), MathF.Abs(py)) + .4142f * MathF.Min(MathF.Abs(px), MathF.Abs(py)) <= .82f;
                     if (inside) coverage++;
                 }
@@ -1606,6 +1608,63 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             texture.SetData(pixels);
             return texture;
+        }
+
+        private static bool IsRoundedTriangle(Vector2 point)
+        {
+            Vector2 center = new Vector2(0f, .23f);
+            Vector2[] vertices = { Vector2.Lerp(new Vector2(0f, -.82f), center, .13f), Vector2.Lerp(new Vector2(.78f, .76f), center, .13f), Vector2.Lerp(new Vector2(-.78f, .76f), center, .13f) };
+            return IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= .105f;
+        }
+
+        private static bool IsRoundedDiamond(Vector2 point)
+        {
+            Vector2[] vertices = { new Vector2(0f, -.69f), new Vector2(.69f, 0f), new Vector2(0f, .69f), new Vector2(-.69f, 0f) };
+            return IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= .12f;
+        }
+
+        private static bool IsInsideConvex(Vector2 point, Vector2[] vertices)
+        {
+            float sign = 0f;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector2 edge = vertices[(i + 1) % vertices.Length] - vertices[i];
+                float cross = edge.X * (point.Y - vertices[i].Y) - edge.Y * (point.X - vertices[i].X);
+                if (MathF.Abs(cross) < .0001f) continue;
+                if (sign == 0f) sign = MathF.Sign(cross); else if (MathF.Sign(cross) != sign) return false;
+            }
+            return true;
+        }
+
+        private static float DistanceToPolygon(Vector2 point, Vector2[] vertices)
+        {
+            float nearest = float.MaxValue;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector2 a = vertices[i], b = vertices[(i + 1) % vertices.Length], edge = b - a;
+                float t = MathHelper.Clamp(Vector2.Dot(point - a, edge) / edge.LengthSquared(), 0f, 1f);
+                nearest = Math.Min(nearest, Vector2.Distance(point, a + edge * t));
+            }
+            return nearest;
+        }
+
+        private static Texture2D CreateRoundedSquareMask(GraphicsDevice graphicsDevice)
+        {
+            const int size = 128, supersample = 4;
+            var texture = new Texture2D(graphicsDevice, size, size); var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int coverage = 0;
+                for (int sy = 0; sy < supersample; sy++) for (int sx = 0; sx < supersample; sx++)
+                {
+                    float px = MathF.Abs(((x + (sx + .5f) / supersample) / size) * 2f - 1f);
+                    float py = MathF.Abs(((y + (sy + .5f) / supersample) / size) * 2f - 1f);
+                    float dx = Math.Max(px - .68f, 0f), dy = Math.Max(py - .68f, 0f);
+                    if (dx * dx + dy * dy <= .14f * .14f) coverage++;
+                }
+                byte alpha = (byte)(coverage * 255 / (supersample * supersample)); pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+            }
+            texture.SetData(pixels); return texture;
         }
 
         private static Texture2D CreatePremultipliedCircleMask(GraphicsDevice graphicsDevice)
@@ -1641,9 +1700,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float height = Math.Max(1, visual.DisplaySize.Y);
             if (visual.Glyph == ArenaGlyphType.Square)
             {
-                // Same shadow-only treatment as the polygon glyphs: no nested hard outline.
-                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X + 2, (int)position.Y + 3, (int)width, (int)height), new Color(10, 8, 14, 210));
-                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X + 1, (int)position.Y + 1, Math.Max(1, (int)width - 2), Math.Max(1, (int)height - 2)), visual.FillColor);
+                _spriteBatch.Draw(_roundedSquareMask, new Rectangle((int)position.X + 2, (int)position.Y + 3, (int)width, (int)height), new Color(10, 8, 14, 210));
+                _spriteBatch.Draw(_roundedSquareMask, new Rectangle((int)position.X, (int)position.Y, (int)width, (int)height), visual.FillColor);
                 return;
             }
 
