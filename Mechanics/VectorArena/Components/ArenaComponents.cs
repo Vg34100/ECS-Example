@@ -145,6 +145,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public Vector2 Direction;
         public Vector2 PreviousPosition;
         public float StationaryTime;
+        public System.Collections.Generic.HashSet<int> HitEntityIds;
 
         public ArenaProjectileComponent(bool isPlayerOwned, float damage, float lifetime, int remainingPierces, Vector2 direction)
         {
@@ -155,6 +156,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             Direction = direction;
             PreviousPosition = Vector2.Zero;
             StationaryTime = 0f;
+            HitEntityIds = new System.Collections.Generic.HashSet<int>();
         }
     }
 

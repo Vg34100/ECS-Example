@@ -66,6 +66,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new CombatSystem(statsSystem));
             systemManager.AddSystem(new ArenaDeathSystem());
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
+            systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new ArenaPickupSystem());
             systemManager.AddSystem(new ArenaRunSystem(arena));
             systemManager.AddSystem(new ArenaBossSystem(arena));

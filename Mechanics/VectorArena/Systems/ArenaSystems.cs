@@ -133,7 +133,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else
                     {
-                        if (back) { meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
+                        if (back) { meta.FrontEndScreen = meta.FrontEndScreen == 1 ? 0 : 1; meta.MenuSelection = 0; }
                         if (meta.FrontEndScreen == 1)
                         {
                             if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
@@ -207,6 +207,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Details = new[] { "Select your main weapon.", "Select your alternate weapon.", "Select your active ability.", "Equip or unequip unlocked upgrades.", "Buy locked upgrades with Meta Core.", "A / ENTER to launch with this loadout." };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
+                menu.HorizontalLayout = false;
+                menu.GridColumns = 3;
+                menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Octagon, UIPreviewShape.Pentagon, UIPreviewShape.Triangle };
+                menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(243, 200, 110), new Color(117, 188, 247), new Color(235, 242, 230) };
                 world.AddComponent(entity, menu);
             }
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaInventoryMenuComponent>())
@@ -243,12 +247,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.Title = "META INVENTORY";
                     menu.Entries = new[] { MetaLabel(meta, 0, "FIRE CIRCUIT"), MetaLabel(meta, 1, "HULL PLATING"), MetaLabel(meta, 2, "BOMB CELL"), MetaLabel(meta, 3, "RAY CAPACITOR"), MetaLabel(meta, 4, "DASH CORE") };
                     menu.Details = new[] { "A equips or unequips unlocked upgrades.", "", "", "", "" };
+                    menu.GridColumns = 3;
+                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle };
+                    menu.EntryPreviewColors = new[] { new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213) };
                 }
                 else
                 {
                     menu.Title = $"META SHOP // CORE {meta.Currency}";
                     menu.Entries = new[] { "FIRE CIRCUIT  8", "HULL PLATING  12", "BOMB CELL  16", "RAY CAPACITOR  20", "DASH CORE  24" };
                     menu.Details = new[] { "A purchases a locked upgrade.", "", "", "", "" };
+                    menu.GridColumns = 3;
+                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle };
+                    menu.EntryPreviewColors = new[] { new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213) };
                 }
                 world.AddComponent(entity, menu);
             }
@@ -325,6 +335,31 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool equipped = (meta.EquippedMetaMask & (1 << index)) != 0;
             return unlocked ? (equipped ? "[EQUIPPED] " + name : "[OWNED] " + name) : "[LOCKED] " + name;
         }
+
+        private static UIPreviewShape WeaponPreview(ArenaLoadoutWeapon weapon) => weapon switch
+        {
+            ArenaLoadoutWeapon.SingleShot or ArenaLoadoutWeapon.SpreadShot => UIPreviewShape.Circle,
+            ArenaLoadoutWeapon.RayGun => UIPreviewShape.Diamond,
+            ArenaLoadoutWeapon.Piercer => UIPreviewShape.Triangle,
+            _ => UIPreviewShape.Octagon
+        };
+
+        private static UIPreviewShape AbilityPreview(ArenaLoadoutAbility ability) => ability switch
+        {
+            ArenaLoadoutAbility.Bomb => UIPreviewShape.Octagon,
+            ArenaLoadoutAbility.Freeze or ArenaLoadoutAbility.Shield => UIPreviewShape.Hexagon,
+            ArenaLoadoutAbility.BlackHole => UIPreviewShape.Circle,
+            _ => UIPreviewShape.Triangle
+        };
+
+        private static Color AbilityColor(ArenaLoadoutAbility ability) => ability switch
+        {
+            ArenaLoadoutAbility.Bomb => new Color(255, 142, 97),
+            ArenaLoadoutAbility.Freeze => new Color(135, 218, 255),
+            ArenaLoadoutAbility.Shield => new Color(113, 169, 255),
+            ArenaLoadoutAbility.BlackHole => new Color(178, 121, 235),
+            _ => new Color(247, 230, 183)
+        };
 
         private static void Load(ref ArenaMetaProgressionComponent meta)
         {
@@ -1179,11 +1214,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (_stats.ApplyDamage(world, player, contactDamage, entity) > 0f)
                 {
                     world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
-                    if (enemy.Role == ArenaEnemyRole.Spikes && world.TryGetComponent<VelocityComponent>(player, out var playerVelocity))
+                    if (enemy.Role == ArenaEnemyRole.Spikes)
                     {
                         Vector2 direction = nudge.LengthSquared() > .001f ? Vector2.Normalize(nudge) : Vector2.UnitX;
-                        playerVelocity.Value += direction * 240f;
-                        world.AddComponent(player, playerVelocity);
+                        world.AddComponent(player, new KnockbackComponent(direction * 240f, 9f));
                     }
                 }
                 enemy.ContactCooldown = 0.7f;
@@ -1638,16 +1672,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (nearest == null) continue;
                 Vector2 protectedCenter = ArenaEnemySystem.GetCenter(world, nearest, world.GetComponent<PositionComponent>(nearest).Value);
                 DrawLine(origin, protectedCenter, new Color(102, 165, 255, 175), 2f);
-                DrawSmoothCircle(protectedCenter, 22f, new Color(102, 165, 255, 34));
-                DrawPolygon(Octagon(protectedCenter, 22f), new Color(165, 210, 255, 150), 1.2f);
+                DrawSmoothCircle(protectedCenter, 24f, new Color(165, 210, 255, 95));
+                DrawSmoothCircle(protectedCenter, 21f, new Color(102, 165, 255, 26));
             }
             foreach (var provider in world.Query<AreaAllyProtectionComponent, PositionComponent, StatsComponent>())
             {
                 if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
                 var protection = world.GetComponent<AreaAllyProtectionComponent>(provider);
                 Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
-                DrawSmoothCircle(origin, protection.Radius, new Color(77, 201, 142, 18));
-                DrawPolygon(Octagon(origin, protection.Radius), new Color(91, 228, 166, 115), 1.2f);
+                DrawSmoothCircle(origin, protection.Radius, new Color(91, 228, 166, 74));
+                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 2f), new Color(77, 201, 142, 16));
             }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
@@ -2286,7 +2320,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (menuToggle) { sandboxState.MenuOpen = !sandboxState.MenuOpen; sandboxState.Selection = 0; world.AddComponent(state, sandboxState); }
                 if (sandboxState.MenuOpen)
                 {
-                    int count = sandboxState.Page == 0 ? 2 : sandboxState.Page == 1 ? 17 : 6;
+                    int roleCount = Enum.GetValues(typeof(ArenaEnemyRole)).Length;
+                    int count = sandboxState.Page == 0 ? 2 : sandboxState.Page == 1 ? roleCount + 3 : 6;
                     int step = sandboxState.Page == 1 ? 4 : 1;
                     if ((keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) || (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + step) % count;
                     if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Pressed)) sandboxState.Selection = (sandboxState.Selection + count - step) % count;
@@ -2306,9 +2341,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = world.GetComponent<PositionComponent>(player).Value; break; }
                             ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), (ArenaEnemyRole)index, playerPosition);
                         }
-                        else if (index <= 16)
+                        else if (index < roleCount + 3)
                         {
-                            int wave = index == 14 ? 5 : index == 15 ? 10 : 15;
+                            int bossIndex = index - roleCount;
+                            int wave = bossIndex == 0 ? 5 : bossIndex == 1 ? 10 : 15;
                             foreach (var runEntity in world.Query<ArenaRunComponent>()) { var run = world.GetComponent<ArenaRunComponent>(runEntity); run.Wave = wave; run.SpawnRemaining = 0; run.BossSpawnedWave = -1; world.AddComponent(runEntity, run); }
                         }
                     }
@@ -2346,11 +2382,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     menu.Title = "SANDBOX // ENEMIES + BOSSES // DELETE BACK";
                     string[] all = Enum.GetNames(typeof(ArenaEnemyRole));
-                    menu.Entries = new[] { all[0], all[1], all[2], all[3], all[4], all[5], all[6], all[7], all[8], all[9], all[10], all[11], all[12], all[13], "THE WATCHER", "THE DIVIDER", "THE FALSE MIND" };
-                    menu.EntryPreviewShapes = new UIPreviewShape[17];
-                    menu.EntryPreviewColors = new Color[17];
-                    for (int i = 0; i < 14; i++) { var definition = ArenaArchetypes.Enemy((ArenaEnemyRole)i); menu.EntryPreviewShapes[i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[i] = definition.Color; }
-                    for (int i = 0; i < 3; i++) { var definition = ArenaBossArchetypes.Boss((ArenaBossKind)i); menu.EntryPreviewShapes[14 + i] = UIPreviewShape.Octagon; menu.EntryPreviewColors[14 + i] = definition.Color; }
+                    menu.Entries = all.Concat(new[] { "THE WATCHER", "THE DIVIDER", "THE FALSE MIND" }).ToArray();
+                    menu.EntryPreviewShapes = new UIPreviewShape[all.Length + 3];
+                    menu.EntryPreviewColors = new Color[all.Length + 3];
+                    for (int i = 0; i < all.Length; i++) { var definition = ArenaArchetypes.Enemy((ArenaEnemyRole)i); menu.EntryPreviewShapes[i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[i] = definition.Color; }
+                    for (int i = 0; i < 3; i++) { var definition = ArenaBossArchetypes.Boss((ArenaBossKind)i); menu.EntryPreviewShapes[all.Length + i] = UIPreviewShape.Octagon; menu.EntryPreviewColors[all.Length + i] = definition.Color; }
                     menu.Details = new[] { "Arrow keys / D-pad move the grid. ENTER / A spawns the selected card." };
                     menu.GridColumns = 4;
                 }

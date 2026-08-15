@@ -1,5 +1,6 @@
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Progression.Components;
@@ -84,6 +85,8 @@ namespace ECS_Base.Mechanics.Stats.Systems
             if (!world.TryGetComponent<StatsComponent>(target, out var stats))
                 return 0f;
 
+            if (world.TryGetComponent<TimedDamageModifierComponent>(target, out var protection))
+                damage *= protection.Multiplier;
             float actualDamage = stats.TakeDamage(damage);
             world.AddComponent(target, stats);
 
