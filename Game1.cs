@@ -29,6 +29,7 @@ namespace ECS_Base
         private GamePadState _previousGamePadState;
         private bool _restartRequested;
         private bool _restartIntoGameplay;
+        private bool _restartIntoSandbox;
         private RenderTarget2D _presentationTarget;
         private Effect _presentationEffect;
 
@@ -82,6 +83,23 @@ namespace ECS_Base
                 }
                 _restartIntoGameplay = false;
             }
+            if (_restartIntoSandbox)
+            {
+                foreach (var entity in _world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaMetaProgressionComponent>())
+                {
+                    var meta = _world.GetComponent<ECS_Base.Mechanics.VectorArena.Components.ArenaMetaProgressionComponent>(entity);
+                    meta.HomeOpen = false;
+                    _world.AddComponent(entity, meta);
+                }
+                foreach (var entity in _world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaDebugComponent, ECS_Base.Mechanics.VectorArena.Components.ArenaDebugSandboxComponent>())
+                {
+                    var sandbox = _world.GetComponent<ECS_Base.Mechanics.VectorArena.Components.ArenaDebugSandboxComponent>(entity);
+                    sandbox.Active = true;
+                    sandbox.MenuOpen = false;
+                    _world.AddComponent(entity, sandbox);
+                }
+                _restartIntoSandbox = false;
+            }
         }
 
         public void RequestRestart()
@@ -92,6 +110,12 @@ namespace ECS_Base
         public void RequestRestartIntoGameplay()
         {
             _restartIntoGameplay = true;
+            _restartRequested = true;
+        }
+
+        public void RequestRestartIntoSandbox()
+        {
+            _restartIntoSandbox = true;
             _restartRequested = true;
         }
 

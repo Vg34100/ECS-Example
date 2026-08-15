@@ -609,19 +609,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             for (int i = 0; i < 30; i++)
             {
                 var segment = world.CreateEntity();
-                Vector2 size = new Vector2(24, 24);
+                Vector2 size = new Vector2(32, 32);
                 float angle = i * MathF.Tau / 30f;
                 Vector2 start = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 155f;
                 world.AddComponent(segment, new PositionComponent(start.X - size.X * .5f, start.Y - size.Y * .5f));
                 world.AddComponent(segment, new VelocityComponent());
-                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 24, 24), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 32, 32), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(segment, new StatsComponent(14f, 1f, 0f, 1f));
                 world.AddComponent(segment, new EnemyComponent());
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 0f));
                 if (i == 0) { world.AddComponent(segment, new SeekTargetComponent(Faction.Player)); world.AddComponent(segment, new ArenaLeapChargeComponent(.85f)); }
-                else world.AddComponent(segment, new FollowEntityComponent(leaderId, 150f, 21f));
+                else world.AddComponent(segment, new FollowEntityComponent(leaderId, 168f, 28f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent(112f));
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Hexagon));
                 leaderId = segment.Id;
@@ -630,14 +630,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         internal static void SpawnBrainGhosts(World world, Entity brain, Vector2 center)
         {
-            for (int i = 0; i < 4; i++)
+            // Three readable mirrors: enough uncertainty to sell the phase, without turning
+            // the fight into an indistinguishable cloud of copies.
+            for (int i = 0; i < 3; i++)
             {
                 var ghost = world.CreateEntity();
-                float angle = i * MathF.Tau / 4f + (float)Random.Shared.NextDouble() * .42f;
+                float angle = i * MathF.Tau / 3f + (float)Random.Shared.NextDouble() * .24f;
                 Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (92f + Random.Shared.Next(0, 48));
                 world.AddComponent(ghost, new PositionComponent(center.X + offset.X - 46f, center.Y + offset.Y - 46f));
                 world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 92, 92), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(ghost, new ArenaBrainGhostComponent(brain.Id, offset));
+                world.AddComponent(ghost, new ArenaBrainGhostComponent(brain.Id, offset, 1.35f));
                 world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(92, 92), new Color(164, 92, 220), Color.Black, 3f, ArenaGlyphType.Octagon));
             }
         }
@@ -900,8 +902,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     state.PhaseTwo = true;
                     world.RemoveComponent<TimedDamageModifierComponent>(brain);
                     world.AddComponent(brain, new ChaseTargetComponent(74f));
-                    state.TeleportTimer = .85f;
-                    state.CloneTimer = 1.45f;
+                    state.TeleportTimer = 1.45f;
+                    state.CloneTimer = 3.0f;
                 }
                 if (!state.PhaseTwo)
                 {
@@ -923,7 +925,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         destination.Y = MathHelper.Clamp(destination.Y, 65f, 475f);
                         position.Value = destination - new Vector2(46f, 46f);
                         ArenaBossSystem.SpawnBossTelegraph(world, destination, 55f);
-                        state.TeleportTimer = 2.1f + (float)Random.Shared.NextDouble() * .9f;
+                        state.TeleportTimer = 3.8f + (float)Random.Shared.NextDouble() * .8f;
                     }
                     world.AddComponent(brain, position);
                 }
@@ -942,12 +944,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         position.Value = destination - new Vector2(46f, 46f);
                         world.AddComponent(brain, position);
                         ArenaBossSystem.SpawnBossTelegraph(world, destination, 58f);
-                        state.TeleportTimer = 1.15f + (float)Random.Shared.NextDouble() * .65f;
+                        // A phase-two teleport is a discrete, readable event, not a constant
+                        // jitter.  The pause also gives the player time to identify the real body.
+                        state.TeleportTimer = 2.8f + (float)Random.Shared.NextDouble() * .7f;
                     }
                     if (state.CloneTimer <= 0f)
                     {
                         ArenaBossSystem.SpawnBrainGhosts(world, brain, playerPosition);
-                        state.CloneTimer = 3.0f;
+                        state.CloneTimer = 5.5f;
                     }
                 }
                 world.AddComponent(brain, state);
@@ -1092,6 +1096,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         velocity.Value = leapDistance > .01f ? leapOffset / leapDistance * enemy.Speed : Vector2.Zero;
                     else
                         velocity.Value = leapDistance > .01f ? leapOffset / leapDistance * enemy.Speed : Vector2.Zero;
+                    // Windup is the only time the body uses the warm tell color.  Always
+                    // restore its authored colour on recovery so a completed charge cannot
+                    // look permanently armed.
+                    if (!leap.IsWindingUp && world.TryGetComponent<ArenaVisualComponent>(entity, out var recoveredVisual))
+                    {
+                        recoveredVisual.FillColor = enemy.Role == ArenaEnemyRole.Charger
+                            ? new Color(255, 104, 65)
+                            : new Color(113, 205, 123);
+                        world.AddComponent(entity, recoveredVisual);
+                    }
                     world.AddComponent(entity, leap);
                     world.AddComponent(entity, velocity);
                     continue;
@@ -2737,7 +2751,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 bool restart = (keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R)) ||
                                (gamePad.IsConnected && gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released);
-                if (restart) _game.RequestRestartIntoGameplay();
+                if (restart)
+                {
+                    bool sandbox = world.Query<ArenaDebugSandboxComponent>().Any(entity => world.GetComponent<ArenaDebugSandboxComponent>(entity).Active);
+                    if (sandbox) _game.RequestRestartIntoSandbox(); else _game.RequestRestartIntoGameplay();
+                }
             }
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;
