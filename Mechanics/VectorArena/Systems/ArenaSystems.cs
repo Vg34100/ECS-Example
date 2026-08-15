@@ -1353,7 +1353,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
                 Vector2 target = visual.BaseSize;
-                if (world.TryGetComponent<VelocityComponent>(entity, out var velocity))
+                bool isPlayer = world.HasComponent<PlayerComponent>(entity);
+                if (isPlayer && world.TryGetComponent<VelocityComponent>(entity, out var velocity))
                 {
                     float speed = velocity.Value.Length();
                     float speedDelta = speed - visual.LastMotionSpeed;
@@ -1367,7 +1368,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         target = new Vector2(visual.BaseSize.X * (1f + stretch), visual.BaseSize.Y * (1f - stretch * .45f));
                     visual.LastMotionSpeed = speed;
                 }
-                else
+                else if (isPlayer)
                 {
                     visual.AccelerationPulse = Math.Max(0f, visual.AccelerationPulse - deltaTime * 2.8f);
                     visual.LastMotionSpeed = 0f;
@@ -1377,9 +1378,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     visual.RecoilTimer = Math.Max(0f, visual.RecoilTimer - deltaTime);
                     target *= new Vector2(0.86f, 1.15f);
                 }
-                // Critically-damped-ish spring makes acceleration/deceleration visibly elastic without rotating the body.
-                visual.DeformationVelocity += (target - visual.DisplaySize) * (190f * deltaTime) - visual.DeformationVelocity * (15f * deltaTime);
-                visual.DisplaySize += visual.DeformationVelocity * deltaTime;
+                if (isPlayer)
+                {
+                    // Spring response belongs to the controllable player; enemy silhouettes remain crisp and readable.
+                    visual.DeformationVelocity += (target - visual.DisplaySize) * (190f * deltaTime) - visual.DeformationVelocity * (15f * deltaTime);
+                    visual.DisplaySize += visual.DeformationVelocity * deltaTime;
+                }
+                else
+                {
+                    visual.DisplaySize = visual.BaseSize;
+                    visual.DeformationVelocity = Vector2.Zero;
+                }
                 world.AddComponent(entity, visual);
             }
         }
@@ -1418,7 +1427,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private void DrawTrail(ArenaTrailComponent trail)
         {
-            if (trail.Count < 3) return;
+            if (trail.Count < 1) return;
             for (int i = 0; i < trail.Count - 1; i++)
             {
                 ArenaTrailPoint a = trail.GetOldest(i);
@@ -1452,7 +1461,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     float length = direction.Length(); direction /= length;
                     float rotation = MathF.Atan2(direction.Y, direction.X);
                     Vector2 midpoint = (trail.HeadPosition + last.Position) * .5f;
-                    float headWidth = MathHelper.Lerp(4.5f, 10f, trail.Strength);
+                    // The emitter starts at roughly the player's own width, then naturally tapers into the wind trail.
+                    float headWidth = MathHelper.Lerp(11f, 15f, trail.Strength);
                     DrawSoftTrailSegment(midpoint, rotation, length + headWidth, headWidth * 2f, new Color(220, 226, 230, (int)MathHelper.Lerp(95f, 185f, trail.Strength)));
                     DrawSoftTrailSegment(midpoint, rotation, length + headWidth, headWidth * 1.1f, new Color(255, 255, 255, (int)MathHelper.Lerp(65f, 145f, trail.Strength)));
                 }
