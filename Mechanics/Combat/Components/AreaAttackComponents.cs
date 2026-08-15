@@ -9,11 +9,17 @@ namespace ECS_Base.Mechanics.Combat.Components
         public float Radius;
         public float Damage;
         public float Delay;
+        /// <summary>How long to retain this entity after its damage pulse, for reusable telegraph/effect rendering.</summary>
+        public float VisualLifetime;
+        public float VisualRemaining;
         public Faction TargetFaction;
         public bool HasApplied;
 
-        public AreaDamageComponent(float radius, float damage, Faction targetFaction, float delay = 0f)
-        { Radius = radius; Damage = damage; Delay = delay; TargetFaction = targetFaction; HasApplied = false; }
+        public AreaDamageComponent(float radius, float damage, Faction targetFaction, float delay = 0f, float visualLifetime = 0f)
+        {
+            Radius = radius; Damage = damage; Delay = delay; TargetFaction = targetFaction;
+            VisualLifetime = visualLifetime; VisualRemaining = visualLifetime; HasApplied = false;
+        }
     }
 
     /// <summary>Deals one damage pulse along a finite directed line. Useful for lasers, melee slashes, and traps.</summary>

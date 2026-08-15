@@ -21,7 +21,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             foreach (var attack in world.Query<AreaDamageComponent, PositionComponent>())
             {
                 var area = world.GetComponent<AreaDamageComponent>(attack);
-                area.Delay -= deltaTime;
+                if (!area.HasApplied) area.Delay -= deltaTime;
                 if (!area.HasApplied && area.Delay <= 0f)
                 {
                     Vector2 center = world.GetComponent<PositionComponent>(attack).Value;
@@ -32,7 +32,14 @@ namespace ECS_Base.Mechanics.Combat.Systems
                             _stats.ApplyDamage(world, target, area.Damage, attack);
                     }
                     area.HasApplied = true;
-                    remove.Add(attack);
+                    if (area.VisualRemaining <= 0f) remove.Add(attack);
+                    else world.AddComponent(attack, area);
+                }
+                else if (area.HasApplied)
+                {
+                    area.VisualRemaining -= deltaTime;
+                    if (area.VisualRemaining <= 0f) remove.Add(attack);
+                    else world.AddComponent(attack, area);
                 }
                 else world.AddComponent(attack, area);
             }

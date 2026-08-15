@@ -820,11 +820,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (direction.LengthSquared() < 0.001f) return;
             direction.Normalize();
             var projectile = world.CreateEntity();
-            int size = playerOwned ? 5 : 8;
+            int size = playerOwned ? 6 : 10;
             world.AddComponent(projectile, new PositionComponent(center.X - size / 2f, center.Y - size / 2f));
             world.AddComponent(projectile, new VelocityComponent(direction.X * speed, direction.Y * speed));
             world.AddComponent(projectile, new ColliderComponent(new Rectangle(0, 0, size, size), ColliderComponent.ColliderType.Dynamic));
-            world.AddComponent(projectile, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(size, size)));
             world.AddComponent(projectile, new ArenaProjectileComponent(playerOwned, damage, lifetime, pierces, direction));
             if (playerOwned)
                 world.AddComponent(projectile, new ProjectileComponent((int)MathF.Ceiling(damage), lifetime, direction * speed, ProjectileComponent.ProjectileOwner.Player));
@@ -909,7 +908,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         var bomb = world.CreateEntity();
                         world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
                         world.AddComponent(bomb, new ArenaBombComponent());
-                        world.AddComponent(bomb, new AreaDamageComponent(240f, 24f, Faction.Enemy, .2f));
+                        // The generic area component owns the lifecycle so the detonation can be seen after it hits.
+                        world.AddComponent(bomb, new AreaDamageComponent(240f, 24f, Faction.Enemy, .2f, .28f));
                     }
                     else if (ability == ArenaLoadoutAbility.RepairPulse && world.TryGetComponent<StatsComponent>(entity, out var stats))
                     {
@@ -952,15 +952,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ray.Lifetime -= deltaTime;
                 ray.HasHit = true;
                 if (ray.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, ray);
-            }
-            foreach (var entity in world.Query<ArenaBombComponent, PositionComponent>())
-            {
-                var bomb = world.GetComponent<ArenaBombComponent>(entity); bomb.Lifetime -= deltaTime;
-                if (bomb.Lifetime <= 0f)
-                {
-                    removals.Add(entity);
-                }
-                else world.AddComponent(entity, bomb);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
         }
@@ -1406,6 +1397,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private void DrawFeedback(World world)
         {
+            foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
+            {
+                var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(projectile.IsPlayerOwned ? 3f : 5f);
+                float radius = projectile.IsPlayerOwned ? 3.5f : 5.5f;
+                Color fill = projectile.IsPlayerOwned ? new Color(240, 244, 238) : new Color(238, 72, 82);
+                // Deliberately drawn as a larger vector disc with an offset ink shadow, not a pixel tile.
+                DrawFilledPolygon(Octagon(center + new Vector2(1.5f, 2f), radius + 1f), new Color(12, 10, 16, 210));
+                DrawFilledPolygon(Octagon(center, radius), fill);
+            }
             foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
             {
                 var ray = world.GetComponent<ArenaRayComponent>(entity);
@@ -1415,10 +1416,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             foreach (var entity in world.Query<ArenaBombComponent, PositionComponent>())
             {
-                var bomb = world.GetComponent<ArenaBombComponent>(entity);
-                float progress = 1f - bomb.Lifetime / .2f;
-                DrawFilledPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, MathHelper.Lerp(12f, 240f, progress)), new Color((byte)255, (byte)238, (byte)214, (byte)((1f - progress) * 55f)));
-                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, MathHelper.Lerp(12f, 240f, progress)), new Color((byte)255, (byte)238, (byte)214, (byte)((1f - progress) * 235f)), 2.5f);
+                if (!world.TryGetComponent<AreaDamageComponent>(entity, out var area)) continue;
+                Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
+                float progress = area.HasApplied
+                    ? 1f - MathHelper.Clamp(area.VisualRemaining / Math.Max(.001f, area.VisualLifetime), 0f, 1f)
+                    : MathHelper.Clamp(1f - area.Delay / .2f, 0f, 1f);
+                float radius = area.HasApplied ? MathHelper.Lerp(36f, area.Radius, progress) : MathHelper.Lerp(10f, 36f, progress);
+                float alpha = area.HasApplied ? MathHelper.Lerp(190f, 0f, progress) : 150f;
+                DrawFilledPolygon(Octagon(position, radius), new Color((byte)255, (byte)116, (byte)88, (byte)(alpha * .22f)));
+                DrawPolygon(Octagon(position, radius), new Color((byte)255, (byte)234, (byte)194, (byte)alpha), 3f);
+                if (area.HasApplied) DrawPolygon(Octagon(position, radius * .72f), new Color((byte)42, (byte)20, (byte)34, (byte)(alpha * .75f)), 1.5f);
             }
             foreach (var entity in world.Query<ArenaSpawnTelegraphComponent, PositionComponent>())
             {
