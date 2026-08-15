@@ -231,6 +231,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Strength;
         public Vector2 LastEmission;
         public bool HasLastEmission;
+        public Vector2 HeadPosition;
+        public bool HasHeadPosition;
 
         public ArenaTrailComponent(int capacity)
         {
@@ -241,6 +243,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             Strength = 0f;
             LastEmission = Vector2.Zero;
             HasLastEmission = false;
+            HeadPosition = Vector2.Zero;
+            HasHeadPosition = false;
         }
 
         public void Add(Vector2 position)

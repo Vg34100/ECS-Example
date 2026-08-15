@@ -662,6 +662,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(14f, 14f);
                 Vector2 velocity = world.GetComponent<VelocityComponent>(entity).Value;
                 trail.FlowTime += deltaTime;
+                trail.HeadPosition = center;
+                trail.HasHeadPosition = true;
 
                 for (int i = 0; i < trail.Count; i++)
                 {
@@ -1430,6 +1432,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (freshness > 0.32f)
                 {
                     DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 0.72f, new Color(255, 255, 255, (int)(freshness * MathHelper.Lerp(55f, 135f, trail.Strength))));
+                }
+            }
+            // Connect the sampled wind trail to the player every draw; this eliminates the visible gap at the emitter.
+            if (trail.HasHeadPosition)
+            {
+                ArenaTrailPoint last = trail.GetOldest(trail.Count - 1);
+                Vector2 direction = trail.HeadPosition - last.Position;
+                if (direction.LengthSquared() > .01f)
+                {
+                    float length = direction.Length(); direction /= length;
+                    float rotation = MathF.Atan2(direction.Y, direction.X);
+                    Vector2 midpoint = (trail.HeadPosition + last.Position) * .5f;
+                    float headWidth = MathHelper.Lerp(4.5f, 10f, trail.Strength);
+                    DrawSoftTrailSegment(midpoint, rotation, length + headWidth, headWidth * 2f, new Color(220, 226, 230, (int)MathHelper.Lerp(95f, 185f, trail.Strength)));
+                    DrawSoftTrailSegment(midpoint, rotation, length + headWidth, headWidth * 1.1f, new Color(255, 255, 255, (int)MathHelper.Lerp(65f, 145f, trail.Strength)));
                 }
             }
         }
