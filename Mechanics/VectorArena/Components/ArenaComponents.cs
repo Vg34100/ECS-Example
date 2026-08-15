@@ -291,6 +291,15 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    public struct ArenaDashTelegraphComponent
+    {
+        public Vector2 Direction;
+        public float Lifetime;
+        public float InitialLifetime;
+        public ArenaDashTelegraphComponent(Vector2 direction, float lifetime = .28f)
+        { Direction = direction; Lifetime = lifetime; InitialLifetime = lifetime; }
+    }
+
     public struct ArenaShardComponent
     {
         public Vector2 Direction;
@@ -361,7 +370,11 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaDebugSandboxComponent
     {
         public bool Active;
+        public bool MenuOpen;
+        public int Page;
+        public int Selection;
     }
+    public struct ArenaDebugMenuComponent { }
 
     public struct ArenaDebugTextComponent { }
     public struct ArenaUpgradeTextComponent { }

@@ -372,7 +372,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     run.SpawnTimer -= deltaTime;
                     if (run.SpawnTimer <= 0f)
                     {
-                        SpawnEnemy(world, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)_random.NextDouble()), FindPlayerPosition(world));
+                        SpawnEnemy(world, _arena, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)_random.NextDouble()), FindPlayerPosition(world));
                         run.SpawnRemaining--;
                         run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f);
                     }
@@ -404,7 +404,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return count;
         }
 
-        private void SpawnEnemy(World world, ArenaEnemyRole role, Vector2 playerPosition)
+        internal static void SpawnEnemy(World world, Rectangle arena, ArenaEnemyRole role, Vector2 playerPosition)
         {
             var definition = ArenaArchetypes.Enemy(role);
             const float safeDistance = 160f;
@@ -412,7 +412,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Vector2 spawn = Vector2.Zero;
             for (int attempt = 0; attempt < 20; attempt++)
             {
-                spawn = new Vector2(_random.Next(_arena.Left + interiorMargin, _arena.Right - interiorMargin), _random.Next(_arena.Top + interiorMargin, _arena.Bottom - interiorMargin));
+                spawn = new Vector2(Random.Shared.Next(arena.Left + interiorMargin, arena.Right - interiorMargin), Random.Shared.Next(arena.Top + interiorMargin, arena.Bottom - interiorMargin));
                 if (Vector2.DistanceSquared(spawn, playerPosition) >= safeDistance * safeDistance) break;
             }
 
@@ -579,6 +579,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (request.ActionId == "eye-tell")
                 {
                     ArenaBossSystem.SpawnBossTelegraph(world, center, 48f);
+                    var warning = world.CreateEntity();
+                    world.AddComponent(warning, new PositionComponent(center.X, center.Y));
+                    world.AddComponent(warning, new ArenaDashTelegraphComponent(request.Direction));
                     SetVelocity(world, source, Vector2.Zero);
                 }
                 else if (request.ActionId == "eye-dash")
@@ -1289,6 +1292,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 telegraph.Lifetime -= deltaTime;
                 if (telegraph.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, telegraph);
             }
+            foreach (var entity in world.Query<ArenaDashTelegraphComponent>())
+            {
+                var telegraph = world.GetComponent<ArenaDashTelegraphComponent>(entity);
+                telegraph.Lifetime -= deltaTime;
+                if (telegraph.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, telegraph);
+            }
             foreach (var entity in world.Query<ArenaShardComponent, PositionComponent>())
             {
                 var shard = world.GetComponent<ArenaShardComponent>(entity);
@@ -1451,6 +1460,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float radius = MathHelper.Lerp(3f, telegraph.Radius, progress);
                 byte alpha = (byte)(MathHelper.Clamp(1f - progress, 0f, 1f) * 150f);
                 DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, radius), new Color((byte)220, (byte)228, (byte)235, alpha), 1.2f);
+            }
+            foreach (var entity in world.Query<ArenaDashTelegraphComponent, PositionComponent>())
+            {
+                var telegraph = world.GetComponent<ArenaDashTelegraphComponent>(entity);
+                float fade = MathHelper.Clamp(telegraph.Lifetime / telegraph.InitialLifetime, 0f, 1f);
+                Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
+                DrawLine(start, start + telegraph.Direction * 420f, new Color((byte)255, (byte)108, (byte)124, (byte)(fade * 190f)), 3.5f);
+                DrawLine(start, start + telegraph.Direction * 420f, new Color((byte)255, (byte)232, (byte)214, (byte)(fade * 220f)), 1f);
             }
             foreach (var entity in world.Query<TelegraphedLineHazardComponent, PositionComponent>())
             {
@@ -1858,9 +1875,43 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Entity state = null;
             foreach (var entity in world.Query<ArenaDebugComponent>()) { state = entity; debug = world.GetComponent<ArenaDebugComponent>(entity); break; }
             if (state != null && toggle) { debug.Enabled = !debug.Enabled; world.AddComponent(state, debug); }
-            bool sandbox = state != null && world.TryGetComponent<ArenaDebugSandboxComponent>(state, out var sandboxState) && sandboxState.Active;
+            ArenaDebugSandboxComponent sandboxState = default;
+            bool sandbox = state != null && world.TryGetComponent<ArenaDebugSandboxComponent>(state, out sandboxState) && sandboxState.Active;
             if (sandbox)
             {
+                bool menuToggle = keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M);
+                if (menuToggle) { sandboxState.MenuOpen = !sandboxState.MenuOpen; sandboxState.Selection = 0; world.AddComponent(state, sandboxState); }
+                if (sandboxState.MenuOpen)
+                {
+                    int count = sandboxState.Page == 0 ? 3 : sandboxState.Page == 1 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : 6;
+                    if (keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) sandboxState.Selection = (sandboxState.Selection + 1) % count;
+                    if (keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
+                    bool accept = keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter);
+                    bool back = keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape);
+                    if (back) { sandboxState.Page = 0; sandboxState.Selection = 0; }
+                    else if (accept && sandboxState.Page == 0) { sandboxState.Page = sandboxState.Selection + 1; sandboxState.Selection = 0; }
+                    else if (accept && sandboxState.Page == 1)
+                    {
+                        Vector2 playerPosition = new Vector2(480, 270);
+                        foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = world.GetComponent<PositionComponent>(player).Value; break; }
+                        ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), (ArenaEnemyRole)sandboxState.Selection, playerPosition);
+                    }
+                    else if (accept && sandboxState.Page == 2)
+                    {
+                        foreach (var player in world.Query<ArenaWeaponComponent>())
+                        {
+                            var weapon = world.GetComponent<ArenaWeaponComponent>(player);
+                            if (sandboxState.Selection == 0) weapon.FireRateLevel++;
+                            else if (sandboxState.Selection == 1) weapon.ProjectileDamage += 1f;
+                            else if (sandboxState.Selection == 2) weapon.SpreadLevel = 1;
+                            else if (sandboxState.Selection == 3) weapon.PierceLevel++;
+                            else if (sandboxState.Selection == 4) weapon.SecondaryInterval = .25f;
+                            else weapon.AbilityInterval = 1f;
+                            world.AddComponent(player, weapon);
+                        }
+                    }
+                    world.AddComponent(state, sandboxState);
+                }
                 int requestedWave = keyboard.IsKeyDown(Keys.F5) && _previousKeyboard.IsKeyUp(Keys.F5) ? 5 :
                     keyboard.IsKeyDown(Keys.F6) && _previousKeyboard.IsKeyUp(Keys.F6) ? 10 :
                     keyboard.IsKeyDown(Keys.F7) && _previousKeyboard.IsKeyUp(Keys.F7) ? 15 : 0;
@@ -1875,6 +1926,33 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(runEntity, run);
                     }
                 }
+            }
+            foreach (var menuEntity in world.Query<UISelectionMenuComponent, ArenaDebugMenuComponent>())
+            {
+                var menu = world.GetComponent<UISelectionMenuComponent>(menuEntity);
+                menu.Visible = sandbox && sandboxState.MenuOpen;
+                menu.SelectedIndex = sandboxState.Selection;
+                menu.ShowControls = true;
+                menu.HorizontalLayout = false;
+                if (sandboxState.Page == 0)
+                {
+                    menu.Title = "SANDBOX // M CLOSE";
+                    menu.Entries = new[] { "ENEMIES", "RUN UPGRADES", "BOSS TOOLS" };
+                    menu.Details = new[] { "Choose a hostile design to spawn in the arena.", "Apply repeatable in-run upgrades for testing.", "F5 Watcher  |  F6 Divider  |  F7 False Mind" };
+                }
+                else if (sandboxState.Page == 1)
+                {
+                    menu.Title = "SANDBOX // ENEMIES // ESC BACK";
+                    menu.Entries = Enum.GetNames(typeof(ArenaEnemyRole));
+                    menu.Details = new[] { "Enter spawns the selected enemy at a safe random arena position." };
+                }
+                else
+                {
+                    menu.Title = "SANDBOX // RUN UPGRADES // ESC BACK";
+                    menu.Entries = new[] { "RAPID FIRE", "POWER SHOT", "SPREAD", "PIERCE", "RAY CAPACITOR", "BOMB CAPACITOR" };
+                    menu.Details = new[] { "Enter applies the selected modifier; repeat to stress test stacking." };
+                }
+                world.AddComponent(menuEntity, menu);
             }
             int enemies = 0, projectiles = 0, beams = 0;
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>()) if (!world.GetComponent<StatsComponent>(entity).IsDead) enemies++;

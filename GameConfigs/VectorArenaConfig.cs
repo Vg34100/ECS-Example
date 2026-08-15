@@ -166,6 +166,9 @@ namespace ECS_Base.GameConfigs
             var inventoryMenu = world.CreateEntity();
             world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(330, 155, 620, 400), "INVENTORY"));
             world.AddComponent(inventoryMenu, new ArenaInventoryMenuComponent());
+            var debugMenu = world.CreateEntity();
+            world.AddComponent(debugMenu, new UISelectionMenuComponent(new Rectangle(260, 110, 760, 500), "SANDBOX"));
+            world.AddComponent(debugMenu, new ArenaDebugMenuComponent());
 
             var endText = world.CreateEntity();
             world.AddComponent(endText, new UITextComponent(null, "", new Vector2(435, 275)) { Color = new Color(247, 234, 205), Scale = 1.25f });
