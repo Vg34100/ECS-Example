@@ -9,6 +9,7 @@ namespace ECS_Base.Mechanics.UI.Systems
     public class UIOverlayPanelSystem
     {
         private readonly Texture2D _pixel;
+        private readonly Texture2D _trianglePreviewMask;
         private readonly UIIconSystem _iconSystem;
 
         public UIOverlayPanelSystem(GraphicsDevice graphicsDevice, UIIconSystem iconSystem)
@@ -16,6 +17,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             _iconSystem = iconSystem;
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
+            _trianglePreviewMask = CreateTrianglePreviewMask(graphicsDevice);
         }
 
         public void Draw(World world, SpriteBatch spriteBatch, SpriteFont defaultFont)
@@ -158,13 +160,34 @@ namespace ECS_Base.Mechanics.UI.Systems
             {
                 if (shape == UIPreviewShape.RoundedSquare) spriteBatch.Draw(_pixel, new Rectangle((int)at.X - 12, (int)at.Y - 12, 24, 24), tint);
                 else if (shape == UIPreviewShape.Triangle)
-                    for (int row = 0; row < size; row++) { int half = Math.Max(1, (int)(row * .44f)); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y - 12 + row, half * 2, 1), tint); }
+                    spriteBatch.Draw(_trianglePreviewMask, new Rectangle((int)at.X - 14, (int)at.Y - 13, 28, 26), tint);
                 else if (shape == UIPreviewShape.Diamond)
                     for (int row = -12; row <= 12; row++) { int half = 12 - Math.Abs(row); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y + row, half * 2 + 1, 1), tint); }
                 else
                     for (int row = -12; row <= 12; row++) { int half = Math.Min(12, 7 + (12 - Math.Abs(row))); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y + row, half * 2, 1), tint); }
             };
             draw(center + new Vector2(2, 3), shadow); draw(center, color);
+        }
+
+        private static Texture2D CreateTrianglePreviewMask(GraphicsDevice graphicsDevice)
+        {
+            const int size = 64, samples = 4;
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int covered = 0;
+                for (int sy = 0; sy < samples; sy++) for (int sx = 0; sx < samples; sx++)
+                {
+                    float px = ((x + (sx + .5f) / samples) / size) * 2f - 1f;
+                    float py = ((y + (sy + .5f) / samples) / size) * 2f - 1f;
+                    if (py >= -.64f && py <= .58f && MathF.Abs(px) <= .705f - (py + .64f) * .578f) covered++;
+                }
+                byte alpha = (byte)(covered * 255 / (samples * samples));
+                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+            }
+            texture.SetData(pixels);
+            return texture;
         }
 
         private void DrawHorizontalMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
