@@ -1321,6 +1321,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly Texture2D _trailBrush;
+        private readonly Texture2D _triangleMask;
+        private readonly Texture2D _diamondMask;
+        private readonly Texture2D _octagonMask;
         private readonly GraphicsDevice _graphicsDevice;
         private readonly CameraSystem _cameraSystem;
         private readonly Rectangle _arena;
@@ -1332,6 +1335,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
             _trailBrush = CreateTrailBrush(graphicsDevice);
+            _triangleMask = CreateGlyphMask(graphicsDevice, ArenaGlyphType.Triangle);
+            _diamondMask = CreateGlyphMask(graphicsDevice, ArenaGlyphType.Diamond);
+            _octagonMask = CreateGlyphMask(graphicsDevice, ArenaGlyphType.Octagon);
             _cameraSystem = cameraSystem;
             _arena = arena;
         }
@@ -1546,6 +1552,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return brush;
         }
 
+        private static Texture2D CreateGlyphMask(GraphicsDevice graphicsDevice, ArenaGlyphType glyph)
+        {
+            const int size = 128, samples = 4;
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var data = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int covered = 0;
+                for (int sy = 0; sy < samples; sy++) for (int sx = 0; sx < samples; sx++)
+                {
+                    float px = (x + (sx + .5f) / samples) / size * 2f - 1f;
+                    float py = (y + (sy + .5f) / samples) / size * 2f - 1f;
+                    bool inside = glyph == ArenaGlyphType.Triangle ? py >= -.82f && py <= .76f && MathF.Abs(px) <= (.78f - (py + .82f) * .48f) :
+                        glyph == ArenaGlyphType.Diamond ? MathF.Abs(px) + MathF.Abs(py) <= .82f :
+                        MathF.Max(MathF.Abs(px), MathF.Abs(py)) + .4142f * MathF.Min(MathF.Abs(px), MathF.Abs(py)) <= .82f;
+                    if (inside) covered++;
+                }
+                byte alpha = (byte)(covered * 255 / (samples * samples));
+                data[y * size + x] = new Color((byte)255, (byte)255, (byte)255, alpha);
+            }
+            texture.SetData(data);
+            return texture;
+        }
+
         private void DrawGlyph(Vector2 position, ArenaVisualComponent visual)
         {
             float width = Math.Max(1, visual.DisplaySize.X);
@@ -1557,6 +1587,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 _spriteBatch.Draw(_pixel, new Rectangle((int)position.X + 1, (int)position.Y + 1, Math.Max(1, (int)width - 2), Math.Max(1, (int)height - 2)), visual.FillColor);
                 return;
             }
+
+            Texture2D mask = visual.Glyph == ArenaGlyphType.Triangle ? _triangleMask : visual.Glyph == ArenaGlyphType.Diamond || visual.Glyph == ArenaGlyphType.Pickup ? _diamondMask : _octagonMask;
+            var shadowBounds = new Rectangle((int)position.X + 2, (int)position.Y + 3, (int)width, (int)height);
+            var fillBounds = new Rectangle((int)position.X, (int)position.Y, (int)width, (int)height);
+            _spriteBatch.Draw(mask, shadowBounds, new Color(10, 8, 14, 210));
+            _spriteBatch.Draw(mask, fillBounds, visual.FillColor);
+            return;
 
             Vector2 center = position + new Vector2(width, height) * 0.5f;
             Vector2[] points = visual.Glyph switch
