@@ -1503,6 +1503,66 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
+    /// <summary>Restores a reflected impulse after shared collision resolution stops a knocked-back Spike at an arena wall.</summary>
+    public class ArenaSpikeRicochetSystem
+    {
+        private readonly Rectangle _arena;
+        public ArenaSpikeRicochetSystem(Rectangle arena) { _arena = arena; }
+
+        public void Update(World world)
+        {
+            foreach (var entity in world.Query<ArenaEnemyComponent, KnockbackComponent, PositionComponent, VelocityComponent>())
+            {
+                var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
+                if (enemy.Role != ArenaEnemyRole.Spikes) continue;
+                if (!world.TryGetComponent<ColliderComponent>(entity, out var colliderComponent)) continue;
+                var knockback = world.GetComponent<KnockbackComponent>(entity);
+                var position = world.GetComponent<PositionComponent>(entity);
+                var velocity = world.GetComponent<VelocityComponent>(entity);
+                var collider = colliderComponent.Bounds;
+                float left = position.Value.X + collider.X;
+                float right = left + collider.Width;
+                float top = position.Value.Y + collider.Y;
+                float bottom = top + collider.Height;
+                const float restitution = .82f;
+                bool bounced = false;
+
+                if (left <= _arena.Left + .5f && knockback.Velocity.X < 0f)
+                {
+                    position.Value.X = _arena.Left - collider.X;
+                    knockback.Velocity.X = MathF.Abs(knockback.Velocity.X) * restitution;
+                    velocity.Value.X = knockback.Velocity.X;
+                    bounced = true;
+                }
+                else if (right >= _arena.Right - .5f && knockback.Velocity.X > 0f)
+                {
+                    position.Value.X = _arena.Right - collider.Width - collider.X;
+                    knockback.Velocity.X = -MathF.Abs(knockback.Velocity.X) * restitution;
+                    velocity.Value.X = knockback.Velocity.X;
+                    bounced = true;
+                }
+                if (top <= _arena.Top + .5f && knockback.Velocity.Y < 0f)
+                {
+                    position.Value.Y = _arena.Top - collider.Y;
+                    knockback.Velocity.Y = MathF.Abs(knockback.Velocity.Y) * restitution;
+                    velocity.Value.Y = knockback.Velocity.Y;
+                    bounced = true;
+                }
+                else if (bottom >= _arena.Bottom - .5f && knockback.Velocity.Y > 0f)
+                {
+                    position.Value.Y = _arena.Bottom - collider.Height - collider.Y;
+                    knockback.Velocity.Y = -MathF.Abs(knockback.Velocity.Y) * restitution;
+                    velocity.Value.Y = knockback.Velocity.Y;
+                    bounced = true;
+                }
+                if (!bounced) continue;
+                world.AddComponent(entity, position);
+                world.AddComponent(entity, velocity);
+                world.AddComponent(entity, knockback);
+            }
+        }
+    }
+
     public class ArenaCombatSystem
     {
         private readonly StatsSystem _stats;
