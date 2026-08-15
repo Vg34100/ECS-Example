@@ -59,6 +59,13 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; Spawned = 0; DashDirection = Vector2.Zero; }
     }
 
+    /// <summary>Marks a Divider body part. A follower whose leader dies becomes the head of a new independent worm.</summary>
+    public struct ArenaWormSegmentComponent
+    {
+        public float HeadSpeed;
+        public ArenaWormSegmentComponent(float headSpeed = 58f) { HeadSpeed = headSpeed; }
+    }
+
     public struct ArenaAimComponent
     {
         public Vector2 Direction;

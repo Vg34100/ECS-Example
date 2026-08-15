@@ -527,19 +527,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static void SpawnWormSegments(World world, Entity head, Vector2 center)
         {
             int leaderId = head.Id;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 30; i++)
             {
                 var segment = world.CreateEntity();
-                Vector2 size = new Vector2(22, 22);
-                world.AddComponent(segment, new PositionComponent(center.X - size.X * .5f, center.Y + (i + 1) * 25f));
+                Vector2 size = new Vector2(16, 16);
+                world.AddComponent(segment, new PositionComponent(center.X - size.X * .5f, center.Y - 205f + (i + 1) * 15f));
                 world.AddComponent(segment, new VelocityComponent());
-                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 22, 22), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(segment, new StatsComponent(35f, 1f, 0f, 1f));
+                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 16, 16), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(segment, new StatsComponent(10f, 1f, 0f, 1f));
                 world.AddComponent(segment, new EnemyComponent());
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 0f));
-                world.AddComponent(segment, new FollowEntityComponent(leaderId, 150f, 20f));
+                world.AddComponent(segment, new FollowEntityComponent(leaderId, 150f, 14f));
+                world.AddComponent(segment, new ArenaWormSegmentComponent());
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205 - i * 9, 123), Color.Black, 2f, ArenaGlyphType.Octagon));
                 leaderId = segment.Id;
             }
@@ -1337,6 +1338,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 SpawnDeathBurst(world, center, accent, entity.Id);
                 if (world.TryGetComponent<SplitOnDeathComponent>(entity, out var split))
                     SpawnSplitChildren(world, center, split);
+                if (world.TryGetComponent<ArenaWormSegmentComponent>(entity, out var worm))
+                    SplitWormAtDestroyedSegment(world, entity, worm);
                 ArenaCombatSystem.IncrementKills(world);
                 removals.Add(entity);
             }
@@ -1369,6 +1372,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(child, new DeathDespawnComponent(1f));
                 world.AddComponent(child, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, split.ChildSpeed));
                 world.AddComponent(child, new ArenaVisualComponent(new Vector2(12, 12), new Color(213, 150, 239), Color.Black, 1f, ArenaGlyphType.Triangle));
+            }
+        }
+
+        private static void SplitWormAtDestroyedSegment(World world, Entity destroyed, ArenaWormSegmentComponent worm)
+        {
+            // Only the direct child needs to become a new head; its own followers remain connected to it.
+            foreach (var segment in world.Query<FollowEntityComponent, ArenaWormSegmentComponent>().ToList())
+            {
+                var follow = world.GetComponent<FollowEntityComponent>(segment);
+                if (follow.LeaderId != destroyed.Id) continue;
+                world.RemoveComponent<FollowEntityComponent>(segment);
+                world.AddComponent(segment, new SeekTargetComponent(Faction.Player));
+                world.AddComponent(segment, new ChaseTargetComponent(worm.HeadSpeed));
+                if (world.TryGetComponent<ArenaEnemyComponent>(segment, out var enemy))
+                {
+                    enemy.Speed = worm.HeadSpeed;
+                    world.AddComponent(segment, enemy);
+                }
             }
         }
     }
