@@ -79,6 +79,7 @@ namespace ECS_Base.Mechanics.AI.Systems
     {
         public void Update(World world)
         {
+            var remove = new System.Collections.Generic.List<Entity>();
             foreach (var entity in world.Query<FollowEntityComponent, PositionComponent, VelocityComponent>())
             {
                 var follow = world.GetComponent<FollowEntityComponent>(entity);
@@ -87,12 +88,16 @@ namespace ECS_Base.Mechanics.AI.Systems
                 { velocity.Value = Vector2.Zero; world.AddComponent(entity, velocity); continue; }
                 Entity leader = EntityLookup.Find(world, follow.LeaderId);
                 if (leader == null || !world.TryGetComponent<PositionComponent>(leader, out var leaderPosition))
-                { velocity.Value = Vector2.Zero; world.AddComponent(entity, velocity); continue; }
+                {
+                    if (follow.DespawnWhenLeaderMissing) { remove.Add(entity); continue; }
+                    velocity.Value = Vector2.Zero; world.AddComponent(entity, velocity); continue;
+                }
                 Vector2 offset = leaderPosition.Value - world.GetComponent<PositionComponent>(entity).Value;
                 velocity.Value = offset.LengthSquared() > follow.DesiredDistance * follow.DesiredDistance
                     ? Vector2.Normalize(offset) * follow.Speed : Vector2.Zero;
                 world.AddComponent(entity, velocity);
             }
+            foreach (var entity in remove) world.RemoveEntity(entity);
         }
 
     }

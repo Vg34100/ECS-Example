@@ -70,8 +70,9 @@ namespace ECS_Base.Mechanics.AI.Components
         public int LeaderId;
         public float Speed;
         public float DesiredDistance;
-        public FollowEntityComponent(int leaderId, float speed, float desiredDistance = 20f)
-        { LeaderId = leaderId; Speed = speed; DesiredDistance = desiredDistance; }
+        public bool DespawnWhenLeaderMissing;
+        public FollowEntityComponent(int leaderId, float speed, float desiredDistance = 20f, bool despawnWhenLeaderMissing = true)
+        { LeaderId = leaderId; Speed = speed; DesiredDistance = desiredDistance; DespawnWhenLeaderMissing = despawnWhenLeaderMissing; }
     }
 
     /// <summary>Keeps a visual or gameplay child orbiting a parent entity without prototype-specific update code.</summary>

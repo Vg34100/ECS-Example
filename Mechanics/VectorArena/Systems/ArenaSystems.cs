@@ -393,22 +393,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private void SpawnEnemy(World world, ArenaEnemyRole role, Vector2 playerPosition)
         {
+            var definition = ArenaArchetypes.Enemy(role);
             const float safeDistance = 160f;
-            Vector2 spawn;
-            do
+            const int interiorMargin = 62;
+            Vector2 spawn = Vector2.Zero;
+            for (int attempt = 0; attempt < 20; attempt++)
             {
-                int edge = _random.Next(4);
-                spawn = edge switch
-                {
-                    0 => new Vector2(_random.Next(_arena.Left + 16, _arena.Right - 16), _arena.Top + 12),
-                    1 => new Vector2(_random.Next(_arena.Left + 16, _arena.Right - 16), _arena.Bottom - 12),
-                    2 => new Vector2(_arena.Left + 12, _random.Next(_arena.Top + 16, _arena.Bottom - 16)),
-                    _ => new Vector2(_arena.Right - 12, _random.Next(_arena.Top + 16, _arena.Bottom - 16))
-                };
-            } while (Vector2.DistanceSquared(spawn, playerPosition) < safeDistance * safeDistance);
+                spawn = new Vector2(_random.Next(_arena.Left + interiorMargin, _arena.Right - interiorMargin), _random.Next(_arena.Top + interiorMargin, _arena.Bottom - interiorMargin));
+                if (Vector2.DistanceSquared(spawn, playerPosition) >= safeDistance * safeDistance) break;
+            }
 
             var enemy = world.CreateEntity();
-            var definition = ArenaArchetypes.Enemy(role);
             Vector2 size = definition.Size;
             world.AddComponent(enemy, new PositionComponent(spawn.X - size.X / 2f, spawn.Y - size.Y / 2f));
             world.AddComponent(enemy, new VelocityComponent());
@@ -818,7 +813,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return position;
         }
 
-        internal static void SpawnProjectile(World world, Vector2 center, Vector2 direction, bool playerOwned, Color color, float damage, float speed, int pierces, float lifetime = 1.2f)
+        internal static void SpawnProjectile(World world, Vector2 center, Vector2 direction, bool playerOwned, Color color, float damage, float speed, int pierces, float lifetime = 2.4f)
         {
             if (direction.LengthSquared() < 0.001f) return;
             direction.Normalize();
@@ -996,6 +991,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(entity, projectile);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
+        }
+    }
+
+    /// <summary>Runs after collision resolution so any projectile stopped by an arena wall is removed immediately.</summary>
+    public class ArenaProjectileWallCleanupSystem
+    {
+        public void Update(World world)
+        {
+            var remove = new List<Entity>();
+            foreach (var entity in world.Query<ArenaProjectileComponent, VelocityComponent>())
+            {
+                var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
+                if (projectile.PreviousPosition != Vector2.Zero && world.GetComponent<VelocityComponent>(entity).Value.LengthSquared() < 1f)
+                    remove.Add(entity);
+            }
+            foreach (var entity in remove) world.RemoveEntity(entity);
         }
     }
 
