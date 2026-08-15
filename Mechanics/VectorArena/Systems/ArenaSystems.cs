@@ -1436,13 +1436,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float afterimageLife = .16f + trail.Strength * .26f;
             for (int i = 0; i < trail.Count; i++)
             {
+                // Keep a readable motion echo, not a solid stack of duplicate bodies.
+                if (i != trail.Count - 1 && i % 3 != 0) continue;
                 var frame = trail.GetOldest(i);
                 float freshness = MathHelper.Clamp(1f - frame.Age / afterimageLife, 0f, 1f);
                 if (freshness <= .03f) continue;
                 float size = MathHelper.Lerp(18f, 28f, freshness);
                 var bounds = new Rectangle((int)(frame.Position.X - size * .5f), (int)(frame.Position.Y - size * .5f), (int)size, (int)size);
-                _spriteBatch.Draw(_roundedSquareMask, new Rectangle(bounds.X + 2, bounds.Y + 3, bounds.Width, bounds.Height), new Color(8, 7, 13, (int)(freshness * 95f)));
-                _spriteBatch.Draw(_roundedSquareMask, bounds, new Color(210, 220, 227, (int)(freshness * 82f)));
+                _spriteBatch.Draw(_roundedSquareMask, new Rectangle(bounds.X + 2, bounds.Y + 3, bounds.Width, bounds.Height), new Color(5, 4, 10, (int)(freshness * 95f)));
+                _spriteBatch.Draw(_roundedSquareMask, bounds, new Color(54, 42, 76, (int)(freshness * 72f)));
             }
             return;
             for (int i = 0; i < trail.Count - 1; i++)
