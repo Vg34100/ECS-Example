@@ -1552,9 +1552,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float height = Math.Max(1, visual.DisplaySize.Y);
             if (visual.Glyph == ArenaGlyphType.Square)
             {
-                int outline = Math.Max(1, (int)visual.OutlineThickness);
-                _spriteBatch.Draw(_pixel, new Rectangle((int)(position.X - outline), (int)(position.Y - outline), (int)width + outline * 2, (int)height + outline * 2), visual.OutlineColor);
-                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X, (int)position.Y, (int)width, (int)height), visual.FillColor);
+                // Same shadow-only treatment as the polygon glyphs: no nested hard outline.
+                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X + 2, (int)position.Y + 3, (int)width, (int)height), new Color(10, 8, 14, 210));
+                _spriteBatch.Draw(_pixel, new Rectangle((int)position.X + 1, (int)position.Y + 1, Math.Max(1, (int)width - 2), Math.Max(1, (int)height - 2)), visual.FillColor);
                 return;
             }
 
