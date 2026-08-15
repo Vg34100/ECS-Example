@@ -455,7 +455,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (role == ArenaEnemyRole.Shielder)
                 world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, 0f, Faction.Enemy));
             if (role == ArenaEnemyRole.Warder)
-                world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, .68f, Faction.Enemy));
+                world.AddComponent(enemy, new AreaAllyProtectionComponent(definition.PreferredRange, .28f, .68f, Faction.Enemy));
             if (role == ArenaEnemyRole.Splitter)
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
@@ -1563,6 +1563,33 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private void DrawFeedback(World world)
         {
+            // Support effects are intentionally rendered from the same relationship components that apply damage modifiers.
+            foreach (var provider in world.Query<NearbyAllyProtectionComponent, PositionComponent, StatsComponent>())
+            {
+                if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
+                var protection = world.GetComponent<NearbyAllyProtectionComponent>(provider);
+                Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
+                Entity nearest = null; float best = protection.Range * protection.Range;
+                foreach (var candidate in world.Query<PositionComponent, FactionComponent, StatsComponent>())
+                {
+                    if (candidate.Id == provider.Id || world.GetComponent<FactionComponent>(candidate).Value != protection.AllyFaction || world.GetComponent<StatsComponent>(candidate).IsDead) continue;
+                    float distance = Vector2.DistanceSquared(origin, ArenaEnemySystem.GetCenter(world, candidate, world.GetComponent<PositionComponent>(candidate).Value));
+                    if (distance < best) { best = distance; nearest = candidate; }
+                }
+                if (nearest == null) continue;
+                Vector2 protectedCenter = ArenaEnemySystem.GetCenter(world, nearest, world.GetComponent<PositionComponent>(nearest).Value);
+                DrawLine(origin, protectedCenter, new Color(102, 165, 255, 175), 2f);
+                DrawSmoothCircle(protectedCenter, 22f, new Color(102, 165, 255, 34));
+                DrawPolygon(Octagon(protectedCenter, 22f), new Color(165, 210, 255, 150), 1.2f);
+            }
+            foreach (var provider in world.Query<AreaAllyProtectionComponent, PositionComponent, StatsComponent>())
+            {
+                if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
+                var protection = world.GetComponent<AreaAllyProtectionComponent>(provider);
+                Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
+                DrawSmoothCircle(origin, protection.Radius, new Color(77, 201, 142, 18));
+                DrawPolygon(Octagon(origin, protection.Radius), new Color(91, 228, 166, 115), 1.2f);
+            }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
                 var projectile = world.GetComponent<ArenaProjectileComponent>(entity);

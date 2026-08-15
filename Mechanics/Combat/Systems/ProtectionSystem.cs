@@ -30,6 +30,18 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 }
                 if (nearest != null) world.AddComponent(nearest, new TimedDamageModifierComponent(protection.Multiplier, protection.Duration));
             }
+            foreach (var provider in world.Query<AreaAllyProtectionComponent, PositionComponent, StatsComponent>())
+            {
+                if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
+                var protection = world.GetComponent<AreaAllyProtectionComponent>(provider);
+                Vector2 origin = world.GetComponent<PositionComponent>(provider).Value;
+                foreach (var candidate in world.Query<PositionComponent, FactionComponent, StatsComponent>())
+                {
+                    if (candidate.Id == provider.Id || world.GetComponent<FactionComponent>(candidate).Value != protection.AllyFaction || world.GetComponent<StatsComponent>(candidate).IsDead) continue;
+                    if (Vector2.DistanceSquared(origin, world.GetComponent<PositionComponent>(candidate).Value) <= protection.Radius * protection.Radius)
+                        world.AddComponent(candidate, new TimedDamageModifierComponent(protection.Multiplier, protection.Duration));
+                }
+            }
         }
     }
 }
