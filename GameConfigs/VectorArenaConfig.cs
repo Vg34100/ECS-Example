@@ -103,6 +103,8 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new TargetableComponent());
             world.AddComponent(player, new CameraTargetComponent(true));
             world.AddComponent(player, new StatsComponent(10f, 1f, 0f, 1f));
+            // ArenaCombatSystem owns player death/game-over presentation; do not let generic combat remove the player first.
+            world.AddComponent(player, new DeathDespawnComponent(1f));
             world.AddComponent(player, new InvulnerabilityOnHitComponent(0.65f));
             world.AddComponent(player, new ArenaAimComponent(Vector2.UnitX));
             world.AddComponent(player, new ArenaWeaponComponent());
