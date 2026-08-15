@@ -678,6 +678,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float speed = velocity.Length();
                 float targetStrength = MathHelper.Clamp((speed - 28f) / 360f, 0f, 1f);
                 trail.Strength = MathHelper.Lerp(trail.Strength, targetStrength, MathHelper.Clamp(deltaTime * 9f, 0f, 1f));
+                float speedFraction = MathHelper.Clamp((speed - 25f) / 405f, 0f, 1f);
+                float emissionInterval = MathHelper.Lerp(.20f, .055f, speedFraction);
+                // A dash must not inherit a long walk cooldown and leave a blank gap behind it.
+                trail.AfterimageTimer = Math.Min(trail.AfterimageTimer, emissionInterval);
                 // Ghost frames own their lifetime after emission; slowing down must not pull old frames along or erase them.
                 float maxAge = .62f;
                 while (trail.Count > 0 && trail.GetOldest(0).Age > maxAge)
@@ -689,8 +693,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (speed > 12f && trail.AfterimageTimer <= 0f)
                 {
                     trail.Add(center);
-                    float speedFraction = MathHelper.Clamp((speed - 25f) / 405f, 0f, 1f);
-                    trail.AfterimageTimer = MathHelper.Lerp(.20f, .055f, speedFraction);
+                    trail.AfterimageTimer = emissionInterval;
                 }
 
                 world.AddComponent(entity, trail);
@@ -1444,7 +1447,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var frame = trail.GetOldest(i);
                 float freshness = MathHelper.Clamp(1f - frame.Age / afterimageLife, 0f, 1f);
                 if (freshness <= .03f) continue;
-                float size = MathHelper.Lerp(18f, 28f, freshness);
+                float size = MathHelper.Lerp(7f, 28f, freshness);
                 var bounds = new Rectangle((int)(frame.Position.X - size * .5f), (int)(frame.Position.Y - size * .5f), (int)size, (int)size);
                 _spriteBatch.Draw(_roundedSquareMask, new Rectangle(bounds.X + 2, bounds.Y + 3, bounds.Width, bounds.Height), new Color(5, 4, 10, (int)(freshness * 95f)));
                 _spriteBatch.Draw(_roundedSquareMask, bounds, new Color(54, 42, 76, (int)(freshness * 72f)));
@@ -1633,8 +1636,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsRoundedTriangle(Vector2 point)
         {
-            Vector2 center = new Vector2(0f, .23f);
-            Vector2[] vertices = { Vector2.Lerp(new Vector2(0f, -.82f), center, .13f), Vector2.Lerp(new Vector2(.78f, .76f), center, .13f), Vector2.Lerp(new Vector2(-.78f, .76f), center, .13f) };
+            Vector2 center = new Vector2(0f, .16f);
+            Vector2[] vertices = { Vector2.Lerp(new Vector2(0f, -.64f), center, .13f), Vector2.Lerp(new Vector2(.86f, .58f), center, .13f), Vector2.Lerp(new Vector2(-.86f, .58f), center, .13f) };
             return IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= .105f;
         }
 
