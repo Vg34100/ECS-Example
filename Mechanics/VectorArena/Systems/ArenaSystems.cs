@@ -716,7 +716,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
             if (ArenaRunSystem.IsGameOver(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerPosition)) return;
             foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, VelocityComponent>())
@@ -786,7 +786,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var request = world.GetComponent<ProjectileSpawnRequestComponent>(requestEntity);
                 Color color = request.OwnerFaction == Faction.Enemy ? new Color(235, 95, 175) : Color.White;
-                ArenaEnemySystem.SpawnProjectile(world, world.GetComponent<PositionComponent>(requestEntity).Value, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, 2.1f);
+                ArenaEnemySystem.SpawnProjectile(world, world.GetComponent<PositionComponent>(requestEntity).Value, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, 3.6f);
                 remove.Add(requestEntity);
             }
             foreach (var entity in remove) world.RemoveEntity(entity);
@@ -842,7 +842,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
             if (ArenaRunSystem.IsGameOver(world)) return;
             var mouse = Mouse.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
@@ -997,13 +997,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// <summary>Runs after collision resolution so any projectile stopped by an arena wall is removed immediately.</summary>
     public class ArenaProjectileWallCleanupSystem
     {
+        private readonly Rectangle _arena;
+        public ArenaProjectileWallCleanupSystem(Rectangle arena) { _arena = arena; }
         public void Update(World world)
         {
             var remove = new List<Entity>();
-            foreach (var entity in world.Query<ArenaProjectileComponent, VelocityComponent>())
+            foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent, ColliderComponent>())
             {
                 var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
-                if (projectile.PreviousPosition != Vector2.Zero && world.GetComponent<VelocityComponent>(entity).Value.LengthSquared() < 1f)
+                var position = world.GetComponent<PositionComponent>(entity).Value;
+                var collider = world.GetComponent<ColliderComponent>(entity).Bounds;
+                Rectangle bounds = new Rectangle((int)position.X + collider.X, (int)position.Y + collider.Y, collider.Width, collider.Height);
+                bool touchedArenaEdge = bounds.Left <= _arena.Left || bounds.Right >= _arena.Right || bounds.Top <= _arena.Top || bounds.Bottom >= _arena.Bottom;
+                bool stopped = world.TryGetComponent<VelocityComponent>(entity, out var velocity) && velocity.Value.LengthSquared() < 1f;
+                if (projectile.PreviousPosition != Vector2.Zero && (stopped || touchedArenaEdge))
                     remove.Add(entity);
             }
             foreach (var entity in remove) world.RemoveEntity(entity);
