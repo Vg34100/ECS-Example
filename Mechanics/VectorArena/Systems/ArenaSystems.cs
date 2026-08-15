@@ -1512,6 +1512,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
                 Color color = beam.IsActive ? new Color(255, 109, 188, 225) : new Color(255, 156, 211, 125);
                 DrawLine(start, start + beam.Direction * beam.Range, color, beam.IsActive ? 4f : 1f);
+                float capRadius = beam.IsActive ? 2f : .75f;
+                DrawSmoothCircle(start, capRadius, color);
+                DrawSmoothCircle(start + beam.Direction * beam.Range, capRadius, color);
             }
             foreach (var entity in world.Query<ArenaShardComponent, PositionComponent>())
             {
