@@ -738,6 +738,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (!TryGetPlayer(world, out var player, out var playerPosition)) return;
             foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, VelocityComponent>())
             {
+                // Boss phase actions own their velocity. Normal archetype steering must not erase a dash next frame.
+                if (world.HasComponent<ArenaBossComponent>(entity)) continue;
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
                 var velocity = world.GetComponent<VelocityComponent>(entity);
@@ -1556,8 +1558,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     center + new Vector2(0, -height * 0.5f), center + new Vector2(width * 0.5f, 0), center + new Vector2(0, height * 0.5f), center + new Vector2(-width * 0.5f, 0)
                 }
             };
-            DrawFilledPolygon(points, visual.OutlineColor);
-            DrawFilledPolygon(ScalePoints(points, center, 0.70f), visual.FillColor);
+            // Ink shadow gives the shapes separation without the chunky nested outline that made small triangles look pixelated.
+            Vector2[] shadow = new Vector2[points.Length];
+            for (int i = 0; i < points.Length; i++) shadow[i] = points[i] + new Vector2(2f, 3f);
+            DrawFilledPolygon(shadow, new Color(10, 8, 14, 210));
+            DrawFilledPolygon(ScalePoints(points, center, 0.90f), visual.FillColor);
             if (visual.Glyph == ArenaGlyphType.Octagon)
                 _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - 2, (int)center.Y - 2, 4, 4), visual.FillColor);
         }
