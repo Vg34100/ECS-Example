@@ -158,11 +158,11 @@ namespace ECS_Base.Mechanics.UI.Systems
             {
                 if (shape == UIPreviewShape.RoundedSquare) spriteBatch.Draw(_pixel, new Rectangle((int)at.X - 12, (int)at.Y - 12, 24, 24), tint);
                 else if (shape == UIPreviewShape.Triangle)
-                    for (int row = 0; row < size; row++) { int half = Math.Max(1, (int)(row * .55f)); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y - 12 + row, half * 2, 1), tint); }
+                    for (int row = 0; row < size; row++) { int half = Math.Max(1, (int)(row * .44f)); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y - 12 + row, half * 2, 1), tint); }
                 else if (shape == UIPreviewShape.Diamond)
                     for (int row = -12; row <= 12; row++) { int half = 12 - Math.Abs(row); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y + row, half * 2 + 1, 1), tint); }
                 else
-                    for (int row = -12; row <= 12; row++) { int half = Math.Min(12, 7 + Math.Abs(row) * 2); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y + row, half * 2, 1), tint); }
+                    for (int row = -12; row <= 12; row++) { int half = Math.Min(12, 7 + (12 - Math.Abs(row))); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y + row, half * 2, 1), tint); }
             };
             draw(center + new Vector2(2, 3), shadow); draw(center, color);
         }
