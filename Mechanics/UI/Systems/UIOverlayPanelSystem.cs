@@ -160,7 +160,9 @@ namespace ECS_Base.Mechanics.UI.Systems
                     DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Y + 28), menu.EntryPreviewShapes[i], menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White);
                 else if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
                     _iconSystem.DrawSingle(spriteBatch, menu.EntryIcons[i], new Vector2(card.Center.X - 14, card.Y + 8), selected ? Color.White : new Color(205, 210, 220), 3);
-                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 6, card.Y + 43, card.Width - 12, card.Height - 48), selected ? Color.White : new Color(214, 218, 226), .72f);
+                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 6, card.Y + 43, card.Width - 12, 20), selected ? Color.White : new Color(214, 218, 226), .72f);
+                if (menu.Details != null && i < menu.Details.Length)
+                    DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 7, card.Y + 64, card.Width - 14, card.Height - 70), selected ? new Color(225, 231, 241) : new Color(166, 174, 188), .58f);
             }
         }
 

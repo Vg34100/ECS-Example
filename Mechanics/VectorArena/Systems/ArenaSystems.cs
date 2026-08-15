@@ -217,17 +217,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 5;
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
+                menu.GridColumns = 0;
+                menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
+                menu.EntryPreviewColors = Array.Empty<Color>();
                 if (meta.FrontEndScreen == 2)
                 {
                     menu.Title = meta.InventorySlot == 0 ? "PRIMARY WEAPON INVENTORY" : "SECONDARY WEAPON INVENTORY";
                     menu.Entries = new[] { "SINGLE SHOT", "SPREAD SHOT", "RAY GUN", "PIERCER", "PULSE" };
                     menu.Details = new[] { "Accurate rapid bolts.", "Five short-range rounds in a broad cone.", "A high-damage piercing beam with a deliberate reload.", "Slow narrow shots that pierce several enemies.", "An expanding close-range wave for crowded escapes." };
+                    menu.GridColumns = 3;
+                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Circle, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Octagon };
+                    menu.EntryPreviewColors = new[] { Color.White, new Color(176, 239, 213), new Color(244, 219, 145), new Color(146, 218, 246), new Color(205, 164, 245) };
                 }
                 else if (meta.FrontEndScreen == 3)
                 {
                     menu.Title = "ABILITY INVENTORY";
                     menu.Entries = new[] { "BOMB", "FREEZE", "SHIELD", "BLACK HOLE", "BLINK" };
                     menu.Details = new[] { "Detonates a huge blast around you.", "Stops hostile movement and attacks briefly.", "Blocks all damage for a short time.", "Pulls enemies into a gravity well.", "Instantly relocates toward your aim." };
+                    menu.GridColumns = 3;
+                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Hexagon, UIPreviewShape.Circle, UIPreviewShape.Triangle };
+                    menu.EntryPreviewColors = new[] { new Color(255, 142, 97), new Color(135, 218, 255), new Color(113, 169, 255), new Color(178, 121, 235), new Color(247, 230, 183) };
                 }
                 else if (meta.FrontEndScreen == 4)
                 {
