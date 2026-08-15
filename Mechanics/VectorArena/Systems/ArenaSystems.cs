@@ -1731,8 +1731,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
 
             Texture2D mask = visual.Glyph == ArenaGlyphType.Triangle ? _triangleMask : visual.Glyph == ArenaGlyphType.Diamond || visual.Glyph == ArenaGlyphType.Pickup ? _diamondMask : _octagonMask;
-            var shadowBounds = new Rectangle((int)position.X + 2, (int)position.Y + 3, (int)width, (int)height);
-            var fillBounds = new Rectangle((int)position.X, (int)position.Y, (int)width, (int)height);
+            float glyphScale = visual.Glyph == ArenaGlyphType.Triangle ? 1.25f : 1f;
+            float drawWidth = width * glyphScale, drawHeight = height * glyphScale;
+            Vector2 drawPosition = position + new Vector2((width - drawWidth) * .5f, (height - drawHeight) * .5f);
+            var shadowBounds = new Rectangle((int)drawPosition.X + 2, (int)drawPosition.Y + 3, (int)drawWidth, (int)drawHeight);
+            var fillBounds = new Rectangle((int)drawPosition.X, (int)drawPosition.Y, (int)drawWidth, (int)drawHeight);
             _spriteBatch.Draw(mask, shadowBounds, new Color(10, 8, 14, 210));
             _spriteBatch.Draw(mask, fillBounds, visual.FillColor);
             return;
