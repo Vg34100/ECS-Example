@@ -5,7 +5,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
 {
     public enum ArenaEnemyRole
     {
-        Chaser, Shooter, Tank, Seeker, Hunter, Splitter, Gunner, Turret, Charger, Bomber, Spikes, Shielder, Sweeper, Orbiter
+        Chaser, Shooter, Tank, Seeker, Hunter, Splitter, Sprayer, Turret, Charger, Bomber, Walls, Shielder, Rayer, Orbiter, Warder, Spikes
     }
 
     public enum ArenaEnergyType
@@ -28,8 +28,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
 
     public enum ArenaBossKind { Eye, Worm, Brain }
     public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, RayCapacitor, BombCapacitor, ReinforcedHull }
-    public enum ArenaLoadoutWeapon { Pulse, Scatter, PrismRay }
-    public enum ArenaLoadoutAbility { MassBomb, PhaseDash, RepairPulse }
+    public enum ArenaLoadoutWeapon { SingleShot, SpreadShot, RayGun, Piercer, Pulse }
+    public enum ArenaLoadoutAbility { Bomb, Freeze, Shield, BlackHole, Blink }
     public enum ArenaMetaUpgrade { FireCircuit, HullPlating, BombCell, RayCapacitor, DashCore }
 
     public struct ArenaExperienceComponent
@@ -158,6 +158,28 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     {
         public float Lifetime;
         public ArenaBombComponent(float lifetime = 0.2f) { Lifetime = lifetime; }
+    }
+
+    /// <summary>Reusable temporary world effects created by player abilities.</summary>
+    public struct ArenaFreezeFieldComponent
+    {
+        public float Remaining;
+        public ArenaFreezeFieldComponent(float remaining = 2.2f) { Remaining = remaining; }
+    }
+
+    public struct ArenaBlackHoleComponent
+    {
+        public float Remaining;
+        public float Radius;
+        public float PullSpeed;
+        public ArenaBlackHoleComponent(float remaining = 3.5f, float radius = 180f, float pullSpeed = 235f)
+        { Remaining = remaining; Radius = radius; PullSpeed = pullSpeed; }
+    }
+
+    public struct ArenaFrozenComponent
+    {
+        public float Remaining;
+        public ArenaFrozenComponent(float remaining) { Remaining = remaining; }
     }
 
     public struct ArenaPickupComponent
@@ -426,7 +448,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         {
             Currency = 0; FireLevel = 0; HullLevel = 0; BombLevel = 0;
             HomeOpen = true; Applied = false; RunRewarded = false; LastRunReward = 0; FrontEndScreen = 0; MenuSelection = 0;
-            PrimaryWeapon = ArenaLoadoutWeapon.Pulse; SecondaryWeapon = ArenaLoadoutWeapon.PrismRay; Ability = ArenaLoadoutAbility.MassBomb;
+            PrimaryWeapon = ArenaLoadoutWeapon.SingleShot; SecondaryWeapon = ArenaLoadoutWeapon.RayGun; Ability = ArenaLoadoutAbility.Bomb;
             UnlockedMetaMask = 1; EquippedMetaMask = 1;
             InventorySlot = 0;
         }

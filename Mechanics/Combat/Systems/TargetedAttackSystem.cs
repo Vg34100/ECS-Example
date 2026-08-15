@@ -7,6 +7,7 @@ using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.VectorArena.Components;
 
 namespace ECS_Base.Mechanics.Combat.Systems
 {
@@ -20,6 +21,8 @@ namespace ECS_Base.Mechanics.Combat.Systems
             {
                 // Death cleanup may occur later in the update; dead emitters must never create another request.
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
+                    continue;
+                if (world.TryGetComponent<ArenaFrozenComponent>(entity, out var frozen) && frozen.Remaining > 0f)
                     continue;
                 var fire = world.GetComponent<TimedTargetedFireComponent>(entity);
                 fire.Cooldown -= deltaTime;

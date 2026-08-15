@@ -111,7 +111,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 3 : 5;
+                    int itemCount = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : 5;
                     cursor.Count = itemCount;
                     meta.MenuSelection = cursor.Index;
                     bool confirm = command.Confirm;
@@ -164,7 +164,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 3 : 5;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 6 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : 5;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -220,14 +220,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (meta.FrontEndScreen == 2)
                 {
                     menu.Title = meta.InventorySlot == 0 ? "PRIMARY WEAPON INVENTORY" : "SECONDARY WEAPON INVENTORY";
-                    menu.Entries = new[] { "PULSE", "SCATTER", "PRISM RAY" };
-                    menu.Details = new[] { "Accurate rapid bolts.", "A close-range three-round spread.", "A focused long-range beam." };
+                    menu.Entries = new[] { "SINGLE SHOT", "SPREAD SHOT", "RAY GUN", "PIERCER", "PULSE" };
+                    menu.Details = new[] { "Accurate rapid bolts.", "Five short-range rounds in a broad cone.", "A high-damage piercing beam with a deliberate reload.", "Slow narrow shots that pierce several enemies.", "An expanding close-range wave for crowded escapes." };
                 }
                 else if (meta.FrontEndScreen == 3)
                 {
                     menu.Title = "ABILITY INVENTORY";
-                    menu.Entries = new[] { "MASS BOMB", "PHASE DASH", "REPAIR PULSE" };
-                    menu.Details = new[] { "Damages every enemy in range.", "Shorter dash cooldown and longer i-frames.", "Restore hull instead of detonating." };
+                    menu.Entries = new[] { "BOMB", "FREEZE", "SHIELD", "BLACK HOLE", "BLINK" };
+                    menu.Details = new[] { "Detonates a huge blast around you.", "Stops hostile movement and attacks briefly.", "Blocks all damage for a short time.", "Pulls enemies into a gravity well.", "Instantly relocates toward your aim." };
                 }
                 else if (meta.FrontEndScreen == 4)
                 {
@@ -295,8 +295,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);
                 weapon.FireRateLevel = (meta.EquippedMetaMask & 1) != 0 ? 1 + meta.FireLevel : meta.FireLevel;
-                weapon.SpreadLevel = meta.PrimaryWeapon == ArenaLoadoutWeapon.Scatter ? 1 : 0;
-                weapon.ProjectileDamage = meta.PrimaryWeapon == ArenaLoadoutWeapon.Scatter ? 1.4f : meta.PrimaryWeapon == ArenaLoadoutWeapon.PrismRay ? 3f : 2f;
+                weapon.SpreadLevel = 0;
+                weapon.ProjectileDamage = 2f;
                 weapon.AbilityInterval = (meta.EquippedMetaMask & 4) != 0 ? Math.Max(3f, 6f - meta.BombLevel * .55f) : Math.Max(3f, 8f - meta.BombLevel * .55f);
                 weapon.SecondaryInterval = (meta.EquippedMetaMask & 8) != 0 ? .85f : 1.2f;
                 var stats = world.GetComponent<StatsComponent>(player);
@@ -434,16 +434,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
             if (role == ArenaEnemyRole.Charger)
                 world.AddComponent(enemy, new ChargeAtTargetComponent(definition.Speed, definition.Speed * 2.2f, 210f));
-            if (role == ArenaEnemyRole.Gunner)
+            if (role == ArenaEnemyRole.Sprayer)
                 world.AddComponent(enemy, new TimedTargetedFireComponent(1.35f, 260f, 1f, 110f, Faction.Player, 2, .20f));
             if (role == ArenaEnemyRole.Turret)
                 world.AddComponent(enemy, new TimedTargetedFireComponent(.8f, 280f, 1f, 145f, Faction.Player));
-            if (role == ArenaEnemyRole.Spikes)
+            if (role == ArenaEnemyRole.Walls)
                 world.AddComponent(enemy, new TimedRadialFireComponent(1.15f, 4, 1f, 105f, Faction.Enemy, size * .5f));
             if (role == ArenaEnemyRole.Bomber)
                 world.AddComponent(enemy, new ProximityDetonationComponent(36f, 8, 1f, 135f, Faction.Player, Faction.Enemy, size * .5f));
             if (role == ArenaEnemyRole.Shielder)
                 world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, .45f, Faction.Enemy));
+            if (role == ArenaEnemyRole.Warder)
+                world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, .68f, Faction.Enemy));
             if (role == ArenaEnemyRole.Splitter)
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
@@ -759,6 +761,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
                 var velocity = world.GetComponent<VelocityComponent>(entity);
+                if (world.TryGetComponent<ArenaFrozenComponent>(entity, out var frozen) && frozen.Remaining > 0f)
+                {
+                    velocity.Value = Vector2.Zero;
+                    world.AddComponent(entity, velocity);
+                    continue;
+                }
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
                 {
                     velocity.Value = Vector2.Zero;
@@ -785,8 +793,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 velocity.Value = direction * moveSpeed;
                 if (enemy.Role == ArenaEnemyRole.Turret)
                     velocity.Value = Vector2.Zero;
-                if (enemy.Role == ArenaEnemyRole.Spikes) velocity.Value = Vector2.Zero;
-                if (enemy.Role == ArenaEnemyRole.Sweeper && enemy.ShotCooldown <= 0f)
+                if (enemy.Role is ArenaEnemyRole.Walls or ArenaEnemyRole.Spikes) velocity.Value = Vector2.Zero;
+                if (enemy.Role == ArenaEnemyRole.Rayer && enemy.ShotCooldown <= 0f)
                 {
                     var beam = world.CreateEntity();
                     Vector2 beamOrigin = GetCenter(world, entity, position.Value);
@@ -799,9 +807,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (enemy.Role != ArenaEnemyRole.Turret && distance < enemy.PreferredRange * 0.75f) velocity.Value = -direction * enemy.Speed;
                     if (distance < 260f && enemy.ShotCooldown <= 0f)
                     {
-                        int spread = enemy.Role == ArenaEnemyRole.Gunner ? 2 : 0;
+                        int spread = enemy.Role == ArenaEnemyRole.Sprayer ? 2 : 0;
                         for (int i = -spread; i <= spread; i++)
-                            SpawnProjectile(world, GetCenter(world, entity, position.Value), Rotate(direction, i * (enemy.Role == ArenaEnemyRole.Gunner ? .20f : .06f)), false, enemy.Role == ArenaEnemyRole.Turret ? new Color(245, 201, 72) : new Color(235, 95, 175), 1f, enemy.Role == ArenaEnemyRole.Turret ? 145f : 110f, 0, 2.1f);
+                            SpawnProjectile(world, GetCenter(world, entity, position.Value), Rotate(direction, i * (enemy.Role == ArenaEnemyRole.Sprayer ? .20f : .06f)), false, enemy.Role == ArenaEnemyRole.Turret ? new Color(245, 201, 72) : new Color(235, 95, 175), 1f, enemy.Role == ArenaEnemyRole.Turret ? 145f : 110f, 0, 2.1f);
                         enemy.ShotCooldown = enemy.Role == ArenaEnemyRole.Turret ? .8f : 1.35f;
                     }
                 }
@@ -893,69 +901,53 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 weapon.FireCooldown = Math.Max(0f, weapon.FireCooldown - deltaTime);
                 weapon.SecondaryCooldown = Math.Max(0f, weapon.SecondaryCooldown - deltaTime);
                 weapon.AbilityCooldown = Math.Max(0f, weapon.AbilityCooldown - deltaTime);
+                var loadout = world.TryGetComponent<ArenaLoadoutComponent>(entity, out var equipped)
+                    ? equipped
+                    : new ArenaLoadoutComponent(ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.RayGun, ArenaLoadoutAbility.Bomb);
                 if (primaryHeld && aim.HasAim && weapon.FireCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    ArenaEnemySystem.SpawnProjectile(world, center, aim.Direction, true, Color.White, weapon.ProjectileDamage, weapon.ProjectileSpeed, weapon.PierceLevel);
-                    if (weapon.SpreadLevel > 0)
-                    {
-                        float angle = 0.18f;
-                        ArenaEnemySystem.SpawnProjectile(world, center, Rotate(aim.Direction, angle), true, new Color(208, 231, 244), weapon.ProjectileDamage * 0.75f, weapon.ProjectileSpeed, weapon.PierceLevel);
-                        ArenaEnemySystem.SpawnProjectile(world, center, Rotate(aim.Direction, -angle), true, new Color(208, 231, 244), weapon.ProjectileDamage * 0.75f, weapon.ProjectileSpeed, weapon.PierceLevel);
-                    }
-                    weapon.FireCooldown = Math.Max(0.075f, weapon.FireInterval - weapon.FireRateLevel * 0.028f);
-                    if (world.TryGetComponent<ArenaVisualComponent>(entity, out var visual))
-                    {
-                        visual.RecoilTimer = 0.10f;
-                        world.AddComponent(entity, visual);
-                    }
-                    var flash = world.CreateEntity();
-                    world.AddComponent(flash, new PositionComponent(center.X + aim.Direction.X * 10f, center.Y + aim.Direction.Y * 10f));
-                    world.AddComponent(flash, new ArenaMuzzleFlashComponent(aim.Direction));
+                    weapon.FireCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon.FireRateLevel, weapon.ProjectileDamage);
                 }
                 if (secondaryHeld && aim.HasAim && weapon.SecondaryCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    ArenaLoadoutWeapon secondary = world.TryGetComponent<ArenaLoadoutComponent>(entity, out var loadout) ? loadout.Secondary : ArenaLoadoutWeapon.PrismRay;
-                    if (secondary == ArenaLoadoutWeapon.PrismRay)
-                    {
-                        var ray = world.CreateEntity();
-                        world.AddComponent(ray, new PositionComponent(center.X, center.Y));
-                        world.AddComponent(ray, new ArenaRayComponent(aim.Direction));
-                        world.AddComponent(ray, new LineDamageComponent(aim.Direction, 280f, 18f, 6f, Faction.Enemy));
-                    }
-                    else if (secondary == ArenaLoadoutWeapon.Scatter)
-                    {
-                        for (int i = -2; i <= 2; i++) ArenaEnemySystem.SpawnProjectile(world, center, Rotate(aim.Direction, i * .14f), true, new Color(186, 232, 218), 2f, 290f, 0);
-                    }
-                    else
-                        ArenaEnemySystem.SpawnProjectile(world, center, aim.Direction, true, new Color(245, 232, 177), 5f, 420f, 1);
-                    weapon.SecondaryCooldown = weapon.SecondaryInterval;
+                    weapon.SecondaryCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon.FireRateLevel, weapon.ProjectileDamage);
                 }
                 if (abilityPressed && weapon.AbilityCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    ArenaLoadoutAbility ability = world.TryGetComponent<ArenaLoadoutComponent>(entity, out var loadout) ? loadout.Ability : ArenaLoadoutAbility.MassBomb;
-                    if (ability == ArenaLoadoutAbility.MassBomb)
+                    var definition = ArenaLoadouts.Ability(loadout.Ability);
+                    if (loadout.Ability == ArenaLoadoutAbility.Bomb)
                     {
                         var bomb = world.CreateEntity();
                         world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
                         world.AddComponent(bomb, new ArenaBombComponent());
-                        // The generic area component owns the lifecycle so the detonation can be seen after it hits.
                         world.AddComponent(bomb, new AreaDamageComponent(270f, 40f, Faction.Enemy, 0f, .45f));
                     }
-                    else if (ability == ArenaLoadoutAbility.RepairPulse && world.TryGetComponent<StatsComponent>(entity, out var stats))
+                    else if (loadout.Ability == ArenaLoadoutAbility.Freeze)
                     {
-                        stats.Health = Math.Min(stats.MaxHealth, stats.Health + 3f);
-                        world.AddComponent(entity, stats);
+                        var freeze = world.CreateEntity();
+                        world.AddComponent(freeze, new ArenaFreezeFieldComponent());
+                        world.AddComponent(freeze, new PositionComponent(center.X, center.Y));
                     }
-                    else if (world.TryGetComponent<ArenaDashComponent>(entity, out var dash))
+                    else if (loadout.Ability == ArenaLoadoutAbility.Shield)
                     {
-                        dash.Cooldown = 0f;
-                        world.AddComponent(entity, dash);
-                        world.AddComponent(entity, new InvulnerabilityComponent(.45f));
+                        world.AddComponent(entity, new TimedDamageModifierComponent(0f, 3.2f));
                     }
-                    weapon.AbilityCooldown = weapon.AbilityInterval;
+                    else if (loadout.Ability == ArenaLoadoutAbility.BlackHole)
+                    {
+                        var hole = world.CreateEntity();
+                        world.AddComponent(hole, new PositionComponent(center.X + aim.Direction.X * 88f, center.Y + aim.Direction.Y * 88f));
+                        world.AddComponent(hole, new ArenaBlackHoleComponent());
+                    }
+                    else if (loadout.Ability == ArenaLoadoutAbility.Blink && world.TryGetComponent<PositionComponent>(entity, out var position))
+                    {
+                        position.Value += aim.Direction * 145f;
+                        world.AddComponent(entity, position);
+                        world.AddComponent(entity, new InvulnerabilityComponent(.18f));
+                    }
+                    weapon.AbilityCooldown = definition.Cooldown;
                 }
                 world.AddComponent(entity, weapon);
             }
@@ -968,6 +960,82 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float cos = MathF.Cos(angle);
             float sin = MathF.Sin(angle);
             return new Vector2(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
+        }
+
+        private static float FireWeapon(World world, Entity owner, Vector2 center, Vector2 direction, ArenaLoadoutWeapon weapon, int fireRateLevel, float damageBonus)
+        {
+            var definition = ArenaLoadouts.Weapon(weapon);
+            if (weapon == ArenaLoadoutWeapon.Pulse)
+            {
+                var pulse = world.CreateEntity();
+                world.AddComponent(pulse, new PositionComponent(center.X, center.Y));
+                world.AddComponent(pulse, new ArenaBombComponent(.42f));
+                world.AddComponent(pulse, new AreaDamageComponent(104f, definition.Damage + damageBonus * .35f, Faction.Enemy, 0f, .42f));
+            }
+            else if (definition.IsRay)
+            {
+                var ray = world.CreateEntity();
+                world.AddComponent(ray, new PositionComponent(center.X, center.Y));
+                world.AddComponent(ray, new ArenaRayComponent(direction, 410f, definition.Damage + damageBonus * .45f, definition.Lifetime));
+                world.AddComponent(ray, new LineDamageComponent(direction, 410f, 15f, definition.Damage + damageBonus * .45f, Faction.Enemy));
+            }
+            else
+            {
+                int middle = (definition.Projectiles - 1) / 2;
+                for (int i = 0; i < definition.Projectiles; i++)
+                    ArenaEnemySystem.SpawnProjectile(world, center, Rotate(direction, (i - middle) * definition.Spread), true, definition.Color, definition.Damage + damageBonus * .20f, definition.Speed, definition.Pierces, definition.Lifetime);
+            }
+            if (world.TryGetComponent<ArenaVisualComponent>(owner, out var visual)) { visual.RecoilTimer = .10f; world.AddComponent(owner, visual); }
+            var flash = world.CreateEntity();
+            world.AddComponent(flash, new PositionComponent(center.X + direction.X * 10f, center.Y + direction.Y * 10f));
+            world.AddComponent(flash, new ArenaMuzzleFlashComponent(direction));
+            return Math.Max(.075f, definition.Cooldown - fireRateLevel * .025f);
+        }
+    }
+
+    /// <summary>Resolves temporary player-created world effects without coupling their creation to weapon input.</summary>
+    public class ArenaAbilityEffectSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            var removeEffects = new List<Entity>();
+            var removeFrozen = new List<Entity>();
+            bool freezing = false;
+            foreach (var field in world.Query<ArenaFreezeFieldComponent>())
+            {
+                var freeze = world.GetComponent<ArenaFreezeFieldComponent>(field);
+                freeze.Remaining -= deltaTime;
+                if (freeze.Remaining <= 0f) removeEffects.Add(field); else { freezing = true; world.AddComponent(field, freeze); }
+            }
+            if (freezing)
+                foreach (var enemy in world.Query<ArenaEnemyComponent>()) world.AddComponent(enemy, new ArenaFrozenComponent(.14f));
+
+            foreach (var entity in world.Query<ArenaFrozenComponent>())
+            {
+                var frozen = world.GetComponent<ArenaFrozenComponent>(entity); frozen.Remaining -= deltaTime;
+                if (frozen.Remaining <= 0f) removeFrozen.Add(entity); else world.AddComponent(entity, frozen);
+            }
+            foreach (var hole in world.Query<ArenaBlackHoleComponent, PositionComponent>())
+            {
+                var effect = world.GetComponent<ArenaBlackHoleComponent>(hole);
+                effect.Remaining -= deltaTime;
+                if (effect.Remaining <= 0f) { removeEffects.Add(hole); continue; }
+                Vector2 center = world.GetComponent<PositionComponent>(hole).Value;
+                foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent, VelocityComponent>())
+                {
+                    if (world.TryGetComponent<StatsComponent>(enemy, out var stats) && stats.IsDead) continue;
+                    var position = world.GetComponent<PositionComponent>(enemy);
+                    Vector2 offset = center - position.Value;
+                    float distance = offset.Length();
+                    if (distance < 3f || distance > effect.Radius) continue;
+                    var velocity = world.GetComponent<VelocityComponent>(enemy);
+                    velocity.Value += offset / distance * effect.PullSpeed * (1f - distance / effect.Radius) * deltaTime;
+                    world.AddComponent(enemy, velocity);
+                }
+                world.AddComponent(hole, effect);
+            }
+            foreach (var entity in removeFrozen) world.RemoveComponent<ArenaFrozenComponent>(entity);
+            foreach (var entity in removeEffects.Distinct()) world.RemoveEntity(entity);
         }
     }
 
@@ -1517,6 +1585,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawPolygon(Octagon(position, radius), new Color((byte)255, (byte)234, (byte)194, (byte)alpha), 3f);
                 if (area.HasApplied) DrawPolygon(Octagon(position, radius * .72f), new Color((byte)42, (byte)20, (byte)34, (byte)(alpha * .75f)), 1.5f);
             }
+            foreach (var entity in world.Query<ArenaBlackHoleComponent, PositionComponent>())
+            {
+                var hole = world.GetComponent<ArenaBlackHoleComponent>(entity);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                float pulse = 1f + MathF.Sin(hole.Remaining * 9f) * .08f;
+                DrawSmoothCircle(center + new Vector2(2f, 3f), 24f * pulse, new Color(9, 6, 16, 210));
+                DrawSmoothCircle(center, 21f * pulse, new Color(35, 18, 62, 220));
+                DrawPolygon(Octagon(center, hole.Radius), new Color(178, 121, 235, 85), 1.2f);
+            }
+            bool frozen = world.Query<ArenaFreezeFieldComponent>().Any();
+            if (frozen)
+                foreach (var player in world.Query<PlayerComponent, PositionComponent>())
+                    DrawPolygon(Octagon(ArenaEnemySystem.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value), 32f), new Color(135, 218, 255, 170), 2f);
             foreach (var entity in world.Query<ArenaSpawnTelegraphComponent, PositionComponent>())
             {
                 var telegraph = world.GetComponent<ArenaSpawnTelegraphComponent>(entity);

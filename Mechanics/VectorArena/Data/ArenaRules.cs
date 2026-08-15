@@ -16,9 +16,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static ArenaEnemyRole PickEnemyRole(float elapsedTime, float roll)
         {
             if (elapsedTime < 20f) return roll < .7f ? ArenaEnemyRole.Seeker : ArenaEnemyRole.Hunter;
-            if (elapsedTime < 55f) return roll < .35f ? ArenaEnemyRole.Seeker : roll < .55f ? ArenaEnemyRole.Gunner : roll < .72f ? ArenaEnemyRole.Splitter : ArenaEnemyRole.Charger;
-            if (elapsedTime < 110f) return roll < .16f ? ArenaEnemyRole.Turret : roll < .32f ? ArenaEnemyRole.Orbiter : roll < .48f ? ArenaEnemyRole.Bomber : roll < .64f ? ArenaEnemyRole.Shielder : roll < .82f ? ArenaEnemyRole.Gunner : ArenaEnemyRole.Tank;
-            return roll < .10f ? ArenaEnemyRole.Sweeper : roll < .20f ? ArenaEnemyRole.Spikes : roll < .34f ? ArenaEnemyRole.Turret : roll < .49f ? ArenaEnemyRole.Orbiter : roll < .64f ? ArenaEnemyRole.Charger : roll < .79f ? ArenaEnemyRole.Splitter : ArenaEnemyRole.Tank;
+            if (elapsedTime < 55f) return roll < .35f ? ArenaEnemyRole.Seeker : roll < .55f ? ArenaEnemyRole.Sprayer : roll < .72f ? ArenaEnemyRole.Splitter : ArenaEnemyRole.Charger;
+            if (elapsedTime < 110f) return roll < .14f ? ArenaEnemyRole.Turret : roll < .28f ? ArenaEnemyRole.Orbiter : roll < .42f ? ArenaEnemyRole.Bomber : roll < .56f ? ArenaEnemyRole.Shielder : roll < .72f ? ArenaEnemyRole.Hunter : roll < .88f ? ArenaEnemyRole.Sprayer : ArenaEnemyRole.Tank;
+            return roll < .10f ? ArenaEnemyRole.Rayer : roll < .20f ? ArenaEnemyRole.Walls : roll < .30f ? ArenaEnemyRole.Spikes : roll < .40f ? ArenaEnemyRole.Warder : roll < .54f ? ArenaEnemyRole.Turret : roll < .67f ? ArenaEnemyRole.Orbiter : roll < .79f ? ArenaEnemyRole.Charger : roll < .89f ? ArenaEnemyRole.Splitter : ArenaEnemyRole.Tank;
         }
 
         public static void ApplyEnergy(ref ArenaEvolutionComponent evolution, ref ArenaWeaponComponent weapon, ArenaEnergyType type)
