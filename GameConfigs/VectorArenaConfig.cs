@@ -100,7 +100,7 @@ namespace ECS_Base.GameConfigs
             var player = world.CreateEntity();
             world.AddComponent(player, new PositionComponent(472, 262));
             world.AddComponent(player, new VelocityComponent());
-            world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 22, 22), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 28, 28), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(player, new TopDownMovementComponent(155f));
             world.AddComponent(player, new InputComponent());
             world.AddComponent(player, new PlayerComponent());
@@ -121,7 +121,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new UISelectionCommandComponent());
             world.AddComponent(player, new ArenaDashComponent());
             world.AddComponent(player, new ArenaTrailComponent(28));
-            world.AddComponent(player, new ArenaVisualComponent(new Vector2(22, 22), Color.White, Color.Black));
+            world.AddComponent(player, new ArenaVisualComponent(new Vector2(28, 28), Color.White, Color.Black, 2.5f));
 
             CreateBoundary(world, arena.Left - 16, arena.Top - 16, arena.Width + 32, 16);
             CreateBoundary(world, arena.Left - 16, arena.Bottom, arena.Width + 32, 16);
