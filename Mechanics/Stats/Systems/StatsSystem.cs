@@ -208,7 +208,7 @@ namespace ECS_Base.Mechanics.Stats.Systems
                 originalColor = shape.Color;
             }
             else
-                return;
+                originalColor = Color.White;
 
             if (world.TryGetComponent<DamageFlashComponent>(target, out var existing))
             {

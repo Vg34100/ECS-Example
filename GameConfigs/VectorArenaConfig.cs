@@ -9,6 +9,7 @@ using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Movement.Systems;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering.Components;
+using ECS_Base.Mechanics.Rendering.Systems;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.UI.Components;
@@ -59,6 +60,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaProjectileWallCleanupSystem(arena));
             systemManager.AddSystem(new ArenaTrailSystem());
             systemManager.AddSystem(statsSystem);
+            systemManager.AddSystem(new DamageFlashSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new CombatSystem(statsSystem));
             systemManager.AddSystem(new ArenaDeathSystem());

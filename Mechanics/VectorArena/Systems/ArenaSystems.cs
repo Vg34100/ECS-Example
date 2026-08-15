@@ -410,6 +410,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new VelocityComponent());
             world.AddComponent(enemy, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(enemy, new StatsComponent(definition.Health, 1f, 0f, 1f));
+            world.AddComponent(enemy, new DamageFlashOnHitComponent(Color.White, .12f));
             world.AddComponent(enemy, new EnemyComponent());
             world.AddComponent(enemy, new FactionComponent(Faction.Enemy));
             world.AddComponent(enemy, new SeekTargetComponent(Faction.Player));
@@ -786,7 +787,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var requestEntity in world.Query<ProjectileSpawnRequestComponent, PositionComponent>().ToList())
             {
                 var request = world.GetComponent<ProjectileSpawnRequestComponent>(requestEntity);
-                Color color = request.OwnerFaction == Faction.Enemy ? new Color(235, 95, 175) : Color.White;
+                Color color = request.OwnerFaction == Faction.Enemy ? new Color(238, 72, 82) : Color.White;
                 ArenaEnemySystem.SpawnProjectile(world, world.GetComponent<PositionComponent>(requestEntity).Value, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, 3.6f);
                 remove.Add(requestEntity);
             }
@@ -908,7 +909,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         var bomb = world.CreateEntity();
                         world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
                         world.AddComponent(bomb, new ArenaBombComponent());
-                        world.AddComponent(bomb, new AreaDamageComponent(170f, 12f, Faction.Enemy, .2f));
+                        world.AddComponent(bomb, new AreaDamageComponent(240f, 24f, Faction.Enemy, .2f));
                     }
                     else if (ability == ArenaLoadoutAbility.RepairPulse && world.TryGetComponent<StatsComponent>(entity, out var stats))
                     {
@@ -1075,20 +1076,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static void SpawnPickup(World world, Vector2 position, ArenaEnemyRole role)
         {
             var pickup = world.CreateEntity();
-            ArenaEnergyType type = role switch
-            {
-                ArenaEnemyRole.Gunner or ArenaEnemyRole.Turret or ArenaEnemyRole.Sweeper => ArenaEnergyType.Shooter,
-                ArenaEnemyRole.Tank or ArenaEnemyRole.Charger or ArenaEnemyRole.Bomber => ArenaEnergyType.Tank,
-                ArenaEnemyRole.Hunter or ArenaEnemyRole.Orbiter => ArenaEnergyType.Hunter,
-                ArenaEnemyRole.Splitter => ArenaEnergyType.Splitter,
-                _ => ArenaEnergyType.Chaser
-            };
-            Color color = type switch
-            {
-                ArenaEnergyType.Shooter => new Color(116, 171, 207),
-                ArenaEnergyType.Tank => new Color(183, 132, 99),
-                _ => new Color(191, 107, 121)
-            };
+            ArenaEnergyType type = ArenaEnergyType.Chaser;
+            Color color = new Color(104, 220, 238);
             world.AddComponent(pickup, new PositionComponent(position.X - 4, position.Y - 4));
             world.AddComponent(pickup, new ColliderComponent(new Rectangle(0, 0, 8, 8), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(pickup, new ArenaPickupComponent(type));
@@ -1379,6 +1368,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
                     continue;
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
+                if (world.TryGetComponent<DamageFlashComponent>(entity, out var flash) && flash.FlashOn)
+                    visual.FillColor = flash.FlashColor;
                 var pos = world.GetComponent<PositionComponent>(entity).Value;
                 DrawGlyph(pos, visual);
             }
@@ -1426,7 +1417,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var bomb = world.GetComponent<ArenaBombComponent>(entity);
                 float progress = 1f - bomb.Lifetime / .2f;
-                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, MathHelper.Lerp(10f, 170f, progress)), new Color((byte)255, (byte)238, (byte)214, (byte)((1f - progress) * 220f)), 2f);
+                DrawFilledPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, MathHelper.Lerp(12f, 240f, progress)), new Color((byte)255, (byte)238, (byte)214, (byte)((1f - progress) * 55f)));
+                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, MathHelper.Lerp(12f, 240f, progress)), new Color((byte)255, (byte)238, (byte)214, (byte)((1f - progress) * 235f)), 2.5f);
             }
             foreach (var entity in world.Query<ArenaSpawnTelegraphComponent, PositionComponent>())
             {
