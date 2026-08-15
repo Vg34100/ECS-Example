@@ -1883,18 +1883,29 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (menuToggle) { sandboxState.MenuOpen = !sandboxState.MenuOpen; sandboxState.Selection = 0; world.AddComponent(state, sandboxState); }
                 if (sandboxState.MenuOpen)
                 {
-                    int count = sandboxState.Page == 0 ? 3 : sandboxState.Page == 1 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : 6;
+                    int count = sandboxState.Page == 0 ? 2 : sandboxState.Page == 1 ? 3 : 6;
                     if (keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) sandboxState.Selection = (sandboxState.Selection + 1) % count;
                     if (keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
+                    if (sandboxState.Page == 1 && keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) { sandboxState.EnemyPage = (sandboxState.EnemyPage + 1) % 5; sandboxState.Selection = 0; }
+                    if (sandboxState.Page == 1 && keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) { sandboxState.EnemyPage = (sandboxState.EnemyPage + 4) % 5; sandboxState.Selection = 0; }
                     bool accept = keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter);
-                    bool back = keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape);
+                    bool back = keyboard.IsKeyDown(Keys.Back) && _previousKeyboard.IsKeyUp(Keys.Back);
                     if (back) { sandboxState.Page = 0; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 0) { sandboxState.Page = sandboxState.Selection + 1; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 1)
                     {
-                        Vector2 playerPosition = new Vector2(480, 270);
-                        foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = world.GetComponent<PositionComponent>(player).Value; break; }
-                        ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), (ArenaEnemyRole)sandboxState.Selection, playerPosition);
+                        int index = sandboxState.EnemyPage * 3 + sandboxState.Selection;
+                        if (index < Enum.GetValues(typeof(ArenaEnemyRole)).Length)
+                        {
+                            Vector2 playerPosition = new Vector2(480, 270);
+                            foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = world.GetComponent<PositionComponent>(player).Value; break; }
+                            ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), (ArenaEnemyRole)index, playerPosition);
+                        }
+                        else if (index <= 16)
+                        {
+                            int wave = index == 14 ? 5 : index == 15 ? 10 : 15;
+                            foreach (var runEntity in world.Query<ArenaRunComponent>()) { var run = world.GetComponent<ArenaRunComponent>(runEntity); run.Wave = wave; run.SpawnRemaining = 0; run.BossSpawnedWave = -1; world.AddComponent(runEntity, run); }
+                        }
                     }
                     else if (accept && sandboxState.Page == 2)
                     {
@@ -1912,20 +1923,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     world.AddComponent(state, sandboxState);
                 }
-                int requestedWave = keyboard.IsKeyDown(Keys.F5) && _previousKeyboard.IsKeyUp(Keys.F5) ? 5 :
-                    keyboard.IsKeyDown(Keys.F6) && _previousKeyboard.IsKeyUp(Keys.F6) ? 10 :
-                    keyboard.IsKeyDown(Keys.F7) && _previousKeyboard.IsKeyUp(Keys.F7) ? 15 : 0;
-                if (requestedWave != 0)
-                {
-                    foreach (var runEntity in world.Query<ArenaRunComponent>())
-                    {
-                        var run = world.GetComponent<ArenaRunComponent>(runEntity);
-                        run.Wave = requestedWave;
-                        run.SpawnRemaining = 0;
-                        run.BossSpawnedWave = -1;
-                        world.AddComponent(runEntity, run);
-                    }
-                }
             }
             foreach (var menuEntity in world.Query<UISelectionMenuComponent, ArenaDebugMenuComponent>())
             {
@@ -1937,18 +1934,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (sandboxState.Page == 0)
                 {
                     menu.Title = "SANDBOX // M CLOSE";
-                    menu.Entries = new[] { "ENEMIES", "RUN UPGRADES", "BOSS TOOLS" };
-                    menu.Details = new[] { "Choose a hostile design to spawn in the arena.", "Apply repeatable in-run upgrades for testing.", "F5 Watcher  |  F6 Divider  |  F7 False Mind" };
+                    menu.Entries = new[] { "ENEMIES + BOSSES", "RUN UPGRADES" };
+                    menu.Details = new[] { "Choose a hostile design or any boss to spawn in the arena.", "Apply repeatable in-run upgrades for testing." };
                 }
                 else if (sandboxState.Page == 1)
                 {
-                    menu.Title = "SANDBOX // ENEMIES // ESC BACK";
-                    menu.Entries = Enum.GetNames(typeof(ArenaEnemyRole));
-                    menu.Details = new[] { "Enter spawns the selected enemy at a safe random arena position." };
+                    menu.Title = $"SANDBOX // ENEMIES // PAGE {sandboxState.EnemyPage + 1}/5 // BACKSPACE BACK";
+                    string[] all = Enum.GetNames(typeof(ArenaEnemyRole));
+                    string[] cards = new string[3];
+                    for (int i = 0; i < 3; i++) { int index = sandboxState.EnemyPage * 3 + i; cards[i] = index < all.Length ? all[index] : index == 14 ? "THE WATCHER" : index == 15 ? "THE DIVIDER" : "THE FALSE MIND"; }
+                    menu.Entries = cards;
+                    menu.Details = new[] { "LEFT / RIGHT changes card page. ENTER spawns the selected card." };
+                    menu.HorizontalLayout = true;
                 }
                 else
                 {
-                    menu.Title = "SANDBOX // RUN UPGRADES // ESC BACK";
+                    menu.Title = "SANDBOX // RUN UPGRADES // BACKSPACE BACK";
                     menu.Entries = new[] { "RAPID FIRE", "POWER SHOT", "SPREAD", "PIERCE", "RAY CAPACITOR", "BOMB CAPACITOR" };
                     menu.Details = new[] { "Enter applies the selected modifier; repeat to stress test stacking." };
                 }
@@ -1962,7 +1963,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var text = world.GetComponent<UITextComponent>(entity);
                 text.Text = debug.Enabled
-                    ? $"DEBUG SANDBOX {(sandbox ? "ACTIVE" : "OVERLAY")}  |  F5 WATCHER  F6 DIVIDER  F7 FALSE MIND\nENTITIES {world.GetEntities().Count}  ENEMIES {enemies}  PROJECTILES {projectiles}  BEAMS {beams}\nPAD {(gamePad.IsConnected ? "CONNECTED" : "NONE")}  AIM {gamePad.ThumbSticks.Right.X:0.00}, {-gamePad.ThumbSticks.Right.Y:0.00}\nTRIGGERS L {gamePad.Triggers.Left:0.00}  R {gamePad.Triggers.Right:0.00}"
+                    ? $"DEBUG SANDBOX {(sandbox ? "ACTIVE" : "OVERLAY")}  |  M OPEN PANEL\nENTITIES {world.GetEntities().Count}  ENEMIES {enemies}  PROJECTILES {projectiles}  BEAMS {beams}\nPAD {(gamePad.IsConnected ? "CONNECTED" : "NONE")}  AIM {gamePad.ThumbSticks.Right.X:0.00}, {-gamePad.ThumbSticks.Right.Y:0.00}\nTRIGGERS L {gamePad.Triggers.Left:0.00}  R {gamePad.Triggers.Right:0.00}"
                     : string.Empty;
                 world.AddComponent(entity, text);
             }

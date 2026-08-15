@@ -373,6 +373,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool MenuOpen;
         public int Page;
         public int Selection;
+        public int EnemyPage;
     }
     public struct ArenaDebugMenuComponent { }
 
