@@ -2127,7 +2127,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.Title = "SANDBOX // ENEMIES + BOSSES // BACKSPACE BACK";
                     string[] all = Enum.GetNames(typeof(ArenaEnemyRole));
                     menu.Entries = new[] { all[0], all[1], all[2], all[3], all[4], all[5], all[6], all[7], all[8], all[9], all[10], all[11], all[12], all[13], "THE WATCHER", "THE DIVIDER", "THE FALSE MIND" };
-                    menu.EntryIcons = new[] { UIIconType.Arrow, UIIconType.Arrow, UIIconType.Iron, UIIconType.Arrow, UIIconType.Arrow, UIIconType.Rupee, UIIconType.Grapple, UIIconType.Drill, UIIconType.Bomb, UIIconType.Star, UIIconType.Star, UIIconType.Rupee, UIIconType.Debt, UIIconType.Star, UIIconType.Star, UIIconType.Grapple, UIIconType.Debt };
+                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Octagon, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Octagon, UIPreviewShape.Octagon, UIPreviewShape.Octagon };
+                    menu.EntryPreviewColors = new[] { new Color(191,107,121), new Color(191,107,121), new Color(183,132,99), new Color(191,107,121), new Color(245,116,128), new Color(190,108,218), new Color(80,190,184), new Color(239,184,73), new Color(240,91,54), new Color(245,142,72), new Color(164,82,121), new Color(98,149,241), new Color(222,70,166), new Color(92,220,151), new Color(220,72,92), new Color(101,190,111), new Color(164,92,220) };
                     menu.Details = new[] { "Arrow keys / D-pad move the grid. ENTER / A spawns the selected card." };
                     menu.GridColumns = 4;
                 }

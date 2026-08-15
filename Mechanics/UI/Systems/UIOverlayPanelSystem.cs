@@ -142,10 +142,29 @@ namespace ECS_Base.Mechanics.UI.Systems
                 var card = new Rectangle(menu.Bounds.X + 14 + column * (cardWidth + gap), menu.Bounds.Y + 42 + row * (cardHeight + gap), cardWidth, cardHeight);
                 bool selected = i == menu.SelectedIndex;
                 DrawPanel(spriteBatch, card, selected ? new Color(38, 56, 82, 245) : new Color(22, 26, 34, 230), selected ? new Color(206, 232, 255) : new Color(88, 94, 108));
-                if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
+                if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[i] != UIPreviewShape.None)
+                    DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Y + 28), menu.EntryPreviewShapes[i], menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White);
+                else if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
                     _iconSystem.DrawSingle(spriteBatch, menu.EntryIcons[i], new Vector2(card.Center.X - 14, card.Y + 8), selected ? Color.White : new Color(205, 210, 220), 3);
                 DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 6, card.Y + 43, card.Width - 12, card.Height - 48), selected ? Color.White : new Color(214, 218, 226), .72f);
             }
+        }
+
+        private void DrawPreviewShape(SpriteBatch spriteBatch, Vector2 center, UIPreviewShape shape, Color color)
+        {
+            const int size = 26;
+            var shadow = new Color(8, 7, 13, 210);
+            Action<Vector2, Color> draw = (at, tint) =>
+            {
+                if (shape == UIPreviewShape.RoundedSquare) spriteBatch.Draw(_pixel, new Rectangle((int)at.X - 12, (int)at.Y - 12, 24, 24), tint);
+                else if (shape == UIPreviewShape.Triangle)
+                    for (int row = 0; row < size; row++) { int half = Math.Max(1, (int)(row * .55f)); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y - 12 + row, half * 2, 1), tint); }
+                else if (shape == UIPreviewShape.Diamond)
+                    for (int row = -12; row <= 12; row++) { int half = 12 - Math.Abs(row); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y + row, half * 2 + 1, 1), tint); }
+                else
+                    for (int row = -12; row <= 12; row++) { int half = Math.Min(12, 7 + Math.Abs(row) * 2); spriteBatch.Draw(_pixel, new Rectangle((int)at.X - half, (int)at.Y + row, half * 2, 1), tint); }
+            };
+            draw(center + new Vector2(2, 3), shadow); draw(center, color);
         }
 
         private void DrawHorizontalMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
