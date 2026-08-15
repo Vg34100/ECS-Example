@@ -660,6 +660,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var trail = world.GetComponent<ArenaTrailComponent>(entity);
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(14f, 14f);
+                if (world.TryGetComponent<ArenaVisualComponent>(entity, out var visual))
+                    center = world.GetComponent<PositionComponent>(entity).Value + visual.DisplaySize * .5f;
                 Vector2 velocity = world.GetComponent<VelocityComponent>(entity).Value;
                 trail.FlowTime += deltaTime;
                 trail.HeadPosition = center;
