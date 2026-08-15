@@ -94,7 +94,8 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(meta, new UISelectionCursorComponent(4));
             world.AddComponent(meta, new UISelectionCommandComponent());
 
-            // Temporarily disabled for direct visual evaluation of the arena art.
+            var presentation = world.CreateEntity();
+            world.AddComponent(presentation, new PresentationFilterComponent(0.18f, 0.75f, 0.012f));
 
             var player = world.CreateEntity();
             world.AddComponent(player, new PositionComponent(472, 262));

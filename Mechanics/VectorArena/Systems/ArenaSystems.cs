@@ -659,9 +659,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<ArenaTrailComponent, PositionComponent, VelocityComponent, ArenaDashComponent>())
             {
                 var trail = world.GetComponent<ArenaTrailComponent>(entity);
-                Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(14f, 14f);
                 Vector2 velocity = world.GetComponent<VelocityComponent>(entity).Value;
-                bool isDashing = world.GetComponent<ArenaDashComponent>(entity).IsDashing;
                 trail.FlowTime += deltaTime;
 
                 for (int i = 0; i < trail.Count; i++)
@@ -671,15 +670,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     trail.SetOldest(i, point);
                 }
 
-                float maxAge = isDashing ? 0.48f : 0.34f;
+                float speed = velocity.Length();
+                float targetStrength = MathHelper.Clamp((speed - 28f) / 360f, 0f, 1f);
+                trail.Strength = MathHelper.Lerp(trail.Strength, targetStrength, MathHelper.Clamp(deltaTime * 9f, 0f, 1f));
+                float maxAge = .18f + trail.Strength * .36f;
                 while (trail.Count > 0 && trail.GetOldest(0).Age > maxAge)
                 {
                     int oldest = (trail.Head - trail.Count + trail.Points.Length) % trail.Points.Length;
                     trail.Count--;
                 }
 
-                float speed = velocity.Length();
-                float spacing = isDashing ? 2.5f : 3.5f;
+                float spacing = MathHelper.Lerp(4f, 2f, trail.Strength);
                 if (speed > 12f && (!trail.HasLastEmission || Vector2.DistanceSquared(center, trail.LastEmission) >= spacing * spacing))
                     trail.Add(center);
 
@@ -1350,20 +1351,25 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
                 Vector2 target = visual.BaseSize;
-                if (world.TryGetComponent<VelocityComponent>(entity, out var velocity) && velocity.Value.LengthSquared() > 16f)
+                if (world.TryGetComponent<VelocityComponent>(entity, out var velocity))
                 {
-                    float stretch = MathHelper.Clamp(velocity.Value.Length() / 180f, 0f, 0.24f);
+                    float speed = velocity.Value.Length();
+                    float accelerationPulse = MathHelper.Clamp((speed - visual.LastMotionSpeed) / 260f, -0.10f, 0.16f);
+                    float stretch = MathHelper.Clamp(speed / 180f + accelerationPulse, 0f, 0.32f);
                     if (MathF.Abs(velocity.Value.Y) > MathF.Abs(velocity.Value.X))
                         target = new Vector2(visual.BaseSize.X * (1f - stretch * .45f), visual.BaseSize.Y * (1f + stretch));
                     else
                         target = new Vector2(visual.BaseSize.X * (1f + stretch), visual.BaseSize.Y * (1f - stretch * .45f));
+                    visual.LastMotionSpeed = speed;
                 }
                 if (visual.RecoilTimer > 0f)
                 {
                     visual.RecoilTimer = Math.Max(0f, visual.RecoilTimer - deltaTime);
                     target *= new Vector2(0.86f, 1.15f);
                 }
-                visual.DisplaySize = Vector2.Lerp(visual.DisplaySize, target, MathHelper.Clamp(deltaTime * 13f, 0f, 1f));
+                // Critically-damped-ish spring makes acceleration/deceleration visibly elastic without rotating the body.
+                visual.DeformationVelocity += (target - visual.DisplaySize) * (150f * deltaTime) - visual.DeformationVelocity * (20f * deltaTime);
+                visual.DisplaySize += visual.DeformationVelocity * deltaTime;
                 world.AddComponent(entity, visual);
             }
         }
@@ -1372,17 +1378,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
             _spriteBatch.Draw(_pixel, _arena, new Color(34, 24, 42));
-            foreach (var entity in world.Query<ArenaTrailComponent, ArenaDashComponent>())
+            foreach (var entity in world.Query<ArenaTrailComponent>())
             {
                 var trail = world.GetComponent<ArenaTrailComponent>(entity);
-                bool isDashing = world.GetComponent<ArenaDashComponent>(entity).IsDashing;
-                DrawTrail(trail, isDashing);
+                DrawTrail(trail);
             }
             foreach (var entity in world.Query<PlayerComponent, ArenaAimComponent, PositionComponent>())
             {
                 var aim = world.GetComponent<ArenaAimComponent>(entity);
                 if (!aim.HasAim) continue;
-                Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(8f, 8f);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(14f, 14f);
                 Vector2 reticle = center + aim.Direction * 42f;
                 DrawSmoothCircle(reticle, 4f, new Color(235, 240, 244, 210));
             }
@@ -1401,7 +1406,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _spriteBatch.End();
         }
 
-        private void DrawTrail(ArenaTrailComponent trail, bool isDashing)
+        private void DrawTrail(ArenaTrailComponent trail)
         {
             if (trail.Count < 3) return;
             for (int i = 0; i < trail.Count - 1; i++)
@@ -1409,22 +1414,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaTrailPoint a = trail.GetOldest(i);
                 ArenaTrailPoint b = trail.GetOldest(i + 1);
                 float age = (a.Age + b.Age) * 0.5f;
-                float life = isDashing ? 0.48f : 0.34f;
+                float life = .18f + trail.Strength * .36f;
                 float freshness = MathHelper.Clamp(1f - age / life, 0f, 1f);
                 Vector2 direction = b.Position - a.Position;
                 if (direction.LengthSquared() < 0.01f) continue;
                 direction.Normalize();
                 Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
-                float wind = MathF.Sin(trail.FlowTime * 10f - age * 15f) * (isDashing ? 1.25f : 0.65f) * freshness;
-                float halfWidth = MathHelper.Lerp(0.35f, isDashing ? 7f : 3.5f, freshness);
+                float wind = MathF.Sin(trail.FlowTime * 10f - age * 15f) * MathHelper.Lerp(.3f, 1.4f, trail.Strength) * freshness;
+                float halfWidth = MathHelper.Lerp(.35f, MathHelper.Lerp(2f, 6.5f, trail.Strength), freshness);
                 Vector2 offset = perpendicular * wind;
                 Vector2 midpoint = (a.Position + b.Position) * 0.5f + offset;
                 float length = Vector2.Distance(a.Position, b.Position) + halfWidth * 2f;
                 float rotation = MathF.Atan2(direction.Y, direction.X);
-                DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 2f, new Color(205, 212, 216, (int)(freshness * (isDashing ? 160f : 105f))));
+                DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 2f, new Color(205, 212, 216, (int)(freshness * MathHelper.Lerp(75f, 170f, trail.Strength))));
                 if (freshness > 0.32f)
                 {
-                    DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 0.72f, new Color(255, 255, 255, (int)(freshness * (isDashing ? 130f : 85f))));
+                    DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 0.72f, new Color(255, 255, 255, (int)(freshness * MathHelper.Lerp(55f, 135f, trail.Strength))));
                 }
             }
         }

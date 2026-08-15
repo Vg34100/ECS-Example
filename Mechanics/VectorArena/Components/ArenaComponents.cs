@@ -228,6 +228,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int Head;
         public int Count;
         public float FlowTime;
+        public float Strength;
         public Vector2 LastEmission;
         public bool HasLastEmission;
 
@@ -237,6 +238,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             Head = 0;
             Count = 0;
             FlowTime = 0f;
+            Strength = 0f;
             LastEmission = Vector2.Zero;
             HasLastEmission = false;
         }
@@ -437,6 +439,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public Color OutlineColor;
         public float OutlineThickness;
         public float RecoilTimer;
+        public Vector2 DeformationVelocity;
+        public float LastMotionSpeed;
         public float Rotation;
         public ArenaGlyphType Glyph;
 
@@ -448,6 +452,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             OutlineColor = outlineColor;
             OutlineThickness = outlineThickness;
             RecoilTimer = 0f;
+            DeformationVelocity = Vector2.Zero;
+            LastMotionSpeed = 0f;
             Rotation = 0f;
             Glyph = glyph;
         }
