@@ -567,7 +567,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     world.AddComponent(boss, new ArenaBrainStateComponent());
                     SpawnBrainCreepers(world, boss, arenaCenter);
-                    world.AddComponent(boss, new BossPhaseSequenceComponent(new[] { "brain-telegraph", "brain-teleport", "brain-duplicates" }, new[] { 1.0f, .24f, 3.4f }));
                 }
                 else if (kind != ArenaBossKind.Worm)
                     world.AddComponent(boss, new ChaseTargetComponent(52f));
@@ -609,19 +608,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             for (int i = 0; i < 30; i++)
             {
                 var segment = world.CreateEntity();
-                Vector2 size = new Vector2(32, 32);
+                Vector2 size = new Vector2(64, 64);
                 float angle = i * MathF.Tau / 30f;
                 Vector2 start = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 155f;
                 world.AddComponent(segment, new PositionComponent(start.X - size.X * .5f, start.Y - size.Y * .5f));
                 world.AddComponent(segment, new VelocityComponent());
-                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 32, 32), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(segment, new StatsComponent(14f, 1f, 0f, 1f));
+                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 64, 64), ColliderComponent.ColliderType.Dynamic));
+                world.AddComponent(segment, new StatsComponent(28f, 1f, 0f, 1f));
                 world.AddComponent(segment, new EnemyComponent());
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
-                world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 0f));
+                world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 112f));
                 if (i == 0) { world.AddComponent(segment, new SeekTargetComponent(Faction.Player)); world.AddComponent(segment, new ArenaLeapChargeComponent(.85f)); }
-                else world.AddComponent(segment, new FollowEntityComponent(leaderId, 168f, 28f));
+                else world.AddComponent(segment, new FollowEntityComponent(leaderId, 184f, 56f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent(112f));
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Hexagon));
                 leaderId = segment.Id;
@@ -680,11 +679,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
-        internal static void SpawnBossTelegraph(World world, Vector2 center, float radius)
+        internal static void SpawnBossTelegraph(World world, Vector2 center, float radius, float lifetime = .28f)
         {
             var telegraph = world.CreateEntity();
             world.AddComponent(telegraph, new PositionComponent(center.X, center.Y));
-            world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(.28f, radius));
+            world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(lifetime, radius));
         }
 
     }
@@ -901,9 +900,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     state.PhaseTwo = true;
                     world.RemoveComponent<TimedDamageModifierComponent>(brain);
+                    world.RemoveComponent<BossPhaseSequenceComponent>(brain);
                     world.AddComponent(brain, new ChaseTargetComponent(74f));
-                    state.TeleportTimer = 1.45f;
-                    state.CloneTimer = 3.0f;
+                    state.TeleportTimer = 2.2f;
+                    state.TeleportTellRemaining = 0f;
                 }
                 if (!state.PhaseTwo)
                 {
@@ -911,47 +911,51 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (world.TryGetComponent<ArenaVisualComponent>(brain, out var visual)) { visual.FillColor = new Color(164, 92, 220, 110); world.AddComponent(brain, visual); }
                     // Phase one is an invulnerable controller: it drifts toward the player,
                     // then relocates around them while the creepers make the actual attacks.
-                    state.TeleportTimer -= deltaTime;
                     var position = world.GetComponent<PositionComponent>(brain);
                     Vector2 center = ArenaEnemySystem.GetCenter(world, brain, position.Value);
                     Vector2 toPlayer = playerPosition - center;
-                    if (toPlayer.LengthSquared() > 36f) position.Value += Vector2.Normalize(toPlayer) * 18f * deltaTime;
-                    if (state.TeleportTimer <= 0f)
+                    if (state.TeleportTellRemaining > 0f)
                     {
-                        float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
-                        float distance = 130f + (float)Random.Shared.NextDouble() * 95f;
-                        Vector2 destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
-                        destination.X = MathHelper.Clamp(destination.X, 65f, 895f);
-                        destination.Y = MathHelper.Clamp(destination.Y, 65f, 475f);
-                        position.Value = destination - new Vector2(46f, 46f);
-                        ArenaBossSystem.SpawnBossTelegraph(world, destination, 55f);
-                        state.TeleportTimer = 3.8f + (float)Random.Shared.NextDouble() * .8f;
+                        state.TeleportTellRemaining -= deltaTime;
+                        if (state.TeleportTellRemaining <= 0f)
+                        {
+                            position.Value = state.PendingDestination - new Vector2(46f, 46f);
+                            state.TeleportTimer = 4.0f + (float)Random.Shared.NextDouble() * .8f;
+                        }
+                    }
+                    else
+                    {
+                        if (toPlayer.LengthSquared() > 36f) position.Value += Vector2.Normalize(toPlayer) * 18f * deltaTime;
+                        state.TeleportTimer -= deltaTime;
+                        if (state.TeleportTimer <= 0f) BeginBrainTeleportTell(world, ref state, playerPosition, 210f, 275f);
                     }
                     world.AddComponent(brain, position);
                 }
                 else
                 {
                     if (world.TryGetComponent<ArenaVisualComponent>(brain, out var visible)) { visible.FillColor = new Color(164, 92, 220); world.AddComponent(brain, visible); }
-                    state.TeleportTimer -= deltaTime;
-                    state.CloneTimer -= deltaTime;
-                    if (state.TeleportTimer <= 0f)
+                    if (state.TeleportTellRemaining > 0f)
                     {
-                        float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
-                        Vector2 destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (88f + (float)Random.Shared.NextDouble() * 70f);
-                        destination.X = MathHelper.Clamp(destination.X, 65f, 895f);
-                        destination.Y = MathHelper.Clamp(destination.Y, 65f, 475f);
-                        var position = world.GetComponent<PositionComponent>(brain);
-                        position.Value = destination - new Vector2(46f, 46f);
-                        world.AddComponent(brain, position);
-                        ArenaBossSystem.SpawnBossTelegraph(world, destination, 58f);
-                        // A phase-two teleport is a discrete, readable event, not a constant
-                        // jitter.  The pause also gives the player time to identify the real body.
-                        state.TeleportTimer = 2.8f + (float)Random.Shared.NextDouble() * .7f;
+                        state.TeleportTellRemaining -= deltaTime;
+                        if (world.TryGetComponent<VelocityComponent>(brain, out var frozenVelocity)) { frozenVelocity.Value = Vector2.Zero; world.AddComponent(brain, frozenVelocity); }
+                        if (state.TeleportTellRemaining <= 0f)
+                        {
+                            Vector2 destination = state.PendingDestination;
+                            ArenaBossSystem.SpawnBrainGhosts(world, brain, destination);
+                            state.TeleportTimer = 3.1f + (float)Random.Shared.NextDouble() * .75f;
+                        }
                     }
-                    if (state.CloneTimer <= 0f)
+                    else
                     {
-                        ArenaBossSystem.SpawnBrainGhosts(world, brain, playerPosition);
-                        state.CloneTimer = 5.5f;
+                        state.TeleportTimer -= deltaTime;
+                        if (state.TeleportTimer <= 0f) BeginBrainTeleportTell(world, ref state, playerPosition, 185f, 245f);
+                    }
+                    if (state.TeleportTellRemaining <= 0f && state.PendingDestination != Vector2.Zero && state.TeleportTimer > 2.9f)
+                    {
+                        var position = world.GetComponent<PositionComponent>(brain);
+                        position.Value = state.PendingDestination - new Vector2(46f, 46f);
+                        world.AddComponent(brain, position);
+                        state.PendingDestination = Vector2.Zero;
                     }
                 }
                 world.AddComponent(brain, state);
@@ -995,6 +999,25 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(ghost, position);
             }
             foreach (var entity in remove.Distinct()) if (world.GetEntities().Contains(entity)) world.RemoveEntity(entity);
+        }
+
+        private static void BeginBrainTeleportTell(World world, ref ArenaBrainStateComponent state, Vector2 playerPosition, float minimumDistance, float maximumDistance)
+        {
+            Vector2 destination = playerPosition;
+            for (int attempt = 0; attempt < 12; attempt++)
+            {
+                float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
+                float distance = minimumDistance + (float)Random.Shared.NextDouble() * (maximumDistance - minimumDistance);
+                destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
+                destination.X = MathHelper.Clamp(destination.X, 60f, 900f);
+                destination.Y = MathHelper.Clamp(destination.Y, 60f, 480f);
+                if (Vector2.Distance(destination, playerPosition) >= minimumDistance * .75f) break;
+            }
+            state.PendingDestination = destination;
+            state.TeleportTellRemaining = .72f;
+            // The ring is at the selected destination for almost three quarters of a second;
+            // it is a real dodge instruction, never an after-the-fact effect on the boss.
+            ArenaBossSystem.SpawnBossTelegraph(world, destination, 64f, .72f);
         }
     }
 

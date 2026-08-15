@@ -102,8 +102,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     {
         public bool PhaseTwo;
         public float TeleportTimer;
-        public float CloneTimer;
-        public ArenaBrainStateComponent(bool phaseTwo = false) { PhaseTwo = phaseTwo; TeleportTimer = 1.7f; CloneTimer = 2.7f; }
+        public float TeleportTellRemaining;
+        public Vector2 PendingDestination;
+        public ArenaBrainStateComponent(bool phaseTwo = false) { PhaseTwo = phaseTwo; TeleportTimer = 2.4f; TeleportTellRemaining = 0f; PendingDestination = Vector2.Zero; }
     }
 
     public struct ArenaBrainCreeperComponent
