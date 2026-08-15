@@ -181,7 +181,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 {
                     float px = ((x + (sx + .5f) / samples) / size) * 2f - 1f;
                     float py = ((y + (sy + .5f) / samples) / size) * 2f - 1f;
-                    if (py >= -.64f && py <= .58f && MathF.Abs(px) <= .705f - (py + .64f) * .578f) covered++;
+                    if (py >= -.64f && py <= .58f && MathF.Abs(px) <= (py + .64f) * .578f) covered++;
                 }
                 byte alpha = (byte)(covered * 255 / (samples * samples));
                 pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
