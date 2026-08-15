@@ -1339,7 +1339,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly Texture2D _octagonMask;
         private readonly Texture2D _circleMask;
         private readonly Texture2D _roundedSquareMask;
-        private readonly Dictionary<ArenaGlyphType, Texture2D> _specialGlyphMasks;
         private readonly GraphicsDevice _graphicsDevice;
         private readonly CameraSystem _cameraSystem;
         private readonly Rectangle _arena;
@@ -1356,9 +1355,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _octagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Octagon);
             _circleMask = CreatePremultipliedCircleMask(graphicsDevice);
             _roundedSquareMask = CreateRoundedSquareMask(graphicsDevice);
-            _specialGlyphMasks = new Dictionary<ArenaGlyphType, Texture2D>();
-            foreach (ArenaGlyphType glyph in new[] { ArenaGlyphType.Hexagon, ArenaGlyphType.Arrow, ArenaGlyphType.Shield, ArenaGlyphType.Starburst, ArenaGlyphType.Ring, ArenaGlyphType.SplitProng })
-                _specialGlyphMasks[glyph] = CreatePremultipliedGlyphMask(graphicsDevice, glyph);
             _cameraSystem = cameraSystem;
             _arena = arena;
         }
@@ -1627,9 +1623,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         ? IsRoundedTriangle(new Vector2(px, py))
                         : glyph == ArenaGlyphType.Diamond
                             ? IsRoundedDiamond(new Vector2(px, py))
-                            : glyph == ArenaGlyphType.Octagon
-                                ? MathF.Max(MathF.Abs(px), MathF.Abs(py)) + .4142f * MathF.Min(MathF.Abs(px), MathF.Abs(py)) <= .82f
-                                : IsSpecialGlyph(new Vector2(px, py), glyph);
+                            : MathF.Max(MathF.Abs(px), MathF.Abs(py)) + .4142f * MathF.Min(MathF.Abs(px), MathF.Abs(py)) <= .82f;
                     if (inside) coverage++;
                 }
                 byte alpha = (byte)(coverage * 255 / (supersample * supersample));
@@ -1638,22 +1632,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             texture.SetData(pixels);
             return texture;
-        }
-
-        private static bool IsSpecialGlyph(Vector2 p, ArenaGlyphType glyph)
-        {
-            if (glyph == ArenaGlyphType.Ring) { float d = p.Length(); return d <= .78f && d >= .42f; }
-            Vector2[] v = glyph switch
-            {
-                ArenaGlyphType.Hexagon => new[] { new Vector2(-.65f,-.78f),new Vector2(.65f,-.78f),new Vector2(.84f,0),new Vector2(.65f,.78f),new Vector2(-.65f,.78f),new Vector2(-.84f,0)},
-                ArenaGlyphType.Arrow => new[] { new Vector2(0,-.9f),new Vector2(.76f,-.1f),new Vector2(.34f,-.1f),new Vector2(.34f,.78f),new Vector2(-.34f,.78f),new Vector2(-.34f,-.1f),new Vector2(-.76f,-.1f)},
-                ArenaGlyphType.Shield => new[] { new Vector2(-.72f,-.72f),new Vector2(.72f,-.72f),new Vector2(.72f,.1f),new Vector2(0,.85f),new Vector2(-.72f,.1f)},
-                ArenaGlyphType.Starburst => new[] { new Vector2(0,-.9f),new Vector2(.24f,-.3f),new Vector2(.86f,-.42f),new Vector2(.38f,.05f),new Vector2(.66f,.72f),new Vector2(0,.38f),new Vector2(-.66f,.72f),new Vector2(-.38f,.05f),new Vector2(-.86f,-.42f),new Vector2(-.24f,-.3f)},
-                _ => new[] { new Vector2(-.82f,-.55f),new Vector2(-.18f,-.18f),new Vector2(0,-.86f),new Vector2(.18f,-.18f),new Vector2(.82f,-.55f),new Vector2(.34f,.05f),new Vector2(.6f,.68f),new Vector2(0,.3f),new Vector2(-.6f,.68f),new Vector2(-.34f,.05f)}
-            };
-            bool inside = false;
-            for (int i = 0, j = v.Length - 1; i < v.Length; j = i++) if ((v[i].Y > p.Y) != (v[j].Y > p.Y) && p.X < (v[j].X - v[i].X) * (p.Y - v[i].Y) / (v[j].Y - v[i].Y) + v[i].X) inside = !inside;
-            return inside;
         }
 
         private static bool IsRoundedTriangle(Vector2 point)
@@ -1752,7 +1730,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 return;
             }
 
-            Texture2D mask = visual.Glyph == ArenaGlyphType.Triangle ? _triangleMask : visual.Glyph == ArenaGlyphType.Diamond || visual.Glyph == ArenaGlyphType.Pickup ? _diamondMask : visual.Glyph == ArenaGlyphType.Octagon ? _octagonMask : _specialGlyphMasks.TryGetValue(visual.Glyph, out var special) ? special : _octagonMask;
+            Texture2D mask = visual.Glyph == ArenaGlyphType.Triangle ? _triangleMask : visual.Glyph == ArenaGlyphType.Diamond || visual.Glyph == ArenaGlyphType.Pickup ? _diamondMask : _octagonMask;
             float glyphScale = visual.Glyph == ArenaGlyphType.Triangle ? 1.25f : 1f;
             float drawWidth = width * glyphScale, drawHeight = height * glyphScale;
             Vector2 drawPosition = position + new Vector2((width - drawWidth) * .5f, (height - drawHeight) * .5f);
