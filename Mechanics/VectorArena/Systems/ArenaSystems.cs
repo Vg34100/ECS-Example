@@ -270,7 +270,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 0;
                 menu.Title = "VECTOR ARENA";
                 menu.Entries = new[] { "ARCADE MODE", "DEBUG SANDBOX", "STORY MODE  // coming soon", "SETTINGS  // coming soon", "EXIT" };
-                menu.Details = new[] { "Build a loadout and begin an endless run.", "Direct arena testing: F5 Eye, F6 Worm, F7 Brain.", "", "", "" };
+                menu.Details = new[] { "Build a loadout and begin an endless run.", "Open the card-grid sandbox to spawn and test every enemy or boss.", "", "", "" };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
