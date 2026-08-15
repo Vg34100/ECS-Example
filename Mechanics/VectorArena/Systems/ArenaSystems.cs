@@ -652,7 +652,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 ghostPosition = center + cells[i] - new Vector2(46f, 46f);
                 world.AddComponent(ghost, new PositionComponent(ghostPosition.X, ghostPosition.Y));
                 world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 92, 92), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(ghost, new ArenaBrainGhostComponent(brain.Id, offset, 1.35f));
+                world.AddComponent(ghost, new ArenaBrainGhostComponent(brain.Id, offset, 2.5f));
                 world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(92, 92), new Color(164, 92, 220), Color.Black, 3f, ArenaGlyphType.Octagon));
             }
         }
@@ -1001,10 +1001,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var ghostData = world.GetComponent<ArenaBrainGhostComponent>(ghost);
                 Entity brain = EntityLookup.Find(world, ghostData.BrainId);
                 if (brain == null || !world.TryGetComponent<PositionComponent>(brain, out var brainPosition)) continue;
-                Vector2 brainCenter = ArenaEnemySystem.GetCenter(world, brain, brainPosition.Value);
                 var position = world.GetComponent<PositionComponent>(ghost);
-                position.Value = brainCenter + ghostData.Offset - new Vector2(46f, 46f);
+                if (ghostData.DashRemaining > 0f)
+                {
+                    ghostData.DashRemaining -= deltaTime;
+                    position.Value += ghostData.DashDirection * 345f * deltaTime;
+                }
+                else
+                {
+                    Vector2 brainCenter = ArenaEnemySystem.GetCenter(world, brain, brainPosition.Value);
+                    position.Value = brainCenter + ghostData.Offset - new Vector2(46f, 46f);
+                }
                 world.AddComponent(ghost, position);
+                world.AddComponent(ghost, ghostData);
             }
             foreach (var entity in remove.Distinct()) if (world.GetEntities().Contains(entity)) world.RemoveEntity(entity);
         }
@@ -1557,6 +1566,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (_stats.ApplyDamage(world, player, 1f, ghostEntity) > 0f) world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
                 ghost.ContactCooldown = .75f;
                 world.AddComponent(ghostEntity, ghost);
+            }
+            // Mirrors are intentionally not damageable enemies.  A player shot reveals a
+            // wrong choice by provoking one committed lunge, rather than silently passing
+            // through and making the feint inconsequential.
+            foreach (var projectileEntity in world.Query<ArenaProjectileComponent, PositionComponent, ColliderComponent>())
+            {
+                var projectile = world.GetComponent<ArenaProjectileComponent>(projectileEntity);
+                if (!projectile.IsPlayerOwned || removals.Contains(projectileEntity)) continue;
+                Rectangle projectileBounds = SweptBounds(world, projectileEntity, projectile.PreviousPosition);
+                foreach (var ghostEntity in world.Query<ArenaBrainGhostComponent, PositionComponent, ColliderComponent>())
+                {
+                    if (!projectileBounds.Intersects(Bounds(world, ghostEntity))) continue;
+                    var ghost = world.GetComponent<ArenaBrainGhostComponent>(ghostEntity);
+                    Vector2 origin = Bounds(world, ghostEntity).Center.ToVector2();
+                    Vector2 direction = playerBounds.Center.ToVector2() - origin;
+                    ghost.DashDirection = direction.LengthSquared() > .001f ? Vector2.Normalize(direction) : Vector2.UnitX;
+                    ghost.DashRemaining = .46f;
+                    world.AddComponent(ghostEntity, ghost);
+                    removals.Add(projectileEntity);
+                    break;
+                }
             }
             foreach (var creeperEntity in world.Query<ArenaBrainCreeperComponent, PositionComponent, ColliderComponent>())
             {

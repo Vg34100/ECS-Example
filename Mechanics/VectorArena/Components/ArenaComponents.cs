@@ -76,7 +76,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public Vector2 Offset;
         public float Remaining;
         public float ContactCooldown;
-        public ArenaBrainGhostComponent(int brainId, Vector2 offset, float remaining = 2.3f) { BrainId = brainId; Offset = offset; Remaining = remaining; ContactCooldown = 0f; }
+        public float DashRemaining;
+        public Vector2 DashDirection;
+        public ArenaBrainGhostComponent(int brainId, Vector2 offset, float remaining = 2.3f) { BrainId = brainId; Offset = offset; Remaining = remaining; ContactCooldown = 0f; DashRemaining = 0f; DashDirection = Vector2.Zero; }
     }
 
     public struct ArenaBomberFuseComponent
