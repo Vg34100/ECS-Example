@@ -2074,7 +2074,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released))) sandboxState.Selection = (sandboxState.Selection + 1) % count;
                     if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released))) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
                     bool accept = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) || (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released);
-                    bool back = (keyboard.IsKeyDown(Keys.Back) && _previousKeyboard.IsKeyUp(Keys.Back)) || (gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
+                    // Backspace is reserved by Game1 as an application exit key; Delete is the sandbox-page back key.
+                    bool back = (keyboard.IsKeyDown(Keys.Delete) && _previousKeyboard.IsKeyUp(Keys.Delete)) || (gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
                     if (back) { sandboxState.Page = 0; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 0) { sandboxState.Page = sandboxState.Selection + 1; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 1)
@@ -2124,7 +2125,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (sandboxState.Page == 1)
                 {
-                    menu.Title = "SANDBOX // ENEMIES + BOSSES // BACKSPACE BACK";
+                    menu.Title = "SANDBOX // ENEMIES + BOSSES // DELETE BACK";
                     string[] all = Enum.GetNames(typeof(ArenaEnemyRole));
                     menu.Entries = new[] { all[0], all[1], all[2], all[3], all[4], all[5], all[6], all[7], all[8], all[9], all[10], all[11], all[12], all[13], "THE WATCHER", "THE DIVIDER", "THE FALSE MIND" };
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Octagon, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Octagon, UIPreviewShape.Octagon, UIPreviewShape.Octagon };
@@ -2134,7 +2135,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else
                 {
-                    menu.Title = "SANDBOX // RUN UPGRADES // BACKSPACE BACK";
+                    menu.Title = "SANDBOX // RUN UPGRADES // DELETE BACK";
                     menu.Entries = new[] { "RAPID FIRE", "POWER SHOT", "SPREAD", "PIERCE", "RAY CAPACITOR", "BOMB CAPACITOR" };
                     menu.Details = new[] { "Enter applies the selected modifier; repeat to stress test stacking." };
                 }
