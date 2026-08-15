@@ -1637,7 +1637,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static bool IsRoundedTriangle(Vector2 point)
         {
             Vector2 center = new Vector2(0f, .16f);
-            Vector2[] vertices = { Vector2.Lerp(new Vector2(0f, -.64f), center, .13f), Vector2.Lerp(new Vector2(.86f, .58f), center, .13f), Vector2.Lerp(new Vector2(-.86f, .58f), center, .13f) };
+            // Base width follows the equilateral-triangle ratio for this 1.22-unit height.
+            Vector2[] vertices = { Vector2.Lerp(new Vector2(0f, -.64f), center, .13f), Vector2.Lerp(new Vector2(.705f, .58f), center, .13f), Vector2.Lerp(new Vector2(-.705f, .58f), center, .13f) };
             return IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= .105f;
         }
 
