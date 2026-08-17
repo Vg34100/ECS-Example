@@ -1382,7 +1382,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         var hole = world.CreateEntity();
                         world.AddComponent(hole, new PositionComponent(center.X + aim.Direction.X * 88f, center.Y + aim.Direction.Y * 88f));
-                        world.AddComponent(hole, new ArenaBlackHoleComponent(5f, 220f, 470f));
+                        world.AddComponent(hole, new ArenaBlackHoleComponent(5f, 220f, 285f));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Blink && world.TryGetComponent<PositionComponent>(entity, out var position))
                     {
@@ -1953,7 +1953,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float distance = 4f + i * 8f;
                 var splatter = world.CreateEntity();
                 world.AddComponent(splatter, new PositionComponent(center.X + MathF.Cos(angle) * distance, center.Y + MathF.Sin(angle) * distance));
-                Color splatterColor = Color.Lerp(accent, new Color(128, 128, 128), .20f);
+                float desaturation = i == 0 ? .08f : i == 1 ? .24f : .40f;
+                Color splatterColor = Color.Lerp(accent, new Color(128, 128, 128), desaturation);
                 world.AddComponent(splatter, new ArenaSplatterComponent(10f + (i % 3) * 5f, splatterColor, 1.0f + (i % 3) * .22f));
             }
         }
