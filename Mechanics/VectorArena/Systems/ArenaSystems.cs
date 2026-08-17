@@ -448,7 +448,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             int count = 0;
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>())
-                if (!world.GetComponent<StatsComponent>(entity).IsDead) count++;
+            {
+                var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
+                // Spikes are persistent hazards. They may remain from a prior wave, but never hold
+                // the director hostage; every combat enemy and boss continues to gate progression.
+                if (enemy.Role != ArenaEnemyRole.Spikes && !world.GetComponent<StatsComponent>(entity).IsDead) count++;
+            }
             return count;
         }
 
