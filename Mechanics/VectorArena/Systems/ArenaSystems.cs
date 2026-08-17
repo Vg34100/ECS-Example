@@ -509,9 +509,31 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (role == ArenaEnemyRole.Splitter)
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
+            AddVisualMotion(world, enemy, role);
             var telegraph = world.CreateEntity();
             world.AddComponent(telegraph, new PositionComponent(spawn.X, spawn.Y));
             world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent());
+        }
+
+        private static void AddVisualMotion(World world, Entity enemy, ArenaEnemyRole role)
+        {
+            var motion = role switch
+            {
+                ArenaEnemyRole.Turret => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, .72f),
+                ArenaEnemyRole.Walls => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, -.46f),
+                ArenaEnemyRole.Rayer => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin | ArenaVisualMotionMode.Pulse, .24f, pulseAmount: .045f, pulseFrequency: 2.0f),
+                ArenaEnemyRole.Hunter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .26f),
+                ArenaEnemyRole.Seeker => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f),
+                ArenaEnemyRole.Orbiter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin | ArenaVisualMotionMode.Wave, 1.1f, bankAngle: .12f, pulseFrequency: 3.4f),
+                ArenaEnemyRole.Spikes => new ArenaVisualMotionComponent(ArenaVisualMotionMode.KnockbackSpin, spinRate: 5.2f),
+                ArenaEnemyRole.Charger => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.ChargeAnticipation, bankAngle: .16f),
+                ArenaEnemyRole.Bomber => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .10f, pulseFrequency: 2.6f),
+                ArenaEnemyRole.Warder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .055f, pulseFrequency: 1.5f),
+                ArenaEnemyRole.Shielder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .045f, pulseFrequency: 1.9f),
+                ArenaEnemyRole.Splitter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Wave, bankAngle: .13f, pulseFrequency: 2.1f),
+                _ => new ArenaVisualMotionComponent(ArenaVisualMotionMode.None)
+            };
+            if (motion.Mode != ArenaVisualMotionMode.None) world.AddComponent(enemy, motion);
         }
     }
 
@@ -624,6 +646,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else world.AddComponent(segment, new FollowEntityComponent(leaderId, 205f, 46f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent(138f));
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Hexagon));
+                world.AddComponent(segment, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Wave, bankAngle: .085f, pulseFrequency: 2.4f, phase: i * .48f));
                 leaderId = segment.Id;
             }
         }
@@ -1991,6 +2014,35 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     visual.RecoilTimer = Math.Max(0f, visual.RecoilTimer - deltaTime);
                     target *= new Vector2(0.86f, 1.15f);
                 }
+                if (world.TryGetComponent<ArenaVisualMotionComponent>(entity, out var motion))
+                {
+                    motion.Phase += deltaTime;
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.ConstantSpin))
+                        visual.Rotation += motion.SpinRate * deltaTime;
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.MovementBank) && world.TryGetComponent<VelocityComponent>(entity, out var moving))
+                    {
+                        float speed = moving.Value.Length();
+                        float bank = speed > 4f ? MathHelper.Clamp(moving.Value.X / speed, -1f, 1f) * motion.BankAngle : 0f;
+                        visual.Rotation += bank - motion.AppliedBank;
+                        motion.AppliedBank = bank;
+                    }
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.Wave))
+                    {
+                        float wave = MathF.Sin(motion.Phase * motion.PulseFrequency) * motion.BankAngle;
+                        visual.Rotation += wave - motion.AppliedWave;
+                        motion.AppliedWave = wave;
+                    }
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.Pulse))
+                        target *= 1f + MathF.Sin(motion.Phase * motion.PulseFrequency) * motion.PulseAmount;
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.ChargeAnticipation) && world.TryGetComponent<ArenaLeapChargeComponent>(entity, out var leap) && leap.IsWindingUp)
+                        target *= new Vector2(.86f, 1.13f);
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.KnockbackSpin) && world.TryGetComponent<KnockbackComponent>(entity, out var knockback))
+                    {
+                        float direction = knockback.Velocity.X < 0f ? -1f : 1f;
+                        visual.Rotation += direction * motion.SpinRate * MathHelper.Clamp(knockback.Velocity.Length() / 300f, .25f, 2.2f) * deltaTime;
+                    }
+                    world.AddComponent(entity, motion);
+                }
                 if (isPlayer)
                 {
                     // Spring response belongs to the controllable player; enemy silhouettes remain crisp and readable.
@@ -2389,10 +2441,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             float width = Math.Max(1, visual.DisplaySize.X);
             float height = Math.Max(1, visual.DisplaySize.Y);
+            Vector2 center = position + new Vector2(width, height) * .5f;
             if (visual.Glyph == ArenaGlyphType.Square)
             {
-                _spriteBatch.Draw(_roundedSquareMask, new Rectangle((int)position.X + 2, (int)position.Y + 3, (int)width, (int)height), new Color(10, 8, 14, 210));
-                _spriteBatch.Draw(_roundedSquareMask, new Rectangle((int)position.X, (int)position.Y, (int)width, (int)height), visual.FillColor);
+                DrawRotatedGlyph(_roundedSquareMask, center + new Vector2(2f, 3f), width, height, visual.Rotation, new Color(10, 8, 14, 210));
+                DrawRotatedGlyph(_roundedSquareMask, center, width, height, visual.Rotation, visual.FillColor);
                 return;
             }
 
@@ -2408,37 +2461,41 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             };
             float glyphScale = visual.Glyph == ArenaGlyphType.Triangle ? 1.25f : 1f;
             float drawWidth = width * glyphScale, drawHeight = height * glyphScale;
-            Vector2 drawPosition = position + new Vector2((width - drawWidth) * .5f, (height - drawHeight) * .5f);
-            var shadowBounds = new Rectangle((int)drawPosition.X + 2, (int)drawPosition.Y + 3, (int)drawWidth, (int)drawHeight);
-            var fillBounds = new Rectangle((int)drawPosition.X, (int)drawPosition.Y, (int)drawWidth, (int)drawHeight);
-            _spriteBatch.Draw(mask, shadowBounds, new Color(10, 8, 14, 210));
-            _spriteBatch.Draw(mask, fillBounds, visual.FillColor);
+            DrawRotatedGlyph(mask, center + new Vector2(2f, 3f), drawWidth, drawHeight, visual.Rotation, new Color(10, 8, 14, 210));
+            DrawRotatedGlyph(mask, center, drawWidth, drawHeight, visual.Rotation, visual.FillColor);
             return;
 
-            Vector2 center = position + new Vector2(width, height) * 0.5f;
+            Vector2 legacyCenter = position + new Vector2(width, height) * 0.5f;
             Vector2[] points = visual.Glyph switch
             {
                 ArenaGlyphType.Triangle => new[]
                 {
-                    center + new Vector2(0, -height * 0.65f), center + new Vector2(width * 0.6f, height * 0.5f), center + new Vector2(-width * 0.6f, height * 0.5f)
+                    legacyCenter + new Vector2(0, -height * 0.65f), legacyCenter + new Vector2(width * 0.6f, height * 0.5f), legacyCenter + new Vector2(-width * 0.6f, height * 0.5f)
                 },
                 ArenaGlyphType.Diamond => new[]
                 {
-                    center + new Vector2(0, -height * 0.65f), center + new Vector2(width * 0.65f, 0), center + new Vector2(0, height * 0.65f), center + new Vector2(-width * 0.65f, 0)
+                    legacyCenter + new Vector2(0, -height * 0.65f), legacyCenter + new Vector2(width * 0.65f, 0), legacyCenter + new Vector2(0, height * 0.65f), legacyCenter + new Vector2(-width * 0.65f, 0)
                 },
-                ArenaGlyphType.Octagon => Octagon(center, Math.Max(width, height) * 0.62f),
+                ArenaGlyphType.Octagon => Octagon(legacyCenter, Math.Max(width, height) * 0.62f),
                 _ => new[]
                 {
-                    center + new Vector2(0, -height * 0.5f), center + new Vector2(width * 0.5f, 0), center + new Vector2(0, height * 0.5f), center + new Vector2(-width * 0.5f, 0)
+                    legacyCenter + new Vector2(0, -height * 0.5f), legacyCenter + new Vector2(width * 0.5f, 0), legacyCenter + new Vector2(0, height * 0.5f), legacyCenter + new Vector2(-width * 0.5f, 0)
                 }
             };
             // Ink shadow gives the shapes separation without the chunky nested outline that made small triangles look pixelated.
             Vector2[] shadow = new Vector2[points.Length];
             for (int i = 0; i < points.Length; i++) shadow[i] = points[i] + new Vector2(2f, 3f);
             DrawFilledPolygon(shadow, new Color(10, 8, 14, 210));
-            DrawFilledPolygon(ScalePoints(points, center, 0.90f), visual.FillColor);
+            DrawFilledPolygon(ScalePoints(points, legacyCenter, 0.90f), visual.FillColor);
             if (visual.Glyph == ArenaGlyphType.Octagon)
-                _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - 2, (int)center.Y - 2, 4, 4), visual.FillColor);
+                _spriteBatch.Draw(_pixel, new Rectangle((int)legacyCenter.X - 2, (int)legacyCenter.Y - 2, 4, 4), visual.FillColor);
+        }
+
+        private void DrawRotatedGlyph(Texture2D texture, Vector2 center, float width, float height, float rotation, Color color)
+        {
+            _spriteBatch.Draw(texture, center, null, color, rotation,
+                new Vector2(texture.Width * .5f, texture.Height * .5f),
+                new Vector2(width / texture.Width, height / texture.Height), SpriteEffects.None, 0f);
         }
 
         private static Vector2[] ScalePoints(Vector2[] points, Vector2 center, float scale)

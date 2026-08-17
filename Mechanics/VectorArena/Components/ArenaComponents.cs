@@ -28,6 +28,18 @@ namespace ECS_Base.Mechanics.VectorArena.Components
 
     public enum ArenaBossKind { Eye, Worm, Brain }
     public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, RayCapacitor, BombCapacitor, ReinforcedHull }
+
+    [Flags]
+    public enum ArenaVisualMotionMode
+    {
+        None = 0,
+        ConstantSpin = 1,
+        MovementBank = 2,
+        Pulse = 4,
+        ChargeAnticipation = 8,
+        KnockbackSpin = 16,
+        Wave = 32
+    }
     public enum ArenaLoadoutWeapon { SingleShot, SpreadShot, RayGun, Piercer, Pulse }
     public enum ArenaLoadoutAbility { Bomb, Freeze, Shield, BlackHole, Blink }
     public enum ArenaMetaUpgrade { FireCircuit, HullPlating, BombCell, RayCapacitor, DashCore }
@@ -552,6 +564,25 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             AccelerationPulse = 0f;
             Rotation = 0f;
             Glyph = glyph;
+        }
+    }
+
+    /// <summary>Reusable presentation behavior layered over a glyph; it never changes gameplay collision or steering.</summary>
+    public struct ArenaVisualMotionComponent
+    {
+        public ArenaVisualMotionMode Mode;
+        public float SpinRate;
+        public float BankAngle;
+        public float PulseAmount;
+        public float PulseFrequency;
+        public float Phase;
+        public float AppliedBank;
+        public float AppliedWave;
+
+        public ArenaVisualMotionComponent(ArenaVisualMotionMode mode, float spinRate = 0f, float bankAngle = 0f, float pulseAmount = 0f, float pulseFrequency = 1f, float phase = 0f)
+        {
+            Mode = mode; SpinRate = spinRate; BankAngle = bankAngle; PulseAmount = pulseAmount;
+            PulseFrequency = pulseFrequency; Phase = phase; AppliedBank = 0f; AppliedWave = 0f;
         }
     }
 }
