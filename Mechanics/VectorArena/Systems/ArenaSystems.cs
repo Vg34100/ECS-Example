@@ -533,10 +533,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaEnemyRole.Orbiter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin | ArenaVisualMotionMode.Wave, 1.1f, bankAngle: .12f, pulseFrequency: 3.4f),
                 ArenaEnemyRole.Spikes => new ArenaVisualMotionComponent(ArenaVisualMotionMode.KnockbackSpin | ArenaVisualMotionMode.Pulse, spinRate: 5.2f, pulseAmount: .04f, pulseFrequency: 1.4f),
                 ArenaEnemyRole.Charger => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ChargeAnticipation | ArenaVisualMotionMode.Pulse, pulseAmount: .04f, pulseFrequency: 1.4f),
-                ArenaEnemyRole.Bomber => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .16f, pulseFrequency: 2.6f),
+                ArenaEnemyRole.Bomber => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .07f, pulseFrequency: 2.6f),
                 ArenaEnemyRole.Warder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.Pulse, bankAngle: .14f, pulseAmount: .10f, pulseFrequency: 1.5f),
                 ArenaEnemyRole.Shielder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.Pulse, bankAngle: .16f, pulseAmount: .09f, pulseFrequency: 1.9f),
-                ArenaEnemyRole.Splitter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Wave, bankAngle: .13f, pulseFrequency: 2.1f),
+                ArenaEnemyRole.Splitter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .11f, pulseFrequency: 2.1f),
                 _ => new ArenaVisualMotionComponent(ArenaVisualMotionMode.None)
             };
             if (motion.Mode != ArenaVisualMotionMode.None) world.AddComponent(enemy, motion);
@@ -573,6 +573,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, new BossPresentationComponent(definition.Name));
                 world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));
                 world.AddComponent(boss, new ArenaVisualComponent(size, definition.Color, Color.Black, 3f, ArenaGlyphType.Octagon));
+                if (kind == ArenaBossKind.Eye)
+                    world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f));
+                else if (kind == ArenaBossKind.Brain)
+                    world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .055f, pulseFrequency: 1.35f));
                 Vector2 arenaCenter = new Vector2(_arena.Center.X, _arena.Center.Y);
                 if (kind == ArenaBossKind.Worm)
                 {
@@ -652,7 +656,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else world.AddComponent(segment, new FollowEntityComponent(leaderId, 205f, 46f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent(138f));
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Hexagon));
-                world.AddComponent(segment, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Wave, bankAngle: .085f, pulseFrequency: 2.4f, phase: i * .48f));
+                world.AddComponent(segment, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Wave, bankAngle: .17f, pulseFrequency: 2.4f, phase: i * .48f));
                 leaderId = segment.Id;
             }
         }
@@ -718,6 +722,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(minion, new DeathDespawnComponent(1f));
                 world.AddComponent(minion, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, 118f));
                 world.AddComponent(minion, new ArenaVisualComponent(new Vector2(12, 12), new Color(238, 103, 119), Color.Black, 2f, ArenaGlyphType.Triangle));
+                world.AddComponent(minion, new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, 2.1f));
                 SpawnBossTelegraph(world, spawn, 16f);
             }
         }
@@ -2062,7 +2067,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             if (offset.LengthSquared() > .001f)
                             {
                                 float desired = MathF.Atan2(offset.Y, offset.X) + MathF.PI * .5f;
-                                visual.Rotation = MathHelper.Lerp(visual.Rotation, desired, MathHelper.Clamp(deltaTime * 5f, 0f, 1f));
+                                float difference = MathHelper.WrapAngle(desired - visual.Rotation);
+                                visual.Rotation += difference * MathHelper.Clamp(deltaTime * 5f, 0f, 1f);
                             }
                         }
                     }
@@ -2075,7 +2081,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.Pulse))
                         target *= 1f + MathF.Sin(motion.Phase * motion.PulseFrequency) * motion.PulseAmount;
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.ChargeAnticipation) && world.TryGetComponent<ArenaLeapChargeComponent>(entity, out var leap) && leap.IsWindingUp)
-                        target *= new Vector2(.72f, 1.30f);
+                    {
+                        // Anticipation squashes along the locked leap axis and expands across
+                        // it.  The circle therefore visibly prepares in the direction it will go.
+                        target *= MathF.Abs(leap.Direction.X) >= MathF.Abs(leap.Direction.Y)
+                            ? new Vector2(.72f, 1.30f)
+                            : new Vector2(1.30f, .72f);
+                    }
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.KnockbackSpin) && world.TryGetComponent<KnockbackComponent>(entity, out var knockback))
                     {
                         float direction = knockback.Velocity.X < 0f ? -1f : 1f;
@@ -2086,7 +2098,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.TryGetComponent<TimedRadialFireComponent>(entity, out var radial) && radial.Cooldown > radial.Interval - .10f)
                     target *= 1.15f;
                 if (world.TryGetComponent<DamageFlashComponent>(entity, out var impactFlash) && impactFlash.FlashOn)
-                    target *= 1.12f;
+                    target *= Math.Max(visual.BaseSize.X, visual.BaseSize.Y) >= 48f ? 1.04f : 1.09f;
                 if (isPlayer)
                 {
                     // Spring response belongs to the controllable player; enemy silhouettes remain crisp and readable.
@@ -2095,7 +2107,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else
                 {
-                    visual.DisplaySize = target;
+                    // Pulse, recoil and anticipation ease into their target dimensions.
+                    // This also prevents the old one-frame growth that read as an offset jump.
+                    visual.DisplaySize = Vector2.Lerp(visual.DisplaySize, target, MathHelper.Clamp(deltaTime * 12f, 0f, 1f));
                     visual.DeformationVelocity = Vector2.Zero;
                 }
                 world.AddComponent(entity, visual);
@@ -2128,7 +2142,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
                 if (world.TryGetComponent<DamageFlashComponent>(entity, out var flash) && flash.FlashOn)
                     visual.FillColor = flash.FlashColor;
-                var pos = world.GetComponent<PositionComponent>(entity).Value;
+                var pos = world.GetComponent<PositionComponent>(entity).Value + (visual.BaseSize - visual.DisplaySize) * .5f;
                 DrawGlyph(pos, visual);
             }
             _spriteBatch.End();
@@ -2198,8 +2212,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
                 // Two antialiased circle masks give the Warder a defined vector rim rather
                 // than the fuzzy, low-contrast disc it previously read as.
-                DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(100, 240, 180, 145));
-                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(58, 172, 120, 58));
+                DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(100, 240, 180, 92));
+                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(58, 172, 120, 26));
             }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
@@ -2465,7 +2479,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static Texture2D CreatePremultipliedCircleMask(GraphicsDevice graphicsDevice)
         {
-            const int size = 128, supersample = 4;
+            // Warder fields are much larger than bullets, so use a denser mask than the
+            // original 128px version to keep their expanded edge genuinely smooth.
+            const int size = 256, supersample = 4;
             var texture = new Texture2D(graphicsDevice, size, size);
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)

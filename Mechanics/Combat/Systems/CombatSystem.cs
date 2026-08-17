@@ -80,7 +80,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                                 if (world.TryGetComponent<ArenaEnemyComponent>(enemyEntity, out var arenaEnemy))
                                 {
                                     if (arenaEnemy.Role == ArenaEnemyRole.Spikes)
-                                        world.AddComponent(enemyEntity, new KnockbackComponent(knockDir * 620f, decay: 3.2f));
+                                        world.AddComponent(enemyEntity, new KnockbackComponent(knockDir * 620f, decay: 1.85f));
                                 }
                                 else
                                 {
