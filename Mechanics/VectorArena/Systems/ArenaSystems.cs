@@ -1371,7 +1371,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     else if (loadout.Ability == ArenaLoadoutAbility.Freeze)
                     {
                         var freeze = world.CreateEntity();
-                        world.AddComponent(freeze, new ArenaFreezeFieldComponent());
+                        world.AddComponent(freeze, new ArenaFreezeFieldComponent(entity.Id));
                         world.AddComponent(freeze, new PositionComponent(center.X, center.Y));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Shield)
@@ -1434,8 +1434,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
                 var bomb = world.CreateEntity();
                 world.AddComponent(bomb, new PositionComponent(center.X + offset.X, center.Y + offset.Y));
-                world.AddComponent(bomb, new ArenaBombComponent(.16f));
-                world.AddComponent(bomb, new AreaDamageComponent(76f + radiusBonus * .52f, i == 0 ? 10f : 3f, Faction.Enemy, i * .018f, .16f));
+                world.AddComponent(bomb, new ArenaBombComponent(.32f));
+                world.AddComponent(bomb, new AreaDamageComponent(76f + radiusBonus * .52f, i == 0 ? 10f : 3f, Faction.Enemy, i * .05f, .32f));
             }
         }
 
@@ -1483,6 +1483,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var freeze = world.GetComponent<ArenaFreezeFieldComponent>(field);
                 freeze.Remaining -= deltaTime;
+                Entity owner = EntityLookup.Find(world, freeze.OwnerId);
+                if (owner != null && world.TryGetComponent<PositionComponent>(owner, out var ownerPosition))
+                {
+                    Vector2 ownerCenter = ArenaEnemySystem.GetCenter(world, owner, ownerPosition.Value);
+                    world.AddComponent(field, new PositionComponent(ownerCenter.X, ownerCenter.Y));
+                }
                 if (freeze.Remaining <= 0f) removeEffects.Add(field); else world.AddComponent(field, freeze);
             }
             foreach (var field in world.Query<ArenaFreezeFieldComponent, PositionComponent>())
@@ -1493,7 +1499,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     Vector2 enemyCenter = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
                     if (Vector2.DistanceSquared(center, enemyCenter) <= freeze.Radius * freeze.Radius)
+                    {
                         world.AddComponent(enemy, new ArenaFrozenComponent(.14f));
+                        if (world.TryGetComponent<VelocityComponent>(enemy, out var velocity)) { velocity.Value = Vector2.Zero; world.AddComponent(enemy, velocity); }
+                    }
                 }
             }
 
@@ -1516,7 +1525,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     float distance = offset.Length();
                     if (distance < 3f || distance > effect.Radius) continue;
                     var velocity = world.GetComponent<VelocityComponent>(enemy);
-                    velocity.Value += offset / distance * effect.PullSpeed * (1f - distance / effect.Radius) * deltaTime;
+                    Vector2 pull = offset / distance * effect.PullSpeed * (1f - distance / effect.Radius) * deltaTime;
+                    // This system runs after normal steering. Direct position movement makes the gravity force real,
+                    // instead of allowing the next target-seek update to erase it.
+                    position.Value += pull;
+                    velocity.Value += pull * 3f;
+                    world.AddComponent(enemy, position);
                     world.AddComponent(enemy, velocity);
                 }
                 world.AddComponent(hole, effect);
@@ -1933,14 +1947,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(shard, new PositionComponent(center.X, center.Y));
                 world.AddComponent(shard, new ArenaShardComponent(new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 105f + i * 10f, 5f + (i % 2) * 3f, i % 2 == 0 ? Color.Black : accent));
             }
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 3; i++)
             {
                 float angle = seed * .19f + i * MathF.Tau / 7f;
-                float distance = 3f + (i % 3) * 7f;
+                float distance = 4f + i * 8f;
                 var splatter = world.CreateEntity();
                 world.AddComponent(splatter, new PositionComponent(center.X + MathF.Cos(angle) * distance, center.Y + MathF.Sin(angle) * distance));
-                float tint = i % 3 == 0 ? 1.18f : i % 3 == 1 ? .72f : .94f;
-                Color splatterColor = new Color((byte)Math.Min(255, accent.R * tint), (byte)Math.Min(255, accent.G * tint), (byte)Math.Min(255, accent.B * tint));
+                Color splatterColor = Color.Lerp(accent, new Color(128, 128, 128), .20f);
                 world.AddComponent(splatter, new ArenaSplatterComponent(10f + (i % 3) * 5f, splatterColor, 1.0f + (i % 3) * .22f));
             }
         }
@@ -2279,12 +2292,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<ArenaSplatterComponent, PositionComponent>())
             {
                 var splatter = world.GetComponent<ArenaSplatterComponent>(entity);
-                float fade = MathHelper.Clamp(splatter.Lifetime / splatter.InitialLifetime, 0f, 1f);
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
-                byte alpha = (byte)(fade * 220f);
-                Color fill = new Color((byte)(splatter.Color.R * .72f), (byte)(splatter.Color.G * .72f), (byte)(splatter.Color.B * .72f), alpha);
+                Color fill = new Color((byte)(splatter.Color.R * .82f), (byte)(splatter.Color.G * .82f), (byte)(splatter.Color.B * .82f), (byte)255);
                 DrawSmoothCircle(center, splatter.Radius, fill);
-                DrawSmoothCircle(center + new Vector2(splatter.Radius * .52f, -splatter.Radius * .26f), splatter.Radius * .52f, new Color(fill.R, fill.G, fill.B, (byte)(alpha * .86f)));
+                DrawSmoothCircle(center + new Vector2(splatter.Radius * .52f, -splatter.Radius * .26f), splatter.Radius * .52f, fill);
             }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
@@ -2310,12 +2321,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float progress = area.HasApplied
                     ? 1f - MathHelper.Clamp(area.VisualRemaining / Math.Max(.001f, area.VisualLifetime), 0f, 1f)
                     : MathHelper.Clamp(1f - area.Delay / .2f, 0f, 1f);
-                float eased = 1f - MathF.Pow(1f - progress, 3f);
+                float eased = MathF.Sin(progress * MathF.PI * .5f);
                 float radius = area.HasApplied ? MathHelper.Lerp(24f, area.Radius, eased) : MathHelper.Lerp(9f, 24f, eased);
                 float alpha = area.HasApplied ? MathHelper.Lerp(255f, 0f, progress) : 255f;
-                DrawSmoothCircle(position + new Vector2(3f, 4f), radius + 3f, new Color((byte)24, (byte)10, (byte)19, (byte)(alpha * .82f)));
-                DrawSmoothCircle(position, radius, new Color((byte)255, (byte)118, (byte)91, (byte)(alpha * .94f)));
-                DrawSmoothCircle(position + new Vector2(-radius * .2f, radius * .1f), radius * .54f, new Color((byte)255, (byte)223, (byte)184, (byte)(alpha * .92f)));
+                DrawSmoothCircle(position + new Vector2(3f, 4f), radius + 3f, new Color((byte)30, (byte)8, (byte)14, (byte)(alpha * .86f)));
+                DrawSmoothCircle(position, radius, new Color((byte)160, (byte)38, (byte)51, (byte)(alpha * .96f)));
+                DrawSmoothCircle(position + new Vector2(-radius * .2f, radius * .1f), radius * .54f, new Color((byte)121, (byte)26, (byte)42, (byte)(alpha * .95f)));
             }
             foreach (var entity in world.Query<ArenaBlackHoleComponent, PositionComponent>())
             {

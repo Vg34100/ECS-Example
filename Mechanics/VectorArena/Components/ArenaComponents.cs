@@ -252,7 +252,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Remaining;
         public float InitialRemaining;
         public float Radius;
-        public ArenaFreezeFieldComponent(float remaining = 2.8f, float radius = 170f) { Remaining = remaining; InitialRemaining = remaining; Radius = radius; }
+        public int OwnerId;
+        public ArenaFreezeFieldComponent(int ownerId = -1, float remaining = 2.8f, float radius = 170f) { Remaining = remaining; InitialRemaining = remaining; Radius = radius; OwnerId = ownerId; }
     }
 
     public struct ArenaBlackHoleComponent
