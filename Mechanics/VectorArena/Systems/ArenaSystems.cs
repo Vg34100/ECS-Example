@@ -1398,6 +1398,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(entity, new InvulnerabilityComponent(.38f));
                         var burst = world.CreateEntity();
                         world.AddComponent(burst, new PositionComponent(center.X, center.Y));
+                        world.AddComponent(burst, new ArenaBombComponent(.18f));
                         world.AddComponent(burst, new AreaDamageComponent(92f, 12f, Faction.Enemy, 0f, .18f));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.PhaseDash && world.TryGetComponent<ArenaDashComponent>(entity, out var phaseDash))
@@ -1425,16 +1426,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static void SpawnBombCluster(World world, Vector2 center, float radiusBonus)
         {
             // A fast, overlapping cluster reads as a violent local detonation rather than one expanding polygon.
-            const int count = 8;
+            const int count = 5;
             for (int i = 0; i < count; i++)
             {
                 float angle = i * MathF.Tau / count + .21f;
-                float distance = i == 0 ? 0f : 22f + (i % 3) * 15f;
+                float distance = i == 0 ? 0f : 34f + (i % 2) * 22f;
                 Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
                 var bomb = world.CreateEntity();
                 world.AddComponent(bomb, new PositionComponent(center.X + offset.X, center.Y + offset.Y));
-                world.AddComponent(bomb, new ArenaBombComponent(.25f));
-                world.AddComponent(bomb, new AreaDamageComponent(58f + radiusBonus * .42f, i == 0 ? 12f : 4f, Faction.Enemy, i * .024f, .25f));
+                world.AddComponent(bomb, new ArenaBombComponent(.16f));
+                world.AddComponent(bomb, new AreaDamageComponent(76f + radiusBonus * .52f, i == 0 ? 10f : 3f, Faction.Enemy, i * .018f, .16f));
             }
         }
 
@@ -1478,15 +1479,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var removeEffects = new List<Entity>();
             var removeFrozen = new List<Entity>();
-            bool freezing = false;
             foreach (var field in world.Query<ArenaFreezeFieldComponent>())
             {
                 var freeze = world.GetComponent<ArenaFreezeFieldComponent>(field);
                 freeze.Remaining -= deltaTime;
-                if (freeze.Remaining <= 0f) removeEffects.Add(field); else { freezing = true; world.AddComponent(field, freeze); }
+                if (freeze.Remaining <= 0f) removeEffects.Add(field); else world.AddComponent(field, freeze);
             }
-            if (freezing)
-                foreach (var enemy in world.Query<ArenaEnemyComponent>()) world.AddComponent(enemy, new ArenaFrozenComponent(.14f));
+            foreach (var field in world.Query<ArenaFreezeFieldComponent, PositionComponent>())
+            {
+                var freeze = world.GetComponent<ArenaFreezeFieldComponent>(field);
+                Vector2 center = world.GetComponent<PositionComponent>(field).Value;
+                foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
+                {
+                    Vector2 enemyCenter = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
+                    if (Vector2.DistanceSquared(center, enemyCenter) <= freeze.Radius * freeze.Radius)
+                        world.AddComponent(enemy, new ArenaFrozenComponent(.14f));
+                }
+            }
 
             foreach (var entity in world.Query<ArenaFrozenComponent>())
             {
@@ -1927,10 +1936,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             for (int i = 0; i < 7; i++)
             {
                 float angle = seed * .19f + i * MathF.Tau / 7f;
-                float distance = 2f + (i % 4) * 4f;
+                float distance = 3f + (i % 3) * 7f;
                 var splatter = world.CreateEntity();
                 world.AddComponent(splatter, new PositionComponent(center.X + MathF.Cos(angle) * distance, center.Y + MathF.Sin(angle) * distance));
-                world.AddComponent(splatter, new ArenaSplatterComponent(5f + (i % 3) * 3.5f, accent, 1.05f + (i % 3) * .22f));
+                float tint = i % 3 == 0 ? 1.18f : i % 3 == 1 ? .72f : .94f;
+                Color splatterColor = new Color((byte)Math.Min(255, accent.R * tint), (byte)Math.Min(255, accent.G * tint), (byte)Math.Min(255, accent.B * tint));
+                world.AddComponent(splatter, new ArenaSplatterComponent(10f + (i % 3) * 5f, splatterColor, 1.0f + (i % 3) * .22f));
             }
         }
 
@@ -2270,10 +2281,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var splatter = world.GetComponent<ArenaSplatterComponent>(entity);
                 float fade = MathHelper.Clamp(splatter.Lifetime / splatter.InitialLifetime, 0f, 1f);
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
-                byte alpha = (byte)(fade * 72f);
+                byte alpha = (byte)(fade * 220f);
                 Color fill = new Color((byte)(splatter.Color.R * .72f), (byte)(splatter.Color.G * .72f), (byte)(splatter.Color.B * .72f), alpha);
                 DrawSmoothCircle(center, splatter.Radius, fill);
-                DrawSmoothCircle(center + new Vector2(splatter.Radius * .55f, -splatter.Radius * .22f), splatter.Radius * .43f, new Color(fill.R, fill.G, fill.B, (byte)(alpha * .7f)));
+                DrawSmoothCircle(center + new Vector2(splatter.Radius * .52f, -splatter.Radius * .26f), splatter.Radius * .52f, new Color(fill.R, fill.G, fill.B, (byte)(alpha * .86f)));
             }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
@@ -2299,25 +2310,42 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float progress = area.HasApplied
                     ? 1f - MathHelper.Clamp(area.VisualRemaining / Math.Max(.001f, area.VisualLifetime), 0f, 1f)
                     : MathHelper.Clamp(1f - area.Delay / .2f, 0f, 1f);
-                float radius = area.HasApplied ? MathHelper.Lerp(13f, area.Radius, progress) : MathHelper.Lerp(5f, 13f, progress);
-                float alpha = area.HasApplied ? MathHelper.Lerp(190f, 0f, progress) : 150f;
-                DrawSmoothCircle(position + new Vector2(2f, 3f), radius + 2f, new Color((byte)24, (byte)10, (byte)19, (byte)(alpha * .68f)));
-                DrawSmoothCircle(position, radius, new Color((byte)255, (byte)118, (byte)91, (byte)(alpha * .50f)));
-                DrawSmoothCircle(position + new Vector2(-radius * .2f, radius * .1f), radius * .54f, new Color((byte)255, (byte)223, (byte)184, (byte)(alpha * .72f)));
+                float eased = 1f - MathF.Pow(1f - progress, 3f);
+                float radius = area.HasApplied ? MathHelper.Lerp(24f, area.Radius, eased) : MathHelper.Lerp(9f, 24f, eased);
+                float alpha = area.HasApplied ? MathHelper.Lerp(255f, 0f, progress) : 255f;
+                DrawSmoothCircle(position + new Vector2(3f, 4f), radius + 3f, new Color((byte)24, (byte)10, (byte)19, (byte)(alpha * .82f)));
+                DrawSmoothCircle(position, radius, new Color((byte)255, (byte)118, (byte)91, (byte)(alpha * .94f)));
+                DrawSmoothCircle(position + new Vector2(-radius * .2f, radius * .1f), radius * .54f, new Color((byte)255, (byte)223, (byte)184, (byte)(alpha * .92f)));
             }
             foreach (var entity in world.Query<ArenaBlackHoleComponent, PositionComponent>())
             {
                 var hole = world.GetComponent<ArenaBlackHoleComponent>(entity);
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                float life = MathHelper.Clamp(hole.Remaining / hole.InitialRemaining, 0f, 1f);
                 float pulse = 1f + MathF.Sin(hole.Remaining * 9f) * .08f;
-                DrawSmoothCircle(center + new Vector2(2f, 3f), 24f * pulse, new Color(9, 6, 16, 210));
-                DrawSmoothCircle(center, 21f * pulse, new Color(35, 18, 62, 220));
-                DrawPolygon(Octagon(center, hole.Radius), new Color(178, 121, 235, 85), 1.2f);
+                DrawSmoothCircle(center + new Vector2(3f, 4f), 31f * pulse, new Color(9, 6, 16, 240));
+                DrawSmoothCircle(center, 27f * pulse, new Color(64, 31, 104, 255));
+                DrawSmoothCircle(center, 13f * pulse, new Color(7, 5, 12, 255));
+                DrawPolygon(Octagon(center, hole.Radius), new Color((byte)178, (byte)121, (byte)235, (byte)(105f * life)), 2f);
             }
-            bool frozen = world.Query<ArenaFreezeFieldComponent>().Any();
-            if (frozen)
-                foreach (var player in world.Query<PlayerComponent, PositionComponent>())
-                    DrawPolygon(Octagon(ArenaEnemySystem.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value), 32f), new Color(135, 218, 255, 170), 2f);
+            foreach (var field in world.Query<ArenaFreezeFieldComponent, PositionComponent>())
+            {
+                var freeze = world.GetComponent<ArenaFreezeFieldComponent>(field);
+                Vector2 center = world.GetComponent<PositionComponent>(field).Value;
+                float life = MathHelper.Clamp(freeze.Remaining / freeze.InitialRemaining, 0f, 1f);
+                DrawSmoothCircle(center, freeze.Radius, new Color((byte)84, (byte)184, (byte)235, (byte)(32f * life)));
+                DrawPolygon(Octagon(center, freeze.Radius), new Color((byte)160, (byte)234, (byte)255, (byte)(210f * life)), 2f);
+                DrawPolygon(Octagon(center, freeze.Radius * .74f), new Color((byte)135, (byte)218, (byte)255, (byte)(125f * life)), 1f);
+            }
+            foreach (var player in world.Query<PlayerComponent, TimedDamageModifierComponent, PositionComponent>())
+            {
+                var shield = world.GetComponent<TimedDamageModifierComponent>(player);
+                if (shield.Multiplier > 0f) continue;
+                Vector2 center = ArenaEnemySystem.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value);
+                float pulse = 1f + MathF.Sin(shield.Remaining * 10f) * .06f;
+                DrawSmoothCircle(center, 25f * pulse, new Color((byte)94, (byte)151, (byte)255, (byte)42));
+                DrawPolygon(Octagon(center, 27f * pulse), new Color((byte)158, (byte)205, (byte)255, (byte)215), 2f);
+            }
             foreach (var entity in world.Query<ArenaSpawnTelegraphComponent, PositionComponent>())
             {
                 var telegraph = world.GetComponent<ArenaSpawnTelegraphComponent>(entity);
