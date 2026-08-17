@@ -1937,8 +1937,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, enemy);
                 ArenaCombatSystem.SpawnPickup(world, ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value), enemy.Role);
                 Vector2 center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                Color accent = world.TryGetComponent<ArenaVisualComponent>(entity, out var visual) ? visual.FillColor : Color.White;
-                SpawnDeathBurst(world, center, accent, entity.Id);
+                var visual = world.TryGetComponent<ArenaVisualComponent>(entity, out var existingVisual)
+                    ? existingVisual : new ArenaVisualComponent(new Vector2(24f), Color.White, Color.Black);
+                SpawnDeathBurst(world, center, visual.FillColor, visual.Glyph, enemy.Role, entity.Id);
                 if (world.TryGetComponent<SplitOnDeathComponent>(entity, out var split))
                     SpawnSplitChildren(world, center, split);
                 if (world.TryGetComponent<ArenaWormSegmentComponent>(entity, out var worm))
@@ -1949,25 +1950,55 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in removals) world.RemoveEntity(entity);
         }
 
-        private static void SpawnDeathBurst(World world, Vector2 center, Color accent, int seed)
+        private static void SpawnDeathBurst(World world, Vector2 center, Color accent, ArenaGlyphType glyph, ArenaEnemyRole role, int seed)
         {
-            for (int i = 0; i < 2; i++)
+            ArenaDeathEffectStyle style = role switch
             {
-                float angle = (seed * 0.37f) + i * MathF.Tau / 5f;
-                var shard = world.CreateEntity();
-                world.AddComponent(shard, new PositionComponent(center.X, center.Y));
-                world.AddComponent(shard, new ArenaShardComponent(new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 105f + i * 10f, 5f + (i % 2) * 3f, i % 2 == 0 ? Color.Black : accent));
-            }
-            for (int i = 0; i < 3; i++)
+                ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker => ArenaDeathEffectStyle.ImpactStar,
+                ArenaEnemyRole.Hunter or ArenaEnemyRole.Spikes => ArenaDeathEffectStyle.ShapeShatter,
+                ArenaEnemyRole.Splitter or ArenaEnemyRole.Orbiter => ArenaDeathEffectStyle.PixelBurst,
+                ArenaEnemyRole.Shooter or ArenaEnemyRole.Shielder => ArenaDeathEffectStyle.GhostStamp,
+                ArenaEnemyRole.Turret or ArenaEnemyRole.Warder => ArenaDeathEffectStyle.ShockCollapse,
+                _ => ArenaDeathEffectStyle.Hybrid
+            };
+            if (style is ArenaDeathEffectStyle.ImpactStar or ArenaDeathEffectStyle.Hybrid)
             {
-                float angle = seed * .19f + i * MathF.Tau / 7f;
-                float distance = 4f + i * 8f;
-                var splatter = world.CreateEntity();
-                world.AddComponent(splatter, new PositionComponent(center.X + MathF.Cos(angle) * distance, center.Y + MathF.Sin(angle) * distance));
-                float desaturation = i == 0 ? .08f : i == 1 ? .24f : .40f;
-                Color splatterColor = Color.Lerp(accent, new Color(128, 128, 128), desaturation);
-                world.AddComponent(splatter, new ArenaSplatterComponent(10f + (i % 3) * 5f, splatterColor, 1.0f + (i % 3) * .22f));
+                for (int i = 0; i < (style == ArenaDeathEffectStyle.Hybrid ? 3 : 5); i++)
+                {
+                    float angle = seed * .37f + i * MathF.Tau / (style == ArenaDeathEffectStyle.Hybrid ? 3 : 5);
+                    var shard = world.CreateEntity();
+                    world.AddComponent(shard, new PositionComponent(center.X, center.Y));
+                    world.AddComponent(shard, new ArenaShardComponent(new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 145f, 13f, accent, .22f));
+                }
             }
+            if (style is ArenaDeathEffectStyle.ShockCollapse or ArenaDeathEffectStyle.Hybrid)
+            {
+                var ring = world.CreateEntity();
+                world.AddComponent(ring, new PositionComponent(center.X, center.Y));
+                world.AddComponent(ring, new ArenaDeathRingComponent(8f, style == ArenaDeathEffectStyle.Hybrid ? 92f : 126f, accent));
+            }
+            if (style == ArenaDeathEffectStyle.GhostStamp)
+                SpawnDeathFragment(world, center + new Vector2(5f, 6f), Vector2.Zero, glyph, accent, 30f, .34f, 0f);
+            if (style is ArenaDeathEffectStyle.ShapeShatter or ArenaDeathEffectStyle.PixelBurst or ArenaDeathEffectStyle.Hybrid)
+            {
+                int count = style == ArenaDeathEffectStyle.Hybrid ? 3 : 5;
+                ArenaGlyphType fragmentGlyph = style == ArenaDeathEffectStyle.PixelBurst ? ArenaGlyphType.Diamond : glyph;
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = seed * .21f + i * MathF.Tau / count;
+                    Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (style == ArenaDeathEffectStyle.ShapeShatter ? 118f : 94f);
+                    SpawnDeathFragment(world, center, velocity, fragmentGlyph, accent, style == ArenaDeathEffectStyle.PixelBurst ? 10f : 13f, .30f, angle);
+                }
+            }
+        }
+
+        private static void SpawnDeathFragment(World world, Vector2 center, Vector2 velocity, ArenaGlyphType glyph, Color color, float size, float lifetime, float rotation)
+        {
+            var fragment = world.CreateEntity();
+            world.AddComponent(fragment, new PositionComponent(center.X - size * .5f, center.Y - size * .5f));
+            world.AddComponent(fragment, new ArenaDeathFragmentComponent(velocity, color, lifetime));
+            var visual = new ArenaVisualComponent(new Vector2(size), color, Color.Transparent, 0f, glyph) { Rotation = rotation };
+            world.AddComponent(fragment, visual);
         }
 
         private static void SpawnSplitChildren(World world, Vector2 center, SplitOnDeathComponent split)
@@ -2043,6 +2074,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var splatter = world.GetComponent<ArenaSplatterComponent>(entity);
                 splatter.Lifetime -= deltaTime;
                 if (splatter.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, splatter);
+            }
+            foreach (var entity in world.Query<ArenaDeathFragmentComponent, PositionComponent, ArenaVisualComponent>())
+            {
+                var fragment = world.GetComponent<ArenaDeathFragmentComponent>(entity);
+                var position = world.GetComponent<PositionComponent>(entity);
+                var visual = world.GetComponent<ArenaVisualComponent>(entity);
+                fragment.Lifetime -= deltaTime;
+                position.Value += fragment.Velocity * deltaTime;
+                fragment.Velocity *= MathF.Exp(-deltaTime * 6f);
+                float fade = MathHelper.Clamp(fragment.Lifetime / fragment.InitialLifetime, 0f, 1f);
+                visual.FillColor = new Color(fragment.Color.R, fragment.Color.G, fragment.Color.B, (byte)(fade * 255f));
+                visual.Rotation += deltaTime * 5f;
+                if (fragment.Lifetime <= 0f) removals.Add(entity); else { world.AddComponent(entity, fragment); world.AddComponent(entity, position); world.AddComponent(entity, visual); }
+            }
+            foreach (var entity in world.Query<ArenaDeathRingComponent>())
+            {
+                var ring = world.GetComponent<ArenaDeathRingComponent>(entity);
+                ring.Lifetime -= deltaTime;
+                ring.Radius += ring.Growth * deltaTime;
+                if (ring.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, ring);
             }
             foreach (var entity in world.Query<ArenaHurtFeedbackComponent>())
             {
@@ -2318,6 +2369,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 // Deliberately drawn as a larger vector disc with an offset ink shadow, not a pixel tile.
                 DrawSmoothCircle(center + new Vector2(1.5f, 2f), radius + 1f, new Color(12, 10, 16, 210));
                 DrawSmoothCircle(center, radius, fill);
+            }
+            foreach (var entity in world.Query<ArenaDeathRingComponent, PositionComponent>())
+            {
+                var ring = world.GetComponent<ArenaDeathRingComponent>(entity);
+                float fade = MathHelper.Clamp(ring.Lifetime / ring.InitialLifetime, 0f, 1f);
+                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, ring.Radius), new Color(ring.Color.R, ring.Color.G, ring.Color.B, (byte)(fade * 255f)), 2.5f);
             }
             foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
             {

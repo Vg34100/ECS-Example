@@ -27,6 +27,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     }
 
     public enum ArenaBossKind { Eye, Worm, Brain }
+    public enum ArenaDeathEffectStyle { ShapeShatter, ImpactStar, ShockCollapse, PixelBurst, GhostStamp, Hybrid }
     public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, PiercingRounds, SwiftBolts, AbilityCapacitor, RayCapacitor, BlastRadius, DashDrive, ReinforcedHull }
 
     [Flags]
@@ -458,6 +459,28 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             Lifetime = lifetime;
             InitialLifetime = lifetime;
         }
+    }
+
+    /// <summary>Reusable moving glyph fragment for an arena death presentation.</summary>
+    public struct ArenaDeathFragmentComponent
+    {
+        public Vector2 Velocity;
+        public float Lifetime;
+        public float InitialLifetime;
+        public Color Color;
+        public ArenaDeathFragmentComponent(Vector2 velocity, Color color, float lifetime = .32f)
+        { Velocity = velocity; Color = color; Lifetime = lifetime; InitialLifetime = lifetime; }
+    }
+
+    public struct ArenaDeathRingComponent
+    {
+        public float Radius;
+        public float Growth;
+        public float Lifetime;
+        public float InitialLifetime;
+        public Color Color;
+        public ArenaDeathRingComponent(float radius, float growth, Color color, float lifetime = .26f)
+        { Radius = radius; Growth = growth; Color = color; Lifetime = lifetime; InitialLifetime = lifetime; }
     }
 
     public struct ArenaHurtFeedbackComponent
