@@ -5,6 +5,8 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
+using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.PlayerController.Components;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Combat.Systems
@@ -29,7 +31,10 @@ namespace ECS_Base.Mechanics.Combat.Systems
                         Vector2 offset = world.GetComponent<PositionComponent>(target).Value - start;
                         float along = Vector2.Dot(offset, hazard.Direction);
                         if (along >= 0f && along <= hazard.Range && (offset - hazard.Direction * along).LengthSquared() <= hazard.HalfWidth * hazard.HalfWidth)
-                            _stats.ApplyDamage(world, target, hazard.Damage, entity);
+                        {
+                            if (_stats.ApplyDamage(world, target, hazard.Damage, entity) > 0f && world.HasComponent<PlayerComponent>(target))
+                                world.AddComponent(target, new ArenaHurtFeedbackComponent(hazard.Direction));
+                        }
                     }
                     hazard.HasDamaged = true;
                 }

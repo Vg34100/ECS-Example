@@ -839,13 +839,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (dashPressed && dash.Cooldown <= 0f)
                     {
                         dash.Direction = input.Movement.LengthSquared() > 0.01f ? Vector2.Normalize(input.Movement) : aim.Direction;
-                        dash.ActiveTime = 0.14f;
+                        dash.ActiveTime = 0.20f;
                         dash.Cooldown = dash.CooldownDuration;
-                        world.AddComponent(entity, new InvulnerabilityComponent(0.16f));
+                        world.AddComponent(entity, new InvulnerabilityComponent(.24f));
+                        if (world.TryGetComponent<StatsComponent>(entity, out var stats)) { stats.IsInvulnerable = true; world.AddComponent(entity, stats); }
                     }
                     if (dash.IsDashing)
                     {
-                        velocity.Value = dash.Direction * 430f;
+                        velocity.Value = dash.Direction * 660f;
                     }
                     world.AddComponent(entity, dash);
                     world.AddComponent(entity, velocity);
@@ -1343,6 +1344,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             // Keyboard: Space primary, E secondary, Q ability, Left Shift dash. Mouse/controller remain available too.
             bool primaryHeld = mouse.LeftButton == ButtonState.Pressed || keyboard.IsKeyDown(Keys.Space) || (gamePad.IsConnected && gamePad.Triggers.Right > 0.20f);
             bool secondaryHeld = mouse.RightButton == ButtonState.Pressed || keyboard.IsKeyDown(Keys.E) || (gamePad.IsConnected && gamePad.Triggers.Left > 0.20f);
+            // Weapons are distinct commitments: holding both cannot become a free DPS stack.
+            if (primaryHeld) secondaryHeld = false;
             bool abilityPressed = (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q)) ||
                 (gamePad.IsConnected && gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released);
             foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>())
@@ -1716,9 +1719,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Rectangle bounds = SweptBounds(world, entity, projectile.PreviousPosition);
                 if (!projectile.IsPlayerOwned && bounds.Intersects(playerBounds))
                 {
-                    if (_stats.ApplyDamage(world, player, projectile.Damage, entity) > 0f)
+                    bool phasing = world.TryGetComponent<StatsComponent>(player, out var playerDamageStats) && playerDamageStats.IsInvulnerable;
+                    if (!phasing && _stats.ApplyDamage(world, player, projectile.Damage, entity) > 0f)
                         world.AddComponent(player, new ArenaHurtFeedbackComponent(projectile.Direction));
-                    removals.Add(entity);
+                    // A dash is a true phase: bullets remain in play and pass through the player rather than
+                    // being silently consumed at the collision point.
+                    if (!phasing) removals.Add(entity);
                 }
                 if (!removals.Contains(entity)) world.AddComponent(entity, projectile);
             }
@@ -2180,6 +2186,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     visual.AccelerationPulse = Math.Max(0f, visual.AccelerationPulse - deltaTime * 2.8f);
                     visual.LastMotionSpeed = 0f;
                 }
+                if (isPlayer && world.TryGetComponent<ArenaHurtFeedbackComponent>(entity, out var hurt))
+                {
+                    float progress = 1f - MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
+                    float punch = MathF.Sin(progress * MathF.PI);
+                    target *= 1f + punch * .24f;
+                }
                 if (visual.RecoilTimer > 0f)
                 {
                     visual.RecoilTimer = Math.Max(0f, visual.RecoilTimer - deltaTime);
@@ -2284,6 +2296,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
                 if (world.TryGetComponent<DamageFlashComponent>(entity, out var flash) && flash.FlashOn)
                     visual.FillColor = flash.FlashColor;
+                if (world.HasComponent<PlayerComponent>(entity) && world.TryGetComponent<ArenaHurtFeedbackComponent>(entity, out var hurt))
+                {
+                    float progress = 1f - MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
+                    float punch = MathF.Sin(progress * MathF.PI);
+                    visual.FillColor = Color.Lerp(visual.FillColor, new Color(245, 58, 72), .82f * punch);
+                    visual.DisplaySize *= 1f + punch * .16f;
+                }
                 var pos = world.GetComponent<PositionComponent>(entity).Value + (visual.BaseSize - visual.DisplaySize) * .5f;
                 DrawGlyph(pos, visual);
             }
@@ -2471,13 +2490,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float fade = MathHelper.Clamp(flash.Lifetime / flash.InitialLifetime, 0f, 1f);
                 Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
                 DrawLine(position - flash.Direction * 3f, position + flash.Direction * (8f + fade * 5f), new Color((byte)255, (byte)255, (byte)255, (byte)(fade * 230f)), 2f);
-            }
-            foreach (var entity in world.Query<ArenaHurtFeedbackComponent, PositionComponent>())
-            {
-                var hurt = world.GetComponent<ArenaHurtFeedbackComponent>(entity);
-                float fade = MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
-                var pos = world.GetComponent<PositionComponent>(entity).Value;
-                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 3, (int)pos.Y - 3, 22, 22), new Color((byte)225, (byte)102, (byte)120, (byte)(fade * 80f)));
             }
         }
 

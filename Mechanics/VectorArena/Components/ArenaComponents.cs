@@ -489,7 +489,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Lifetime;
         public float InitialLifetime;
 
-        public ArenaHurtFeedbackComponent(Vector2 nudgeDirection, float lifetime = 0.12f)
+        public ArenaHurtFeedbackComponent(Vector2 nudgeDirection, float lifetime = 0.18f)
         {
             NudgeDirection = nudgeDirection.LengthSquared() > 0.001f ? Vector2.Normalize(nudgeDirection) : Vector2.UnitY;
             Lifetime = lifetime;
