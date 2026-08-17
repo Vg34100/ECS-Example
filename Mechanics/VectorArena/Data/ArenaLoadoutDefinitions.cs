@@ -42,7 +42,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             ArenaLoadoutAbility.Shield => new("SHIELD", "Blocks all damage for a short time.", 13f),
             ArenaLoadoutAbility.BlackHole => new("BLACK HOLE", "Pulls enemies into a temporary gravity well.", 12f),
             ArenaLoadoutAbility.Blink => new("BLINK", "Instantly relocates toward your aim direction.", 5f),
-            ArenaLoadoutAbility.DashBurst => new("DASH BURST", "A long, damaging invulnerable dash toward your aim.", 7f),
+            ArenaLoadoutAbility.DashBurst => new("DASH BURST", "Dash through danger with brief invulnerability; the departure point detonates.", 7f),
             ArenaLoadoutAbility.PhaseDash => new("PHASE DASH", "A long dash with extended invulnerability.", 9f),
             _ => Ability(ArenaLoadoutAbility.Bomb)
         };

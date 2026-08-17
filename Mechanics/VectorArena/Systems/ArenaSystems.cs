@@ -1382,7 +1382,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         var hole = world.CreateEntity();
                         world.AddComponent(hole, new PositionComponent(center.X + aim.Direction.X * 88f, center.Y + aim.Direction.Y * 88f));
-                        world.AddComponent(hole, new ArenaBlackHoleComponent());
+                        world.AddComponent(hole, new ArenaBlackHoleComponent(5f, 220f, 470f));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Blink && world.TryGetComponent<PositionComponent>(entity, out var position))
                     {
@@ -2324,9 +2324,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float eased = MathF.Sin(progress * MathF.PI * .5f);
                 float radius = area.HasApplied ? MathHelper.Lerp(24f, area.Radius, eased) : MathHelper.Lerp(9f, 24f, eased);
                 float alpha = area.HasApplied ? MathHelper.Lerp(255f, 0f, progress) : 255f;
-                DrawSmoothCircle(position + new Vector2(3f, 4f), radius + 3f, new Color((byte)30, (byte)8, (byte)14, (byte)(alpha * .86f)));
-                DrawSmoothCircle(position, radius, new Color((byte)160, (byte)38, (byte)51, (byte)(alpha * .96f)));
-                DrawSmoothCircle(position + new Vector2(-radius * .2f, radius * .1f), radius * .54f, new Color((byte)121, (byte)26, (byte)42, (byte)(alpha * .95f)));
+                Color red = new Color((byte)92, (byte)18, (byte)32, (byte)alpha);
+                DrawSmoothCircle(position, radius, red);
             }
             foreach (var entity in world.Query<ArenaBlackHoleComponent, PositionComponent>())
             {
@@ -3213,15 +3212,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 world.AddComponent(menuEntity, menu);
             }
-            int enemies = 0, projectiles = 0, beams = 0;
+            int enemies = 0, projectiles = 0, beams = 0, freezeFields = 0, blackHoles = 0;
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>()) if (!world.GetComponent<StatsComponent>(entity).IsDead) enemies++;
             foreach (var entity in world.Query<ArenaProjectileComponent>()) projectiles++;
             foreach (var entity in world.Query<TelegraphedLineHazardComponent>()) beams++;
+            foreach (var entity in world.Query<ArenaFreezeFieldComponent>()) freezeFields++;
+            foreach (var entity in world.Query<ArenaBlackHoleComponent>()) blackHoles++;
             foreach (var entity in world.Query<UITextComponent, ArenaDebugTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
                 text.Text = debug.Enabled
-                    ? $"DEBUG SANDBOX {(sandbox ? "ACTIVE" : "OVERLAY")}  |  M OPEN PANEL\nENTITIES {world.GetEntities().Count}  ENEMIES {enemies}  PROJECTILES {projectiles}  BEAMS {beams}\nPAD {(gamePad.IsConnected ? "CONNECTED" : "NONE")}  AIM {gamePad.ThumbSticks.Right.X:0.00}, {-gamePad.ThumbSticks.Right.Y:0.00}\nTRIGGERS L {gamePad.Triggers.Left:0.00}  R {gamePad.Triggers.Right:0.00}"
+                    ? $"DEBUG SANDBOX {(sandbox ? "ACTIVE" : "OVERLAY")}  |  M OPEN PANEL\nENTITIES {world.GetEntities().Count}  ENEMIES {enemies}  PROJECTILES {projectiles}  BEAMS {beams}\nEFFECTS  FREEZE {freezeFields}  BLACK HOLE {blackHoles}\nPAD {(gamePad.IsConnected ? "CONNECTED" : "NONE")}  AIM {gamePad.ThumbSticks.Right.X:0.00}, {-gamePad.ThumbSticks.Right.Y:0.00}\nTRIGGERS L {gamePad.Triggers.Left:0.00}  R {gamePad.Triggers.Right:0.00}"
                     : string.Empty;
                 world.AddComponent(entity, text);
             }
