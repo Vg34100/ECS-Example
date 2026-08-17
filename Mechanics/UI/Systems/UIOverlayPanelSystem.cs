@@ -350,13 +350,15 @@ namespace ECS_Base.Mechanics.UI.Systems
                 bool selected = i == menu.SelectedIndex;
                 DrawPanel(spriteBatch, card, selected ? new Color(36, 50, 76, 235) : new Color(22, 26, 34, 220), selected ? new Color(182, 206, 255) : new Color(88, 94, 108));
 
-                if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
+                if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[i] != UIPreviewShape.None)
+                    DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Y + 30), menu.EntryPreviewShapes[i], menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White);
+                else if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
                     _iconSystem.DrawSingle(spriteBatch, menu.EntryIcons[i], new Vector2(card.X + 43, card.Y + 10), selected ? Color.White : new Color(192, 198, 208), 3);
 
-                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 12, card.Y + 26, card.Width - 24, 42), selected ? Color.White : new Color(214, 218, 226), 0.85f);
+                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 12, card.Y + 56, card.Width - 24, 42), selected ? Color.White : new Color(214, 218, 226), 0.85f);
 
                 if (menu.Details != null && i < menu.Details.Length)
-                    DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 14, card.Y + 86, card.Width - 28, card.Height - 100), selected ? new Color(232, 236, 242) : new Color(176, 182, 192), 0.72f);
+                    DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 14, card.Y + 112, card.Width - 28, card.Height - 126), selected ? new Color(232, 236, 242) : new Color(176, 182, 192), 0.72f);
             }
         }
 

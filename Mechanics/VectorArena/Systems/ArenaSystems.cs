@@ -524,7 +524,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaEnemyRole.Chaser => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, .75f),
                 ArenaEnemyRole.Shooter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.FaceTarget | ArenaVisualMotionMode.Pulse, pulseAmount: .065f, pulseFrequency: 2.0f),
                 ArenaEnemyRole.Sprayer => new ArenaVisualMotionComponent(ArenaVisualMotionMode.FaceTarget | ArenaVisualMotionMode.Pulse, pulseAmount: .055f, pulseFrequency: 2.45f),
-                ArenaEnemyRole.Tank => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .075f, pulseFrequency: 1.25f),
+                ArenaEnemyRole.Tank => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Wave, bankAngle: .14f, pulseFrequency: 1.25f),
                 ArenaEnemyRole.Turret => new ArenaVisualMotionComponent(ArenaVisualMotionMode.FaceTarget),
                 ArenaEnemyRole.Walls => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .045f, pulseFrequency: 1.2f),
                 ArenaEnemyRole.Rayer => new ArenaVisualMotionComponent(ArenaVisualMotionMode.FaceTarget | ArenaVisualMotionMode.Pulse, pulseAmount: .085f, pulseFrequency: 2.0f),
@@ -532,7 +532,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaEnemyRole.Seeker => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f),
                 ArenaEnemyRole.Orbiter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin | ArenaVisualMotionMode.Wave, 1.1f, bankAngle: .12f, pulseFrequency: 3.4f),
                 ArenaEnemyRole.Spikes => new ArenaVisualMotionComponent(ArenaVisualMotionMode.KnockbackSpin | ArenaVisualMotionMode.Pulse, spinRate: 5.2f, pulseAmount: .04f, pulseFrequency: 1.4f),
-                ArenaEnemyRole.Charger => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ChargeAnticipation | ArenaVisualMotionMode.Pulse, pulseAmount: .04f, pulseFrequency: 1.4f),
+                ArenaEnemyRole.Charger => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ChargeAnticipation | ArenaVisualMotionMode.FaceTarget | ArenaVisualMotionMode.Pulse, pulseAmount: .04f, pulseFrequency: 1.4f),
                 ArenaEnemyRole.Bomber => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .07f, pulseFrequency: 2.6f),
                 ArenaEnemyRole.Warder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.Pulse, bankAngle: .14f, pulseAmount: .10f, pulseFrequency: 1.5f),
                 ArenaEnemyRole.Shielder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.Pulse, bankAngle: .16f, pulseAmount: .09f, pulseFrequency: 1.9f),
@@ -2205,8 +2205,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
                 Vector2 protectedCenter = ArenaEnemySystem.GetCenter(world, target, targetPosition.Value);
                 DrawLine(origin, protectedCenter, new Color(102, 165, 255, 175), 2f);
-                DrawSmoothCircle(protectedCenter, 24f, new Color(165, 210, 255, 52));
-                DrawSmoothCircle(protectedCenter, 21f, new Color(102, 165, 255, 12));
+                DrawSmoothCircle(protectedCenter, 24f, new Color(34, 43, 52, 52));
+                DrawSmoothCircle(protectedCenter, 21f, new Color(5, 8, 12, 12));
             }
             foreach (var provider in world.Query<AreaAllyProtectionComponent, PositionComponent, StatsComponent>())
             {
@@ -2215,8 +2215,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
                 // Two antialiased circle masks give the Warder a defined vector rim rather
                 // than the fuzzy, low-contrast disc it previously read as.
-                DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(100, 240, 180, 54));
-                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(58, 172, 120, 12));
+                DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(21, 51, 38, 54));
+                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(3, 8, 6, 12));
             }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
