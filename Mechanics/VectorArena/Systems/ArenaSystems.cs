@@ -2792,7 +2792,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var text = world.GetComponent<UITextComponent>(entity);
                 ArenaExperienceComponent experience = default;
-                foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
+                foreach (var experiencePlayer in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(experiencePlayer); break; }
                 text.Text = string.Empty;
                 world.AddComponent(entity, text);
             }
@@ -2800,10 +2800,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaExperienceComponent experience = default;
-                foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
+                foreach (var experiencePlayer in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(experiencePlayer); break; }
                 menu.Visible = experience.Choosing;
                 menu.Title = "LEVEL UP // CHOOSE A MODULE";
-                menu.Entries = new[] { UpgradeName(experience.First), UpgradeName(experience.Second), UpgradeName(experience.Third) };
+                Entity player = null;
+                foreach (var candidate in world.Query<PlayerComponent, ArenaExperienceComponent>()) { player = candidate; break; }
+                menu.Entries = new[] { UpgradeLabel(world, player, experience.First), UpgradeLabel(world, player, experience.Second), UpgradeLabel(world, player, experience.Third) };
                 menu.Details = new[] { UpgradeDescription(experience.First) + "\nA / ENTER SELECT", UpgradeDescription(experience.Second) + "\nA / ENTER SELECT", UpgradeDescription(experience.Third) + "\nA / ENTER SELECT" };
                 menu.EntryPreviewShapes = new[] { UpgradePreview(experience.First), UpgradePreview(experience.Second), UpgradePreview(experience.Third) };
                 menu.EntryPreviewColors = new[] { UpgradeColor(experience.First), UpgradeColor(experience.Second), UpgradeColor(experience.Third) };
@@ -2832,6 +2834,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (world.TryGetComponent<ArenaLoadoutComponent>(player, out var loadout) &&
                 (loadout.Primary == ArenaLoadoutWeapon.RayGun || loadout.Secondary == ArenaLoadoutWeapon.RayGun))
                 available.Add(ArenaUpgradeKind.RayCapacitor);
+            if (world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) && ranks.Ranks != null)
+                available = available.Where(upgrade => (int)upgrade >= ranks.Ranks.Length || ranks.Ranks[(int)upgrade] < UpgradeMaxRank(upgrade)).ToList();
+            if (available.Count == 0) available.Add(ArenaUpgradeKind.ReinforcedHull);
             int start = (level * 3) % available.Count;
             return new[] { available[start], available[(start + 3) % available.Count], available[(start + 6) % available.Count] };
         }
@@ -2906,8 +2911,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _ => new Color(192, 255, 203)
         };
 
+        internal static int UpgradeMaxRank(ArenaUpgradeKind upgrade) => upgrade switch
+        {
+            ArenaUpgradeKind.RapidFire or ArenaUpgradeKind.PowerShot or ArenaUpgradeKind.ReinforcedHull => 4,
+            ArenaUpgradeKind.SpreadShot or ArenaUpgradeKind.PiercingRounds or ArenaUpgradeKind.SwiftBolts or
+                ArenaUpgradeKind.AbilityCapacitor or ArenaUpgradeKind.RayCapacitor or ArenaUpgradeKind.BlastRadius or ArenaUpgradeKind.DashDrive => 3,
+            _ => 1
+        };
+
+        internal static string UpgradeLabel(World world, Entity player, ArenaUpgradeKind upgrade)
+        {
+            int rank = 0;
+            if (player != null && world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) && ranks.Ranks != null && (int)upgrade < ranks.Ranks.Length)
+                rank = ranks.Ranks[(int)upgrade];
+            return $"{UpgradeName(upgrade)}  {rank}/{UpgradeMaxRank(upgrade)}";
+        }
+
         internal static void ApplyUpgrade(World world, Entity player, ArenaUpgradeKind upgrade)
         {
+            var ranks = world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var existingRanks) ? existingRanks : new ArenaUpgradeRanksComponent();
+            if (ranks.Ranks == null || ranks.Ranks.Length != Enum.GetValues(typeof(ArenaUpgradeKind)).Length) ranks = new ArenaUpgradeRanksComponent();
+            int index = (int)upgrade;
+            if (ranks.Ranks[index] >= UpgradeMaxRank(upgrade)) return;
+            ranks.Ranks[index]++;
+            world.AddComponent(player, ranks);
             var weapon = world.GetComponent<ArenaWeaponComponent>(player);
             switch (upgrade)
             {
@@ -3026,7 +3053,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     menu.Title = "SANDBOX // RUN UPGRADES // DELETE BACK";
                     var upgrades = Enum.GetValues(typeof(ArenaUpgradeKind)).Cast<ArenaUpgradeKind>().ToArray();
-                    menu.Entries = upgrades.Select(ArenaProgressionSystem.UpgradeName).ToArray();
+                    Entity player = null;
+                    foreach (var candidate in world.Query<PlayerComponent, ArenaWeaponComponent>()) { player = candidate; break; }
+                    menu.Entries = upgrades.Select(upgrade => ArenaProgressionSystem.UpgradeLabel(world, player, upgrade)).ToArray();
                     menu.Details = upgrades.Select(upgrade => ArenaProgressionSystem.UpgradeDescription(upgrade) + "\nENTER / A APPLY (STACKING)").ToArray();
                     menu.EntryPreviewShapes = upgrades.Select(ArenaProgressionSystem.UpgradePreview).ToArray();
                     menu.EntryPreviewColors = upgrades.Select(ArenaProgressionSystem.UpgradeColor).ToArray();

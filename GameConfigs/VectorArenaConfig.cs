@@ -121,6 +121,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new ArenaWeaponComponent());
             world.AddComponent(player, new ArenaEvolutionComponent());
             world.AddComponent(player, new ArenaExperienceComponent());
+            world.AddComponent(player, new ArenaUpgradeRanksComponent());
             world.AddComponent(player, new ExperienceComponent(6));
             world.AddComponent(player, new UIScreenComponent("vector-arena-level-up", false));
             world.AddComponent(player, new UISelectionCursorComponent(3));

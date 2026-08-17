@@ -64,6 +64,13 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             InputLockout = 0f; SelectedIndex = 0;
         }
     }
+
+    /// <summary>Persistent-in-run ranks for the shared upgrade catalog; presentation and application read the same data.</summary>
+    public struct ArenaUpgradeRanksComponent
+    {
+        public int[] Ranks;
+        public ArenaUpgradeRanksComponent() { Ranks = new int[Enum.GetValues(typeof(ArenaUpgradeKind)).Length]; }
+    }
     public struct ArenaBossComponent
     {
         public ArenaBossKind Kind;
