@@ -13,4 +13,13 @@ namespace ECS_Base.Mechanics.Movement.Components
             MoveSpeed = moveSpeed;
         }
     }
+
+    /// <summary>Optional reusable acceleration profile. Without it TopDownMovement remains immediate and arcade-sharp.</summary>
+    public struct AccelerationMovementComponent
+    {
+        public float Acceleration;
+        public float Deceleration;
+        public AccelerationMovementComponent(float acceleration = 1400f, float deceleration = 1800f)
+        { Acceleration = acceleration; Deceleration = deceleration; }
+    }
 }

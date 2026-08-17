@@ -313,6 +313,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float CooldownDuration;
         public float ActiveTime;
         public float TrailTimer;
+        public float BufferedTime;
+        public int DistanceLevel;
         public Vector2 Direction;
 
         public ArenaDashComponent()
@@ -321,11 +323,16 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             CooldownDuration = .65f;
             ActiveTime = 0f;
             TrailTimer = 0f;
+            BufferedTime = 0f;
+            DistanceLevel = 0;
             Direction = Vector2.UnitX;
         }
 
         public bool IsDashing => ActiveTime > 0f;
     }
+
+    /// <summary>Marks a projectile that already rewarded one close dash phase.</summary>
+    public struct ArenaPerfectPhaseComponent { }
 
     public struct ArenaTrailPoint
     {

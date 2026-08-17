@@ -108,6 +108,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new VelocityComponent());
             world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 28, 28), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(player, new TopDownMovementComponent(155f));
+            world.AddComponent(player, new AccelerationMovementComponent(1500f, 2050f));
             world.AddComponent(player, new InputComponent());
             world.AddComponent(player, new PlayerComponent());
             world.AddComponent(player, new FactionComponent(Faction.Player));

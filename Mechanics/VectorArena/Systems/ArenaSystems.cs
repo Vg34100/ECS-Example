@@ -836,17 +836,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     var velocity = world.GetComponent<VelocityComponent>(entity);
                     dash.Cooldown = Math.Max(0f, dash.Cooldown - deltaTime);
                     dash.ActiveTime = Math.Max(0f, dash.ActiveTime - deltaTime);
-                    if (dashPressed && dash.Cooldown <= 0f)
+                    dash.BufferedTime = Math.Max(0f, dash.BufferedTime - deltaTime);
+                    if (dashPressed) dash.BufferedTime = .12f;
+                    if (dash.BufferedTime > 0f && dash.Cooldown <= 0f)
                     {
                         dash.Direction = input.Movement.LengthSquared() > 0.01f ? Vector2.Normalize(input.Movement) : aim.Direction;
-                        dash.ActiveTime = 0.20f;
+                        dash.ActiveTime = .17f + dash.DistanceLevel * .02f;
                         dash.Cooldown = dash.CooldownDuration;
+                        dash.BufferedTime = 0f;
                         world.AddComponent(entity, new InvulnerabilityComponent(.24f));
                         if (world.TryGetComponent<StatsComponent>(entity, out var stats)) { stats.IsInvulnerable = true; world.AddComponent(entity, stats); }
                     }
+                    if (dash.IsDashing && dash.ActiveTime < .10f && input.Movement.LengthSquared() > .01f && Vector2.Dot(Vector2.Normalize(input.Movement), dash.Direction) < -.25f)
+                        dash.ActiveTime = 0f;
                     if (dash.IsDashing)
                     {
-                        velocity.Value = dash.Direction * 660f;
+                        velocity.Value = dash.Direction * (500f + dash.DistanceLevel * 50f);
                     }
                     world.AddComponent(entity, dash);
                     world.AddComponent(entity, velocity);
@@ -3014,7 +3019,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.SwiftBolts => "SWIFT BOLTS  // projectile speed +45",
             ArenaUpgradeKind.AbilityCapacitor => "ABILITY CAPACITOR  // ability recharges faster",
             ArenaUpgradeKind.BlastRadius => "BLAST RADIUS  // pulse and bomb area +20",
-            ArenaUpgradeKind.DashDrive => "DASH DRIVE  // dash recharges faster",
+            ArenaUpgradeKind.DashDrive => "DASH DRIVE  // recharge faster and travel farther",
             _ => "REINFORCED HULL  // restore 2 health"
         };
 
@@ -3042,7 +3047,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.AbilityCapacitor => "Shorten the equipped ability's recharge.",
             ArenaUpgradeKind.RayCapacitor => "Shorten secondary ray recharge.",
             ArenaUpgradeKind.BlastRadius => "Increase bomb and pulse radius by 20.",
-            ArenaUpgradeKind.DashDrive => "Shorten dash recharge by 0.08 seconds.",
+            ArenaUpgradeKind.DashDrive => "Shorten recharge and extend dash distance.",
             _ => "Restore two points of hull integrity."
         };
 
@@ -3110,7 +3115,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaUpgradeKind.AbilityCapacitor: weapon.AbilityInterval = Math.Max(3f, weapon.AbilityInterval - .8f); break;
                 case ArenaUpgradeKind.BlastRadius: weapon.AreaRadiusBonus += 20f; break;
                 case ArenaUpgradeKind.DashDrive:
-                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = Math.Max(.22f, dash.CooldownDuration - .08f); world.AddComponent(player, dash); }
+                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = Math.Max(.22f, dash.CooldownDuration - .06f); dash.DistanceLevel++; world.AddComponent(player, dash); }
                     break;
                 case ArenaUpgradeKind.ReinforcedHull:
                     if (world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = Math.Min(stats.MaxHealth, stats.Health + 2f); world.AddComponent(player, stats); }
@@ -3139,7 +3144,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaUpgradeKind.AbilityCapacitor: weapon.AbilityInterval += .8f; break;
                 case ArenaUpgradeKind.BlastRadius: weapon.AreaRadiusBonus = Math.Max(0f, weapon.AreaRadiusBonus - 20f); break;
                 case ArenaUpgradeKind.DashDrive:
-                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration += .08f; world.AddComponent(player, dash); }
+                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration += .06f; dash.DistanceLevel = Math.Max(0, dash.DistanceLevel - 1); world.AddComponent(player, dash); }
                     break;
             }
             world.AddComponent(player, weapon);

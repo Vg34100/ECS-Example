@@ -46,7 +46,15 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     }
                 }
 
-                velocity.Value = movementDirection * movement.MoveSpeed;
+                Vector2 targetVelocity = movementDirection * movement.MoveSpeed;
+                if (world.TryGetComponent<AccelerationMovementComponent>(entity, out var acceleration))
+                {
+                    float rate = movementDirection.LengthSquared() > 0f ? acceleration.Acceleration : acceleration.Deceleration;
+                    Vector2 delta = targetVelocity - velocity.Value;
+                    float step = rate * deltaTime;
+                    velocity.Value = delta.LengthSquared() <= step * step ? targetVelocity : velocity.Value + Vector2.Normalize(delta) * step;
+                }
+                else velocity.Value = targetVelocity;
 
                 world.AddComponent(entity, velocity);
             }
