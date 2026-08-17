@@ -1521,15 +1521,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     if (world.TryGetComponent<StatsComponent>(enemy, out var stats) && stats.IsDead) continue;
                     var position = world.GetComponent<PositionComponent>(enemy);
-                    Vector2 offset = center - position.Value;
+                    // PositionComponent is an entity's top-left, while arena effects are centered.
+                    // Pulling top-left toward the hole visibly piles every target at its lower-right edge.
+                    Vector2 enemyCenter = ArenaEnemySystem.GetCenter(world, enemy, position.Value);
+                    Vector2 offset = center - enemyCenter;
                     float distance = offset.Length();
                     if (distance < 3f || distance > effect.Radius) continue;
                     var velocity = world.GetComponent<VelocityComponent>(enemy);
-                    Vector2 pull = offset / distance * effect.PullSpeed * (1f - distance / effect.Radius) * deltaTime;
-                    // This system runs after normal steering. Direct position movement makes the gravity force real,
-                    // instead of allowing the next target-seek update to erase it.
-                    position.Value += pull;
-                    velocity.Value += pull * 3f;
+                    Vector2 inward = offset / distance;
+                    Vector2 tangent = new Vector2(-inward.Y, inward.X) * (enemy.Id % 2 == 0 ? 1f : -1f);
+                    float influence = 1f - distance / effect.Radius;
+                    // Leave a soft core instead of collapsing enemies into a single stuck point, then curve
+                    // their motion around the well so they visibly fight the pull and orbit the center.
+                    float coreResistance = MathHelper.Clamp((distance - 18f) / 64f, .10f, 1f);
+                    Vector2 force = inward * (effect.PullSpeed * .32f * influence * coreResistance) +
+                                    tangent * (effect.PullSpeed * .62f * (.25f + influence * .75f));
+                    Vector2 displacement = force * deltaTime;
+                    // This system runs after normal steering. Direct position movement makes gravity authoritative,
+                    // while the stored velocity lets the enemy's own steering still fight its way outward.
+                    position.Value += displacement;
+                    velocity.Value += displacement * 2f;
                     world.AddComponent(enemy, position);
                     world.AddComponent(enemy, velocity);
                 }
