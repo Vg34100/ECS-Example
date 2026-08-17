@@ -28,7 +28,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static ArenaWeaponDefinition Weapon(ArenaLoadoutWeapon weapon) => weapon switch
         {
             ArenaLoadoutWeapon.SingleShot => new("SINGLE SHOT", "Accurate rapid bolts.", .20f, 2f, 360f, 2.9f, 1, 0f, 0, Color.White),
-            ArenaLoadoutWeapon.SpreadShot => new("SPREAD SHOT", "Five short-range rounds in a broad cone.", .46f, 1.55f, 290f, .92f, 5, .16f, 0, new Color(176, 239, 213)),
+            ArenaLoadoutWeapon.SpreadShot => new("SPREAD SHOT", "Three short-range rounds in a broad cone.", .60f, 1.25f, 275f, .82f, 3, .18f, 0, new Color(176, 239, 213)),
             ArenaLoadoutWeapon.RayGun => new("RAY GUN", "A high-damage piercing beam with a deliberate reload.", 1.15f, 6f, 0f, .18f, 1, 0f, 0, new Color(244, 219, 145), true),
             ArenaLoadoutWeapon.Piercer => new("PIERCER", "Slow, narrow shots that pass through several enemies.", .68f, 5f, 255f, 3.6f, 1, 0f, 3, new Color(146, 218, 246)),
             ArenaLoadoutWeapon.Pulse => new("PULSE", "An expanding close-range wave for crowded escapes.", .92f, 4f, 0f, .42f, 1, 0f, 0, new Color(205, 164, 245)),
@@ -37,11 +37,13 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 
         public static ArenaAbilityDefinition Ability(ArenaLoadoutAbility ability) => ability switch
         {
-            ArenaLoadoutAbility.Bomb => new("BOMB", "Detonates a huge visible blast around you.", 8f),
+            ArenaLoadoutAbility.Bomb => new("BOMB", "Detonates a close-range area blast.", 8f),
             ArenaLoadoutAbility.Freeze => new("FREEZE", "Stops hostile movement and attacks briefly.", 11f),
             ArenaLoadoutAbility.Shield => new("SHIELD", "Blocks all damage for a short time.", 13f),
             ArenaLoadoutAbility.BlackHole => new("BLACK HOLE", "Pulls enemies into a temporary gravity well.", 12f),
             ArenaLoadoutAbility.Blink => new("BLINK", "Instantly relocates toward your aim direction.", 5f),
+            ArenaLoadoutAbility.DashBurst => new("DASH BURST", "A long, damaging invulnerable dash toward your aim.", 7f),
+            ArenaLoadoutAbility.PhaseDash => new("PHASE DASH", "A long dash with extended invulnerability.", 9f),
             _ => Ability(ArenaLoadoutAbility.Bomb)
         };
     }
