@@ -1351,12 +1351,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (primaryHeld && aim.HasAim && weapon.FireCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    weapon.FireCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon.FireRateLevel, weapon.ProjectileDamage);
+                    weapon.FireCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon);
                 }
                 if (secondaryHeld && aim.HasAim && weapon.SecondaryCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    weapon.SecondaryCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon.FireRateLevel, weapon.ProjectileDamage);
+                    weapon.SecondaryCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon);
                 }
                 if (abilityPressed && weapon.AbilityCooldown <= 0f)
                 {
@@ -1367,7 +1367,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         var bomb = world.CreateEntity();
                         world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
                         world.AddComponent(bomb, new ArenaBombComponent());
-                        world.AddComponent(bomb, new AreaDamageComponent(270f, 40f, Faction.Enemy, 0f, .45f));
+                        world.AddComponent(bomb, new AreaDamageComponent(270f + weapon.AreaRadiusBonus, 40f, Faction.Enemy, 0f, .45f));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Freeze)
                     {
@@ -1406,7 +1406,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return new Vector2(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
         }
 
-        private static float FireWeapon(World world, Entity owner, Vector2 center, Vector2 direction, ArenaLoadoutWeapon weapon, int fireRateLevel, float damageBonus)
+        private static float FireWeapon(World world, Entity owner, Vector2 center, Vector2 direction, ArenaLoadoutWeapon weapon, ArenaWeaponComponent upgrades)
         {
             var definition = ArenaLoadouts.Weapon(weapon);
             if (weapon == ArenaLoadoutWeapon.Pulse)
@@ -1414,26 +1414,28 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var pulse = world.CreateEntity();
                 world.AddComponent(pulse, new PositionComponent(center.X, center.Y));
                 world.AddComponent(pulse, new ArenaBombComponent(.42f));
-                world.AddComponent(pulse, new AreaDamageComponent(104f, definition.Damage + damageBonus * .35f, Faction.Enemy, 0f, .42f));
+                world.AddComponent(pulse, new AreaDamageComponent(104f + upgrades.AreaRadiusBonus, definition.Damage + upgrades.ProjectileDamage * .35f, Faction.Enemy, 0f, .42f));
             }
             else if (definition.IsRay)
             {
                 var ray = world.CreateEntity();
                 world.AddComponent(ray, new PositionComponent(center.X, center.Y));
-                world.AddComponent(ray, new ArenaRayComponent(direction, 410f, definition.Damage + damageBonus * .45f, definition.Lifetime));
-                world.AddComponent(ray, new LineDamageComponent(direction, 410f, 15f, definition.Damage + damageBonus * .45f, Faction.Enemy));
+                world.AddComponent(ray, new ArenaRayComponent(direction, 410f, definition.Damage + upgrades.ProjectileDamage * .45f, definition.Lifetime));
+                world.AddComponent(ray, new LineDamageComponent(direction, 410f, 15f, definition.Damage + upgrades.ProjectileDamage * .45f, Faction.Enemy));
             }
             else
             {
-                int middle = (definition.Projectiles - 1) / 2;
-                for (int i = 0; i < definition.Projectiles; i++)
-                    ArenaEnemySystem.SpawnProjectile(world, center, Rotate(direction, (i - middle) * definition.Spread), true, definition.Color, definition.Damage + damageBonus * .20f, definition.Speed, definition.Pierces, definition.Lifetime);
+                int projectileCount = definition.Projectiles + upgrades.SpreadLevel * 2;
+                int middle = (projectileCount - 1) / 2;
+                float spread = definition.Spread > 0f ? definition.Spread : .11f;
+                for (int i = 0; i < projectileCount; i++)
+                    ArenaEnemySystem.SpawnProjectile(world, center, Rotate(direction, (i - middle) * spread), true, definition.Color, definition.Damage + upgrades.ProjectileDamage * .20f, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
             }
             if (world.TryGetComponent<ArenaVisualComponent>(owner, out var visual)) { visual.RecoilTimer = .10f; world.AddComponent(owner, visual); }
             var flash = world.CreateEntity();
             world.AddComponent(flash, new PositionComponent(center.X + direction.X * 10f, center.Y + direction.Y * 10f));
             world.AddComponent(flash, new ArenaMuzzleFlashComponent(direction));
-            return Math.Max(.075f, definition.Cooldown - fireRateLevel * .025f);
+            return Math.Max(.075f, definition.Cooldown - upgrades.FireRateLevel * .025f);
         }
     }
 
@@ -1833,9 +1835,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (experience.Current >= experience.Required && !experience.Choosing)
             {
                 experience.Choosing = true;
-                experience.First = (ArenaUpgradeKind)(experience.Level % 6);
-                experience.Second = (ArenaUpgradeKind)((experience.Level + 2) % 6);
-                experience.Third = (ArenaUpgradeKind)((experience.Level + 4) % 6);
+                var choices = ArenaProgressionSystem.AvailableUpgrades(world, player, experience.Level);
+                experience.First = choices[0];
+                experience.Second = choices[1];
+                experience.Third = choices[2];
                 experience.InputLockout = .35f;
             }
             world.AddComponent(player, experience);
@@ -2082,11 +2085,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         target *= 1f + MathF.Sin(motion.Phase * motion.PulseFrequency) * motion.PulseAmount;
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.ChargeAnticipation) && world.TryGetComponent<ArenaLeapChargeComponent>(entity, out var leap) && leap.IsWindingUp)
                     {
-                        // Anticipation squashes along the locked leap axis and expands across
-                        // it.  The circle therefore visibly prepares in the direction it will go.
-                        target *= MathF.Abs(leap.Direction.X) >= MathF.Abs(leap.Direction.Y)
-                            ? new Vector2(.72f, 1.30f)
-                            : new Vector2(1.30f, .72f);
+                        // A non-uniform ellipse is rotated into the exact locked leap vector,
+                        // not merely one of the screen axes.
+                        float desired = MathF.Atan2(leap.Direction.Y, leap.Direction.X);
+                        visual.Rotation += MathHelper.WrapAngle(desired - visual.Rotation) * MathHelper.Clamp(deltaTime * 13f, 0f, 1f);
+                        target *= new Vector2(1.32f, .72f);
                     }
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.KnockbackSpin) && world.TryGetComponent<KnockbackComponent>(entity, out var knockback))
                     {
@@ -2202,8 +2205,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
                 Vector2 protectedCenter = ArenaEnemySystem.GetCenter(world, target, targetPosition.Value);
                 DrawLine(origin, protectedCenter, new Color(102, 165, 255, 175), 2f);
-                DrawSmoothCircle(protectedCenter, 24f, new Color(165, 210, 255, 95));
-                DrawSmoothCircle(protectedCenter, 21f, new Color(102, 165, 255, 26));
+                DrawSmoothCircle(protectedCenter, 24f, new Color(165, 210, 255, 52));
+                DrawSmoothCircle(protectedCenter, 21f, new Color(102, 165, 255, 12));
             }
             foreach (var provider in world.Query<AreaAllyProtectionComponent, PositionComponent, StatsComponent>())
             {
@@ -2212,8 +2215,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
                 // Two antialiased circle masks give the Warder a defined vector rim rather
                 // than the fuzzy, low-contrast disc it previously read as.
-                DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(100, 240, 180, 92));
-                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(58, 172, 120, 26));
+                DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(100, 240, 180, 54));
+                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(58, 172, 120, 12));
             }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
@@ -2783,6 +2786,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Title = "LEVEL UP // CHOOSE A MODULE";
                 menu.Entries = new[] { UpgradeName(experience.First), UpgradeName(experience.Second), UpgradeName(experience.Third) };
                 menu.Details = new[] { UpgradeDescription(experience.First) + "\nA / ENTER SELECT", UpgradeDescription(experience.Second) + "\nA / ENTER SELECT", UpgradeDescription(experience.Third) + "\nA / ENTER SELECT" };
+                menu.EntryPreviewShapes = new[] { UpgradePreview(experience.First), UpgradePreview(experience.Second), UpgradePreview(experience.Third) };
+                menu.EntryPreviewColors = new[] { UpgradeColor(experience.First), UpgradeColor(experience.Second), UpgradeColor(experience.Third) };
                 menu.HorizontalLayout = true;
                 menu.SelectedIndex = experience.SelectedIndex;
                 menu.ShowControls = false;
@@ -2797,13 +2802,32 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
+        internal static ArenaUpgradeKind[] AvailableUpgrades(World world, Entity player, int level)
+        {
+            var available = new List<ArenaUpgradeKind>
+            {
+                ArenaUpgradeKind.RapidFire, ArenaUpgradeKind.PowerShot, ArenaUpgradeKind.SpreadShot,
+                ArenaUpgradeKind.PiercingRounds, ArenaUpgradeKind.SwiftBolts, ArenaUpgradeKind.AbilityCapacitor,
+                ArenaUpgradeKind.BlastRadius, ArenaUpgradeKind.DashDrive, ArenaUpgradeKind.ReinforcedHull
+            };
+            if (world.TryGetComponent<ArenaLoadoutComponent>(player, out var loadout) &&
+                (loadout.Primary == ArenaLoadoutWeapon.RayGun || loadout.Secondary == ArenaLoadoutWeapon.RayGun))
+                available.Add(ArenaUpgradeKind.RayCapacitor);
+            int start = (level * 3) % available.Count;
+            return new[] { available[start], available[(start + 3) % available.Count], available[(start + 6) % available.Count] };
+        }
+
         private static string Describe(ArenaUpgradeKind upgrade) => upgrade switch
         {
             ArenaUpgradeKind.RapidFire => "RAPID FIRE  // faster primary shots",
             ArenaUpgradeKind.PowerShot => "POWER SHOT  // +1 primary damage",
             ArenaUpgradeKind.SpreadShot => "SPLIT SHOT  // add two side rounds",
             ArenaUpgradeKind.RayCapacitor => "RAY CAPACITOR  // ray recharges faster",
-            ArenaUpgradeKind.BombCapacitor => "BOMB CAPACITOR  // bomb recharges faster",
+            ArenaUpgradeKind.PiercingRounds => "PIERCING ROUNDS  // shots pass through +1 target",
+            ArenaUpgradeKind.SwiftBolts => "SWIFT BOLTS  // projectile speed +45",
+            ArenaUpgradeKind.AbilityCapacitor => "ABILITY CAPACITOR  // ability recharges faster",
+            ArenaUpgradeKind.BlastRadius => "BLAST RADIUS  // pulse and bomb area +20",
+            ArenaUpgradeKind.DashDrive => "DASH DRIVE  // dash recharges faster",
             _ => "REINFORCED HULL  // restore 2 health"
         };
 
@@ -2813,7 +2837,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.PowerShot => "POWER SHOT",
             ArenaUpgradeKind.SpreadShot => "SPLIT SHOT",
             ArenaUpgradeKind.RayCapacitor => "RAY CAPACITOR",
-            ArenaUpgradeKind.BombCapacitor => "BOMB CAPACITOR",
+            ArenaUpgradeKind.PiercingRounds => "PIERCING ROUNDS",
+            ArenaUpgradeKind.SwiftBolts => "SWIFT BOLTS",
+            ArenaUpgradeKind.AbilityCapacitor => "ABILITY CAPACITOR",
+            ArenaUpgradeKind.BlastRadius => "BLAST RADIUS",
+            ArenaUpgradeKind.DashDrive => "DASH DRIVE",
             _ => "REINFORCED HULL"
         };
 
@@ -2821,10 +2849,42 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             ArenaUpgradeKind.RapidFire => "Increase primary firing cadence.",
             ArenaUpgradeKind.PowerShot => "Increase primary projectile damage.",
-            ArenaUpgradeKind.SpreadShot => "Fire two extra side rounds.",
+            ArenaUpgradeKind.SpreadShot => "Add two extra side rounds per level.",
+            ArenaUpgradeKind.PiercingRounds => "Each projectile pierces one additional enemy.",
+            ArenaUpgradeKind.SwiftBolts => "Increase projectile travel speed by 45.",
+            ArenaUpgradeKind.AbilityCapacitor => "Shorten the equipped ability's recharge.",
             ArenaUpgradeKind.RayCapacitor => "Shorten secondary ray recharge.",
-            ArenaUpgradeKind.BombCapacitor => "Shorten bomb recharge.",
+            ArenaUpgradeKind.BlastRadius => "Increase bomb and pulse radius by 20.",
+            ArenaUpgradeKind.DashDrive => "Shorten dash recharge by 0.08 seconds.",
             _ => "Restore two points of hull integrity."
+        };
+
+        private static UIPreviewShape UpgradePreview(ArenaUpgradeKind upgrade) => upgrade switch
+        {
+            ArenaUpgradeKind.RapidFire => UIPreviewShape.Triangle,
+            ArenaUpgradeKind.PowerShot => UIPreviewShape.Octagon,
+            ArenaUpgradeKind.SpreadShot => UIPreviewShape.Diamond,
+            ArenaUpgradeKind.PiercingRounds => UIPreviewShape.Hexagon,
+            ArenaUpgradeKind.SwiftBolts => UIPreviewShape.Triangle,
+            ArenaUpgradeKind.AbilityCapacitor => UIPreviewShape.Circle,
+            ArenaUpgradeKind.RayCapacitor => UIPreviewShape.Diamond,
+            ArenaUpgradeKind.BlastRadius => UIPreviewShape.Circle,
+            ArenaUpgradeKind.DashDrive => UIPreviewShape.Plus,
+            _ => UIPreviewShape.RoundedSquare
+        };
+
+        private static Color UpgradeColor(ArenaUpgradeKind upgrade) => upgrade switch
+        {
+            ArenaUpgradeKind.RapidFire => new Color(248, 221, 112),
+            ArenaUpgradeKind.PowerShot => new Color(244, 126, 104),
+            ArenaUpgradeKind.SpreadShot => new Color(157, 226, 213),
+            ArenaUpgradeKind.PiercingRounds => new Color(135, 218, 255),
+            ArenaUpgradeKind.SwiftBolts => new Color(255, 185, 95),
+            ArenaUpgradeKind.AbilityCapacitor => new Color(178, 121, 235),
+            ArenaUpgradeKind.RayCapacitor => new Color(247, 230, 183),
+            ArenaUpgradeKind.BlastRadius => new Color(255, 142, 97),
+            ArenaUpgradeKind.DashDrive => new Color(124, 228, 240),
+            _ => new Color(192, 255, 203)
         };
 
         private static void ApplyUpgrade(World world, Entity player, ArenaUpgradeKind upgrade)
@@ -2834,9 +2894,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 case ArenaUpgradeKind.RapidFire: weapon.FireRateLevel++; break;
                 case ArenaUpgradeKind.PowerShot: weapon.ProjectileDamage += 1f; break;
-                case ArenaUpgradeKind.SpreadShot: weapon.SpreadLevel = Math.Min(1, weapon.SpreadLevel + 1); break;
+                case ArenaUpgradeKind.SpreadShot: weapon.SpreadLevel++; break;
+                case ArenaUpgradeKind.PiercingRounds: weapon.PierceLevel++; break;
+                case ArenaUpgradeKind.SwiftBolts: weapon.ProjectileSpeedBonus += 45f; break;
                 case ArenaUpgradeKind.RayCapacitor: weapon.SecondaryInterval = Math.Max(.35f, weapon.SecondaryInterval - .2f); break;
-                case ArenaUpgradeKind.BombCapacitor: weapon.AbilityInterval = Math.Max(3f, weapon.AbilityInterval - 1f); break;
+                case ArenaUpgradeKind.AbilityCapacitor: weapon.AbilityInterval = Math.Max(3f, weapon.AbilityInterval - .8f); break;
+                case ArenaUpgradeKind.BlastRadius: weapon.AreaRadiusBonus += 20f; break;
+                case ArenaUpgradeKind.DashDrive:
+                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = Math.Max(.22f, dash.CooldownDuration - .08f); world.AddComponent(player, dash); }
+                    break;
                 case ArenaUpgradeKind.ReinforcedHull:
                     if (world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = Math.Min(stats.MaxHealth, stats.Health + 2f); world.AddComponent(player, stats); }
                     break;

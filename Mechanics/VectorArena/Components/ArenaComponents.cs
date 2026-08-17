@@ -27,7 +27,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     }
 
     public enum ArenaBossKind { Eye, Worm, Brain }
-    public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, RayCapacitor, BombCapacitor, ReinforcedHull }
+    public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, PiercingRounds, SwiftBolts, AbilityCapacitor, RayCapacitor, BlastRadius, DashDrive, ReinforcedHull }
 
     [Flags]
     public enum ArenaVisualMotionMode
@@ -157,6 +157,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int FireRateLevel;
         public int SpreadLevel;
         public int PierceLevel;
+        public float ProjectileSpeedBonus;
+        public float AreaRadiusBonus;
 
         public ArenaWeaponComponent()
         {
@@ -171,6 +173,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             FireRateLevel = 0;
             SpreadLevel = 0;
             PierceLevel = 0;
+            ProjectileSpeedBonus = 0f;
+            AreaRadiusBonus = 0f;
         }
     }
 
