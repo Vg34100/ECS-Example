@@ -113,6 +113,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 {
                     DrawLoadoutLayout(spriteBatch, font, menu);
                 }
+                else if (menu.UseUpgradeTableLayout)
+                {
+                    DrawUpgradeTable(spriteBatch, font, menu);
+                }
                 else if (menu.GridColumns > 0)
                 {
                     DrawGridMenu(spriteBatch, font, menu);
@@ -145,6 +149,58 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (menu.ShowControls)
                     DrawText(spriteBatch, font, "[F/X] Select   [Esc/B] Close", new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 20), new Color(184, 190, 202), 0.85f);
             }
+        }
+
+        private void DrawUpgradeTable(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            const int rowHeight = 62;
+            const int headerHeight = 42;
+            const int footerHeight = 24;
+            int available = menu.Bounds.Height - headerHeight - footerHeight - 12;
+            int visibleRows = Math.Max(1, available / rowHeight);
+            int maxStart = Math.Max(0, menu.Entries.Length - visibleRows);
+            int first = Math.Clamp(menu.SelectedIndex - visibleRows / 2, 0, maxStart);
+            int nameX = menu.Bounds.X + 62;
+            int descriptionX = menu.Bounds.X + 220;
+            int barX = menu.Bounds.Right - 155;
+
+            for (int local = 0; local < visibleRows; local++)
+            {
+                int i = first + local;
+                if (i >= menu.Entries.Length) break;
+                var row = new Rectangle(menu.Bounds.X + 12, menu.Bounds.Y + headerHeight + local * rowHeight, menu.Bounds.Width - 24, rowHeight - 5);
+                bool selected = i == menu.SelectedIndex;
+                DrawPanel(spriteBatch, row, selected ? new Color(39, 58, 86, 245) : new Color(21, 25, 34, 230), selected ? new Color(206, 232, 255) : new Color(76, 84, 98));
+                if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length)
+                    DrawPreviewShape(spriteBatch, new Vector2(row.X + 27, row.Center.Y), menu.EntryPreviewShapes[i], menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White);
+
+                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(nameX, row.Y + 9, 145, row.Height - 12), selected ? Color.White : new Color(220, 225, 233), .70f);
+                if (menu.Details != null && i < menu.Details.Length)
+                    DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(descriptionX, row.Y + 8, barX - descriptionX - 12, row.Height - 10), selected ? new Color(222, 228, 239) : new Color(170, 178, 192), .58f);
+
+                int maxRank = menu.EntryMaxRanks != null && i < menu.EntryMaxRanks.Length ? Math.Max(1, menu.EntryMaxRanks[i]) : 1;
+                int rank = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length ? Math.Clamp(menu.EntryCurrentRanks[i], 0, maxRank) : 0;
+                int segmentWidth = 20;
+                int totalWidth = maxRank * segmentWidth + (maxRank - 1) * 4;
+                int start = barX + (132 - totalWidth) / 2;
+                for (int segment = 0; segment < maxRank; segment++)
+                {
+                    var part = new Rectangle(start + segment * (segmentWidth + 4), row.Center.Y - 8, segmentWidth, 16);
+                    Color color = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : new Color(164, 211, 246);
+                    DrawPanel(spriteBatch, part, segment < rank ? color : new Color(45, 51, 63), segment < rank ? Color.White : new Color(94, 104, 120));
+                }
+                DrawText(spriteBatch, font, $"{rank}/{maxRank}", new Vector2(row.Right - 13, row.Y + 5), new Color(195, 202, 214), .50f, TextAlignment.Right);
+            }
+
+            if (menu.Entries.Length > visibleRows)
+            {
+                float fill = visibleRows / (float)menu.Entries.Length;
+                int trackHeight = visibleRows * rowHeight - 5;
+                int thumbHeight = Math.Max(18, (int)(trackHeight * fill));
+                int thumbY = menu.Bounds.Y + headerHeight + (int)((trackHeight - thumbHeight) * (first / (float)Math.Max(1, maxStart)));
+                spriteBatch.Draw(_pixel, new Rectangle(menu.Bounds.Right - 7, thumbY, 3, thumbHeight), new Color(166, 194, 225, 190));
+            }
+            DrawText(spriteBatch, font, "UP / DOWN SELECT     LEFT / RIGHT CHANGE RANK", new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 18), new Color(180, 190, 205), .62f);
         }
 
         private void DrawLoadoutLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)

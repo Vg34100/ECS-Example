@@ -440,6 +440,22 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    /// <summary>Short-lived, semi-transparent impact stain rendered behind arena actors.</summary>
+    public struct ArenaSplatterComponent
+    {
+        public float Lifetime;
+        public float InitialLifetime;
+        public float Radius;
+        public Color Color;
+        public ArenaSplatterComponent(float radius, Color color, float lifetime = 1.35f)
+        {
+            Radius = radius;
+            Color = color;
+            Lifetime = lifetime;
+            InitialLifetime = lifetime;
+        }
+    }
+
     public struct ArenaHurtFeedbackComponent
     {
         public Vector2 NudgeDirection;

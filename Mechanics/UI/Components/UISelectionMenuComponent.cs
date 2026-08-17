@@ -18,7 +18,11 @@ namespace ECS_Base.Mechanics.UI.Components
         public bool ShowControls;
         public bool HorizontalLayout;
         public bool UseLoadoutLayout;
+        /// <summary>A vertically scrolling catalog with icon, name, description, and rank segments.</summary>
+        public bool UseUpgradeTableLayout;
         public int GridColumns;
+        public int[] EntryCurrentRanks;
+        public int[] EntryMaxRanks;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -35,7 +39,10 @@ namespace ECS_Base.Mechanics.UI.Components
             ShowControls = true;
             HorizontalLayout = false;
             UseLoadoutLayout = false;
+            UseUpgradeTableLayout = false;
             GridColumns = 0;
+            EntryCurrentRanks = System.Array.Empty<int>();
+            EntryMaxRanks = System.Array.Empty<int>();
         }
     }
 }

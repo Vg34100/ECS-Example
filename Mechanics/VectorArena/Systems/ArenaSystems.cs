@@ -1366,10 +1366,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     var definition = ArenaLoadouts.Ability(loadout.Ability);
                     if (loadout.Ability == ArenaLoadoutAbility.Bomb)
                     {
-                        var bomb = world.CreateEntity();
-                        world.AddComponent(bomb, new PositionComponent(center.X, center.Y));
-                        world.AddComponent(bomb, new ArenaBombComponent());
-                        world.AddComponent(bomb, new AreaDamageComponent(165f + weapon.AreaRadiusBonus, 20f, Faction.Enemy, 0f, .45f));
+                        SpawnBombCluster(world, center, weapon.AreaRadiusBonus);
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Freeze)
                     {
@@ -1423,6 +1420,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float cos = MathF.Cos(angle);
             float sin = MathF.Sin(angle);
             return new Vector2(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
+        }
+
+        private static void SpawnBombCluster(World world, Vector2 center, float radiusBonus)
+        {
+            // A fast, overlapping cluster reads as a violent local detonation rather than one expanding polygon.
+            const int count = 8;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * MathF.Tau / count + .21f;
+                float distance = i == 0 ? 0f : 22f + (i % 3) * 15f;
+                Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
+                var bomb = world.CreateEntity();
+                world.AddComponent(bomb, new PositionComponent(center.X + offset.X, center.Y + offset.Y));
+                world.AddComponent(bomb, new ArenaBombComponent(.25f));
+                world.AddComponent(bomb, new AreaDamageComponent(58f + radiusBonus * .42f, i == 0 ? 12f : 4f, Faction.Enemy, i * .024f, .25f));
+            }
         }
 
         private static float FireWeapon(World world, Entity owner, Vector2 center, Vector2 direction, ArenaLoadoutWeapon weapon, ArenaWeaponComponent upgrades)
@@ -1904,12 +1917,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static void SpawnDeathBurst(World world, Vector2 center, Color accent, int seed)
         {
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 2; i++)
             {
                 float angle = (seed * 0.37f) + i * MathF.Tau / 5f;
                 var shard = world.CreateEntity();
                 world.AddComponent(shard, new PositionComponent(center.X, center.Y));
                 world.AddComponent(shard, new ArenaShardComponent(new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 105f + i * 10f, 5f + (i % 2) * 3f, i % 2 == 0 ? Color.Black : accent));
+            }
+            for (int i = 0; i < 7; i++)
+            {
+                float angle = seed * .19f + i * MathF.Tau / 7f;
+                float distance = 2f + (i % 4) * 4f;
+                var splatter = world.CreateEntity();
+                world.AddComponent(splatter, new PositionComponent(center.X + MathF.Cos(angle) * distance, center.Y + MathF.Sin(angle) * distance));
+                world.AddComponent(splatter, new ArenaSplatterComponent(5f + (i % 3) * 3.5f, accent, 1.05f + (i % 3) * .22f));
             }
         }
 
@@ -1980,6 +2001,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 shard.Lifetime -= deltaTime;
                 position.Value += shard.Direction * shard.Speed * deltaTime;
                 if (shard.Lifetime <= 0f) removals.Add(entity); else { world.AddComponent(entity, shard); world.AddComponent(entity, position); }
+            }
+            foreach (var entity in world.Query<ArenaSplatterComponent>())
+            {
+                var splatter = world.GetComponent<ArenaSplatterComponent>(entity);
+                splatter.Lifetime -= deltaTime;
+                if (splatter.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, splatter);
             }
             foreach (var entity in world.Query<ArenaHurtFeedbackComponent>())
             {
@@ -2237,6 +2264,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(21, 51, 38, 54));
                 DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(3, 8, 6, 12));
             }
+            // Impact stains deliberately render before projectiles and actors, so deaths leave a little color in the arena.
+            foreach (var entity in world.Query<ArenaSplatterComponent, PositionComponent>())
+            {
+                var splatter = world.GetComponent<ArenaSplatterComponent>(entity);
+                float fade = MathHelper.Clamp(splatter.Lifetime / splatter.InitialLifetime, 0f, 1f);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                byte alpha = (byte)(fade * 72f);
+                Color fill = new Color((byte)(splatter.Color.R * .72f), (byte)(splatter.Color.G * .72f), (byte)(splatter.Color.B * .72f), alpha);
+                DrawSmoothCircle(center, splatter.Radius, fill);
+                DrawSmoothCircle(center + new Vector2(splatter.Radius * .55f, -splatter.Radius * .22f), splatter.Radius * .43f, new Color(fill.R, fill.G, fill.B, (byte)(alpha * .7f)));
+            }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
                 var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
@@ -2261,11 +2299,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float progress = area.HasApplied
                     ? 1f - MathHelper.Clamp(area.VisualRemaining / Math.Max(.001f, area.VisualLifetime), 0f, 1f)
                     : MathHelper.Clamp(1f - area.Delay / .2f, 0f, 1f);
-                float radius = area.HasApplied ? MathHelper.Lerp(36f, area.Radius, progress) : MathHelper.Lerp(10f, 36f, progress);
+                float radius = area.HasApplied ? MathHelper.Lerp(13f, area.Radius, progress) : MathHelper.Lerp(5f, 13f, progress);
                 float alpha = area.HasApplied ? MathHelper.Lerp(190f, 0f, progress) : 150f;
-                DrawFilledPolygon(Octagon(position, radius), new Color((byte)255, (byte)116, (byte)88, (byte)(alpha * .22f)));
-                DrawPolygon(Octagon(position, radius), new Color((byte)255, (byte)234, (byte)194, (byte)alpha), 3f);
-                if (area.HasApplied) DrawPolygon(Octagon(position, radius * .72f), new Color((byte)42, (byte)20, (byte)34, (byte)(alpha * .75f)), 1.5f);
+                DrawSmoothCircle(position + new Vector2(2f, 3f), radius + 2f, new Color((byte)24, (byte)10, (byte)19, (byte)(alpha * .68f)));
+                DrawSmoothCircle(position, radius, new Color((byte)255, (byte)118, (byte)91, (byte)(alpha * .50f)));
+                DrawSmoothCircle(position + new Vector2(-radius * .2f, radius * .1f), radius * .54f, new Color((byte)255, (byte)223, (byte)184, (byte)(alpha * .72f)));
             }
             foreach (var entity in world.Query<ArenaBlackHoleComponent, PositionComponent>())
             {
@@ -2955,6 +2993,32 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
                 world.AddComponent(player, weapon);
         }
+
+        internal static void ChangeUpgradeRank(World world, Entity player, ArenaUpgradeKind upgrade, int direction)
+        {
+            if (direction > 0) { ApplyUpgrade(world, player, upgrade); return; }
+            if (!world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) || ranks.Ranks == null) return;
+            int index = (int)upgrade;
+            if (index >= ranks.Ranks.Length || ranks.Ranks[index] <= 0) return;
+            ranks.Ranks[index]--;
+            world.AddComponent(player, ranks);
+            var weapon = world.GetComponent<ArenaWeaponComponent>(player);
+            switch (upgrade)
+            {
+                case ArenaUpgradeKind.RapidFire: weapon.FireRateLevel = Math.Max(0, weapon.FireRateLevel - 1); break;
+                case ArenaUpgradeKind.PowerShot: weapon.ProjectileDamage = Math.Max(0f, weapon.ProjectileDamage - 1f); break;
+                case ArenaUpgradeKind.SpreadShot: weapon.SpreadLevel = Math.Max(0, weapon.SpreadLevel - 1); break;
+                case ArenaUpgradeKind.PiercingRounds: weapon.PierceLevel = Math.Max(0, weapon.PierceLevel - 1); break;
+                case ArenaUpgradeKind.SwiftBolts: weapon.ProjectileSpeedBonus = Math.Max(0f, weapon.ProjectileSpeedBonus - 45f); break;
+                case ArenaUpgradeKind.RayCapacitor: weapon.SecondaryInterval += .2f; break;
+                case ArenaUpgradeKind.AbilityCapacitor: weapon.AbilityInterval += .8f; break;
+                case ArenaUpgradeKind.BlastRadius: weapon.AreaRadiusBonus = Math.Max(0f, weapon.AreaRadiusBonus - 20f); break;
+                case ArenaUpgradeKind.DashDrive:
+                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration += .08f; world.AddComponent(player, dash); }
+                    break;
+            }
+            world.AddComponent(player, weapon);
+        }
     }
 
     public class ArenaDebugSystem
@@ -2986,15 +3050,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (sandboxState.MenuOpen)
                 {
                     int roleCount = Enum.GetValues(typeof(ArenaEnemyRole)).Length;
-                    int count = sandboxState.Page == 0 ? 2 : sandboxState.Page == 1 ? roleCount + 3 : Enum.GetValues(typeof(ArenaUpgradeKind)).Length;
+                    int count = sandboxState.Page == 0 ? 3 : sandboxState.Page == 1 ? roleCount + 3 : sandboxState.Page == 2 ? Enum.GetValues(typeof(ArenaUpgradeKind)).Length : sandboxState.Page == 3 ? 3 : sandboxState.Page == 4 || sandboxState.Page == 5 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : Enum.GetValues(typeof(ArenaLoadoutAbility)).Length;
                     int step = sandboxState.Page == 1 ? 4 : 1;
                     if ((keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) || (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + step) % count;
                     if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Pressed)) sandboxState.Selection = (sandboxState.Selection + count - step) % count;
-                    if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released))) sandboxState.Selection = (sandboxState.Selection + 1) % count;
-                    if (sandboxState.Page == 1 && ((keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released))) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
+                    bool right = (keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released);
+                    bool left = (keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released);
+                    if (sandboxState.Page == 1 && right) sandboxState.Selection = (sandboxState.Selection + 1) % count;
+                    if (sandboxState.Page == 1 && left) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
                     bool accept = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) || (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released);
                     bool back = (keyboard.IsKeyDown(Keys.Back) && _previousKeyboard.IsKeyUp(Keys.Back)) || (keyboard.IsKeyDown(Keys.Delete) && _previousKeyboard.IsKeyUp(Keys.Delete)) || (gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
-                    if (back) { sandboxState.Page = 0; sandboxState.Selection = 0; }
+                    if (back) { sandboxState.Page = sandboxState.Page >= 4 ? 3 : 0; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 0) { sandboxState.Page = sandboxState.Selection + 1; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 1)
                     {
@@ -3012,10 +3078,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             foreach (var runEntity in world.Query<ArenaRunComponent>()) { var run = world.GetComponent<ArenaRunComponent>(runEntity); run.Wave = wave; run.SpawnRemaining = 0; run.BossSpawnedWave = -1; world.AddComponent(runEntity, run); }
                         }
                     }
-                    else if (accept && sandboxState.Page == 2)
+                    else if (sandboxState.Page == 2 && (left || right))
                     {
                         foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent>())
-                            ArenaProgressionSystem.ApplyUpgrade(world, player, (ArenaUpgradeKind)sandboxState.Selection);
+                            ArenaProgressionSystem.ChangeUpgradeRank(world, player, (ArenaUpgradeKind)sandboxState.Selection, right ? 1 : -1);
+                    }
+                    else if (accept && sandboxState.Page == 3) { sandboxState.Page = sandboxState.Selection + 4; sandboxState.Selection = 0; }
+                    else if (accept && (sandboxState.Page == 4 || sandboxState.Page == 5 || sandboxState.Page == 6))
+                    {
+                        foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>())
+                        {
+                            var loadout = world.GetComponent<ArenaLoadoutComponent>(player);
+                            if (sandboxState.Page == 4) loadout.Primary = (ArenaLoadoutWeapon)sandboxState.Selection;
+                            else if (sandboxState.Page == 5) loadout.Secondary = (ArenaLoadoutWeapon)sandboxState.Selection;
+                            else loadout.Ability = (ArenaLoadoutAbility)sandboxState.Selection;
+                            world.AddComponent(player, loadout);
+                        }
                     }
                     world.AddComponent(state, sandboxState);
                 }
@@ -3029,13 +3107,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.HorizontalLayout = false;
                 menu.GridColumns = 0;
                 menu.UseLoadoutLayout = false;
+                menu.UseUpgradeTableLayout = false;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
+                menu.EntryCurrentRanks = Array.Empty<int>();
+                menu.EntryMaxRanks = Array.Empty<int>();
                 if (sandboxState.Page == 0)
                 {
                     menu.Title = "SANDBOX // M CLOSE";
-                    menu.Entries = new[] { "ENEMIES + BOSSES", "RUN UPGRADES" };
-                    menu.Details = new[] { "Choose a hostile design or any boss to spawn in the arena.", "Apply repeatable in-run upgrades for testing." };
+                    menu.Entries = new[] { "ENEMIES + BOSSES", "RUN UPGRADES", "WEAPONS + ABILITIES" };
+                    menu.Details = new[] { "Choose a hostile design or any boss to spawn in the arena.", "Inspect and change every in-run upgrade rank.", "Swap equipped weapons and abilities while testing." };
                 }
                 else if (sandboxState.Page == 1)
                 {
@@ -3049,17 +3130,47 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.Details = new[] { "Arrow keys / D-pad move the grid. ENTER / A spawns the selected card." };
                     menu.GridColumns = 4;
                 }
-                else
+                else if (sandboxState.Page == 2)
                 {
                     menu.Title = "SANDBOX // RUN UPGRADES // DELETE BACK";
                     var upgrades = Enum.GetValues(typeof(ArenaUpgradeKind)).Cast<ArenaUpgradeKind>().ToArray();
                     Entity player = null;
                     foreach (var candidate in world.Query<PlayerComponent, ArenaWeaponComponent>()) { player = candidate; break; }
-                    menu.Entries = upgrades.Select(upgrade => ArenaProgressionSystem.UpgradeLabel(world, player, upgrade)).ToArray();
-                    menu.Details = upgrades.Select(upgrade => ArenaProgressionSystem.UpgradeDescription(upgrade) + "\nENTER / A APPLY (STACKING)").ToArray();
+                    menu.Entries = upgrades.Select(ArenaProgressionSystem.UpgradeName).ToArray();
+                    menu.Details = upgrades.Select(ArenaProgressionSystem.UpgradeDescription).ToArray();
                     menu.EntryPreviewShapes = upgrades.Select(ArenaProgressionSystem.UpgradePreview).ToArray();
                     menu.EntryPreviewColors = upgrades.Select(ArenaProgressionSystem.UpgradeColor).ToArray();
-                    menu.GridColumns = 5;
+                    menu.EntryCurrentRanks = upgrades.Select(upgrade => UpgradeRank(world, player, upgrade)).ToArray();
+                    menu.EntryMaxRanks = upgrades.Select(ArenaProgressionSystem.UpgradeMaxRank).ToArray();
+                    menu.UseUpgradeTableLayout = true;
+                    menu.ShowControls = false;
+                }
+                else if (sandboxState.Page == 3)
+                {
+                    menu.Title = "SANDBOX // LOADOUT TEST // DELETE BACK";
+                    menu.Entries = new[] { "PRIMARY WEAPON", "SECONDARY WEAPON", "ABILITY" };
+                    menu.Details = new[] { "Swap the right-trigger weapon.", "Swap the left-trigger weapon.", "Swap the right-bumper ability." };
+                }
+                else if (sandboxState.Page == 4 || sandboxState.Page == 5)
+                {
+                    bool primary = sandboxState.Page == 4;
+                    var weapons = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().ToArray();
+                    menu.Title = primary ? "SANDBOX // PRIMARY WEAPON // DELETE BACK" : "SANDBOX // SECONDARY WEAPON // DELETE BACK";
+                    menu.Entries = weapons.Select(w => ArenaLoadouts.Weapon(w).Name).ToArray();
+                    menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
+                    menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
+                    menu.EntryPreviewColors = weapons.Select(w => ArenaLoadouts.Weapon(w).Color).ToArray();
+                    menu.GridColumns = 3;
+                }
+                else
+                {
+                    var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().ToArray();
+                    menu.Title = "SANDBOX // ABILITY // DELETE BACK";
+                    menu.Entries = abilities.Select(a => ArenaLoadouts.Ability(a).Name).ToArray();
+                    menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
+                    menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
+                    menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
+                    menu.GridColumns = 3;
                 }
                 world.AddComponent(menuEntity, menu);
             }
@@ -3089,6 +3200,39 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaGlyphType.Hexagon => UIPreviewShape.Hexagon,
             ArenaGlyphType.Plus => UIPreviewShape.Plus,
             _ => UIPreviewShape.RoundedSquare
+        };
+
+        private static int UpgradeRank(World world, Entity player, ArenaUpgradeKind upgrade)
+        {
+            return player != null && world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) && ranks.Ranks != null && (int)upgrade < ranks.Ranks.Length
+                ? ranks.Ranks[(int)upgrade] : 0;
+        }
+
+        private static UIPreviewShape WeaponPreview(ArenaLoadoutWeapon weapon) => weapon switch
+        {
+            ArenaLoadoutWeapon.SingleShot or ArenaLoadoutWeapon.SpreadShot => UIPreviewShape.Circle,
+            ArenaLoadoutWeapon.RayGun => UIPreviewShape.Diamond,
+            ArenaLoadoutWeapon.Piercer => UIPreviewShape.Triangle,
+            _ => UIPreviewShape.Octagon
+        };
+
+        private static UIPreviewShape AbilityPreview(ArenaLoadoutAbility ability) => ability switch
+        {
+            ArenaLoadoutAbility.Bomb => UIPreviewShape.Octagon,
+            ArenaLoadoutAbility.Freeze or ArenaLoadoutAbility.Shield => UIPreviewShape.Hexagon,
+            ArenaLoadoutAbility.BlackHole => UIPreviewShape.Circle,
+            _ => UIPreviewShape.Triangle
+        };
+
+        private static Color AbilityColor(ArenaLoadoutAbility ability) => ability switch
+        {
+            ArenaLoadoutAbility.Bomb => new Color(255, 142, 97),
+            ArenaLoadoutAbility.Freeze => new Color(135, 218, 255),
+            ArenaLoadoutAbility.Shield => new Color(113, 169, 255),
+            ArenaLoadoutAbility.BlackHole => new Color(178, 121, 235),
+            ArenaLoadoutAbility.DashBurst => new Color(255, 173, 83),
+            ArenaLoadoutAbility.PhaseDash => new Color(126, 229, 246),
+            _ => new Color(247, 230, 183)
         };
     }
 
