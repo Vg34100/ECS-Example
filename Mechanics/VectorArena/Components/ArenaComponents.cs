@@ -38,7 +38,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         Pulse = 4,
         ChargeAnticipation = 8,
         KnockbackSpin = 16,
-        Wave = 32
+        Wave = 32,
+        FaceTarget = 64
     }
     public enum ArenaLoadoutWeapon { SingleShot, SpreadShot, RayGun, Piercer, Pulse }
     public enum ArenaLoadoutAbility { Bomb, Freeze, Shield, BlackHole, Blink }
@@ -584,5 +585,22 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             Mode = mode; SpinRate = spinRate; BankAngle = bankAngle; PulseAmount = pulseAmount;
             PulseFrequency = pulseFrequency; Phase = phase; AppliedBank = 0f; AppliedWave = 0f;
         }
+    }
+
+    /// <summary>Keeps a short-lived arena hazard anchored to a source entity while it charges.</summary>
+    public struct ArenaAttachedSourceComponent
+    {
+        public int SourceId;
+        public ArenaAttachedSourceComponent(int sourceId) { SourceId = sourceId; }
+    }
+
+    /// <summary>Updates steering in short intervals so groups do not pivot in perfect lockstep.</summary>
+    public struct ArenaSteeringCadenceComponent
+    {
+        public float Remaining;
+        public float Interval;
+        public Vector2 HeldDirection;
+        public ArenaSteeringCadenceComponent(float interval, float initialOffset = 0f)
+        { Remaining = initialOffset; Interval = interval; HeldDirection = Vector2.Zero; }
     }
 }

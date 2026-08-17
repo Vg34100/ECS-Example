@@ -58,6 +58,20 @@ namespace ECS_Base.Mechanics.AI.Systems
                 Vector2 offset = targetPosition.Value - world.GetComponent<PositionComponent>(entity).Value;
                 if (offset.LengthSquared() < .001f) continue;
                 Vector2 direction = Vector2.Normalize(offset);
+                if (world.TryGetComponent<ArenaSteeringCadenceComponent>(entity, out var cadence))
+                {
+                    // TargetMovementSystem is intentionally frame-step based in the shared
+                    // core.  A small fixed cadence keeps arena steering irregular without
+                    // changing its public system contract.
+                    cadence.Remaining -= 1f / 60f;
+                    if (cadence.Remaining <= 0f || cadence.HeldDirection.LengthSquared() < .001f)
+                    {
+                        cadence.HeldDirection = direction;
+                        cadence.Remaining = cadence.Interval;
+                    }
+                    direction = cadence.HeldDirection;
+                    world.AddComponent(entity, cadence);
+                }
                 var velocity = world.GetComponent<VelocityComponent>(entity);
                 if (world.TryGetComponent<ChaseTargetComponent>(entity, out var chase))
                     velocity.Value = offset.Length() > chase.StopDistance ? direction * chase.Speed : Vector2.Zero;

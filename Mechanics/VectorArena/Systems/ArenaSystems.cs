@@ -478,6 +478,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new OrbitTargetComponent(definition.Speed, definition.PreferredRange));
             if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
                 world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
+            if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Splitter)
+                world.AddComponent(enemy, new ArenaSteeringCadenceComponent(role == ArenaEnemyRole.Chaser ? .16f : .12f, (float)Random.Shared.NextDouble() * .14f));
             if (role == ArenaEnemyRole.Charger)
             {
                 world.AddComponent(enemy, new ArenaLeapChargeComponent());
@@ -519,17 +521,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var motion = role switch
             {
-                ArenaEnemyRole.Turret => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, .72f),
-                ArenaEnemyRole.Walls => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, -.46f),
-                ArenaEnemyRole.Rayer => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin | ArenaVisualMotionMode.Pulse, .24f, pulseAmount: .045f, pulseFrequency: 2.0f),
+                ArenaEnemyRole.Chaser => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, .75f),
+                ArenaEnemyRole.Shooter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.FaceTarget | ArenaVisualMotionMode.Pulse, pulseAmount: .065f, pulseFrequency: 2.0f),
+                ArenaEnemyRole.Tank => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .075f, pulseFrequency: 1.25f),
+                ArenaEnemyRole.Turret => new ArenaVisualMotionComponent(ArenaVisualMotionMode.FaceTarget),
+                ArenaEnemyRole.Walls => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .045f, pulseFrequency: 1.2f),
+                ArenaEnemyRole.Rayer => new ArenaVisualMotionComponent(ArenaVisualMotionMode.FaceTarget | ArenaVisualMotionMode.Pulse, pulseAmount: .085f, pulseFrequency: 2.0f),
                 ArenaEnemyRole.Hunter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .26f),
                 ArenaEnemyRole.Seeker => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f),
                 ArenaEnemyRole.Orbiter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin | ArenaVisualMotionMode.Wave, 1.1f, bankAngle: .12f, pulseFrequency: 3.4f),
                 ArenaEnemyRole.Spikes => new ArenaVisualMotionComponent(ArenaVisualMotionMode.KnockbackSpin, spinRate: 5.2f),
-                ArenaEnemyRole.Charger => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.ChargeAnticipation, bankAngle: .16f),
-                ArenaEnemyRole.Bomber => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .10f, pulseFrequency: 2.6f),
-                ArenaEnemyRole.Warder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .055f, pulseFrequency: 1.5f),
-                ArenaEnemyRole.Shielder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .045f, pulseFrequency: 1.9f),
+                ArenaEnemyRole.Charger => new ArenaVisualMotionComponent(ArenaVisualMotionMode.ChargeAnticipation | ArenaVisualMotionMode.Pulse, pulseAmount: .04f, pulseFrequency: 1.4f),
+                ArenaEnemyRole.Bomber => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .16f, pulseFrequency: 2.6f),
+                ArenaEnemyRole.Warder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.Pulse, bankAngle: .14f, pulseAmount: .10f, pulseFrequency: 1.5f),
+                ArenaEnemyRole.Shielder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.Pulse, bankAngle: .16f, pulseAmount: .09f, pulseFrequency: 1.9f),
                 ArenaEnemyRole.Splitter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Wave, bankAngle: .13f, pulseFrequency: 2.1f),
                 _ => new ArenaVisualMotionComponent(ArenaVisualMotionMode.None)
             };
@@ -1226,12 +1231,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Vector2 beamOrigin = GetCenter(world, entity, position.Value);
                     world.AddComponent(beam, new PositionComponent(beamOrigin.X, beamOrigin.Y));
                     world.AddComponent(beam, new TelegraphedLineHazardComponent(direction, 1200f, 13f, 2f, Faction.Player));
+                    world.AddComponent(beam, new ArenaAttachedSourceComponent(entity.Id));
                     enemy.ShotCooldown = 2.3f;
                 }
                 world.AddComponent(entity, enemy);
                 world.AddComponent(entity, velocity);
             }
+    }
+
+    /// <summary>Maintains a charging line hazard at its emitter's center rather than leaving it behind when the emitter moves.</summary>
+    public class ArenaAttachedHazardSystem
+    {
+        public void Update(World world)
+        {
+            foreach (var hazard in world.Query<ArenaAttachedSourceComponent, PositionComponent>())
+            {
+                var attached = world.GetComponent<ArenaAttachedSourceComponent>(hazard);
+                Entity source = EntityLookup.Find(world, attached.SourceId);
+                if (source == null || !world.TryGetComponent<PositionComponent>(source, out var sourcePosition)) continue;
+                var position = world.GetComponent<PositionComponent>(hazard);
+                position.Value = ArenaEnemySystem.GetCenter(world, source, sourcePosition.Value);
+                world.AddComponent(hazard, position);
+            }
         }
+    }
 
     /// <summary>Vector Arena presentation adapter for reusable combat projectile requests.</summary>
     public class ArenaProjectileRequestSystem
@@ -2023,8 +2046,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         float speed = moving.Value.Length();
                         float bank = speed > 4f ? MathHelper.Clamp(moving.Value.X / speed, -1f, 1f) * motion.BankAngle : 0f;
-                        visual.Rotation += bank - motion.AppliedBank;
-                        motion.AppliedBank = bank;
+                        // Smooth bank changes so a collider pushing an enemy against a wall
+                        // cannot make its presentation snap or accumulate a bad angle.
+                        float smoothedBank = MathHelper.Lerp(motion.AppliedBank, bank, MathHelper.Clamp(deltaTime * 8f, 0f, 1f));
+                        visual.Rotation += smoothedBank - motion.AppliedBank;
+                        motion.AppliedBank = smoothedBank;
+                    }
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.FaceTarget) && world.TryGetComponent<SeekTargetComponent>(entity, out var seek))
+                    {
+                        Entity targetEntity = EntityLookup.Find(world, seek.TargetId);
+                        if (targetEntity != null && world.TryGetComponent<PositionComponent>(targetEntity, out var targetPosition) && world.TryGetComponent<PositionComponent>(entity, out var selfPosition))
+                        {
+                            Vector2 offset = targetPosition.Value - selfPosition.Value;
+                            if (offset.LengthSquared() > .001f)
+                            {
+                                float desired = MathF.Atan2(offset.Y, offset.X) + MathF.PI * .5f;
+                                visual.Rotation = MathHelper.Lerp(visual.Rotation, desired, MathHelper.Clamp(deltaTime * 5f, 0f, 1f));
+                            }
+                        }
                     }
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.Wave))
                     {
@@ -2035,7 +2074,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.Pulse))
                         target *= 1f + MathF.Sin(motion.Phase * motion.PulseFrequency) * motion.PulseAmount;
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.ChargeAnticipation) && world.TryGetComponent<ArenaLeapChargeComponent>(entity, out var leap) && leap.IsWindingUp)
-                        target *= new Vector2(.86f, 1.13f);
+                        target *= new Vector2(.72f, 1.30f);
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.KnockbackSpin) && world.TryGetComponent<KnockbackComponent>(entity, out var knockback))
                     {
                         float direction = knockback.Velocity.X < 0f ? -1f : 1f;
@@ -2043,6 +2082,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     world.AddComponent(entity, motion);
                 }
+                if (world.TryGetComponent<TimedRadialFireComponent>(entity, out var radial) && radial.Cooldown > radial.Interval - .10f)
+                    target *= 1.15f;
+                if (world.TryGetComponent<DamageFlashComponent>(entity, out var impactFlash) && impactFlash.FlashOn)
+                    target *= 1.12f;
                 if (isPlayer)
                 {
                     // Spring response belongs to the controllable player; enemy silhouettes remain crisp and readable.
@@ -2051,7 +2094,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else
                 {
-                    visual.DisplaySize = visual.BaseSize;
+                    visual.DisplaySize = target;
                     visual.DeformationVelocity = Vector2.Zero;
                 }
                 world.AddComponent(entity, visual);
@@ -2152,8 +2195,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
                 var protection = world.GetComponent<AreaAllyProtectionComponent>(provider);
                 Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
-                DrawSmoothCircle(origin, protection.Radius, new Color(91, 228, 166, 74));
-                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 2f), new Color(77, 201, 142, 16));
+                // Two antialiased circle masks give the Warder a defined vector rim rather
+                // than the fuzzy, low-contrast disc it previously read as.
+                DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(100, 240, 180, 145));
+                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(58, 172, 120, 58));
             }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
@@ -2353,10 +2398,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsRoundedPlus(Vector2 point)
         {
-            // This is deliberately a thick rectangular cross (rather than two round pills),
-            // which gives Walls a more decisive silhouette at arena scale.
-            return (MathF.Abs(point.X) <= .75f && MathF.Abs(point.Y) <= .32f) ||
-                   (MathF.Abs(point.X) <= .32f && MathF.Abs(point.Y) <= .75f);
+            // Thick crossbars retain the rectangular Wall silhouette, while rounded corners
+            // keep it in the same softened vector language as the other arena glyphs.
+            return IsInsideRoundedRectangle(point, .75f, .32f, .13f) ||
+                   IsInsideRoundedRectangle(point, .32f, .75f, .13f);
+        }
+
+        private static bool IsInsideRoundedRectangle(Vector2 point, float halfWidth, float halfHeight, float radius)
+        {
+            float dx = Math.Max(MathF.Abs(point.X) - (halfWidth - radius), 0f);
+            float dy = Math.Max(MathF.Abs(point.Y) - (halfHeight - radius), 0f);
+            return dx * dx + dy * dy <= radius * radius;
         }
 
         private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)
