@@ -1957,7 +1957,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker => ArenaDeathEffectStyle.ImpactStar,
                 ArenaEnemyRole.Hunter or ArenaEnemyRole.Spikes => ArenaDeathEffectStyle.ShapeShatter,
                 ArenaEnemyRole.Splitter or ArenaEnemyRole.Orbiter => ArenaDeathEffectStyle.PixelBurst,
-                ArenaEnemyRole.Shooter or ArenaEnemyRole.Shielder => ArenaDeathEffectStyle.GhostStamp,
+                ArenaEnemyRole.Shooter => ArenaDeathEffectStyle.ShockCollapse,
+                ArenaEnemyRole.Shielder => ArenaDeathEffectStyle.Hybrid,
                 ArenaEnemyRole.Turret or ArenaEnemyRole.Warder => ArenaDeathEffectStyle.ShockCollapse,
                 _ => ArenaDeathEffectStyle.Hybrid
             };
@@ -1981,13 +1982,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 SpawnDeathFragment(world, center + new Vector2(5f, 6f), Vector2.Zero, glyph, accent, 30f, .34f, 0f);
             if (style is ArenaDeathEffectStyle.ShapeShatter or ArenaDeathEffectStyle.PixelBurst or ArenaDeathEffectStyle.Hybrid)
             {
-                int count = style == ArenaDeathEffectStyle.Hybrid ? 3 : 5;
-                ArenaGlyphType fragmentGlyph = style == ArenaDeathEffectStyle.PixelBurst ? ArenaGlyphType.Diamond : glyph;
+                int count = style == ArenaDeathEffectStyle.Hybrid ? 3 : style == ArenaDeathEffectStyle.PixelBurst ? 9 : 5;
+                ArenaGlyphType fragmentGlyph = style == ArenaDeathEffectStyle.PixelBurst ? ArenaGlyphType.Square : glyph;
                 for (int i = 0; i < count; i++)
                 {
                     float angle = seed * .21f + i * MathF.Tau / count;
-                    Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (style == ArenaDeathEffectStyle.ShapeShatter ? 118f : 94f);
-                    SpawnDeathFragment(world, center, velocity, fragmentGlyph, accent, style == ArenaDeathEffectStyle.PixelBurst ? 10f : 13f, .30f, angle);
+                    Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (style == ArenaDeathEffectStyle.ShapeShatter ? 118f : 142f);
+                    SpawnDeathFragment(world, center, velocity, fragmentGlyph, accent, style == ArenaDeathEffectStyle.PixelBurst ? 7f : 13f, .30f, style == ArenaDeathEffectStyle.PixelBurst ? 0f : angle);
                 }
             }
         }
@@ -2457,7 +2458,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float fade = MathHelper.Clamp(shard.Lifetime / shard.InitialLifetime, 0f, 1f);
                 Color color = new Color(shard.Color.R, shard.Color.G, shard.Color.B, (byte)(fade * 220f));
                 Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
-                DrawLine(position - shard.Direction * shard.Length * (1f - fade), position + shard.Direction * shard.Length * fade, color, 1.5f);
+                DrawLine(position - shard.Direction * shard.Length * (1f - fade), position + shard.Direction * shard.Length * fade, color, shard.Length >= 10f ? 3.5f : 1.5f);
             }
             foreach (var entity in world.Query<ArenaMuzzleFlashComponent, PositionComponent>())
             {
