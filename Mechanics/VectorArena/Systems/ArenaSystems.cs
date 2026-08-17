@@ -1725,6 +1725,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (!projectile.IsPlayerOwned && bounds.Intersects(playerBounds))
                 {
                     bool phasing = world.TryGetComponent<StatsComponent>(player, out var playerDamageStats) && playerDamageStats.IsInvulnerable;
+                    if (phasing && world.TryGetComponent<ArenaDashComponent>(player, out var phaseDash) && phaseDash.IsDashing && !world.HasComponent<ArenaPerfectPhaseComponent>(entity))
+                    {
+                        if (Vector2.DistanceSquared(playerBounds.Center.ToVector2(), Bounds(world, entity).Center.ToVector2()) <= 20f * 20f)
+                        {
+                            phaseDash.Cooldown = Math.Max(0f, phaseDash.Cooldown - .18f);
+                            world.AddComponent(player, phaseDash);
+                            world.AddComponent(entity, new ArenaPerfectPhaseComponent());
+                        }
+                    }
                     if (!phasing && _stats.ApplyDamage(world, player, projectile.Damage, entity) > 0f)
                         world.AddComponent(player, new ArenaHurtFeedbackComponent(projectile.Direction));
                     // A dash is a true phase: bullets remain in play and pass through the player rather than
