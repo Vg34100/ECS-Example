@@ -2254,7 +2254,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         // not merely one of the screen axes.
                         float desired = MathF.Atan2(leap.Direction.Y, leap.Direction.X);
                         visual.Rotation += MathHelper.WrapAngle(desired - visual.Rotation) * MathHelper.Clamp(deltaTime * 13f, 0f, 1f);
-                        target *= new Vector2(1.32f, .72f);
+                        // A readable anticipation, not a cartoon snap: Charger is a circle, so this needs to stay restrained.
+                        target *= new Vector2(1.15f, .88f);
                     }
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.KnockbackSpin) && world.TryGetComponent<KnockbackComponent>(entity, out var knockback))
                     {
