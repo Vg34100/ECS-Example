@@ -602,6 +602,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool FiltersEnabled;
         public bool ReducedFlashing;
         public float UiScale;
+        /// <summary>Navigation stack for VECTOR's nested front-end screens.</summary>
+        public int[] MenuHistory;
+        public int MenuHistoryCount;
 
         public ArenaMetaProgressionComponent()
         {
@@ -611,6 +614,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             UnlockedMetaMask = 1; EquippedMetaMask = 1;
             InventorySlot = 0;
             FiltersEnabled = true; ReducedFlashing = false; UiScale = 1f;
+            MenuHistory = new int[8]; MenuHistoryCount = 0;
         }
     }
 

@@ -107,6 +107,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (!meta.Applied)
                 {
                     Load(ref meta);
+                    EnsureMenuHistory(ref meta);
                     ApplyToPlayer(world, meta);
                     meta.Applied = true;
                 }
@@ -126,11 +127,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : cursor.Index;
                     bool confirm = command.Confirm || (mouseClick && pointerSelection >= 0);
                     bool back = command.Cancel;
+                    if (back)
+                    {
+                        PopMenuScreen(ref meta);
+                        confirm = false;
+                    }
                     if (meta.FrontEndScreen == 0)
                     {
-                        if (confirm && meta.MenuSelection == 0) { meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
-                        if (confirm && meta.MenuSelection == 2) { meta.FrontEndScreen = 7; meta.MenuSelection = 0; }
-                        if (confirm && meta.MenuSelection == 3) { meta.FrontEndScreen = 6; meta.MenuSelection = 0; }
+                        if (confirm && meta.MenuSelection == 0) PushMenuScreen(ref meta, 1);
+                        if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
+                        if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
                         if (confirm && meta.MenuSelection == 5)
                         {
                             meta.HomeOpen = false;
@@ -145,23 +151,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else
                     {
-                        if (back) { meta.FrontEndScreen = meta.FrontEndScreen == 1 || meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 0 : 1; meta.MenuSelection = 0; }
                         if (meta.FrontEndScreen == 1)
                         {
-                            if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
-                            if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
-                            if (confirm && meta.MenuSelection == 2) { meta.FrontEndScreen = 3; meta.MenuSelection = 0; }
-                            if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) { meta.FrontEndScreen = 4; meta.MenuSelection = 0; }
-                            if (confirm && meta.MenuSelection == 8) { meta.FrontEndScreen = 5; meta.MenuSelection = 0; }
+                            if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; PushMenuScreen(ref meta, 2); }
+                            if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; PushMenuScreen(ref meta, 2); }
+                            if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
+                            if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) PushMenuScreen(ref meta, 4);
+                            if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
                             if (confirm && meta.MenuSelection == 9) meta.HomeOpen = false;
                         }
                         else if (meta.FrontEndScreen == 2)
                         {
-                            if (confirm) { if (meta.InventorySlot == 0) meta.PrimaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; else meta.SecondaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; ApplyToPlayer(world, meta); meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
+                            if (confirm) { if (meta.InventorySlot == 0) meta.PrimaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; else meta.SecondaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; ApplyToPlayer(world, meta); PopMenuScreen(ref meta); }
                         }
                         else if (meta.FrontEndScreen == 3)
                         {
-                            if (confirm) { meta.Ability = (ArenaLoadoutAbility)meta.MenuSelection; ApplyToPlayer(world, meta); meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
+                            if (confirm) { meta.Ability = (ArenaLoadoutAbility)meta.MenuSelection; ApplyToPlayer(world, meta); PopMenuScreen(ref meta); }
                         }
                         else if (meta.FrontEndScreen == 4)
                         {
@@ -381,6 +386,31 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return selected;
         }
 
+        private static void EnsureMenuHistory(ref ArenaMetaProgressionComponent meta)
+        {
+            if (meta.MenuHistory == null || meta.MenuHistory.Length == 0)
+                meta.MenuHistory = new int[8];
+            meta.MenuHistoryCount = Math.Clamp(meta.MenuHistoryCount, 0, meta.MenuHistory.Length);
+        }
+
+        private static void PushMenuScreen(ref ArenaMetaProgressionComponent meta, int nextScreen)
+        {
+            EnsureMenuHistory(ref meta);
+            if (meta.FrontEndScreen == nextScreen) return;
+            if (meta.MenuHistoryCount == meta.MenuHistory.Length)
+                Array.Resize(ref meta.MenuHistory, meta.MenuHistory.Length * 2);
+            meta.MenuHistory[meta.MenuHistoryCount++] = meta.FrontEndScreen;
+            meta.FrontEndScreen = nextScreen;
+            meta.MenuSelection = 0;
+        }
+
+        private static void PopMenuScreen(ref ArenaMetaProgressionComponent meta)
+        {
+            EnsureMenuHistory(ref meta);
+            meta.FrontEndScreen = meta.MenuHistoryCount > 0 ? meta.MenuHistory[--meta.MenuHistoryCount] : 0;
+            meta.MenuSelection = 0;
+        }
+
         private static int FindPointerSelection(int screen, Point point)
         {
             if (screen == 0)
@@ -471,7 +501,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (!File.Exists(SavePath)) return;
                 var saved = JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(File.ReadAllText(SavePath), new JsonSerializerOptions { IncludeFields = true });
                 meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
-                meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask; meta.FiltersEnabled = saved.FiltersEnabled; meta.ReducedFlashing = saved.ReducedFlashing; meta.UiScale = saved.UiScale <= 0f ? 1f : saved.UiScale;
+                meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask; meta.FiltersEnabled = saved.FiltersEnabled; meta.ReducedFlashing = saved.ReducedFlashing; meta.UiScale = saved.UiScale <= 0f ? 1f : saved.UiScale; meta.MenuHistory = saved.MenuHistory; meta.MenuHistoryCount = saved.MenuHistoryCount;
             }
             catch { }
         }
