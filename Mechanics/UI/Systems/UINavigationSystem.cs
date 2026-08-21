@@ -18,8 +18,10 @@ namespace ECS_Base.Mechanics.UI.Systems
         {
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
-            bool previous = Pressed(keyboard, _previousKeyboard, Keys.Up) || Pressed(keyboard, _previousKeyboard, Keys.Left) || Pressed(gamePad.DPad.Up, _previousGamePad.DPad.Up) || Pressed(gamePad.DPad.Left, _previousGamePad.DPad.Left) || Pressed(gamePad.ThumbSticks.Left.Y > .6f, _previousGamePad.ThumbSticks.Left.Y > .6f);
-            bool next = Pressed(keyboard, _previousKeyboard, Keys.Down) || Pressed(keyboard, _previousKeyboard, Keys.Right) || Pressed(gamePad.DPad.Down, _previousGamePad.DPad.Down) || Pressed(gamePad.DPad.Right, _previousGamePad.DPad.Right) || Pressed(gamePad.ThumbSticks.Left.Y < -.6f, _previousGamePad.ThumbSticks.Left.Y < -.6f);
+            bool up = Pressed(keyboard, _previousKeyboard, Keys.Up) || Pressed(gamePad.DPad.Up, _previousGamePad.DPad.Up) || Pressed(gamePad.ThumbSticks.Left.Y > .6f, _previousGamePad.ThumbSticks.Left.Y > .6f);
+            bool down = Pressed(keyboard, _previousKeyboard, Keys.Down) || Pressed(gamePad.DPad.Down, _previousGamePad.DPad.Down) || Pressed(gamePad.ThumbSticks.Left.Y < -.6f, _previousGamePad.ThumbSticks.Left.Y < -.6f);
+            bool left = Pressed(keyboard, _previousKeyboard, Keys.Left) || Pressed(gamePad.DPad.Left, _previousGamePad.DPad.Left) || Pressed(gamePad.ThumbSticks.Left.X < -.6f, _previousGamePad.ThumbSticks.Left.X < -.6f);
+            bool right = Pressed(keyboard, _previousKeyboard, Keys.Right) || Pressed(gamePad.DPad.Right, _previousGamePad.DPad.Right) || Pressed(gamePad.ThumbSticks.Left.X > .6f, _previousGamePad.ThumbSticks.Left.X > .6f);
             bool confirm = Pressed(keyboard, _previousKeyboard, Keys.Enter) || Pressed(keyboard, _previousKeyboard, Keys.Space) || Pressed(gamePad.Buttons.A, _previousGamePad.Buttons.A);
             bool cancel = Pressed(keyboard, _previousKeyboard, Keys.Escape) || Pressed(keyboard, _previousKeyboard, Keys.Back) || Pressed(gamePad.Buttons.B, _previousGamePad.Buttons.B);
 
@@ -32,11 +34,16 @@ namespace ECS_Base.Mechanics.UI.Systems
                 command.Clear();
                 if (cursor.Count > 0)
                 {
-                    if (previous) { cursor.Index = (cursor.Index + cursor.Count - 1) % cursor.Count; command.Previous = true; }
-                    if (next) { cursor.Index = (cursor.Index + 1) % cursor.Count; command.Next = true; }
+                    if (up || left) { cursor.Index = (cursor.Index + cursor.Count - 1) % cursor.Count; command.Previous = true; }
+                    if (down || right) { cursor.Index = (cursor.Index + 1) % cursor.Count; command.Next = true; }
                 }
+                command.Up = up;
+                command.Down = down;
+                command.Left = left;
+                command.Right = right;
                 command.Confirm = confirm;
                 command.Cancel = cancel;
+                command.Consumed = true;
                 world.AddComponent(entity, cursor);
                 world.AddComponent(entity, command);
             }

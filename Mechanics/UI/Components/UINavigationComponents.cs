@@ -21,10 +21,24 @@ namespace ECS_Base.Mechanics.UI.Components
     /// <summary>Input intent emitted once per press by <c>UINavigationSystem</c>.</summary>
     public struct UISelectionCommandComponent
     {
+        public bool Up;
+        public bool Down;
+        public bool Left;
+        public bool Right;
         public bool Previous;
         public bool Next;
         public bool Confirm;
         public bool Cancel;
-        public void Clear() { Previous = false; Next = false; Confirm = false; Cancel = false; }
+        /// <summary>
+        /// True while a modal UI has claimed this frame's input. Gameplay systems use
+        /// this to avoid replaying a confirm press as a dash/fire action when a modal closes.
+        /// </summary>
+        public bool Consumed;
+        public void Clear()
+        {
+            Up = false; Down = false; Left = false; Right = false;
+            Previous = false; Next = false; Confirm = false; Cancel = false;
+            Consumed = false;
+        }
     }
 }

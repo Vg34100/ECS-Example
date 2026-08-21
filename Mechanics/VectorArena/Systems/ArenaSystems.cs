@@ -816,13 +816,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
+            // Keep edge state current while a modal owns input. This prevents a held
+            // gameplay button from becoming a fresh press as soon as the UI closes.
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world))
+            {
+                _previousKeyboard = keyboard;
+                _previousGamePad = gamePad;
+                return;
+            }
             bool dashPressed = (keyboard.IsKeyDown(Keys.LeftShift) && _previousKeyboard.IsKeyUp(Keys.LeftShift)) ||
-                               (gamePad.IsConnected && ((gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released) ||
-                                                        (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released) ||
-                                                        (gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released)));
+                               (gamePad.IsConnected && gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released);
             if (!ArenaRunSystem.IsGameOver(world))
             {
                 foreach (var entity in world.Query<ArenaDashComponent>())
