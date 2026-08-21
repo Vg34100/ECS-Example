@@ -1732,6 +1732,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(pulse, new ArenaBombComponent(.42f));
                 world.AddComponent(pulse, new AreaDamageComponent(104f + upgrades.AreaRadiusBonus, definition.Damage + upgrades.ProjectileDamage * .35f, Faction.Enemy, 0f, .42f));
             }
+            else if (weapon == ArenaLoadoutWeapon.MineLayer)
+            {
+                var mine = world.CreateEntity();
+                world.AddComponent(mine, new PositionComponent(center.X + direction.X * 38f, center.Y + direction.Y * 38f));
+                world.AddComponent(mine, new ArenaMineComponent());
+                world.AddComponent(mine, new ArenaVisualComponent(new Vector2(18, 18), definition.Color, Color.Black, 2f, ArenaGlyphType.Octagon));
+            }
             else if (definition.IsRay)
             {
                 var ray = world.CreateEntity();
@@ -1770,6 +1777,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(flash, new PositionComponent(center.X + direction.X * 10f, center.Y + direction.Y * 10f));
             world.AddComponent(flash, new ArenaMuzzleFlashComponent(direction));
             return Math.Max(.075f, definition.Cooldown - upgrades.FireRateLevel * .025f);
+        }
+    }
+
+    public class ArenaMineSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            var remove = new List<Entity>();
+            foreach (var entity in world.Query<ArenaMineComponent, PositionComponent>())
+            {
+                var mine = world.GetComponent<ArenaMineComponent>(entity); mine.ArmTime -= deltaTime; mine.Remaining -= deltaTime;
+                Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
+                bool detonate = mine.Remaining <= 0f;
+                if (mine.ArmTime <= 0f) foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>()) if (Vector2.DistanceSquared(position, world.GetComponent<PositionComponent>(enemy).Value) < 58f * 58f) { detonate = true; break; }
+                if (detonate) { world.AddComponent(entity, new ArenaBombComponent(.22f)); world.AddComponent(entity, new AreaDamageComponent(72f, 8f, Faction.Enemy, 0f, .22f)); remove.Add(entity); }
+                else world.AddComponent(entity, mine);
+            }
+            foreach (var entity in remove) world.RemoveComponent<ArenaMineComponent>(entity);
         }
     }
 

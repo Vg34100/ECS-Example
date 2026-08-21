@@ -246,6 +246,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Lifetime;
         public ArenaBombComponent(float lifetime = 0.2f) { Lifetime = lifetime; }
     }
+    public struct ArenaMineComponent { public float ArmTime, Remaining; public ArenaMineComponent(float armTime = .45f, float remaining = 4f) { ArmTime = armTime; Remaining = remaining; } }
 
     /// <summary>Reusable temporary world effects created by player abilities.</summary>
     public struct ArenaFreezeFieldComponent
