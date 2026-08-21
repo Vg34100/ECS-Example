@@ -62,6 +62,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new CollisionSystem());
+            systemManager.AddSystem(new BoundsBounceSystem(arena));
             systemManager.AddSystem(new ArenaSpikeRicochetSystem(arena));
             systemManager.AddSystem(new ArenaProjectileWallCleanupSystem(arena));
             systemManager.AddSystem(new ArenaTrailSystem());

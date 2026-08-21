@@ -1725,7 +1725,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (weapon == ArenaLoadoutWeapon.Ricochet)
                     {
                         var spawned = world.GetEntities().Last();
-                        world.AddComponent(spawned, new ArenaRicochetComponent(3));
+                        world.AddComponent(spawned, new BoundsBounceComponent(3));
                     }
                 }
             }
@@ -1881,15 +1881,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Rectangle bounds = new Rectangle((int)position.X + collider.X, (int)position.Y + collider.Y, collider.Width, collider.Height);
                 bool touchedArenaEdge = bounds.Left <= _arena.Left || bounds.Right >= _arena.Right || bounds.Top <= _arena.Top || bounds.Bottom >= _arena.Bottom;
                 bool stopped = world.TryGetComponent<VelocityComponent>(entity, out var velocity) && velocity.Value.LengthSquared() < 1f;
-                if (touchedArenaEdge && world.TryGetComponent<ArenaRicochetComponent>(entity, out var ricochet) && ricochet.Remaining > 0 && velocity.Value.LengthSquared() > 1f)
-                {
-                    if (bounds.Left <= _arena.Left || bounds.Right >= _arena.Right) velocity.Value.X = -velocity.Value.X;
-                    if (bounds.Top <= _arena.Top || bounds.Bottom >= _arena.Bottom) velocity.Value.Y = -velocity.Value.Y;
-                    ricochet.Remaining--;
-                    world.AddComponent(entity, velocity);
-                    world.AddComponent(entity, ricochet);
-                    continue;
-                }
+                if (touchedArenaEdge && world.HasComponent<BoundsBounceComponent>(entity)) continue;
                 if (projectile.PreviousPosition != Vector2.Zero && (stopped || touchedArenaEdge))
                     remove.Add(entity);
             }

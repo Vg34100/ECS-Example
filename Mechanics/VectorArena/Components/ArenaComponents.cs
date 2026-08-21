@@ -229,7 +229,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             HitEntityIds = new System.Collections.Generic.HashSet<int>();
         }
     }
-    public struct ArenaRicochetComponent { public int Remaining; public ArenaRicochetComponent(int remaining = 3) { Remaining = remaining; } }
 
     public struct ArenaRayComponent
     {
