@@ -7,6 +7,7 @@ using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Movement.Components;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.AI.Components;
 using System.Collections.Generic;
 
 namespace ECS_Base.Mechanics.Combat.Systems
@@ -67,6 +68,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                                 continue;
                             // Deal damage
                             ApplyDamage(world, enemyEntity, projectile.Damage);
+                            ResolveChainOnHit(world, projectileEntity, enemyEntity, projectile.Damage);
 
                             // Knockback enemy
                             var knockDir = projectile.InitialVelocity;
@@ -204,6 +206,30 @@ namespace ECS_Base.Mechanics.Combat.Systems
 
             stats.TakeDamage(damage);
             world.AddComponent(target, stats);
+        }
+
+        /// <summary>Generic chain resolution uses faction and stats rather than a prototype enemy type.</summary>
+        private void ResolveChainOnHit(World world, Entity projectileEntity, Entity firstTarget, float baseDamage)
+        {
+            if (!world.TryGetComponent<ChainOnHitComponent>(projectileEntity, out var chain) || chain.RemainingJumps <= 0) return;
+            var visited = new HashSet<int> { firstTarget.Id };
+            Entity current = firstTarget;
+            while (chain.RemainingJumps-- > 0 && world.TryGetComponent<PositionComponent>(current, out var sourcePosition))
+            {
+                Entity next = null; float bestDistance = chain.Range * chain.Range;
+                foreach (var candidate in world.Query<FactionComponent, StatsComponent, PositionComponent>())
+                {
+                    if (visited.Contains(candidate.Id) || world.GetComponent<FactionComponent>(candidate).Value != chain.TargetFaction || world.GetComponent<StatsComponent>(candidate).IsDead) continue;
+                    float distance = Vector2.DistanceSquared(sourcePosition.Value, world.GetComponent<PositionComponent>(candidate).Value);
+                    if (distance < bestDistance) { bestDistance = distance; next = candidate; }
+                }
+                if (next == null) break;
+                ApplyDamage(world, next, baseDamage * chain.DamageMultiplier);
+                visited.Add(next.Id);
+                current = next;
+            }
+            if (chain.RemainingJumps <= 0) world.RemoveComponent<ChainOnHitComponent>(projectileEntity);
+            else world.AddComponent(projectileEntity, chain);
         }
     }
 }

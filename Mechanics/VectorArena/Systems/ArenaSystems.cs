@@ -1684,6 +1684,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             }
                         }
                     }
+                    else if (loadout.Ability == ArenaLoadoutAbility.Decoy)
+                    {
+                        var decoy = world.CreateEntity();
+                        Vector2 decoyPosition = center + aim.Direction * 110f;
+                        world.AddComponent(decoy, new PositionComponent(decoyPosition.X - 11f, decoyPosition.Y - 11f));
+                        world.AddComponent(decoy, new ColliderComponent(new Rectangle(0, 0, 22, 22), ColliderComponent.ColliderType.Dynamic));
+                        world.AddComponent(decoy, new FactionComponent(Faction.Player));
+                        world.AddComponent(decoy, new TargetableComponent());
+                        world.AddComponent(decoy, new ExpireAfterComponent(5.5f));
+                        world.AddComponent(decoy, new ArenaVisualComponent(new Vector2(22, 22), new Color(178, 121, 235), Color.Black, 2f, ArenaGlyphType.Diamond));
+                    }
                     else if (loadout.Ability == ArenaLoadoutAbility.TimeSlow)
                     {
                         foreach (var enemy in world.Query<ArenaEnemyComponent>()) world.AddComponent(enemy, new ArenaFrozenComponent(2.8f));
@@ -1776,6 +1787,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         world.AddComponent(spawned, new OrbitOwnerComponent(owner.Id, i == 0 ? 0f : MathF.PI));
                     }
+                    if (weapon == ArenaLoadoutWeapon.ArcGun)
+                        world.AddComponent(spawned, new ChainOnHitComponent(2, 112f, .62f, Faction.Enemy));
                 }
             }
             if (world.TryGetComponent<ArenaVisualComponent>(owner, out var visual)) { visual.RecoilTimer = .10f; world.AddComponent(owner, visual); }

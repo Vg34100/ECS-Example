@@ -54,6 +54,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaAbilityEffectSystem());
             systemManager.AddSystem(new TimedProximityChargeSystem());
             systemManager.AddSystem(new OwnerAutoFireSystem());
+            systemManager.AddSystem(new ExpireAfterSystem());
             systemManager.AddSystem(new ArenaEnemySystem.ArenaProjectileRequestSystem());
             systemManager.AddSystem(new ProtectionSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
