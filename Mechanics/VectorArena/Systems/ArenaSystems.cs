@@ -1558,9 +1558,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return position;
         }
 
-        internal static void SpawnProjectile(World world, Vector2 center, Vector2 direction, bool playerOwned, Color color, float damage, float speed, int pierces, float lifetime = 2.4f)
+        /// <summary>Creates an arena presentation for a generic projectile request and returns the created entity.</summary>
+        internal static Entity SpawnProjectile(World world, Vector2 center, Vector2 direction, bool playerOwned, Color color, float damage, float speed, int pierces, float lifetime = 2.4f)
         {
-            if (direction.LengthSquared() < 0.001f) return;
+            if (direction.LengthSquared() < 0.001f) return null;
             direction.Normalize();
             var projectile = world.CreateEntity();
             int size = playerOwned ? 6 : 10;
@@ -1570,6 +1571,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(projectile, new ArenaProjectileComponent(playerOwned, damage, lifetime, pierces, direction));
             if (playerOwned)
                 world.AddComponent(projectile, new ProjectileComponent((int)MathF.Ceiling(damage), lifetime, direction * speed, ProjectileComponent.ProjectileOwner.Player));
+            return projectile;
         }
 
         private static Vector2 Rotate(Vector2 vector, float angle)
@@ -1759,20 +1761,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int i = 0; i < projectileCount; i++)
                 {
                     Vector2 shotDirection = Rotate(direction, (i - middle) * spread);
-                    ArenaEnemySystem.SpawnProjectile(world, center, shotDirection, true, definition.Color, definition.Damage + upgrades.ProjectileDamage * .20f, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
+                    var spawned = ArenaEnemySystem.SpawnProjectile(world, center, shotDirection, true, definition.Color, definition.Damage + upgrades.ProjectileDamage * .20f, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
+                    if (spawned == null) continue;
                     if (weapon == ArenaLoadoutWeapon.Ricochet)
                     {
-                        var spawned = world.GetEntities().Last();
                         world.AddComponent(spawned, new BoundsBounceComponent(3));
                     }
                     if (weapon == ArenaLoadoutWeapon.Boomerang)
                     {
-                        var spawned = world.GetEntities().Last();
                         world.AddComponent(spawned, new ReturnToOwnerComponent(owner.Id));
                     }
                     if (weapon == ArenaLoadoutWeapon.OrbitShot)
                     {
-                        var spawned = world.GetEntities().Last();
                         world.AddComponent(spawned, new OrbitOwnerComponent(owner.Id, i == 0 ? 0f : MathF.PI));
                     }
                 }
@@ -1964,7 +1964,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Rectangle bounds = new Rectangle((int)position.X + collider.X, (int)position.Y + collider.Y, collider.Width, collider.Height);
                 bool touchedArenaEdge = bounds.Left <= _arena.Left || bounds.Right >= _arena.Right || bounds.Top <= _arena.Top || bounds.Bottom >= _arena.Bottom;
                 bool stopped = world.TryGetComponent<VelocityComponent>(entity, out var velocity) && velocity.Value.LengthSquared() < 1f;
-                if (touchedArenaEdge && world.HasComponent<BoundsBounceComponent>(entity)) continue;
+                if (touchedArenaEdge && world.TryGetComponent<BoundsBounceComponent>(entity, out var bounce) && bounce.RemainingBounces > 0) continue;
                 if (projectile.PreviousPosition != Vector2.Zero && (stopped || touchedArenaEdge))
                     remove.Add(entity);
             }

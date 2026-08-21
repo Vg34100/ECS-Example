@@ -30,7 +30,12 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 position.Value.X = MathHelper.Clamp(position.Value.X, _bounds.Left - collider.X, _bounds.Right - collider.Width - collider.X);
                 position.Value.Y = MathHelper.Clamp(position.Value.Y, _bounds.Top - collider.Y, _bounds.Bottom - collider.Height - collider.Y);
                 bounce.RemainingBounces--;
-                world.AddComponent(entity, position); world.AddComponent(entity, velocity); world.AddComponent(entity, bounce);
+                world.AddComponent(entity, position);
+                world.AddComponent(entity, velocity);
+                // A final reflection should still fly away from this wall, but must not opt out of
+                // normal wall cleanup when it reaches the arena boundary again.
+                if (bounce.RemainingBounces <= 0) world.RemoveComponent<BoundsBounceComponent>(entity);
+                else world.AddComponent(entity, bounce);
             }
         }
     }
