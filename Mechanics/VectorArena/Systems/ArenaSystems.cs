@@ -115,7 +115,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 3 : meta.FrontEndScreen == 7 ? 3 : 5;
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : 5;
                     cursor.Count = itemCount;
                     int pointerSelection = FindPointerSelection(meta.FrontEndScreen, new Point(mouse.X, mouse.Y));
                     if (pointerSelection >= 0)
@@ -187,9 +187,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             ApplySettings(world, meta);
                             Save(meta);
                         }
+                        else if (meta.FrontEndScreen == 7 && confirm)
+                        {
+                            PushMenuScreen(ref meta, meta.MenuSelection == 0 ? 8 : meta.MenuSelection == 1 ? 9 : 10);
+                        }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : 5;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : 5;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -248,7 +252,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen && meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 7;
+                menu.Visible = meta.HomeOpen && meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 10;
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
@@ -305,7 +309,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.Details = new[] { "Toggle VECTOR's vignette and chromatic presentation filter.", "Reduce high-intensity flashes and camera feedback.", "Cycle the menu and HUD scale." };
                     menu.GridColumns = 0;
                 }
-                else
+                else if (meta.FrontEndScreen == 7)
                 {
                     menu.Title = "CODEX";
                     menu.Entries = new[] { "ENEMIES", "WEAPONS", "ABILITIES" };
@@ -313,6 +317,33 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Hexagon };
                     menu.EntryPreviewColors = new[] { new Color(241, 102, 115), new Color(146, 218, 246), new Color(178, 121, 235) };
+                }
+                else if (meta.FrontEndScreen == 8)
+                {
+                    menu.Title = "CODEX // ENEMIES";
+                    menu.Entries = Enum.GetValues(typeof(ArenaEnemyRole)).Cast<ArenaEnemyRole>().Select(role => role.ToString().ToUpper()).ToArray();
+                    menu.Details = new[] { "Pursues the player.", "Keeps pressure with direct fire.", "Slow, durable close-range threat.", "Fast pursuit unit.", "Fast long-range attacker.", "Breaks into smaller threats.", "Fires broad patterns while moving.", "Stationary accurate gun platform.", "Telegraphs and leaps toward the player.", "Arms before detonating in close range.", "Stationary crossfire hazard.", "Protects another enemy with a field.", "Maintains a dangerous line hazard.", "Circles the player while pursuing.", "Projects a protective enemy field.", "Ricochets when player shots knock it back." };
+                    menu.GridColumns = 4;
+                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Octagon, UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Circle, UIPreviewShape.Diamond, UIPreviewShape.Diamond, UIPreviewShape.Circle, UIPreviewShape.Circle, UIPreviewShape.Plus, UIPreviewShape.Pentagon, UIPreviewShape.Hexagon, UIPreviewShape.Pentagon, UIPreviewShape.Pentagon, UIPreviewShape.RoundedSquare };
+                    menu.EntryPreviewColors = new[] { new Color(241, 102, 115), new Color(226, 104, 183), new Color(165, 105, 68), new Color(255, 142, 90), new Color(237, 96, 105), new Color(177, 116, 225), new Color(96, 210, 201), new Color(239, 208, 74), new Color(255, 104, 65), new Color(62, 105, 202), new Color(183, 54, 151), new Color(82, 163, 239), new Color(177, 100, 232), new Color(100, 212, 181), new Color(98, 191, 126), new Color(190, 194, 207) };
+                }
+                else if (meta.FrontEndScreen == 9)
+                {
+                    menu.Title = "CODEX // WEAPONS";
+                    menu.Entries = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().Select(weapon => ArenaLoadouts.Weapon(weapon).Name).ToArray();
+                    menu.Details = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().Select(weapon => ArenaLoadouts.Weapon(weapon).Description).ToArray();
+                    menu.GridColumns = 3;
+                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Circle, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Octagon };
+                    menu.EntryPreviewColors = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().Select(weapon => ArenaLoadouts.Weapon(weapon).Color).ToArray();
+                }
+                else
+                {
+                    menu.Title = "CODEX // ABILITIES";
+                    menu.Entries = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(ability => ArenaLoadouts.Ability(ability).Name).ToArray();
+                    menu.Details = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(ability => ArenaLoadouts.Ability(ability).Description).ToArray();
+                    menu.GridColumns = 3;
+                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Hexagon, UIPreviewShape.Circle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Diamond };
+                    menu.EntryPreviewColors = new[] { new Color(255, 142, 97), new Color(135, 218, 255), new Color(113, 169, 255), new Color(178, 121, 235), new Color(247, 230, 183), new Color(255, 173, 83), new Color(126, 229, 246) };
                 }
                 world.AddComponent(entity, menu);
             }
