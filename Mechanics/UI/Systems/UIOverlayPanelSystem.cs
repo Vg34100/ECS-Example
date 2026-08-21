@@ -237,7 +237,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             bool shopSelected = menu.SelectedIndex == 8;
             DrawPanel(spriteBatch, shop, shopSelected ? new Color(46, 66, 97, 250) : new Color(25, 28, 39, 232), shopSelected ? new Color(211, 235, 255) : new Color(90, 100, 116));
             DrawText(spriteBatch, font, "SHOP", new Vector2(shop.Center.X, shop.Y + 18), Color.White, .85f, TextAlignment.Center);
-            DrawText(spriteBatch, font, "¢", new Vector2(shop.Center.X, shop.Y + 42), new Color(246, 220, 146), 1.15f, TextAlignment.Center);
+            DrawText(spriteBatch, font, "C", new Vector2(shop.Center.X, shop.Y + 42), new Color(246, 220, 146), 1.15f, TextAlignment.Center);
             int metaStart = menu.Bounds.Center.X - (metaWidth * 5 + metaGap * 4) / 2 + 55;
             for (int i = 0; i < 5; i++)
             {
@@ -261,7 +261,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 float scale = i < 2 ? (selected ? 1.55f : 1.3f) : (selected ? 1.08f : .92f);
                 Color color = i == 1 ? new Color(137, 148, 169) : selected ? Color.White : new Color(191, 202, 220);
                 DrawText(spriteBatch, font, menu.Entries[i], new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 250 + i * 58), color, scale, TextAlignment.Center);
-                if (selected) DrawText(spriteBatch, font, "◆", new Vector2(menu.Bounds.Center.X - 175, menu.Bounds.Y + 249 + i * 58), new Color(138, 222, 250), .72f);
+                if (selected) DrawText(spriteBatch, font, ">", new Vector2(menu.Bounds.Center.X - 175, menu.Bounds.Y + 249 + i * 58), new Color(138, 222, 250), .72f);
             }
             if (menu.Entries.Length > 5)
             {
@@ -470,7 +470,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 18, card.Y + 185, card.Width - 36, 65), selected ? Color.White : new Color(219, 224, 233), 1.1f);
                 if (menu.Details != null && i < menu.Details.Length)
                     DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 28, card.Y + 272, card.Width - 56, 105), selected ? new Color(225, 233, 245) : new Color(177, 185, 199), .78f);
-                DrawText(spriteBatch, font, "▰ ▰ ▱", new Vector2(card.Center.X, card.Bottom - 32), color, .8f, TextAlignment.Center);
+                DrawText(spriteBatch, font, "[=] [=] [-]", new Vector2(card.Center.X, card.Bottom - 32), color, .8f, TextAlignment.Center);
             }
             DrawText(spriteBatch, font, "SELECT A MODULE", new Vector2(menu.Bounds.X + 72, menu.Bounds.Bottom - 64), new Color(176, 191, 212), .9f);
         }
