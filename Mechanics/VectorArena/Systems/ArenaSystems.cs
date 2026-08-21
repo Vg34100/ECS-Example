@@ -1643,6 +1643,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         var hole = world.CreateEntity();
                         world.AddComponent(hole, new PositionComponent(center.X + aim.Direction.X * 88f, center.Y + aim.Direction.Y * 88f));
                         world.AddComponent(hole, new ArenaBlackHoleComponent(5f, 220f, 285f));
+                        world.AddComponent(hole, new VortexForceComponent(5f, 220f, 285f, Faction.Enemy));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Blink && world.TryGetComponent<PositionComponent>(entity, out var position))
                     {
@@ -1829,34 +1830,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var effect = world.GetComponent<ArenaBlackHoleComponent>(hole);
                 effect.Remaining -= deltaTime;
                 if (effect.Remaining <= 0f) { removeEffects.Add(hole); continue; }
-                Vector2 center = world.GetComponent<PositionComponent>(hole).Value;
-                foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent, VelocityComponent>())
-                {
-                    if (world.TryGetComponent<StatsComponent>(enemy, out var stats) && stats.IsDead) continue;
-                    var position = world.GetComponent<PositionComponent>(enemy);
-                    // PositionComponent is an entity's top-left, while arena effects are centered.
-                    // Pulling top-left toward the hole visibly piles every target at its lower-right edge.
-                    Vector2 enemyCenter = ArenaEnemySystem.GetCenter(world, enemy, position.Value);
-                    Vector2 offset = center - enemyCenter;
-                    float distance = offset.Length();
-                    if (distance < 3f || distance > effect.Radius) continue;
-                    var velocity = world.GetComponent<VelocityComponent>(enemy);
-                    Vector2 inward = offset / distance;
-                    Vector2 tangent = new Vector2(-inward.Y, inward.X) * (enemy.Id % 2 == 0 ? 1f : -1f);
-                    float influence = 1f - distance / effect.Radius;
-                    // Leave a soft core instead of collapsing enemies into a single stuck point, then curve
-                    // their motion around the well so they visibly fight the pull and orbit the center.
-                    float coreResistance = MathHelper.Clamp((distance - 18f) / 64f, .10f, 1f);
-                    Vector2 force = inward * (effect.PullSpeed * .32f * influence * coreResistance) +
-                                    tangent * (effect.PullSpeed * .62f * (.25f + influence * .75f));
-                    Vector2 displacement = force * deltaTime;
-                    // This system runs after normal steering. Direct position movement makes gravity authoritative,
-                    // while the stored velocity lets the enemy's own steering still fight its way outward.
-                    position.Value += displacement;
-                    velocity.Value += displacement * 2f;
-                    world.AddComponent(enemy, position);
-                    world.AddComponent(enemy, velocity);
-                }
                 world.AddComponent(hole, effect);
             }
             foreach (var entity in removeEffects.Distinct()) world.RemoveEntity(entity);
