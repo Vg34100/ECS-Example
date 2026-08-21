@@ -1611,12 +1611,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (primaryHeld && aim.HasAim && weapon.FireCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    weapon.FireCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon);
+                    weapon.FireCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f);
                 }
                 if (secondaryHeld && aim.HasAim && weapon.SecondaryCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    weapon.SecondaryCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon);
+                    weapon.SecondaryCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f);
                 }
                 if (abilityPressed && weapon.AbilityCooldown <= 0f)
                 {
@@ -1666,6 +1666,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(entity, phaseDash);
                         world.AddComponent(entity, new InvulnerabilityComponent(.72f));
                     }
+                    else if (loadout.Ability == ArenaLoadoutAbility.Overdrive)
+                        world.AddComponent(entity, new TimedCombatModifierComponent(5f, .58f));
                     weapon.AbilityCooldown = definition.Cooldown;
                 }
                 world.AddComponent(entity, weapon);
