@@ -7,7 +7,6 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using Microsoft.Xna.Framework;
-using ECS_Base.Mechanics.VectorArena.Components;
 
 namespace ECS_Base.Mechanics.Combat.Systems
 {
@@ -20,7 +19,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             foreach (var entity in world.Query<TimedRadialFireComponent, PositionComponent>().ToList())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead) continue;
-                if (world.TryGetComponent<ArenaFrozenComponent>(entity, out var frozen) && frozen.Remaining > 0f) continue;
+                if (world.HasComponent<ActionLockComponent>(entity)) continue;
                 var fire = world.GetComponent<TimedRadialFireComponent>(entity);
                 fire.Cooldown -= deltaTime;
                 if (fire.Cooldown <= 0f) { Emit(world, world.GetComponent<PositionComponent>(entity).Value + fire.OriginOffset, fire.ProjectileCount, fire.Damage, fire.Speed, fire.OwnerFaction); fire.Cooldown = fire.Interval; }
@@ -31,7 +30,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             foreach (var entity in world.Query<ProximityDetonationComponent, SeekTargetComponent, PositionComponent>().ToList())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead) continue;
-                if (world.TryGetComponent<ArenaFrozenComponent>(entity, out var frozen) && frozen.Remaining > 0f) continue;
+                if (world.HasComponent<ActionLockComponent>(entity)) continue;
                 var detonation = world.GetComponent<ProximityDetonationComponent>(entity);
                 Entity target = EntityLookup.Find(world, world.GetComponent<SeekTargetComponent>(entity).TargetId);
                 if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;

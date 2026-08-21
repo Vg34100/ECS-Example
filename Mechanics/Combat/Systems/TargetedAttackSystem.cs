@@ -22,7 +22,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 // Death cleanup may occur later in the update; dead emitters must never create another request.
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
                     continue;
-                if (world.TryGetComponent<ArenaFrozenComponent>(entity, out var frozen) && frozen.Remaining > 0f)
+                if (world.HasComponent<ActionLockComponent>(entity))
                     continue;
                 var fire = world.GetComponent<TimedTargetedFireComponent>(entity);
                 fire.Cooldown -= deltaTime;

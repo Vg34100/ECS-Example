@@ -1388,7 +1388,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
                 var velocity = world.GetComponent<VelocityComponent>(entity);
-                if (world.TryGetComponent<ArenaFrozenComponent>(entity, out var frozen) && frozen.Remaining > 0f)
+                if (world.HasComponent<ActionLockComponent>(entity))
                 {
                     velocity.Value = Vector2.Zero;
                     world.AddComponent(entity, velocity);
@@ -1672,17 +1672,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(entity, new TimedCombatModifierComponent(5f, .58f));
                     else if (loadout.Ability == ArenaLoadoutAbility.Repulse)
                     {
-                        foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
-                        {
-                            var enemyPosition = world.GetComponent<PositionComponent>(enemy).Value;
-                            Vector2 away = ArenaEnemySystem.GetCenter(world, enemy, enemyPosition) - center;
-                            float distance = away.Length();
-                            if (distance <= 150f && distance > .01f)
-                            {
-                                away /= distance;
-                                world.AddComponent(enemy, new KnockbackComponent(away * (420f * (1f - distance / 170f)), 5f));
-                            }
-                        }
+                        var impulse = world.CreateEntity();
+                        world.AddComponent(impulse, new PositionComponent(center.X, center.Y));
+                        world.AddComponent(impulse, new RadialImpulseComponent(170f, 420f, 5f, Faction.Enemy));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Decoy)
                     {
@@ -1697,7 +1689,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.TimeSlow)
                     {
-                        foreach (var enemy in world.Query<ArenaEnemyComponent>()) world.AddComponent(enemy, new ArenaFrozenComponent(2.8f));
+                        foreach (var enemy in world.Query<ArenaEnemyComponent>()) world.AddComponent(enemy, new ActionLockComponent(2.8f));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.MissileBarrage)
                     {
@@ -1805,7 +1797,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             var removeEffects = new List<Entity>();
-            var removeFrozen = new List<Entity>();
             foreach (var field in world.Query<ArenaFreezeFieldComponent>())
             {
                 var freeze = world.GetComponent<ArenaFreezeFieldComponent>(field);
@@ -1827,17 +1818,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Vector2 enemyCenter = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
                     if (Vector2.DistanceSquared(center, enemyCenter) <= freeze.Radius * freeze.Radius)
                     {
-                        world.AddComponent(enemy, new ArenaFrozenComponent(.14f));
+                        world.AddComponent(enemy, new ActionLockComponent(.14f));
                         if (world.TryGetComponent<VelocityComponent>(enemy, out var velocity)) { velocity.Value = Vector2.Zero; world.AddComponent(enemy, velocity); }
                     }
                 }
             }
 
-            foreach (var entity in world.Query<ArenaFrozenComponent>())
-            {
-                var frozen = world.GetComponent<ArenaFrozenComponent>(entity); frozen.Remaining -= deltaTime;
-                if (frozen.Remaining <= 0f) removeFrozen.Add(entity); else world.AddComponent(entity, frozen);
-            }
             foreach (var hole in world.Query<ArenaBlackHoleComponent, PositionComponent>())
             {
                 var effect = world.GetComponent<ArenaBlackHoleComponent>(hole);
@@ -1873,7 +1859,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 world.AddComponent(hole, effect);
             }
-            foreach (var entity in removeFrozen) world.RemoveComponent<ArenaFrozenComponent>(entity);
             foreach (var entity in removeEffects.Distinct()) world.RemoveEntity(entity);
         }
     }

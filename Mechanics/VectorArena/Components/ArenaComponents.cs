@@ -261,12 +261,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         { Remaining = remaining; InitialRemaining = remaining; Radius = radius; PullSpeed = pullSpeed; }
     }
 
-    public struct ArenaFrozenComponent
-    {
-        public float Remaining;
-        public ArenaFrozenComponent(float remaining) { Remaining = remaining; }
-    }
-
     public struct ArenaPickupComponent
     {
         public ArenaEnergyType Type;

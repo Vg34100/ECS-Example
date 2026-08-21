@@ -4,6 +4,7 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.Combat.Components;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.AI.Systems
@@ -41,7 +42,7 @@ namespace ECS_Base.Mechanics.AI.Systems
             if (GameplayPause.IsActive(world)) return;
             foreach (var entity in world.Query<SeekTargetComponent, PositionComponent, VelocityComponent>())
             {
-                if (world.TryGetComponent<ArenaFrozenComponent>(entity, out var frozen) && frozen.Remaining > 0f)
+                if (world.HasComponent<ActionLockComponent>(entity))
                 {
                     var stopped = world.GetComponent<VelocityComponent>(entity); stopped.Value = Vector2.Zero; world.AddComponent(entity, stopped); continue;
                 }
