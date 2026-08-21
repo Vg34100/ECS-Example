@@ -263,11 +263,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (meta.FrontEndScreen == 2)
                 {
                     menu.Title = meta.InventorySlot == 0 ? "PRIMARY WEAPON INVENTORY" : "SECONDARY WEAPON INVENTORY";
-                    menu.Entries = new[] { "SINGLE SHOT", "SPREAD SHOT", "RAY GUN", "PIERCER", "PULSE" };
-                    menu.Details = new[] { "Accurate rapid bolts.", "Five short-range rounds in a broad cone.", "A high-damage piercing beam with a deliberate reload.", "Slow narrow shots that pierce several enemies.", "An expanding close-range wave for crowded escapes." };
+                    var weapons = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().ToArray();
+                    menu.Entries = weapons.Select(weapon => ArenaLoadouts.Weapon(weapon).Name).ToArray();
+                    menu.Details = weapons.Select(weapon => ArenaLoadouts.Weapon(weapon).Description).ToArray();
                     menu.GridColumns = 3;
-                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Circle, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Octagon };
-                    menu.EntryPreviewColors = new[] { Color.White, new Color(176, 239, 213), new Color(244, 219, 145), new Color(146, 218, 246), new Color(205, 164, 245) };
+                    menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
+                    menu.EntryPreviewColors = weapons.Select(weapon => ArenaLoadouts.Weapon(weapon).Color).ToArray();
                 }
                 else if (meta.FrontEndScreen == 3)
                 {
@@ -541,6 +542,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaLoadoutWeapon.SingleShot or ArenaLoadoutWeapon.SpreadShot => UIPreviewShape.Circle,
             ArenaLoadoutWeapon.RayGun => UIPreviewShape.Diamond,
             ArenaLoadoutWeapon.Piercer => UIPreviewShape.Triangle,
+            ArenaLoadoutWeapon.MineLayer => UIPreviewShape.Octagon,
+            ArenaLoadoutWeapon.Lance => UIPreviewShape.Diamond,
+            ArenaLoadoutWeapon.Boomerang => UIPreviewShape.Pentagon,
+            ArenaLoadoutWeapon.OrbitShot => UIPreviewShape.Circle,
             _ => UIPreviewShape.Octagon
         };
 
