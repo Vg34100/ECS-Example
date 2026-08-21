@@ -530,6 +530,26 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    /// <summary>
+    /// Reusable arcade score-chain state. Combat reports kills/damage; this component
+    /// owns decay and the score multiplier without changing weapon or enemy behavior.
+    /// </summary>
+    public struct ArenaStyleChainComponent
+    {
+        public int Count;
+        public int Peak;
+        public float Remaining;
+        public float BonusScore;
+
+        public ArenaStyleChainComponent()
+        {
+            Count = 0;
+            Peak = 0;
+            Remaining = 0f;
+            BonusScore = 0f;
+        }
+    }
+
     public struct ArenaDebugComponent
     {
         public bool Enabled;

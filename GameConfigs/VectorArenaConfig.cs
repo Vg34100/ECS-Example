@@ -71,6 +71,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new CombatSystem(statsSystem));
             systemManager.AddSystem(new ArenaDeathSystem());
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
+            systemManager.AddSystem(new ArenaStyleChainSystem());
             systemManager.AddSystem(new ArenaPickupSystem());
             systemManager.AddSystem(new ArenaRunSystem(arena));
             systemManager.AddSystem(new ArenaBossSystem(arena));
@@ -89,6 +90,7 @@ namespace ECS_Base.GameConfigs
 
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());
+            world.AddComponent(run, new ArenaStyleChainComponent());
 
             var gameplayPause = world.CreateEntity();
             world.AddComponent(gameplayPause, new GameplayPauseComponent());

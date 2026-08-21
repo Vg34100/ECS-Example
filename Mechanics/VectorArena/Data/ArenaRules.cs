@@ -5,7 +5,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 {
     public static class ArenaRules
     {
-        public static int CalculateScore(int kills, float elapsedTime) => kills * 100 + (int)(elapsedTime * 8f);
+        public static int CalculateScore(int kills, float elapsedTime, float styleBonus = 0f) => kills * 100 + (int)(elapsedTime * 8f + styleBonus);
 
         public static float GetSpawnInterval(float elapsedTime, float randomOffset)
         {

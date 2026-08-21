@@ -190,7 +190,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
                 {
                     int reward = 2;
-                    foreach (var run in world.Query<ArenaRunComponent>()) reward += world.GetComponent<ArenaRunComponent>(run).Wave + world.GetComponent<ArenaRunComponent>(run).Kills / 8;
+                    foreach (var run in world.Query<ArenaRunComponent>())
+                    {
+                        reward += world.GetComponent<ArenaRunComponent>(run).Wave + world.GetComponent<ArenaRunComponent>(run).Kills / 8;
+                        if (world.TryGetComponent<ArenaStyleChainComponent>(run, out var chain)) reward += chain.Peak / 10;
+                    }
                     meta.Currency += reward;
                     meta.LastRunReward = reward;
                     meta.RunRewarded = true;
@@ -520,7 +524,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f);
                     }
                 }
-                run.Score = ArenaRules.CalculateScore(run.Kills, run.ElapsedTime);
+                float styleBonus = world.TryGetComponent<ArenaStyleChainComponent>(entity, out var chain) ? chain.BonusScore : 0f;
+                run.Score = ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus);
                 world.AddComponent(entity, run);
             }
         }
@@ -642,6 +647,41 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 _ => new ArenaVisualMotionComponent(ArenaVisualMotionMode.None)
             };
             if (motion.Mode != ArenaVisualMotionMode.None) world.AddComponent(enemy, motion);
+        }
+    }
+
+    /// <summary>Maintains a readable kill/style chain for score chasing.</summary>
+    public class ArenaStyleChainSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            bool damaged = false;
+            foreach (var player in world.Query<PlayerComponent, ArenaHurtFeedbackComponent>()) { damaged = true; break; }
+            foreach (var entity in world.Query<ArenaStyleChainComponent>())
+            {
+                var chain = world.GetComponent<ArenaStyleChainComponent>(entity);
+                if (damaged) { chain.Count = 0; chain.Remaining = 0f; }
+                else if (chain.Remaining > 0f)
+                {
+                    chain.Remaining = Math.Max(0f, chain.Remaining - deltaTime);
+                    if (chain.Remaining <= 0f) chain.Count = 0;
+                }
+                world.AddComponent(entity, chain);
+            }
+        }
+
+        public static void RegisterKill(World world)
+        {
+            foreach (var entity in world.Query<ArenaStyleChainComponent>())
+            {
+                var chain = world.GetComponent<ArenaStyleChainComponent>(entity);
+                chain.Count++;
+                chain.Peak = Math.Max(chain.Peak, chain.Count);
+                chain.Remaining = Math.Min(5f, 2.4f + chain.Count * .12f);
+                chain.BonusScore += 12f + chain.Count * 4f;
+                world.AddComponent(entity, chain);
+                return;
+            }
         }
     }
 
@@ -1928,6 +1968,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var run = world.GetComponent<ArenaRunComponent>(entity);
                 run.Kills++;
                 world.AddComponent(entity, run);
+                ArenaStyleChainSystem.RegisterKill(world);
                 return;
             }
         }
@@ -2976,6 +3017,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     string readiness = $"RT PRIMARY   LT RAY {(weapon.SecondaryCooldown <= 0f ? "READY" : weapon.SecondaryCooldown.ToString("0.0"))}   LB BOMB {(weapon.AbilityCooldown <= 0f ? "READY" : weapon.AbilityCooldown.ToString("0.0"))}";
                     ArenaExperienceComponent experience = default;
                     foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
+                    ArenaStyleChainComponent chain = default;
+                    foreach (var chainEntity in world.Query<ArenaStyleChainComponent>()) { chain = world.GetComponent<ArenaStyleChainComponent>(chainEntity); break; }
                     string boss = string.Empty;
                     foreach (var bossEntity in world.Query<ArenaBossComponent, StatsComponent>())
                     {
@@ -2984,7 +3027,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         boss = $"\nBOSS {bossComponent.Kind.ToString().ToUpper()}  HP {Math.Max(0, bossStats.Health):0}/{bossStats.MaxHealth:0}";
                         break;
                     }
-                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nR / START TO RESTART" : $"ARENA: {run.Score}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}\nXP {experience.Current}/{experience.Required}  LEVEL {experience.Level}\n{readiness}{boss}";
+                    string style = chain.Count > 0 ? $"  STYLE x{chain.Count} {chain.Remaining:0.0}s" : string.Empty;
+                    text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nPEAK STYLE x{chain.Peak}  R / START TO RESTART" : $"ARENA: {run.Score}{style}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}\nXP {experience.Current}/{experience.Required}  LEVEL {experience.Level}\n{readiness}{boss}";
                 }
                 world.AddComponent(entity, text);
             }
