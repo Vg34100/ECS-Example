@@ -553,8 +553,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static UIPreviewShape AbilityPreview(ArenaLoadoutAbility ability) => ability switch
         {
             ArenaLoadoutAbility.Bomb => UIPreviewShape.Octagon,
-            ArenaLoadoutAbility.Freeze or ArenaLoadoutAbility.Shield => UIPreviewShape.Hexagon,
+            ArenaLoadoutAbility.Freeze or ArenaLoadoutAbility.Shield or ArenaLoadoutAbility.TimeSlow => UIPreviewShape.Hexagon,
             ArenaLoadoutAbility.BlackHole => UIPreviewShape.Circle,
+            ArenaLoadoutAbility.Blink or ArenaLoadoutAbility.PhaseDash => UIPreviewShape.Diamond,
+            ArenaLoadoutAbility.Drone => UIPreviewShape.Pentagon,
+            ArenaLoadoutAbility.Decoy => UIPreviewShape.RoundedSquare,
+            ArenaLoadoutAbility.Repulse => UIPreviewShape.Circle,
             _ => UIPreviewShape.Triangle
         };
 
@@ -566,6 +570,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaLoadoutAbility.BlackHole => new Color(178, 121, 235),
             ArenaLoadoutAbility.DashBurst => new Color(255, 173, 83),
             ArenaLoadoutAbility.PhaseDash => new Color(126, 229, 246),
+            ArenaLoadoutAbility.Blink => new Color(213, 169, 255),
+            ArenaLoadoutAbility.Overdrive => new Color(255, 211, 112),
+            ArenaLoadoutAbility.Repulse => new Color(255, 150, 118),
+            ArenaLoadoutAbility.Decoy => new Color(194, 142, 239),
+            ArenaLoadoutAbility.TimeSlow => new Color(106, 193, 246),
+            ArenaLoadoutAbility.Drone => new Color(135, 218, 255),
+            ArenaLoadoutAbility.MissileBarrage => new Color(255, 150, 105),
             _ => new Color(247, 230, 183)
         };
 
@@ -1748,7 +1759,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var mine = world.CreateEntity();
                 world.AddComponent(mine, new PositionComponent(center.X + direction.X * 38f, center.Y + direction.Y * 38f));
-                world.AddComponent(mine, new TimedProximityChargeComponent(.45f, 4f, 58f, 8f, Faction.Enemy));
+                world.AddComponent(mine, new TimedProximityChargeComponent(.45f, 4f, 58f + upgrades.AreaRadiusBonus * .35f, definition.Damage + upgrades.ProjectileDamage * .35f, Faction.Enemy));
                 world.AddComponent(mine, new ArenaVisualComponent(new Vector2(18, 18), definition.Color, Color.Black, 2f, ArenaGlyphType.Octagon));
             }
             else if (definition.IsRay)
@@ -3639,8 +3650,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static UIPreviewShape AbilityPreview(ArenaLoadoutAbility ability) => ability switch
         {
             ArenaLoadoutAbility.Bomb => UIPreviewShape.Octagon,
-            ArenaLoadoutAbility.Freeze or ArenaLoadoutAbility.Shield => UIPreviewShape.Hexagon,
+            ArenaLoadoutAbility.Freeze or ArenaLoadoutAbility.Shield or ArenaLoadoutAbility.TimeSlow => UIPreviewShape.Hexagon,
             ArenaLoadoutAbility.BlackHole => UIPreviewShape.Circle,
+            ArenaLoadoutAbility.Blink or ArenaLoadoutAbility.PhaseDash => UIPreviewShape.Diamond,
+            ArenaLoadoutAbility.Drone => UIPreviewShape.Pentagon,
+            ArenaLoadoutAbility.Decoy => UIPreviewShape.RoundedSquare,
+            ArenaLoadoutAbility.Repulse => UIPreviewShape.Circle,
             _ => UIPreviewShape.Triangle
         };
 
@@ -3652,6 +3667,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaLoadoutAbility.BlackHole => new Color(178, 121, 235),
             ArenaLoadoutAbility.DashBurst => new Color(255, 173, 83),
             ArenaLoadoutAbility.PhaseDash => new Color(126, 229, 246),
+            ArenaLoadoutAbility.Blink => new Color(213, 169, 255),
+            ArenaLoadoutAbility.Overdrive => new Color(255, 211, 112),
+            ArenaLoadoutAbility.Repulse => new Color(255, 150, 118),
+            ArenaLoadoutAbility.Decoy => new Color(194, 142, 239),
+            ArenaLoadoutAbility.TimeSlow => new Color(106, 193, 246),
+            ArenaLoadoutAbility.Drone => new Color(135, 218, 255),
+            ArenaLoadoutAbility.MissileBarrage => new Color(255, 150, 105),
             _ => new Color(247, 230, 183)
         };
     }
