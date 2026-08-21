@@ -168,10 +168,10 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(homeText, new UITextComponent(null, "", new Vector2(410, 160)) { Color = new Color(239, 230, 207), Scale = 1.15f });
             world.AddComponent(homeText, new ArenaHomeTextComponent());
             var homeMenu = world.CreateEntity();
-            world.AddComponent(homeMenu, new UISelectionMenuComponent(new Rectangle(300, 135, 680, 410), "VECTOR ARENA"));
+            world.AddComponent(homeMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "ARCADE"));
             world.AddComponent(homeMenu, new ArenaHomeMenuComponent());
             var mainMenu = world.CreateEntity();
-            world.AddComponent(mainMenu, new UISelectionMenuComponent(new Rectangle(390, 180, 500, 330), "VECTOR ARENA"));
+            world.AddComponent(mainMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "VECTOR"));
             world.AddComponent(mainMenu, new ArenaMainMenuComponent());
             var inventoryMenu = world.CreateEntity();
             world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(330, 155, 620, 400), "INVENTORY"));

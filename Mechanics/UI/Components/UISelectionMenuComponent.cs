@@ -17,6 +17,8 @@ namespace ECS_Base.Mechanics.UI.Components
         public bool Visible;
         public bool ShowControls;
         public bool HorizontalLayout;
+        /// <summary>Draw as VECTOR's title-first home screen rather than a framed list.</summary>
+        public bool UseHomeLayout;
         public bool UseLoadoutLayout;
         /// <summary>A vertically scrolling catalog with icon, name, description, and rank segments.</summary>
         public bool UseUpgradeTableLayout;
@@ -38,6 +40,7 @@ namespace ECS_Base.Mechanics.UI.Components
             Visible = false;
             ShowControls = true;
             HorizontalLayout = false;
+            UseHomeLayout = false;
             UseLoadoutLayout = false;
             UseUpgradeTableLayout = false;
             GridColumns = 0;

@@ -111,15 +111,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : 5;
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : 5;
                     cursor.Count = itemCount;
-                    meta.MenuSelection = cursor.Index;
+                    meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : cursor.Index;
                     bool confirm = command.Confirm;
                     bool back = command.Cancel;
                     if (meta.FrontEndScreen == 0)
                     {
                         if (confirm && meta.MenuSelection == 0) { meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
-                        if (confirm && meta.MenuSelection == 1)
+                        if (confirm && meta.MenuSelection == 5)
                         {
                             meta.HomeOpen = false;
                             foreach (var debugEntity in world.Query<ArenaDebugComponent, ArenaDebugSandboxComponent>())
@@ -164,7 +164,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 5 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : 5;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : 5;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -203,7 +203,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 1;
                 menu.Title = $"ARCADE LOADOUT // META CORE {meta.Currency}";
-                menu.Entries = new[] { $"PRIMARY\n{meta.PrimaryWeapon}", $"SECONDARY\n{meta.SecondaryWeapon}", $"ABILITY\n{meta.Ability}", MetaLabel(meta, 0, "FIRE CIRCUIT"), MetaLabel(meta, 1, "HULL PLATING"), MetaLabel(meta, 2, "BOMB CELL"), MetaLabel(meta, 3, "RAY CAPACITOR"), MetaLabel(meta, 4, "DASH CORE"), "META SHOP", "BEGIN ENDLESS RUN" };
+                menu.Entries = new[] { meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString(), MetaLabel(meta, 0, "FIRE CIRCUIT"), MetaLabel(meta, 1, "HULL PLATING"), MetaLabel(meta, 2, "BOMB CELL"), MetaLabel(meta, 3, "RAY CAPACITOR"), MetaLabel(meta, 4, "DASH CORE"), "SHOP", "BEGIN ENDLESS RUN" };
                 menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Spend Meta Core on permanent upgrades.", "Launch this endless run." };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
@@ -270,11 +270,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 0;
-                menu.Title = "VECTOR ARENA";
-                menu.Entries = new[] { "ARCADE MODE", "DEBUG SANDBOX", "STORY MODE  // coming soon", "SETTINGS  // coming soon", "EXIT" };
-                menu.Details = new[] { "Build a loadout and begin an endless run.", "Open the card-grid sandbox to spawn and test every enemy or boss.", "", "", "" };
+                menu.Title = "VECTOR";
+                menu.Entries = new[] { "ARCADE MODE", "STORY MODE // FUTURE", "CODEX", "SETTINGS", "EXIT", "SANDBOX" };
+                menu.Details = new[] { "Build a loadout and begin an endless run.", "", "Discover enemies, weapons, abilities, and upgrades.", "", "", "Open the card-grid sandbox to spawn and test every enemy or boss." };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
+                menu.UseHomeLayout = true;
                 world.AddComponent(entity, menu);
             }
             foreach (var entity in world.Query<UITextComponent, ArenaEndRunTextComponent>())
@@ -308,6 +309,35 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>()) return world.GetComponent<ArenaMetaProgressionComponent>(entity).HomeOpen;
             return false;
+        }
+
+        private static int NavigateLoadout(int selected, UISelectionCommandComponent command)
+        {
+            if (command.Left)
+            {
+                if (selected == 1) return 0; if (selected == 2) return 1;
+                if (selected >= 4 && selected <= 7) return selected - 1;
+                if (selected == 3) return 8;
+            }
+            if (command.Right)
+            {
+                if (selected == 0) return 1; if (selected == 1) return 2;
+                if (selected >= 3 && selected <= 6) return selected + 1;
+                if (selected == 8) return 3;
+            }
+            if (command.Down)
+            {
+                if (selected <= 2) return selected + 3;
+                if (selected >= 3 && selected <= 8) return 9;
+            }
+            if (command.Up)
+            {
+                if (selected >= 3 && selected <= 5) return selected - 3;
+                if (selected >= 6 && selected <= 7) return 2;
+                if (selected == 8) return 0;
+                if (selected == 9) return 5;
+            }
+            return selected;
         }
 
         private static void ApplyToPlayer(World world, ArenaMetaProgressionComponent meta)

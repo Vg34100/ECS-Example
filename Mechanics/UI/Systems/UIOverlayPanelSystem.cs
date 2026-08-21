@@ -106,10 +106,17 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (!menu.Visible)
                     continue;
 
-                DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
-                DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
+                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout)
+                {
+                    DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
+                    DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
+                }
 
-                if (menu.UseLoadoutLayout)
+                if (menu.UseHomeLayout)
+                {
+                    DrawHomeLayout(spriteBatch, font, menu);
+                }
+                else if (menu.UseLoadoutLayout)
                 {
                     DrawLoadoutLayout(spriteBatch, font, menu);
                 }
@@ -205,35 +212,57 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private void DrawLoadoutLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
-            Vector2 playerCenter = new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 70);
-            DrawPreviewShape(spriteBatch, playerCenter, UIPreviewShape.RoundedSquare, Color.White);
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(14, 12, 24, 246));
+            DrawText(spriteBatch, font, "ARCADE", new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 34), new Color(225, 237, 255), 2.5f, TextAlignment.Center);
+            Vector2 playerCenter = new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 178);
+            DrawPreviewShape(spriteBatch, playerCenter, UIPreviewShape.RoundedSquare, Color.White, 3.1f);
 
-            const int slotWidth = 190, slotHeight = 78;
-            int slotY = menu.Bounds.Y + 112;
-            int slotStart = menu.Bounds.Center.X - (slotWidth * 3 + 20 * 2) / 2;
+            const int slotWidth = 270, slotHeight = 112;
+            int slotY = menu.Bounds.Y + 270;
+            int slotStart = menu.Bounds.Center.X - (slotWidth * 3 + 28 * 2) / 2;
             for (int i = 0; i < 3; i++)
             {
-                var card = new Rectangle(slotStart + i * (slotWidth + 20), slotY, slotWidth, slotHeight);
-                DrawLoadoutCard(spriteBatch, font, menu, i, card, .70f, .56f);
+                var card = new Rectangle(slotStart + i * (slotWidth + 28), slotY, slotWidth, slotHeight);
+                DrawLoadoutCard(spriteBatch, font, menu, i, card, 1.10f, .72f);
             }
 
-            int metaY = slotY + 98;
-            int metaGap = 8;
-            int metaWidth = (menu.Bounds.Width - 28 - metaGap * 4) / 5;
+            int metaY = slotY + 148;
+            int metaGap = 12;
+            int metaWidth = 170;
+            var shop = new Rectangle(menu.Bounds.X + 70, metaY, 110, 78);
+            bool shopSelected = menu.SelectedIndex == 8;
+            DrawPanel(spriteBatch, shop, shopSelected ? new Color(46, 66, 97, 250) : new Color(25, 28, 39, 232), shopSelected ? new Color(211, 235, 255) : new Color(90, 100, 116));
+            DrawText(spriteBatch, font, "SHOP", new Vector2(shop.Center.X, shop.Y + 18), Color.White, .85f, TextAlignment.Center);
+            DrawText(spriteBatch, font, "¢", new Vector2(shop.Center.X, shop.Y + 42), new Color(246, 220, 146), 1.15f, TextAlignment.Center);
+            int metaStart = menu.Bounds.Center.X - (metaWidth * 5 + metaGap * 4) / 2 + 55;
             for (int i = 0; i < 5; i++)
             {
-                var card = new Rectangle(menu.Bounds.X + 14 + i * (metaWidth + metaGap), metaY, metaWidth, 62);
-                DrawLoadoutCard(spriteBatch, font, menu, i + 3, card, .60f, .48f);
+                var card = new Rectangle(metaStart + i * (metaWidth + metaGap), metaY, metaWidth, 78);
+                DrawLoadoutCard(spriteBatch, font, menu, i + 3, card, .70f, .50f);
             }
 
-            int actionY = metaY + 80;
-            for (int i = 0; i < 2; i++)
+            var begin = new Rectangle(menu.Bounds.Center.X - 210, menu.Bounds.Bottom - 74, 420, 42);
+            bool beginSelected = menu.SelectedIndex == 9;
+            DrawText(spriteBatch, font, menu.Entries[9], new Vector2(begin.Center.X, begin.Y), beginSelected ? Color.White : new Color(200, 208, 223), beginSelected ? 1.15f : 1f, TextAlignment.Center);
+            if (beginSelected) spriteBatch.Draw(_pixel, new Rectangle(begin.X, begin.Bottom - 2, begin.Width, 2), new Color(137, 218, 255));
+        }
+
+        private void DrawHomeLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(13, 11, 24, 228));
+            DrawText(spriteBatch, font, "VECTOR", new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 115), new Color(210, 234, 255), 3.75f, TextAlignment.Center);
+            for (int i = 0; i < Math.Min(5, menu.Entries.Length); i++)
             {
-                int index = 8 + i;
-                var action = new Rectangle(menu.Bounds.X + 14, actionY + i * 38, menu.Bounds.Width - 28, 30);
-                bool selected = menu.SelectedIndex == index;
-                DrawPanel(spriteBatch, action, selected ? new Color(42, 61, 88, 245) : new Color(24, 28, 37, 230), selected ? new Color(210, 235, 255) : new Color(92, 100, 114));
-                DrawText(spriteBatch, font, menu.Entries[index], new Vector2(action.Center.X, action.Y + 6), selected ? Color.White : new Color(215, 220, 228), .76f, TextAlignment.Center);
+                bool selected = i == menu.SelectedIndex;
+                float scale = i < 2 ? (selected ? 1.55f : 1.3f) : (selected ? 1.08f : .92f);
+                Color color = i == 1 ? new Color(137, 148, 169) : selected ? Color.White : new Color(191, 202, 220);
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 250 + i * 58), color, scale, TextAlignment.Center);
+                if (selected) DrawText(spriteBatch, font, "◆", new Vector2(menu.Bounds.Center.X - 175, menu.Bounds.Y + 249 + i * 58), new Color(138, 222, 250), .72f);
+            }
+            if (menu.Entries.Length > 5)
+            {
+                bool selected = menu.SelectedIndex == 5;
+                DrawText(spriteBatch, font, menu.Entries[5], new Vector2(menu.Bounds.Right - 46, menu.Bounds.Bottom - 48), selected ? Color.White : new Color(162, 181, 204), selected ? 1.05f : .85f, TextAlignment.Right);
             }
         }
 
@@ -269,12 +298,12 @@ namespace ECS_Base.Mechanics.UI.Systems
             }
         }
 
-        private void DrawPreviewShape(SpriteBatch spriteBatch, Vector2 center, UIPreviewShape shape, Color color)
+        private void DrawPreviewShape(SpriteBatch spriteBatch, Vector2 center, UIPreviewShape shape, Color color, float size = 1f)
         {
             var shadow = new Color(8, 7, 13, 210);
             Action<Vector2, Color> draw = (at, tint) =>
             {
-                if (shape == UIPreviewShape.RoundedSquare) spriteBatch.Draw(_pixel, new Rectangle((int)at.X - 12, (int)at.Y - 12, 24, 24), tint);
+                if (shape == UIPreviewShape.RoundedSquare) spriteBatch.Draw(_pixel, new Rectangle((int)(at.X - 12 * size), (int)(at.Y - 12 * size), (int)(24 * size), (int)(24 * size)), tint);
                 else
                 {
                     Texture2D mask = shape switch
@@ -287,7 +316,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                         UIPreviewShape.Plus => _plusPreviewMask,
                         _ => _octagonPreviewMask
                     };
-                    spriteBatch.Draw(mask, new Rectangle((int)at.X - 14, (int)at.Y - 14, 28, 28), tint);
+                    spriteBatch.Draw(mask, new Rectangle((int)(at.X - 14 * size), (int)(at.Y - 14 * size), (int)(28 * size), (int)(28 * size)), tint);
                 }
             };
             draw(center + new Vector2(2, 3), shadow); draw(center, color);
