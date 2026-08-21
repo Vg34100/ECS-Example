@@ -1682,6 +1682,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             }
                         }
                     }
+                    else if (loadout.Ability == ArenaLoadoutAbility.TimeSlow)
+                    {
+                        foreach (var enemy in world.Query<ArenaEnemyComponent>()) world.AddComponent(enemy, new ArenaFrozenComponent(2.8f));
+                    }
+                    else if (loadout.Ability == ArenaLoadoutAbility.MissileBarrage)
+                    {
+                        for (int missile = -2; missile <= 2; missile++)
+                            ArenaEnemySystem.SpawnProjectile(world, center, Rotate(aim.Direction, missile * .09f), true, new Color(255, 150, 105), 4.5f, 290f, 1, 3.2f);
+                    }
                     weapon.AbilityCooldown = definition.Cooldown;
                 }
                 world.AddComponent(entity, weapon);
