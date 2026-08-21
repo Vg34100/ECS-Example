@@ -95,9 +95,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     public class ArenaMetaSystem
     {
         private static readonly string SavePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ECS-Base", "vector-arena-meta.json");
+        private MouseState _previousMouse;
 
         public void Update(World world)
         {
+            var mouse = Mouse.GetState();
+            bool mouseClick = mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed;
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>())
             {
                 var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
@@ -111,14 +114,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : 5;
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 3 : meta.FrontEndScreen == 7 ? 3 : 5;
                     cursor.Count = itemCount;
-                    meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : cursor.Index;
-                    bool confirm = command.Confirm;
+                    int pointerSelection = FindPointerSelection(meta.FrontEndScreen, new Point(mouse.X, mouse.Y));
+                    if (pointerSelection >= 0)
+                    {
+                        meta.MenuSelection = pointerSelection;
+                        cursor.Index = pointerSelection;
+                    }
+                    else
+                        meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : cursor.Index;
+                    bool confirm = command.Confirm || (mouseClick && pointerSelection >= 0);
                     bool back = command.Cancel;
                     if (meta.FrontEndScreen == 0)
                     {
                         if (confirm && meta.MenuSelection == 0) { meta.FrontEndScreen = 1; meta.MenuSelection = 0; }
+                        if (confirm && meta.MenuSelection == 2) { meta.FrontEndScreen = 7; meta.MenuSelection = 0; }
+                        if (confirm && meta.MenuSelection == 3) { meta.FrontEndScreen = 6; meta.MenuSelection = 0; }
                         if (confirm && meta.MenuSelection == 5)
                         {
                             meta.HomeOpen = false;
@@ -133,7 +145,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else
                     {
-                        if (back) { meta.FrontEndScreen = meta.FrontEndScreen == 1 ? 0 : 1; meta.MenuSelection = 0; }
+                        if (back) { meta.FrontEndScreen = meta.FrontEndScreen == 1 || meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 0 : 1; meta.MenuSelection = 0; }
                         if (meta.FrontEndScreen == 1)
                         {
                             if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; meta.FrontEndScreen = 2; meta.MenuSelection = 0; }
@@ -162,9 +174,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) == 0 && meta.Currency >= price)
                             { meta.Currency -= price; meta.UnlockedMetaMask |= 1 << meta.MenuSelection; Save(meta); }
                         }
+                        else if (meta.FrontEndScreen == 6 && confirm)
+                        {
+                            if (meta.MenuSelection == 0) meta.FiltersEnabled = !meta.FiltersEnabled;
+                            if (meta.MenuSelection == 1) meta.ReducedFlashing = !meta.ReducedFlashing;
+                            if (meta.MenuSelection == 2) meta.UiScale = meta.UiScale >= 1.25f ? .9f : meta.UiScale + .1f;
+                            ApplySettings(world, meta);
+                            Save(meta);
+                        }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : 5;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 3 ? 5 : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : 5;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -219,7 +239,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen && meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 5;
+                menu.Visible = meta.HomeOpen && meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 7;
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
@@ -253,7 +273,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle };
                     menu.EntryPreviewColors = new[] { new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213) };
                 }
-                else
+                else if (meta.FrontEndScreen == 5)
                 {
                     menu.Title = $"META SHOP // CORE {meta.Currency}";
                     menu.Entries = new[] { "FIRE CIRCUIT  8", "HULL PLATING  12", "BOMB CELL  16", "RAY CAPACITOR  20", "DASH CORE  24" };
@@ -261,6 +281,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle };
                     menu.EntryPreviewColors = new[] { new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213) };
+                }
+                else if (meta.FrontEndScreen == 6)
+                {
+                    menu.Title = "SETTINGS";
+                    menu.Entries = new[] { $"POST PROCESS // {(meta.FiltersEnabled ? "ON" : "OFF")}", $"REDUCED FLASHING // {(meta.ReducedFlashing ? "ON" : "OFF")}", $"UI SCALE // {meta.UiScale:0.0}x" };
+                    menu.Details = new[] { "Toggle VECTOR's vignette and chromatic presentation filter.", "Reduce high-intensity flashes and camera feedback.", "Cycle the menu and HUD scale." };
+                    menu.GridColumns = 0;
+                }
+                else
+                {
+                    menu.Title = "CODEX";
+                    menu.Entries = new[] { "ENEMIES", "WEAPONS", "ABILITIES" };
+                    menu.Details = new[] { "Encountered combat profiles and boss records.", "Unlocked weapon forms and firing behavior.", "Unlocked ability modules and their effects." };
+                    menu.GridColumns = 3;
+                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Hexagon };
+                    menu.EntryPreviewColors = new[] { new Color(241, 102, 115), new Color(146, 218, 246), new Color(178, 121, 235) };
                 }
                 world.AddComponent(entity, menu);
             }
@@ -303,6 +339,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
             }
+            _previousMouse = mouse;
         }
 
         public static bool IsHomeOpen(World world)
@@ -338,6 +375,34 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (selected == 9) return 5;
             }
             return selected;
+        }
+
+        private static int FindPointerSelection(int screen, Point point)
+        {
+            if (screen == 0)
+            {
+                for (int i = 0; i < 5; i++) if (new Rectangle(420, 232 + i * 58, 440, 48).Contains(point)) return i;
+                return new Rectangle(1095, 640, 150, 55).Contains(point) ? 5 : -1;
+            }
+            if (screen == 1)
+            {
+                for (int i = 0; i < 3; i++) if (new Rectangle(207 + i * 298, 270, 270, 112).Contains(point)) return i;
+                if (new Rectangle(70, 418, 110, 78).Contains(point)) return 8;
+                for (int i = 0; i < 5; i++) if (new Rectangle(285 + i * 182, 418, 170, 78).Contains(point)) return i + 3;
+                return new Rectangle(430, 646, 420, 42).Contains(point) ? 9 : -1;
+            }
+            return -1;
+        }
+
+        private static void ApplySettings(World world, ArenaMetaProgressionComponent meta)
+        {
+            foreach (var entity in world.Query<PresentationFilterComponent>())
+            {
+                var filter = world.GetComponent<PresentationFilterComponent>(entity);
+                if (!meta.FiltersEnabled) { filter.VignetteStrength = 0f; filter.ChromaticOffset = 0f; filter.Curvature = 0f; }
+                else { filter.VignetteStrength = .18f; filter.ChromaticOffset = .75f; filter.Curvature = .012f; }
+                world.AddComponent(entity, filter);
+            }
         }
 
         private static void ApplyToPlayer(World world, ArenaMetaProgressionComponent meta)
@@ -402,7 +467,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (!File.Exists(SavePath)) return;
                 var saved = JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(File.ReadAllText(SavePath), new JsonSerializerOptions { IncludeFields = true });
                 meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
-                meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask;
+                meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask; meta.FiltersEnabled = saved.FiltersEnabled; meta.ReducedFlashing = saved.ReducedFlashing; meta.UiScale = saved.UiScale <= 0f ? 1f : saved.UiScale;
             }
             catch { }
         }

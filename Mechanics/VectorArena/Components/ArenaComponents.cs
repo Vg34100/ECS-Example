@@ -579,6 +579,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int UnlockedMetaMask;
         public int EquippedMetaMask;
         public int InventorySlot;
+        public bool FiltersEnabled;
+        public bool ReducedFlashing;
+        public float UiScale;
 
         public ArenaMetaProgressionComponent()
         {
@@ -587,6 +590,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             PrimaryWeapon = ArenaLoadoutWeapon.SingleShot; SecondaryWeapon = ArenaLoadoutWeapon.RayGun; Ability = ArenaLoadoutAbility.Bomb;
             UnlockedMetaMask = 1; EquippedMetaMask = 1;
             InventorySlot = 0;
+            FiltersEnabled = true; ReducedFlashing = false; UiScale = 1f;
         }
     }
 
