@@ -34,7 +34,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new Camera3DSystem());
             systemManager.AddSystem(new Pikmin3DHudSystem());
             systemManager.AddSystem(new Render3DSystem(game.GraphicsDevice));
-            systemManager.AddSystem(new Pikmin3DRenderSystem(game.GraphicsDevice));
+            systemManager.AddSystem(new Pikmin3DRenderSystem(game.GraphicsDevice, game.Content));
 
             // Create Squad Leader (Player)
             var player = world.CreateEntity();
@@ -68,20 +68,22 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(nest, new Transform3DComponent(new Vector3(-8f, 1.2f, -8f)));
             world.AddComponent(nest, new Primitive3DComponent(Primitive3DType.Cube, new Color(240, 190, 60), new Vector3(3f, 2.4f, 3f)));
             world.AddComponent(nest, new Collider3DComponent(new Vector3(1.5f, 1.2f, 1.5f), isStatic: true));
-            world.AddComponent(nest, new MinionNestComponent(initialStored: 0));
+            world.AddComponent(nest, new MinionNestComponent(initialStored: 5));
 
-            // Spawn Initial Squad Minions (10 minions following leader)
+            // Spawn Initial Squad Minions (12 minions divided across Red, Blue, Yellow)
             Random random = new Random(42);
-            for (int i = 0; i < 10; i++)
+            MinionType[] types = { MinionType.Red, MinionType.Blue, MinionType.Yellow };
+            for (int i = 0; i < 12; i++)
             {
-                float angle = (i / 10f) * MathHelper.TwoPi;
+                float angle = (i / 12f) * MathHelper.TwoPi;
                 float dist = 1.2f + (float)random.NextDouble() * 0.8f;
                 Vector3 offset = new Vector3(MathF.Cos(angle) * dist, 0f, MathF.Sin(angle) * dist);
+                MinionType mType = types[i % 3];
 
                 var minion = world.CreateEntity();
                 world.AddComponent(minion, new Transform3DComponent(new Vector3(offset.X, 0.35f, offset.Z)));
-                world.AddComponent(minion, new MinionComponent(player.Id, offset));
-                world.AddComponent(minion, new Primitive3DComponent(Primitive3DType.Cube, new Color(240, 70, 70), new Vector3(0.45f, 0.45f, 0.45f)));
+                world.AddComponent(minion, new MinionComponent(player.Id, offset, mType));
+                world.AddComponent(minion, new Primitive3DComponent(Primitive3DType.Cube, MinionComponent.GetColor(mType), new Vector3(0.45f, 0.45f, 0.45f)));
             }
 
             // Spawn Hostile Creatures (2 "Bulborb" equivalents)
@@ -93,7 +95,7 @@ namespace ECS_Base.GameConfigs
             SpawnPellet(world, new Vector3(7f, 0.35f, -8f), "Medium Pellet", 3, 6, 3, new Color(100, 200, 240));
             SpawnPellet(world, new Vector3(-4f, 0.35f, 6f), "Large Pellet", 5, 10, 5, new Color(240, 220, 80));
 
-            // Create 2D HUD Text Overlay
+            // Create 2D HUD Text Overlay Marker
             var hudText = world.CreateEntity();
             world.AddComponent(hudText, new UITextComponent(null, "", new Vector2(20, 20))
             {

@@ -3,6 +3,13 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Pikmin3D.Components
 {
+    public enum MinionType
+    {
+        Red,    // Brawler: 2x attack damage
+        Blue,   // Speedster: 1.5x movement and carrying speed
+        Yellow  // Acrobat: High throw arc trajectory
+    }
+
     public enum MinionState
     {
         Following,
@@ -17,6 +24,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
     /// </summary>
     public struct MinionComponent
     {
+        public MinionType Type;
         public MinionState State;
         public int LeaderEntityId;
         public int TargetEntityId;
@@ -25,16 +33,25 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float AttackDamage;
         public Vector3 FormationOffset;
 
-        public MinionComponent(int leaderId, Vector3 formationOffset)
+        public MinionComponent(int leaderId, Vector3 formationOffset, MinionType type = MinionType.Red)
         {
+            Type = type;
             State = MinionState.Following;
             LeaderEntityId = leaderId;
             TargetEntityId = -1;
             Velocity = Vector3.Zero;
             AttackTimer = 0f;
-            AttackDamage = 1.5f;
+            AttackDamage = type == MinionType.Red ? 3.0f : 1.5f;
             FormationOffset = formationOffset;
         }
+
+        public static Color GetColor(MinionType type) => type switch
+        {
+            MinionType.Red => new Color(240, 60, 60),
+            MinionType.Blue => new Color(60, 140, 240),
+            MinionType.Yellow => new Color(240, 220, 50),
+            _ => Color.White
+        };
     }
 
     /// <summary>
@@ -48,6 +65,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float ThrowSpeed;
         public Vector3 AimTargetPosition;
         public float AimDistance;
+        public MinionType SelectedType;
 
         public SquadLeaderComponent(int maxSquadSize = 50)
         {
@@ -57,6 +75,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             ThrowSpeed = 12f;
             AimTargetPosition = Vector3.Zero;
             AimDistance = 6f;
+            SelectedType = MinionType.Red;
         }
     }
 
@@ -71,7 +90,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float ExpansionSpeed;
         public Vector3 TargetPosition;
 
-        public SquadWhistleComponent(float maxRadius = 5f, float expansionSpeed = 12f)
+        public SquadWhistleComponent(float maxRadius = 5.5f, float expansionSpeed = 14f)
         {
             IsBlowing = false;
             CurrentRadius = 0.5f;
@@ -121,11 +140,11 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float SpawnTimer;
         public Vector3 LandingZoneOffset;
 
-        public MinionNestComponent(int initialStored = 0)
+        public MinionNestComponent(int initialStored = 5)
         {
             StoredMinions = initialStored;
             IncubatingMinions = 0;
-            SpawnCooldown = 0.8f;
+            SpawnCooldown = 0.6f;
             SpawnTimer = 0f;
             LandingZoneOffset = new Vector3(0f, 0.5f, 2.5f);
         }
