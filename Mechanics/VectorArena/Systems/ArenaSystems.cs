@@ -1691,6 +1691,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         for (int missile = -2; missile <= 2; missile++)
                             ArenaEnemySystem.SpawnProjectile(world, center, Rotate(aim.Direction, missile * .09f), true, new Color(255, 150, 105), 4.5f, 290f, 1, 3.2f);
                     }
+                    else if (loadout.Ability == ArenaLoadoutAbility.Drone)
+                    {
+                        var drone = world.CreateEntity(); world.AddComponent(drone, new PositionComponent(center.X, center.Y));
+                        world.AddComponent(drone, new ArenaDroneComponent(entity.Id)); world.AddComponent(drone, new ArenaVisualComponent(new Vector2(15, 15), new Color(135, 218, 255), Color.Black, 2f, ArenaGlyphType.Diamond));
+                    }
                     weapon.AbilityCooldown = definition.Cooldown;
                 }
                 world.AddComponent(entity, weapon);
@@ -1795,6 +1800,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else world.AddComponent(entity, mine);
             }
             foreach (var entity in remove) world.RemoveComponent<ArenaMineComponent>(entity);
+        }
+    }
+
+    public class ArenaDroneSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            var remove = new List<Entity>();
+            foreach (var entity in world.Query<ArenaDroneComponent, PositionComponent>())
+            {
+                var drone = world.GetComponent<ArenaDroneComponent>(entity); drone.Remaining -= deltaTime; drone.FireCooldown -= deltaTime;
+                var owner = EntityLookup.Find(world, drone.OwnerId); if (owner == null || !world.TryGetComponent<PositionComponent>(owner, out var ownerPosition) || drone.Remaining <= 0f) { remove.Add(entity); continue; }
+                var position = world.GetComponent<PositionComponent>(entity); position.Value = Vector2.Lerp(position.Value, ownerPosition.Value + new Vector2(34f, -30f), MathHelper.Clamp(deltaTime * 6f, 0f, 1f));
+                if (drone.FireCooldown <= 0f) { foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>()) { Vector2 delta = world.GetComponent<PositionComponent>(enemy).Value - position.Value; if (delta.LengthSquared() < 240f * 240f) { ArenaEnemySystem.SpawnProjectile(world, position.Value, delta, true, new Color(135, 218, 255), 2f, 340f, 0, 1.2f); drone.FireCooldown = .45f; break; } } }
+                world.AddComponent(entity, position); world.AddComponent(entity, drone);
+            }
+            foreach (var entity in remove) world.RemoveEntity(entity);
         }
     }
 
