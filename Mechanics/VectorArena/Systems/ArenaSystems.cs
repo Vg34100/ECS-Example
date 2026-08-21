@@ -1668,6 +1668,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Overdrive)
                         world.AddComponent(entity, new TimedCombatModifierComponent(5f, .58f));
+                    else if (loadout.Ability == ArenaLoadoutAbility.Repulse)
+                    {
+                        foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
+                        {
+                            var enemyPosition = world.GetComponent<PositionComponent>(enemy).Value;
+                            Vector2 away = ArenaEnemySystem.GetCenter(world, enemy, enemyPosition) - center;
+                            float distance = away.Length();
+                            if (distance <= 150f && distance > .01f)
+                            {
+                                away /= distance;
+                                world.AddComponent(enemy, new KnockbackComponent(away * (420f * (1f - distance / 170f)), 5f));
+                            }
+                        }
+                    }
                     weapon.AbilityCooldown = definition.Cooldown;
                 }
                 world.AddComponent(entity, weapon);
