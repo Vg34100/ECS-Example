@@ -1727,6 +1727,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         var spawned = world.GetEntities().Last();
                         world.AddComponent(spawned, new BoundsBounceComponent(3));
                     }
+                    if (weapon == ArenaLoadoutWeapon.Boomerang)
+                    {
+                        var spawned = world.GetEntities().Last();
+                        world.AddComponent(spawned, new ReturnToOwnerComponent(owner.Id));
+                    }
+                    if (weapon == ArenaLoadoutWeapon.OrbitShot)
+                    {
+                        var spawned = world.GetEntities().Last();
+                        world.AddComponent(spawned, new OrbitOwnerComponent(owner.Id, i == 0 ? 0f : MathF.PI));
+                    }
                 }
             }
             if (world.TryGetComponent<ArenaVisualComponent>(owner, out var visual)) { visual.RecoilTimer = .10f; world.AddComponent(owner, visual); }

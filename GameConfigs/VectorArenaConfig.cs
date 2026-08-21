@@ -60,6 +60,8 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new ArenaEnemySystem.ArenaAttachedHazardSystem());
             systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem));
             systemManager.AddSystem(new ArenaProjectileSystem());
+            systemManager.AddSystem(new ReturnToOwnerSystem());
+            systemManager.AddSystem(new OrbitOwnerSystem());
             systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new CollisionSystem());
             systemManager.AddSystem(new BoundsBounceSystem(arena));
