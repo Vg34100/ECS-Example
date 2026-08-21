@@ -124,7 +124,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         cursor.Index = pointerSelection;
                     }
                     else
-                        meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : cursor.Index;
+                        meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : IsGridScreen(meta.FrontEndScreen) ? NavigateGrid(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) : cursor.Index;
                     bool confirm = command.Confirm || (mouseClick && pointerSelection >= 0);
                     bool back = command.Cancel;
                     if (back)
@@ -462,6 +462,37 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (new Rectangle(70, 418, 110, 78).Contains(point)) return 8;
                 for (int i = 0; i < 5; i++) if (new Rectangle(285 + i * 182, 418, 170, 78).Contains(point)) return i + 3;
                 return new Rectangle(430, 646, 420, 42).Contains(point) ? 9 : -1;
+            }
+            if (IsGridScreen(screen))
+                return FindGridPointer(point, MenuItemCount(screen), GridColumns(screen));
+            return -1;
+        }
+
+        private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
+        private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
+        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 || screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : 5;
+
+        private static int NavigateGrid(int selected, int count, int columns, UISelectionCommandComponent command)
+        {
+            if (count <= 0) return 0;
+            int row = selected / columns, column = selected % columns;
+            if (command.Left && column > 0) selected--;
+            else if (command.Right && column < columns - 1 && selected + 1 < count) selected++;
+            else if (command.Up && row > 0) selected = Math.Max(0, selected - columns);
+            else if (command.Down && selected + columns < count) selected += columns;
+            return selected;
+        }
+
+        private static int FindGridPointer(Point point, int count, int columns)
+        {
+            const int width = 1280, height = 720, gap = 10;
+            int rows = (count + columns - 1) / columns;
+            int cardWidth = (width - 28 - gap * (columns - 1)) / columns;
+            int cardHeight = Math.Max(72, (height - 70 - gap * (rows - 1)) / Math.Max(1, rows));
+            for (int i = 0; i < count; i++)
+            {
+                int column = i % columns, row = i / columns;
+                if (new Rectangle(14 + column * (cardWidth + gap), 42 + row * (cardHeight + gap), cardWidth, cardHeight).Contains(point)) return i;
             }
             return -1;
         }
