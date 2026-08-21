@@ -31,6 +31,8 @@ namespace ECS_Base.GameConfigs
                 "3d-prog" => new Programmatic3DConfig(),
                 "dig" => new DigDemoConfig(),
                 "vector" => new VectorArenaConfig(),
+                "pikmin" => new Pikmin3DConfig(),
+                "pikmin3d" => new Pikmin3DConfig(),
                 null => new SimplePlatformerTest(), // Default to simple test
                 _ => new SimplePlatformerTest() // Default to simple test for unknown configs
             };
