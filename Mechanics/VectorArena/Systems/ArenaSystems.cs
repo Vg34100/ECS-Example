@@ -1658,7 +1658,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(entity, new InvulnerabilityComponent(.38f));
                         var burst = world.CreateEntity();
                         world.AddComponent(burst, new PositionComponent(center.X, center.Y));
-                        world.AddComponent(burst, new ArenaBombComponent(.18f));
+                        world.AddComponent(burst, new AreaEffectVisualComponent());
                         world.AddComponent(burst, new AreaDamageComponent(92f, 12f, Faction.Enemy, 0f, .18f));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.PhaseDash && world.TryGetComponent<ArenaDashComponent>(entity, out var phaseDash))
@@ -1696,7 +1696,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     else if (loadout.Ability == ArenaLoadoutAbility.Drone)
                     {
                         var drone = world.CreateEntity(); world.AddComponent(drone, new PositionComponent(center.X, center.Y));
-                        world.AddComponent(drone, new ArenaDroneComponent(entity.Id)); world.AddComponent(drone, new ArenaVisualComponent(new Vector2(15, 15), new Color(135, 218, 255), Color.Black, 2f, ArenaGlyphType.Diamond));
+                        world.AddComponent(drone, new OwnerAutoFireComponent(entity.Id, 8f, .45f, 240f, 2f, 340f, Faction.Enemy, Faction.Player, new Vector2(34f, -30f)));
+                        world.AddComponent(drone, new ArenaVisualComponent(new Vector2(15, 15), new Color(135, 218, 255), Color.Black, 2f, ArenaGlyphType.Diamond));
                     }
                     weapon.AbilityCooldown = definition.Cooldown;
                 }
@@ -1724,7 +1725,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
                 var bomb = world.CreateEntity();
                 world.AddComponent(bomb, new PositionComponent(center.X + offset.X, center.Y + offset.Y));
-                world.AddComponent(bomb, new ArenaBombComponent(.32f));
+                world.AddComponent(bomb, new AreaEffectVisualComponent());
                 world.AddComponent(bomb, new AreaDamageComponent(76f + radiusBonus * .52f, i == 0 ? 10f : 3f, Faction.Enemy, i * .05f, .32f));
             }
         }
@@ -1736,14 +1737,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var pulse = world.CreateEntity();
                 world.AddComponent(pulse, new PositionComponent(center.X, center.Y));
-                world.AddComponent(pulse, new ArenaBombComponent(.42f));
+                world.AddComponent(pulse, new AreaEffectVisualComponent());
                 world.AddComponent(pulse, new AreaDamageComponent(104f + upgrades.AreaRadiusBonus, definition.Damage + upgrades.ProjectileDamage * .35f, Faction.Enemy, 0f, .42f));
             }
             else if (weapon == ArenaLoadoutWeapon.MineLayer)
             {
                 var mine = world.CreateEntity();
                 world.AddComponent(mine, new PositionComponent(center.X + direction.X * 38f, center.Y + direction.Y * 38f));
-                world.AddComponent(mine, new ArenaMineComponent());
+                world.AddComponent(mine, new TimedProximityChargeComponent(.45f, 4f, 58f, 8f, Faction.Enemy));
                 world.AddComponent(mine, new ArenaVisualComponent(new Vector2(18, 18), definition.Color, Color.Black, 2f, ArenaGlyphType.Octagon));
             }
             else if (definition.IsRay)
@@ -1782,41 +1783,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(flash, new PositionComponent(center.X + direction.X * 10f, center.Y + direction.Y * 10f));
             world.AddComponent(flash, new ArenaMuzzleFlashComponent(direction));
             return Math.Max(.075f, definition.Cooldown - upgrades.FireRateLevel * .025f);
-        }
-    }
-
-    public class ArenaMineSystem
-    {
-        public void Update(World world, float deltaTime)
-        {
-            var remove = new List<Entity>();
-            foreach (var entity in world.Query<ArenaMineComponent, PositionComponent>())
-            {
-                var mine = world.GetComponent<ArenaMineComponent>(entity); mine.ArmTime -= deltaTime; mine.Remaining -= deltaTime;
-                Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
-                bool detonate = mine.Remaining <= 0f;
-                if (mine.ArmTime <= 0f) foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>()) if (Vector2.DistanceSquared(position, world.GetComponent<PositionComponent>(enemy).Value) < 58f * 58f) { detonate = true; break; }
-                if (detonate) { world.AddComponent(entity, new ArenaBombComponent(.22f)); world.AddComponent(entity, new AreaDamageComponent(72f, 8f, Faction.Enemy, 0f, .22f)); remove.Add(entity); }
-                else world.AddComponent(entity, mine);
-            }
-            foreach (var entity in remove) world.RemoveComponent<ArenaMineComponent>(entity);
-        }
-    }
-
-    public class ArenaDroneSystem
-    {
-        public void Update(World world, float deltaTime)
-        {
-            var remove = new List<Entity>();
-            foreach (var entity in world.Query<ArenaDroneComponent, PositionComponent>())
-            {
-                var drone = world.GetComponent<ArenaDroneComponent>(entity); drone.Remaining -= deltaTime; drone.FireCooldown -= deltaTime;
-                var owner = EntityLookup.Find(world, drone.OwnerId); if (owner == null || !world.TryGetComponent<PositionComponent>(owner, out var ownerPosition) || drone.Remaining <= 0f) { remove.Add(entity); continue; }
-                var position = world.GetComponent<PositionComponent>(entity); position.Value = Vector2.Lerp(position.Value, ownerPosition.Value + new Vector2(34f, -30f), MathHelper.Clamp(deltaTime * 6f, 0f, 1f));
-                if (drone.FireCooldown <= 0f) { foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>()) { Vector2 delta = world.GetComponent<PositionComponent>(enemy).Value - position.Value; if (delta.LengthSquared() < 240f * 240f) { ArenaEnemySystem.SpawnProjectile(world, position.Value, delta, true, new Color(135, 218, 255), 2f, 340f, 0, 1.2f); drone.FireCooldown = .45f; break; } } }
-                world.AddComponent(entity, position); world.AddComponent(entity, drone);
-            }
-            foreach (var entity in remove) world.RemoveEntity(entity);
         }
     }
 
@@ -2760,7 +2726,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawLine(start, start + ray.Direction * ray.Range, new Color(245, 238, 214, 190), 3f);
                 DrawLine(start, start + ray.Direction * ray.Range, Color.White, 1f);
             }
-            foreach (var entity in world.Query<ArenaBombComponent, PositionComponent>())
+            foreach (var entity in world.Query<AreaEffectVisualComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<AreaDamageComponent>(entity, out var area)) continue;
                 Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
