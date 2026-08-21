@@ -273,11 +273,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else if (meta.FrontEndScreen == 3)
                 {
                     menu.Title = "ABILITY INVENTORY";
-                    menu.Entries = new[] { "BOMB", "FREEZE", "SHIELD", "BLACK HOLE", "BLINK", "DASH BURST", "PHASE DASH" };
-                    menu.Details = new[] { "Detonates a close-range area blast.", "Stops hostile movement and attacks briefly.", "Blocks all damage for a short time.", "Pulls enemies into a gravity well.", "Instantly relocates toward your aim.", "Long damaging dash toward aim.", "Long dash with extended invulnerability." };
+                    var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().ToArray();
+                    menu.Entries = abilities.Select(ability => ArenaLoadouts.Ability(ability).Name).ToArray();
+                    menu.Details = abilities.Select(ability => ArenaLoadouts.Ability(ability).Description).ToArray();
                     menu.GridColumns = 3;
-                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Hexagon, UIPreviewShape.Circle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Diamond };
-                    menu.EntryPreviewColors = new[] { new Color(255, 142, 97), new Color(135, 218, 255), new Color(113, 169, 255), new Color(178, 121, 235), new Color(247, 230, 183), new Color(255, 173, 83), new Color(126, 229, 246) };
+                    menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
+                    menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
                 }
                 else if (meta.FrontEndScreen == 4)
                 {

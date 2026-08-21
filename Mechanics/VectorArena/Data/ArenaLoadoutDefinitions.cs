@@ -50,6 +50,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             ArenaLoadoutAbility.Blink => new("BLINK", "Instantly relocates toward your aim direction.", 5f),
             ArenaLoadoutAbility.DashBurst => new("DASH BURST", "Dash through danger with brief invulnerability; the departure point detonates.", 7f),
             ArenaLoadoutAbility.PhaseDash => new("PHASE DASH", "A long dash with extended invulnerability.", 9f),
+            ArenaLoadoutAbility.Overdrive => new("OVERDRIVE", "Temporarily accelerates every weapon system.", 14f),
+            ArenaLoadoutAbility.Repulse => new("REPULSE", "Forces nearby enemies away in a defensive shockwave.", 10f),
+            ArenaLoadoutAbility.Decoy => new("DECOY", "Deploy a temporary false target that draws pressure.", 12f),
+            ArenaLoadoutAbility.TimeSlow => new("TIME SLOW", "Briefly slows hostile movement and attacks.", 15f),
+            ArenaLoadoutAbility.Drone => new("DRONE", "Deploy an orbiting automatic defense drone.", 16f),
+            ArenaLoadoutAbility.MissileBarrage => new("MISSILE BARRAGE", "Launch a short volley toward your aim.", 13f),
             _ => Ability(ArenaLoadoutAbility.Bomb)
         };
     }
