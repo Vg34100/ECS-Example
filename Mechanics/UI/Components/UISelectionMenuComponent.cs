@@ -24,9 +24,14 @@ namespace ECS_Base.Mechanics.UI.Components
         public bool UseUpgradeTableLayout;
         /// <summary>Large full-screen three-choice card treatment for run-level upgrades.</summary>
         public bool UseLargeCardLayout;
+        /// <summary>Full-screen split shop with a scrolling purchase list and loadout recap.</summary>
+        public bool UseShopLayout;
         public int GridColumns;
         public int[] EntryCurrentRanks;
         public int[] EntryMaxRanks;
+        public int[] EntryCosts;
+        public string SideTitle;
+        public string SideDetails;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -46,9 +51,13 @@ namespace ECS_Base.Mechanics.UI.Components
             UseLoadoutLayout = false;
             UseUpgradeTableLayout = false;
             UseLargeCardLayout = false;
+            UseShopLayout = false;
             GridColumns = 0;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();
+            EntryCosts = System.Array.Empty<int>();
+            SideTitle = string.Empty;
+            SideDetails = string.Empty;
         }
     }
 }

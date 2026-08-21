@@ -253,6 +253,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
                 menu.UseLoadoutLayout = false;
+                menu.UseShopLayout = false;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
                 if (meta.FrontEndScreen == 2)
@@ -284,12 +285,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (meta.FrontEndScreen == 5)
                 {
-                    menu.Title = $"META SHOP // CORE {meta.Currency}";
-                    menu.Entries = new[] { "FIRE CIRCUIT  8", "HULL PLATING  12", "BOMB CELL  16", "RAY CAPACITOR  20", "DASH CORE  24" };
-                    menu.Details = new[] { "A purchases a locked upgrade.", "", "", "", "" };
-                    menu.GridColumns = 3;
+                    menu.Title = $"META CORE {meta.Currency}";
+                    menu.Entries = new[] { "FIRE CIRCUIT", "HULL PLATING", "BOMB CELL", "RAY CAPACITOR", "DASH CORE" };
+                    menu.Details = new[] { "Faster primary weapon cadence.", "Increase maximum hull integrity.", "Improve bomb recharge and blast output.", "Shorten secondary ray recovery.", "Shorten dash recovery time." };
+                    menu.GridColumns = 0;
+                    menu.UseShopLayout = true;
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle };
                     menu.EntryPreviewColors = new[] { new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213) };
+                    menu.EntryCosts = new[] { 8, 12, 16, 20, 24 };
+                    menu.EntryCurrentRanks = new[] { (meta.UnlockedMetaMask & 1) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 2) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 4) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 8) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 16) != 0 ? 1 : 0 };
+                    menu.EntryMaxRanks = new[] { 1, 1, 1, 1, 1 };
+                    menu.SideTitle = "CURRENT LOADOUT";
+                    menu.SideDetails = $"PRIMARY  {meta.PrimaryWeapon}\nSECONDARY  {meta.SecondaryWeapon}\nABILITY  {meta.Ability}\n\nCORE  {meta.Currency}";
                 }
                 else if (meta.FrontEndScreen == 6)
                 {

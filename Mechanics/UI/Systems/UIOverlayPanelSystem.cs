@@ -106,7 +106,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (!menu.Visible)
                     continue;
 
-                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout)
+                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout)
                 {
                     DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
                     DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
@@ -119,6 +119,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 else if (menu.UseLoadoutLayout)
                 {
                     DrawLoadoutLayout(spriteBatch, font, menu);
+                }
+                else if (menu.UseShopLayout)
+                {
+                    DrawShopLayout(spriteBatch, font, menu);
                 }
                 else if (menu.UseUpgradeTableLayout)
                 {
@@ -473,6 +477,42 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawText(spriteBatch, font, "[=] [=] [-]", new Vector2(card.Center.X, card.Bottom - 32), color, .8f, TextAlignment.Center);
             }
             DrawText(spriteBatch, font, "SELECT A MODULE", new Vector2(menu.Bounds.X + 72, menu.Bounds.Bottom - 64), new Color(176, 191, 212), .9f);
+        }
+
+        private void DrawShopLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(14, 12, 23, 246));
+            DrawText(spriteBatch, font, "SHOP", new Vector2(menu.Bounds.X + 72, menu.Bounds.Y + 52), new Color(242, 222, 157), 2.5f);
+            DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 74, menu.Bounds.Y + 96), new Color(177, 191, 214), .75f);
+            int rowHeight = 86;
+            int visibleRows = Math.Min(6, menu.Entries.Length);
+            for (int i = 0; i < visibleRows; i++)
+            {
+                var row = new Rectangle(menu.Bounds.X + 70, menu.Bounds.Y + 145 + i * (rowHeight + 10), 675, rowHeight);
+                bool selected = i == menu.SelectedIndex;
+                Color accent = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White;
+                DrawPanel(spriteBatch, row, selected ? new Color(43, 61, 90, 250) : new Color(23, 26, 37, 244), selected ? new Color(210, 238, 255) : new Color(82, 91, 108));
+                if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length)
+                    DrawPreviewShape(spriteBatch, new Vector2(row.X + 42, row.Center.Y), menu.EntryPreviewShapes[i], accent, 1.8f);
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(row.X + 88, row.Y + 15), selected ? Color.White : new Color(221, 226, 235), .95f);
+                if (menu.Details != null && i < menu.Details.Length)
+                    DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(row.X + 88, row.Y + 42, 400, 34), new Color(177, 186, 202), .62f);
+                int cost = menu.EntryCosts != null && i < menu.EntryCosts.Length ? menu.EntryCosts[i] : 0;
+                DrawText(spriteBatch, font, $"C {cost}", new Vector2(row.Right - 24, row.Y + 13), new Color(246, 220, 146), .9f, TextAlignment.Right);
+                int current = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length ? menu.EntryCurrentRanks[i] : 0;
+                int maximum = menu.EntryMaxRanks != null && i < menu.EntryMaxRanks.Length ? Math.Max(1, menu.EntryMaxRanks[i]) : 1;
+                for (int segment = 0; segment < maximum; segment++)
+                {
+                    var segmentRect = new Rectangle(row.Right - 134 + segment * 29, row.Bottom - 23, 22, 8);
+                    DrawPanel(spriteBatch, segmentRect, segment < current ? accent : new Color(48, 54, 68), segment < current ? Color.White : new Color(92, 101, 117));
+                }
+            }
+            var side = new Rectangle(menu.Bounds.Right - 390, menu.Bounds.Y + 145, 290, 400);
+            DrawPanel(spriteBatch, side, new Color(20, 23, 33, 246), new Color(79, 91, 112));
+            DrawPreviewShape(spriteBatch, new Vector2(side.Center.X, side.Y + 105), UIPreviewShape.RoundedSquare, Color.White, 4.2f);
+            DrawText(spriteBatch, font, menu.SideTitle, new Vector2(side.Center.X, side.Y + 195), new Color(220, 230, 245), 1.05f, TextAlignment.Center);
+            DrawWrappedText(spriteBatch, font, menu.SideDetails, new Rectangle(side.X + 24, side.Y + 230, side.Width - 48, 110), new Color(184, 195, 212), .72f);
+            DrawText(spriteBatch, font, "BACK RETURNS TO ARCADE", new Vector2(menu.Bounds.Right - 98, menu.Bounds.Bottom - 54), new Color(156, 174, 199), .65f, TextAlignment.Right);
         }
 
         private void DrawPanel(SpriteBatch spriteBatch, Rectangle bounds, Color fill, Color border)
