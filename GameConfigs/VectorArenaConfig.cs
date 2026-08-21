@@ -176,7 +176,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(mainMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "VECTOR"));
             world.AddComponent(mainMenu, new ArenaMainMenuComponent());
             var inventoryMenu = world.CreateEntity();
-            world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(330, 155, 620, 400), "INVENTORY"));
+            world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "INVENTORY"));
             world.AddComponent(inventoryMenu, new ArenaInventoryMenuComponent());
             var debugMenu = world.CreateEntity();
             world.AddComponent(debugMenu, new UISelectionMenuComponent(new Rectangle(260, 110, 760, 500), "SANDBOX"));
@@ -189,7 +189,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(endMenu, new UISelectionMenuComponent(new Rectangle(390, 220, 500, 280), "RUN COMPLETE"));
             world.AddComponent(endMenu, new ArenaEndRunMenuComponent());
             var upgradeMenu = world.CreateEntity();
-            world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(100, 165, 1080, 390), "LEVEL UP"));
+            world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "LEVEL UP"));
             world.AddComponent(upgradeMenu, new ArenaUpgradeMenuComponent());
 
             var modal = world.CreateEntity();

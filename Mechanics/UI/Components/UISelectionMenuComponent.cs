@@ -22,6 +22,8 @@ namespace ECS_Base.Mechanics.UI.Components
         public bool UseLoadoutLayout;
         /// <summary>A vertically scrolling catalog with icon, name, description, and rank segments.</summary>
         public bool UseUpgradeTableLayout;
+        /// <summary>Large full-screen three-choice card treatment for run-level upgrades.</summary>
+        public bool UseLargeCardLayout;
         public int GridColumns;
         public int[] EntryCurrentRanks;
         public int[] EntryMaxRanks;
@@ -43,6 +45,7 @@ namespace ECS_Base.Mechanics.UI.Components
             UseHomeLayout = false;
             UseLoadoutLayout = false;
             UseUpgradeTableLayout = false;
+            UseLargeCardLayout = false;
             GridColumns = 0;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();

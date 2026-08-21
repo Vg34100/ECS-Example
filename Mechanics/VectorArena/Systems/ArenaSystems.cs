@@ -3132,6 +3132,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.EntryPreviewShapes = new[] { UpgradePreview(experience.First), UpgradePreview(experience.Second), UpgradePreview(experience.Third) };
                 menu.EntryPreviewColors = new[] { UpgradeColor(experience.First), UpgradeColor(experience.Second), UpgradeColor(experience.Third) };
                 menu.HorizontalLayout = true;
+                menu.UseLargeCardLayout = true;
                 menu.SelectedIndex = experience.SelectedIndex;
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);

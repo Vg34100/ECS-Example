@@ -124,6 +124,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 {
                     DrawUpgradeTable(spriteBatch, font, menu);
                 }
+                else if (menu.UseLargeCardLayout)
+                {
+                    DrawLargeCardMenu(spriteBatch, font, menu);
+                }
                 else if (menu.GridColumns > 0)
                 {
                     DrawGridMenu(spriteBatch, font, menu);
@@ -445,6 +449,30 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (menu.Details != null && i < menu.Details.Length)
                     DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 14, card.Y + 112, card.Width - 28, card.Height - 126), selected ? new Color(232, 236, 242) : new Color(176, 182, 192), 0.72f);
             }
+        }
+
+        private void DrawLargeCardMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(14, 12, 23, 246));
+            DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 72, menu.Bounds.Y + 56), new Color(239, 228, 198), 2.25f);
+            int count = Math.Max(1, menu.Entries.Length);
+            const int gap = 24;
+            int width = (menu.Bounds.Width - 140 - gap * (count - 1)) / count;
+            int startX = menu.Bounds.X + 70;
+            for (int i = 0; i < menu.Entries.Length; i++)
+            {
+                var card = new Rectangle(startX + i * (width + gap), menu.Bounds.Y + 155, width, 420);
+                bool selected = menu.SelectedIndex == i;
+                DrawPanel(spriteBatch, card, selected ? new Color(42, 61, 90, 250) : new Color(23, 26, 37, 244), selected ? new Color(210, 238, 255) : new Color(83, 91, 109));
+                Color color = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White;
+                UIPreviewShape shape = menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length ? menu.EntryPreviewShapes[i] : UIPreviewShape.RoundedSquare;
+                DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Y + 105), shape, color, 4.8f);
+                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 18, card.Y + 185, card.Width - 36, 65), selected ? Color.White : new Color(219, 224, 233), 1.1f);
+                if (menu.Details != null && i < menu.Details.Length)
+                    DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 28, card.Y + 272, card.Width - 56, 105), selected ? new Color(225, 233, 245) : new Color(177, 185, 199), .78f);
+                DrawText(spriteBatch, font, "▰ ▰ ▱", new Vector2(card.Center.X, card.Bottom - 32), color, .8f, TextAlignment.Center);
+            }
+            DrawText(spriteBatch, font, "SELECT A MODULE", new Vector2(menu.Bounds.X + 72, menu.Bounds.Bottom - 64), new Color(176, 191, 212), .9f);
         }
 
         private void DrawPanel(SpriteBatch spriteBatch, Rectangle bounds, Color fill, Color border)
