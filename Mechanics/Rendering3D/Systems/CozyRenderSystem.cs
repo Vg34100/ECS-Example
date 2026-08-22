@@ -26,25 +26,28 @@ namespace ECS_Base.Mechanics.Rendering3D.Systems
                 LightingEnabled = true,
                 PreferPerPixelLighting = true,
                 VertexColorEnabled = false,
-                TextureEnabled = false
+                TextureEnabled = false,
+                SpecularColor = Vector3.Zero, // Matte finish (no shiny plastic sheen!)
+                SpecularPower = 1f
             };
 
-            // Main Directional Sun (Warm Golden Top-Down Light)
+            // Main Directional Sunlight (Warm Top-Down Light)
             _effect.DirectionalLight0.Enabled = true;
             _effect.DirectionalLight0.Direction = Vector3.Normalize(new Vector3(-0.4f, -1.0f, -0.4f));
             _effect.DirectionalLight0.DiffuseColor = new Vector3(1.0f, 0.96f, 0.88f);
-            _effect.DirectionalLight0.SpecularColor = new Vector3(0.3f, 0.3f, 0.3f);
+            _effect.DirectionalLight0.SpecularColor = Vector3.Zero;
 
-            // Fill Directional Light (Soft Sky Blue Fill)
+            // Fill Light (Soft Sky Tint)
             _effect.DirectionalLight1.Enabled = true;
             _effect.DirectionalLight1.Direction = Vector3.Normalize(new Vector3(0.5f, 0.6f, 0.5f));
             _effect.DirectionalLight1.DiffuseColor = new Vector3(0.35f, 0.42f, 0.55f);
+            _effect.DirectionalLight1.SpecularColor = Vector3.Zero;
 
             // Ambient Light (Bright Soft Ambient)
-            _effect.AmbientLightColor = new Vector3(0.48f, 0.52f, 0.58f);
+            _effect.AmbientLightColor = new Vector3(0.52f, 0.55f, 0.60f);
 
-            // Build Clean Procedural Meshes
-            _cubeMesh = ProceduralMesh.CreateBeveledCube(graphicsDevice, Vector3.One);
+            // Build Procedural Chamfered Meshes
+            _cubeMesh = ProceduralMesh.CreateBeveledCube(graphicsDevice, Vector3.One, 0.08f);
             _sphereMesh = ProceduralMesh.CreateUVSphere(graphicsDevice, 0.5f, 18, 18);
         }
 
@@ -56,7 +59,7 @@ namespace ECS_Base.Mechanics.Rendering3D.Systems
             var camera = world.GetComponent<Camera3DComponent>(cameraEntity);
             if (!camera.IsActive) return;
 
-            // Clear Screen to Fresh Pastel Sky Blue
+            // Clear Screen to Fresh Sky Blue
             _graphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, new Color(135, 205, 250), 1.0f, 0);
 
             _graphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
@@ -82,7 +85,7 @@ namespace ECS_Base.Mechanics.Rendering3D.Systems
                 _effect.World = worldMatrix;
                 _effect.DiffuseColor = primitive.Color.ToVector3();
 
-                // Select Mesh: Sphere for Minions/Reticles, Cube for Terrain/Structures
+                // Select Mesh: Sphere for Minions/Reticles, Chamfered Beveled Cube for Terrain/Structures
                 bool isSphere = world.HasComponent<MinionComponent>(entity) || world.HasComponent<AimReticle3DComponent>(entity);
                 var mesh = isSphere ? _sphereMesh : _cubeMesh;
 
