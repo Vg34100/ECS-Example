@@ -5,9 +5,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
 {
     public enum MinionType
     {
-        Red,    // Brawler: 2x attack damage
-        Blue,   // Speedster: 1.5x movement and carrying speed
-        Yellow  // Acrobat: High throw arc trajectory
+        Red,    // Brawler: 2x damage, immune to fire
+        Blue,   // Swimmer: 1.5x carry speed, immune to water
+        Yellow, // Acrobat: High throw arc trajectory
+        Winged  // Flyer: Flies over chasms/water/walls, carries overhead
     }
 
     public enum MinionState
@@ -16,11 +17,18 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         Thrown,
         Attacking,
         Carrying,
+        Panicking,
         Idle
     }
 
+    public enum HazardType
+    {
+        Fire,
+        Water
+    }
+
     /// <summary>
-    /// Component attached to individual squad minion entities.
+    /// Component attached to individual minion entities.
     /// </summary>
     public struct MinionComponent
     {
@@ -32,6 +40,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float AttackTimer;
         public float AttackDamage;
         public Vector3 FormationOffset;
+        public float PanicTimer;
+        public HazardType PanicHazard;
 
         public MinionComponent(int leaderId, Vector3 formationOffset, MinionType type = MinionType.Red)
         {
@@ -43,6 +53,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             AttackTimer = 0f;
             AttackDamage = type == MinionType.Red ? 3.0f : 1.5f;
             FormationOffset = formationOffset;
+            PanicTimer = 0f;
+            PanicHazard = HazardType.Fire;
         }
 
         public static Color GetColor(MinionType type) => type switch
@@ -50,12 +62,13 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             MinionType.Red => new Color(240, 60, 60),
             MinionType.Blue => new Color(60, 140, 240),
             MinionType.Yellow => new Color(240, 220, 50),
+            MinionType.Winged => new Color(255, 130, 200),
             _ => Color.White
         };
     }
 
     /// <summary>
-    /// Component attached to the player (Squad Leader).
+    /// Component attached to Squad Leader (Player).
     /// </summary>
     public struct SquadLeaderComponent
     {
@@ -66,17 +79,38 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public Vector3 AimTargetPosition;
         public float AimDistance;
         public MinionType SelectedType;
+        public bool IsSwarming;
 
         public SquadLeaderComponent(int maxSquadSize = 50)
         {
             MaxSquadSize = maxSquadSize;
-            ThrowCooldown = 0.25f;
+            ThrowCooldown = 0.22f;
             ThrowTimer = 0f;
             ThrowSpeed = 12f;
             AimTargetPosition = Vector3.Zero;
             AimDistance = 6f;
             SelectedType = MinionType.Red;
+            IsSwarming = false;
         }
+    }
+
+    /// <summary>
+    /// Player Health & Heart system.
+    /// </summary>
+    public struct PlayerHealthComponent
+    {
+        public float MaxHealth;
+        public float CurrentHealth;
+        public float InvulnerabilityTimer;
+
+        public PlayerHealthComponent(float maxHp = 5f)
+        {
+            MaxHealth = maxHp;
+            CurrentHealth = maxHp;
+            InvulnerabilityTimer = 0f;
+        }
+
+        public readonly bool IsDead => CurrentHealth <= 0f;
     }
 
     /// <summary>
@@ -90,7 +124,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float ExpansionSpeed;
         public Vector3 TargetPosition;
 
-        public SquadWhistleComponent(float maxRadius = 5.5f, float expansionSpeed = 14f)
+        public SquadWhistleComponent(float maxRadius = 6f, float expansionSpeed = 15f)
         {
             IsBlowing = false;
             CurrentRadius = 0.5f;
@@ -101,7 +135,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
     }
 
     /// <summary>
-    /// Component for carryable items (pellets, corpses, treasures).
+    /// Component for carryable payloads (pellets, corpses, treasures).
     /// </summary>
     public struct CarryableComponent
     {
@@ -130,24 +164,34 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
     }
 
     /// <summary>
-    /// Component for Nest / Base structure that absorbs carryables and spawns new minions.
+    /// Component for Nest / Base structure that stores and incubates minions.
     /// </summary>
     public struct MinionNestComponent
     {
-        public int StoredMinions;
+        public int RedStored;
+        public int BlueStored;
+        public int YellowStored;
+        public int WingedStored;
         public int IncubatingMinions;
         public float SpawnCooldown;
         public float SpawnTimer;
         public Vector3 LandingZoneOffset;
+        public bool MenuOpen;
 
         public MinionNestComponent(int initialStored = 5)
         {
-            StoredMinions = initialStored;
+            RedStored = initialStored;
+            BlueStored = initialStored;
+            YellowStored = initialStored;
+            WingedStored = initialStored;
             IncubatingMinions = 0;
             SpawnCooldown = 0.6f;
             SpawnTimer = 0f;
             LandingZoneOffset = new Vector3(0f, 0.5f, 2.5f);
+            MenuOpen = false;
         }
+
+        public readonly int TotalStored => RedStored + BlueStored + YellowStored + WingedStored;
     }
 
     /// <summary>
@@ -178,7 +222,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             AttackRadius = 1.8f;
             AttackCooldown = 1.5f;
             AttackTimer = 0f;
-            Damage = 1f;
+            Damage = damage;
             MoveSpeed = 2.2f;
             PelletYieldValue = pelletYield;
             WanderCenter = Vector3.Zero;
@@ -187,6 +231,114 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         }
 
         public readonly bool IsDead => CurrentHealth <= 0f;
+    }
+
+    /// <summary>
+    /// Breakable Dirt/Stone Wall obstacle.
+    /// </summary>
+    public struct BreakableWallComponent
+    {
+        public string Name;
+        public float MaxHealth;
+        public float CurrentHealth;
+
+        public BreakableWallComponent(string name = "Dirt Wall", float health = 25f)
+        {
+            Name = name;
+            MaxHealth = health;
+            CurrentHealth = health;
+        }
+
+        public readonly bool IsDestroyed => CurrentHealth <= 0f;
+    }
+
+    /// <summary>
+    /// Environmental Hazard Zone (Fire Geyser, Water Pool).
+    /// </summary>
+    public struct HazardZoneComponent
+    {
+        public HazardType Type;
+        public float Radius;
+        public Vector3 Center;
+
+        public HazardZoneComponent(HazardType type, float radius, Vector3 center)
+        {
+            Type = type;
+            Radius = radius;
+            Center = center;
+        }
+    }
+
+    /// <summary>
+    /// Unfinished Bridge Obstacle.
+    /// </summary>
+    public struct BridgeConstructionComponent
+    {
+        public int RequiredTiles;
+        public int PlacedTiles;
+        public Vector3 StartPos;
+        public Vector3 EndPos;
+
+        public BridgeConstructionComponent(int requiredTiles, Vector3 startPos, Vector3 endPos)
+        {
+            RequiredTiles = requiredTiles;
+            PlacedTiles = 0;
+            StartPos = startPos;
+            EndPos = endPos;
+        }
+
+        public readonly bool IsComplete => PlacedTiles >= RequiredTiles;
+    }
+
+    /// <summary>
+    /// Pushable Boulder Obstacle.
+    /// </summary>
+    public struct PushableBoulderComponent
+    {
+        public int RequiredPushers;
+        public Vector3 PushDirection;
+        public float TargetDistance;
+        public float MovedDistance;
+
+        public PushableBoulderComponent(int requiredPushers, Vector3 direction, float distance)
+        {
+            RequiredPushers = requiredPushers;
+            PushDirection = direction;
+            TargetDistance = distance;
+            MovedDistance = 0f;
+        }
+    }
+
+    /// <summary>
+    /// Wild Sprout in dirt for plucking.
+    /// </summary>
+    public struct WildSproutComponent
+    {
+        public MinionType Type;
+        public bool IsPlucked;
+
+        public WildSproutComponent(MinionType type)
+        {
+            Type = type;
+            IsPlucked = false;
+        }
+    }
+
+    /// <summary>
+    /// Fainting Minion Soul visual effect.
+    /// </summary>
+    public struct MinionSoulEffectComponent
+    {
+        public float Lifetime;
+        public Vector3 Velocity;
+        public Color Color;
+
+        public MinionSoulEffectComponent(Color color)
+        {
+            Lifetime = 1.2f;
+            Velocity = new Vector3(0f, 1.8f, 0f);
+            Color = color;
+        }
     }
 
     /// <summary>

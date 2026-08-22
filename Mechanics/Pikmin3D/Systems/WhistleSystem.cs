@@ -22,34 +22,34 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                     Vector3 center = whistle.TargetPosition;
 
-                    // Query all minions within current ring radius
                     foreach (var minionEntity in world.Query<MinionComponent, Transform3DComponent>())
                     {
                         var minion = world.GetComponent<MinionComponent>(minionEntity);
                         var transform = world.GetComponent<Transform3DComponent>(minionEntity);
 
-                        // Check horizontal ground distance to whistle center
                         Vector3 delta = transform.Position - center;
                         delta.Y = 0f;
                         float dist = delta.Length();
 
                         if (dist <= whistle.CurrentRadius)
                         {
-                            // If minion was carrying an item, detach from carryable item list
+                            // Detach from carrying items if carrying
                             if (minion.State == MinionState.Carrying && minion.TargetEntityId != -1)
                             {
                                 var carryEntity = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
                                 if (carryEntity != null && world.TryGetComponent<CarryableComponent>(carryEntity, out var carryable))
                                 {
-                                    carryable.AttachedMinionIds.Remove(minionEntity.Id);
+                                    carryable.AttachedMinionIds?.Remove(minionEntity.Id);
                                     world.AddComponent(carryEntity, carryable);
                                 }
                             }
 
-                            // Recall minion back to Following state
+                            // Recall to Following & Cure Panic / Burning / Drowning!
                             minion.State = MinionState.Following;
                             minion.TargetEntityId = -1;
                             minion.Velocity = Vector3.Zero;
+                            minion.PanicTimer = 0f;
+
                             world.AddComponent(minionEntity, minion);
                         }
                     }

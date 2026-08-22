@@ -14,7 +14,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
         {
             var absorbedCarryables = new List<(Entity ItemEntity, int MinionValue)>();
 
-            // Find Nest location
             var nestEntity = world.Query<MinionNestComponent, Transform3DComponent>().FirstOrDefault();
             Vector3 nestPos = Vector3.Zero;
             bool hasNest = false;
@@ -32,8 +31,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 var carryable = world.GetComponent<CarryableComponent>(itemEntity);
                 var itemTrans = world.GetComponent<Transform3DComponent>(itemEntity);
 
-                // Clean up attached minion list (remove dead / unattached minions)
-                carryable.AttachedMinionIds.RemoveAll(id =>
+                // Clean attached minion list
+                carryable.AttachedMinionIds?.RemoveAll(id =>
                 {
                     var mEntity = world.GetEntities().FirstOrDefault(e => e.Id == id);
                     if (mEntity == null) return true;
@@ -41,22 +40,40 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     return mComp.State != MinionState.Carrying || mComp.TargetEntityId != itemEntity.Id;
                 });
 
-                // Attach nearby minions that are targeting this item
+                // Attach nearby targeting minions
                 foreach (var minionEntity in world.Query<MinionComponent, Transform3DComponent>())
                 {
                     var minion = world.GetComponent<MinionComponent>(minionEntity);
                     if (minion.State == MinionState.Carrying && minion.TargetEntityId == itemEntity.Id)
                     {
-                        if (!carryable.AttachedMinionIds.Contains(minionEntity.Id) && carryable.AttachedMinionIds.Count < carryable.MaxMinions)
+                        if (carryable.AttachedMinionIds != null && !carryable.AttachedMinionIds.Contains(minionEntity.Id) && carryable.AttachedMinionIds.Count < carryable.MaxMinions)
                         {
                             carryable.AttachedMinionIds.Add(minionEntity.Id);
                         }
                     }
                 }
 
+                // Check if carried primarily by Winged flyers
+                bool isFlyingCarry = false;
+                int wingedCount = 0;
+                int count = carryable.AttachedMinionIds?.Count ?? 0;
+
+                if (count > 0)
+                {
+                    foreach (int mId in carryable.AttachedMinionIds)
+                    {
+                        var mEnt = world.GetEntities().FirstOrDefault(e => e.Id == mId);
+                        if (mEnt != null && world.TryGetComponent<MinionComponent>(mEnt, out var mComp) && mComp.Type == MinionType.Winged)
+                        {
+                            wingedCount++;
+                        }
+                    }
+                    isFlyingCarry = wingedCount >= (count / 2 + 1);
+                }
+
                 // Arrange attached minions around payload perimeter
-                int count = carryable.AttachedMinionIds.Count;
                 float radius = MathF.Max(carryable.Size.X, carryable.Size.Z) * 0.65f;
+                float heightY = isFlyingCarry ? 1.4f : 0.35f;
 
                 for (int i = 0; i < count; i++)
                 {
@@ -67,29 +84,29 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         float angle = (i / (float)MathF.Max(1, count)) * MathHelper.TwoPi;
                         Vector3 offset = new Vector3(MathF.Cos(angle) * radius, 0f, MathF.Sin(angle) * radius);
                         mTrans.Position = itemTrans.Position + offset;
-                        mTrans.Position.Y = 0.35f;
+                        mTrans.Position.Y = heightY;
                         world.AddComponent(mEntity, mTrans);
                     }
                 }
 
-                // If payload is lifted (enough minions attached), move toward Nest
+                // Move payload to Nest if lifted
                 if (carryable.IsLifted && hasNest)
                 {
                     Vector3 delta = nestPos - itemTrans.Position;
-                    delta.Y = 0f;
+                    if (!isFlyingCarry) delta.Y = 0f;
+
                     float distToNest = delta.Length();
 
                     if (distToNest <= 1.8f)
                     {
-                        // Payload arrived at Nest -> mark for absorption
                         absorbedCarryables.Add((itemEntity, carryable.MinionValue));
                     }
                     else
                     {
                         Vector3 moveDir = Vector3.Normalize(delta);
-                        float moveSpeed = carryable.CarrySpeed * (1f + 0.15f * (count - carryable.RequiredMinions));
-                        itemTrans.Position += moveDir * moveSpeed * deltaTime;
-                        itemTrans.Position.Y = 0.4f;
+                        float baseSpeed = carryable.CarrySpeed * (1f + 0.15f * (count - carryable.RequiredMinions));
+                        itemTrans.Position += moveDir * baseSpeed * deltaTime;
+                        itemTrans.Position.Y = isFlyingCarry ? 1.4f : 0.4f;
                     }
                 }
 
@@ -102,19 +119,20 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             {
                 var carryable = world.GetComponent<CarryableComponent>(itemEntity);
 
-                // Release attached minions back to Idle
-                foreach (int minionId in carryable.AttachedMinionIds)
+                if (carryable.AttachedMinionIds != null)
                 {
-                    var mEntity = world.GetEntities().FirstOrDefault(e => e.Id == minionId);
-                    if (mEntity != null && world.TryGetComponent<MinionComponent>(mEntity, out var mComp))
+                    foreach (int minionId in carryable.AttachedMinionIds)
                     {
-                        mComp.State = MinionState.Idle;
-                        mComp.TargetEntityId = -1;
-                        world.AddComponent(mEntity, mComp);
+                        var mEntity = world.GetEntities().FirstOrDefault(e => e.Id == minionId);
+                        if (mEntity != null && world.TryGetComponent<MinionComponent>(mEntity, out var mComp))
+                        {
+                            mComp.State = MinionState.Idle;
+                            mComp.TargetEntityId = -1;
+                            world.AddComponent(mEntity, mComp);
+                        }
                     }
                 }
 
-                // Add incubating seeds to Nest
                 if (nestEntity != null)
                 {
                     var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
