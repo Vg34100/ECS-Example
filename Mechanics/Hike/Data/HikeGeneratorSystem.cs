@@ -99,6 +99,9 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(peakFlag, new PositionComponent(520, -1645));
             world.AddComponent(peakFlag, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(255, 65, 85), new Vector2(20, 45)));
 
+            // Foothills Campfire Station
+            CreateCampfire(world, new Vector2(280, 626));
+
             // Feather 3 near peak
             SpawnGoldenFeather(world, new Vector2(400, -1290));
         }
@@ -151,6 +154,14 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(cave, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(cave, GravityZoneComponent.CreateInvertedCave(new Rectangle(0, 0, width, height)));
             world.AddComponent(cave, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(160, 80, 240, 90), new Vector2(width, height)));
+        }
+
+        private static void CreateCampfire(World world, Vector2 pos)
+        {
+            var fire = world.CreateEntity();
+            world.AddComponent(fire, new PositionComponent(pos.X, pos.Y));
+            world.AddComponent(fire, new CampfireComponent(radius: 75f));
+            world.AddComponent(fire, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(255, 140, 40), new Vector2(24, 24)));
         }
     }
 }

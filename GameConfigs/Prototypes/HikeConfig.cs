@@ -27,7 +27,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
     /// Vector Hike Prototype: A 2D cozy adventure platformer inspired by A Short Hike.
-    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, sonar echo pulse, gravity caves, CRT vector shader, parallax silhouettes, particles, and dialogue.
+    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, sonar echo pulse, gravity caves, campfires, CRT vector shader, parallax silhouettes, particles, and dialogue.
     /// </summary>
     public class HikeConfig : IGameConfig
     {
@@ -48,6 +48,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new TetherSystem());
             systemManager.AddSystem(new WindZoneSystem());
             systemManager.AddSystem(new GravityZoneSystem());
+            systemManager.AddSystem(new CampfireSystem());
             systemManager.AddSystem(new MovementSystem());
             systemManager.AddSystem(new AvatarRotationSystem());
             systemManager.AddSystem(new StaminaSystem());
@@ -107,7 +108,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new AvatarRotationComponent(rotationSpeed: 12f));
             world.AddComponent(player, new StaminaComponent(segmentCount: 2, staminaPerSegment: 1.5f, rechargeRate: 4.0f));
 
-            // Generate Mountain Environment (Vector shapes, updrafts, tether nodes, gravity caves, feathers, NPCs)
+            // Generate Mountain Environment (Vector shapes, updrafts, tether nodes, gravity caves, campfires, feathers, NPCs)
             HikeGeneratorSystem.GenerateVectorMountain(world);
 
             // Register UI & Presentation Systems
