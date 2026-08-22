@@ -13,10 +13,6 @@ namespace ECS_Base.Mechanics.Movement.Systems
         {
             var keyboard = Keyboard.GetState();
             bool jumpHeld = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up);
-            float horizontalInput = 0f;
-
-            if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) horizontalInput -= 1f;
-            if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) horizontalInput += 1f;
 
             foreach (var entity in world.Query<GlidingComponent, VelocityComponent>())
             {
@@ -42,16 +38,20 @@ namespace ECS_Base.Mechanics.Movement.Systems
                 {
                     glide.IsGliding = true;
 
-                    // Cap downward fall speed
+                    // Smooth fall velocity capping (gradual deceleration into float speed)
                     if (velocity.Value.Y > glide.MaxFallSpeed)
                     {
-                        velocity.Value.Y = MathHelper.Lerp(velocity.Value.Y, glide.MaxFallSpeed, deltaTime * 8f);
+                        velocity.Value.Y = MathHelper.Lerp(velocity.Value.Y, glide.MaxFallSpeed, deltaTime * 8.5f);
                     }
 
-                    // Apply horizontal glide air control
+                    // Enhanced air steering momentum
+                    float horizontalInput = 0f;
+                    if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) horizontalInput -= 1f;
+                    if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) horizontalInput += 1f;
+
                     if (horizontalInput != 0f)
                     {
-                        velocity.Value.X += horizontalInput * glide.AirSteerForce * deltaTime;
+                        velocity.Value.X = MathHelper.Lerp(velocity.Value.X, horizontalInput * 320f, deltaTime * 6.0f);
                     }
 
                     world.AddComponent(entity, velocity);

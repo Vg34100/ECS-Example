@@ -25,7 +25,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
     /// Vector Hike Prototype: A 2D cozy adventure platformer inspired by A Short Hike.
-    /// Features vertical mountain exploration, wall-climbing, gliding, golden feather stamina, updrafts, and NPC dialogue.
+    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, golden feather stamina, updrafts, and NPC dialogue.
     /// </summary>
     public class HikeConfig : IGameConfig
     {
@@ -35,14 +35,18 @@ namespace ECS_Base.GameConfigs.Prototypes
         {
             var physicsSystem = new PlatformerPhysicsSystem();
 
-            // Decoupled Systems pipeline
+            // Decoupled Movement & Traversal Systems pipeline
             systemManager.AddSystem(new InputSystem());
             systemManager.AddSystem(new PlayerControllerSystem());
             systemManager.AddSystem(physicsSystem);
             systemManager.AddSystem(new GlidingSystem());
             systemManager.AddSystem(new WallClimbSystem());
+            systemManager.AddSystem(new AirDashSystem());
+            systemManager.AddSystem(new SlopeSurfingSystem());
+            systemManager.AddSystem(new TetherSystem());
             systemManager.AddSystem(new WindZoneSystem());
             systemManager.AddSystem(new MovementSystem());
+            systemManager.AddSystem(new AvatarRotationSystem());
             systemManager.AddSystem(new StaminaSystem());
             systemManager.AddSystem(new DialogueSystem());
 
@@ -67,7 +71,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 dampeningThreshold: 2f
             ));
 
-            // Player (Claire the Bird)
+            // Player (Vector Hiker Avatar)
             var player = world.CreateEntity();
             world.AddComponent(player, new PositionComponent(40, 620));
             world.AddComponent(player, new VelocityComponent(0f, 0f));
@@ -79,12 +83,15 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 24, 32), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(player, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(75, 175, 255), new Vector2(24, 32)));
 
-            // Reusable Movement & Stamina Capabilities
+            // Reusable Phase 1 Capabilities
             world.AddComponent(player, new GlidingComponent(maxFallSpeed: 70f, airSteerForce: 460f));
             world.AddComponent(player, new WallClimbComponent(climbSpeed: 115f, staminaCostPerSecond: 0.85f));
+            world.AddComponent(player, new AirDashComponent(dashSpeed: 540f, dashDuration: 0.18f));
+            world.AddComponent(player, new SlopeSurfingComponent(surfSpeedBoost: 1.6f));
+            world.AddComponent(player, new AvatarRotationComponent(rotationSpeed: 12f));
             world.AddComponent(player, new StaminaComponent(segmentCount: 2, staminaPerSegment: 1.5f, rechargeRate: 4.0f));
 
-            // Generate Mountain Environment (Vector shapes, updrafts, feathers, NPCs)
+            // Generate Mountain Environment (Vector shapes, updrafts, tether nodes, feathers, NPCs)
             HikeGeneratorSystem.GenerateVectorMountain(world);
 
             // Register UI & Presentation Systems

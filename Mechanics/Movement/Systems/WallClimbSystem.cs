@@ -29,12 +29,10 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     !world.TryGetComponent<ColliderComponent>(entity, out var collider))
                     continue;
 
-                // Check grounded state
                 bool isGrounded = false;
                 if (world.TryGetComponent<PlatformerPhysicsComponent>(entity, out var physics)) isGrounded = physics.IsGrounded;
                 else if (world.TryGetComponent<GroundedComponent>(entity, out var grounded)) isGrounded = grounded.IsGrounded;
 
-                // Check stamina if present
                 bool hasStamina = true;
                 bool containsStaminaComp = world.TryGetComponent<StaminaComponent>(entity, out var stamina);
                 if (containsStaminaComp && stamina.CurrentStamina <= 0.05f)
@@ -42,11 +40,11 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     hasStamina = false;
                 }
 
-                // Check adjacent walls
                 int adjacentWall = CheckAdjacentWalls(world, entity, pos.Value, collider.Bounds);
                 climb.WallDirection = adjacentWall;
 
-                bool canClimb = !isGrounded && adjacentWall != 0 && hasStamina && (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up) || (adjacentWall < 0 && keyboard.IsKeyDown(Keys.A)) || (adjacentWall > 0 && keyboard.IsKeyDown(Keys.D)));
+                bool isHoldingClimbKey = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up) || (adjacentWall < 0 && keyboard.IsKeyDown(Keys.A)) || (adjacentWall > 0 && keyboard.IsKeyDown(Keys.D));
+                bool canClimb = !isGrounded && adjacentWall != 0 && hasStamina && isHoldingClimbKey;
 
                 if (canClimb)
                 {
@@ -67,8 +65,22 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     if (jumpJustPressed)
                     {
                         climb.IsClimbing = false;
-                        velocity.Value.X = -adjacentWall * 280f; // Push away from wall
-                        velocity.Value.Y = -340f;                // Jump upwards
+                        velocity.Value.X = -adjacentWall * 290f; // Push away from wall
+                        velocity.Value.Y = -360f;                // Jump upwards
+                    }
+
+                    world.AddComponent(entity, velocity);
+                }
+                else if (!isGrounded && adjacentWall != 0 && velocity.Value.Y > 0f)
+                {
+                    // Wall Sliding (slow slide down wall when not holding climb)
+                    climb.IsClimbing = false;
+                    velocity.Value.Y = MathHelper.Min(velocity.Value.Y, 85f);
+
+                    if (jumpJustPressed)
+                    {
+                        velocity.Value.X = -adjacentWall * 270f;
+                        velocity.Value.Y = -340f;
                     }
 
                     world.AddComponent(entity, velocity);

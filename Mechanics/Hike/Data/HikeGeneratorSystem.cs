@@ -56,6 +56,10 @@ namespace ECS_Base.Mechanics.Hike.Data
             // Vertical Updraft Wind Shaft 1
             CreateUpdraft(world, new Vector2(400, 0), 100, 480, 620f);
 
+            // Vector Slingshot Tether Nodes in Mid-Air Chasms
+            CreateTetherNode(world, new Vector2(420, 220));
+            CreateTetherNode(world, new Vector2(640, -480));
+
             // Feather 2 on floating cliff island
             SpawnGoldenFeather(world, new Vector2(280, -140));
 
@@ -127,6 +131,14 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(feather, new ColliderComponent(new Rectangle(0, 0, 16, 24), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(feather, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(255, 215, 0), new Vector2(16, 24)));
             world.AddComponent(feather, new FloatingComponent(pos, amplitude: 4f, speed: 2f));
+        }
+
+        private static void CreateTetherNode(World world, Vector2 pos)
+        {
+            var node = world.CreateEntity();
+            world.AddComponent(node, new PositionComponent(pos.X, pos.Y));
+            world.AddComponent(node, new TetherNodeComponent(radius: 100f, launchForce: 650f));
+            world.AddComponent(node, new ShapeComponent(ShapeComponent.ShapeType.Circle, new Color(100, 240, 255), new Vector2(28, 28)));
         }
     }
 }
