@@ -15,6 +15,7 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.PlayerController.Systems;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Rendering.Systems;
+using ECS_Base.Mechanics.Particles.Systems;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Dialogue.Systems;
@@ -25,7 +26,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
     /// Vector Hike Prototype: A 2D cozy adventure platformer inspired by A Short Hike.
-    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, golden feather stamina, updrafts, and NPC dialogue.
+    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, CRT vector shader, parallax silhouettes, particles, and dialogue.
     /// </summary>
     public class HikeConfig : IGameConfig
     {
@@ -49,6 +50,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new AvatarRotationSystem());
             systemManager.AddSystem(new StaminaSystem());
             systemManager.AddSystem(new DialogueSystem());
+            systemManager.AddSystem(new HikeParticleSystem(game.GraphicsDevice));
 
             var collisionSystem = new CollisionSystem();
             systemManager.AddSystem(collisionSystem);
@@ -60,6 +62,17 @@ namespace ECS_Base.GameConfigs.Prototypes
             ));
             systemManager.AddSystem(cameraSystem);
             game.CameraSystem = cameraSystem;
+
+            systemManager.AddSystem(new ParallaxBackgroundSystem(game.GraphicsDevice, cameraSystem));
+
+            // Presentation CRT Shader Filter Entity
+            var filter = world.CreateEntity();
+            world.AddComponent(filter, new PresentationFilterComponent
+            {
+                VignetteStrength = 0.55f,
+                ChromaticOffset = 0.0018f,
+                Curvature = 0.025f
+            });
 
             // Camera entity (tracks player smoothly with wide viewport)
             var camera = world.CreateEntity();
@@ -83,7 +96,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 24, 32), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(player, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(75, 175, 255), new Vector2(24, 32)));
 
-            // Reusable Phase 1 Capabilities
+            // Reusable Capabilities
             world.AddComponent(player, new GlidingComponent(maxFallSpeed: 70f, airSteerForce: 460f));
             world.AddComponent(player, new WallClimbComponent(climbSpeed: 115f, staminaCostPerSecond: 0.85f));
             world.AddComponent(player, new AirDashComponent(dashSpeed: 540f, dashDuration: 0.18f));
