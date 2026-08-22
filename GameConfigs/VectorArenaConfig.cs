@@ -107,6 +107,7 @@ namespace ECS_Base.GameConfigs
 
             var meta = world.CreateEntity();
             world.AddComponent(meta, new ArenaMetaProgressionComponent());
+            world.AddComponent(meta, new UIScreenStackComponent(0));
             world.AddComponent(meta, new UnlockStateComponent(1, 1));
             world.AddComponent(meta, new UIScreenComponent("vector-arena-front-end", true));
             world.AddComponent(meta, new UISelectionCursorComponent(4));

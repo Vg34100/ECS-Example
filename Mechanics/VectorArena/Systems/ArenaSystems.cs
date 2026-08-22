@@ -212,6 +212,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Save(meta);
                 }
                 world.AddComponent(entity, meta);
+                world.AddComponent(entity, StackFromMeta(meta));
                 world.AddComponent(entity, new UnlockStateComponent(meta.UnlockedMetaMask, meta.EquippedMetaMask));
                 var screen = world.GetComponent<UIScreenComponent>(entity);
                 screen.Visible = meta.HomeOpen;
@@ -430,27 +431,42 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static void EnsureMenuHistory(ref ArenaMetaProgressionComponent meta)
         {
-            if (meta.MenuHistory == null || meta.MenuHistory.Length == 0)
-                meta.MenuHistory = new int[8];
-            meta.MenuHistoryCount = Math.Clamp(meta.MenuHistoryCount, 0, meta.MenuHistory.Length);
+            var stack = StackFromMeta(meta);
+            UIScreenStack.Ensure(ref stack);
+            CopyStackToMeta(ref meta, stack);
         }
 
         private static void PushMenuScreen(ref ArenaMetaProgressionComponent meta, int nextScreen)
         {
-            EnsureMenuHistory(ref meta);
-            if (meta.FrontEndScreen == nextScreen) return;
-            if (meta.MenuHistoryCount == meta.MenuHistory.Length)
-                Array.Resize(ref meta.MenuHistory, meta.MenuHistory.Length * 2);
-            meta.MenuHistory[meta.MenuHistoryCount++] = meta.FrontEndScreen;
-            meta.FrontEndScreen = nextScreen;
+            var stack = StackFromMeta(meta);
+            UIScreenStack.Push(ref stack, nextScreen);
+            CopyStackToMeta(ref meta, stack);
             meta.MenuSelection = 0;
         }
 
         private static void PopMenuScreen(ref ArenaMetaProgressionComponent meta)
         {
-            EnsureMenuHistory(ref meta);
-            meta.FrontEndScreen = meta.MenuHistoryCount > 0 ? meta.MenuHistory[--meta.MenuHistoryCount] : 0;
+            var stack = StackFromMeta(meta);
+            UIScreenStack.Pop(ref stack);
+            CopyStackToMeta(ref meta, stack);
             meta.MenuSelection = 0;
+        }
+
+        // Serialization currently keeps menu history alongside VECTOR loadout state. These
+        // adapters deliberately make that data a storage detail while shared UI owns the behavior.
+        private static UIScreenStackComponent StackFromMeta(ArenaMetaProgressionComponent meta)
+        {
+            var stack = new UIScreenStackComponent(meta.FrontEndScreen);
+            stack.History = meta.MenuHistory;
+            stack.Count = meta.MenuHistoryCount;
+            return stack;
+        }
+
+        private static void CopyStackToMeta(ref ArenaMetaProgressionComponent meta, UIScreenStackComponent stack)
+        {
+            meta.FrontEndScreen = stack.Current;
+            meta.MenuHistory = stack.History;
+            meta.MenuHistoryCount = stack.Count;
         }
 
         private static int FindPointerSelection(int screen, Point point)

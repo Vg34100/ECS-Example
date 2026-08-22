@@ -18,6 +18,24 @@ namespace ECS_Base.Mechanics.UI.Components
         public UISelectionCursorComponent(int count, int index = 0) { Count = count; Index = index; }
     }
 
+    /// <summary>
+    /// Prototype-neutral history for integer screen IDs. A content layer decides what an ID
+    /// means; this component only provides predictable push/pop semantics for nested menus.
+    /// </summary>
+    public struct UIScreenStackComponent
+    {
+        public int Current;
+        public int[] History;
+        public int Count;
+
+        public UIScreenStackComponent(int initialScreen = 0, int capacity = 8)
+        {
+            Current = initialScreen;
+            History = new int[capacity < 1 ? 1 : capacity];
+            Count = 0;
+        }
+    }
+
     /// <summary>Input intent emitted once per press by <c>UINavigationSystem</c>.</summary>
     public struct UISelectionCommandComponent
     {
