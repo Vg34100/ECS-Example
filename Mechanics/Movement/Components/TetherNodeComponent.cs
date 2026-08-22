@@ -7,7 +7,7 @@ namespace ECS_Base.Mechanics.Movement.Components
         public float Radius;
         public float LaunchForce;
 
-        public TetherNodeComponent(float radius = 90f, float launchForce = 620f)
+        public TetherNodeComponent(float radius = 110f, float launchForce = 850f)
         {
             Radius = radius;
             LaunchForce = launchForce;
@@ -18,15 +18,19 @@ namespace ECS_Base.Mechanics.Movement.Components
     {
         public bool IsLatched;
         public int TetherNodeEntityId;
-        public float Angle;
-        public float SwingSpeed;
+        public Vector2 PullOffset;
+        public float MaxStretch;
+        public float LaunchMultiplier;
 
-        public TetherStateComponent(int nodeEntityId, float angle = 0f, float swingSpeed = 4.5f)
+        public TetherStateComponent(int nodeEntityId, float maxStretch = 85f, float launchMultiplier = 11.5f)
         {
             IsLatched = true;
             TetherNodeEntityId = nodeEntityId;
-            Angle = angle;
-            SwingSpeed = swingSpeed;
+            PullOffset = Vector2.Zero;
+            MaxStretch = maxStretch;
+            LaunchMultiplier = launchMultiplier;
         }
+
+        public float TensionRatio => MathHelper.Clamp(PullOffset.Length() / MaxStretch, 0f, 1f);
     }
 }

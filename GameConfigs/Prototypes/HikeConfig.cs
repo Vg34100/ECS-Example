@@ -52,8 +52,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new WallClimbSystem());
             systemManager.AddSystem(new AirDashSystem());
             systemManager.AddSystem(new SlopeSurfingSystem());
-            systemManager.AddSystem(new TetherSystem());
-            systemManager.AddSystem(new WindZoneSystem());
+            systemManager.AddSystem(new TetherSystem(game.GraphicsDevice, cameraSystem));
+            systemManager.AddSystem(new WindZoneSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new GravityZoneSystem());
             systemManager.AddSystem(new CampfireSystem());
             systemManager.AddSystem(new FeatherPickupSystem());
