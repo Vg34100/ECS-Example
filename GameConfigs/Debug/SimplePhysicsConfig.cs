@@ -15,12 +15,12 @@ using ECS_Base.Mechanics.Gravity.Systems;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Rendering.Systems;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Debug
 {
     /// <summary>
-    /// Simple platformer test - manually placed platforms for testing collision
+    /// Minimal platformer physics test configuration.
     /// </summary>
-    public class SimplePlatformerTest : IGameConfig
+    public class SimplePhysicsConfig : IGameConfig
     {
         public string Name => "Simple Platformer Test";
 

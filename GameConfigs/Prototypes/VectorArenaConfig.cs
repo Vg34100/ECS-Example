@@ -22,7 +22,7 @@ using ECS_Base.Mechanics.AI.Systems;
 using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.Progression.Components;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Prototypes
 {
     public class VectorArenaConfig : IGameConfig
     {

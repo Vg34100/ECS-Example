@@ -20,7 +20,7 @@ using ECS_Base.Mechanics.Progression.Systems;
 using ECS_Base.Mechanics.Rendering.Systems;
 using ECS_Base.Mechanics.Animation.Systems;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Archive
 {
     /// <summary>
     /// Top-down shooter demo (Isaac-style)
@@ -29,7 +29,7 @@ namespace ECS_Base.GameConfigs
     /// - Enemies that chase you
     /// - Health system
     /// </summary>
-    public class TopDownShooterDemo : IGameConfig
+    public class LegacyTopDownDemo : IGameConfig
     {
         public string Name => "Top-Down Shooter Demo";
 

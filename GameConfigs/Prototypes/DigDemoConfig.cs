@@ -16,7 +16,7 @@ using ECS_Base.Mechanics.Movement.Systems;
 using ECS_Base.Mechanics.Audio.Systems;
 using ECS_Base.Mechanics.Combat.Systems;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Prototypes
 {
     public class DigDemoConfig : IGameConfig
     {

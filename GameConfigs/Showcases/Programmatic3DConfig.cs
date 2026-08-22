@@ -10,7 +10,7 @@ using ECS_Base.Mechanics.Rendering3D.Components;
 using ECS_Base.Mechanics.Rendering3D.Systems;
 using Microsoft.Xna.Framework;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Showcases
 {
     public class Programmatic3DConfig : IGameConfig
     {

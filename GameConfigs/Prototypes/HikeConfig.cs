@@ -1,0 +1,93 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Camera.Components;
+using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Collision.Systems;
+using ECS_Base.Mechanics.Input.Systems;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Movement.Systems;
+using ECS_Base.Mechanics.Platformer.Components;
+using ECS_Base.Mechanics.Platformer.Systems;
+using ECS_Base.Mechanics.PlayerController.Components;
+using ECS_Base.Mechanics.PlayerController.Systems;
+using ECS_Base.Mechanics.Rendering.Components;
+using ECS_Base.Mechanics.Rendering.Systems;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Stats.Systems;
+using ECS_Base.Mechanics.Dialogue.Systems;
+using ECS_Base.Mechanics.Hike.Data;
+using ECS_Base.Mechanics.Hike.Presentation;
+
+namespace ECS_Base.GameConfigs.Prototypes
+{
+    /// <summary>
+    /// Vector Hike Prototype: A 2D cozy adventure platformer inspired by A Short Hike.
+    /// Features vertical mountain exploration, wall-climbing, gliding, golden feather stamina, updrafts, and NPC dialogue.
+    /// </summary>
+    public class HikeConfig : IGameConfig
+    {
+        public string Name => "Vector Hike";
+
+        public void Initialize(Game1 game, World world, SystemManager systemManager)
+        {
+            var physicsSystem = new PlatformerPhysicsSystem();
+
+            // Decoupled Systems pipeline
+            systemManager.AddSystem(new InputSystem());
+            systemManager.AddSystem(new PlayerControllerSystem());
+            systemManager.AddSystem(physicsSystem);
+            systemManager.AddSystem(new GlidingSystem());
+            systemManager.AddSystem(new WallClimbSystem());
+            systemManager.AddSystem(new WindZoneSystem());
+            systemManager.AddSystem(new MovementSystem());
+            systemManager.AddSystem(new StaminaSystem());
+            systemManager.AddSystem(new DialogueSystem());
+
+            var collisionSystem = new CollisionSystem();
+            systemManager.AddSystem(collisionSystem);
+            game.CollisionSystem = collisionSystem;
+
+            var cameraSystem = new CameraSystem(new Vector2(
+                game.GraphicsDeviceManager.PreferredBackBufferWidth,
+                game.GraphicsDeviceManager.PreferredBackBufferHeight
+            ));
+            systemManager.AddSystem(cameraSystem);
+            game.CameraSystem = cameraSystem;
+
+            // Camera entity (tracks player smoothly with wide viewport)
+            var camera = world.CreateEntity();
+            world.AddComponent(camera, new CameraComponent(
+                initialPosition: new Vector2(400, 500),
+                lagFactor: 0.12f,
+                offset: Vector2.Zero,
+                zoom: 1.15f,
+                dampeningThreshold: 2f
+            ));
+
+            // Player (Claire the Bird)
+            var player = world.CreateEntity();
+            world.AddComponent(player, new PositionComponent(120, 620));
+            world.AddComponent(player, new VelocityComponent(Vector2.Zero));
+            world.AddComponent(player, new PlayerComponent());
+            world.AddComponent(player, new CameraTargetComponent(true));
+            world.AddComponent(player, new PlatformerPhysicsComponent(340f, 1100f));
+            world.AddComponent(player, new GroundedComponent(false));
+            world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 24, 32), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(player, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(75, 175, 255), new Vector2(24, 32)));
+
+            // Reusable Movement & Stamina Capabilities
+            world.AddComponent(player, new GlidingComponent(maxFallSpeed: 70f, airSteerForce: 460f));
+            world.AddComponent(player, new WallClimbComponent(climbSpeed: 115f, staminaCostPerSecond: 0.85f));
+            world.AddComponent(player, new StaminaComponent(segmentCount: 2, staminaPerSegment: 1.5f, rechargeRate: 4.0f));
+
+            // Generate Mountain Environment (Vector shapes, updrafts, feathers, NPCs)
+            HikeGeneratorSystem.GenerateVectorMountain(world);
+
+            // Register UI & Presentation Systems
+            systemManager.AddSystem(new HikePresentationSystem(game.GraphicsDevice));
+            systemManager.AddSystem(new DialoguePresentationSystem(game.GraphicsDevice));
+        }
+    }
+}

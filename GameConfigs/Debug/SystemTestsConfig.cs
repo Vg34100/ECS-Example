@@ -13,13 +13,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Debug
 {
     /// <summary>
-    /// Visual test demo that verifies system functionality
-    /// Runs automated tests and displays PASS/FAIL results
+    /// In-game visual test harness executing ECS system assertions.
     /// </summary>
-    public class SystemTestsDemo : IGameConfig
+    public class SystemTestsConfig : IGameConfig
     {
         public string Name => "System Tests (Visual)";
 

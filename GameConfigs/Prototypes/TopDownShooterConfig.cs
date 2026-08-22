@@ -17,14 +17,14 @@ using ECS_Base.Mechanics.Editor.Components;
 using ECS_Base.Mechanics.Editor.Systems;
 using ECS_Base.Mechanics.Animation.Systems;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
-    /// Top-down config using LDtk programmatic project.
+    /// Top-down shooter prototype with directional movement, aiming, and enemy tracking AI.
     /// </summary>
-    public class TopDownProgrammaticConfig : IGameConfig
+    public class TopDownShooterConfig : IGameConfig
     {
-        public string Name => "Top-Down Programmatic";
+        public string Name => "Top-Down Shooter";
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

@@ -15,14 +15,12 @@ using ECS_Base.Mechanics.Input.Systems;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.PlayerController.Systems;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Showcases
 {
     /// <summary>
-    /// Demo showing both collision systems:
-    /// - Blue box: Regular AABB collision (velocity limited)
-    /// - Red box: Swept collision (no velocity limit - can go super fast!)
+    /// Showcase showing continuous AABB swept collision detection vs regular collision.
     /// </summary>
-    public class SweptCollisionDemo : IGameConfig
+    public class SweptCollisionConfig : IGameConfig
     {
         public string Name => "Swept Collision Demo";
 

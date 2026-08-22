@@ -16,12 +16,12 @@ using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.Editor.Components;
 using ECS_Base.Mechanics.Editor.Systems;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Archive
 {
     /// <summary>
     /// Platformer config using LDtk programmatic project.
     /// </summary>
-    public class PlatformerProgrammaticConfig : IGameConfig
+    public class LegacyPlatformerProgConfig : IGameConfig
     {
         public string Name => "Platformer Programmatic";
 

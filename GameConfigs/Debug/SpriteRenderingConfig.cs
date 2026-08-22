@@ -8,14 +8,12 @@ using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Rendering.Systems;
 using System;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Debug
 {
     /// <summary>
-    /// Demo for sprite rendering system
-    /// Tests: layers, rotation, scale, tint, opacity, flipping
-    /// Uses programmatically generated textures (no external assets needed)
+    /// Testbed for sprite batch rendering, depth layers, rotation, scaling, and tinting.
     /// </summary>
-    public class SpriteRenderingDemo : IGameConfig
+    public class SpriteRenderingConfig : IGameConfig
     {
         public string Name => "Sprite Rendering Demo";
 

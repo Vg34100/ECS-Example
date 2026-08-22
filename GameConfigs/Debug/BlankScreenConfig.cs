@@ -5,7 +5,7 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Debug
 {
     /// <summary>
     /// Blank screen test configuration - minimal setup for testing

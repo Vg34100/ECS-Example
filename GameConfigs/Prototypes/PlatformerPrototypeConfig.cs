@@ -21,14 +21,14 @@ using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Combat.Systems;
 using System.Collections.Generic;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
-    /// Demo showcasing platform system with various platform types
+    /// Advanced platformer prototype with dynamic platforms, hazards, collectibles, double jumps, and enemies.
     /// </summary>
-    public class PlatformDemo : IGameConfig
+    public class PlatformerPrototypeConfig : IGameConfig
     {
-        public string Name => "Platform System Demo";
+        public string Name => "Platformer Prototype";
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

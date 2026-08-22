@@ -5,20 +5,12 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Audio.Systems;
 using System;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Debug
 {
     /// <summary>
-    /// Audio system demo
-    /// NOTE: This demo shows the audio system structure but doesn't play actual sounds
-    /// (requires .wav/.xnb sound files in Content folder)
-    ///
-    /// To add real audio:
-    /// 1. Add .wav files to Content folder
-    /// 2. Use Content Pipeline to build them
-    /// 3. Load with: Content.Load<SoundEffect>("SoundName")
-    /// 4. Create AudioComponent with the loaded sound
+    /// Testbed for audio system structure and music/SFX channels.
     /// </summary>
-    public class AudioDemoSimple : IGameConfig
+    public class AudioDemoConfig : IGameConfig
     {
         public string Name => "Audio Demo (Structure Only)";
 

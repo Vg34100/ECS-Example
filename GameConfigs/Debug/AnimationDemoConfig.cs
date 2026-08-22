@@ -12,13 +12,12 @@ using ECS_Base.Mechanics.Animation.Systems;
 using System;
 using System.Collections.Generic;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Debug
 {
     /// <summary>
-    /// Simple animation demo - shows multiple characters with different animations
-    /// Auto-plays to demonstrate looping, speed, and one-shot animations
+    /// Testbed for sprite sheet animations and state machines.
     /// </summary>
-    public class AnimationDemoSimple : IGameConfig
+    public class AnimationDemoConfig : IGameConfig
     {
         public string Name => "Animation Demo (Simple)";
 

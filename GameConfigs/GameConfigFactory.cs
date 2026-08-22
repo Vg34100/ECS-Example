@@ -1,4 +1,8 @@
 using System;
+using ECS_Base.GameConfigs.Prototypes;
+using ECS_Base.GameConfigs.Showcases;
+using ECS_Base.GameConfigs.Debug;
+using ECS_Base.GameConfigs.Archive;
 
 namespace ECS_Base.GameConfigs
 {
@@ -10,31 +14,61 @@ namespace ECS_Base.GameConfigs
         /// <summary>
         /// Get a game configuration based on the config name
         /// </summary>
-        /// <param name="configName">Name of the configuration (blank, platformer, etc.)</param>
+        /// <param name="configName">Name of the configuration</param>
         /// <returns>The game configuration instance</returns>
         public static IGameConfig GetConfig(string configName)
         {
             return configName?.ToLower() switch
             {
-                "blank" => new BlankScreenConfig(),
-                "platformer" => new PlatformerConfig(),
-                "simple" => new SimplePlatformerTest(),
-                "swept" => new SweptCollisionDemo(),
-                "topdown" => new TopDownShooterDemo(),
-                "sprite" => new SpriteRenderingDemo(),
-                "animation" => new AnimationDemoSimple(),
-                "audio" => new AudioDemoSimple(),
-                "tests" => new SystemTestsDemo(),
-                "platform" => new PlatformDemo(),
-                "platformer-prog" => new PlatformerProgrammaticConfig(),
-                "topdown-prog" => new TopDownProgrammaticConfig(),
-                "3d-prog" => new Programmatic3DConfig(),
-                "dig" => new DigDemoConfig(),
+                // Active Game Prototypes
                 "vector" => new VectorArenaConfig(),
                 "pikmin" => new Pikmin3DConfig(),
                 "pikmin3d" => new Pikmin3DConfig(),
-                null => new SimplePlatformerTest(), // Default to simple test
-                _ => new SimplePlatformerTest() // Default to simple test for unknown configs
+                "dig" => new DigDemoConfig(),
+                "platform" => new PlatformerPrototypeConfig(),
+                "topdown" => new TopDownShooterConfig(),
+                "hike" => new HikeConfig(),
+                "short-hike" => new HikeConfig(),
+
+                // Tech Showcases
+                "showcase-ldtk" => new LDtkPlatformerConfig(),
+                "ldtk" => new LDtkPlatformerConfig(),
+                "platformer" => new LDtkPlatformerConfig(),
+
+                "showcase-swept" => new SweptCollisionConfig(),
+                "swept" => new SweptCollisionConfig(),
+
+                "showcase-3d" => new Programmatic3DConfig(),
+                "3d-prog" => new Programmatic3DConfig(),
+
+                // Subsystem Debug Demos
+                "debug-blank" => new BlankScreenConfig(),
+                "blank" => new BlankScreenConfig(),
+
+                "debug-simple" => new SimplePhysicsConfig(),
+                "simple" => new SimplePhysicsConfig(),
+
+                "debug-animation" => new AnimationDemoConfig(),
+                "animation" => new AnimationDemoConfig(),
+
+                "debug-audio" => new AudioDemoConfig(),
+                "audio" => new AudioDemoConfig(),
+
+                "debug-sprite" => new SpriteRenderingConfig(),
+                "sprite" => new SpriteRenderingConfig(),
+
+                "debug-tests" => new SystemTestsConfig(),
+                "tests" => new SystemTestsConfig(),
+
+                // Legacy & Archived Demos
+                "legacy-topdown" => new LegacyTopDownDemo(),
+                "topdown-old" => new LegacyTopDownDemo(),
+
+                "legacy-platformer-prog" => new LegacyPlatformerProgConfig(),
+                "platformer-prog" => new LegacyPlatformerProgConfig(),
+
+                null => new VectorArenaConfig(), // Default to Vector prototype
+                _ => new VectorArenaConfig() // Default to Vector prototype for unknown arguments
             };
         }
 

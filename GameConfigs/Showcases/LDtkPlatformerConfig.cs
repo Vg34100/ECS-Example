@@ -11,14 +11,14 @@ using ECS_Base.Mechanics.PlayerController.Systems;
 using ECS_Base.Mechanics.Gravity.Systems;
 using ECS_Base.Mechanics.Rendering.Systems;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Showcases
 {
     /// <summary>
-    /// Platformer test configuration - full game setup with levels and collision
+    /// Showcase integration for LDtk level loading, tilemap rendering, and tile collision layers.
     /// </summary>
-    public class PlatformerConfig : IGameConfig
+    public class LDtkPlatformerConfig : IGameConfig
     {
-        public string Name => "Platformer Test";
+        public string Name => "LDtk Map Showcase";
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

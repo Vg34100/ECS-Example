@@ -14,7 +14,7 @@ using ECS_Base.Mechanics.Rendering3D.Systems;
 using ECS_Base.Mechanics.UI.Components;
 using Microsoft.Xna.Framework;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Prototypes
 {
     public class Pikmin3DConfig : IGameConfig
     {

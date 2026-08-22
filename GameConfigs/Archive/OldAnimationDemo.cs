@@ -15,7 +15,7 @@ using ECS_Base.Mechanics.Input.Systems;
 using System;
 using System.Collections.Generic;
 
-namespace ECS_Base.GameConfigs
+namespace ECS_Base.GameConfigs.Archive
 {
     /// <summary>
     /// Demo for animation system
