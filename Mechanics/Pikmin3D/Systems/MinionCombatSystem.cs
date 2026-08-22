@@ -30,7 +30,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                 if (leaderHealth.IsDead)
                 {
-                    // Respawn at Nest
                     var nestEntity = world.Query<MinionNestComponent, Transform3DComponent>().FirstOrDefault();
                     if (nestEntity != null)
                     {
@@ -51,7 +50,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 world.AddComponent(leaderEntity, leaderHealth);
             }
 
-            // --- 2. HOSTILE CREATURE AI & ATTACKS ---
+            // --- 2. HOSTILE CREATURE STATE MACHINE & ATTACK TELEGRAPHING ---
             foreach (var entity in world.Query<HostileCreatureComponent, Transform3DComponent>())
             {
                 var creature = world.GetComponent<HostileCreatureComponent>(entity);
@@ -63,37 +62,124 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     continue;
                 }
 
-                Vector3 targetPos = transform.Position;
-                bool hasTarget = false;
+                // Query latched minions attached to this creature
+                var latchedMinions = world.Query<MinionComponent>()
+                    .Where(m => world.GetComponent<MinionComponent>(m).State == MinionState.Attacking && world.GetComponent<MinionComponent>(m).TargetEntityId == entity.Id)
+                    .ToList();
 
-                if (leaderEntity != null)
+                switch (creature.State)
                 {
-                    var leaderTrans = world.GetComponent<Transform3DComponent>(leaderEntity);
-                    float leaderDist = Vector3.Distance(transform.Position, leaderTrans.Position);
-                    if (leaderDist <= creature.DetectionRadius)
-                    {
-                        targetPos = leaderTrans.Position;
-                        hasTarget = true;
-                    }
-                }
+                    case CreatureState.Wandering:
+                    case CreatureState.Chasing:
+                        // If creature has 3+ latched minions for 2.5s, trigger Shake Off telegraph
+                        if (latchedMinions.Count >= 2)
+                        {
+                            creature.StateTimer += deltaTime;
+                            if (creature.StateTimer >= 2.5f)
+                            {
+                                creature.State = CreatureState.TelegraphingShake;
+                                creature.StateTimer = 0.8f; // 0.8s warning telegraph
+                            }
+                        }
+                        else
+                        {
+                            creature.StateTimer = 0f;
+                        }
 
-                if (hasTarget)
-                {
-                    Vector3 delta = targetPos - transform.Position;
-                    delta.Y = 0f;
-                    if (delta.Length() > 0.8f)
-                    {
-                        Vector3 moveDir = Vector3.Normalize(delta);
-                        transform.Position += moveDir * creature.MoveSpeed * deltaTime;
-                        transform.Rotation.Y = (float)Math.Atan2(-moveDir.X, -moveDir.Z);
-                    }
+                        // Chase target if detected
+                        if (leaderEntity != null)
+                        {
+                            var leaderTrans = world.GetComponent<Transform3DComponent>(leaderEntity);
+                            float leaderDist = Vector3.Distance(transform.Position, leaderTrans.Position);
+                            if (leaderDist <= creature.DetectionRadius)
+                            {
+                                Vector3 delta = leaderTrans.Position - transform.Position;
+                                delta.Y = 0f;
+                                if (delta.Length() > 0.8f)
+                                {
+                                    Vector3 moveDir = Vector3.Normalize(delta);
+                                    transform.Position += moveDir * creature.MoveSpeed * deltaTime;
+                                    transform.Rotation.Y = (float)Math.Atan2(-moveDir.X, -moveDir.Z);
+                                }
 
-                    creature.AttackTimer += deltaTime;
-                    if (creature.AttackTimer >= creature.AttackCooldown)
-                    {
-                        creature.AttackTimer = 0f;
+                                if (leaderDist <= creature.AttackRadius && creature.StateTimer <= 0f)
+                                {
+                                    creature.State = CreatureState.TelegraphingBite;
+                                    creature.StateTimer = 0.7f;
+                                }
+                            }
+                        }
+                        break;
 
-                        // Bite nearby player leader if in attack radius
+                    case CreatureState.TelegraphingShake:
+                        creature.StateTimer -= deltaTime;
+                        // Flash warning color via Primitive3DComponent
+                        if (world.TryGetComponent<Primitive3DComponent>(entity, out var primShake))
+                        {
+                            primShake.Color = new Color(255, 160, 40); // Flash Orange warning
+                            world.AddComponent(entity, primShake);
+                        }
+
+                        if (creature.StateTimer <= 0f)
+                        {
+                            creature.State = CreatureState.ShakingOff;
+                            creature.StateTimer = 0.4f;
+                        }
+                        break;
+
+                    case CreatureState.ShakingOff:
+                        creature.StateTimer -= deltaTime;
+                        // Shake off latched minions onto the ground around creature
+                        foreach (var mEnt in latchedMinions)
+                        {
+                            var mComp = world.GetComponent<MinionComponent>(mEnt);
+                            if (world.TryGetComponent<Transform3DComponent>(mEnt, out var mTrans))
+                            {
+                                float rndAngle = (float)_random.NextDouble() * MathHelper.TwoPi;
+                                Vector3 offset = new Vector3(MathF.Cos(rndAngle) * 2.2f, 0f, MathF.Sin(rndAngle) * 2.2f);
+                                mTrans.Position = transform.Position + offset;
+                                mTrans.Position.Y = mComp.Type == MinionType.Winged ? 1.55f : 0.35f;
+
+                                mComp.State = MinionState.Idle;
+                                mComp.TargetEntityId = -1;
+
+                                world.AddComponent(mEnt, mComp);
+                                world.AddComponent(mEnt, mTrans);
+                            }
+                        }
+
+                        if (world.TryGetComponent<Primitive3DComponent>(entity, out var primNormal))
+                        {
+                            primNormal.Color = new Color(210, 50, 60);
+                            world.AddComponent(entity, primNormal);
+                        }
+
+                        if (creature.StateTimer <= 0f)
+                        {
+                            creature.State = CreatureState.Wandering;
+                            creature.StateTimer = 0f;
+                        }
+                        break;
+
+                    case CreatureState.TelegraphingBite:
+                        creature.StateTimer -= deltaTime;
+                        if (world.TryGetComponent<Primitive3DComponent>(entity, out var primBite))
+                        {
+                            primBite.Color = new Color(255, 30, 30); // Flash Red warning
+                            world.AddComponent(entity, primBite);
+                        }
+
+                        if (creature.StateTimer <= 0f)
+                        {
+                            creature.State = CreatureState.Biting;
+                            creature.StateTimer = 0.3f;
+                        }
+                        break;
+
+                    case CreatureState.Biting:
+                        creature.StateTimer -= deltaTime;
+
+                        // Bite player leader if in range
                         if (leaderEntity != null)
                         {
                             var leaderTrans = world.GetComponent<Transform3DComponent>(leaderEntity);
@@ -110,42 +196,35 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             }
                         }
 
-                        // Bite and eat 1 attached minion
+                        // Bite and eat 1 grounded minion in front of creature mouth
                         foreach (var minionEntity in world.Query<MinionComponent, Transform3DComponent>())
                         {
                             var minion = world.GetComponent<MinionComponent>(minionEntity);
                             var minionTrans = world.GetComponent<Transform3DComponent>(minionEntity);
 
-                            if (minion.State == MinionState.Attacking && minion.TargetEntityId == entity.Id)
+                            if (minion.State == MinionState.Idle || minion.State == MinionState.Following)
                             {
-                                // Spawn Floating Soul Effect
-                                SpawnSoulEffect(world, minionTrans.Position, MinionComponent.GetColor(minion.Type));
-                                world.RemoveEntity(minionEntity);
-                                break;
+                                if (Vector3.Distance(transform.Position, minionTrans.Position) <= creature.AttackRadius)
+                                {
+                                    SpawnSoulEffect(world, minionTrans.Position, MinionComponent.GetColor(minion.Type));
+                                    world.RemoveEntity(minionEntity);
+                                    break;
+                                }
                             }
                         }
-                    }
-                }
-                else
-                {
-                    // Wander AI
-                    creature.WanderTimer -= deltaTime;
-                    if (creature.WanderTimer <= 0f)
-                    {
-                        creature.WanderTimer = 3f + (float)_random.NextDouble() * 3f;
-                        Vector2 rndCircle = new Vector2((float)_random.NextDouble() * 2f - 1f, (float)_random.NextDouble() * 2f - 1f);
-                        if (rndCircle != Vector2.Zero) rndCircle.Normalize();
-                        creature.WanderTarget = creature.WanderCenter + new Vector3(rndCircle.X * 5f, 0f, rndCircle.Y * 5f);
-                    }
 
-                    Vector3 wanderDelta = creature.WanderTarget - transform.Position;
-                    wanderDelta.Y = 0f;
-                    if (wanderDelta.Length() > 0.5f)
-                    {
-                        Vector3 moveDir = Vector3.Normalize(wanderDelta);
-                        transform.Position += moveDir * (creature.MoveSpeed * 0.5f) * deltaTime;
-                        transform.Rotation.Y = (float)Math.Atan2(-moveDir.X, -moveDir.Z);
-                    }
+                        if (world.TryGetComponent<Primitive3DComponent>(entity, out var primRest))
+                        {
+                            primRest.Color = new Color(210, 50, 60);
+                            world.AddComponent(entity, primRest);
+                        }
+
+                        if (creature.StateTimer <= 0f)
+                        {
+                            creature.State = CreatureState.Wandering;
+                            creature.StateTimer = 0f;
+                        }
+                        break;
                 }
 
                 transform.Position.Y = 0.6f;

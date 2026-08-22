@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Pikmin3D.Components;
@@ -15,14 +16,18 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
         public void Update(World world, float deltaTime)
         {
             var random = new Random();
+            var faintedMinions = new List<Entity>();
 
             foreach (var entity in world.Query<MinionComponent, Transform3DComponent>())
             {
                 var minion = world.GetComponent<MinionComponent>(entity);
                 var transform = world.GetComponent<Transform3DComponent>(entity);
 
-                // --- HAZARD DETECTION ---
-                CheckHazards(world, entity, ref minion, ref transform, deltaTime);
+                // --- HAZARD DETECTION (Ignored while Thrown in air) ---
+                if (minion.State != MinionState.Thrown)
+                {
+                    CheckHazards(world, entity, ref minion, ref transform, deltaTime);
+                }
 
                 switch (minion.State)
                 {
@@ -39,7 +44,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         break;
 
                     case MinionState.Panicking:
-                        UpdatePanickingState(ref minion, ref transform, deltaTime, random);
+                        if (UpdatePanickingState(ref minion, ref transform, deltaTime, random))
+                        {
+                            faintedMinions.Add(entity);
+                        }
                         break;
 
                     case MinionState.Carrying:
@@ -58,6 +66,16 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 world.AddComponent(entity, minion);
                 world.AddComponent(entity, transform);
             }
+
+            // Process fainted minions that expired in fire/water without being whistled
+            foreach (var fEnt in faintedMinions)
+            {
+                if (world.TryGetComponent<Transform3DComponent>(fEnt, out var fTrans) && world.TryGetComponent<MinionComponent>(fEnt, out var fComp))
+                {
+                    SpawnSoulEffect(world, fTrans.Position, MinionComponent.GetColor(fComp.Type));
+                }
+                world.RemoveEntity(fEnt);
+            }
         }
 
         private static void CheckHazards(World world, Entity minionEntity, ref MinionComponent minion, ref Transform3DComponent transform, float deltaTime)
@@ -75,7 +93,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     {
                         minion.State = MinionState.Panicking;
                         minion.PanicHazard = HazardType.Fire;
-                        minion.PanicTimer = 4.0f;
+                        minion.PanicTimer = 5.0f; // 5 seconds to whistle before fainting
                         return;
                     }
 
@@ -83,26 +101,26 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     {
                         minion.State = MinionState.Panicking;
                         minion.PanicHazard = HazardType.Water;
-                        minion.PanicTimer = 4.0f;
+                        minion.PanicTimer = 5.0f; // 5 seconds to whistle before drowning
                         return;
                     }
                 }
             }
         }
 
-        private static void UpdatePanickingState(ref MinionComponent minion, ref Transform3DComponent transform, float deltaTime, Random random)
+        private static bool UpdatePanickingState(ref MinionComponent minion, ref Transform3DComponent transform, float deltaTime, Random random)
         {
             minion.PanicTimer -= deltaTime;
             if (minion.PanicTimer <= 0f)
             {
-                minion.State = MinionState.Idle;
-                return;
+                return true; // Fainted!
             }
 
             // Run erratically
             Vector3 panicDir = new Vector3((float)random.NextDouble() * 2f - 1f, 0f, (float)random.NextDouble() * 2f - 1f);
             if (panicDir != Vector3.Zero) panicDir.Normalize();
             transform.Position += panicDir * 4.5f * deltaTime;
+            return false;
         }
 
         private static void UpdateFollowingState(World world, Entity minionEntity, ref MinionComponent minion, ref Transform3DComponent transform, float deltaTime)
@@ -189,7 +207,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             }
 
             // Ground landing
-            if (transform.Position.Y <= landingY)
+            if (minion.Velocity.Y <= 0f && transform.Position.Y <= landingY)
             {
                 transform.Position.Y = landingY;
                 minion.Velocity = Vector3.Zero;
@@ -261,6 +279,14 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                 }
             }
+        }
+
+        private static void SpawnSoulEffect(World world, Vector3 pos, Color color)
+        {
+            var soul = world.CreateEntity();
+            world.AddComponent(soul, new Transform3DComponent(pos + new Vector3(0f, 0.4f, 0f)));
+            world.AddComponent(soul, new MinionSoulEffectComponent(color));
+            world.AddComponent(soul, new Primitive3DComponent(Primitive3DType.Cube, new Color(color.R, color.G, color.B, (byte)180), new Vector3(0.25f, 0.25f, 0.25f)));
         }
     }
 }

@@ -57,13 +57,15 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             // 2. RENDER 3D THROW TRAJECTORY PARABOLIC ARC
             RenderThrowTrajectory(world);
 
-            // 3. RENDER 3D WHISTLE EXPANDING RING
+            // 3. RENDER 3D WHISTLE EXPANDING CYLINDER RINGS
             foreach (var whistleEntity in world.Query<SquadWhistleComponent>())
             {
                 var whistle = world.GetComponent<SquadWhistleComponent>(whistleEntity);
                 if (whistle.IsBlowing && whistle.CurrentRadius > 0.1f)
                 {
                     Draw3DRing(whistle.TargetPosition, whistle.CurrentRadius, new Color(255, 230, 80));
+                    Draw3DRing(whistle.TargetPosition + new Vector3(0f, 1.2f, 0f), whistle.CurrentRadius * 0.85f, new Color(255, 230, 80));
+                    Draw3DRing(whistle.TargetPosition + new Vector3(0f, 2.4f, 0f), whistle.CurrentRadius * 0.7f, new Color(255, 230, 80));
                 }
             }
 
@@ -190,23 +192,34 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // B. FLOATING WORLD LABELS: Creature HP Bars
+            // B. FLOATING WORLD LABELS: Creature HP Bars & Attack Telegraph Warnings
             foreach (var entity in world.Query<HostileCreatureComponent, Transform3DComponent>())
             {
                 var creature = world.GetComponent<HostileCreatureComponent>(entity);
                 var trans = world.GetComponent<Transform3DComponent>(entity);
 
-                Vector3 worldPos = trans.Position + new Vector3(0f, 1.4f, 0f);
+                Vector3 worldPos = trans.Position + new Vector3(0f, 1.6f, 0f);
                 Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
 
                 if (screenPos.Z < 1f)
                 {
                     string hpText = $"{creature.Name} HP: {MathF.Max(0f, creature.CurrentHealth):0}/{creature.MaxHealth:0}";
+
+                    if (creature.State == CreatureState.TelegraphingShake)
+                    {
+                        hpText = $"[!] WARNING: SHAKE OFF IN {creature.StateTimer:0.0}s!\n" + hpText;
+                    }
+                    else if (creature.State == CreatureState.TelegraphingBite)
+                    {
+                        hpText = $"[!] WARNING: BITE IN {creature.StateTimer:0.0}s!\n" + hpText;
+                    }
+
                     Vector2 labelSize = _font.MeasureString(hpText);
                     Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+                    Color textCol = creature.State == CreatureState.TelegraphingBite ? Color.Red : (creature.State == CreatureState.TelegraphingShake ? Color.Orange : Color.Coral);
 
                     _spriteBatch.DrawString(_font, hpText, textPos + new Vector2(1, 1), Color.Black);
-                    _spriteBatch.DrawString(_font, hpText, textPos, Color.Coral);
+                    _spriteBatch.DrawString(_font, hpText, textPos, textCol);
                 }
             }
 
@@ -302,7 +315,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
             int totalField = following + thrown + attacking + carrying + panicking + idle;
 
-            // Health hearts string
             string hearts = string.Concat(Enumerable.Repeat("♥ ", (int)MathF.Max(0f, playerHp)));
 
             string hudText =
@@ -316,9 +328,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 $"CONTROLS:\n" +
                 $"• WASD / Left Stick: Move Leader  |  Arrows / Right Stick: Orbit / Aim Reticle\n" +
                 $"• Left Click / RT / A: Throw Minion (Auto-Magnetic Target Snap)\n" +
-                $"• Right Click / LT / B: Whistle (Recall & Cure Panic)\n" +
+                $"• Right Click / LT / B: Whistle (3D Cylinder Recall & Cure Panic)\n" +
                 $"• Q / E / LB / RB: Cycle Selected Minion Type\n" +
-                $"• C / Hold R-Stick: Swarm Charge Squad Forward\n" +
+                $"• C / Hold R-Stick: Swarm Charge Squad (Aggro Pathing)\n" +
                 $"• F / X: Interact with Nest Base / Pluck Wild Sprouts";
 
             Vector2 hudPos = new Vector2(18, 18);
@@ -328,22 +340,27 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             // F. INTERACTIVE NEST BASE DEPOSIT / WITHDRAW MENU MODAL
             if (menuOpen)
             {
-                Vector2 menuPos = new Vector2(380, 160);
+                Vector2 menuPos = new Vector2(340, 150);
+                int redStored = (world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).RedStored : 0);
+                int blueStored = (world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).BlueStored : 0);
+                int yellowStored = (world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).YellowStored : 0);
+                int wingedStored = (world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).WingedStored : 0);
+
                 string menuText =
-                    $"╔══════════════════════════════════════════════╗\n" +
-                    $"║           NEST BASE STORAGE MENU             ║\n" +
-                    $"╠══════════════════════════════════════════════╣\n" +
-                    $"║ STORED IN NEST:                              ║\n" +
-                    $"║ • Red Minions:    {(world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).RedStored : 0)}                           ║\n" +
-                    $"║ • Blue Minions:   {(world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).BlueStored : 0)}                           ║\n" +
-                    $"║ • Yellow Minions: {(world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).YellowStored : 0)}                           ║\n" +
-                    $"║ • Winged Minions: {(world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).WingedStored : 0)}                           ║\n" +
-                    $"╠══════════════════════════════════════════════╣\n" +
-                    $"║ CONTROLS:                                    ║\n" +
-                    $"║ [ Press 1 ] Deposit All Squad Minions to Nest║\n" +
-                    $"║ [ Press 2 ] Withdraw {selectedType.ToString().ToUpper()} Minion to Squad   ║\n" +
-                    $"║ [ Press F / X ] Close Storage Menu           ║\n" +
-                    $"╚══════════════════════════════════════════════╝";
+                    $"╔══════════════════════════════════════════════════════╗\n" +
+                    $"║               NEST BASE STORAGE MENU                 ║\n" +
+                    $"╠══════════════════════════════════════════════════════╣\n" +
+                    $"║ STORED IN NEST:                                      ║\n" +
+                    $"║ • Red Minions:    {redStored}                                   ║\n" +
+                    $"║ • Blue Minions:   {blueStored}                                   ║\n" +
+                    $"║ • Yellow Minions: {yellowStored}                                   ║\n" +
+                    $"║ • Winged Minions: {wingedStored}                                   ║\n" +
+                    $"╠══════════════════════════════════════════════════════╣\n" +
+                    $"║ CONTROLS:                                            ║\n" +
+                    $"║ [ 1 Key / Button Y / D-Pad Up ] Deposit All Minions  ║\n" +
+                    $"║ [ 2 Key / Button A / D-Pad Down ] Withdraw {selectedType.ToString().ToUpper()} Minion ║\n" +
+                    $"║ [ F Key / Button X / Button B ] Close Storage Menu   ║\n" +
+                    $"╚══════════════════════════════════════════════════════╝";
 
                 _spriteBatch.DrawString(_font, menuText, menuPos + new Vector2(2, 2), Color.Black);
                 _spriteBatch.DrawString(_font, menuText, menuPos, Color.Gold);

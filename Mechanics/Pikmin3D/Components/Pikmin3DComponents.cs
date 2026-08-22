@@ -27,6 +27,16 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         Water
     }
 
+    public enum CreatureState
+    {
+        Wandering,
+        Chasing,
+        TelegraphingShake,
+        ShakingOff,
+        TelegraphingBite,
+        Biting
+    }
+
     /// <summary>
     /// Component attached to individual minion entities.
     /// </summary>
@@ -213,6 +223,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float WanderTimer;
         public Vector3 WanderTarget;
 
+        public CreatureState State;
+        public float StateTimer;
+
         public HostileCreatureComponent(string name, float health, float damage, int pelletYield)
         {
             Name = name;
@@ -228,6 +241,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             WanderCenter = Vector3.Zero;
             WanderTimer = 0f;
             WanderTarget = Vector3.Zero;
+            State = CreatureState.Wandering;
+            StateTimer = 0f;
         }
 
         public readonly bool IsDead => CurrentHealth <= 0f;

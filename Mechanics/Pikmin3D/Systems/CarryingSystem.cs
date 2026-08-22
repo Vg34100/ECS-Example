@@ -109,6 +109,14 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         itemTrans.Position.Y = isFlyingCarry ? 1.4f : 0.4f;
                     }
                 }
+                else
+                {
+                    // Drop floating airborne payload back to ground if minions detach/whistled
+                    if (itemTrans.Position.Y > 0.35f)
+                    {
+                        itemTrans.Position.Y = MathF.Max(0.35f, itemTrans.Position.Y - 9.8f * deltaTime);
+                    }
+                }
 
                 world.AddComponent(itemEntity, carryable);
                 world.AddComponent(itemEntity, itemTrans);

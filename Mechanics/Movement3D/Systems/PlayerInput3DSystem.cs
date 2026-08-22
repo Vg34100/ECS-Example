@@ -1,6 +1,8 @@
+using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement3D.Components;
+using ECS_Base.Mechanics.Pikmin3D.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering3D.Components;
 using Microsoft.Xna.Framework;
@@ -17,6 +19,13 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
         {
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
+
+            // Pause movement if Nest Menu is open
+            foreach (var nestEntity in world.Query<MinionNestComponent>())
+            {
+                var nest = world.GetComponent<MinionNestComponent>(nestEntity);
+                if (nest.MenuOpen) return;
+            }
 
             float cameraYaw = 0f;
             foreach (var entity in world.Query<Camera3DComponent>())
@@ -65,7 +74,7 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
                     transform.Rotation.Y = (float)System.Math.Atan2(-worldMove.X, -worldMove.Z);
                 }
 
-                // Jump with Space or GamePad A button / Y button
+                // Jump with Space or GamePad Y button
                 bool jumpPressed = (keyboard.IsKeyDown(Keys.Space) && !_previousKeyboard.IsKeyDown(Keys.Space)) ||
                                    (gamePad.Buttons.Y == ButtonState.Pressed && _previousGamePad.Buttons.Y == ButtonState.Released);
 

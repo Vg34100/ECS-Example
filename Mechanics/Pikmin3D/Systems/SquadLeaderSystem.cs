@@ -77,180 +77,242 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     world.AddComponent(reticleEntity, reticleTrans);
                 }
 
-                // --- THROW MECHANIC ---
-                bool throwPressed = (keyboard.IsKeyDown(Keys.J) && !_prevKeyboard.IsKeyDown(Keys.J)) ||
-                                    (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released) ||
-                                    (gamePad.Triggers.Right > 0.3f && _prevGamePad.Triggers.Right <= 0.3f) ||
-                                    (gamePad.Buttons.A == ButtonState.Pressed && _prevGamePad.Buttons.A == ButtonState.Released);
-
-                if (throwPressed && leader.ThrowTimer <= 0f)
+                // Check Nest Menu State
+                bool isNestMenuOpen = false;
+                Entity activeNestEntity = null;
+                foreach (var nestEntity in world.Query<MinionNestComponent>())
                 {
-                    var squadMinions = world.Query<MinionComponent, Transform3DComponent>()
-                        .Select(m => (Entity: m, Minion: world.GetComponent<MinionComponent>(m)))
-                        .Where(m => m.Minion.State == MinionState.Following && m.Minion.LeaderEntityId == entity.Id)
-                        .ToList();
-
-                    if (squadMinions.Count > 0)
+                    var nest = world.GetComponent<MinionNestComponent>(nestEntity);
+                    if (nest.MenuOpen)
                     {
-                        var match = squadMinions.FirstOrDefault(m => m.Minion.Type == leader.SelectedType);
-                        var minionToThrow = match.Entity != null ? match : squadMinions.First();
-
-                        var minionComp = minionToThrow.Minion;
-                        var minionTrans = world.GetComponent<Transform3DComponent>(minionToThrow.Entity);
-
-                        minionTrans.Position = transform.Position + new Vector3(0f, 0.8f, 0f);
-
-                        float flightTime = 0.65f;
-                        Vector3 delta = leader.AimTargetPosition - minionTrans.Position;
-                        Vector3 horizontalVelocity = new Vector3(delta.X, 0f, delta.Z) / flightTime;
-                        float gravity = 18f;
-                        float heightBoost = minionComp.Type == MinionType.Yellow ? 5.5f : (minionComp.Type == MinionType.Winged ? 3.0f : 0f);
-                        float verticalVelocity = (delta.Y / flightTime) + (0.5f * gravity * flightTime) + heightBoost;
-
-                        minionComp.State = MinionState.Thrown;
-                        minionComp.Velocity = horizontalVelocity + new Vector3(0f, verticalVelocity, 0f);
-                        minionComp.TargetEntityId = -1;
-
-                        world.AddComponent(minionToThrow.Entity, minionComp);
-                        world.AddComponent(minionToThrow.Entity, minionTrans);
-
-                        leader.ThrowTimer = leader.ThrowCooldown;
+                        isNestMenuOpen = true;
+                        activeNestEntity = nestEntity;
+                        break;
                     }
                 }
 
-                // --- WHISTLE MECHANIC ---
-                bool whistleHeld = keyboard.IsKeyDown(Keys.K) || keyboard.IsKeyDown(Keys.LeftShift) ||
-                                   mouse.RightButton == ButtonState.Pressed ||
-                                   gamePad.Triggers.Left > 0.3f || gamePad.Buttons.B == ButtonState.Pressed;
-
-                foreach (var whistleEntity in world.Query<SquadWhistleComponent>())
+                if (isNestMenuOpen && activeNestEntity != null)
                 {
-                    var whistle = world.GetComponent<SquadWhistleComponent>(whistleEntity);
-                    whistle.IsBlowing = whistleHeld;
-                    whistle.TargetPosition = leader.AimTargetPosition;
-                    world.AddComponent(whistleEntity, whistle);
-                }
+                    var nestComp = world.GetComponent<MinionNestComponent>(activeNestEntity);
 
-                // --- SWARM CHARGE COMMAND ---
-                leader.IsSwarming = keyboard.IsKeyDown(Keys.C) || gamePad.Buttons.RightStick == ButtonState.Pressed;
+                    // Deposit All Squad Minions: 1 Key / Button Y / DPad Up
+                    bool depositPressed = (keyboard.IsKeyDown(Keys.D1) && !_prevKeyboard.IsKeyDown(Keys.D1)) ||
+                                          (gamePad.Buttons.Y == ButtonState.Pressed && _prevGamePad.Buttons.Y == ButtonState.Released) ||
+                                          (gamePad.DPad.Up == ButtonState.Pressed && _prevGamePad.DPad.Up == ButtonState.Released);
 
-                if (leader.IsSwarming)
-                {
-                    Vector3 chargeDir = Vector3.Normalize(leader.AimTargetPosition - transform.Position);
-                    chargeDir.Y = 0f;
-
-                    foreach (var minionEntity in world.Query<MinionComponent, Transform3DComponent>())
+                    if (depositPressed)
                     {
-                        var minion = world.GetComponent<MinionComponent>(minionEntity);
-                        if (minion.State == MinionState.Following)
+                        var squadMinions = world.Query<MinionComponent>().Where(m => world.GetComponent<MinionComponent>(m).State == MinionState.Following).ToList();
+                        foreach (var mEnt in squadMinions)
                         {
-                            var minionTrans = world.GetComponent<Transform3DComponent>(minionEntity);
-                            minionTrans.Position += chargeDir * 8f * deltaTime;
-                            world.AddComponent(minionEntity, minionTrans);
+                            var mComp = world.GetComponent<MinionComponent>(mEnt);
+                            switch (mComp.Type)
+                            {
+                                case MinionType.Red: nestComp.RedStored++; break;
+                                case MinionType.Blue: nestComp.BlueStored++; break;
+                                case MinionType.Yellow: nestComp.YellowStored++; break;
+                                case MinionType.Winged: nestComp.WingedStored++; break;
+                            }
+                            world.RemoveEntity(mEnt);
                         }
+                        world.AddComponent(activeNestEntity, nestComp);
                     }
-                }
 
-                // --- PLUCK WILD SPROUTS & NEST MENU INTERACTION ---
-                bool interactPressed = (keyboard.IsKeyDown(Keys.F) && !_prevKeyboard.IsKeyDown(Keys.F)) ||
-                                       (gamePad.Buttons.X == ButtonState.Pressed && _prevGamePad.Buttons.X == ButtonState.Released);
+                    // Withdraw Selected Minion Type: 2 Key / Button A / DPad Down
+                    bool withdrawPressed = (keyboard.IsKeyDown(Keys.D2) && !_prevKeyboard.IsKeyDown(Keys.D2)) ||
+                                           (gamePad.Buttons.A == ButtonState.Pressed && _prevGamePad.Buttons.A == ButtonState.Released) ||
+                                           (gamePad.DPad.Down == ButtonState.Pressed && _prevGamePad.DPad.Down == ButtonState.Released);
 
-                if (interactPressed)
-                {
-                    // Pluck wild sprouts nearby
-                    foreach (var sproutEntity in world.Query<WildSproutComponent, Transform3DComponent>())
+                    if (withdrawPressed)
                     {
-                        var sprout = world.GetComponent<WildSproutComponent>(sproutEntity);
-                        var sproutTrans = world.GetComponent<Transform3DComponent>(sproutEntity);
-
-                        if (!sprout.IsPlucked && Vector3.Distance(transform.Position, sproutTrans.Position) <= 2.5f)
+                        bool canWithdraw = leader.SelectedType switch
                         {
-                            sprout.IsPlucked = true;
-                            world.AddComponent(sproutEntity, sprout);
-                            world.RemoveEntity(sproutEntity);
+                            MinionType.Red => nestComp.RedStored > 0,
+                            MinionType.Blue => nestComp.BlueStored > 0,
+                            MinionType.Yellow => nestComp.YellowStored > 0,
+                            MinionType.Winged => nestComp.WingedStored > 0,
+                            _ => false
+                        };
 
-                            // Create new minion in squad
+                        if (canWithdraw)
+                        {
+                            switch (leader.SelectedType)
+                            {
+                                case MinionType.Red: nestComp.RedStored--; break;
+                                case MinionType.Blue: nestComp.BlueStored--; break;
+                                case MinionType.Yellow: nestComp.YellowStored--; break;
+                                case MinionType.Winged: nestComp.WingedStored--; break;
+                            }
+                            world.AddComponent(activeNestEntity, nestComp);
+
                             Random rnd = new Random();
                             Vector3 offset = new Vector3((float)rnd.NextDouble() * 2f - 1f, 0f, (float)rnd.NextDouble() * 2f - 1f);
 
                             var newMinion = world.CreateEntity();
-                            world.AddComponent(newMinion, new Transform3DComponent(sproutTrans.Position));
-                            world.AddComponent(newMinion, new MinionComponent(entity.Id, offset, sprout.Type));
-                            world.AddComponent(newMinion, new Primitive3DComponent(Primitive3DType.Cube, MinionComponent.GetColor(sprout.Type), new Vector3(0.45f, 0.45f, 0.45f)));
-                            break;
+                            float heightY = leader.SelectedType == MinionType.Winged ? 1.55f : 0.35f;
+                            world.AddComponent(newMinion, new Transform3DComponent(transform.Position + offset + new Vector3(0f, heightY, 0f)));
+                            world.AddComponent(newMinion, new MinionComponent(entity.Id, offset, leader.SelectedType));
+                            world.AddComponent(newMinion, new Primitive3DComponent(Primitive3DType.Cube, MinionComponent.GetColor(leader.SelectedType), new Vector3(0.45f, 0.45f, 0.45f)));
                         }
                     }
 
-                    // Open / Toggle Nest Menu
-                    foreach (var nestEntity in world.Query<MinionNestComponent, Transform3DComponent>())
-                    {
-                        var nestTrans = world.GetComponent<Transform3DComponent>(nestEntity);
-                        var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
+                    // Close Storage Menu: F / X / B / Esc
+                    bool closePressed = (keyboard.IsKeyDown(Keys.F) && !_prevKeyboard.IsKeyDown(Keys.F)) ||
+                                        (keyboard.IsKeyDown(Keys.Escape) && !_prevKeyboard.IsKeyDown(Keys.Escape)) ||
+                                        (gamePad.Buttons.X == ButtonState.Pressed && _prevGamePad.Buttons.X == ButtonState.Released) ||
+                                        (gamePad.Buttons.B == ButtonState.Pressed && _prevGamePad.Buttons.B == ButtonState.Released);
 
-                        if (Vector3.Distance(transform.Position, nestTrans.Position) <= 4.5f)
-                        {
-                            nestComp.MenuOpen = !nestComp.MenuOpen;
-                            world.AddComponent(nestEntity, nestComp);
-                            break;
-                        }
+                    if (closePressed)
+                    {
+                        nestComp.MenuOpen = false;
+                        world.AddComponent(activeNestEntity, nestComp);
                     }
                 }
-
-                // Handle Nest Deposit/Withdraw Keys when Menu is Open
-                foreach (var nestEntity in world.Query<MinionNestComponent>())
+                else
                 {
-                    var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
-                    if (nestComp.MenuOpen)
+                    // Normal Field Controls when Nest Menu is NOT open
+
+                    // --- THROW MECHANIC ---
+                    bool throwPressed = (keyboard.IsKeyDown(Keys.J) && !_prevKeyboard.IsKeyDown(Keys.J)) ||
+                                        (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released) ||
+                                        (gamePad.Triggers.Right > 0.3f && _prevGamePad.Triggers.Right <= 0.3f) ||
+                                        (gamePad.Buttons.A == ButtonState.Pressed && _prevGamePad.Buttons.A == ButtonState.Released);
+
+                    if (throwPressed && leader.ThrowTimer <= 0f)
                     {
-                        // 1 Key: Deposit All Squad Minions to Nest
-                        if (keyboard.IsKeyDown(Keys.D1) && !_prevKeyboard.IsKeyDown(Keys.D1))
+                        var squadMinions = world.Query<MinionComponent, Transform3DComponent>()
+                            .Select(m => (Entity: m, Minion: world.GetComponent<MinionComponent>(m)))
+                            .Where(m => m.Minion.State == MinionState.Following && m.Minion.LeaderEntityId == entity.Id)
+                            .ToList();
+
+                        if (squadMinions.Count > 0)
                         {
-                            var squadMinions = world.Query<MinionComponent>().Where(m => world.GetComponent<MinionComponent>(m).State == MinionState.Following).ToList();
-                            foreach (var mEnt in squadMinions)
-                            {
-                                var mComp = world.GetComponent<MinionComponent>(mEnt);
-                                switch (mComp.Type)
-                                {
-                                    case MinionType.Red: nestComp.RedStored++; break;
-                                    case MinionType.Blue: nestComp.BlueStored++; break;
-                                    case MinionType.Yellow: nestComp.YellowStored++; break;
-                                    case MinionType.Winged: nestComp.WingedStored++; break;
-                                }
-                                world.RemoveEntity(mEnt);
-                            }
-                            world.AddComponent(nestEntity, nestComp);
+                            var match = squadMinions.FirstOrDefault(m => m.Minion.Type == leader.SelectedType);
+                            var minionToThrow = match.Entity != null ? match : squadMinions.First();
+
+                            var minionComp = minionToThrow.Minion;
+                            var minionTrans = world.GetComponent<Transform3DComponent>(minionToThrow.Entity);
+
+                            minionTrans.Position = transform.Position + new Vector3(0f, 0.8f, 0f);
+
+                            float flightTime = 0.65f;
+                            Vector3 delta = leader.AimTargetPosition - minionTrans.Position;
+                            Vector3 horizontalVelocity = new Vector3(delta.X, 0f, delta.Z) / flightTime;
+                            float gravity = 18f;
+                            float heightBoost = minionComp.Type == MinionType.Yellow ? 5.5f : (minionComp.Type == MinionType.Winged ? 3.0f : 0f);
+                            float verticalVelocity = (delta.Y / flightTime) + (0.5f * gravity * flightTime) + heightBoost;
+
+                            minionComp.State = MinionState.Thrown;
+                            minionComp.Velocity = horizontalVelocity + new Vector3(0f, verticalVelocity, 0f);
+                            minionComp.TargetEntityId = -1;
+
+                            world.AddComponent(minionToThrow.Entity, minionComp);
+                            world.AddComponent(minionToThrow.Entity, minionTrans);
+
+                            leader.ThrowTimer = leader.ThrowCooldown;
                         }
+                    }
 
-                        // 2 Key: Withdraw Selected Minion Type from Nest to Squad
-                        if (keyboard.IsKeyDown(Keys.D2) && !_prevKeyboard.IsKeyDown(Keys.D2))
+                    // --- WHISTLE MECHANIC ---
+                    bool whistleHeld = keyboard.IsKeyDown(Keys.K) || keyboard.IsKeyDown(Keys.LeftShift) ||
+                                       mouse.RightButton == ButtonState.Pressed ||
+                                       gamePad.Triggers.Left > 0.3f || gamePad.Buttons.B == ButtonState.Pressed;
+
+                    foreach (var whistleEntity in world.Query<SquadWhistleComponent>())
+                    {
+                        var whistle = world.GetComponent<SquadWhistleComponent>(whistleEntity);
+                        whistle.IsBlowing = whistleHeld;
+                        whistle.TargetPosition = leader.AimTargetPosition;
+                        world.AddComponent(whistleEntity, whistle);
+                    }
+
+                    // --- SWARM CHARGE COMMAND ---
+                    leader.IsSwarming = keyboard.IsKeyDown(Keys.C) || gamePad.Buttons.RightStick == ButtonState.Pressed;
+
+                    if (leader.IsSwarming)
+                    {
+                        Vector3 chargeDir = Vector3.Normalize(leader.AimTargetPosition - transform.Position);
+                        chargeDir.Y = 0f;
+
+                        foreach (var minionEntity in world.Query<MinionComponent, Transform3DComponent>())
                         {
-                            bool canWithdraw = leader.SelectedType switch
+                            var minion = world.GetComponent<MinionComponent>(minionEntity);
+                            if (minion.State == MinionState.Following)
                             {
-                                MinionType.Red => nestComp.RedStored > 0,
-                                MinionType.Blue => nestComp.BlueStored > 0,
-                                MinionType.Yellow => nestComp.YellowStored > 0,
-                                MinionType.Winged => nestComp.WingedStored > 0,
-                                _ => false
-                            };
+                                var minionTrans = world.GetComponent<Transform3DComponent>(minionEntity);
+                                minionTrans.Position += chargeDir * 8f * deltaTime;
 
-                            if (canWithdraw)
-                            {
-                                switch (leader.SelectedType)
+                                // Active Swarm Aggro / Target Contact Check
+                                float swarmAggroRadius = 2.0f;
+                                foreach (var creatureEntity in world.Query<HostileCreatureComponent, Transform3DComponent>())
                                 {
-                                    case MinionType.Red: nestComp.RedStored--; break;
-                                    case MinionType.Blue: nestComp.BlueStored--; break;
-                                    case MinionType.Yellow: nestComp.YellowStored--; break;
-                                    case MinionType.Winged: nestComp.WingedStored--; break;
+                                    var cTrans = world.GetComponent<Transform3DComponent>(creatureEntity);
+                                    if (Vector3.Distance(minionTrans.Position, cTrans.Position) <= swarmAggroRadius)
+                                    {
+                                        minion.State = MinionState.Attacking;
+                                        minion.TargetEntityId = creatureEntity.Id;
+                                        break;
+                                    }
                                 }
-                                world.AddComponent(nestEntity, nestComp);
+
+                                foreach (var carryEntity in world.Query<CarryableComponent, Transform3DComponent>())
+                                {
+                                    var cTrans = world.GetComponent<Transform3DComponent>(carryEntity);
+                                    if (Vector3.Distance(minionTrans.Position, cTrans.Position) <= swarmAggroRadius)
+                                    {
+                                        minion.State = MinionState.Carrying;
+                                        minion.TargetEntityId = carryEntity.Id;
+                                        break;
+                                    }
+                                }
+
+                                world.AddComponent(minionEntity, minion);
+                                world.AddComponent(minionEntity, minionTrans);
+                            }
+                        }
+                    }
+
+                    // --- INTERACT / PLUCK SPROUTS / OPEN NEST MENU ---
+                    bool interactPressed = (keyboard.IsKeyDown(Keys.F) && !_prevKeyboard.IsKeyDown(Keys.F)) ||
+                                           (gamePad.Buttons.X == ButtonState.Pressed && _prevGamePad.Buttons.X == ButtonState.Released);
+
+                    if (interactPressed)
+                    {
+                        // Pluck wild sprouts nearby
+                        foreach (var sproutEntity in world.Query<WildSproutComponent, Transform3DComponent>())
+                        {
+                            var sprout = world.GetComponent<WildSproutComponent>(sproutEntity);
+                            var sproutTrans = world.GetComponent<Transform3DComponent>(sproutEntity);
+
+                            if (!sprout.IsPlucked && Vector3.Distance(transform.Position, sproutTrans.Position) <= 2.5f)
+                            {
+                                sprout.IsPlucked = true;
+                                world.AddComponent(sproutEntity, sprout);
+                                world.RemoveEntity(sproutEntity);
 
                                 Random rnd = new Random();
                                 Vector3 offset = new Vector3((float)rnd.NextDouble() * 2f - 1f, 0f, (float)rnd.NextDouble() * 2f - 1f);
 
                                 var newMinion = world.CreateEntity();
-                                world.AddComponent(newMinion, new Transform3DComponent(transform.Position + offset));
-                                world.AddComponent(newMinion, new MinionComponent(entity.Id, offset, leader.SelectedType));
-                                world.AddComponent(newMinion, new Primitive3DComponent(Primitive3DType.Cube, MinionComponent.GetColor(leader.SelectedType), new Vector3(0.45f, 0.45f, 0.45f)));
+                                float heightY = sprout.Type == MinionType.Winged ? 1.55f : 0.35f;
+                                world.AddComponent(newMinion, new Transform3DComponent(sproutTrans.Position + new Vector3(0f, heightY, 0f)));
+                                world.AddComponent(newMinion, new MinionComponent(entity.Id, offset, sprout.Type));
+                                world.AddComponent(newMinion, new Primitive3DComponent(Primitive3DType.Cube, MinionComponent.GetColor(sprout.Type), new Vector3(0.45f, 0.45f, 0.45f)));
+                                break;
+                            }
+                        }
+
+                        // Open Nest Storage Menu
+                        foreach (var nestEntity in world.Query<MinionNestComponent, Transform3DComponent>())
+                        {
+                            var nestTrans = world.GetComponent<Transform3DComponent>(nestEntity);
+                            var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
+
+                            if (Vector3.Distance(transform.Position, nestTrans.Position) <= 4.5f)
+                            {
+                                nestComp.MenuOpen = true;
+                                world.AddComponent(nestEntity, nestComp);
+                                break;
                             }
                         }
                     }
