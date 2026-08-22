@@ -14,6 +14,7 @@ using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.UI.Components;
+using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Collision.Components;
@@ -124,7 +125,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         cursor.Index = pointerSelection;
                     }
                     else
-                        meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : IsGridScreen(meta.FrontEndScreen) ? NavigateGrid(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) : cursor.Index;
+                        meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) : cursor.Index;
                     bool confirm = command.Confirm || (mouseClick && pointerSelection >= 0);
                     bool back = command.Cancel;
                     if (back)
@@ -473,17 +474,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
         private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
         private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 || screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : 5;
-
-        private static int NavigateGrid(int selected, int count, int columns, UISelectionCommandComponent command)
-        {
-            if (count <= 0) return 0;
-            int row = selected / columns, column = selected % columns;
-            if (command.Left && column > 0) selected--;
-            else if (command.Right && column < columns - 1 && selected + 1 < count) selected++;
-            else if (command.Up && row > 0) selected = Math.Max(0, selected - columns);
-            else if (command.Down && selected + columns < count) selected += columns;
-            return selected;
-        }
 
         private static int FindGridPointer(Point point, int count, int columns)
         {
@@ -992,72 +982,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(lifetime, radius));
         }
 
-    }
-
-    /// <summary>Vector Arena content adapter for reusable boss action events.</summary>
-    public class ArenaBossActionRequestSystem
-    {
-        public void Update(World world)
-        {
-            var remove = new List<Entity>();
-            foreach (var entity in world.Query<BossActionRequestComponent>().ToList())
-            {
-                var request = world.GetComponent<BossActionRequestComponent>(entity);
-                Entity source = EntityLookup.Find(world, request.SourceId);
-                // The False Mind's first phase is controlled by ArenaBrainSystem.  Do not let
-                // its generic boss sequence teleport or create copies before creepers are gone.
-                if (request.ActionId.StartsWith("brain-") &&
-                    (source == null || !world.TryGetComponent<ArenaBrainStateComponent>(source, out var brainState) || !brainState.PhaseTwo))
-                {
-                    remove.Add(entity);
-                    continue;
-                }
-                Vector2 center = request.Position;
-                if (source != null && world.TryGetComponent<PositionComponent>(source, out var sourcePosition))
-                    center = ArenaEnemySystem.GetCenter(world, source, sourcePosition.Value);
-                if (request.ActionId == "eye-tell")
-                {
-                    ArenaBossSystem.SpawnBossTelegraph(world, center, 48f);
-                    var warning = world.CreateEntity();
-                    world.AddComponent(warning, new PositionComponent(center.X, center.Y));
-                    world.AddComponent(warning, new ArenaDashTelegraphComponent(request.Direction));
-                    SetVelocity(world, source, Vector2.Zero);
-                }
-                else if (request.ActionId == "eye-dash")
-                {
-                    SetVelocity(world, source, request.Direction * 330f);
-                    ArenaBossSystem.SpawnEyeMinions(world, center);
-                }
-                else if (request.ActionId == "eye-recover") SetVelocity(world, source, request.Direction * 48f);
-                else if (request.ActionId == "brain-telegraph") ArenaBossSystem.SpawnBossTelegraph(world, center, 55f);
-                else if (request.ActionId == "brain-teleport")
-                {
-                    Vector2 destination = new Vector2(Random.Shared.Next(110, 850), Random.Shared.Next(90, 450));
-                    if (source != null && world.TryGetComponent<PositionComponent>(source, out var teleportPosition))
-                    {
-                        teleportPosition.Value = destination - new Vector2(46f, 46f);
-                        world.AddComponent(source, teleportPosition);
-                        SetVelocity(world, source, Vector2.Zero);
-                    }
-                    ArenaBossSystem.SpawnBossTelegraph(world, destination, 55f);
-                }
-                else if (request.ActionId == "brain-duplicates")
-                {
-                    if (source != null && world.TryGetComponent<PositionComponent>(source, out var brainPosition))
-                        center = ArenaEnemySystem.GetCenter(world, source, brainPosition.Value);
-                    ArenaBossSystem.SpawnBrainGhosts(world, source, center);
-                }
-                remove.Add(entity);
-            }
-            foreach (var entity in remove) world.RemoveEntity(entity);
-        }
-
-        private static void SetVelocity(World world, Entity entity, Vector2 value)
-        {
-            if (entity == null || !world.TryGetComponent<VelocityComponent>(entity, out var velocity)) return;
-            velocity.Value = value;
-            world.AddComponent(entity, velocity);
-        }
     }
 
     public class ArenaDashSystem
