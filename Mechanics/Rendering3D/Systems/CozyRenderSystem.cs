@@ -47,7 +47,7 @@ namespace ECS_Base.Mechanics.Rendering3D.Systems
             _effect.AmbientLightColor = new Vector3(0.52f, 0.55f, 0.60f);
 
             // Build Procedural Chamfered Meshes
-            _cubeMesh = ProceduralMesh.CreateBeveledCube(graphicsDevice, Vector3.One, 0.08f);
+            _cubeMesh = ProceduralMesh.CreateBeveledCube(graphicsDevice, Vector3.One);
             _sphereMesh = ProceduralMesh.CreateUVSphere(graphicsDevice, 0.5f, 18, 18);
         }
 

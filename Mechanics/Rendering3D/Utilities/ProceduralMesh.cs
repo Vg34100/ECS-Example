@@ -8,92 +8,44 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
     public static class ProceduralMesh
     {
         /// <summary>
-        /// Generates a solid chamfered beveled box mesh with guaranteed outward CCW winding.
+        /// Creates a clean 3D Cube primitive with 100% correct outward face normals and Counter-Clockwise winding.
         /// </summary>
-        public static (VertexBuffer Vertices, IndexBuffer Indices, int TriangleCount) CreateBeveledCube(GraphicsDevice device, Vector3 size, float bevel = 0.08f)
+        public static (VertexBuffer Vertices, IndexBuffer Indices, int TriangleCount) CreateBeveledCube(GraphicsDevice device, Vector3 size)
         {
             var vertices = new List<VertexPositionNormalTexture>();
             var indices = new List<short>();
 
-            float fx = size.X * 0.5f;
-            float fy = size.Y * 0.5f;
-            float fz = size.Z * 0.5f;
+            Vector3 h = size * 0.5f;
 
-            float b = MathF.Min(bevel, MathF.Min(fx, MathF.Min(fy, fz)) * 0.4f);
+            // 1. FRONT (+Z)
+            AddFace(vertices, indices, new Vector3(0, 0, 1),
+                new Vector3(-h.X, -h.Y, h.Z), new Vector3(h.X, -h.Y, h.Z),
+                new Vector3(h.X, h.Y, h.Z), new Vector3(-h.X, h.Y, h.Z));
 
-            float ix = fx - b;
-            float iy = fy - b;
-            float iz = fz - b;
+            // 2. BACK (-Z)
+            AddFace(vertices, indices, new Vector3(0, 0, -1),
+                new Vector3(h.X, -h.Y, -h.Z), new Vector3(-h.X, -h.Y, -h.Z),
+                new Vector3(-h.X, h.Y, -h.Z), new Vector3(h.X, h.Y, -h.Z));
 
-            // --- 6 MAIN FACES ---
-            AddValidatedQuad(vertices, indices, new Vector3(0, 0, 1),
-                new Vector3(-ix, -iy, fz), new Vector3(ix, -iy, fz), new Vector3(ix, iy, fz), new Vector3(-ix, iy, fz));
+            // 3. LEFT (-X)
+            AddFace(vertices, indices, new Vector3(-1, 0, 0),
+                new Vector3(-h.X, -h.Y, -h.Z), new Vector3(-h.X, -h.Y, h.Z),
+                new Vector3(-h.X, h.Y, h.Z), new Vector3(-h.X, h.Y, -h.Z));
 
-            AddValidatedQuad(vertices, indices, new Vector3(0, 0, -1),
-                new Vector3(ix, -iy, -fz), new Vector3(-ix, -iy, -fz), new Vector3(-ix, iy, -fz), new Vector3(ix, iy, -fz));
+            // 4. RIGHT (+X)
+            AddFace(vertices, indices, new Vector3(1, 0, 0),
+                new Vector3(h.X, -h.Y, h.Z), new Vector3(h.X, -h.Y, -h.Z),
+                new Vector3(h.X, h.Y, -h.Z), new Vector3(h.X, h.Y, h.Z));
 
-            AddValidatedQuad(vertices, indices, new Vector3(-1, 0, 0),
-                new Vector3(-fx, -iy, -iz), new Vector3(-fx, -iy, iz), new Vector3(-fx, iy, iz), new Vector3(-fx, iy, -iz));
+            // 5. TOP (+Y)
+            AddFace(vertices, indices, new Vector3(0, 1, 0),
+                new Vector3(-h.X, h.Y, h.Z), new Vector3(h.X, h.Y, h.Z),
+                new Vector3(h.X, h.Y, -h.Z), new Vector3(-h.X, h.Y, -h.Z));
 
-            AddValidatedQuad(vertices, indices, new Vector3(1, 0, 0),
-                new Vector3(fx, -iy, iz), new Vector3(fx, -iy, -iz), new Vector3(fx, iy, -iz), new Vector3(fx, iy, iz));
-
-            AddValidatedQuad(vertices, indices, new Vector3(0, 1, 0),
-                new Vector3(-ix, fy, iz), new Vector3(ix, fy, iz), new Vector3(ix, fy, -iz), new Vector3(-ix, fy, -iz));
-
-            AddValidatedQuad(vertices, indices, new Vector3(0, -1, 0),
-                new Vector3(-ix, -fy, -iz), new Vector3(ix, -fy, -iz), new Vector3(ix, -fy, iz), new Vector3(-ix, -fy, iz));
-
-            // --- 12 CHAMFERED EDGE STRIPS ---
-            // Top (+Y) Edges
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(0, 1, 1)),
-                new Vector3(-ix, iy, fz), new Vector3(ix, iy, fz), new Vector3(ix, fy, iz), new Vector3(-ix, fy, iz));
-
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(0, 1, -1)),
-                new Vector3(ix, iy, -fz), new Vector3(-ix, iy, -fz), new Vector3(-ix, fy, -iz), new Vector3(ix, fy, -iz));
-
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(-1, 1, 0)),
-                new Vector3(-fx, iy, -iz), new Vector3(-fx, iy, iz), new Vector3(-ix, fy, iz), new Vector3(-ix, fy, -iz));
-
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(1, 1, 0)),
-                new Vector3(ix, fy, iz), new Vector3(fx, iy, iz), new Vector3(fx, iy, -iz), new Vector3(ix, fy, -iz));
-
-            // Bottom (-Y) Edges
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(0, -1, 1)),
-                new Vector3(-ix, -fy, iz), new Vector3(ix, -fy, iz), new Vector3(ix, -iy, fz), new Vector3(-ix, -iy, fz));
-
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(0, -1, -1)),
-                new Vector3(ix, -fy, -iz), new Vector3(-ix, -fy, -iz), new Vector3(-ix, -iy, -fz), new Vector3(ix, -iy, -fz));
-
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(-1, -1, 0)),
-                new Vector3(-ix, -fy, -iz), new Vector3(-ix, -fy, iz), new Vector3(-fx, -iy, iz), new Vector3(-fx, -iy, -iz));
-
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(1, -1, 0)),
-                new Vector3(fx, -iy, iz), new Vector3(ix, -fy, iz), new Vector3(ix, -fy, -iz), new Vector3(fx, -iy, -iz));
-
-            // Vertical Side Edges
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(1, 0, 1)),
-                new Vector3(ix, -iy, fz), new Vector3(fx, -iy, iz), new Vector3(fx, iy, iz), new Vector3(ix, iy, fz));
-
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(-1, 0, 1)),
-                new Vector3(-fx, -iy, iz), new Vector3(-ix, -iy, fz), new Vector3(-ix, iy, fz), new Vector3(-fx, iy, iz));
-
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(1, 0, -1)),
-                new Vector3(fx, -iy, -iz), new Vector3(ix, -iy, -fz), new Vector3(ix, iy, -fz), new Vector3(fx, iy, -iz));
-
-            AddValidatedQuad(vertices, indices, Vector3.Normalize(new Vector3(-1, 0, -1)),
-                new Vector3(-ix, -iy, -fz), new Vector3(-fx, -iy, -iz), new Vector3(-fx, iy, -iz), new Vector3(-ix, iy, -fz));
-
-            // --- 8 CORNER TRIANGLES ---
-            AddTriangle(vertices, indices, Vector3.Normalize(new Vector3(1, 1, 1)), new Vector3(ix, iy, fz), new Vector3(fx, iy, iz), new Vector3(ix, fy, iz));
-            AddTriangle(vertices, indices, Vector3.Normalize(new Vector3(-1, 1, 1)), new Vector3(-ix, iy, fz), new Vector3(-ix, fy, iz), new Vector3(-fx, iy, iz));
-            AddTriangle(vertices, indices, Vector3.Normalize(new Vector3(1, 1, -1)), new Vector3(ix, iy, -fz), new Vector3(ix, fy, -iz), new Vector3(fx, iy, -iz));
-            AddTriangle(vertices, indices, Vector3.Normalize(new Vector3(-1, 1, -1)), new Vector3(-ix, iy, -fz), new Vector3(-fx, iy, -iz), new Vector3(-ix, fy, -iz));
-
-            AddTriangle(vertices, indices, Vector3.Normalize(new Vector3(1, -1, 1)), new Vector3(ix, -iy, fz), new Vector3(ix, -fy, iz), new Vector3(fx, -iy, iz));
-            AddTriangle(vertices, indices, Vector3.Normalize(new Vector3(-1, -1, 1)), new Vector3(-ix, -iy, fz), new Vector3(-fx, -iy, iz), new Vector3(-ix, -fy, iz));
-            AddTriangle(vertices, indices, Vector3.Normalize(new Vector3(1, -1, -1)), new Vector3(ix, -iy, -fz), new Vector3(fx, -iy, -iz), new Vector3(ix, -fy, -iz));
-            AddTriangle(vertices, indices, Vector3.Normalize(new Vector3(-1, -1, -1)), new Vector3(-ix, -iy, -fz), new Vector3(-ix, -fy, -iz), new Vector3(-fx, -iy, -iz));
+            // 6. BOTTOM (-Y)
+            AddFace(vertices, indices, new Vector3(0, -1, 0),
+                new Vector3(-h.X, -h.Y, -h.Z), new Vector3(h.X, -h.Y, -h.Z),
+                new Vector3(h.X, -h.Y, h.Z), new Vector3(-h.X, -h.Y, h.Z));
 
             var vb = new VertexBuffer(device, typeof(VertexPositionNormalTexture), vertices.Count, BufferUsage.WriteOnly);
             vb.SetData(vertices.ToArray());
@@ -104,18 +56,8 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
             return (vb, ib, indices.Count / 3);
         }
 
-        private static void AddValidatedQuad(List<VertexPositionNormalTexture> verts, List<short> indices, Vector3 normal, Vector3 v0, Vector3 v1, Vector3 v2, Vector3 v3)
+        private static void AddFace(List<VertexPositionNormalTexture> verts, List<short> indices, Vector3 normal, Vector3 v0, Vector3 v1, Vector3 v2, Vector3 v3)
         {
-            // Verify and enforce outward CCW winding direction
-            Vector3 cross = Vector3.Cross(v1 - v0, v2 - v0);
-            if (Vector3.Dot(cross, normal) < 0f)
-            {
-                // Swap v1 and v3 if winding is inverted
-                Vector3 tmp = v1;
-                v1 = v3;
-                v3 = tmp;
-            }
-
             short baseIndex = (short)verts.Count;
 
             verts.Add(new VertexPositionNormalTexture(v0, normal, new Vector2(0, 1)));
@@ -123,6 +65,7 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
             verts.Add(new VertexPositionNormalTexture(v2, normal, new Vector2(1, 0)));
             verts.Add(new VertexPositionNormalTexture(v3, normal, new Vector2(0, 0)));
 
+            // Counter-Clockwise Winding for MonoGame Default Rasterizer
             indices.Add(baseIndex);
             indices.Add((short)(baseIndex + 1));
             indices.Add((short)(baseIndex + 2));
@@ -132,28 +75,10 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
             indices.Add((short)(baseIndex + 3));
         }
 
-        private static void AddTriangle(List<VertexPositionNormalTexture> verts, List<short> indices, Vector3 normal, Vector3 v0, Vector3 v1, Vector3 v2)
-        {
-            Vector3 cross = Vector3.Cross(v1 - v0, v2 - v0);
-            if (Vector3.Dot(cross, normal) < 0f)
-            {
-                Vector3 tmp = v1;
-                v1 = v2;
-                v2 = tmp;
-            }
-
-            short baseIndex = (short)verts.Count;
-
-            verts.Add(new VertexPositionNormalTexture(v0, normal, new Vector2(0, 0)));
-            verts.Add(new VertexPositionNormalTexture(v1, normal, new Vector2(1, 0)));
-            verts.Add(new VertexPositionNormalTexture(v2, normal, new Vector2(0.5f, 1)));
-
-            indices.Add(baseIndex);
-            indices.Add((short)(baseIndex + 1));
-            indices.Add((short)(baseIndex + 2));
-        }
-
-        public static (VertexBuffer Vertices, IndexBuffer Indices, int TriangleCount) CreateUVSphere(GraphicsDevice device, float radius = 0.5f, int slices = 16, int stacks = 16)
+        /// <summary>
+        /// Creates a smooth UV Sphere primitive with outward smooth normals.
+        /// </summary>
+        public static (VertexBuffer Vertices, IndexBuffer Indices, int TriangleCount) CreateUVSphere(GraphicsDevice device, float radius = 0.5f, int slices = 18, int stacks = 18)
         {
             var vertices = new List<VertexPositionNormalTexture>();
             var indices = new List<short>();
@@ -186,12 +111,12 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
                     short second = (short)(first + slices + 1);
 
                     indices.Add(first);
-                    indices.Add(second);
                     indices.Add((short)(first + 1));
+                    indices.Add(second);
 
                     indices.Add((short)(first + 1));
-                    indices.Add(second);
                     indices.Add((short)(second + 1));
+                    indices.Add(second);
                 }
             }
 
