@@ -792,172 +792,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
-    public class ArenaBossSystem
-    {
-        private readonly Rectangle _arena;
-        public ArenaBossSystem(Rectangle arena) { _arena = arena; }
-        public void Update(World world, float deltaTime)
-        {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
-            UpdateWormControllers(world);
-            foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
-            {
-                var run = world.GetComponent<ArenaRunComponent>(runEntity);
-                if (run.Wave < 5 || run.Wave % 5 != 0 || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
-                ArenaBossKind kind = (run.Wave / 5) % 3 == 1 ? ArenaBossKind.Eye : (run.Wave / 5) % 3 == 2 ? ArenaBossKind.Worm : ArenaBossKind.Brain;
-                var definition = ArenaBossArchetypes.Boss(kind);
-                var boss = world.CreateEntity();
-                Vector2 size = definition.Size;
-                world.AddComponent(boss, new PositionComponent(_arena.Center.X - size.X / 2f, _arena.Top + 36));
-                world.AddComponent(boss, new VelocityComponent());
-                world.AddComponent(boss, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(boss, new StatsComponent(definition.Health, 1f, 0f, 1f));
-                world.AddComponent(boss, new EnemyComponent());
-                world.AddComponent(boss, new FactionComponent(Faction.Enemy));
-                world.AddComponent(boss, new SeekTargetComponent(Faction.Player));
-                world.AddComponent(boss, new DeathDespawnComponent(1f));
-                world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, definition.Speed));
-                world.AddComponent(boss, new ArenaBossComponent(kind));
-                world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
-                world.AddComponent(boss, new BossPresentationComponent(definition.Name));
-                world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));
-                world.AddComponent(boss, new ArenaVisualComponent(size, definition.Color, Color.Black, 3f, ArenaGlyphType.Octagon));
-                if (kind == ArenaBossKind.Eye)
-                    world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f));
-                else if (kind == ArenaBossKind.Brain)
-                    world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .055f, pulseFrequency: 1.35f));
-                Vector2 arenaCenter = new Vector2(_arena.Center.X, _arena.Center.Y);
-                if (kind == ArenaBossKind.Worm)
-                {
-                    world.RemoveComponent<ColliderComponent>(boss);
-                    world.RemoveComponent<EnemyComponent>(boss);
-                    world.RemoveComponent<FactionComponent>(boss);
-                    world.RemoveComponent<SeekTargetComponent>(boss);
-                    world.RemoveComponent<DeathDespawnComponent>(boss);
-                    world.RemoveComponent<ArenaEnemyComponent>(boss);
-                    world.RemoveComponent<ArenaVisualComponent>(boss);
-                    world.RemoveComponent<VelocityComponent>(boss);
-                    world.AddComponent(boss, new ArenaWormControllerComponent());
-                    SpawnWormSegments(world, boss, arenaCenter);
-                }
-                if (kind == ArenaBossKind.Eye)
-                    // Three linked, telegraphed dashes make the Eye an arena-wide dodge check rather than a slow chaser.
-                    world.AddComponent(boss, new BossPhaseSequenceComponent(
-                        new[] { "eye-tell", "eye-dash", "eye-tell", "eye-dash", "eye-tell", "eye-dash", "eye-recover" },
-                        new[] { .28f, .42f, .20f, .42f, .20f, .42f, 1.25f }));
-                else if (kind == ArenaBossKind.Brain)
-                {
-                    world.AddComponent(boss, new ArenaBrainStateComponent());
-                    SpawnBrainCreepers(world, boss, arenaCenter);
-                }
-                else if (kind != ArenaBossKind.Worm)
-                    world.AddComponent(boss, new ChaseTargetComponent(52f));
-                run.BossSpawnedWave = run.Wave;
-                world.AddComponent(runEntity, run);
-            }
-
-        }
-        private static bool HasBoss(World world)
-        {
-            foreach (var e in world.Query<ArenaBossComponent>())
-                if (!world.TryGetComponent<StatsComponent>(e, out var stats) || !stats.IsDead)
-                    return true;
-            return false;
-        }
-
-        private static void UpdateWormControllers(World world)
-        {
-            foreach (var controller in world.Query<ArenaWormControllerComponent, StatsComponent>())
-            {
-                float total = 0f, maximum = 0f;
-                foreach (var segment in world.Query<ArenaWormSegmentComponent, StatsComponent>())
-                {
-                    var stats = world.GetComponent<StatsComponent>(segment);
-                    if (!stats.IsDead) total += Math.Max(0f, stats.Health);
-                    maximum += stats.MaxHealth;
-                }
-                var controllerStats = world.GetComponent<StatsComponent>(controller);
-                controllerStats.MaxHealth = Math.Max(1f, maximum);
-                controllerStats.Health = total;
-                controllerStats.IsDead = total <= 0f;
-                world.AddComponent(controller, controllerStats);
-            }
-        }
-
-        internal static void SpawnWormSegments(World world, Entity head, Vector2 center)
-        {
-            int leaderId = head.Id;
-            for (int i = 0; i < 30; i++)
-            {
-                var segment = world.CreateEntity();
-                Vector2 size = new Vector2(52, 52);
-                float angle = i * MathF.Tau / 30f;
-                Vector2 start = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 155f;
-                world.AddComponent(segment, new PositionComponent(start.X - size.X * .5f, start.Y - size.Y * .5f));
-                world.AddComponent(segment, new VelocityComponent());
-                world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 52, 52), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(segment, new StatsComponent(28f, 1f, 0f, 1f));
-                world.AddComponent(segment, new EnemyComponent());
-                world.AddComponent(segment, new FactionComponent(Faction.Enemy));
-                world.AddComponent(segment, new DeathDespawnComponent(1f));
-                world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 138f));
-                if (i == 0) { world.AddComponent(segment, new SeekTargetComponent(Faction.Player)); world.AddComponent(segment, new ArenaLeapChargeComponent(.85f)); }
-                else world.AddComponent(segment, new FollowEntityComponent(leaderId, 205f, 46f));
-                world.AddComponent(segment, new ArenaWormSegmentComponent(138f));
-                world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Hexagon));
-                world.AddComponent(segment, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Wave, bankAngle: .17f, pulseFrequency: 2.4f, phase: i * .48f));
-                leaderId = segment.Id;
-            }
-        }
-
-        internal static void SpawnBrainGhosts(World world, Entity brain, Vector2 center)
-        {
-            // The actual brain occupies a random cell in a 2×2 formation.  The other three
-            // cells are exact mirrors, so the formation provides genuine ambiguity rather
-            // than merely decorating a boss that is always obvious in the centre.
-            Vector2[] cells =
-            {
-                new Vector2(-58f, -58f), new Vector2(58f, -58f),
-                new Vector2(-58f, 58f), new Vector2(58f, 58f)
-            };
-            int realIndex = Random.Shared.Next(cells.Length);
-            if (world.TryGetComponent<PositionComponent>(brain, out var brainPosition))
-            {
-                brainPosition.Value = center + cells[realIndex] - new Vector2(46f, 46f);
-                world.AddComponent(brain, brainPosition);
-            }
-            for (int i = 0; i < cells.Length; i++)
-            {
-                if (i == realIndex) continue;
-                var ghost = world.CreateEntity();
-                Vector2 offset = cells[i] - cells[realIndex];
-                Vector2 ghostPosition = center + cells[i] - new Vector2(46f, 46f);
-                world.AddComponent(ghost, new PositionComponent(ghostPosition.X, ghostPosition.Y));
-                world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 92, 92), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(ghost, new ArenaBrainGhostComponent(brain.Id, offset, 2.5f));
-                world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(92, 92), new Color(164, 92, 220), Color.Black, 3f, ArenaGlyphType.Octagon));
-            }
-        }
-
-        internal static void SpawnBrainCreepers(World world, Entity brain, Vector2 center)
-        {
-            for (int i = 0; i < 20; i++)
-            {
-                var creeper = world.CreateEntity();
-                float angle = i * MathF.Tau / 20f;
-                world.AddComponent(creeper, new PositionComponent(center.X + MathF.Cos(angle) * 118f - 9f, center.Y + MathF.Sin(angle) * 118f - 9f));
-                world.AddComponent(creeper, new VelocityComponent());
-                world.AddComponent(creeper, new ColliderComponent(new Rectangle(0, 0, 18, 18), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(creeper, new StatsComponent(5f, 1f, 0f, 1f));
-                world.AddComponent(creeper, new EnemyComponent());
-                world.AddComponent(creeper, new FactionComponent(Faction.Enemy));
-                world.AddComponent(creeper, new ArenaBrainCreeperComponent(brain.Id, angle));
-                world.AddComponent(creeper, new ArenaVisualComponent(new Vector2(18, 18), new Color(203, 104, 221), Color.Black, 2f, ArenaGlyphType.Circle));
-            }
-        }
-
-    }
-
     public class ArenaDashSystem
     {
         private KeyboardState _previousKeyboard;
@@ -1093,8 +927,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
-    /// <summary>Runs the False Mind's two-phase body/creeper behavior independently of generic boss action scheduling.</summary>
-    public class ArenaBrainSystem
+    // Kept temporarily as a source-reference while the extracted boss system is validated.
+    // It is not registered; ArenaBrainSystem now lives under Bosses/Systems.
+    internal class ArenaBrainSystemLegacy
     {
         public void Update(World world, float deltaTime)
         {
@@ -1156,7 +991,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         if (state.TeleportTellRemaining <= 0f)
                         {
                             Vector2 destination = state.PendingDestination;
-                            ArenaBossSystem.SpawnBrainGhosts(world, brain, destination);
+                            ArenaBossFactory.SpawnBrainGhosts(world, brain, destination);
                             state.TeleportTimer = 3.1f + (float)Random.Shared.NextDouble() * .75f;
                             state.PendingDestination = Vector2.Zero;
                         }

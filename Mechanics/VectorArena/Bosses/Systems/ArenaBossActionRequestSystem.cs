@@ -47,7 +47,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else if (request.ActionId == "brain-duplicates")
                 {
                     if (source != null && world.TryGetComponent<PositionComponent>(source, out var brainPosition)) center = ArenaEnemySystem.GetCenter(world, source, brainPosition.Value);
-                    ArenaBossSystem.SpawnBrainGhosts(world, source, center);
+                    ArenaBossFactory.SpawnBrainGhosts(world, source, center);
                 }
                 remove.Add(entity);
             }
