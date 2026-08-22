@@ -72,7 +72,7 @@ namespace ECS_Base.Mechanics.Dialogue.Systems
                         _spriteBatch.DrawString(_font, dialogue.SpeakerName.ToUpper(), new Vector2(boxX + 16, boxY + 8), new Color(255, 210, 90), 0f, Vector2.Zero, 0.9f, SpriteEffects.None, 0f);
                         _spriteBatch.DrawString(_font, dialogue.CurrentText, new Vector2(boxX + 20, boxY + 44), Color.White, 0f, Vector2.Zero, 0.85f, SpriteEffects.None, 0f);
 
-                        string prompt = dialogue.HasNextPage ? "Press [E/SPACE] Next >" : "Press [E/SPACE] Close";
+                        string prompt = dialogue.HasNextPage ? "Press [E] Next >" : "Press [E] Close";
                         Vector2 promptSize = _font.MeasureString(prompt) * 0.7f;
                         _spriteBatch.DrawString(_font, prompt, new Vector2(boxX + boxWidth - promptSize.X - 16, boxY + boxHeight - promptSize.Y - 8), new Color(160, 190, 220), 0f, Vector2.Zero, 0.7f, SpriteEffects.None, 0f);
                     }

@@ -75,7 +75,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             // 2. Draw Gliding / Action Helper HUD (Top-Right)
             if (_font != null)
             {
-                string infoText = "CONTROLS:\n[A/D or Arrows] Move\n[SPACE] Jump / Hold to GLIDE\n[W or UP at Wall] CLIMB\n[E or SPACE] Talk";
+                string infoText = "CONTROLS:\n[A/D or Arrows] Move\n[SPACE] Jump / Hold to GLIDE\n[W or UP at Wall] CLIMB\n[E] Talk";
                 Vector2 infoSize = _font.MeasureString(infoText) * 0.65f;
                 _spriteBatch.DrawString(_font, infoText, new Vector2(screenSize.X - infoSize.X - 24, 24), new Color(180, 210, 245), 0f, Vector2.Zero, 0.65f, SpriteEffects.None, 0f);
             }

@@ -15,7 +15,8 @@ namespace ECS_Base.Mechanics.Dialogue.Systems
         {
             var currentKeyboard = Keyboard.GetState();
             bool interactPressed = (currentKeyboard.IsKeyDown(Keys.E) && !_previousKeyboard.IsKeyDown(Keys.E)) ||
-                                  (currentKeyboard.IsKeyDown(Keys.Space) && !_previousKeyboard.IsKeyDown(Keys.Space));
+                                  (currentKeyboard.IsKeyDown(Keys.F) && !_previousKeyboard.IsKeyDown(Keys.F)) ||
+                                  (currentKeyboard.IsKeyDown(Keys.Enter) && !_previousKeyboard.IsKeyDown(Keys.Enter));
 
             // Find active player position
             Vector2 playerPos = Vector2.Zero;
