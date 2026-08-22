@@ -6,6 +6,7 @@ using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Dialogue.Components;
 using ECS_Base.Mechanics.Progression.Components;
 using ECS_Base.Mechanics.Platformer.Components;
+using ECS_Base.Mechanics.Interactive.Components;
 
 namespace ECS_Base.Mechanics.Hike.Data
 {
@@ -59,6 +60,9 @@ namespace ECS_Base.Mechanics.Hike.Data
             // Vector Slingshot Tether Nodes in Mid-Air Chasms
             CreateTetherNode(world, new Vector2(420, 220));
             CreateTetherNode(world, new Vector2(640, -480));
+
+            // Gravity Inversion Cave Zone
+            CreateGravityCave(world, new Vector2(160, -450), 300, 180);
 
             // Feather 2 on floating cliff island
             SpawnGoldenFeather(world, new Vector2(280, -140));
@@ -139,6 +143,14 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(node, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(node, new TetherNodeComponent(radius: 100f, launchForce: 650f));
             world.AddComponent(node, new ShapeComponent(ShapeComponent.ShapeType.Circle, new Color(100, 240, 255), new Vector2(28, 28)));
+        }
+
+        private static void CreateGravityCave(World world, Vector2 pos, int width, int height)
+        {
+            var cave = world.CreateEntity();
+            world.AddComponent(cave, new PositionComponent(pos.X, pos.Y));
+            world.AddComponent(cave, GravityZoneComponent.CreateInvertedCave(new Rectangle(0, 0, width, height)));
+            world.AddComponent(cave, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(160, 80, 240, 90), new Vector2(width, height)));
         }
     }
 }

@@ -16,6 +16,7 @@ using ECS_Base.Mechanics.PlayerController.Systems;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Rendering.Systems;
 using ECS_Base.Mechanics.Particles.Systems;
+using ECS_Base.Mechanics.Interactive.Systems;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Dialogue.Systems;
@@ -26,7 +27,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
     /// Vector Hike Prototype: A 2D cozy adventure platformer inspired by A Short Hike.
-    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, CRT vector shader, parallax silhouettes, particles, and dialogue.
+    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, sonar echo pulse, gravity caves, CRT vector shader, parallax silhouettes, particles, and dialogue.
     /// </summary>
     public class HikeConfig : IGameConfig
     {
@@ -46,10 +47,12 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new SlopeSurfingSystem());
             systemManager.AddSystem(new TetherSystem());
             systemManager.AddSystem(new WindZoneSystem());
+            systemManager.AddSystem(new GravityZoneSystem());
             systemManager.AddSystem(new MovementSystem());
             systemManager.AddSystem(new AvatarRotationSystem());
             systemManager.AddSystem(new StaminaSystem());
             systemManager.AddSystem(new DialogueSystem());
+            systemManager.AddSystem(new SonarPulseSystem(game.GraphicsDevice));
             systemManager.AddSystem(new HikeParticleSystem(game.GraphicsDevice));
 
             var collisionSystem = new CollisionSystem();
@@ -104,7 +107,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new AvatarRotationComponent(rotationSpeed: 12f));
             world.AddComponent(player, new StaminaComponent(segmentCount: 2, staminaPerSegment: 1.5f, rechargeRate: 4.0f));
 
-            // Generate Mountain Environment (Vector shapes, updrafts, tether nodes, feathers, NPCs)
+            // Generate Mountain Environment (Vector shapes, updrafts, tether nodes, gravity caves, feathers, NPCs)
             HikeGeneratorSystem.GenerateVectorMountain(world);
 
             // Register UI & Presentation Systems
