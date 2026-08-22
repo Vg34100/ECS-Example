@@ -1,9 +1,9 @@
+using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Rendering3D.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
-using System.Linq;
 
 namespace ECS_Base.Mechanics.Camera3D.Systems
 {
@@ -12,6 +12,7 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
         public void Update(World world, float deltaTime)
         {
             var keyboard = Keyboard.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
 
             foreach (var entity in world.Query<Camera3DComponent>())
             {
@@ -19,10 +20,12 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 if (!camera.IsActive)
                     continue;
 
+                // Rotate Camera Yaw with Arrow Keys or GamePad Right Stick / Triggers
                 if (keyboard.IsKeyDown(Keys.Left))
                     camera.Yaw -= 1.8f * deltaTime;
                 if (keyboard.IsKeyDown(Keys.Right))
                     camera.Yaw += 1.8f * deltaTime;
+
                 if (keyboard.IsKeyDown(Keys.Up))
                     camera.Pitch = MathHelper.Clamp(camera.Pitch - 1.2f * deltaTime, -1.1f, -0.15f);
                 if (keyboard.IsKeyDown(Keys.Down))

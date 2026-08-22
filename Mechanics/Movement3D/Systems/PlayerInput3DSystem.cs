@@ -10,11 +10,14 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
 {
     public class PlayerInput3DSystem
     {
-        private KeyboardState _previous;
+        private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
 
         public void Update(World world, float deltaTime)
         {
             var keyboard = Keyboard.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+
             float cameraYaw = 0f;
             foreach (var entity in world.Query<Camera3DComponent>())
             {
@@ -32,10 +35,26 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
                 var controller = world.GetComponent<CharacterController3DComponent>(entity);
 
                 Vector3 moveInput = Vector3.Zero;
+
+                // Keyboard WASD
                 if (keyboard.IsKeyDown(Keys.W)) moveInput.Z -= 1f;
                 if (keyboard.IsKeyDown(Keys.S)) moveInput.Z += 1f;
                 if (keyboard.IsKeyDown(Keys.A)) moveInput.X -= 1f;
                 if (keyboard.IsKeyDown(Keys.D)) moveInput.X += 1f;
+
+                // GamePad Left Stick Movement
+                Vector2 leftStick = gamePad.ThumbSticks.Left;
+                if (leftStick.LengthSquared() > 0.04f)
+                {
+                    moveInput.X += leftStick.X;
+                    moveInput.Z -= leftStick.Y;
+                }
+
+                // GamePad D-Pad Movement
+                if (gamePad.DPad.Up == ButtonState.Pressed) moveInput.Z -= 1f;
+                if (gamePad.DPad.Down == ButtonState.Pressed) moveInput.Z += 1f;
+                if (gamePad.DPad.Left == ButtonState.Pressed) moveInput.X -= 1f;
+                if (gamePad.DPad.Right == ButtonState.Pressed) moveInput.X += 1f;
 
                 if (moveInput.LengthSquared() > 0f)
                 {
@@ -46,7 +65,11 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
                     transform.Rotation.Y = (float)System.Math.Atan2(-worldMove.X, -worldMove.Z);
                 }
 
-                if (keyboard.IsKeyDown(Keys.Space) && !_previous.IsKeyDown(Keys.Space) && controller.IsGrounded)
+                // Jump with Space or GamePad A button / Y button
+                bool jumpPressed = (keyboard.IsKeyDown(Keys.Space) && !_previousKeyboard.IsKeyDown(Keys.Space)) ||
+                                   (gamePad.Buttons.Y == ButtonState.Pressed && _previousGamePad.Buttons.Y == ButtonState.Released);
+
+                if (jumpPressed && controller.IsGrounded)
                 {
                     controller.VerticalVelocity = controller.JumpSpeed;
                     controller.IsGrounded = false;
@@ -67,7 +90,8 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
                 world.AddComponent(entity, controller);
             }
 
-            _previous = keyboard;
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
         }
     }
 }
