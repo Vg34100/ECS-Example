@@ -1,0 +1,715 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ECS_Base.Mechanics.AI.Components;
+using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Camera.Components;
+using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Combat.Components;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.PlayerController.Components;
+using ECS_Base.Mechanics.Rendering.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.VectorArena.Components;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace ECS_Base.Mechanics.VectorArena.Systems
+{
+
+    public class ArenaVisualSystem
+    {
+        private readonly SpriteBatch _spriteBatch;
+        private readonly Texture2D _pixel;
+        private readonly Texture2D _trailBrush;
+        private readonly Texture2D _triangleMask;
+        private readonly Texture2D _diamondMask;
+        private readonly Texture2D _octagonMask;
+        private readonly Texture2D _circleMask;
+        private readonly Texture2D _pentagonMask;
+        private readonly Texture2D _hexagonMask;
+        private readonly Texture2D _plusMask;
+        private readonly Texture2D _roundedSquareMask;
+        private readonly GraphicsDevice _graphicsDevice;
+        private readonly CameraSystem _cameraSystem;
+        private readonly Rectangle _arena;
+
+        public ArenaVisualSystem(GraphicsDevice graphicsDevice, CameraSystem cameraSystem, Rectangle arena)
+        {
+            _graphicsDevice = graphicsDevice;
+            _spriteBatch = new SpriteBatch(graphicsDevice);
+            _pixel = new Texture2D(graphicsDevice, 1, 1);
+            _pixel.SetData(new[] { Color.White });
+            _trailBrush = CreateTrailBrush(graphicsDevice);
+            _triangleMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Triangle);
+            _diamondMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Diamond);
+            _octagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Octagon);
+            _circleMask = CreatePremultipliedCircleMask(graphicsDevice);
+            _pentagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Pentagon);
+            _hexagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Hexagon);
+            _plusMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Plus);
+            _roundedSquareMask = CreateRoundedSquareMask(graphicsDevice);
+            _cameraSystem = cameraSystem;
+            _arena = arena;
+        }
+
+        public void Update(World world, float deltaTime)
+        {
+            foreach (var entity in world.Query<ArenaVisualComponent>())
+            {
+                var visual = world.GetComponent<ArenaVisualComponent>(entity);
+                Vector2 target = visual.BaseSize;
+                bool isPlayer = world.HasComponent<PlayerComponent>(entity);
+                if (isPlayer && world.TryGetComponent<VelocityComponent>(entity, out var velocity))
+                {
+                    float speed = velocity.Value.Length();
+                    float speedDelta = speed - visual.LastMotionSpeed;
+                    if (MathF.Abs(speedDelta) > 24f) visual.AccelerationPulse = MathHelper.Clamp(MathF.Abs(speedDelta) / 170f, 0f, .22f);
+                    visual.AccelerationPulse = Math.Max(0f, visual.AccelerationPulse - deltaTime * 2.8f);
+                    float accelerationPulse = MathHelper.Clamp(speedDelta / 260f + visual.AccelerationPulse, -0.10f, 0.24f);
+                    float stretch = MathHelper.Clamp(speed / 180f + accelerationPulse, 0f, 0.32f);
+                    if (MathF.Abs(velocity.Value.Y) > MathF.Abs(velocity.Value.X))
+                        target = new Vector2(visual.BaseSize.X * (1f - stretch * .45f), visual.BaseSize.Y * (1f + stretch));
+                    else
+                        target = new Vector2(visual.BaseSize.X * (1f + stretch), visual.BaseSize.Y * (1f - stretch * .45f));
+                    visual.LastMotionSpeed = speed;
+                }
+                else if (isPlayer)
+                {
+                    visual.AccelerationPulse = Math.Max(0f, visual.AccelerationPulse - deltaTime * 2.8f);
+                    visual.LastMotionSpeed = 0f;
+                }
+                if (isPlayer && world.TryGetComponent<ArenaHurtFeedbackComponent>(entity, out var hurt))
+                {
+                    float progress = 1f - MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
+                    float punch = MathF.Sin(progress * MathF.PI);
+                    target *= 1f + punch * .24f;
+                }
+                if (visual.RecoilTimer > 0f)
+                {
+                    visual.RecoilTimer = Math.Max(0f, visual.RecoilTimer - deltaTime);
+                    target *= new Vector2(0.86f, 1.15f);
+                }
+                if (world.TryGetComponent<ArenaVisualMotionComponent>(entity, out var motion))
+                {
+                    motion.Phase += deltaTime;
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.ConstantSpin))
+                        visual.Rotation += motion.SpinRate * deltaTime;
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.MovementBank) && world.TryGetComponent<VelocityComponent>(entity, out var moving))
+                    {
+                        float speed = moving.Value.Length();
+                        float bank = speed > 4f ? MathHelper.Clamp(moving.Value.X / speed, -1f, 1f) * motion.BankAngle : 0f;
+                        // Smooth bank changes so a collider pushing an enemy against a wall
+                        // cannot make its presentation snap or accumulate a bad angle.
+                        float smoothedBank = MathHelper.Lerp(motion.AppliedBank, bank, MathHelper.Clamp(deltaTime * 8f, 0f, 1f));
+                        visual.Rotation += smoothedBank - motion.AppliedBank;
+                        motion.AppliedBank = smoothedBank;
+                    }
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.FaceTarget) && world.TryGetComponent<SeekTargetComponent>(entity, out var seek))
+                    {
+                        Entity targetEntity = EntityLookup.Find(world, seek.TargetId);
+                        if (targetEntity != null && world.TryGetComponent<PositionComponent>(targetEntity, out var targetPosition) && world.TryGetComponent<PositionComponent>(entity, out var selfPosition))
+                        {
+                            Vector2 offset = targetPosition.Value - selfPosition.Value;
+                            if (offset.LengthSquared() > .001f)
+                            {
+                                float desired = MathF.Atan2(offset.Y, offset.X) + MathF.PI * .5f;
+                                float difference = MathHelper.WrapAngle(desired - visual.Rotation);
+                                visual.Rotation += difference * MathHelper.Clamp(deltaTime * 5f, 0f, 1f);
+                            }
+                        }
+                    }
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.Wave))
+                    {
+                        float wave = MathF.Sin(motion.Phase * motion.PulseFrequency) * motion.BankAngle;
+                        visual.Rotation += wave - motion.AppliedWave;
+                        motion.AppliedWave = wave;
+                    }
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.Pulse))
+                        target *= 1f + MathF.Sin(motion.Phase * motion.PulseFrequency) * motion.PulseAmount;
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.ChargeAnticipation) && world.TryGetComponent<ArenaLeapChargeComponent>(entity, out var leap) && leap.IsWindingUp)
+                    {
+                        // A non-uniform ellipse is rotated into the exact locked leap vector,
+                        // not merely one of the screen axes.
+                        float desired = MathF.Atan2(leap.Direction.Y, leap.Direction.X);
+                        visual.Rotation += MathHelper.WrapAngle(desired - visual.Rotation) * MathHelper.Clamp(deltaTime * 13f, 0f, 1f);
+                        // A readable anticipation, not a cartoon snap: Charger is a circle, so this needs to stay restrained.
+                        target *= new Vector2(1.15f, .88f);
+                    }
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.KnockbackSpin) && world.TryGetComponent<KnockbackComponent>(entity, out var knockback))
+                    {
+                        float direction = knockback.Velocity.X < 0f ? -1f : 1f;
+                        visual.Rotation += direction * motion.SpinRate * MathHelper.Clamp(knockback.Velocity.Length() / 300f, .25f, 2.2f) * deltaTime;
+                    }
+                    world.AddComponent(entity, motion);
+                }
+                if (world.TryGetComponent<TimedRadialFireComponent>(entity, out var radial) && radial.Cooldown > radial.Interval - .10f)
+                    target *= 1.15f;
+                if (world.TryGetComponent<DamageFlashComponent>(entity, out var impactFlash) && impactFlash.FlashOn)
+                    target *= Math.Max(visual.BaseSize.X, visual.BaseSize.Y) >= 48f ? 1.04f : 1.09f;
+                if (isPlayer)
+                {
+                    // Spring response belongs to the controllable player; enemy silhouettes remain crisp and readable.
+                    visual.DeformationVelocity += (target - visual.DisplaySize) * (190f * deltaTime) - visual.DeformationVelocity * (15f * deltaTime);
+                    visual.DisplaySize += visual.DeformationVelocity * deltaTime;
+                }
+                else
+                {
+                    // Pulse, recoil and anticipation ease into their target dimensions.
+                    // This also prevents the old one-frame growth that read as an offset jump.
+                    visual.DisplaySize = Vector2.Lerp(visual.DisplaySize, target, MathHelper.Clamp(deltaTime * 12f, 0f, 1f));
+                    visual.DeformationVelocity = Vector2.Zero;
+                }
+                world.AddComponent(entity, visual);
+            }
+        }
+
+        public void Draw(World world)
+        {
+            _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
+            _spriteBatch.Draw(_pixel, _arena, new Color(34, 24, 42));
+            foreach (var entity in world.Query<ArenaTrailComponent>())
+            {
+                var trail = world.GetComponent<ArenaTrailComponent>(entity);
+                DrawTrail(trail);
+            }
+            foreach (var entity in world.Query<PlayerComponent, ArenaAimComponent, PositionComponent>())
+            {
+                var aim = world.GetComponent<ArenaAimComponent>(entity);
+                if (!aim.HasAim) continue;
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(14f, 14f);
+                Vector2 reticle = center + aim.Direction * 42f;
+                DrawSmoothCircle(reticle, 4f, new Color(235, 240, 244, 210));
+            }
+            DrawFeedback(world);
+            DrawOffscreenEnemyMarkers(world);
+            foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
+            {
+                if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
+                    continue;
+                var visual = world.GetComponent<ArenaVisualComponent>(entity);
+                if (world.TryGetComponent<DamageFlashComponent>(entity, out var flash) && flash.FlashOn)
+                    visual.FillColor = flash.FlashColor;
+                if (world.HasComponent<PlayerComponent>(entity) && world.TryGetComponent<ArenaHurtFeedbackComponent>(entity, out var hurt))
+                {
+                    float progress = 1f - MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
+                    float punch = MathF.Sin(progress * MathF.PI);
+                    visual.FillColor = Color.Lerp(visual.FillColor, new Color(245, 58, 72), .82f * punch);
+                    visual.DisplaySize *= 1f + punch * .16f;
+                }
+                var pos = world.GetComponent<PositionComponent>(entity).Value + (visual.BaseSize - visual.DisplaySize) * .5f;
+                DrawGlyph(pos, visual);
+            }
+            _spriteBatch.End();
+        }
+
+        private void DrawTrail(ArenaTrailComponent trail)
+        {
+            if (trail.Count < 1) return;
+            // Afterimage version: discrete player-shaped shadow frames, sampled from real movement history.
+            const float afterimageLife = .62f;
+            for (int i = 0; i < trail.Count; i++)
+            {
+                var frame = trail.GetOldest(i);
+                float freshness = MathHelper.Clamp(1f - frame.Age / afterimageLife, 0f, 1f);
+                if (freshness <= .03f) continue;
+                float size = MathHelper.Lerp(7f, 28f, freshness);
+                var bounds = new Rectangle((int)(frame.Position.X - size * .5f), (int)(frame.Position.Y - size * .5f), (int)size, (int)size);
+                _spriteBatch.Draw(_roundedSquareMask, new Rectangle(bounds.X + 2, bounds.Y + 3, bounds.Width, bounds.Height), new Color(5, 4, 10, (int)(freshness * 95f)));
+                _spriteBatch.Draw(_roundedSquareMask, bounds, new Color(54, 42, 76, (int)(freshness * 72f)));
+            }
+            return;
+            for (int i = 0; i < trail.Count - 1; i++)
+            {
+                ArenaTrailPoint a = trail.GetOldest(i);
+                ArenaTrailPoint b = trail.GetOldest(i + 1);
+                float age = (a.Age + b.Age) * 0.5f;
+                float life = .18f + trail.Strength * .36f;
+                float freshness = MathHelper.Clamp(1f - age / life, 0f, 1f);
+                Vector2 direction = b.Position - a.Position;
+                if (direction.LengthSquared() < 0.01f) continue;
+                direction.Normalize();
+                Vector2 perpendicular = new Vector2(-direction.Y, direction.X);
+                // The plume leaves the player's exact center, then develops its wave farther back.
+                float wind = MathF.Sin(trail.FlowTime * 10f - age * 15f) * MathHelper.Lerp(.3f, 1.4f, trail.Strength) * freshness * (1f - freshness);
+                float halfWidth = MathHelper.Lerp(.65f, MathHelper.Lerp(3.5f, 8f, trail.Strength), freshness);
+                Vector2 offset = perpendicular * wind;
+                Vector2 midpoint = (a.Position + b.Position) * 0.5f + offset;
+                float length = Vector2.Distance(a.Position, b.Position) + halfWidth * 2f;
+                float rotation = MathF.Atan2(direction.Y, direction.X);
+                DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 2f, new Color(205, 212, 216, (int)(freshness * MathHelper.Lerp(75f, 170f, trail.Strength))));
+                if (freshness > 0.32f)
+                {
+                    DrawSoftTrailSegment(midpoint, rotation, length, halfWidth * 0.72f, new Color(255, 255, 255, (int)(freshness * MathHelper.Lerp(55f, 135f, trail.Strength))));
+                }
+            }
+        }
+
+        private void DrawFeedback(World world)
+        {
+            // Support effects are intentionally rendered from the same relationship components that apply damage modifiers.
+            foreach (var provider in world.Query<NearbyAllyProtectionComponent, PositionComponent, StatsComponent>())
+            {
+                if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
+                var protection = world.GetComponent<NearbyAllyProtectionComponent>(provider);
+                Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
+                Entity target = EntityLookup.Find(world, protection.ProtectedEntityId);
+                if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
+                Vector2 protectedCenter = ArenaEnemySystem.GetCenter(world, target, targetPosition.Value);
+                DrawLine(origin, protectedCenter, new Color(102, 165, 255, 175), 2f);
+                DrawSmoothCircle(protectedCenter, 24f, new Color(34, 43, 52, 52));
+                DrawSmoothCircle(protectedCenter, 21f, new Color(5, 8, 12, 12));
+            }
+            foreach (var provider in world.Query<AreaAllyProtectionComponent, PositionComponent, StatsComponent>())
+            {
+                if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
+                var protection = world.GetComponent<AreaAllyProtectionComponent>(provider);
+                Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
+                // Two antialiased circle masks give the Warder a defined vector rim rather
+                // than the fuzzy, low-contrast disc it previously read as.
+                DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(21, 51, 38, 54));
+                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(3, 8, 6, 12));
+            }
+            // Impact stains deliberately render before projectiles and actors, so deaths leave a little color in the arena.
+            foreach (var entity in world.Query<ArenaSplatterComponent, PositionComponent>())
+            {
+                var splatter = world.GetComponent<ArenaSplatterComponent>(entity);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                Color fill = new Color((byte)(splatter.Color.R * .82f), (byte)(splatter.Color.G * .82f), (byte)(splatter.Color.B * .82f), (byte)255);
+                DrawSmoothCircle(center, splatter.Radius, fill);
+                DrawSmoothCircle(center + new Vector2(splatter.Radius * .52f, -splatter.Radius * .26f), splatter.Radius * .52f, fill);
+            }
+            foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
+            {
+                var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(projectile.IsPlayerOwned ? 3f : 5f);
+                float radius = projectile.IsPlayerOwned ? 3.5f : 5.5f;
+                Color fill = projectile.IsPlayerOwned ? new Color(240, 244, 238) : new Color(238, 72, 82);
+                // Deliberately drawn as a larger vector disc with an offset ink shadow, not a pixel tile.
+                DrawSmoothCircle(center + new Vector2(1.5f, 2f), radius + 1f, new Color(12, 10, 16, 210));
+                DrawSmoothCircle(center, radius, fill);
+            }
+            foreach (var entity in world.Query<ArenaDeathRingComponent, PositionComponent>())
+            {
+                var ring = world.GetComponent<ArenaDeathRingComponent>(entity);
+                float fade = MathHelper.Clamp(ring.Lifetime / ring.InitialLifetime, 0f, 1f);
+                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, ring.Radius), new Color(ring.Color.R, ring.Color.G, ring.Color.B, (byte)(fade * 255f)), 2.5f);
+            }
+            foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
+            {
+                var ray = world.GetComponent<ArenaRayComponent>(entity);
+                Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
+                DrawLine(start, start + ray.Direction * ray.Range, new Color(245, 238, 214, 190), 3f);
+                DrawLine(start, start + ray.Direction * ray.Range, Color.White, 1f);
+            }
+            foreach (var entity in world.Query<AreaEffectVisualComponent, PositionComponent>())
+            {
+                if (!world.TryGetComponent<AreaDamageComponent>(entity, out var area)) continue;
+                Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
+                float progress = area.HasApplied
+                    ? 1f - MathHelper.Clamp(area.VisualRemaining / Math.Max(.001f, area.VisualLifetime), 0f, 1f)
+                    : MathHelper.Clamp(1f - area.Delay / .2f, 0f, 1f);
+                float eased = MathF.Sin(progress * MathF.PI * .5f);
+                float radius = area.HasApplied ? MathHelper.Lerp(24f, area.Radius, eased) : MathHelper.Lerp(9f, 24f, eased);
+                float alpha = area.HasApplied ? MathHelper.Lerp(255f, 0f, progress) : 255f;
+                Color red = new Color((byte)92, (byte)18, (byte)32, (byte)alpha);
+                DrawSmoothCircle(position, radius, red);
+            }
+            foreach (var entity in world.Query<ArenaBlackHoleComponent, PositionComponent>())
+            {
+                var hole = world.GetComponent<ArenaBlackHoleComponent>(entity);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                float life = MathHelper.Clamp(hole.Remaining / hole.InitialRemaining, 0f, 1f);
+                float pulse = 1f + MathF.Sin(hole.Remaining * 9f) * .08f;
+                DrawSmoothCircle(center + new Vector2(3f, 4f), 31f * pulse, new Color(9, 6, 16, 240));
+                DrawSmoothCircle(center, 27f * pulse, new Color(64, 31, 104, 255));
+                DrawSmoothCircle(center, 13f * pulse, new Color(7, 5, 12, 255));
+                DrawPolygon(Octagon(center, hole.Radius), new Color((byte)178, (byte)121, (byte)235, (byte)(105f * life)), 2f);
+            }
+            foreach (var field in world.Query<ArenaFreezeFieldComponent, PositionComponent>())
+            {
+                var freeze = world.GetComponent<ArenaFreezeFieldComponent>(field);
+                Vector2 center = world.GetComponent<PositionComponent>(field).Value;
+                float life = MathHelper.Clamp(freeze.Remaining / freeze.InitialRemaining, 0f, 1f);
+                DrawSmoothCircle(center, freeze.Radius, new Color((byte)84, (byte)184, (byte)235, (byte)(32f * life)));
+                DrawPolygon(Octagon(center, freeze.Radius), new Color((byte)160, (byte)234, (byte)255, (byte)(210f * life)), 2f);
+                DrawPolygon(Octagon(center, freeze.Radius * .74f), new Color((byte)135, (byte)218, (byte)255, (byte)(125f * life)), 1f);
+            }
+            foreach (var player in world.Query<PlayerComponent, TimedDamageModifierComponent, PositionComponent>())
+            {
+                var shield = world.GetComponent<TimedDamageModifierComponent>(player);
+                if (shield.Multiplier > 0f) continue;
+                Vector2 center = ArenaEnemySystem.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value);
+                float pulse = 1f + MathF.Sin(shield.Remaining * 10f) * .06f;
+                DrawSmoothCircle(center, 25f * pulse, new Color((byte)94, (byte)151, (byte)255, (byte)42));
+                DrawPolygon(Octagon(center, 27f * pulse), new Color((byte)158, (byte)205, (byte)255, (byte)215), 2f);
+            }
+            foreach (var entity in world.Query<ArenaSpawnTelegraphComponent, PositionComponent>())
+            {
+                var telegraph = world.GetComponent<ArenaSpawnTelegraphComponent>(entity);
+                float progress = 1f - telegraph.Lifetime / telegraph.InitialLifetime;
+                float radius = MathHelper.Lerp(3f, telegraph.Radius, progress);
+                byte alpha = (byte)(MathHelper.Clamp(1f - progress, 0f, 1f) * 150f);
+                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, radius), new Color((byte)220, (byte)228, (byte)235, alpha), 1.2f);
+            }
+            foreach (var entity in world.Query<ArenaDashTelegraphComponent, PositionComponent>())
+            {
+                var telegraph = world.GetComponent<ArenaDashTelegraphComponent>(entity);
+                float fade = MathHelper.Clamp(telegraph.Lifetime / telegraph.InitialLifetime, 0f, 1f);
+                Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
+                DrawLine(start, start + telegraph.Direction * 420f, new Color((byte)255, (byte)108, (byte)124, (byte)(fade * 190f)), 3.5f);
+                DrawLine(start, start + telegraph.Direction * 420f, new Color((byte)255, (byte)232, (byte)214, (byte)(fade * 220f)), 1f);
+            }
+            foreach (var entity in world.Query<TelegraphedLineHazardComponent, PositionComponent>())
+            {
+                var beam = world.GetComponent<TelegraphedLineHazardComponent>(entity);
+                Vector2 start = world.GetComponent<PositionComponent>(entity).Value;
+                Color color = beam.IsActive ? new Color(255, 109, 188, 225) : new Color(255, 156, 211, 125);
+                DrawLine(start, start + beam.Direction * beam.Range, color, beam.IsActive ? 4f : 1f);
+                float capRadius = beam.IsActive ? 2f : .75f;
+                DrawSmoothCircle(start, capRadius, color);
+                DrawSmoothCircle(start + beam.Direction * beam.Range, capRadius, color);
+            }
+            foreach (var entity in world.Query<ArenaShardComponent, PositionComponent>())
+            {
+                var shard = world.GetComponent<ArenaShardComponent>(entity);
+                float fade = MathHelper.Clamp(shard.Lifetime / shard.InitialLifetime, 0f, 1f);
+                Color color = new Color(shard.Color.R, shard.Color.G, shard.Color.B, (byte)(fade * 220f));
+                Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
+                DrawLine(position - shard.Direction * shard.Length * (1f - fade), position + shard.Direction * shard.Length * fade, color, shard.Length >= 10f ? 3.5f : 1.5f);
+            }
+            foreach (var entity in world.Query<ArenaMuzzleFlashComponent, PositionComponent>())
+            {
+                var flash = world.GetComponent<ArenaMuzzleFlashComponent>(entity);
+                float fade = MathHelper.Clamp(flash.Lifetime / flash.InitialLifetime, 0f, 1f);
+                Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
+                DrawLine(position - flash.Direction * 3f, position + flash.Direction * (8f + fade * 5f), new Color((byte)255, (byte)255, (byte)255, (byte)(fade * 230f)), 2f);
+            }
+        }
+
+        private void DrawOffscreenEnemyMarkers(World world)
+        {
+            CameraComponent camera = default;
+            bool hasCamera = false;
+            foreach (var entity in world.Query<CameraComponent>()) { camera = world.GetComponent<CameraComponent>(entity); hasCamera = true; break; }
+            if (!hasCamera) return;
+            Vector2 visible = new Vector2(_graphicsDevice.Viewport.Width, _graphicsDevice.Viewport.Height) / camera.Zoom;
+            float left = camera.Position.X, top = camera.Position.Y;
+            float right = left + visible.X, bottom = top + visible.Y;
+            foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent, StatsComponent>())
+            {
+                if (world.GetComponent<StatsComponent>(enemy).IsDead) continue;
+                Vector2 target = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
+                if (target.X >= left && target.X <= right && target.Y >= top && target.Y <= bottom) continue;
+                Vector2 clamped = new Vector2(MathHelper.Clamp(target.X, left + 18f, right - 18f), MathHelper.Clamp(target.Y, top + 18f, bottom - 18f));
+                Vector2 direction = target - clamped;
+                if (direction.LengthSquared() < .01f) continue;
+                direction.Normalize();
+                Vector2 side = new Vector2(-direction.Y, direction.X) * 4f;
+                Color color = world.TryGetComponent<ArenaBossComponent>(enemy, out _) ? new Color(255, 225, 135) : new Color(220, 228, 235, 180);
+                DrawFilledPolygon(new[] { clamped + direction * 8f, clamped - direction * 5f + side, clamped - direction * 5f - side }, color);
+            }
+        }
+
+        private void DrawSoftTrailSegment(Vector2 position, float rotation, float length, float width, Color color)
+        {
+            _spriteBatch.Draw(_trailBrush, position, null, color, rotation, new Vector2(16f, 16f), new Vector2(length / 32f, width / 32f), SpriteEffects.None, 0f);
+        }
+
+        private static Texture2D CreateTrailBrush(GraphicsDevice graphicsDevice)
+        {
+            const int size = 32;
+            var brush = new Texture2D(graphicsDevice, size, size);
+            var data = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - size * 0.5f) / (size * 0.5f);
+                float dy = (y + 0.5f - size * 0.5f) / (size * 0.5f);
+                float alpha = MathHelper.Clamp(1f - MathF.Sqrt(dx * dx + dy * dy), 0f, 1f);
+                data[y * size + x] = new Color((byte)255, (byte)255, (byte)255, (byte)(alpha * alpha * 255f));
+            }
+            brush.SetData(data);
+            return brush;
+        }
+
+        private static Texture2D CreatePremultipliedGlyphMask(GraphicsDevice graphicsDevice, ArenaGlyphType glyph)
+        {
+            const int size = 128, supersample = 4;
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int coverage = 0;
+                for (int sy = 0; sy < supersample; sy++) for (int sx = 0; sx < supersample; sx++)
+                {
+                    float px = ((x + (sx + .5f) / supersample) / size) * 2f - 1f;
+                    float py = ((y + (sy + .5f) / supersample) / size) * 2f - 1f;
+                    var point = new Vector2(px, py);
+                    bool inside = glyph switch
+                    {
+                        ArenaGlyphType.Triangle => IsRoundedTriangle(point),
+                        ArenaGlyphType.Diamond => IsRoundedDiamond(point),
+                        ArenaGlyphType.Pentagon => IsRoundedRegularPolygon(point, 5, -MathF.PI / 2f),
+                        ArenaGlyphType.Hexagon => IsRoundedRegularPolygon(point, 6, MathF.PI / 6f),
+                        ArenaGlyphType.Plus => IsRoundedPlus(point),
+                        _ => MathF.Max(MathF.Abs(px), MathF.Abs(py)) + .4142f * MathF.Min(MathF.Abs(px), MathF.Abs(py)) <= .82f
+                    };
+                    if (inside) coverage++;
+                }
+                byte alpha = (byte)(coverage * 255 / (supersample * supersample));
+                // AlphaBlend is premultiplied: fully transparent texels must have zero RGB too.
+                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+            }
+            texture.SetData(pixels);
+            return texture;
+        }
+
+        private static bool IsRoundedTriangle(Vector2 point)
+        {
+            Vector2 center = new Vector2(0f, .16f);
+            // Base width follows the equilateral-triangle ratio for this 1.22-unit height.
+            Vector2[] vertices = { Vector2.Lerp(new Vector2(0f, -.64f), center, .13f), Vector2.Lerp(new Vector2(.705f, .58f), center, .13f), Vector2.Lerp(new Vector2(-.705f, .58f), center, .13f) };
+            return IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= .105f;
+        }
+
+        private static bool IsRoundedDiamond(Vector2 point)
+        {
+            Vector2[] vertices = { new Vector2(0f, -.69f), new Vector2(.69f, 0f), new Vector2(0f, .69f), new Vector2(-.69f, 0f) };
+            return IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= .12f;
+        }
+
+        private static bool IsRoundedRegularPolygon(Vector2 point, int sides, float startAngle)
+        {
+            var vertices = new Vector2[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float angle = startAngle + MathF.Tau * i / sides;
+                vertices[i] = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * .68f;
+            }
+            return IsInsideConvex(point, vertices) || DistanceToPolygon(point, vertices) <= .105f;
+        }
+
+        private static bool IsRoundedPlus(Vector2 point)
+        {
+            // Thick crossbars retain the rectangular Wall silhouette, while rounded corners
+            // keep it in the same softened vector language as the other arena glyphs.
+            return IsInsideRoundedRectangle(point, .75f, .32f, .13f) ||
+                   IsInsideRoundedRectangle(point, .32f, .75f, .13f);
+        }
+
+        private static bool IsInsideRoundedRectangle(Vector2 point, float halfWidth, float halfHeight, float radius)
+        {
+            float dx = Math.Max(MathF.Abs(point.X) - (halfWidth - radius), 0f);
+            float dy = Math.Max(MathF.Abs(point.Y) - (halfHeight - radius), 0f);
+            return dx * dx + dy * dy <= radius * radius;
+        }
+
+        private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)
+        {
+            Vector2 edge = b - a;
+            float t = MathHelper.Clamp(Vector2.Dot(point - a, edge) / edge.LengthSquared(), 0f, 1f);
+            return Vector2.Distance(point, a + edge * t);
+        }
+
+        private static bool IsInsideConvex(Vector2 point, Vector2[] vertices)
+        {
+            float sign = 0f;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector2 edge = vertices[(i + 1) % vertices.Length] - vertices[i];
+                float cross = edge.X * (point.Y - vertices[i].Y) - edge.Y * (point.X - vertices[i].X);
+                if (MathF.Abs(cross) < .0001f) continue;
+                if (sign == 0f) sign = MathF.Sign(cross); else if (MathF.Sign(cross) != sign) return false;
+            }
+            return true;
+        }
+
+        private static float DistanceToPolygon(Vector2 point, Vector2[] vertices)
+        {
+            float nearest = float.MaxValue;
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector2 a = vertices[i], b = vertices[(i + 1) % vertices.Length], edge = b - a;
+                float t = MathHelper.Clamp(Vector2.Dot(point - a, edge) / edge.LengthSquared(), 0f, 1f);
+                nearest = Math.Min(nearest, Vector2.Distance(point, a + edge * t));
+            }
+            return nearest;
+        }
+
+        private static Texture2D CreateRoundedSquareMask(GraphicsDevice graphicsDevice)
+        {
+            const int size = 128, supersample = 4;
+            var texture = new Texture2D(graphicsDevice, size, size); var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int coverage = 0;
+                for (int sy = 0; sy < supersample; sy++) for (int sx = 0; sx < supersample; sx++)
+                {
+                    float px = MathF.Abs(((x + (sx + .5f) / supersample) / size) * 2f - 1f);
+                    float py = MathF.Abs(((y + (sy + .5f) / supersample) / size) * 2f - 1f);
+                    float dx = Math.Max(px - .68f, 0f), dy = Math.Max(py - .68f, 0f);
+                    if (dx * dx + dy * dy <= .14f * .14f) coverage++;
+                }
+                byte alpha = (byte)(coverage * 255 / (supersample * supersample)); pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+            }
+            texture.SetData(pixels); return texture;
+        }
+
+        private static Texture2D CreatePremultipliedCircleMask(GraphicsDevice graphicsDevice)
+        {
+            // Warder fields are much larger than bullets, so use a denser mask than the
+            // original 128px version to keep their expanded edge genuinely smooth.
+            const int size = 256, supersample = 4;
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int coverage = 0;
+                for (int sy = 0; sy < supersample; sy++) for (int sx = 0; sx < supersample; sx++)
+                {
+                    float px = ((x + (sx + .5f) / supersample) / size) * 2f - 1f;
+                    float py = ((y + (sy + .5f) / supersample) / size) * 2f - 1f;
+                    if (px * px + py * py <= .82f * .82f) coverage++;
+                }
+                byte alpha = (byte)(coverage * 255 / (supersample * supersample));
+                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+            }
+            texture.SetData(pixels);
+            return texture;
+        }
+
+        private void DrawSmoothCircle(Vector2 center, float radius, Color color)
+        {
+            int diameter = Math.Max(1, (int)MathF.Ceiling(radius * 2f));
+            _spriteBatch.Draw(_circleMask, new Rectangle((int)(center.X - radius), (int)(center.Y - radius), diameter, diameter), color);
+        }
+
+        private void DrawGlyph(Vector2 position, ArenaVisualComponent visual)
+        {
+            float width = Math.Max(1, visual.DisplaySize.X);
+            float height = Math.Max(1, visual.DisplaySize.Y);
+            Vector2 center = position + new Vector2(width, height) * .5f;
+            if (visual.Glyph == ArenaGlyphType.Square)
+            {
+                DrawRotatedGlyph(_roundedSquareMask, center + new Vector2(2f, 3f), width, height, visual.Rotation, new Color(10, 8, 14, 210));
+                DrawRotatedGlyph(_roundedSquareMask, center, width, height, visual.Rotation, visual.FillColor);
+                return;
+            }
+
+            Texture2D mask = visual.Glyph switch
+            {
+                ArenaGlyphType.Triangle => _triangleMask,
+                ArenaGlyphType.Diamond or ArenaGlyphType.Pickup => _diamondMask,
+                ArenaGlyphType.Circle => _circleMask,
+                ArenaGlyphType.Pentagon => _pentagonMask,
+                ArenaGlyphType.Hexagon => _hexagonMask,
+                ArenaGlyphType.Plus => _plusMask,
+                _ => _octagonMask
+            };
+            float glyphScale = visual.Glyph == ArenaGlyphType.Triangle ? 1.25f : 1f;
+            float drawWidth = width * glyphScale, drawHeight = height * glyphScale;
+            DrawRotatedGlyph(mask, center + new Vector2(2f, 3f), drawWidth, drawHeight, visual.Rotation, new Color(10, 8, 14, 210));
+            DrawRotatedGlyph(mask, center, drawWidth, drawHeight, visual.Rotation, visual.FillColor);
+            return;
+
+            Vector2 legacyCenter = position + new Vector2(width, height) * 0.5f;
+            Vector2[] points = visual.Glyph switch
+            {
+                ArenaGlyphType.Triangle => new[]
+                {
+                    legacyCenter + new Vector2(0, -height * 0.65f), legacyCenter + new Vector2(width * 0.6f, height * 0.5f), legacyCenter + new Vector2(-width * 0.6f, height * 0.5f)
+                },
+                ArenaGlyphType.Diamond => new[]
+                {
+                    legacyCenter + new Vector2(0, -height * 0.65f), legacyCenter + new Vector2(width * 0.65f, 0), legacyCenter + new Vector2(0, height * 0.65f), legacyCenter + new Vector2(-width * 0.65f, 0)
+                },
+                ArenaGlyphType.Octagon => Octagon(legacyCenter, Math.Max(width, height) * 0.62f),
+                _ => new[]
+                {
+                    legacyCenter + new Vector2(0, -height * 0.5f), legacyCenter + new Vector2(width * 0.5f, 0), legacyCenter + new Vector2(0, height * 0.5f), legacyCenter + new Vector2(-width * 0.5f, 0)
+                }
+            };
+            // Ink shadow gives the shapes separation without the chunky nested outline that made small triangles look pixelated.
+            Vector2[] shadow = new Vector2[points.Length];
+            for (int i = 0; i < points.Length; i++) shadow[i] = points[i] + new Vector2(2f, 3f);
+            DrawFilledPolygon(shadow, new Color(10, 8, 14, 210));
+            DrawFilledPolygon(ScalePoints(points, legacyCenter, 0.90f), visual.FillColor);
+            if (visual.Glyph == ArenaGlyphType.Octagon)
+                _spriteBatch.Draw(_pixel, new Rectangle((int)legacyCenter.X - 2, (int)legacyCenter.Y - 2, 4, 4), visual.FillColor);
+        }
+
+        private void DrawRotatedGlyph(Texture2D texture, Vector2 center, float width, float height, float rotation, Color color)
+        {
+            _spriteBatch.Draw(texture, center, null, color, rotation,
+                new Vector2(texture.Width * .5f, texture.Height * .5f),
+                new Vector2(width / texture.Width, height / texture.Height), SpriteEffects.None, 0f);
+        }
+
+        private static Vector2[] ScalePoints(Vector2[] points, Vector2 center, float scale)
+        {
+            var scaled = new Vector2[points.Length];
+            for (int i = 0; i < points.Length; i++)
+                scaled[i] = center + (points[i] - center) * scale;
+            return scaled;
+        }
+
+        private static Vector2[] Octagon(Vector2 center, float radius)
+        {
+            var points = new Vector2[8];
+            for (int i = 0; i < points.Length; i++)
+            {
+                float angle = MathF.PI / 8f + i * MathF.Tau / 8f;
+                points[i] = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+            }
+            return points;
+        }
+
+        private void DrawPolygon(Vector2[] points, Color color, float thickness)
+        {
+            for (int i = 0; i < points.Length; i++)
+                DrawLine(points[i], points[(i + 1) % points.Length], color, thickness);
+        }
+
+        private void DrawFilledPolygon(Vector2[] points, Color color)
+        {
+            float minY = points[0].Y;
+            float maxY = points[0].Y;
+            for (int i = 1; i < points.Length; i++)
+            {
+                minY = Math.Min(minY, points[i].Y);
+                maxY = Math.Max(maxY, points[i].Y);
+            }
+            for (int y = (int)MathF.Ceiling(minY); y <= (int)MathF.Floor(maxY); y++)
+            {
+                var intersections = new List<float>();
+                for (int i = 0; i < points.Length; i++)
+                {
+                    Vector2 a = points[i];
+                    Vector2 b = points[(i + 1) % points.Length];
+                    if ((a.Y <= y && b.Y > y) || (b.Y <= y && a.Y > y))
+                        intersections.Add(a.X + (y - a.Y) * (b.X - a.X) / (b.Y - a.Y));
+                }
+                intersections.Sort();
+                for (int i = 0; i + 1 < intersections.Count; i += 2)
+                {
+                    int left = (int)MathF.Ceiling(intersections[i]);
+                    int right = (int)MathF.Floor(intersections[i + 1]);
+                    if (right >= left)
+                        _spriteBatch.Draw(_pixel, new Rectangle(left, y, right - left + 1, 1), color);
+                }
+            }
+        }
+
+        private void DrawLine(Vector2 start, Vector2 end, Color color, float thickness)
+        {
+            Vector2 delta = end - start;
+            _spriteBatch.Draw(_pixel, start, null, color, MathF.Atan2(delta.Y, delta.X), Vector2.Zero, new Vector2(delta.Length(), thickness), SpriteEffects.None, 0f);
+        }
+    }
+
+    /// <summary>Dedicated full-screen state treatment for menu, upgrade, and results screens.
+    /// It is drawn after the arena but before the shared UI panels, so these screens never read
+    /// as text laid on top of live gameplay.</summary>
+}
