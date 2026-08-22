@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Platformer.Components;
+using ECS_Base.Mechanics.Collision.Components;
 
 namespace ECS_Base.Mechanics.Stats.Systems
 {

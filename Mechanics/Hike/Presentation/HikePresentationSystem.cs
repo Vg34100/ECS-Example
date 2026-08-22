@@ -31,7 +31,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _graphicsDevice.Viewport.Height > 0 ? _graphicsDevice.Viewport.Height : 720
             );
 
-            _spriteBatch.Begin(SamplerState.PointClamp);
+            _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
 
             // 1. Draw Golden Feather Stamina HUD (Top-Left)
             foreach (var entity in world.Query<StaminaComponent>())

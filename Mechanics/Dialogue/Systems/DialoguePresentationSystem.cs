@@ -31,7 +31,7 @@ namespace ECS_Base.Mechanics.Dialogue.Systems
                 _graphicsDevice.Viewport.Height > 0 ? _graphicsDevice.Viewport.Height : 720
             );
 
-            _spriteBatch.Begin(SamplerState.PointClamp);
+            _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
 
             foreach (var entity in world.Query<DialogueComponent, PositionComponent>())
             {

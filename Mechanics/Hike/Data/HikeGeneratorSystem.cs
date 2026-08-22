@@ -5,6 +5,7 @@ using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Dialogue.Components;
 using ECS_Base.Mechanics.Progression.Components;
+using ECS_Base.Mechanics.Platformer.Components;
 
 namespace ECS_Base.Mechanics.Hike.Data
 {

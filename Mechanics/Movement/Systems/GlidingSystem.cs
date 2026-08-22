@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Platformer.Components;
+using ECS_Base.Mechanics.Collision.Components;
 
 namespace ECS_Base.Mechanics.Movement.Systems
 {
