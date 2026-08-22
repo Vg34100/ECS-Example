@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Particles.Components;
 
@@ -12,13 +13,15 @@ namespace ECS_Base.Mechanics.Particles.Systems
     {
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
+        private readonly CameraSystem _cameraSystem;
         private readonly Random _random = new Random();
         private float _spawnTimer = 0f;
         private readonly List<Entity> _expiredParticles = new List<Entity>();
 
-        public HikeParticleSystem(GraphicsDevice graphicsDevice)
+        public HikeParticleSystem(GraphicsDevice graphicsDevice, CameraSystem cameraSystem = null)
         {
             _spriteBatch = new SpriteBatch(graphicsDevice);
+            _cameraSystem = cameraSystem;
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
         }
@@ -35,16 +38,16 @@ namespace ECS_Base.Mechanics.Particles.Systems
                     !world.TryGetComponent<VelocityComponent>(entity, out var vel))
                     continue;
 
-                if (world.TryGetComponent<GlidingComponent>(entity, out var glide) && glide.IsGliding && _spawnTimer > 0.04f)
+                if (world.TryGetComponent<GlidingComponent>(entity, out var glide) && glide.IsGliding && _spawnTimer > 0.03f)
                 {
                     var p = world.CreateEntity();
                     world.AddComponent(p, new PositionComponent(pos.Value.X - System.MathF.Sign(vel.Value.X) * 10f, pos.Value.Y + 12f));
-                    world.AddComponent(p, new HikeParticleComponent(HikeParticleType.WindTrail, new Vector2(-vel.Value.X * 0.15f, -10f), 0.35f, new Color(180, 230, 255, 180), 3f));
+                    world.AddComponent(p, new HikeParticleComponent(HikeParticleType.WindTrail, new Vector2(-vel.Value.X * 0.15f, -10f), 0.45f, new Color(160, 230, 255, 200), 4f));
                 }
             }
 
-            // 2. Spawn ambient weather snow/leaf particles in mountain region
-            if (_spawnTimer > 0.15f)
+            // 2. Spawn ambient weather snow particles in mountain region
+            if (_spawnTimer > 0.12f)
             {
                 _spawnTimer = 0f;
 
@@ -62,7 +65,7 @@ namespace ECS_Base.Mechanics.Particles.Systems
                 float spawnX = center.X + _random.Next(-600, 600);
                 float spawnY = center.Y - 350f;
                 world.AddComponent(snow, new PositionComponent(spawnX, spawnY));
-                world.AddComponent(snow, new HikeParticleComponent(HikeParticleType.WeatherSnow, new Vector2(_random.Next(-30, 30), _random.Next(40, 90)), 4.0f, new Color(220, 240, 255, 160), 2f));
+                world.AddComponent(snow, new HikeParticleComponent(HikeParticleType.WeatherSnow, new Vector2(_random.Next(-30, 30), _random.Next(40, 90)), 4.5f, new Color(220, 240, 255, 180), 3f));
             }
 
             // Update particle physics & age out
@@ -86,7 +89,6 @@ namespace ECS_Base.Mechanics.Particles.Systems
                 }
             }
 
-            // Remove expired particles safely outside Query loop
             foreach (var expired in _expiredParticles)
             {
                 world.RemoveEntity(expired);
@@ -95,7 +97,23 @@ namespace ECS_Base.Mechanics.Particles.Systems
 
         public void Draw(World world)
         {
-            // SystemManager reflection auto-discovers Draw method
+            Matrix transform = _cameraSystem != null ? _cameraSystem.GetViewMatrix(world) : Matrix.Identity;
+            _spriteBatch.Begin(transformMatrix: transform, samplerState: SamplerState.PointClamp);
+
+            foreach (var particleEntity in world.Query<HikeParticleComponent, PositionComponent>())
+            {
+                if (!world.TryGetComponent<HikeParticleComponent>(particleEntity, out var particle) ||
+                    !world.TryGetComponent<PositionComponent>(particleEntity, out var pos))
+                    continue;
+
+                float alpha = MathHelper.Clamp(particle.Lifetime / particle.MaxLifetime, 0f, 1f);
+                Color drawCol = particle.Color * alpha;
+                int sz = (int)particle.Size;
+
+                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.Value.X, (int)pos.Value.Y, sz, sz), drawCol);
+            }
+
+            _spriteBatch.End();
         }
     }
 }

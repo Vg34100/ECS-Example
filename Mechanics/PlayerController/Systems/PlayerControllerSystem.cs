@@ -76,32 +76,47 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                     velocity.Value.X = targetVelocityX;
                 }
 
-                // Handle jumping
-                if (shouldJump && canJumpCoyote)
+                // Handle jumping & mid-air feather flap
+                if (shouldJump)
                 {
-                    velocity.Value.Y = -player.JumpForce;
-
-                    // Reset coyote time so we can't jump again immediately
-                    if (world.TryGetComponent<CoyoteTimeComponent>(entity, out coyoteTime))
+                    if (canJumpCoyote)
                     {
-                        coyoteTime.TimeLeftGround = 999f;
-                        world.AddComponent(entity, coyoteTime);
+                        velocity.Value.Y = -player.JumpForce;
+
+                        if (world.TryGetComponent<CoyoteTimeComponent>(entity, out coyoteTime))
+                        {
+                            coyoteTime.TimeLeftGround = 999f;
+                            world.AddComponent(entity, coyoteTime);
+                        }
+
+                        if (world.TryGetComponent<JumpBufferComponent>(entity, out jumpBuffer))
+                        {
+                            jumpBuffer.JumpBuffered = false;
+                            jumpBuffer.TimeSinceJumpPressed = 999f;
+                            world.AddComponent(entity, jumpBuffer);
+                        }
+
+                        if (world.TryGetComponent<VariableJumpComponent>(entity, out var variableJump))
+                        {
+                            variableJump.IsJumping = true;
+                            variableJump.CurrentJumpTime = 0f;
+                            world.AddComponent(entity, variableJump);
+                        }
                     }
-
-                    // Reset jump buffer
-                    if (world.TryGetComponent<JumpBufferComponent>(entity, out jumpBuffer))
+                    else if (world.TryGetComponent<Stats.Components.StaminaComponent>(entity, out var stamina) && stamina.CurrentStamina >= stamina.StaminaPerSegment)
                     {
-                        jumpBuffer.JumpBuffered = false;
-                        jumpBuffer.TimeSinceJumpPressed = 999f;
-                        world.AddComponent(entity, jumpBuffer);
-                    }
+                        // Mid-Air Feather Flap / Double Jump
+                        stamina.CurrentStamina -= stamina.StaminaPerSegment;
+                        world.AddComponent(entity, stamina);
 
-                    // Start tracking variable jump
-                    if (world.TryGetComponent<VariableJumpComponent>(entity, out var variableJump))
-                    {
-                        variableJump.IsJumping = true;
-                        variableJump.CurrentJumpTime = 0f;
-                        world.AddComponent(entity, variableJump);
+                        velocity.Value.Y = -player.JumpForce * 0.95f;
+
+                        if (world.TryGetComponent<JumpBufferComponent>(entity, out jumpBuffer))
+                        {
+                            jumpBuffer.JumpBuffered = false;
+                            jumpBuffer.TimeSinceJumpPressed = 999f;
+                            world.AddComponent(entity, jumpBuffer);
+                        }
                     }
                 }
 

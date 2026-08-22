@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
@@ -39,23 +40,55 @@ namespace ECS_Base.Mechanics.Rendering.Systems
 
             _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
 
-            // Draw multi-layered distant mountain silhouettes
-            DrawMountainRange(camPos, scrollFactor: 0.18f, baseColor: new Color(18, 25, 42), heightOffset: 120);
-            DrawMountainRange(camPos, scrollFactor: 0.42f, baseColor: new Color(28, 38, 62), heightOffset: 240);
+            // Layer 1: Distant Deep Blue Mountain Peaks (0.15x parallax)
+            DrawVectorMountainPeaks(camPos, scrollFactor: 0.15f, color: new Color(22, 32, 54), peakHeight: 280, peakSpacing: 220);
+
+            // Layer 2: Mid-distance Indigo Mountain Peaks (0.35x parallax)
+            DrawVectorMountainPeaks(camPos, scrollFactor: 0.35f, color: new Color(34, 48, 76), peakHeight: 200, peakSpacing: 160);
 
             _spriteBatch.End();
         }
 
-        private void DrawMountainRange(Vector2 camPos, float scrollFactor, Color baseColor, int heightOffset)
+        private void DrawVectorMountainPeaks(Vector2 camPos, float scrollFactor, Color color, int peakHeight, int peakSpacing)
         {
             int viewWidth = _graphicsDevice.Viewport.Width > 0 ? _graphicsDevice.Viewport.Width : 1280;
             int viewHeight = _graphicsDevice.Viewport.Height > 0 ? _graphicsDevice.Viewport.Height : 720;
 
-            float offsetX = -(camPos.X * scrollFactor) % viewWidth;
-            if (offsetX > 0) offsetX -= viewWidth;
+            float offsetX = -(camPos.X * scrollFactor) % peakSpacing;
+            if (offsetX > 0) offsetX -= peakSpacing;
 
-            Rectangle bgRect = new Rectangle((int)offsetX, viewHeight - heightOffset, viewWidth * 2, heightOffset);
-            _spriteBatch.Draw(_pixel, bgRect, baseColor);
+            for (float x = offsetX - peakSpacing; x < viewWidth + peakSpacing * 2; x += peakSpacing)
+            {
+                Vector2 peak = new Vector2(x + peakSpacing * 0.5f, viewHeight - peakHeight);
+                Vector2 leftBase = new Vector2(x, viewHeight);
+                Vector2 rightBase = new Vector2(x + peakSpacing, viewHeight);
+
+                // Draw peak outline linework
+                DrawLine(leftBase, peak, color, 3);
+                DrawLine(peak, rightBase, color, 3);
+
+                // Fill base rectangle under peak
+                Rectangle baseFill = new Rectangle((int)x, viewHeight - peakHeight / 2, peakSpacing, peakHeight / 2);
+                _spriteBatch.Draw(_pixel, baseFill, color * 0.85f);
+            }
+        }
+
+        private void DrawLine(Vector2 point1, Vector2 point2, Color color, float thickness)
+        {
+            float distance = Vector2.Distance(point1, point2);
+            float angle = MathF.Atan2(point2.Y - point1.Y, point2.X - point1.X);
+
+            _spriteBatch.Draw(
+                _pixel,
+                point1,
+                null,
+                color,
+                angle,
+                Vector2.Zero,
+                new Vector2(distance, thickness),
+                SpriteEffects.None,
+                0f
+            );
         }
     }
 }

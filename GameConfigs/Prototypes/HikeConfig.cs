@@ -37,6 +37,13 @@ namespace ECS_Base.GameConfigs.Prototypes
         {
             var physicsSystem = new PlatformerPhysicsSystem();
 
+            var cameraSystem = new CameraSystem(new Vector2(
+                game.GraphicsDeviceManager.PreferredBackBufferWidth,
+                game.GraphicsDeviceManager.PreferredBackBufferHeight
+            ));
+            systemManager.AddSystem(cameraSystem);
+            game.CameraSystem = cameraSystem;
+
             // Decoupled Movement & Traversal Systems pipeline
             systemManager.AddSystem(new InputSystem());
             systemManager.AddSystem(new PlayerControllerSystem());
@@ -49,23 +56,17 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new WindZoneSystem());
             systemManager.AddSystem(new GravityZoneSystem());
             systemManager.AddSystem(new CampfireSystem());
+            systemManager.AddSystem(new FeatherPickupSystem());
             systemManager.AddSystem(new MovementSystem());
             systemManager.AddSystem(new AvatarRotationSystem());
             systemManager.AddSystem(new StaminaSystem());
             systemManager.AddSystem(new DialogueSystem());
-            systemManager.AddSystem(new SonarPulseSystem(game.GraphicsDevice));
-            systemManager.AddSystem(new HikeParticleSystem(game.GraphicsDevice));
+            systemManager.AddSystem(new SonarPulseSystem(game.GraphicsDevice, cameraSystem));
+            systemManager.AddSystem(new HikeParticleSystem(game.GraphicsDevice, cameraSystem));
 
             var collisionSystem = new CollisionSystem();
             systemManager.AddSystem(collisionSystem);
             game.CollisionSystem = collisionSystem;
-
-            var cameraSystem = new CameraSystem(new Vector2(
-                game.GraphicsDeviceManager.PreferredBackBufferWidth,
-                game.GraphicsDeviceManager.PreferredBackBufferHeight
-            ));
-            systemManager.AddSystem(cameraSystem);
-            game.CameraSystem = cameraSystem;
 
             systemManager.AddSystem(new ParallaxBackgroundSystem(game.GraphicsDevice, cameraSystem));
 
@@ -112,9 +113,12 @@ namespace ECS_Base.GameConfigs.Prototypes
             HikeGeneratorSystem.GenerateVectorMountain(world);
 
             // Register UI & Presentation Systems
-            systemManager.AddSystem(new HikePresentationSystem(game.GraphicsDevice));
-            systemManager.AddSystem(new DialoguePresentationSystem(game.GraphicsDevice));
-            systemManager.AddSystem(new SummitVictorySystem(game.GraphicsDevice));
+            SpriteFont font = null;
+            try { font = game.Content.Load<SpriteFont>("Default"); } catch { }
+
+            systemManager.AddSystem(new HikePresentationSystem(game.GraphicsDevice, font));
+            systemManager.AddSystem(new DialoguePresentationSystem(game.GraphicsDevice, font));
+            systemManager.AddSystem(new SummitVictorySystem(game.GraphicsDevice, font));
         }
     }
 }
