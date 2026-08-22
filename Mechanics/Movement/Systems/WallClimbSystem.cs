@@ -1,0 +1,115 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Platformer.Components;
+
+namespace ECS_Base.Mechanics.Movement.Systems
+{
+    public class WallClimbSystem
+    {
+        private KeyboardState _previousKeyboard;
+
+        public void Update(World world, float deltaTime)
+        {
+            var keyboard = Keyboard.GetState();
+            float verticalInput = 0f;
+            if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)) verticalInput -= 1f;
+            if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down)) verticalInput += 1f;
+
+            bool jumpJustPressed = (keyboard.IsKeyDown(Keys.Space) && !_previousKeyboard.IsKeyDown(Keys.Space));
+
+            foreach (var entity in world.Query<WallClimbComponent, PositionComponent, VelocityComponent, ColliderComponent>())
+            {
+                if (!world.TryGetComponent<WallClimbComponent>(entity, out var climb) ||
+                    !world.TryGetComponent<PositionComponent>(entity, out var pos) ||
+                    !world.TryGetComponent<VelocityComponent>(entity, out var velocity) ||
+                    !world.TryGetComponent<ColliderComponent>(entity, out var collider))
+                    continue;
+
+                // Check grounded state
+                bool isGrounded = false;
+                if (world.TryGetComponent<PlatformerPhysicsComponent>(entity, out var physics)) isGrounded = physics.IsGrounded;
+                else if (world.TryGetComponent<GroundedComponent>(entity, out var grounded)) isGrounded = grounded.IsGrounded;
+
+                // Check stamina if present
+                bool hasStamina = true;
+                bool containsStaminaComp = world.TryGetComponent<StaminaComponent>(entity, out var stamina);
+                if (containsStaminaComp && stamina.CurrentStamina <= 0.05f)
+                {
+                    hasStamina = false;
+                }
+
+                // Check adjacent walls
+                int adjacentWall = CheckAdjacentWalls(world, entity, pos.Value, collider.Bounds);
+                climb.WallDirection = adjacentWall;
+
+                bool canClimb = !isGrounded && adjacentWall != 0 && hasStamina && (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up) || (adjacentWall < 0 && keyboard.IsKeyDown(Keys.A)) || (adjacentWall > 0 && keyboard.IsKeyDown(Keys.D)));
+
+                if (canClimb)
+                {
+                    climb.IsClimbing = true;
+
+                    // Stick to wall & vertical movement
+                    velocity.Value.X = 0f;
+                    velocity.Value.Y = verticalInput * climb.ClimbSpeed;
+
+                    // Drain stamina
+                    if (containsStaminaComp && verticalInput != 0f)
+                    {
+                        stamina.CurrentStamina = System.MathF.Max(0f, stamina.CurrentStamina - climb.StaminaCostPerSecond * deltaTime);
+                        world.AddComponent(entity, stamina);
+                    }
+
+                    // Wall Jump
+                    if (jumpJustPressed)
+                    {
+                        climb.IsClimbing = false;
+                        velocity.Value.X = -adjacentWall * 280f; // Push away from wall
+                        velocity.Value.Y = -340f;                // Jump upwards
+                    }
+
+                    world.AddComponent(entity, velocity);
+                }
+                else
+                {
+                    climb.IsClimbing = false;
+                }
+
+                world.AddComponent(entity, climb);
+            }
+
+            _previousKeyboard = keyboard;
+        }
+
+        private int CheckAdjacentWalls(World world, Entity actor, Vector2 actorPos, Rectangle actorBounds)
+        {
+            Rectangle leftSensor = new Rectangle((int)actorPos.X - 5, (int)actorPos.Y + 4, 6, actorBounds.Height - 8);
+            Rectangle rightSensor = new Rectangle((int)actorPos.X + actorBounds.Width - 1, (int)actorPos.Y + 4, 6, actorBounds.Height - 8);
+
+            foreach (var wallEntity in world.Query<ColliderComponent, PositionComponent>())
+            {
+                if (wallEntity.Id == actor.Id) continue;
+                if (!world.TryGetComponent<ColliderComponent>(wallEntity, out var wallCollider) ||
+                    !world.TryGetComponent<PositionComponent>(wallEntity, out var wallPos))
+                    continue;
+
+                if (wallCollider.Type != ColliderComponent.ColliderType.Static) continue;
+
+                Rectangle wallBounds = new Rectangle(
+                    (int)wallPos.Value.X + wallCollider.Bounds.X,
+                    (int)wallPos.Value.Y + wallCollider.Bounds.Y,
+                    wallCollider.Bounds.Width,
+                    wallCollider.Bounds.Height
+                );
+
+                if (leftSensor.Intersects(wallBounds)) return -1;
+                if (rightSensor.Intersects(wallBounds)) return 1;
+            }
+
+            return 0;
+        }
+    }
+}

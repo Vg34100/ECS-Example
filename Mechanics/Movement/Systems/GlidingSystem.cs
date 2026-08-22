@@ -1,0 +1,67 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Platformer.Components;
+
+namespace ECS_Base.Mechanics.Movement.Systems
+{
+    public class GlidingSystem
+    {
+        public void Update(World world, float deltaTime)
+        {
+            var keyboard = Keyboard.GetState();
+            bool jumpHeld = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up);
+            float horizontalInput = 0f;
+
+            if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) horizontalInput -= 1f;
+            if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) horizontalInput += 1f;
+
+            foreach (var entity in world.Query<GlidingComponent, VelocityComponent>())
+            {
+                if (!world.TryGetComponent<GlidingComponent>(entity, out var glide) ||
+                    !world.TryGetComponent<VelocityComponent>(entity, out var velocity))
+                    continue;
+
+                // Check grounded state if available
+                bool isGrounded = false;
+                if (world.TryGetComponent<PlatformerPhysicsComponent>(entity, out var physics))
+                {
+                    isGrounded = physics.IsGrounded;
+                }
+                else if (world.TryGetComponent<GroundedComponent>(entity, out var grounded))
+                {
+                    isGrounded = grounded.IsGrounded;
+                }
+
+                // Can only glide when airborne and falling (or at peak of jump)
+                bool canGlide = !isGrounded && velocity.Value.Y >= -20f && jumpHeld;
+
+                if (canGlide)
+                {
+                    glide.IsGliding = true;
+
+                    // Cap downward fall speed
+                    if (velocity.Value.Y > glide.MaxFallSpeed)
+                    {
+                        velocity.Value.Y = MathHelper.Lerp(velocity.Value.Y, glide.MaxFallSpeed, deltaTime * 8f);
+                    }
+
+                    // Apply horizontal glide air control
+                    if (horizontalInput != 0f)
+                    {
+                        velocity.Value.X += horizontalInput * glide.AirSteerForce * deltaTime;
+                    }
+
+                    world.AddComponent(entity, velocity);
+                }
+                else
+                {
+                    glide.IsGliding = false;
+                }
+
+                world.AddComponent(entity, glide);
+            }
+        }
+    }
+}
