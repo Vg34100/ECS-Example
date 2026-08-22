@@ -27,7 +27,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
     /// Vector Hike Prototype: A 2D cozy adventure platformer inspired by A Short Hike.
-    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, sonar echo pulse, gravity caves, campfires, CRT vector shader, parallax silhouettes, particles, and dialogue.
+    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, sonar echo pulse, gravity caves, campfires, summit victory, CRT vector shader, parallax silhouettes, particles, and dialogue.
     /// </summary>
     public class HikeConfig : IGameConfig
     {
@@ -114,6 +114,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             // Register UI & Presentation Systems
             systemManager.AddSystem(new HikePresentationSystem(game.GraphicsDevice));
             systemManager.AddSystem(new DialoguePresentationSystem(game.GraphicsDevice));
+            systemManager.AddSystem(new SummitVictorySystem(game.GraphicsDevice));
         }
     }
 }
