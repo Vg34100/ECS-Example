@@ -5,6 +5,7 @@ using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Bosses;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
@@ -27,21 +28,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     center = ArenaEnemySystem.GetCenter(world, source, sourcePosition.Value);
                 if (request.ActionId == "eye-tell")
                 {
-                    ArenaBossSystem.SpawnBossTelegraph(world, center, 48f);
+                    ArenaBossFactory.SpawnTelegraph(world, center, 48f);
                     var warning = world.CreateEntity();
                     world.AddComponent(warning, new PositionComponent(center.X, center.Y));
                     world.AddComponent(warning, new ArenaDashTelegraphComponent(request.Direction));
                     SetVelocity(world, source, Vector2.Zero);
                 }
-                else if (request.ActionId == "eye-dash") { SetVelocity(world, source, request.Direction * 330f); ArenaBossSystem.SpawnEyeMinions(world, center); }
+                else if (request.ActionId == "eye-dash") { SetVelocity(world, source, request.Direction * 330f); ArenaBossFactory.SpawnEyeMinions(world, center); }
                 else if (request.ActionId == "eye-recover") SetVelocity(world, source, request.Direction * 48f);
-                else if (request.ActionId == "brain-telegraph") ArenaBossSystem.SpawnBossTelegraph(world, center, 55f);
+                else if (request.ActionId == "brain-telegraph") ArenaBossFactory.SpawnTelegraph(world, center, 55f);
                 else if (request.ActionId == "brain-teleport")
                 {
                     Vector2 destination = new Vector2(Random.Shared.Next(110, 850), Random.Shared.Next(90, 450));
                     if (source != null && world.TryGetComponent<PositionComponent>(source, out var teleportPosition))
                     { teleportPosition.Value = destination - new Vector2(46f, 46f); world.AddComponent(source, teleportPosition); SetVelocity(world, source, Vector2.Zero); }
-                    ArenaBossSystem.SpawnBossTelegraph(world, destination, 55f);
+                    ArenaBossFactory.SpawnTelegraph(world, destination, 55f);
                 }
                 else if (request.ActionId == "brain-duplicates")
                 {
