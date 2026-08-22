@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
@@ -13,6 +14,7 @@ namespace ECS_Base.Mechanics.Particles.Systems
         private readonly Texture2D _pixel;
         private readonly Random _random = new Random();
         private float _spawnTimer = 0f;
+        private readonly List<Entity> _expiredParticles = new List<Entity>();
 
         public HikeParticleSystem(GraphicsDevice graphicsDevice)
         {
@@ -24,6 +26,7 @@ namespace ECS_Base.Mechanics.Particles.Systems
         public void Update(World world, float deltaTime)
         {
             _spawnTimer += deltaTime;
+            _expiredParticles.Clear();
 
             // 1. Spawn gliding contrail particles
             foreach (var entity in world.Query<PositionComponent, VelocityComponent>())
@@ -74,13 +77,19 @@ namespace ECS_Base.Mechanics.Particles.Systems
 
                 if (particle.Lifetime <= 0f)
                 {
-                    world.RemoveEntity(particleEntity);
+                    _expiredParticles.Add(particleEntity);
                 }
                 else
                 {
                     world.AddComponent(particleEntity, particle);
                     world.AddComponent(particleEntity, pos);
                 }
+            }
+
+            // Remove expired particles safely outside Query loop
+            foreach (var expired in _expiredParticles)
+            {
+                world.RemoveEntity(expired);
             }
         }
 

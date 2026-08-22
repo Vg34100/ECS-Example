@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -13,6 +14,7 @@ namespace ECS_Base.Mechanics.Interactive.Systems
         private readonly Texture2D _pixel;
         private readonly GraphicsDevice _graphicsDevice;
         private KeyboardState _previousKeyboard;
+        private readonly List<Entity> _expiredPulses = new List<Entity>();
 
         public SonarPulseSystem(GraphicsDevice graphicsDevice)
         {
@@ -27,6 +29,7 @@ namespace ECS_Base.Mechanics.Interactive.Systems
             var keyboard = Keyboard.GetState();
             bool pulseTriggered = (keyboard.IsKeyDown(Keys.Q) && !_previousKeyboard.IsKeyDown(Keys.Q)) ||
                                   (keyboard.IsKeyDown(Keys.R) && !_previousKeyboard.IsKeyDown(Keys.R));
+            _expiredPulses.Clear();
 
             // 1. Emit pulse from player on key press
             if (pulseTriggered)
@@ -67,12 +70,18 @@ namespace ECS_Base.Mechanics.Interactive.Systems
 
                 if (pulse.CurrentRadius >= pulse.MaxRadius)
                 {
-                    world.RemoveEntity(pulseEntity);
+                    _expiredPulses.Add(pulseEntity);
                 }
                 else
                 {
                     world.AddComponent(pulseEntity, pulse);
                 }
+            }
+
+            // Remove expired pulses safely outside Query loop
+            foreach (var expired in _expiredPulses)
+            {
+                world.RemoveEntity(expired);
             }
 
             _previousKeyboard = keyboard;
