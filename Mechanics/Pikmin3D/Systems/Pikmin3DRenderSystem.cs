@@ -50,7 +50,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             _effect.View = view;
             _effect.Projection = projection;
 
-            // 1. RENDER 3D GROUND SHADOW DISCS
+            // 1. RENDER 3D GROUND SHADOW DISCS & HAZARD ZONES
+            RenderHazardZones(world);
             RenderGroundShadows(world);
 
             // 2. RENDER 3D THROW TRAJECTORY PARABOLIC ARC
@@ -76,10 +77,20 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // 5. RENDER 2D SCREEN SPACE HUD & FLOATING WORLD LABELS
+            // 5. RENDER 2D SCREEN SPACE OVERLAYS & HUD
             if (_spriteBatch != null && _font != null)
             {
                 Render2DOverlays(world, view, projection);
+            }
+        }
+
+        private void RenderHazardZones(World world)
+        {
+            foreach (var entity in world.Query<HazardZoneComponent>())
+            {
+                var hazard = world.GetComponent<HazardZoneComponent>(entity);
+                Color zoneColor = hazard.Type == HazardType.Fire ? new Color((byte)255, (byte)80, (byte)40, (byte)180) : new Color((byte)40, (byte)160, (byte)255, (byte)180);
+                Draw3DRing(hazard.Center, hazard.Radius, zoneColor);
             }
         }
 
@@ -92,7 +103,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                 float shadowRadius = MathF.Max(primitive.Size.X, primitive.Size.Z) * 0.5f;
                 Vector3 shadowPos = new Vector3(transform.Position.X, 0.02f, transform.Position.Z);
-                Draw3DRing(shadowPos, shadowRadius, new Color(0, 0, 0, 120));
+                Draw3DRing(shadowPos, shadowRadius, new Color((byte)0, (byte)0, (byte)0, (byte)120));
             }
         }
 
@@ -155,10 +166,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
         private void Render2DOverlays(World world, Matrix view, Matrix projection)
         {
             Viewport viewport = _graphicsDevice.Viewport;
-
             _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
 
-            // A. FLOATING WORLD LABELS: Carryable weight numbers [Attached/Required]
+            // A. FLOATING WORLD LABELS: Carryable weight numbers
             foreach (var entity in world.Query<CarryableComponent, Transform3DComponent>())
             {
                 var carryable = world.GetComponent<CarryableComponent>(entity);
@@ -167,7 +177,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 Vector3 worldPos = trans.Position + new Vector3(0f, carryable.Size.Y + 0.5f, 0f);
                 Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
 
-                if (screenPos.Z < 1f) // In front of camera
+                if (screenPos.Z < 1f)
                 {
                     int current = carryable.AttachedMinionIds?.Count ?? 0;
                     string label = $"[{current}/{carryable.RequiredMinions}] {carryable.Name}";
@@ -175,13 +185,12 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     Vector2 labelSize = _font.MeasureString(label);
                     Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
 
-                    // Background shadow text
                     _spriteBatch.DrawString(_font, label, textPos + new Vector2(1, 1), Color.Black);
                     _spriteBatch.DrawString(_font, label, textPos, col);
                 }
             }
 
-            // B. FLOATING WORLD LABELS: Creature Health Bars
+            // B. FLOATING WORLD LABELS: Creature HP Bars
             foreach (var entity in world.Query<HostileCreatureComponent, Transform3DComponent>())
             {
                 var creature = world.GetComponent<HostileCreatureComponent>(entity);
@@ -201,9 +210,52 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // C. TOP-LEFT HUD OVERLAY PANEL
-            int following = 0, thrown = 0, attacking = 0, carrying = 0, idle = 0;
-            int redCount = 0, blueCount = 0, yellowCount = 0;
+            // C. FLOATING WORLD LABELS: Breakable Wall HP Bars
+            foreach (var entity in world.Query<BreakableWallComponent, Transform3DComponent>())
+            {
+                var wall = world.GetComponent<BreakableWallComponent>(entity);
+                var trans = world.GetComponent<Transform3DComponent>(entity);
+
+                Vector3 worldPos = trans.Position + new Vector3(0f, 1.8f, 0f);
+                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
+
+                if (screenPos.Z < 1f)
+                {
+                    string wallText = $"{wall.Name} HP: {MathF.Max(0f, wall.CurrentHealth):0}/{wall.MaxHealth:0}";
+                    Vector2 labelSize = _font.MeasureString(wallText);
+                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+
+                    _spriteBatch.DrawString(_font, wallText, textPos + new Vector2(1, 1), Color.Black);
+                    _spriteBatch.DrawString(_font, wallText, textPos, Color.Orange);
+                }
+            }
+
+            // D. FLOATING WORLD LABELS: Wild Sprout Pluck Prompts
+            foreach (var entity in world.Query<WildSproutComponent, Transform3DComponent>())
+            {
+                var sprout = world.GetComponent<WildSproutComponent>(entity);
+                var trans = world.GetComponent<Transform3DComponent>(entity);
+
+                if (!sprout.IsPlucked)
+                {
+                    Vector3 worldPos = trans.Position + new Vector3(0f, 0.8f, 0f);
+                    Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
+
+                    if (screenPos.Z < 1f)
+                    {
+                        string sproutText = $"[F / X] Pluck {sprout.Type} Sprout";
+                        Vector2 labelSize = _font.MeasureString(sproutText);
+                        Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+
+                        _spriteBatch.DrawString(_font, sproutText, textPos + new Vector2(1, 1), Color.Black);
+                        _spriteBatch.DrawString(_font, sproutText, textPos, MinionComponent.GetColor(sprout.Type));
+                    }
+                }
+            }
+
+            // E. TOP-LEFT MAIN HUD PANEL
+            int following = 0, thrown = 0, attacking = 0, carrying = 0, panicking = 0, idle = 0;
+            int redCount = 0, blueCount = 0, yellowCount = 0, wingedCount = 0;
 
             foreach (var entity in world.Query<MinionComponent>())
             {
@@ -214,6 +266,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     case MinionState.Thrown: thrown++; break;
                     case MinionState.Attacking: attacking++; break;
                     case MinionState.Carrying: carrying++; break;
+                    case MinionState.Panicking: panicking++; break;
                     case MinionState.Idle: idle++; break;
                 }
                 switch (minion.Type)
@@ -221,44 +274,80 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     case MinionType.Red: redCount++; break;
                     case MinionType.Blue: blueCount++; break;
                     case MinionType.Yellow: yellowCount++; break;
+                    case MinionType.Winged: wingedCount++; break;
                 }
             }
 
             MinionType selectedType = MinionType.Red;
-            foreach (var leaderEntity in world.Query<SquadLeaderComponent>())
+            float playerHp = 5f, playerMaxHp = 5f;
+            foreach (var leaderEntity in world.Query<SquadLeaderComponent, PlayerHealthComponent>())
             {
                 selectedType = world.GetComponent<SquadLeaderComponent>(leaderEntity).SelectedType;
+                var hpComp = world.GetComponent<PlayerHealthComponent>(leaderEntity);
+                playerHp = hpComp.CurrentHealth;
+                playerMaxHp = hpComp.MaxHealth;
                 break;
             }
 
-            int incubating = 0, stored = 0;
+            int incubating = 0, totalStored = 0;
+            bool menuOpen = false;
             foreach (var nestEntity in world.Query<MinionNestComponent>())
             {
                 var nest = world.GetComponent<MinionNestComponent>(nestEntity);
                 incubating = nest.IncubatingMinions;
-                stored = nest.StoredMinions;
+                totalStored = nest.TotalStored;
+                menuOpen = nest.MenuOpen;
+                break;
             }
 
-            int totalField = following + thrown + attacking + carrying + idle;
+            int totalField = following + thrown + attacking + carrying + panicking + idle;
+
+            // Health hearts string
+            string hearts = string.Concat(Enumerable.Repeat("♥ ", (int)MathF.Max(0f, playerHp)));
 
             string hudText =
                 $"=== 3D SQUAD ADVENTURE HUD ===\n" +
+                $"LEADER HEALTH: [ {hearts}] ({playerHp:0}/{playerMaxHp:0})\n" +
                 $"SQUAD IN FORMATION: {following}  |  TOTAL FIELD: {totalField}\n" +
-                $"TYPES: Red(Brawler): {redCount}  |  Blue(Speed): {blueCount}  |  Yellow(High Arc): {yellowCount}\n" +
+                $"TYPES: Red(Brawler): {redCount}  |  Blue(Water): {blueCount}  |  Yellow(High Arc): {yellowCount}  |  Pink(Winged): {wingedCount}\n" +
                 $"SELECTED TYPE: {selectedType.ToString().ToUpper()}\n" +
-                $"STATES: Idle: {idle}  |  Attacking: {attacking}  |  Carrying: {carrying}  |  Flying: {thrown}\n" +
-                $"NEST BASE: Stored: {stored}  |  Incubating Payload: {incubating} Seed(s)\n\n" +
+                $"STATES: Idle: {idle}  |  Attacking: {attacking}  |  Carrying: {carrying}  |  Panicking: {panicking}\n" +
+                $"NEST BASE: Stored: {totalStored}  |  Incubating Payload: {incubating} Seed(s)\n\n" +
                 $"CONTROLS:\n" +
-                $"• WASD: Move Leader  |  Arrows: Rotate Camera\n" +
-                $"• Left Click / J: Throw Minion along 3D Arc\n" +
-                $"• Right Click / K / Shift: Whistle (Recall Squad)\n" +
-                $"• Q / E: Cycle Selected Minion Type (Red / Blue / Yellow)\n" +
-                $"• F: Withdraw Stored Minion from Nest (when nearby)\n" +
-                $"• O / P: Aim Reticle Distance";
+                $"• WASD / Left Stick: Move Leader  |  Arrows / Right Stick: Orbit / Aim Reticle\n" +
+                $"• Left Click / RT / A: Throw Minion (Auto-Magnetic Target Snap)\n" +
+                $"• Right Click / LT / B: Whistle (Recall & Cure Panic)\n" +
+                $"• Q / E / LB / RB: Cycle Selected Minion Type\n" +
+                $"• C / Hold R-Stick: Swarm Charge Squad Forward\n" +
+                $"• F / X: Interact with Nest Base / Pluck Wild Sprouts";
 
             Vector2 hudPos = new Vector2(18, 18);
             _spriteBatch.DrawString(_font, hudText, hudPos + new Vector2(1, 1), Color.Black);
             _spriteBatch.DrawString(_font, hudText, hudPos, Color.Yellow);
+
+            // F. INTERACTIVE NEST BASE DEPOSIT / WITHDRAW MENU MODAL
+            if (menuOpen)
+            {
+                Vector2 menuPos = new Vector2(380, 160);
+                string menuText =
+                    $"╔══════════════════════════════════════════════╗\n" +
+                    $"║           NEST BASE STORAGE MENU             ║\n" +
+                    $"╠══════════════════════════════════════════════╣\n" +
+                    $"║ STORED IN NEST:                              ║\n" +
+                    $"║ • Red Minions:    {(world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).RedStored : 0)}                           ║\n" +
+                    $"║ • Blue Minions:   {(world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).BlueStored : 0)}                           ║\n" +
+                    $"║ • Yellow Minions: {(world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).YellowStored : 0)}                           ║\n" +
+                    $"║ • Winged Minions: {(world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).WingedStored : 0)}                           ║\n" +
+                    $"╠══════════════════════════════════════════════╣\n" +
+                    $"║ CONTROLS:                                    ║\n" +
+                    $"║ [ Press 1 ] Deposit All Squad Minions to Nest║\n" +
+                    $"║ [ Press 2 ] Withdraw {selectedType.ToString().ToUpper()} Minion to Squad   ║\n" +
+                    $"║ [ Press F / X ] Close Storage Menu           ║\n" +
+                    $"╚══════════════════════════════════════════════╝";
+
+                _spriteBatch.DrawString(_font, menuText, menuPos + new Vector2(2, 2), Color.Black);
+                _spriteBatch.DrawString(_font, menuText, menuPos, Color.Gold);
+            }
 
             _spriteBatch.End();
         }
