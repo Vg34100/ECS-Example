@@ -6,6 +6,7 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Collision.Systems;
 using ECS_Base.Mechanics.Input.Systems;
+using ECS_Base.Mechanics.Input.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Movement.Systems;
 using ECS_Base.Mechanics.Platformer.Components;
@@ -68,9 +69,10 @@ namespace ECS_Base.GameConfigs.Prototypes
 
             // Player (Claire the Bird)
             var player = world.CreateEntity();
-            world.AddComponent(player, new PositionComponent(120, 620));
+            world.AddComponent(player, new PositionComponent(40, 620));
             world.AddComponent(player, new VelocityComponent(0f, 0f));
-            world.AddComponent(player, new PlayerComponent());
+            world.AddComponent(player, new InputComponent());
+            world.AddComponent(player, new PlayerComponent(moveSpeed: 240f, jumpForce: 520f));
             world.AddComponent(player, new CameraTargetComponent(true));
             world.AddComponent(player, new PlatformerPhysicsComponent(340f, 1100f));
             world.AddComponent(player, new GroundedComponent(false));
