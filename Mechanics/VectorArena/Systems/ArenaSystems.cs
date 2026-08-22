@@ -2866,13 +2866,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// <summary>Dedicated full-screen state treatment for menu, upgrade, and results screens.
     /// It is drawn after the arena but before the shared UI panels, so these screens never read
     /// as text laid on top of live gameplay.</summary>
-    public class ArenaMenuScreenSystem
+    // Presentation implementation moved to Presentation/Systems; retained only as a short-term source reference.
+    internal class ArenaMenuScreenSystemLegacy
     {
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly GraphicsDevice _graphicsDevice;
 
-        public ArenaMenuScreenSystem(GraphicsDevice graphicsDevice)
+        public ArenaMenuScreenSystemLegacy(GraphicsDevice graphicsDevice)
         {
             _graphicsDevice = graphicsDevice;
             _spriteBatch = new SpriteBatch(graphicsDevice);
@@ -2893,7 +2894,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
-    public class ArenaHudSystem
+    // Presentation implementation moved to Presentation/Systems.
+    internal class ArenaHudSystemLegacy
     {
         public void Update(World world)
         {

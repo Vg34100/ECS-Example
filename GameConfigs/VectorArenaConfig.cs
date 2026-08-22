@@ -16,6 +16,7 @@ using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
+using ECS_Base.Mechanics.VectorArena.Presentation.Systems;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.AI.Systems;
 using ECS_Base.Mechanics.Combat.Systems;
