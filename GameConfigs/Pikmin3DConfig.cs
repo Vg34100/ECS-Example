@@ -33,7 +33,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new Collision3DSystem());
             systemManager.AddSystem(new Camera3DSystem());
             systemManager.AddSystem(new Pikmin3DHudSystem());
-            systemManager.AddSystem(new Render3DSystem(game.GraphicsDevice));
+            systemManager.AddSystem(new CozyRenderSystem(game.GraphicsDevice));
             systemManager.AddSystem(new Pikmin3DRenderSystem(game.GraphicsDevice, game.Content));
 
             // Create Squad Leader (Player)
@@ -42,7 +42,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(player, new Transform3DComponent(new Vector3(0f, 0.5f, 0f)));
             world.AddComponent(player, new CharacterController3DComponent(moveSpeed: 5.5f, jumpSpeed: 7.5f, gravity: 18f));
             world.AddComponent(player, new Collider3DComponent(new Vector3(0.5f, 0.5f, 0.5f), isStatic: false));
-            world.AddComponent(player, new Primitive3DComponent(Primitive3DType.Cube, new Color(50, 140, 240), new Vector3(1f, 1.1f, 1f)));
+            world.AddComponent(player, new Primitive3DComponent(Primitive3DType.Cube, new Color(80, 160, 240), new Vector3(1f, 1.1f, 1f)));
             world.AddComponent(player, new SquadLeaderComponent(maxSquadSize: 50));
             world.AddComponent(player, new PlayerHealthComponent(maxHp: 5f));
             world.AddComponent(player, new SquadWhistleComponent(maxRadius: 6f, expansionSpeed: 15f));
@@ -67,7 +67,7 @@ namespace ECS_Base.GameConfigs
             // Create Minion Nest (Base / Pod)
             var nest = world.CreateEntity();
             world.AddComponent(nest, new Transform3DComponent(new Vector3(-8f, 1.2f, -8f)));
-            world.AddComponent(nest, new Primitive3DComponent(Primitive3DType.Cube, new Color(240, 190, 60), new Vector3(3f, 2.4f, 3f)));
+            world.AddComponent(nest, new Primitive3DComponent(Primitive3DType.Cube, new Color(245, 195, 70), new Vector3(3f, 2.4f, 3f)));
             world.AddComponent(nest, new Collider3DComponent(new Vector3(1.5f, 1.2f, 1.5f), isStatic: true));
             world.AddComponent(nest, new MinionNestComponent(initialStored: 5));
 
@@ -105,9 +105,9 @@ namespace ECS_Base.GameConfigs
             SpawnWildSprout(world, new Vector3(12f, 0.2f, -2f), MinionType.Winged);
 
             // Spawn Loose Carryable Pellets
-            SpawnPellet(world, new Vector3(4f, 0.35f, -6f), "Small Pellet", 2, 4, 2, new Color(80, 220, 120));
-            SpawnPellet(world, new Vector3(7f, 0.35f, -8f), "Medium Pellet", 3, 6, 3, new Color(100, 200, 240));
-            SpawnPellet(world, new Vector3(-4f, 0.35f, 6f), "Large Pellet", 5, 10, 5, new Color(240, 220, 80));
+            SpawnPellet(world, new Vector3(4f, 0.35f, -6f), "Small Pellet", 2, 4, 2, new Color(90, 230, 130));
+            SpawnPellet(world, new Vector3(7f, 0.35f, -8f), "Medium Pellet", 3, 6, 3, new Color(110, 210, 250));
+            SpawnPellet(world, new Vector3(-4f, 0.35f, 6f), "Large Pellet", 5, 10, 5, new Color(250, 230, 90));
 
             // Create 2D HUD Text Overlay Marker
             var hudText = world.CreateEntity();
@@ -124,11 +124,11 @@ namespace ECS_Base.GameConfigs
             var floor = world.CreateEntity();
             world.AddComponent(floor, new Transform3DComponent(new Vector3(0f, -0.5f, 0f)));
             world.AddComponent(floor, new Collider3DComponent(new Vector3(30f, 0.5f, 30f), isStatic: true));
-            world.AddComponent(floor, new Primitive3DComponent(Primitive3DType.Cube, new Color(60, 120, 75), new Vector3(60f, 1f, 60f)));
+            world.AddComponent(floor, new Primitive3DComponent(Primitive3DType.Cube, new Color(75, 140, 85), new Vector3(60f, 1f, 60f)));
 
-            SpawnObstacleBlock(world, new Vector3(6f, 1f, 2f), new Vector3(2.5f, 2f, 2.5f), new Color(110, 100, 90));
-            SpawnObstacleBlock(world, new Vector3(-10f, 1.25f, -2f), new Vector3(3f, 2.5f, 3f), new Color(120, 110, 95));
-            SpawnObstacleBlock(world, new Vector3(2f, 0.75f, -12f), new Vector3(2f, 1.5f, 2f), new Color(100, 95, 85));
+            SpawnObstacleBlock(world, new Vector3(6f, 1f, 2f), new Vector3(2.5f, 2f, 2.5f), new Color(130, 115, 100));
+            SpawnObstacleBlock(world, new Vector3(-10f, 1.25f, -2f), new Vector3(3f, 2.5f, 3f), new Color(135, 120, 105));
+            SpawnObstacleBlock(world, new Vector3(2f, 0.75f, -12f), new Vector3(2f, 1.5f, 2f), new Color(120, 105, 95));
         }
 
         private static void SpawnObstacleBlock(World world, Vector3 pos, Vector3 size, Color color)
@@ -166,7 +166,7 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(wall, new Transform3DComponent(pos));
             world.AddComponent(wall, new BreakableWallComponent(name, hp));
             world.AddComponent(wall, new Collider3DComponent(size * 0.5f, isStatic: true));
-            world.AddComponent(wall, new Primitive3DComponent(Primitive3DType.Cube, new Color(170, 130, 90), size));
+            world.AddComponent(wall, new Primitive3DComponent(Primitive3DType.Cube, new Color(175, 135, 95), size));
         }
 
         private static void SpawnWildSprout(World world, Vector3 pos, MinionType type)
