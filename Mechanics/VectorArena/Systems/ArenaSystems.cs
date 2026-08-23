@@ -1260,7 +1260,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Blink && world.TryGetComponent<PositionComponent>(entity, out var position))
                     {
-                        position.Value += aim.Direction * 145f;
+                        // Keep Blink readable and safe: a shorter, eased-feeling relocation with a visible departure/arrival burst.
+                        var departure = world.CreateEntity();
+                        world.AddComponent(departure, new PositionComponent(center.X, center.Y));
+                        world.AddComponent(departure, new AreaEffectVisualComponent());
+                        position.Value += aim.Direction * 112f;
                         world.AddComponent(entity, position);
                         world.AddComponent(entity, new InvulnerabilityComponent(.18f));
                     }
@@ -1278,9 +1282,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     else if (loadout.Ability == ArenaLoadoutAbility.PhaseDash && world.TryGetComponent<ArenaDashComponent>(entity, out var phaseDash))
                     {
                         phaseDash.Direction = aim.Direction;
-                        phaseDash.ActiveTime = .42f;
+                        phaseDash.ActiveTime = .56f;
                         world.AddComponent(entity, phaseDash);
-                        world.AddComponent(entity, new InvulnerabilityComponent(.72f));
+                        world.AddComponent(entity, new InvulnerabilityComponent(.88f));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Overdrive)
                         world.AddComponent(entity, new TimedCombatModifierComponent(5f, .58f));
@@ -1288,7 +1292,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         var impulse = world.CreateEntity();
                         world.AddComponent(impulse, new PositionComponent(center.X, center.Y));
-                        world.AddComponent(impulse, new RadialImpulseComponent(170f, 420f, 5f, Faction.Enemy));
+                        world.AddComponent(impulse, new AreaEffectVisualComponent());
+                        world.AddComponent(impulse, new RadialImpulseComponent(245f, 780f, 7f, Faction.Enemy));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Decoy)
                     {
@@ -1307,8 +1312,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.MissileBarrage)
                     {
-                        for (int missile = -2; missile <= 2; missile++)
-                            ArenaEnemySystem.SpawnProjectile(world, center, Rotate(aim.Direction, missile * .09f), true, new Color(255, 150, 105), 4.5f, 290f, 1, 3.2f);
+                        for (int missile = -3; missile <= 3; missile++)
+                        {
+                            var shot = ArenaEnemySystem.SpawnProjectile(world, center, Rotate(aim.Direction, missile * .075f), true, new Color(255, 150, 105), 6f, 365f, 2, 3.6f);
+                            if (shot != null) world.AddComponent(shot, new ChainOnHitComponent(1, 86f, .45f, Faction.Enemy));
+                        }
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Drone)
                     {
@@ -1368,8 +1376,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var ray = world.CreateEntity();
                 world.AddComponent(ray, new PositionComponent(center.X, center.Y));
-                world.AddComponent(ray, new ArenaRayComponent(direction, 410f, definition.Damage + upgrades.ProjectileDamage * .45f, definition.Lifetime));
-                world.AddComponent(ray, new LineDamageComponent(direction, 410f, 15f, definition.Damage + upgrades.ProjectileDamage * .45f, Faction.Enemy));
+                float range = weapon == ArenaLoadoutWeapon.Lance ? 620f : 355f;
+                float thickness = weapon == ArenaLoadoutWeapon.Lance ? 8f : 24f;
+                world.AddComponent(ray, new ArenaRayComponent(direction, range, definition.Damage + upgrades.ProjectileDamage * .45f, definition.Lifetime));
+                world.AddComponent(ray, new LineDamageComponent(direction, range, thickness, definition.Damage + upgrades.ProjectileDamage * .45f, Faction.Enemy));
             }
             else
             {
@@ -2097,6 +2107,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Details = new[] { UpgradeDescription(experience.First) + "\nA / ENTER SELECT", UpgradeDescription(experience.Second) + "\nA / ENTER SELECT", UpgradeDescription(experience.Third) + "\nA / ENTER SELECT" };
                 menu.EntryPreviewShapes = new[] { UpgradePreview(experience.First), UpgradePreview(experience.Second), UpgradePreview(experience.Third) };
                 menu.EntryPreviewColors = new[] { UpgradeColor(experience.First), UpgradeColor(experience.Second), UpgradeColor(experience.Third) };
+                menu.EntryCurrentRanks = new[] { UpgradeRank(world, player, experience.First), UpgradeRank(world, player, experience.Second), UpgradeRank(world, player, experience.Third) };
+                menu.EntryMaxRanks = new[] { UpgradeMaxRank(experience.First), UpgradeMaxRank(experience.Second), UpgradeMaxRank(experience.Third) };
                 menu.HorizontalLayout = true;
                 menu.UseLargeCardLayout = true;
                 menu.SelectedIndex = experience.SelectedIndex;
@@ -2216,6 +2228,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return $"{UpgradeName(upgrade)}  {rank}/{UpgradeMaxRank(upgrade)}";
         }
 
+        private static int UpgradeRank(World world, Entity player, ArenaUpgradeKind upgrade)
+        {
+            if (player != null && world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) &&
+                ranks.Ranks != null && (int)upgrade < ranks.Ranks.Length)
+                return ranks.Ranks[(int)upgrade];
+            return 0;
+        }
+
         internal static void ApplyUpgrade(World world, Entity player, ArenaUpgradeKind upgrade)
         {
             var ranks = world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var existingRanks) ? existingRanks : new ArenaUpgradeRanksComponent();
@@ -2276,10 +2296,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         private KeyboardState _previousKeyboard;
         private GamePadState _previousGamePad;
+        private MouseState _previousMouse;
 
         public void Update(World world)
         {
             var keyboard = Keyboard.GetState();
+            var mouse = Mouse.GetState();
             bool toggle = keyboard.IsKeyDown(Keys.F3) && _previousKeyboard.IsKeyUp(Keys.F3);
             var gamePad = GamePad.GetState(PlayerIndex.One);
             ArenaDebugComponent debug = default;
@@ -2303,13 +2325,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     int roleCount = Enum.GetValues(typeof(ArenaEnemyRole)).Length;
                     int count = sandboxState.Page == 0 ? 3 : sandboxState.Page == 1 ? roleCount + 3 : sandboxState.Page == 2 ? Enum.GetValues(typeof(ArenaUpgradeKind)).Length : sandboxState.Page == 3 ? 3 : sandboxState.Page == 4 || sandboxState.Page == 5 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : Enum.GetValues(typeof(ArenaLoadoutAbility)).Length;
                     int step = sandboxState.Page == 1 ? 4 : 1;
+                    int mouseSelection = FindDebugPointerSelection(sandboxState, count, new Point(mouse.X, mouse.Y));
+                    if (mouseSelection >= 0) sandboxState.Selection = mouseSelection;
                     if ((keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) || (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + step) % count;
-                    if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Pressed)) sandboxState.Selection = (sandboxState.Selection + count - step) % count;
+                    if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + count - step) % count;
                     bool right = (keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released);
                     bool left = (keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released);
                     if (sandboxState.Page == 1 && right) sandboxState.Selection = (sandboxState.Selection + 1) % count;
                     if (sandboxState.Page == 1 && left) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
-                    bool accept = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) || (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released);
+                    bool accept = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) || (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released) ||
+                                  (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && mouseSelection >= 0);
                     bool back = (keyboard.IsKeyDown(Keys.Back) && _previousKeyboard.IsKeyUp(Keys.Back)) || (keyboard.IsKeyDown(Keys.Delete) && _previousKeyboard.IsKeyUp(Keys.Delete)) || (gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
                     if (back) { sandboxState.Page = sandboxState.Page >= 4 ? 3 : 0; sandboxState.Selection = 0; }
                     else if (accept && sandboxState.Page == 0) { sandboxState.Page = sandboxState.Selection + 1; sandboxState.Selection = 0; }
@@ -2441,6 +2466,46 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;
+            _previousMouse = mouse;
+        }
+
+        private static int FindDebugPointerSelection(ArenaDebugSandboxComponent sandbox, int count, Point point)
+        {
+            var bounds = new Rectangle(260, 110, 760, 500);
+            if (!bounds.Contains(point)) return -1;
+            if (sandbox.Page == 0)
+            {
+                int index = (point.Y - (bounds.Y + 38)) / 26;
+                return index >= 0 && index < 3 ? index : -1;
+            }
+            if (sandbox.Page == 1)
+            {
+                const int columns = 4, gap = 10;
+                int rows = (count + columns - 1) / columns;
+                int cardWidth = (bounds.Width - 28 - gap * (columns - 1)) / columns;
+                int cardHeight = Math.Max(72, (bounds.Height - 70 - gap * (rows - 1)) / Math.Max(1, rows));
+                int column = (point.X - (bounds.X + 14)) / (cardWidth + gap);
+                int row = (point.Y - (bounds.Y + 42)) / (cardHeight + gap);
+                int index = row * columns + column;
+                return column >= 0 && column < columns && row >= 0 && index < count ? index : -1;
+            }
+            if (sandbox.Page == 2)
+            {
+                int index = (point.Y - (bounds.Y + 42)) / 62;
+                return index >= 0 && index < count ? index : -1;
+            }
+            if (sandbox.Page >= 4)
+            {
+                const int columns = 3, gap = 10;
+                int rows = (count + columns - 1) / columns;
+                int cardWidth = (bounds.Width - 28 - gap * (columns - 1)) / columns;
+                int cardHeight = Math.Max(72, (bounds.Height - 70 - gap * (rows - 1)) / Math.Max(1, rows));
+                int column = (point.X - (bounds.X + 14)) / (cardWidth + gap);
+                int row = (point.Y - (bounds.Y + 42)) / (cardHeight + gap);
+                int index = row * columns + column;
+                return column is >= 0 and < columns && row >= 0 && index < count ? index : -1;
+            }
+            return -1;
         }
 
         private static UIPreviewShape ToPreviewShape(ArenaGlyphType glyph) => glyph switch

@@ -71,8 +71,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ReturnToOwnerSystem());
             systemManager.AddSystem(new OrbitOwnerSystem());
             systemManager.AddSystem(new KnockbackSystem());
-            systemManager.AddSystem(new CollisionSystem());
             systemManager.AddSystem(new BoundsBounceSystem(arena));
+            systemManager.AddSystem(new CollisionSystem());
             systemManager.AddSystem(new ArenaSpikeRicochetSystem(arena));
             systemManager.AddSystem(new ArenaProjectileWallCleanupSystem(arena));
             systemManager.AddSystem(new ArenaTrailSystem());

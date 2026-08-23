@@ -474,7 +474,16 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 18, card.Y + 185, card.Width - 36, 65), selected ? Color.White : new Color(219, 224, 233), 1.1f);
                 if (menu.Details != null && i < menu.Details.Length)
                     DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 28, card.Y + 272, card.Width - 56, 105), selected ? new Color(225, 233, 245) : new Color(177, 185, 199), .78f);
-                DrawText(spriteBatch, font, "[=] [=] [-]", new Vector2(card.Center.X, card.Bottom - 32), color, .8f, TextAlignment.Center);
+                int maxRank = menu.EntryMaxRanks != null && i < menu.EntryMaxRanks.Length ? Math.Max(1, menu.EntryMaxRanks[i]) : 1;
+                int rank = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length ? Math.Clamp(menu.EntryCurrentRanks[i], 0, maxRank) : 0;
+                int segmentWidth = 25;
+                int totalWidth = maxRank * segmentWidth + (maxRank - 1) * 6;
+                int start = card.Center.X - totalWidth / 2;
+                for (int segment = 0; segment < maxRank; segment++)
+                {
+                    var part = new Rectangle(start + segment * (segmentWidth + 6), card.Bottom - 38, segmentWidth, 13);
+                    DrawPanel(spriteBatch, part, segment < rank ? color : new Color(46, 52, 65), segment < rank ? Color.White : new Color(89, 99, 117));
+                }
             }
             DrawText(spriteBatch, font, "SELECT A MODULE", new Vector2(menu.Bounds.X + 72, menu.Bounds.Bottom - 64), new Color(176, 191, 212), .9f);
         }

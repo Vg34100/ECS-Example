@@ -43,12 +43,13 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         public void Update(World world)
         {
             bool frontEndOpen = ArenaMetaSystem.IsHomeOpen(world);
+            bool upgradeOpen = ArenaProgressionSystem.IsUpgradeOpen(world);
             ArenaRunComponent run = default;
             foreach (var entity in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(entity); break; }
             foreach (var entity in world.Query<UITextComponent, ArenaHudTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                if (frontEndOpen) { text.Text = string.Empty; world.AddComponent(entity, text); continue; }
+                if (frontEndOpen || upgradeOpen) { text.Text = string.Empty; world.AddComponent(entity, text); continue; }
                 ArenaWeaponComponent weapon = default;
                 foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent>()) { weapon = world.GetComponent<ArenaWeaponComponent>(player); break; }
                 string readiness = $"RT PRIMARY   LT RAY {(weapon.SecondaryCooldown <= 0f ? "READY" : weapon.SecondaryCooldown.ToString("0.0"))}   LB BOMB {(weapon.AbilityCooldown <= 0f ? "READY" : weapon.AbilityCooldown.ToString("0.0"))}";
