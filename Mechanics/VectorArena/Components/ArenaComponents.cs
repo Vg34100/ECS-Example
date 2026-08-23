@@ -374,6 +374,16 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    /// <summary>Deferred normal-enemy materialization; the telegraph is visible before any collider or AI exists.</summary>
+    public struct ArenaPendingSpawnComponent
+    {
+        public ArenaEnemyRole Role;
+        public Vector2 Position;
+        public float Remaining;
+        public ArenaPendingSpawnComponent(ArenaEnemyRole role, Vector2 position, float remaining = .62f)
+        { Role = role; Position = position; Remaining = remaining; }
+    }
+
     /// <summary>Label bound to the XP progress bar rather than the generic HUD text block.</summary>
     public struct ArenaXpLabelComponent { }
 

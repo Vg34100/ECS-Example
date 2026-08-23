@@ -619,6 +619,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
             foreach (var debug in world.Query<ArenaDebugSandboxComponent>()) if (world.GetComponent<ArenaDebugSandboxComponent>(debug).Active) return;
+            ResolvePendingSpawns(world, deltaTime);
             // Spawning enemies adds entities, so snapshot the run state before mutating the World's live entity list.
             foreach (var entity in world.Query<ArenaRunComponent>().ToList())
             {
@@ -642,7 +643,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     run.SpawnTimer -= deltaTime;
                     if (run.SpawnTimer <= 0f)
                     {
-                        SpawnEnemy(world, _arena, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)_random.NextDouble()), FindPlayerPosition(world));
+                        ScheduleEnemySpawn(world, _arena, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)_random.NextDouble()), FindPlayerPosition(world));
                         run.SpawnRemaining--;
                         run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f);
                     }
@@ -677,12 +678,44 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 // the director hostage; every combat enemy and boss continues to gate progression.
                 if (enemy.Role != ArenaEnemyRole.Spikes && !world.GetComponent<StatsComponent>(entity).IsDead) count++;
             }
+            foreach (var pending in world.Query<ArenaPendingSpawnComponent>())
+                if (world.GetComponent<ArenaPendingSpawnComponent>(pending).Role != ArenaEnemyRole.Spikes) count++;
             return count;
+        }
+
+        private static void ResolvePendingSpawns(World world, float deltaTime)
+        {
+            var resolve = new List<Entity>();
+            foreach (var entity in world.Query<ArenaPendingSpawnComponent>())
+            {
+                var pending = world.GetComponent<ArenaPendingSpawnComponent>(entity);
+                pending.Remaining -= deltaTime;
+                if (pending.Remaining <= 0f) resolve.Add(entity); else world.AddComponent(entity, pending);
+            }
+            foreach (var entity in resolve)
+            {
+                var pending = world.GetComponent<ArenaPendingSpawnComponent>(entity);
+                SpawnEnemyAt(world, pending.Role, pending.Position);
+                world.RemoveEntity(entity);
+            }
         }
 
         internal static void SpawnEnemy(World world, Rectangle arena, ArenaEnemyRole role, Vector2 playerPosition)
         {
-            var definition = ArenaArchetypes.Enemy(role);
+            SpawnEnemyAt(world, role, FindSafeSpawn(arena, playerPosition));
+        }
+
+        private static void ScheduleEnemySpawn(World world, Rectangle arena, ArenaEnemyRole role, Vector2 playerPosition)
+        {
+            Vector2 spawn = FindSafeSpawn(arena, playerPosition);
+            var pending = world.CreateEntity();
+            world.AddComponent(pending, new ArenaPendingSpawnComponent(role, spawn));
+            world.AddComponent(pending, new PositionComponent(spawn.X, spawn.Y));
+            world.AddComponent(pending, new ArenaSpawnTelegraphComponent(.62f, ArenaArchetypes.Enemy(role).Size.Length() * .55f));
+        }
+
+        private static Vector2 FindSafeSpawn(Rectangle arena, Vector2 playerPosition)
+        {
             const float safeDistance = 160f;
             const int interiorMargin = 62;
             Vector2 spawn = Vector2.Zero;
@@ -691,7 +724,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 spawn = new Vector2(Random.Shared.Next(arena.Left + interiorMargin, arena.Right - interiorMargin), Random.Shared.Next(arena.Top + interiorMargin, arena.Bottom - interiorMargin));
                 if (Vector2.DistanceSquared(spawn, playerPosition) >= safeDistance * safeDistance) break;
             }
+            return spawn;
+        }
 
+        private static void SpawnEnemyAt(World world, ArenaEnemyRole role, Vector2 spawn)
+        {
+            var definition = ArenaArchetypes.Enemy(role);
             var enemy = world.CreateEntity();
             Vector2 size = definition.Size;
             world.AddComponent(enemy, new PositionComponent(spawn.X - size.X / 2f, spawn.Y - size.Y / 2f));
@@ -742,9 +780,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
             AddVisualMotion(world, enemy, role);
-            var telegraph = world.CreateEntity();
-            world.AddComponent(telegraph, new PositionComponent(spawn.X, spawn.Y));
-            world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent());
         }
 
         private static void AddVisualMotion(World world, Entity enemy, ArenaEnemyRole role)
