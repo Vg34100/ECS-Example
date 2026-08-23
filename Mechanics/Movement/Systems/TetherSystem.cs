@@ -10,11 +10,22 @@ using ECS_Base.Mechanics.Rendering;
 
 namespace ECS_Base.Mechanics.Movement.Systems
 {
+    public struct TetherCooldownComponent
+    {
+        public int NodeEntityId;
+        public float TimeLeft;
+
+        public TetherCooldownComponent(int nodeEntityId, float duration = 0.60f)
+        {
+            NodeEntityId = nodeEntityId;
+            TimeLeft = duration;
+        }
+    }
 
     /// <summary>
     /// Angry Birds Style Slingshot Tether System:
     /// Smooth analog 360-degree pull-back aiming, elastic band rendering, dotted trajectory prediction,
-    /// and explosive 360-degree diagonal launch physics!
+    /// re-latch cooldown prevention, and explosive 360-degree launch physics!
     /// </summary>
     public class TetherSystem
     {
@@ -58,6 +69,23 @@ namespace ECS_Base.Mechanics.Movement.Systems
                 }
             }
 
+            // Update tether re-latch cooldowns
+            foreach (var cEntity in world.Query<TetherCooldownComponent>())
+            {
+                if (world.TryGetComponent<TetherCooldownComponent>(cEntity, out var cd))
+                {
+                    cd.TimeLeft -= deltaTime;
+                    if (cd.TimeLeft <= 0f)
+                    {
+                        world.RemoveComponent<TetherCooldownComponent>(cEntity);
+                    }
+                    else
+                    {
+                        world.AddComponent(cEntity, cd);
+                    }
+                }
+            }
+
             foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent, InputComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(playerEntity, out var playerPos) ||
@@ -89,7 +117,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         // 1. Smooth, continuous 360-degree analog pull-back aiming
                         if (input.Movement != Vector2.Zero)
                         {
-                            Vector2 pullStep = input.Movement * 360f * deltaTime;
+                            Vector2 pullStep = input.Movement * 380f * deltaTime;
                             tetherState.PullOffset += pullStep;
 
                             if (tetherState.PullOffset.Length() > tetherState.MaxStretch)
@@ -99,7 +127,6 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         }
                         else if (tetherState.PullOffset == Vector2.Zero)
                         {
-                            // Default slight pull down so releasing without input launches upward
                             tetherState.PullOffset = new Vector2(0f, 35f);
                         }
 
@@ -119,7 +146,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
                         if (pullVector.Length() < 5f)
                         {
-                            launchDirection = new Vector2(0f, -1f); // Default upward
+                            launchDirection = new Vector2(0f, -1f);
                         }
                         else
                         {
@@ -131,17 +158,26 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
                         velocity.Value = finalLaunchVelocity;
 
-                        // Add boost immunity component so gravity doesn't immediately kill horizontal slingshot velocity
-                        world.AddComponent(playerEntity, new SlingshotLaunchBoostComponent(0.32f));
+                        // Add boost immunity component and node re-latch cooldown
+                        world.AddComponent(playerEntity, new SlingshotLaunchBoostComponent(0.35f));
+                        world.AddComponent(playerEntity, new TetherCooldownComponent(tetherState.TetherNodeEntityId, 0.60f));
                         world.RemoveComponent<TetherStateComponent>(playerEntity);
                         world.AddComponent(playerEntity, velocity);
                     }
                 }
                 else if (interactJustPressed)
                 {
-                    // Latch to nearest tether node in radius
+                    int lastNodeId = -1;
+                    if (world.TryGetComponent<TetherCooldownComponent>(playerEntity, out var cdComp))
+                    {
+                        lastNodeId = cdComp.NodeEntityId;
+                    }
+
+                    // Latch to nearest tether node in radius (ignoring recently launched node)
                     foreach (var nodeEntity in world.Query<TetherNodeComponent, PositionComponent>())
                     {
+                        if (nodeEntity.Id == lastNodeId) continue;
+
                         if (!world.TryGetComponent<PositionComponent>(nodeEntity, out var nodePos) ||
                             !world.TryGetComponent<TetherNodeComponent>(nodeEntity, out var node))
                             continue;
@@ -150,7 +186,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         if (dist <= node.Radius)
                         {
                             tetherState = new TetherStateComponent(nodeEntity.Id);
-                            tetherState.PullOffset = new Vector2(0f, 35f); // Initial downward stretch
+                            tetherState.PullOffset = new Vector2(0f, 35f);
                             playerPos.Value = nodePos.Value + tetherState.PullOffset;
                             velocity.Value = Vector2.Zero;
 

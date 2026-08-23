@@ -12,8 +12,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 {
     /// <summary>
     /// Solid Mountain Massif Realm Generator:
-    /// Contiguous mountain rock walls, sloped hills, contiguous gravity cavern,
-    /// East sky spires, and Hawk Peak summit.
+    /// Clean entity creation without overlaying raw shape rectangle components on world entities.
     /// </summary>
     public static class HikeGeneratorSystem
     {
@@ -44,7 +43,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             // NPC 1: Ranger Barnaby at Foothills Base
             var ranger = world.CreateEntity();
             world.AddComponent(ranger, new PositionComponent(80, 642));
-            world.AddComponent(ranger, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(245, 170, 70), new Vector2(24, 38)));
             world.AddComponent(ranger, new DialogueComponent(
                 "Ranger Barnaby",
                 new[]
@@ -103,7 +101,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             // NPC 2: Hiker Pippin on East Sky Cliff
             var hiker = world.CreateEntity();
             world.AddComponent(hiker, new PositionComponent(890, 82));
-            world.AddComponent(hiker, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(220, 100, 240), new Vector2(22, 36)));
             world.AddComponent(hiker, new DialogueComponent(
                 "Pippin the Hiker",
                 new[]
@@ -138,7 +135,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             // Summit Monument Victory Flag
             var peakFlag = world.CreateEntity();
             world.AddComponent(peakFlag, new PositionComponent(520, -1645));
-            world.AddComponent(peakFlag, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(255, 65, 85), new Vector2(24, 48)));
 
             // Feather 4 near Summit Ridge
             SpawnGoldenFeather(world, new Vector2(280, -1220));
@@ -174,7 +170,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(feather, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(feather, new CollectibleComponent(CollectibleType.Star, amount: 1, scoreValue: 500));
             world.AddComponent(feather, new ColliderComponent(new Rectangle(0, 0, 16, 24), ColliderComponent.ColliderType.Dynamic));
-            world.AddComponent(feather, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(255, 215, 0), new Vector2(16, 24)));
             world.AddComponent(feather, new FloatingComponent(pos, amplitude: 4f, speed: 2f));
         }
 
@@ -183,7 +178,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             var node = world.CreateEntity();
             world.AddComponent(node, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(node, new TetherNodeComponent(radius: 110f, launchForce: 850f));
-            world.AddComponent(node, new ShapeComponent(ShapeComponent.ShapeType.Circle, new Color(100, 240, 255), new Vector2(30, 30)));
         }
 
         private static void CreateGravityCave(World world, Vector2 pos, int width, int height)
@@ -191,7 +185,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             var cave = world.CreateEntity();
             world.AddComponent(cave, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(cave, GravityZoneComponent.CreateInvertedCave(new Rectangle(0, 0, width, height)));
-            world.AddComponent(cave, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(160, 80, 240, 90), new Vector2(width, height)));
         }
 
         private static void CreateResonanceGate(World world, Vector2 pos)
@@ -199,7 +192,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             var gate = world.CreateEntity();
             world.AddComponent(gate, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(gate, new ResonanceGateComponent(triggerRadius: 280f));
-            world.AddComponent(gate, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(80, 230, 255, 180), new Vector2(24, 90)));
         }
 
         private static void CreateCampfire(World world, Vector2 pos)
@@ -207,7 +199,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             var fire = world.CreateEntity();
             world.AddComponent(fire, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(fire, new CampfireComponent(radius: 75f));
-            world.AddComponent(fire, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(255, 140, 40), new Vector2(24, 24)));
         }
     }
 }

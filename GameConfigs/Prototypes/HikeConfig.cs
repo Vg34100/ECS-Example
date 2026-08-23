@@ -99,7 +99,6 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new PlatformerPhysicsComponent(340f, 1100f));
             world.AddComponent(player, new GroundedComponent(false));
             world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 24, 32), ColliderComponent.ColliderType.Dynamic));
-            world.AddComponent(player, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(75, 175, 255), new Vector2(24, 32)));
 
             // Reusable Capabilities
             world.AddComponent(player, new GlidingComponent(maxFallSpeed: 70f, airSteerForce: 460f));

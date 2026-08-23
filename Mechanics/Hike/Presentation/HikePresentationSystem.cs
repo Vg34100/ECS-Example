@@ -45,7 +45,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             Matrix viewMatrix = _cameraSystem != null ? _cameraSystem.GetViewMatrix(world) : Matrix.Identity;
 
             // -------------------------------------------------------------------------
-            // WORLD-SPACE RENDERING: Vector World Models, Drop Shadows, Beveled Platforms & Entities
+            // WORLD-SPACE RENDERING: Rounded Primitives, World Models & Drop Shadows
             // -------------------------------------------------------------------------
             _spriteBatch.Begin(transformMatrix: viewMatrix, samplerState: SamplerState.PointClamp);
 
@@ -83,7 +83,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-480, -180), new Color(200, 120, 255), 1.4f);
             VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-320, -160), new Color(160, 80, 240), 1.0f);
 
-            // 3. Draw Stylized Campfires (Detailed Vector Logs & Warm Flame Triangles - NO pulsating aura)
+            // 3. Draw Stylized Campfires (Detailed Wooden Logs & Flame Triangles)
             foreach (var fireEntity in world.Query<CampfireComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(fireEntity, out var firePos))
@@ -120,44 +120,46 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 6, (int)pos.Y - 6, 12, 12), new Color(220, 250, 255));
             }
 
-            // 5. Draw NPC Vector Character Models (Ranger with Hat, Pippin Bird)
-            foreach (var npcEntity in world.Query<DialogueComponent, PositionComponent, ShapeComponent>())
+            // 5. Draw NPC Vector Character Models (Rounded Primitives with Drop Shadows)
+            foreach (var npcEntity in world.Query<DialogueComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(npcEntity, out var npcPos) ||
-                    !world.TryGetComponent<ShapeComponent>(npcEntity, out var npcShape))
+                    !world.TryGetComponent<DialogueComponent>(npcEntity, out var dComp))
                     continue;
 
                 Vector2 pos = npcPos.Value;
-                Rectangle npcBounds = new Rectangle((int)pos.X, (int)pos.Y, (int)npcShape.Size.X, (int)npcShape.Size.Y);
+                int npcW = 24;
+                int npcH = 38;
+                Rectangle npcBounds = new Rectangle((int)pos.X, (int)pos.Y, npcW, npcH);
+                Color npcColor = dComp.SpeakerName.Contains("Ranger") ? new Color(245, 170, 70) : new Color(220, 100, 240);
 
                 // NPC Drop Shadow
                 VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, npcBounds, new Vector2(2, 4), new Color(0, 0, 0, 120));
 
                 // NPC Body (Rounded Vector Shape)
-                VectorRenderHelper.DrawRoundedRectangle(_spriteBatch, _pixel, npcBounds, npcShape.Color, 5);
+                VectorRenderHelper.DrawRoundedRectangle(_spriteBatch, _pixel, npcBounds, npcColor, 5);
 
                 // Eye dot & hat/beak glyphs
                 _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X + 6, (int)pos.Y + 8, 4, 4), Color.White);
                 _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X + 8, (int)pos.Y + 8, 2, 2), Color.Black);
 
-                if (world.TryGetComponent<DialogueComponent>(npcEntity, out var dComp) && dComp.SpeakerName.Contains("Ranger"))
+                if (dComp.SpeakerName.Contains("Ranger"))
                 {
                     // Ranger Hat Brim
-                    _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 4, (int)pos.Y + 4, (int)npcShape.Size.X + 8, 4), new Color(140, 90, 40));
+                    _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 4, (int)pos.Y + 4, npcW + 8, 4), new Color(140, 90, 40));
                 }
             }
 
-            // 6. Draw Player Bird Hiker Avatar Model
-            foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, ShapeComponent, VelocityComponent>())
+            // 6. Draw Player Bird Hiker Avatar Model (Rounded Primitives with Drop Shadow)
+            foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(playerEntity, out var pPos) ||
-                    !world.TryGetComponent<ShapeComponent>(playerEntity, out var pShape) ||
                     !world.TryGetComponent<VelocityComponent>(playerEntity, out var pVel))
                     continue;
 
                 Vector2 pos = pPos.Value;
-                int w = (int)pShape.Size.X;
-                int h = (int)pShape.Size.Y;
+                int w = 24;
+                int h = 32;
                 Rectangle playerBounds = new Rectangle((int)pos.X, (int)pos.Y, w, h);
 
                 // Ground Drop Shadow

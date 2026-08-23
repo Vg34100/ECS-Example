@@ -16,12 +16,12 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                     !world.TryGetComponent<GravityZoneComponent>(zoneEntity, out var zone))
                     continue;
 
-                // Expand zone bounds padded vertically to keep ceiling contact completely stable
+                // Precise zone bounds for rock-solid ceiling inversion
                 Rectangle zoneBounds = new Rectangle(
-                    (int)zonePos.Value.X + zone.ZoneArea.X - 20,
-                    (int)zonePos.Value.Y + zone.ZoneArea.Y - 50,
-                    zone.ZoneArea.Width + 40,
-                    zone.ZoneArea.Height + 80
+                    (int)zonePos.Value.X + zone.ZoneArea.X,
+                    (int)zonePos.Value.Y + zone.ZoneArea.Y - 10,
+                    zone.ZoneArea.Width,
+                    zone.ZoneArea.Height + 15
                 );
 
                 foreach (var actorEntity in world.Query<VelocityComponent, PositionComponent>())
