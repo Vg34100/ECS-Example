@@ -63,12 +63,12 @@ namespace ECS_Base.Mechanics.Platformer.Systems
 
                 physics.TimeSinceJumpPressed += deltaTime;
 
-                // Apply gravity unless inverted gravity zone is active
+                // Apply gravity unless inverted gravity or slingshot boost is active
                 if (!physics.IsGrounded)
                 {
-                    if (world.HasComponent<InvertedGravityStateComponent>(entity))
+                    if (world.HasComponent<InvertedGravityStateComponent>(entity) || world.HasComponent<SlingshotLaunchBoostComponent>(entity))
                     {
-                        // Inverted gravity handled in GravityZoneSystem
+                        // Custom gravity/momentum handled by specialized systems
                     }
                     else
                     {

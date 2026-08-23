@@ -6,13 +6,15 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Input.Components;
 using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Rendering;
 
 namespace ECS_Base.Mechanics.Movement.Systems
 {
+
     /// <summary>
     /// Angry Birds Style Slingshot Tether System:
-    /// Latches player to star nodes, allows pulling back in any direction to stretch an elastic vector band,
-    /// renders trajectory prediction dots, and launches player upon release!
+    /// Smooth analog 360-degree pull-back aiming, elastic band rendering, dotted trajectory prediction,
+    /// and explosive 360-degree diagonal launch physics!
     /// </summary>
     public class TetherSystem
     {
@@ -38,6 +40,23 @@ namespace ECS_Base.Mechanics.Movement.Systems
             bool interactPressed = keyboard.IsKeyDown(Keys.E);
             bool interactJustReleased = !keyboard.IsKeyDown(Keys.E) && _previousKeyboard.IsKeyDown(Keys.E);
             bool interactJustPressed = keyboard.IsKeyDown(Keys.E) && !_previousKeyboard.IsKeyDown(Keys.E);
+
+            // Update slingshot boost timers
+            foreach (var bEntity in world.Query<SlingshotLaunchBoostComponent>())
+            {
+                if (world.TryGetComponent<SlingshotLaunchBoostComponent>(bEntity, out var boost))
+                {
+                    boost.TimeRemaining -= deltaTime;
+                    if (boost.TimeRemaining <= 0f)
+                    {
+                        world.RemoveComponent<SlingshotLaunchBoostComponent>(bEntity);
+                    }
+                    else
+                    {
+                        world.AddComponent(bEntity, boost);
+                    }
+                }
+            }
 
             foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent, InputComponent>())
             {
@@ -67,19 +86,24 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
                     if (interactPressed)
                     {
-                        // 1. Direct 360 degree slingshot aim using movement input vector
+                        // 1. Smooth, continuous 360-degree analog pull-back aiming
                         if (input.Movement != Vector2.Zero)
                         {
-                            Vector2 aimDir = Vector2.Normalize(input.Movement);
-                            tetherState.PullOffset = aimDir * tetherState.MaxStretch;
+                            Vector2 pullStep = input.Movement * 360f * deltaTime;
+                            tetherState.PullOffset += pullStep;
+
+                            if (tetherState.PullOffset.Length() > tetherState.MaxStretch)
+                            {
+                                tetherState.PullOffset = Vector2.Normalize(tetherState.PullOffset) * tetherState.MaxStretch;
+                            }
                         }
                         else if (tetherState.PullOffset == Vector2.Zero)
                         {
-                            // Default slight pull down so player can launch upward without input
-                            tetherState.PullOffset = new Vector2(0f, 40f);
+                            // Default slight pull down so releasing without input launches upward
+                            tetherState.PullOffset = new Vector2(0f, 35f);
                         }
 
-                        // Lock velocity & snap player to slingshot pull position
+                        // Lock velocity & snap player to stretched pull position
                         velocity.Value = Vector2.Zero;
                         playerPos.Value = nodePos + tetherState.PullOffset;
 
@@ -89,22 +113,26 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     }
                     else if (interactJustReleased || !interactPressed)
                     {
-                        // 2. Launch slingshot in opposite direction of pull!
-                        Vector2 launchDirection = -tetherState.PullOffset;
-                        if (launchDirection.Length() < 5f)
+                        // 2. Launch slingshot in exact opposite vector direction of pull offset!
+                        Vector2 pullVector = tetherState.PullOffset;
+                        Vector2 launchDirection;
+
+                        if (pullVector.Length() < 5f)
                         {
-                            // Default upward launch if released without pulling back
-                            launchDirection = new Vector2(0f, -1f);
+                            launchDirection = new Vector2(0f, -1f); // Default upward
                         }
                         else
                         {
-                            launchDirection.Normalize();
+                            launchDirection = -Vector2.Normalize(pullVector);
                         }
 
-                        float tensionRatio = MathHelper.Clamp(tetherState.PullOffset.Length() / tetherState.MaxStretch, 0.35f, 1f);
-                        velocity.Value = launchDirection * (launchForce * tensionRatio);
+                        float tensionRatio = MathHelper.Clamp(pullVector.Length() / tetherState.MaxStretch, 0.40f, 1.0f);
+                        Vector2 finalLaunchVelocity = launchDirection * (launchForce * tensionRatio);
 
-                        // Unlatch slingshot
+                        velocity.Value = finalLaunchVelocity;
+
+                        // Add boost immunity component so gravity doesn't immediately kill horizontal slingshot velocity
+                        world.AddComponent(playerEntity, new SlingshotLaunchBoostComponent(0.32f));
                         world.RemoveComponent<TetherStateComponent>(playerEntity);
                         world.AddComponent(playerEntity, velocity);
                     }
@@ -122,7 +150,8 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         if (dist <= node.Radius)
                         {
                             tetherState = new TetherStateComponent(nodeEntity.Id);
-                            playerPos.Value = nodePos.Value;
+                            tetherState.PullOffset = new Vector2(0f, 35f); // Initial downward stretch
+                            playerPos.Value = nodePos.Value + tetherState.PullOffset;
                             velocity.Value = Vector2.Zero;
 
                             world.AddComponent(playerEntity, tetherState);
@@ -167,19 +196,19 @@ namespace ECS_Base.Mechanics.Movement.Systems
                 // 1. Draw Angry Birds elastic slingshot band line
                 DrawLine(nodePos, playerPos.Value, bandColor, thickness: (int)MathHelper.Lerp(4f, 7f, tension));
 
-                // 2. Draw Trajectory Prediction Dots
+                // 2. Draw Trajectory Prediction Dots in exact launch direction!
                 Vector2 launchDirection = -tetherState.PullOffset;
                 if (launchDirection != Vector2.Zero)
                 {
                     launchDirection.Normalize();
                     Vector2 trajPos = playerPos.Value;
-                    Vector2 trajVel = launchDirection * (850f * MathHelper.Clamp(tension, 0.35f, 1f));
+                    Vector2 trajVel = launchDirection * (850f * MathHelper.Clamp(tension, 0.40f, 1f));
 
                     for (int i = 1; i <= 10; i++)
                     {
                         float stepTime = i * 0.05f;
                         Vector2 dotPos = trajPos + trajVel * stepTime + new Vector2(0f, 600f * 0.5f * stepTime * stepTime);
-                        _spriteBatch.Draw(_pixel, new Rectangle((int)dotPos.X - 2, (int)dotPos.Y - 2, 5, 5), bandColor * 0.85f);
+                        _spriteBatch.Draw(_pixel, new Rectangle((int)dotPos.X - 3, (int)dotPos.Y - 3, 6, 6), bandColor * 0.9f);
                     }
                 }
             }
