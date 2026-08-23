@@ -43,7 +43,6 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         // title screen communicates the actual game without starting a live arcade run.
         private void DrawHomeDemo()
         {
-            const int width = 1280, height = 720;
             float t = _demoTime;
             Vector2 player = new Vector2(640f + MathF.Cos(t * .62f) * 150f, 380f + MathF.Sin(t * .83f) * 84f);
             for (int beam = 0; beam < 7; beam++)

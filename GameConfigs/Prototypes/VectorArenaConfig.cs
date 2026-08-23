@@ -201,7 +201,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(endText, new UITextComponent(null, "", new Vector2(435, 275)) { Color = new Color(247, 234, 205), Scale = 1.25f });
             world.AddComponent(endText, new ArenaEndRunTextComponent());
             var endMenu = world.CreateEntity();
-            world.AddComponent(endMenu, new UISelectionMenuComponent(new Rectangle(390, 220, 500, 280), "RUN COMPLETE"));
+            world.AddComponent(endMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "RUN COMPLETE"));
             world.AddComponent(endMenu, new ArenaEndRunMenuComponent());
             var upgradeMenu = world.CreateEntity();
             world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "LEVEL UP"));
