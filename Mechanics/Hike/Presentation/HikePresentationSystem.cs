@@ -13,12 +13,18 @@ using ECS_Base.Mechanics.Dialogue.Components;
 
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
+    /// <summary>
+    /// Vector Hike Presentation System using Vector Arena's exact visual architecture:
+    /// Premultiplied anti-aliased glyph masks, velocity squish & stretch deformation,
+    /// motion banking tilting, glowing vector outlines, and translucent purple gravity cave box!
+    /// </summary>
     public class HikePresentationSystem
     {
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
-        private readonly Texture2D _smoothCapsule;
-        private readonly Texture2D _smoothCircle;
+        private readonly Texture2D _roundedSquareMask;
+        private readonly Texture2D _diamondMask;
+        private readonly Texture2D _circleMask;
         private readonly GraphicsDevice _graphicsDevice;
         private readonly CameraSystem _cameraSystem;
         private SpriteFont _font;
@@ -32,9 +38,10 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
 
-            // Generate high-fidelity SDF anti-aliased smooth textures
-            _smoothCapsule = VectorTextureGenerator.CreateSmoothRoundedCapsule(graphicsDevice, 128, 128);
-            _smoothCircle = VectorTextureGenerator.CreateSmoothCircle(graphicsDevice, 128);
+            // Create Vector Arena exact anti-aliased glyph masks
+            _roundedSquareMask = CreateRoundedSquareMask(graphicsDevice, 128, 0.28f);
+            _diamondMask = CreateDiamondMask(graphicsDevice, 128);
+            _circleMask = CreateCircleMask(graphicsDevice, 128);
             _font = font;
         }
 
@@ -51,9 +58,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             Matrix viewMatrix = _cameraSystem != null ? _cameraSystem.GetViewMatrix(world) : Matrix.Identity;
 
             // -------------------------------------------------------------------------
-            // WORLD-SPACE RENDERING: Smooth Anti-Aliased Vector Primitives (LinearClamp)
+            // WORLD-SPACE RENDERING: Vector Arena Visual Engine (AlphaBlend)
             // -------------------------------------------------------------------------
-            _spriteBatch.Begin(transformMatrix: viewMatrix, samplerState: SamplerState.LinearClamp);
+            _spriteBatch.Begin(transformMatrix: viewMatrix, blendState: BlendState.AlphaBlend, samplerState: SamplerState.LinearClamp);
 
             // 1. Draw Translucent Purple Inverted Gravity Zone Box with Glowing Border
             foreach (var zoneEntity in world.Query<GravityZoneComponent, PositionComponent>())
@@ -69,8 +76,10 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     zone.ZoneArea.Height
                 );
 
+                // Translucent Purple Fill
                 _spriteBatch.Draw(_pixel, caveRect, new Color(160, 80, 240, 55));
 
+                // Glowing Purple Border
                 int b = 3;
                 _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Y, caveRect.Width, b), new Color(210, 120, 255));
                 _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Bottom - b, caveRect.Width, b), new Color(210, 120, 255));
@@ -78,7 +87,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_pixel, new Rectangle(caveRect.Right - b, caveRect.Y, b, caveRect.Height), new Color(210, 120, 255));
             }
 
-            // 2. Draw Smooth Anti-Aliased Platform Ledges with Cap Rims
+            // 2. Draw Platform Ledges using Vector Arena Rounded Square Mask
             foreach (var platformEntity in world.Query<PlatformComponent, PositionComponent, ShapeComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(platformEntity, out var platPos) ||
@@ -90,24 +99,24 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 int h = (int)plat.Height;
                 Rectangle platRect = new Rectangle((int)platPos.Value.X, (int)platPos.Value.Y, w, h);
 
-                // Soft Smooth Drop Shadow
+                // Vector Arena Soft Drop Shadow
                 VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, platRect, new Vector2(4, 6), new Color(0, 0, 0, 110));
 
-                // Smooth Anti-Aliased Beveled Platform
-                _spriteBatch.Draw(_smoothCapsule, platRect, shape.Color);
+                // Vector Arena Rounded Square Platform Body
+                _spriteBatch.Draw(_roundedSquareMask, platRect, shape.Color);
 
-                // Top Grass / Snow Cap Layer
+                // Top Rim Cap Layer
                 Color topCapColor = platPos.Value.Y < -600 ? new Color(240, 248, 255) : new Color(60, 180, 110);
                 Rectangle capRect = new Rectangle((int)platPos.Value.X + 2, (int)platPos.Value.Y, w - 4, 5);
                 _spriteBatch.Draw(_pixel, capRect, topCapColor);
             }
 
-            // 3. Draw Smooth Anti-Aliased Crystals
+            // 3. Draw Vector Arena Crystals
             VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-540, 180), new Color(180, 90, 255), 1.2f);
             VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-480, -180), new Color(200, 120, 255), 1.4f);
             VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-320, -160), new Color(160, 80, 240), 1.0f);
 
-            // 4. Draw Smooth Anti-Aliased Campfires (Glowing Circle Base & Warm Flame Triangle)
+            // 4. Draw Vector Arena Campfires (Clean Flame Triangles)
             foreach (var fireEntity in world.Query<CampfireComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(fireEntity, out var firePos))
@@ -115,16 +124,14 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
                 Vector2 pos = firePos.Value;
 
-                // Soft Circle Ground Drop Shadow
-                _spriteBatch.Draw(_smoothCircle, new Rectangle((int)pos.X - 16, (int)pos.Y + 12, 32, 10), new Color(0, 0, 0, 120));
+                _spriteBatch.Draw(_circleMask, new Rectangle((int)pos.X - 16, (int)pos.Y + 12, 32, 10), new Color(0, 0, 0, 120));
 
-                // Clean Anti-Aliased Flame Triangles
                 DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 14), 22, 24, new Color(255, 90, 20));
                 DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 10), 16, 18, new Color(255, 170, 30));
                 DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 6), 10, 12, new Color(255, 230, 90));
             }
 
-            // 5. Draw Smooth Anti-Aliased Tether Star Nodes (Glowing Smooth Circle Rings)
+            // 5. Draw Vector Arena Tether Star Nodes (Outer Glowing Ring & Inner Diamond)
             foreach (var nodeEntity in world.Query<TetherNodeComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(nodeEntity, out var nodePos))
@@ -132,17 +139,12 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
                 Vector2 pos = nodePos.Value;
 
-                // Soft Circle Ground Drop Shadow
-                _spriteBatch.Draw(_smoothCircle, new Rectangle((int)pos.X - 16, (int)pos.Y + 18, 32, 12), new Color(0, 0, 0, 110));
-
-                // Outer Smooth Glowing Vector Circle
-                _spriteBatch.Draw(_smoothCircle, new Rectangle((int)pos.X - 18, (int)pos.Y - 18, 36, 36), new Color(80, 230, 255, 180));
-
-                // Inner Core Diamond
-                VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, pos, new Color(220, 250, 255), 0.9f);
+                _spriteBatch.Draw(_circleMask, new Rectangle((int)pos.X - 16, (int)pos.Y + 18, 32, 12), new Color(0, 0, 0, 110));
+                _spriteBatch.Draw(_circleMask, new Rectangle((int)pos.X - 18, (int)pos.Y - 18, 36, 36), new Color(80, 230, 255, 180));
+                _spriteBatch.Draw(_diamondMask, new Rectangle((int)pos.X - 10, (int)pos.Y - 10, 20, 20), new Color(220, 250, 255));
             }
 
-            // 6. Draw Smooth Anti-Aliased NPC Avatars (High-Precision Smooth Capsules with Drop Shadows)
+            // 6. Draw Vector Arena NPC Avatars (Diamond Mask with Drop Shadow)
             foreach (var npcEntity in world.Query<DialogueComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(npcEntity, out var npcPos) ||
@@ -150,22 +152,17 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     continue;
 
                 Vector2 pos = npcPos.Value;
-                int npcW = 26;
-                int npcH = 42;
+                int npcW = 28;
+                int npcH = 38;
                 Rectangle npcBounds = new Rectangle((int)pos.X, (int)pos.Y, npcW, npcH);
                 Color npcColor = dComp.SpeakerName.Contains("Ranger") ? new Color(255, 180, 50) : new Color(230, 100, 250);
 
-                // Soft Ground Drop Shadow
-                _spriteBatch.Draw(_smoothCircle, new Rectangle((int)pos.X - 4, (int)pos.Y + npcH - 6, npcW + 8, 12), new Color(0, 0, 0, 120));
-
-                // High-Precision Smooth Rounded Vector Capsule
-                _spriteBatch.Draw(_smoothCapsule, npcBounds, npcColor);
-
-                // Core Vector Gem Indicator
-                _spriteBatch.Draw(_smoothCircle, new Rectangle((int)pos.X + 7, (int)pos.Y + 10, 12, 12), Color.White * 0.9f);
+                _spriteBatch.Draw(_circleMask, new Rectangle((int)pos.X - 4, (int)pos.Y + npcH - 6, npcW + 8, 12), new Color(0, 0, 0, 120));
+                _spriteBatch.Draw(_roundedSquareMask, npcBounds, npcColor);
+                _spriteBatch.Draw(_diamondMask, new Rectangle((int)pos.X + 6, (int)pos.Y + 10, 16, 16), Color.White * 0.9f);
             }
 
-            // 7. Draw Smooth High-Fidelity Player Avatar (Smooth Rounded Vector Cylinder/Capsule)
+            // 7. Draw Vector Arena Player Avatar with Velocity Squish/Stretch & Motion Tilt!
             foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(playerEntity, out var pPos) ||
@@ -173,18 +170,72 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     continue;
 
                 Vector2 pos = pPos.Value;
-                int w = 26;
-                int h = 36;
-                Rectangle playerBounds = new Rectangle((int)pos.X, (int)pos.Y, w, h);
+                Vector2 vel = pVel.Value;
+                float speed = vel.Length();
 
-                // Soft Ground Drop Shadow
-                _spriteBatch.Draw(_smoothCircle, new Rectangle((int)pos.X - 4, (int)pos.Y + h - 6, w + 8, 12), new Color(0, 0, 0, 130));
+                // Vector Arena Dynamic Squish & Stretch calculation
+                float stretch = MathHelper.Clamp(speed / 380f, 0f, 0.40f);
+                float widthScale = 1f;
+                float heightScale = 1f;
 
-                // High-Precision Smooth Anti-Aliased Vector Cylinder/Capsule Avatar
-                _spriteBatch.Draw(_smoothCapsule, playerBounds, new Color(65, 185, 255));
+                if (MathF.Abs(vel.Y) > MathF.Abs(vel.X))
+                {
+                    // Vertical Motion Stretch
+                    widthScale = 1f - stretch * 0.40f;
+                    heightScale = 1f + stretch * 0.70f;
+                }
+                else
+                {
+                    // Horizontal Motion Stretch
+                    widthScale = 1f + stretch * 0.60f;
+                    heightScale = 1f - stretch * 0.35f;
+                }
 
-                // Core Inner Vector Gem Accent
-                _spriteBatch.Draw(_smoothCircle, new Rectangle((int)pos.X + 6, (int)pos.Y + 8, 14, 14), new Color(230, 248, 255));
+                int baseW = 26;
+                int baseH = 34;
+                int drawW = (int)(baseW * widthScale);
+                int drawH = (int)(baseH * heightScale);
+
+                Vector2 drawPos = new Vector2(
+                    pos.X + (baseW - drawW) / 2f,
+                    pos.Y + (baseH - drawH) / 2f
+                );
+
+                // Vector Arena Motion Tilt Angle
+                float tiltAngle = vel.X * 0.0012f;
+
+                // Soft Circle Ground Drop Shadow
+                _spriteBatch.Draw(_circleMask, new Rectangle((int)pos.X - 4, (int)pos.Y + baseH - 4, baseW + 8, 12), new Color(0, 0, 0, 130));
+
+                // Vector Arena Player Body (Rounded Square Mask with AlphaBlend & Motion Tilt)
+                Rectangle playerRect = new Rectangle((int)drawPos.X, (int)drawPos.Y, drawW, drawH);
+                Vector2 origin = new Vector2(_roundedSquareMask.Width / 2f, _roundedSquareMask.Height / 2f);
+                Vector2 centerPos = new Vector2(drawPos.X + drawW / 2f, drawPos.Y + drawH / 2f);
+
+                _spriteBatch.Draw(
+                    _roundedSquareMask,
+                    centerPos,
+                    null,
+                    new Color(65, 185, 255),
+                    tiltAngle,
+                    origin,
+                    new Vector2((float)drawW / _roundedSquareMask.Width, (float)drawH / _roundedSquareMask.Height),
+                    SpriteEffects.None,
+                    0f
+                );
+
+                // Core Glowing Inner Vector Gem
+                _spriteBatch.Draw(
+                    _diamondMask,
+                    centerPos,
+                    null,
+                    new Color(230, 248, 255),
+                    tiltAngle,
+                    new Vector2(_diamondMask.Width / 2f, _diamondMask.Height / 2f),
+                    new Vector2(16f / _diamondMask.Width, 16f / _diamondMask.Height),
+                    SpriteEffects.None,
+                    0f
+                );
             }
 
             _spriteBatch.End();
@@ -222,7 +273,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     Rectangle featherRect = new Rectangle(startX + i * (featherWidth + spacing), startY + 8, featherWidth, featherHeight);
 
                     VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, featherRect, new Vector2(2, 2), new Color(0, 0, 0, 120));
-                    _spriteBatch.Draw(_smoothCapsule, featherRect, new Color(35, 42, 55, 220));
+                    _spriteBatch.Draw(_roundedSquareMask, featherRect, new Color(35, 42, 55, 220));
 
                     if (fillRatio > 0f)
                     {
@@ -243,12 +294,92 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 Rectangle panelRect = new Rectangle((int)(screenSize.X - infoSize.X - 36), 16, (int)infoSize.X + 24, (int)infoSize.Y + 20);
 
                 VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, panelRect, new Vector2(3, 3), new Color(0, 0, 0, 140));
-                _spriteBatch.Draw(_smoothCapsule, panelRect, new Color(20, 28, 44, 210));
+                _spriteBatch.Draw(_roundedSquareMask, panelRect, new Color(20, 28, 44, 210));
 
                 _spriteBatch.DrawString(_font, infoText, new Vector2(panelRect.X + 12, panelRect.Y + 10), new Color(180, 220, 255), 0f, Vector2.Zero, 0.60f, SpriteEffects.None, 0f);
             }
 
             _spriteBatch.End();
+        }
+
+        private Texture2D CreateRoundedSquareMask(GraphicsDevice device, int size, float cornerRadiusRatio)
+        {
+            Texture2D tex = new Texture2D(device, size, size);
+            Color[] data = new Color[size * size];
+
+            float radius = size * cornerRadiusRatio;
+            float minX = radius;
+            float maxX = size - radius;
+            float minY = radius;
+            float maxY = size - radius;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f;
+                    float py = y + 0.5f;
+
+                    float cx = MathHelper.Clamp(px, minX, maxX);
+                    float cy = MathHelper.Clamp(py, minY, maxY);
+
+                    float dist = Vector2.Distance(new Vector2(px, py), new Vector2(cx, cy));
+                    float alpha = MathHelper.Clamp((radius - dist) + 0.5f, 0f, 1f);
+
+                    data[y * size + x] = Color.White * alpha;
+                }
+            }
+
+            tex.SetData(data);
+            return tex;
+        }
+
+        private Texture2D CreateDiamondMask(GraphicsDevice device, int size)
+        {
+            Texture2D tex = new Texture2D(device, size, size);
+            Color[] data = new Color[size * size];
+
+            float center = size * 0.5f;
+            float radius = size * 0.45f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = MathF.Abs(x + 0.5f - center);
+                    float dy = MathF.Abs(y + 0.5f - center);
+                    float d = dx + dy;
+                    float alpha = MathHelper.Clamp((radius - d) + 0.5f, 0f, 1f);
+
+                    data[y * size + x] = Color.White * alpha;
+                }
+            }
+
+            tex.SetData(data);
+            return tex;
+        }
+
+        private Texture2D CreateCircleMask(GraphicsDevice device, int size)
+        {
+            Texture2D tex = new Texture2D(device, size, size);
+            Color[] data = new Color[size * size];
+
+            float center = size * 0.5f;
+            float radius = size * 0.45f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(center, center));
+                    float alpha = MathHelper.Clamp((radius - d) + 0.5f, 0f, 1f);
+
+                    data[y * size + x] = Color.White * alpha;
+                }
+            }
+
+            tex.SetData(data);
+            return tex;
         }
 
         private void DrawTriangle(SpriteBatch spriteBatch, Texture2D pixel, Vector2 topApex, int baseWidth, int height, Color color)
