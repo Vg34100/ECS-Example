@@ -117,7 +117,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : 5;
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     cursor.Count = itemCount;
                     int pointerSelection = FindPointerSelection(meta.FrontEndScreen, new Point(mouse.X, mouse.Y));
                     if (pointerSelection >= 0)
@@ -195,7 +195,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : 5;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -286,24 +286,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else if (meta.FrontEndScreen == 4)
                 {
                     menu.Title = "META INVENTORY";
-                    menu.Entries = new[] { MetaLabel(meta, 0, "FIRE CIRCUIT"), MetaLabel(meta, 1, "HULL PLATING"), MetaLabel(meta, 2, "BOMB CELL"), MetaLabel(meta, 3, "RAY CAPACITOR"), MetaLabel(meta, 4, "DASH CORE") };
-                    menu.Details = new[] { "A equips or unequips unlocked upgrades.", "", "", "", "" };
+                    menu.Entries = MetaNames(meta, true);
+                    menu.Details = MetaDescriptions();
                     menu.GridColumns = 3;
-                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle };
-                    menu.EntryPreviewColors = new[] { new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213) };
+                    menu.EntryPreviewShapes = MetaShapes();
+                    menu.EntryPreviewColors = MetaColors();
                 }
                 else if (meta.FrontEndScreen == 5)
                 {
                     menu.Title = $"META CORE {meta.Currency}";
-                    menu.Entries = new[] { "FIRE CIRCUIT", "HULL PLATING", "BOMB CELL", "RAY CAPACITOR", "DASH CORE" };
-                    menu.Details = new[] { "Faster primary weapon cadence.", "Increase maximum hull integrity.", "Improve bomb recharge and blast output.", "Shorten secondary ray recovery.", "Shorten dash recovery time." };
+                    menu.Entries = MetaNames(meta, false);
+                    menu.Details = MetaDescriptions();
                     menu.GridColumns = 0;
                     menu.UseShopLayout = true;
-                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle };
-                    menu.EntryPreviewColors = new[] { new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213) };
-                    menu.EntryCosts = new[] { 8, 12, 16, 20, 24 };
-                    menu.EntryCurrentRanks = new[] { (meta.UnlockedMetaMask & 1) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 2) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 4) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 8) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 16) != 0 ? 1 : 0 };
-                    menu.EntryMaxRanks = new[] { 1, 1, 1, 1, 1 };
+                    menu.EntryPreviewShapes = MetaShapes();
+                    menu.EntryPreviewColors = MetaColors();
+                    menu.EntryCosts = Enumerable.Range(0, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).Select(i => 8 + i * 4).ToArray();
+                    menu.EntryCurrentRanks = Enumerable.Range(0, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).Select(i => (meta.UnlockedMetaMask & (1 << i)) != 0 ? 1 : 0).ToArray();
+                    menu.EntryMaxRanks = Enumerable.Repeat(1, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).ToArray();
                     menu.SideTitle = "CURRENT LOADOUT";
                     menu.SideDetails = $"CORE  {meta.Currency}\n\nSELECT A MODULE TO PURCHASE";
                     menu.SidePreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability) };
@@ -501,7 +501,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
         private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
-        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 || screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : 5;
+        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 || screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
 
         private static int FindGridPointer(Point point, int count, int columns)
         {
@@ -546,8 +546,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(player, new ArenaLoadoutComponent(meta.PrimaryWeapon, meta.SecondaryWeapon, meta.Ability));
                 world.AddComponent(player, new LoadoutSlotsComponent(meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString()));
                 if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = (meta.EquippedMetaMask & 16) != 0 ? .42f : .65f; world.AddComponent(player, dash); }
+                if (world.TryGetComponent<TopDownMovementComponent>(player, out var movement)) { movement.MoveSpeed = (meta.EquippedMetaMask & 32) != 0 ? 185f : 155f; world.AddComponent(player, movement); }
             }
         }
+
+        private static string[] MetaNames(ArenaMetaProgressionComponent meta, bool stateful)
+        {
+            string[] names = { "FIRE CIRCUIT", "HULL PLATING", "BOMB CELL", "RAY CAPACITOR", "DASH CORE", "KINETIC DRIVE", "MAGNET LENS", "SCORE RELAY" };
+            return stateful ? names.Select((name, index) => MetaLabel(meta, index, name)).ToArray() : names;
+        }
+
+        private static string[] MetaDescriptions() => new[]
+        {
+            "Faster primary weapon cadence.", "Increase maximum hull integrity.", "Improve bomb recharge and blast output.", "Shorten secondary weapon recovery.",
+            "Shorten dash recovery time.", "Increase base movement speed.", "Increase XP pickup magnet range.", "Increase score earned from every run."
+        };
+
+        private static UIPreviewShape[] MetaShapes() => new[]
+        { UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Plus, UIPreviewShape.Pentagon, UIPreviewShape.RoundedSquare };
+
+        private static Color[] MetaColors() => new[]
+        { new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), new Color(124, 228, 240), new Color(178, 121, 235), new Color(255, 215, 115) };
 
         private static string MetaLabel(ArenaMetaProgressionComponent meta, int index, string name)
         {
@@ -660,7 +679,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                 }
                 float styleBonus = world.TryGetComponent<ArenaStyleChainComponent>(entity, out var chain) ? chain.BonusScore : 0f;
-                run.Score = ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus);
+                float scoreMultiplier = 1f;
+                foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+                    if ((world.GetComponent<ArenaMetaProgressionComponent>(metaEntity).EquippedMetaMask & 128) != 0) scoreMultiplier = 1.2f;
+                run.Score = (int)(ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus) * scoreMultiplier);
                 world.AddComponent(entity, run);
             }
         }
@@ -1844,6 +1866,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 center = position.Value + new Vector2(4f, 4f);
                 Vector2 toPlayer = playerCenter - center;
                 float distance = toPlayer.Length();
+                foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+                    if ((world.GetComponent<ArenaMetaProgressionComponent>(metaEntity).EquippedMetaMask & 64) != 0) pickup.MagnetRange = 145f;
                 if (distance < pickup.MagnetRange && distance > 1f)
                 {
                     position.Value += toPlayer / distance * pickup.MagnetSpeed * deltaTime;
