@@ -576,7 +576,10 @@ namespace ECS_Base.Mechanics.UI.Systems
             if (font == null || string.IsNullOrEmpty(text))
                 return;
 
-            scale = (float)Math.Round(scale * 4f) / 4f;
+            // Avoid coarse quarter-step quantization: it made small menu copy collapse to
+            // a visibly tiny, inconsistent raster size.  Eighth steps keep text crisp while
+            // preserving intended hierarchy.
+            scale = Math.Max(.68f, (float)Math.Round(scale * 8f) / 8f);
             if (alignment != TextAlignment.Left)
             {
                 Vector2 size = font.MeasureString(text) * scale;
@@ -600,10 +603,16 @@ namespace ECS_Base.Mechanics.UI.Systems
             float y = bounds.Y;
             foreach (string word in words)
             {
-                if (word == "\n") { DrawText(spriteBatch, font, line, new Vector2(bounds.Center.X, y), color, scale, TextAlignment.Center); line = string.Empty; y += font.LineSpacing * scale + 3; continue; }
+                if (word == "\n")
+                {
+                    if (y + font.LineSpacing * scale > bounds.Bottom) break;
+                    DrawText(spriteBatch, font, line, new Vector2(bounds.Center.X, y), color, scale, TextAlignment.Center);
+                    line = string.Empty; y += font.LineSpacing * scale + 3; continue;
+                }
                 string candidate = string.IsNullOrEmpty(line) ? word : line + " " + word;
                 if (!string.IsNullOrEmpty(line) && font.MeasureString(candidate).X * scale > bounds.Width)
                 {
+                    if (y + font.LineSpacing * scale > bounds.Bottom) break;
                     DrawText(spriteBatch, font, line, new Vector2(bounds.Center.X, y), color, scale, TextAlignment.Center);
                     y += font.LineSpacing * scale + 3;
                     line = word;
