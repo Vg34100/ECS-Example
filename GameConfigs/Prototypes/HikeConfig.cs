@@ -116,7 +116,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             SpriteFont font = null;
             try { font = game.Content.Load<SpriteFont>("Default"); } catch { }
 
-            systemManager.AddSystem(new HikePresentationSystem(game.GraphicsDevice, font));
+            systemManager.AddSystem(new HikePresentationSystem(game.GraphicsDevice, font, cameraSystem));
             systemManager.AddSystem(new DialoguePresentationSystem(game.GraphicsDevice, font));
             systemManager.AddSystem(new SummitVictorySystem(game.GraphicsDevice, font));
         }

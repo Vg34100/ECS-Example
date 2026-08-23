@@ -1,8 +1,12 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Rendering;
+using ECS_Base.Mechanics.Interactive.Components;
+using ECS_Base.Mechanics.Camera.Systems;
 
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
@@ -11,12 +15,14 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly GraphicsDevice _graphicsDevice;
+        private readonly CameraSystem _cameraSystem;
         private SpriteFont _font;
         private float _flashTimer = 0f;
 
-        public HikePresentationSystem(GraphicsDevice graphicsDevice, SpriteFont font = null)
+        public HikePresentationSystem(GraphicsDevice graphicsDevice, SpriteFont font = null, CameraSystem cameraSystem = null)
         {
             _graphicsDevice = graphicsDevice;
+            _cameraSystem = cameraSystem;
             _spriteBatch = new SpriteBatch(graphicsDevice);
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
@@ -33,6 +39,42 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _graphicsDevice.Viewport.Height > 0 ? _graphicsDevice.Viewport.Height : 720
             );
 
+            Matrix viewMatrix = _cameraSystem != null ? _cameraSystem.GetViewMatrix(world) : Matrix.Identity;
+
+            // -------------------------------------------------------------------------
+            // WORLD-SPACE RENDERING: Vector Pine Trees, Crystals, Campfire Ember Glow, Drop Shadows
+            // -------------------------------------------------------------------------
+            _spriteBatch.Begin(transformMatrix: viewMatrix, samplerState: SamplerState.PointClamp);
+
+            // 1. Draw Decorative Vector Pine Trees in Foothills Valley
+            VectorRenderHelper.DrawVectorPineTree(_spriteBatch, _pixel, new Vector2(-180, 680), new Color(34, 110, 70));
+            VectorRenderHelper.DrawVectorPineTree(_spriteBatch, _pixel, new Vector2(-60, 680), new Color(38, 125, 78));
+            VectorRenderHelper.DrawVectorPineTree(_spriteBatch, _pixel, new Vector2(340, 680), new Color(32, 105, 66));
+            VectorRenderHelper.DrawVectorPineTree(_spriteBatch, _pixel, new Vector2(720, 680), new Color(38, 125, 78));
+
+            // 2. Draw Decorative Glowing Vector Crystals inside West Gravity Cave
+            VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-540, 180), new Color(180, 90, 255), 1.2f);
+            VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-480, -180), new Color(200, 120, 255), 1.4f);
+            VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-320, -160), new Color(160, 80, 240), 1.0f);
+
+            // 3. Draw Campfire Warm Ambient Glow & Embers
+            foreach (var fireEntity in world.Query<CampfireComponent, PositionComponent>())
+            {
+                if (!world.TryGetComponent<PositionComponent>(fireEntity, out var firePos))
+                    continue;
+
+                float glowPulse = 1f + MathF.Sin(_flashTimer * 8f) * 0.15f;
+                int glowRadius = (int)(90 * glowPulse);
+
+                Rectangle glowRect = new Rectangle((int)firePos.Value.X - glowRadius / 2, (int)firePos.Value.Y - glowRadius / 2, glowRadius, glowRadius);
+                _spriteBatch.Draw(_pixel, glowRect, new Color(255, 140, 40, 35));
+            }
+
+            _spriteBatch.End();
+
+            // -------------------------------------------------------------------------
+            // SCREEN-SPACE UI RENDERING: Golden Feather HUD & Controls Panel
+            // -------------------------------------------------------------------------
             _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
 
             // 1. Draw Golden Feather Stamina HUD (Top-Left)
@@ -43,12 +85,12 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
                 int startX = 24;
                 int startY = 24;
-                int featherWidth = 18;
-                int featherHeight = 28;
+                int featherWidth = 20;
+                int featherHeight = 30;
                 int spacing = 10;
 
                 bool isLowStamina = stamina.CurrentStamina < 0.25f;
-                Color fillColor = isLowStamina && (System.MathF.Sin(_flashTimer * 16f) > 0f) ? new Color(255, 60, 70) : new Color(255, 215, 0);
+                Color fillColor = isLowStamina && (MathF.Sin(_flashTimer * 16f) > 0f) ? new Color(255, 60, 70) : new Color(255, 215, 0);
 
                 if (_font != null)
                 {
@@ -62,9 +104,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
                     Rectangle featherRect = new Rectangle(startX + i * (featherWidth + spacing), startY + 8, featherWidth, featherHeight);
 
-                    // Socket background
-                    _spriteBatch.Draw(_pixel, featherRect, new Color(35, 42, 55, 200));
-                    DrawOutline(featherRect, new Color(180, 190, 210), 2);
+                    // Drop Shadow & Rounded Socket Background
+                    VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, featherRect, new Vector2(2, 2), new Color(0, 0, 0, 120));
+                    VectorRenderHelper.DrawRoundedRectangle(_spriteBatch, _pixel, featherRect, new Color(35, 42, 55, 220), 4);
 
                     // Fill ratio
                     if (fillRatio > 0f)
@@ -77,23 +119,21 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 break;
             }
 
-            // 2. Draw Vector Controls Overlay (Top-Right)
+            // 2. Draw Vector Controls Overlay (Top-Right Panel with Drop Shadow)
             if (_font != null)
             {
-                string infoText = "CONTROLS:\n[A/D or Arrows] Move\n[SPACE] Jump / Hold GLIDE\n[W/UP at Wall] CLIMB\n[SHIFT] Air-Dash\n[S/DOWN] Slope Surf\n[E] Tether Slingshot / Talk\n[Q] Sonar Echo Pulse";
-                Vector2 infoSize = _font.MeasureString(infoText) * 0.62f;
-                _spriteBatch.DrawString(_font, infoText, new Vector2(screenSize.X - infoSize.X - 24, 24), new Color(180, 210, 245), 0f, Vector2.Zero, 0.62f, SpriteEffects.None, 0f);
+                string infoText = "CONTROLS:\n[A/D or Arrows] Move\n[SPACE] Jump / Feather Double-Jump / GLIDE\n[W/UP at Wall] CLIMB\n[SHIFT] Air-Dash\n[S/DOWN] Slope Surf\n[E] Aim & Pull ANGRY BIRDS SLINGSHOT / Talk\n[Q] Sonar Echo Pulse";
+                Vector2 infoSize = _font.MeasureString(infoText) * 0.60f;
+
+                Rectangle panelRect = new Rectangle((int)(screenSize.X - infoSize.X - 36), 16, (int)infoSize.X + 24, (int)infoSize.Y + 20);
+
+                VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, panelRect, new Vector2(3, 3), new Color(0, 0, 0, 140));
+                VectorRenderHelper.DrawRoundedRectangle(_spriteBatch, _pixel, panelRect, new Color(20, 28, 44, 210), 6);
+
+                _spriteBatch.DrawString(_font, infoText, new Vector2(panelRect.X + 12, panelRect.Y + 10), new Color(180, 220, 255), 0f, Vector2.Zero, 0.60f, SpriteEffects.None, 0f);
             }
 
             _spriteBatch.End();
-        }
-
-        private void DrawOutline(Rectangle rect, Color color, int thickness)
-        {
-            _spriteBatch.Draw(_pixel, new Rectangle(rect.X, rect.Y, rect.Width, thickness), color);
-            _spriteBatch.Draw(_pixel, new Rectangle(rect.X, rect.Bottom - thickness, rect.Width, thickness), color);
-            _spriteBatch.Draw(_pixel, new Rectangle(rect.X, rect.Y, thickness, rect.Height), color);
-            _spriteBatch.Draw(_pixel, new Rectangle(rect.Right - thickness, rect.Y, thickness, rect.Height), color);
         }
     }
 }
