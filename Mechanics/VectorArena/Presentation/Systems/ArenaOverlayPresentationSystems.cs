@@ -50,9 +50,6 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             {
                 var text = world.GetComponent<UITextComponent>(entity);
                 if (frontEndOpen || upgradeOpen) { text.Text = string.Empty; world.AddComponent(entity, text); continue; }
-                ArenaWeaponComponent weapon = default;
-                foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent>()) { weapon = world.GetComponent<ArenaWeaponComponent>(player); break; }
-                string readiness = $"RT PRIMARY   LT RAY {(weapon.SecondaryCooldown <= 0f ? "READY" : weapon.SecondaryCooldown.ToString("0.0"))}   LB BOMB {(weapon.AbilityCooldown <= 0f ? "READY" : weapon.AbilityCooldown.ToString("0.0"))}";
                 ArenaExperienceComponent experience = default;
                 foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
                 ArenaStyleChainComponent chain = default;
@@ -66,13 +63,15 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                     break;
                 }
                 string style = chain.Count > 0 ? $"  STYLE x{chain.Count} {chain.Remaining:0.0}s" : string.Empty;
-                text.Text = run.IsGameOver ? $"RUN OVER  SCORE {run.Score}\nWAVE {run.Wave}  {run.Kills} KILLS  {run.ElapsedTime:0.0}s\nPEAK STYLE x{chain.Peak}  R / START TO RESTART" : $"ARENA: {run.Score}{style}\nWAVE {run.Wave}  KILLS {run.Kills}   TIME {run.ElapsedTime:0.0}\nXP {experience.Current}/{experience.Required}  LEVEL {experience.Level}\n{readiness}{boss}";
+                text.Text = run.IsGameOver ? $"RUN OVER  //  SCORE {run.Score}\nWAVE {run.Wave}  ·  {run.Kills} KILLS  ·  {run.ElapsedTime:0.0}s\nPEAK STYLE x{chain.Peak}" : $"SCORE {run.Score}   ·   WAVE {run.Wave}   ·   {run.Kills} KILLS   ·   {run.ElapsedTime:0.0}s{style}{boss}";
                 world.AddComponent(entity, text);
             }
             ArenaExperienceComponent xp = default;
             foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { xp = world.GetComponent<ArenaExperienceComponent>(player); break; }
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaXpBarComponent>())
             { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = !frontEndOpen; world.AddComponent(entity, bar); }
+            foreach (var entity in world.Query<UITextComponent, ArenaXpLabelComponent>())
+            { var text = world.GetComponent<UITextComponent>(entity); text.Text = frontEndOpen || upgradeOpen ? string.Empty : $"LEVEL {xp.Level}   //   XP {xp.Current}/{xp.Required}"; world.AddComponent(entity, text); }
             bool hasBoss = false; float bossHealth = 0f, bossMax = 1f; string bossName = string.Empty;
             foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>()) { var stats = world.GetComponent<StatsComponent>(boss); var kind = world.GetComponent<ArenaBossComponent>(boss).Kind; hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth; bossName = kind == ArenaBossKind.Eye ? "THE WATCHER" : kind == ArenaBossKind.Worm ? "THE DIVIDER" : "THE FALSE MIND"; break; }
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaBossBarComponent>())

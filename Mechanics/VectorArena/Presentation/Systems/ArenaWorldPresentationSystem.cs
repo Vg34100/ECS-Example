@@ -336,6 +336,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawPolygon(Octagon(center, freeze.Radius), new Color((byte)160, (byte)234, (byte)255, (byte)(210f * life)), 2f);
                 DrawPolygon(Octagon(center, freeze.Radius * .74f), new Color((byte)135, (byte)218, (byte)255, (byte)(125f * life)), 1f);
             }
+            foreach (var field in world.Query<ArenaTimeSlowFieldComponent, PositionComponent>())
+            {
+                var slow = world.GetComponent<ArenaTimeSlowFieldComponent>(field);
+                Vector2 center = world.GetComponent<PositionComponent>(field).Value;
+                float life = MathHelper.Clamp(slow.Remaining / slow.InitialRemaining, 0f, 1f);
+                float wave = 1f + MathF.Sin((1f - life) * 13f) * .035f;
+                DrawSmoothCircle(center, slow.Radius * wave, new Color((byte)106, (byte)116, (byte)246, (byte)(20f * life)));
+                DrawPolygon(Octagon(center, slow.Radius * wave), new Color((byte)157, (byte)167, (byte)255, (byte)(175f * life)), 2f);
+                DrawPolygon(Octagon(center, slow.Radius * .68f), new Color((byte)110, (byte)202, (byte)248, (byte)(105f * life)), 1f);
+            }
             foreach (var player in world.Query<PlayerComponent, TimedDamageModifierComponent, PositionComponent>())
             {
                 var shield = world.GetComponent<TimedDamageModifierComponent>(player);

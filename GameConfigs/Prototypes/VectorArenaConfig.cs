@@ -154,11 +154,14 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(health, new UIHeartsComponent(new Vector2(18, 18), player.Id, 2, 16, 4));
 
             var hud = world.CreateEntity();
-            world.AddComponent(hud, new UITextComponent(null, "ARENA: 0", new Vector2(18, 56)) { Color = new Color(218, 228, 240), Scale = 1f });
+            world.AddComponent(hud, new UITextComponent(null, "ARENA: 0", new Vector2(640, 22)) { Color = new Color(218, 228, 240), Scale = 1.05f, Alignment = TextAlignment.Center });
             world.AddComponent(hud, new ArenaHudTextComponent());
             var xpBar = world.CreateEntity();
             world.AddComponent(xpBar, new UIProgressBarComponent(new Rectangle(250, 682, 780, 18), 0, 1) { BackgroundColor = new Color(18, 36, 25), ForegroundColor = new Color(83, 220, 112), BorderColor = new Color(192, 255, 203), BorderThickness = 2 });
             world.AddComponent(xpBar, new ArenaXpBarComponent());
+            var xpLabel = world.CreateEntity();
+            world.AddComponent(xpLabel, new UITextComponent(null, "", new Vector2(640, 662)) { Color = new Color(210, 255, 218), Scale = .82f, Alignment = TextAlignment.Center });
+            world.AddComponent(xpLabel, new ArenaXpLabelComponent());
             var bossBar = world.CreateEntity();
             world.AddComponent(bossBar, new UIProgressBarComponent(new Rectangle(320, 22, 640, 16), 0, 1) { BackgroundColor = new Color(44, 20, 28), ForegroundColor = new Color(236, 87, 109), BorderColor = Color.Black, BorderThickness = 2 });
             world.AddComponent(bossBar, new ArenaBossBarComponent());

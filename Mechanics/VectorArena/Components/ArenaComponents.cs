@@ -204,6 +204,16 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaFreezeFieldComponent(int ownerId = -1, float remaining = 2.8f, float radius = 170f) { Remaining = remaining; InitialRemaining = remaining; Radius = radius; OwnerId = ownerId; }
     }
 
+    /// <summary>Presentation/lifetime carrier for the arena-wide temporal slow effect.</summary>
+    public struct ArenaTimeSlowFieldComponent
+    {
+        public float Remaining;
+        public float InitialRemaining;
+        public float Radius;
+        public ArenaTimeSlowFieldComponent(float remaining = 2.8f, float radius = 330f)
+        { Remaining = remaining; InitialRemaining = remaining; Radius = radius; }
+    }
+
     public struct ArenaBlackHoleComponent
     {
         public float Remaining;
@@ -363,6 +373,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             Radius = radius;
         }
     }
+
+    /// <summary>Label bound to the XP progress bar rather than the generic HUD text block.</summary>
+    public struct ArenaXpLabelComponent { }
 
     public struct ArenaDashTelegraphComponent
     {

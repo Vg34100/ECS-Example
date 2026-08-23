@@ -1308,6 +1308,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.TimeSlow)
                     {
+                        var slowField = world.CreateEntity();
+                        world.AddComponent(slowField, new PositionComponent(center.X, center.Y));
+                        world.AddComponent(slowField, new ArenaTimeSlowFieldComponent());
                         foreach (var enemy in world.Query<ArenaEnemyComponent>()) world.AddComponent(enemy, new ActionLockComponent(2.8f));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.MissileBarrage)
@@ -1432,6 +1435,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(field, new PositionComponent(ownerCenter.X, ownerCenter.Y));
                 }
                 if (freeze.Remaining <= 0f) removeEffects.Add(field); else world.AddComponent(field, freeze);
+            }
+            foreach (var field in world.Query<ArenaTimeSlowFieldComponent>())
+            {
+                var slow = world.GetComponent<ArenaTimeSlowFieldComponent>(field);
+                slow.Remaining -= deltaTime;
+                if (slow.Remaining <= 0f) removeEffects.Add(field); else world.AddComponent(field, slow);
             }
             foreach (var field in world.Query<ArenaFreezeFieldComponent, PositionComponent>())
             {
