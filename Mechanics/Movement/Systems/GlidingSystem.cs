@@ -1,9 +1,11 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Platformer.Components;
 using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Stats.Components;
 
 namespace ECS_Base.Mechanics.Movement.Systems
 {
@@ -20,7 +22,6 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     !world.TryGetComponent<VelocityComponent>(entity, out var velocity))
                     continue;
 
-                // Check grounded state if available
                 bool isGrounded = false;
                 if (world.TryGetComponent<PlatformerPhysicsComponent>(entity, out var physics))
                 {
@@ -31,14 +32,27 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     isGrounded = grounded.IsGrounded;
                 }
 
-                // Can only glide when airborne and falling (or at peak of jump)
-                bool canGlide = !isGrounded && velocity.Value.Y >= -20f && jumpHeld;
+                bool hasStamina = true;
+                bool containsStamina = world.TryGetComponent<StaminaComponent>(entity, out var stamina);
+                if (containsStamina && stamina.CurrentStamina <= 0.05f)
+                {
+                    hasStamina = false;
+                }
+
+                bool canGlide = !isGrounded && velocity.Value.Y >= -20f && jumpHeld && hasStamina;
 
                 if (canGlide)
                 {
                     glide.IsGliding = true;
 
-                    // Smooth fall velocity capping (gradual deceleration into float speed)
+                    // Drain stamina over time while gliding
+                    if (containsStamina)
+                    {
+                        stamina.CurrentStamina = MathF.Max(0f, stamina.CurrentStamina - 0.35f * deltaTime);
+                        world.AddComponent(entity, stamina);
+                    }
+
+                    // Smooth fall velocity capping
                     if (velocity.Value.Y > glide.MaxFallSpeed)
                     {
                         velocity.Value.Y = MathHelper.Lerp(velocity.Value.Y, glide.MaxFallSpeed, deltaTime * 8.5f);

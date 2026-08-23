@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
@@ -54,10 +55,11 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     velocity.Value.X = 0f;
                     velocity.Value.Y = verticalInput * climb.ClimbSpeed;
 
-                    // Drain stamina
-                    if (containsStaminaComp && verticalInput != 0f)
+                    // Drain stamina: minimal rate (0.15/s) when stationary wall latching, higher (0.65/s) when climbing
+                    if (containsStaminaComp)
                     {
-                        stamina.CurrentStamina = System.MathF.Max(0f, stamina.CurrentStamina - climb.StaminaCostPerSecond * deltaTime);
+                        float drainRate = verticalInput != 0f ? climb.StaminaCostPerSecond : 0.15f;
+                        stamina.CurrentStamina = MathF.Max(0f, stamina.CurrentStamina - drainRate * deltaTime);
                         world.AddComponent(entity, stamina);
                     }
 
@@ -65,8 +67,8 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     if (jumpJustPressed)
                     {
                         climb.IsClimbing = false;
-                        velocity.Value.X = -adjacentWall * 290f; // Push away from wall
-                        velocity.Value.Y = -360f;                // Jump upwards
+                        velocity.Value.X = -adjacentWall * 290f;
+                        velocity.Value.Y = -360f;
                     }
 
                     world.AddComponent(entity, velocity);
