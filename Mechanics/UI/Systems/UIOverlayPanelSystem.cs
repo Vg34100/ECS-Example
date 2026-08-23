@@ -520,7 +520,15 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawPanel(spriteBatch, side, new Color(20, 23, 33, 246), new Color(79, 91, 112));
             DrawPreviewShape(spriteBatch, new Vector2(side.Center.X, side.Y + 105), UIPreviewShape.RoundedSquare, Color.White, 4.2f);
             DrawText(spriteBatch, font, menu.SideTitle, new Vector2(side.Center.X, side.Y + 195), new Color(220, 230, 245), 1.05f, TextAlignment.Center);
-            DrawWrappedText(spriteBatch, font, menu.SideDetails, new Rectangle(side.X + 24, side.Y + 230, side.Width - 48, 110), new Color(184, 195, 212), .72f);
+            for (int i = 0; i < 3; i++)
+            {
+                if (menu.SidePreviewShapes == null || i >= menu.SidePreviewShapes.Length) break;
+                var slot = new Rectangle(side.X + 22 + i * 84, side.Y + 220, 72, 62);
+                DrawPanel(spriteBatch, slot, new Color(30, 35, 49, 245), new Color(92, 105, 126));
+                Color tint = menu.SidePreviewColors != null && i < menu.SidePreviewColors.Length ? menu.SidePreviewColors[i] : Color.White;
+                DrawPreviewShape(spriteBatch, new Vector2(slot.Center.X, slot.Center.Y), menu.SidePreviewShapes[i], tint, 1.35f);
+            }
+            DrawWrappedText(spriteBatch, font, menu.SideDetails, new Rectangle(side.X + 24, side.Y + 302, side.Width - 48, 80), new Color(184, 195, 212), .78f);
             DrawText(spriteBatch, font, "BACK RETURNS TO ARCADE", new Vector2(menu.Bounds.Right - 98, menu.Bounds.Bottom - 54), new Color(156, 174, 199), .65f, TextAlignment.Right);
         }
 

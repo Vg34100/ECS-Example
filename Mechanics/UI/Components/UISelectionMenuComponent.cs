@@ -32,6 +32,8 @@ namespace ECS_Base.Mechanics.UI.Components
         public int[] EntryCosts;
         public string SideTitle;
         public string SideDetails;
+        public UIPreviewShape[] SidePreviewShapes;
+        public Color[] SidePreviewColors;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -58,6 +60,8 @@ namespace ECS_Base.Mechanics.UI.Components
             EntryCosts = System.Array.Empty<int>();
             SideTitle = string.Empty;
             SideDetails = string.Empty;
+            SidePreviewShapes = System.Array.Empty<UIPreviewShape>();
+            SidePreviewColors = System.Array.Empty<Color>();
         }
     }
 }

@@ -305,7 +305,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryCurrentRanks = new[] { (meta.UnlockedMetaMask & 1) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 2) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 4) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 8) != 0 ? 1 : 0, (meta.UnlockedMetaMask & 16) != 0 ? 1 : 0 };
                     menu.EntryMaxRanks = new[] { 1, 1, 1, 1, 1 };
                     menu.SideTitle = "CURRENT LOADOUT";
-                    menu.SideDetails = $"PRIMARY  {meta.PrimaryWeapon}\nSECONDARY  {meta.SecondaryWeapon}\nABILITY  {meta.Ability}\n\nCORE  {meta.Currency}";
+                    menu.SideDetails = $"CORE  {meta.Currency}\n\nSELECT A MODULE TO PURCHASE";
+                    menu.SidePreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability) };
+                    menu.SidePreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability) };
                 }
                 else if (meta.FrontEndScreen == 6)
                 {
@@ -482,6 +484,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (new Rectangle(70, 418, 110, 78).Contains(point)) return 8;
                 for (int i = 0; i < 5; i++) if (new Rectangle(285 + i * 182, 418, 170, 78).Contains(point)) return i + 3;
                 return new Rectangle(430, 646, 420, 42).Contains(point) ? 9 : -1;
+            }
+            if (screen == 5)
+            {
+                for (int i = 0; i < 5; i++)
+                    if (new Rectangle(70, 145 + i * 96, 675, 86).Contains(point)) return i;
+                return -1;
             }
             if (IsGridScreen(screen))
                 return FindGridPointer(point, MenuItemCount(screen), GridColumns(screen));
