@@ -154,12 +154,12 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         }
 
                         float tensionRatio = MathHelper.Clamp(pullVector.Length() / tetherState.MaxStretch, 0.40f, 1.0f);
-                        Vector2 finalLaunchVelocity = launchDirection * (launchForce * tensionRatio);
+                        Vector2 finalLaunchVelocity = launchDirection * (720f * tensionRatio);
 
                         velocity.Value = finalLaunchVelocity;
 
                         // Add boost immunity component and node re-latch cooldown
-                        world.AddComponent(playerEntity, new SlingshotLaunchBoostComponent(0.35f));
+                        world.AddComponent(playerEntity, new SlingshotLaunchBoostComponent(0.45f));
                         world.AddComponent(playerEntity, new TetherCooldownComponent(tetherState.TetherNodeEntityId, 0.60f));
                         world.RemoveComponent<TetherStateComponent>(playerEntity);
                         world.AddComponent(playerEntity, velocity);

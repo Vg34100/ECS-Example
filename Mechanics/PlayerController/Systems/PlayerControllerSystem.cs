@@ -46,34 +46,36 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                 }
 
                 // Handle horizontal movement
-                float moveSpeed = player.MoveSpeed;
-                float targetVelocityX = input.Movement.X * moveSpeed;
-
-                // Don't move into walls - prevents jitter when holding movement against wall
-                if ((touchingLeft && targetVelocityX < 0) || (touchingRight && targetVelocityX > 0))
+                if (world.HasComponent<SlingshotLaunchBoostComponent>(entity))
                 {
-                    targetVelocityX = 0;
+                    // Slingshot launch boost active: preserve high-speed horizontal launch momentum!
                 }
-
-                // Apply air control if the component exists
-                if (world.TryGetComponent<AirControlComponent>(entity, out var airControl) && !isGrounded)
+                else
                 {
-                    moveSpeed *= airControl.AirControlFactor;
-                    targetVelocityX = input.Movement.X * moveSpeed;
+                    float moveSpeed = player.MoveSpeed;
+                    float targetVelocityX = input.Movement.X * moveSpeed;
 
-                    // Don't move into walls in air either
                     if ((touchingLeft && targetVelocityX < 0) || (touchingRight && targetVelocityX > 0))
                     {
                         targetVelocityX = 0;
                     }
 
-                    // Smooth air acceleration instead of instant direction change
-                    velocity.Value.X = Lerp(velocity.Value.X, targetVelocityX, airControl.AirAcceleration);
-                }
-                else
-                {
-                    // Ground movement - instant direction change
-                    velocity.Value.X = targetVelocityX;
+                    if (world.TryGetComponent<AirControlComponent>(entity, out var airControl) && !isGrounded)
+                    {
+                        moveSpeed *= airControl.AirControlFactor;
+                        targetVelocityX = input.Movement.X * moveSpeed;
+
+                        if ((touchingLeft && targetVelocityX < 0) || (touchingRight && targetVelocityX > 0))
+                        {
+                            targetVelocityX = 0;
+                        }
+
+                        velocity.Value.X = Lerp(velocity.Value.X, targetVelocityX, airControl.AirAcceleration);
+                    }
+                    else
+                    {
+                        velocity.Value.X = targetVelocityX;
+                    }
                 }
 
                 // Handle jumping & mid-air feather flap

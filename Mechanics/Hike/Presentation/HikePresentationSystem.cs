@@ -45,11 +45,36 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             Matrix viewMatrix = _cameraSystem != null ? _cameraSystem.GetViewMatrix(world) : Matrix.Identity;
 
             // -------------------------------------------------------------------------
-            // WORLD-SPACE RENDERING: Rounded Primitives, World Models & Drop Shadows
+            // WORLD-SPACE RENDERING: Abstract Vector Primitives & World Entities
             // -------------------------------------------------------------------------
             _spriteBatch.Begin(transformMatrix: viewMatrix, samplerState: SamplerState.PointClamp);
 
-            // 1. Draw Platform Drop Shadows & Beveled Rock Ledges with Grass/Snow Rims
+            // 1. Draw Translucent Purple Inverted Gravity Zone Box with Glowing Border
+            foreach (var zoneEntity in world.Query<GravityZoneComponent, PositionComponent>())
+            {
+                if (!world.TryGetComponent<PositionComponent>(zoneEntity, out var zonePos) ||
+                    !world.TryGetComponent<GravityZoneComponent>(zoneEntity, out var zone))
+                    continue;
+
+                Rectangle caveRect = new Rectangle(
+                    (int)zonePos.Value.X + zone.ZoneArea.X,
+                    (int)zonePos.Value.Y + zone.ZoneArea.Y,
+                    zone.ZoneArea.Width,
+                    zone.ZoneArea.Height
+                );
+
+                // Translucent Purple Fill
+                _spriteBatch.Draw(_pixel, caveRect, new Color(160, 80, 240, 55));
+
+                // Glowing Purple Border
+                int b = 3;
+                _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Y, caveRect.Width, b), new Color(210, 120, 255));
+                _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Bottom - b, caveRect.Width, b), new Color(210, 120, 255));
+                _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Y, b, caveRect.Height), new Color(210, 120, 255));
+                _spriteBatch.Draw(_pixel, new Rectangle(caveRect.Right - b, caveRect.Y, b, caveRect.Height), new Color(210, 120, 255));
+            }
+
+            // 2. Draw Platform Drop Shadows & Beveled Rock Ledges with Grass/Snow Rims
             foreach (var platformEntity in world.Query<PlatformComponent, PositionComponent, ShapeComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(platformEntity, out var platPos) ||
@@ -73,17 +98,12 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_pixel, capRect, topCapColor);
             }
 
-            // 2. Draw Decorative Vector Trees & Crystals
-            VectorRenderHelper.DrawVectorPineTree(_spriteBatch, _pixel, new Vector2(-180, 680), new Color(34, 110, 70));
-            VectorRenderHelper.DrawVectorPineTree(_spriteBatch, _pixel, new Vector2(-60, 680), new Color(38, 125, 78));
-            VectorRenderHelper.DrawVectorPineTree(_spriteBatch, _pixel, new Vector2(340, 680), new Color(32, 105, 66));
-            VectorRenderHelper.DrawVectorPineTree(_spriteBatch, _pixel, new Vector2(720, 680), new Color(38, 125, 78));
-
+            // 3. Draw Decorative Abstract Vector Crystals inside Caverns
             VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-540, 180), new Color(180, 90, 255), 1.2f);
             VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-480, -180), new Color(200, 120, 255), 1.4f);
             VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-320, -160), new Color(160, 80, 240), 1.0f);
 
-            // 3. Draw Stylized Campfires (Detailed Wooden Logs & Flame Triangles)
+            // 4. Draw Abstract Vector Campfires (Clean Overlapping Flame Triangles)
             foreach (var fireEntity in world.Query<CampfireComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(fireEntity, out var firePos))
@@ -92,19 +112,15 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 Vector2 pos = firePos.Value;
 
                 // Campfire Ground Drop Shadow
-                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 16, (int)pos.Y + 18, 32, 6), new Color(0, 0, 0, 120));
+                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 16, (int)pos.Y + 12, 32, 6), new Color(0, 0, 0, 120));
 
-                // Crossed Wooden Logs
-                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 14, (int)pos.Y + 12, 28, 6), new Color(110, 70, 45));
-                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 10, (int)pos.Y + 8, 20, 6), new Color(90, 55, 35));
-
-                // Vector Flames (3 overlapping warm triangles)
-                DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 12), 20, 22, new Color(255, 90, 20));
-                DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 8), 14, 16, new Color(255, 170, 30));
-                DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 4), 8, 10, new Color(255, 230, 90));
+                // Clean Abstract Vector Flames (3 overlapping warm triangles)
+                DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 14), 22, 24, new Color(255, 90, 20));
+                DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 10), 16, 18, new Color(255, 170, 30));
+                DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 6), 10, 12, new Color(255, 230, 90));
             }
 
-            // 4. Draw Tether Star Nodes (Multi-Ring Glowing Vector Stars with Drop Shadows)
+            // 5. Draw Abstract Vector Tether Star Nodes
             foreach (var nodeEntity in world.Query<TetherNodeComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(nodeEntity, out var nodePos))
@@ -120,7 +136,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 6, (int)pos.Y - 6, 12, 12), new Color(220, 250, 255));
             }
 
-            // 5. Draw NPC Vector Character Models (Rounded Primitives with Drop Shadows)
+            // 6. Draw Abstract Vector NPC Avatars (Clean Diamond Glyph with Drop Shadow)
             foreach (var npcEntity in world.Query<DialogueComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(npcEntity, out var npcPos) ||
@@ -128,29 +144,16 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     continue;
 
                 Vector2 pos = npcPos.Value;
-                int npcW = 24;
-                int npcH = 38;
-                Rectangle npcBounds = new Rectangle((int)pos.X, (int)pos.Y, npcW, npcH);
-                Color npcColor = dComp.SpeakerName.Contains("Ranger") ? new Color(245, 170, 70) : new Color(220, 100, 240);
+                Color npcColor = dComp.SpeakerName.Contains("Ranger") ? new Color(255, 180, 50) : new Color(230, 100, 250);
 
-                // NPC Drop Shadow
-                VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, npcBounds, new Vector2(2, 4), new Color(0, 0, 0, 120));
+                // NPC Ground Drop Shadow
+                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 12, (int)pos.Y + 24, 24, 6), new Color(0, 0, 0, 120));
 
-                // NPC Body (Rounded Vector Shape)
-                VectorRenderHelper.DrawRoundedRectangle(_spriteBatch, _pixel, npcBounds, npcColor, 5);
-
-                // Eye dot & hat/beak glyphs
-                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X + 6, (int)pos.Y + 8, 4, 4), Color.White);
-                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X + 8, (int)pos.Y + 8, 2, 2), Color.Black);
-
-                if (dComp.SpeakerName.Contains("Ranger"))
-                {
-                    // Ranger Hat Brim
-                    _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X - 4, (int)pos.Y + 4, npcW + 8, 4), new Color(140, 90, 40));
-                }
+                // Abstract Vector Diamond Glyph
+                VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(pos.X + 12, pos.Y + 12), npcColor, 1.1f);
             }
 
-            // 6. Draw Player Bird Hiker Avatar Model (Rounded Primitives with Drop Shadow)
+            // 7. Draw Abstract Vector Player Avatar (Clean Diamond / Vector Polygon with Drop Shadow)
             foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(playerEntity, out var pPos) ||
@@ -162,24 +165,12 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 int h = 32;
                 Rectangle playerBounds = new Rectangle((int)pos.X, (int)pos.Y, w, h);
 
-                // Ground Drop Shadow
+                // Player Ground Drop Shadow
                 VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, playerBounds, new Vector2(3, 5), new Color(0, 0, 0, 130));
 
-                // Bird Body (Stylized Cyan Blue Bird Hiker with Rounded Edges)
-                VectorRenderHelper.DrawRoundedRectangle(_spriteBatch, _pixel, playerBounds, new Color(75, 175, 255), 6);
-
-                // Yellow Beak Glyph
-                int facingRight = pVel.Value.X >= 0 ? 1 : -1;
-                int beakX = facingRight > 0 ? (int)pos.X + w - 2 : (int)pos.X - 6;
-                DrawTriangle(_spriteBatch, _pixel, new Vector2(beakX + 4, (int)pos.Y + 10), 8, 8, new Color(255, 210, 40));
-
-                // White Eye & Black Pupil
-                int eyeX = facingRight > 0 ? (int)pos.X + w - 8 : (int)pos.X + 4;
-                _spriteBatch.Draw(_pixel, new Rectangle(eyeX, (int)pos.Y + 6, 5, 5), Color.White);
-                _spriteBatch.Draw(_pixel, new Rectangle(eyeX + (facingRight > 0 ? 2 : 1), (int)pos.Y + 7, 2, 2), Color.Black);
-
-                // Wing Accent Panel
-                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X + 4, (int)pos.Y + 16, 12, 10), new Color(50, 140, 220));
+                // Abstract Vector Cyan Hiker Avatar (Rounded Vector Rectangle with Core Vector Gem)
+                VectorRenderHelper.DrawRoundedRectangle(_spriteBatch, _pixel, playerBounds, new Color(70, 180, 255), 5);
+                _spriteBatch.Draw(_pixel, new Rectangle((int)pos.X + 6, (int)pos.Y + 8, 12, 14), new Color(220, 245, 255));
             }
 
             _spriteBatch.End();
