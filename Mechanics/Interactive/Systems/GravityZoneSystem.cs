@@ -31,9 +31,17 @@ namespace ECS_Base.Mechanics.Interactive.Systems
 
                     if (zoneBounds.Contains((int)actorPos.Value.X, (int)actorPos.Value.Y))
                     {
-                        // Apply gravity inversion vector
-                        actorVel.Value += zone.GravityVector * deltaTime;
+                        // Strong inverted upward gravity pull inside cave
+                        actorVel.Value.Y += zone.GravityVector.Y * deltaTime;
                         world.AddComponent(actorEntity, actorVel);
+                        world.AddComponent(actorEntity, new InvertedGravityStateComponent(true));
+                    }
+                    else
+                    {
+                        if (world.HasComponent<InvertedGravityStateComponent>(actorEntity))
+                        {
+                            world.RemoveComponent<InvertedGravityStateComponent>(actorEntity);
+                        }
                     }
                 }
             }

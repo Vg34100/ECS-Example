@@ -67,26 +67,21 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
                     if (interactPressed)
                     {
-                        // 1. Pull back slingshot using movement inputs
-                        Vector2 pullDir = input.Movement;
-                        if (pullDir != Vector2.Zero)
+                        // 1. Direct 360 degree slingshot aim using movement input vector
+                        if (input.Movement != Vector2.Zero)
                         {
-                            pullDir.Normalize();
-                            tetherState.PullOffset += pullDir * 320f * deltaTime;
-                            if (tetherState.PullOffset.Length() > tetherState.MaxStretch)
-                            {
-                                tetherState.PullOffset = Vector2.Normalize(tetherState.PullOffset) * tetherState.MaxStretch;
-                            }
+                            Vector2 aimDir = Vector2.Normalize(input.Movement);
+                            tetherState.PullOffset = aimDir * tetherState.MaxStretch;
                         }
-                        else
+                        else if (tetherState.PullOffset == Vector2.Zero)
                         {
-                            // If no input, gradually center back to node
-                            tetherState.PullOffset = Vector2.Lerp(tetherState.PullOffset, Vector2.Zero, deltaTime * 4f);
+                            // Default slight pull down so player can launch upward without input
+                            tetherState.PullOffset = new Vector2(0f, 40f);
                         }
 
-                        // Set player position to stretched slingshot position
-                        playerPos.Value = nodePos + tetherState.PullOffset;
+                        // Lock velocity & snap player to slingshot pull position
                         velocity.Value = Vector2.Zero;
+                        playerPos.Value = nodePos + tetherState.PullOffset;
 
                         world.AddComponent(playerEntity, tetherState);
                         world.AddComponent(playerEntity, playerPos);

@@ -15,7 +15,17 @@ namespace ECS_Base.Mechanics.Interactive.Components
 
         public static GravityZoneComponent CreateInvertedCave(Rectangle zoneArea)
         {
-            return new GravityZoneComponent(zoneArea, new Vector2(0f, -800f));
+            return new GravityZoneComponent(zoneArea, new Vector2(0f, -2200f));
+        }
+    }
+
+    public struct InvertedGravityStateComponent
+    {
+        public bool IsInverted;
+
+        public InvertedGravityStateComponent(bool isInverted = true)
+        {
+            IsInverted = isInverted;
         }
     }
 }
