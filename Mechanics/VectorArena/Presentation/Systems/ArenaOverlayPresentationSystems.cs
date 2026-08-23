@@ -17,6 +17,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly GraphicsDevice _graphicsDevice;
+        private float _demoTime;
         public ArenaMenuScreenSystem(GraphicsDevice graphicsDevice)
         {
             _graphicsDevice = graphicsDevice;
@@ -30,10 +31,48 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             bool upgrade = ArenaProgressionSystem.IsUpgradeOpen(world);
             bool gameOver = ArenaRunSystem.IsGameOver(world);
             if (!home && !upgrade && !gameOver) return;
-            Color fill = home ? new Color(19, 14, 28, 255) : new Color(14, 12, 21, 242);
+            _demoTime += 1f / 60f;
+            Color fill = home ? new Color(19, 14, 28, 194) : new Color(14, 12, 21, 242);
             _spriteBatch.Begin();
             _spriteBatch.Draw(_pixel, new Rectangle(0, 0, _graphicsDevice.Viewport.Width, _graphicsDevice.Viewport.Height), fill);
+            if (home) DrawHomeDemo();
             _spriteBatch.End();
+        }
+
+        // Decorative only: a deterministic, non-ECS preview behind the Home menu, so the
+        // title screen communicates the actual game without starting a live arcade run.
+        private void DrawHomeDemo()
+        {
+            const int width = 1280, height = 720;
+            float t = _demoTime;
+            Vector2 player = new Vector2(640f + MathF.Cos(t * .62f) * 150f, 380f + MathF.Sin(t * .83f) * 84f);
+            for (int beam = 0; beam < 7; beam++)
+            {
+                float phase = t * 1.6f + beam * .9f;
+                Vector2 start = player + new Vector2(MathF.Cos(phase), MathF.Sin(phase)) * 14f;
+                Vector2 end = start + new Vector2(MathF.Cos(phase), MathF.Sin(phase)) * (90f + (beam % 3) * 35f);
+                DrawLine(start, end, new Color(151, 224, 255, 92), 2);
+            }
+            for (int i = 0; i < 12; i++)
+            {
+                float angle = i * MathF.Tau / 12f + t * (.18f + (i % 2) * .08f);
+                float radius = 175f + (i % 4) * 48f + MathF.Sin(t * 1.4f + i) * 18f;
+                Vector2 enemy = player + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+                int size = 13 + i % 3 * 6;
+                Color tint = i % 3 == 0 ? new Color(238, 103, 119, 155) : i % 3 == 1 ? new Color(113, 220, 246, 150) : new Color(236, 184, 91, 148);
+                _spriteBatch.Draw(_pixel, new Rectangle((int)enemy.X - size / 2, (int)enemy.Y - size / 2, size, size), tint);
+            }
+            _spriteBatch.Draw(_pixel, new Rectangle((int)player.X - 14, (int)player.Y - 14, 28, 28), new Color(244, 247, 251, 225));
+            _spriteBatch.Draw(_pixel, new Rectangle((int)player.X - 12, (int)player.Y - 12, 24, 24), new Color(14, 12, 23, 235));
+            _spriteBatch.Draw(_pixel, new Rectangle((int)player.X - 8, (int)player.Y - 8, 16, 16), new Color(244, 247, 251, 235));
+        }
+
+        private void DrawLine(Vector2 start, Vector2 end, Color color, float thickness)
+        {
+            Vector2 delta = end - start;
+            float length = delta.Length();
+            if (length <= .01f) return;
+            _spriteBatch.Draw(_pixel, start, null, color, MathF.Atan2(delta.Y, delta.X), Vector2.Zero, new Vector2(length, thickness), SpriteEffects.None, 0f);
         }
     }
 
