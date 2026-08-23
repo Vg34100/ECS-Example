@@ -162,6 +162,15 @@ namespace ECS_Base.GameConfigs.Prototypes
             var xpLabel = world.CreateEntity();
             world.AddComponent(xpLabel, new UITextComponent(null, "", new Vector2(640, 662)) { Color = new Color(210, 255, 218), Scale = .82f, Alignment = TextAlignment.Center });
             world.AddComponent(xpLabel, new ArenaXpLabelComponent());
+            var primaryLoadout = world.CreateEntity();
+            world.AddComponent(primaryLoadout, new UILoadoutDisplayComponent(new Rectangle(18, 604, 190, 58), "RT // PRIMARY"));
+            world.AddComponent(primaryLoadout, new ArenaLoadoutHudSlotComponent(0));
+            var secondaryLoadout = world.CreateEntity();
+            world.AddComponent(secondaryLoadout, new UILoadoutDisplayComponent(new Rectangle(216, 604, 190, 58), "LT // SECONDARY"));
+            world.AddComponent(secondaryLoadout, new ArenaLoadoutHudSlotComponent(1));
+            var abilityLoadout = world.CreateEntity();
+            world.AddComponent(abilityLoadout, new UILoadoutDisplayComponent(new Rectangle(1072, 604, 190, 58), "RB // ABILITY"));
+            world.AddComponent(abilityLoadout, new ArenaLoadoutHudSlotComponent(2));
             var bossBar = world.CreateEntity();
             world.AddComponent(bossBar, new UIProgressBarComponent(new Rectangle(320, 22, 640, 16), 0, 1) { BackgroundColor = new Color(44, 20, 28), ForegroundColor = new Color(236, 87, 109), BorderColor = Color.Black, BorderThickness = 2 });
             world.AddComponent(bossBar, new ArenaBossBarComponent());

@@ -5,6 +5,7 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -110,6 +111,19 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = !frontEndOpen; world.AddComponent(entity, bar); }
             foreach (var entity in world.Query<UITextComponent, ArenaXpLabelComponent>())
             { var text = world.GetComponent<UITextComponent>(entity); text.Text = frontEndOpen || upgradeOpen ? string.Empty : $"LEVEL {xp.Level}   //   XP {xp.Current}/{xp.Required}"; world.AddComponent(entity, text); }
+            ArenaLoadoutComponent loadout = default;
+            bool hasLoadout = false;
+            foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>()) { loadout = world.GetComponent<ArenaLoadoutComponent>(player); hasLoadout = true; break; }
+            foreach (var entity in world.Query<UILoadoutDisplayComponent, ArenaLoadoutHudSlotComponent>())
+            {
+                var display = world.GetComponent<UILoadoutDisplayComponent>(entity);
+                int slot = world.GetComponent<ArenaLoadoutHudSlotComponent>(entity).Slot;
+                display.Visible = hasLoadout && !frontEndOpen && !upgradeOpen;
+                if (slot == 0) { display.Label = ArenaLoadouts.Weapon(loadout.Primary).Name; display.Accent = ArenaLoadouts.Weapon(loadout.Primary).Color; display.Shape = WeaponShape(loadout.Primary); }
+                else if (slot == 1) { display.Label = ArenaLoadouts.Weapon(loadout.Secondary).Name; display.Accent = ArenaLoadouts.Weapon(loadout.Secondary).Color; display.Shape = WeaponShape(loadout.Secondary); }
+                else { display.Label = ArenaLoadouts.Ability(loadout.Ability).Name; display.Accent = AbilityColor(loadout.Ability); display.Shape = AbilityShape(loadout.Ability); }
+                world.AddComponent(entity, display);
+            }
             bool hasBoss = false; float bossHealth = 0f, bossMax = 1f; string bossName = string.Empty;
             foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>()) { var stats = world.GetComponent<StatsComponent>(boss); var kind = world.GetComponent<ArenaBossComponent>(boss).Kind; hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth; bossName = kind == ArenaBossKind.Eye ? "THE WATCHER" : kind == ArenaBossKind.Worm ? "THE DIVIDER" : "THE FALSE MIND"; break; }
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaBossBarComponent>())
@@ -117,5 +131,18 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaBossNameTextComponent>())
             { var text = world.GetComponent<UITextComponent>(entity); text.Text = hasBoss ? bossName : string.Empty; world.AddComponent(entity, text); }
         }
+
+        private static UIPreviewShape WeaponShape(ArenaLoadoutWeapon weapon) => weapon switch
+        {
+            ArenaLoadoutWeapon.SingleShot or ArenaLoadoutWeapon.SpreadShot => UIPreviewShape.Circle,
+            ArenaLoadoutWeapon.Piercer => UIPreviewShape.Triangle,
+            ArenaLoadoutWeapon.MineLayer => UIPreviewShape.Octagon,
+            ArenaLoadoutWeapon.Boomerang => UIPreviewShape.Pentagon,
+            _ => UIPreviewShape.Diamond
+        };
+        private static UIPreviewShape AbilityShape(ArenaLoadoutAbility ability) => ability switch
+        { ArenaLoadoutAbility.Bomb => UIPreviewShape.Octagon, ArenaLoadoutAbility.Repulse or ArenaLoadoutAbility.BlackHole => UIPreviewShape.Circle, ArenaLoadoutAbility.TimeSlow or ArenaLoadoutAbility.Freeze => UIPreviewShape.Hexagon, _ => UIPreviewShape.Diamond };
+        private static Color AbilityColor(ArenaLoadoutAbility ability) => ability switch
+        { ArenaLoadoutAbility.Bomb => new Color(255, 142, 97), ArenaLoadoutAbility.TimeSlow => new Color(106, 193, 246), ArenaLoadoutAbility.BlackHole => new Color(178, 121, 235), ArenaLoadoutAbility.Repulse => new Color(255, 150, 118), _ => new Color(157, 226, 213) };
     }
 }

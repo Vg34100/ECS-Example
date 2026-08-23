@@ -387,6 +387,13 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     /// <summary>Label bound to the XP progress bar rather than the generic HUD text block.</summary>
     public struct ArenaXpLabelComponent { }
 
+    /// <summary>Identifies primary, secondary, or ability presentation cards.</summary>
+    public struct ArenaLoadoutHudSlotComponent
+    {
+        public int Slot;
+        public ArenaLoadoutHudSlotComponent(int slot) { Slot = slot; }
+    }
+
     public struct ArenaDashTelegraphComponent
     {
         public Vector2 Direction;

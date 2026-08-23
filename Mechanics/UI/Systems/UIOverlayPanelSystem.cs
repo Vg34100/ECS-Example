@@ -35,9 +35,23 @@ namespace ECS_Base.Mechanics.UI.Systems
         public void Draw(World world, SpriteBatch spriteBatch, SpriteFont defaultFont)
         {
             DrawResourceDisplays(world, spriteBatch, defaultFont);
+            DrawLoadoutDisplays(world, spriteBatch, defaultFont);
             DrawToolPalettes(world, spriteBatch, defaultFont);
             DrawContextPrompts(world, spriteBatch, defaultFont);
             DrawSelectionMenus(world, spriteBatch, defaultFont);
+        }
+
+        private void DrawLoadoutDisplays(World world, SpriteBatch spriteBatch, SpriteFont font)
+        {
+            foreach (var entity in world.Query<UILoadoutDisplayComponent>())
+            {
+                var display = world.GetComponent<UILoadoutDisplayComponent>(entity);
+                if (!display.Visible) continue;
+                DrawPanel(spriteBatch, display.Bounds, new Color(16, 19, 28, 232), display.Accent);
+                DrawPreviewShape(spriteBatch, new Vector2(display.Bounds.X + 27, display.Bounds.Center.Y), display.Shape, display.Accent, 1.15f);
+                DrawText(spriteBatch, font, display.Hint, new Vector2(display.Bounds.X + 52, display.Bounds.Y + 7), new Color(169, 182, 205), .52f);
+                DrawWrappedText(spriteBatch, font, display.Label, new Rectangle(display.Bounds.X + 52, display.Bounds.Y + 22, display.Bounds.Width - 60, 27), Color.White, .68f);
+            }
         }
 
         private void DrawResourceDisplays(World world, SpriteBatch spriteBatch, SpriteFont font)
