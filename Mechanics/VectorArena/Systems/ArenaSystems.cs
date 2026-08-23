@@ -119,7 +119,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
                     int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     cursor.Count = itemCount;
-                    int pointerSelection = FindPointerSelection(meta.FrontEndScreen, new Point(mouse.X, mouse.Y));
+                    int pointerSelection = FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, new Point(mouse.X, mouse.Y));
                     if (pointerSelection >= 0)
                     {
                         meta.MenuSelection = pointerSelection;
@@ -474,7 +474,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             meta.MenuHistoryCount = stack.Count;
         }
 
-        private static int FindPointerSelection(int screen, Point point)
+        private static int FindPointerSelection(int screen, int selected, Point point)
         {
             if (screen == 0)
             {
@@ -490,8 +490,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             if (screen == 5)
             {
-                for (int i = 0; i < 5; i++)
-                    if (new Rectangle(70, 145 + i * 96, 675, 86).Contains(point)) return i;
+                const int visibleRows = 5;
+                int count = Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                int first = Math.Clamp(selected - visibleRows / 2, 0, Math.Max(0, count - visibleRows));
+                for (int i = 0; i < visibleRows; i++)
+                    if (new Rectangle(70, 145 + i * 96, 675, 86).Contains(point)) return first + i;
                 return -1;
             }
             if (IsGridScreen(screen))

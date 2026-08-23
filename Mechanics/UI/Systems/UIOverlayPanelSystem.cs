@@ -494,10 +494,12 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawText(spriteBatch, font, "SHOP", new Vector2(menu.Bounds.X + 72, menu.Bounds.Y + 52), new Color(242, 222, 157), 2.5f);
             DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 74, menu.Bounds.Y + 96), new Color(177, 191, 214), .75f);
             int rowHeight = 86;
-            int visibleRows = Math.Min(6, menu.Entries.Length);
-            for (int i = 0; i < visibleRows; i++)
+            int visibleRows = Math.Min(5, menu.Entries.Length);
+            int first = Math.Clamp(menu.SelectedIndex - visibleRows / 2, 0, Math.Max(0, menu.Entries.Length - visibleRows));
+            for (int local = 0; local < visibleRows; local++)
             {
-                var row = new Rectangle(menu.Bounds.X + 70, menu.Bounds.Y + 145 + i * (rowHeight + 10), 675, rowHeight);
+                int i = first + local;
+                var row = new Rectangle(menu.Bounds.X + 70, menu.Bounds.Y + 145 + local * (rowHeight + 10), 675, rowHeight);
                 bool selected = i == menu.SelectedIndex;
                 Color accent = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White;
                 DrawPanel(spriteBatch, row, selected ? new Color(43, 61, 90, 250) : new Color(23, 26, 37, 244), selected ? new Color(210, 238, 255) : new Color(82, 91, 108));
@@ -515,6 +517,14 @@ namespace ECS_Base.Mechanics.UI.Systems
                     var segmentRect = new Rectangle(row.Right - 134 + segment * 29, row.Bottom - 23, 22, 8);
                     DrawPanel(spriteBatch, segmentRect, segment < current ? accent : new Color(48, 54, 68), segment < current ? Color.White : new Color(92, 101, 117));
                 }
+            }
+            if (menu.Entries.Length > visibleRows)
+            {
+                int trackHeight = visibleRows * (rowHeight + 10) - 10;
+                int thumbHeight = Math.Max(22, trackHeight * visibleRows / menu.Entries.Length);
+                int maxFirst = Math.Max(1, menu.Entries.Length - visibleRows);
+                int thumbY = menu.Bounds.Y + 145 + (trackHeight - thumbHeight) * first / maxFirst;
+                spriteBatch.Draw(_pixel, new Rectangle(menu.Bounds.X + 754, thumbY, 4, thumbHeight), new Color(186, 210, 241, 210));
             }
             var side = new Rectangle(menu.Bounds.Right - 390, menu.Bounds.Y + 145, 290, 400);
             DrawPanel(spriteBatch, side, new Color(20, 23, 33, 246), new Color(79, 91, 112));
