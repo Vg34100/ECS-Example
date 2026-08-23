@@ -1,3 +1,4 @@
+using System;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Input.Components;
 using ECS_Base.Mechanics.Movement.Components;
@@ -45,10 +46,10 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                     world.AddComponent(entity, jumpBuffer);
                 }
 
-                // Handle horizontal movement
+                // Handle horizontal movement with smooth velocity momentum decay
                 if (world.HasComponent<SlingshotLaunchBoostComponent>(entity))
                 {
-                    // Slingshot launch boost active: preserve high-speed horizontal launch momentum!
+                    // Slingshot launch boost active: preserve explosive launch momentum!
                 }
                 else
                 {
@@ -60,7 +61,12 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                         targetVelocityX = 0;
                     }
 
-                    if (world.TryGetComponent<AirControlComponent>(entity, out var airControl) && !isGrounded)
+                    // If carrying excess horizontal momentum (from slingshot or air dash), smoothly bleed off velocity!
+                    if (MathF.Abs(velocity.Value.X) > moveSpeed)
+                    {
+                        velocity.Value.X = Lerp(velocity.Value.X, targetVelocityX, deltaTime * 3.8f);
+                    }
+                    else if (world.TryGetComponent<AirControlComponent>(entity, out var airControl) && !isGrounded)
                     {
                         moveSpeed *= airControl.AirControlFactor;
                         targetVelocityX = input.Movement.X * moveSpeed;
