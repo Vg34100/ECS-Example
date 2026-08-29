@@ -747,7 +747,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var pending = world.CreateEntity();
             world.AddComponent(pending, new ArenaPendingSpawnComponent(role, spawn));
             world.AddComponent(pending, new PositionComponent(spawn.X, spawn.Y));
-            world.AddComponent(pending, new ArenaSpawnTelegraphComponent(.62f, ArenaArchetypes.Enemy(role).Size.Length() * .55f));
+
+            // The feedback system owns and expires telegraph entities. Keep that visual entity
+            // separate from the queued spawn so expiry cannot delete the pending enemy first.
+            var telegraph = world.CreateEntity();
+            world.AddComponent(telegraph, new PositionComponent(spawn.X, spawn.Y));
+            world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(.62f, ArenaArchetypes.Enemy(role).Size.Length() * .55f));
         }
 
         private static Vector2 FindSafeSpawn(Rectangle arena, Vector2 playerPosition)

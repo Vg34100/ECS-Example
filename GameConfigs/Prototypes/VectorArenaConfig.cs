@@ -172,10 +172,10 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(abilityLoadout, new UILoadoutDisplayComponent(new Rectangle(1072, 604, 190, 58), "RB // ABILITY"));
             world.AddComponent(abilityLoadout, new ArenaLoadoutHudSlotComponent(2));
             var bossBar = world.CreateEntity();
-            world.AddComponent(bossBar, new UIProgressBarComponent(new Rectangle(320, 22, 640, 16), 0, 1) { BackgroundColor = new Color(44, 20, 28), ForegroundColor = new Color(236, 87, 109), BorderColor = Color.Black, BorderThickness = 2 });
+            world.AddComponent(bossBar, new UIProgressBarComponent(new Rectangle(320, 70, 640, 16), 0, 1) { BackgroundColor = new Color(44, 20, 28), ForegroundColor = new Color(236, 87, 109), BorderColor = Color.Black, BorderThickness = 2 });
             world.AddComponent(bossBar, new ArenaBossBarComponent());
             var bossName = world.CreateEntity();
-            world.AddComponent(bossName, new UITextComponent(null, "", new Vector2(640, 4)) { Color = new Color(255, 232, 210), Scale = 1f, Alignment = TextAlignment.Center });
+            world.AddComponent(bossName, new UITextComponent(null, "", new Vector2(640, 50)) { Color = new Color(255, 232, 210), Scale = 1f, Alignment = TextAlignment.Center });
             world.AddComponent(bossName, new ArenaBossNameTextComponent());
 
             var debug = world.CreateEntity();
