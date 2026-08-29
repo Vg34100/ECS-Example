@@ -13,22 +13,13 @@ namespace ECS_Base.Mechanics.UI.Systems
     public class UIHeartsSystem
     {
         private readonly Texture2D _pixel;
-
-        // 8x6 heart mask
-        private static readonly string[] HeartMask =
-        {
-            "01100110",
-            "11111111",
-            "11111111",
-            "01111110",
-            "00111100",
-            "00011000"
-        };
+        private readonly Texture2D _heart;
 
         public UIHeartsSystem(GraphicsDevice graphicsDevice)
         {
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
+            _heart = CreateSmoothHeart(graphicsDevice);
         }
 
         public void Draw(World world, SpriteBatch spriteBatch)
@@ -52,11 +43,6 @@ namespace ECS_Base.Mechanics.UI.Systems
             int unitsPerHeart = hearts.UnitsPerHeart <= 0 ? 2 : hearts.UnitsPerHeart;
             int maxHearts = (int)System.Math.Ceiling(stats.MaxHealth / unitsPerHeart);
 
-            int maskWidth = HeartMask[0].Length;
-            int maskHeight = HeartMask.Length;
-            int pixelW = System.Math.Max(1, hearts.HeartSize / maskWidth);
-            int pixelH = System.Math.Max(1, hearts.HeartSize / maskHeight);
-
             for (int i = 0; i < maxHearts; i++)
             {
                 float heartValue = stats.Health - (i * unitsPerHeart);
@@ -67,77 +53,45 @@ namespace ECS_Base.Mechanics.UI.Systems
                     hearts.Position.Y
                 );
 
-                DrawHeart(spriteBatch, heartPos, hearts, fillPercent, pixelW, pixelH);
+                DrawHeart(spriteBatch, heartPos, hearts, fillPercent);
             }
         }
 
-        private void DrawHeart(SpriteBatch spriteBatch, Vector2 pos, UIHeartsComponent hearts, float fillPercent, int pixelW, int pixelH)
+        private void DrawHeart(SpriteBatch spriteBatch, Vector2 pos, UIHeartsComponent hearts, float fillPercent)
         {
-            int maskWidth = HeartMask[0].Length;
-            int fillColumns = (int)System.Math.Ceiling(maskWidth * fillPercent);
-
-            for (int y = 0; y < HeartMask.Length; y++)
-            {
-                for (int x = 0; x < HeartMask[y].Length; x++)
-                {
-                    if (HeartMask[y][x] != '1')
-                        continue;
-
-                    Color color = x < fillColumns ? hearts.FillColor : hearts.EmptyColor;
-                    DrawPixel(spriteBatch, pos, x, y, pixelW, pixelH, color);
-                }
-            }
-
+            int size = hearts.HeartSize;
+            var destination = new Rectangle((int)pos.X, (int)pos.Y, size, size);
             if (hearts.OutlineColor.A > 0)
-            {
-                DrawOutline(spriteBatch, pos, hearts, pixelW, pixelH);
-            }
+                spriteBatch.Draw(_heart, new Rectangle(destination.X - 2, destination.Y - 2, size + 4, size + 4), hearts.OutlineColor);
+            spriteBatch.Draw(_heart, destination, hearts.EmptyColor);
+            int fillWidth = (int)System.MathF.Round(size * fillPercent);
+            if (fillWidth > 0)
+                spriteBatch.Draw(_heart, new Rectangle(destination.X, destination.Y, fillWidth, size), new Rectangle(0, 0, (int)(_heart.Width * fillPercent), _heart.Height), hearts.FillColor);
         }
 
-        private void DrawOutline(SpriteBatch spriteBatch, Vector2 pos, UIHeartsComponent hearts, int pixelW, int pixelH)
+        private static Texture2D CreateSmoothHeart(GraphicsDevice graphicsDevice)
         {
-            for (int y = 0; y < HeartMask.Length; y++)
+            const int size = 64;
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var data = new Color[size * size];
+            for (int y = 0; y < size; y++)
             {
-                for (int x = 0; x < HeartMask[y].Length; x++)
+                for (int x = 0; x < size; x++)
                 {
-                    if (HeartMask[y][x] != '1')
-                        continue;
-
-                    bool isEdge = IsEdgePixel(x, y);
-                    if (!isEdge)
-                        continue;
-
-                    DrawPixel(spriteBatch, pos, x, y, pixelW, pixelH, hearts.OutlineColor);
+                    int coverage = 0;
+                    for (int sy = 0; sy < 2; sy++)
+                    for (int sx = 0; sx < 2; sx++)
+                    {
+                        float px = ((x + (sx + .5f) / 2f) / size) * 2.4f - 1.2f;
+                        float py = 1.08f - ((y + (sy + .5f) / 2f) / size) * 2.35f;
+                        float a = px * px + py * py - 1f;
+                        if (a * a * a - px * px * py * py * py <= 0f) coverage++;
+                    }
+                    data[y * size + x] = new Color(255, 255, 255, coverage * 63);
                 }
             }
-        }
-
-        private bool IsEdgePixel(int x, int y)
-        {
-            if (HeartMask[y][x] != '1')
-                return false;
-
-            // Check 4-neighbors for empty
-            if (x > 0 && HeartMask[y][x - 1] == '0') return true;
-            if (x < HeartMask[y].Length - 1 && HeartMask[y][x + 1] == '0') return true;
-            if (y > 0 && HeartMask[y - 1][x] == '0') return true;
-            if (y < HeartMask.Length - 1 && HeartMask[y + 1][x] == '0') return true;
-
-            return false;
-        }
-
-        private void DrawPixel(SpriteBatch spriteBatch, Vector2 pos, int x, int y, int w, int h, Color color)
-        {
-            spriteBatch.Draw(
-                _pixel,
-                new Rectangle(
-                    (int)pos.X + x * w,
-                    (int)pos.Y + y * h,
-                    w,
-                    h
-                ),
-                color
-            );
+            texture.SetData(data);
+            return texture;
         }
 
         private bool TryGetStats(World world, int entityId, out StatsComponent stats)

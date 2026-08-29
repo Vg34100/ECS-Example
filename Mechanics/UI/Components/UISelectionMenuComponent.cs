@@ -24,6 +24,8 @@ namespace ECS_Base.Mechanics.UI.Components
         public bool UseUpgradeTableLayout;
         /// <summary>Large full-screen three-choice card treatment for run-level upgrades.</summary>
         public bool UseLargeCardLayout;
+        /// <summary>Full-screen post-run scorecard, deliberately distinct from level-up cards.</summary>
+        public bool UseRunCompleteLayout;
         /// <summary>Full-screen split shop with a scrolling purchase list and loadout recap.</summary>
         public bool UseShopLayout;
         public int GridColumns;
@@ -53,6 +55,7 @@ namespace ECS_Base.Mechanics.UI.Components
             UseLoadoutLayout = false;
             UseUpgradeTableLayout = false;
             UseLargeCardLayout = false;
+            UseRunCompleteLayout = false;
             UseShopLayout = false;
             GridColumns = 0;
             EntryCurrentRanks = System.Array.Empty<int>();

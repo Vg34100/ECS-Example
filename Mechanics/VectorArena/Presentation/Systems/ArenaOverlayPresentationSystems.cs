@@ -79,6 +79,9 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
     /// <summary>Projects arena state into generic text/progress UI components.</summary>
     public class ArenaHudSystem
     {
+        private int _previousStyleCount;
+        private float _stylePulse;
+
         public void Update(World world)
         {
             bool frontEndOpen = ArenaMetaSystem.IsHomeOpen(world);
@@ -88,27 +91,38 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaHudTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                if (frontEndOpen || upgradeOpen) { text.Text = string.Empty; world.AddComponent(entity, text); continue; }
+                if (frontEndOpen || upgradeOpen || run.IsGameOver) { text.Text = string.Empty; world.AddComponent(entity, text); continue; }
                 ArenaExperienceComponent experience = default;
                 foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
                 ArenaStyleChainComponent chain = default;
                 foreach (var chainEntity in world.Query<ArenaStyleChainComponent>()) { chain = world.GetComponent<ArenaStyleChainComponent>(chainEntity); break; }
-                string boss = string.Empty;
-                foreach (var bossEntity in world.Query<ArenaBossComponent, StatsComponent>())
-                {
-                    var bossComponent = world.GetComponent<ArenaBossComponent>(bossEntity);
-                    var bossStats = world.GetComponent<StatsComponent>(bossEntity);
-                    boss = $"\nBOSS {bossComponent.Kind.ToString().ToUpper()}  HP {Math.Max(0, bossStats.Health):0}/{bossStats.MaxHealth:0}";
-                    break;
-                }
-                string style = chain.Count > 0 ? $"  STYLE x{chain.Count} {chain.Remaining:0.0}s" : string.Empty;
-                text.Text = run.IsGameOver ? $"RUN OVER  //  SCORE {run.Score}\nWAVE {run.Wave}  ·  {run.Kills} KILLS  ·  {run.ElapsedTime:0.0}s\nPEAK STYLE x{chain.Peak}" : $"SCORE {run.Score}   ·   WAVE {run.Wave}   ·   {run.Kills} KILLS   ·   {run.ElapsedTime:0.0}s{style}{boss}";
+                text.Text = $"WAVE {run.Wave:00}   //   {run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}";
+                world.AddComponent(entity, text);
+            }
+            ArenaStyleChainComponent currentChain = default;
+            foreach (var chainEntity in world.Query<ArenaStyleChainComponent>()) { currentChain = world.GetComponent<ArenaStyleChainComponent>(chainEntity); break; }
+            if (currentChain.Count > _previousStyleCount) _stylePulse = 1f;
+            else _stylePulse = Math.Max(0f, _stylePulse - .075f);
+            _previousStyleCount = currentChain.Count;
+            foreach (var entity in world.Query<UITextComponent, ArenaScoreTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                text.Text = frontEndOpen || upgradeOpen || run.IsGameOver ? string.Empty : $"SCORE  {run.Score:N0}";
+                world.AddComponent(entity, text);
+            }
+            foreach (var entity in world.Query<UITextComponent, ArenaStyleTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                bool active = currentChain.Count > 0 && !frontEndOpen && !upgradeOpen && !run.IsGameOver;
+                text.Text = active ? $"x{currentChain.Count}" : string.Empty;
+                text.Scale = 1.1f + _stylePulse * .5f;
+                text.Color = currentChain.Remaining < .75f ? new Color(255, 116, 106) : new Color(255, 178, 112);
                 world.AddComponent(entity, text);
             }
             ArenaExperienceComponent xp = default;
             foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { xp = world.GetComponent<ArenaExperienceComponent>(player); break; }
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaXpBarComponent>())
-            { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = !frontEndOpen; world.AddComponent(entity, bar); }
+            { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = !frontEndOpen && !upgradeOpen && !run.IsGameOver; world.AddComponent(entity, bar); }
             foreach (var entity in world.Query<UITextComponent, ArenaXpLabelComponent>())
             { var text = world.GetComponent<UITextComponent>(entity); text.Text = frontEndOpen || upgradeOpen ? string.Empty : $"LEVEL {xp.Level}   //   XP {xp.Current}/{xp.Required}"; world.AddComponent(entity, text); }
             ArenaLoadoutComponent loadout = default;
@@ -118,7 +132,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             {
                 var display = world.GetComponent<UILoadoutDisplayComponent>(entity);
                 int slot = world.GetComponent<ArenaLoadoutHudSlotComponent>(entity).Slot;
-                display.Visible = hasLoadout && !frontEndOpen && !upgradeOpen;
+                display.Visible = hasLoadout && !frontEndOpen && !upgradeOpen && !run.IsGameOver;
                 if (slot == 0) { display.Label = ArenaLoadouts.Weapon(loadout.Primary).Name; display.Accent = ArenaLoadouts.Weapon(loadout.Primary).Color; display.Shape = WeaponShape(loadout.Primary); }
                 else if (slot == 1) { display.Label = ArenaLoadouts.Weapon(loadout.Secondary).Name; display.Accent = ArenaLoadouts.Weapon(loadout.Secondary).Color; display.Shape = WeaponShape(loadout.Secondary); }
                 else { display.Label = ArenaLoadouts.Ability(loadout.Ability).Name; display.Accent = AbilityColor(loadout.Ability); display.Shape = AbilityShape(loadout.Ability); }
@@ -127,9 +141,11 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             bool hasBoss = false; float bossHealth = 0f, bossMax = 1f; string bossName = string.Empty;
             foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>()) { var stats = world.GetComponent<StatsComponent>(boss); var kind = world.GetComponent<ArenaBossComponent>(boss).Kind; hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth; bossName = kind == ArenaBossKind.Eye ? "THE WATCHER" : kind == ArenaBossKind.Worm ? "THE DIVIDER" : "THE FALSE MIND"; break; }
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaBossBarComponent>())
-            { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = hasBoss ? bossHealth : 0; bar.MaxValue = hasBoss ? bossMax : 1; bar.Visible = hasBoss && !frontEndOpen; world.AddComponent(entity, bar); }
+            { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = hasBoss ? bossHealth : 0; bar.MaxValue = hasBoss ? bossMax : 1; bar.Visible = hasBoss && !frontEndOpen && !upgradeOpen && !run.IsGameOver; world.AddComponent(entity, bar); }
             foreach (var entity in world.Query<UITextComponent, ArenaBossNameTextComponent>())
-            { var text = world.GetComponent<UITextComponent>(entity); text.Text = hasBoss ? bossName : string.Empty; world.AddComponent(entity, text); }
+            { var text = world.GetComponent<UITextComponent>(entity); text.Text = hasBoss && !frontEndOpen && !upgradeOpen && !run.IsGameOver ? bossName : string.Empty; world.AddComponent(entity, text); }
+            foreach (var entity in world.Query<UIHeartsComponent>())
+            { var hearts = world.GetComponent<UIHeartsComponent>(entity); hearts.Visible = !frontEndOpen && !upgradeOpen && !run.IsGameOver; world.AddComponent(entity, hearts); }
         }
 
         private static UIPreviewShape WeaponShape(ArenaLoadoutWeapon weapon) => weapon switch

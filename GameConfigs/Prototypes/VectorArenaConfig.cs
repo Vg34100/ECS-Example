@@ -151,11 +151,17 @@ namespace ECS_Base.GameConfigs.Prototypes
             CreateBoundary(world, arena.Right, arena.Top, 16, arena.Height);
 
             var health = world.CreateEntity();
-            world.AddComponent(health, new UIHeartsComponent(new Vector2(18, 18), player.Id, 2, 16, 4));
+            world.AddComponent(health, new UIHeartsComponent(new Vector2(22, 18), player.Id, 2, 26, 8));
 
             var hud = world.CreateEntity();
             world.AddComponent(hud, new UITextComponent(null, "ARENA: 0", new Vector2(640, 22)) { Color = new Color(218, 228, 240), Scale = 1.05f, Alignment = TextAlignment.Center });
             world.AddComponent(hud, new ArenaHudTextComponent());
+            var score = world.CreateEntity();
+            world.AddComponent(score, new UITextComponent(null, "SCORE 0", new Vector2(22, 18)) { Color = new Color(255, 220, 133), Scale = 1.35f });
+            world.AddComponent(score, new ArenaScoreTextComponent());
+            var style = world.CreateEntity();
+            world.AddComponent(style, new UITextComponent(null, "", new Vector2(24, 50)) { Color = new Color(255, 142, 122), Scale = 1.1f });
+            world.AddComponent(style, new ArenaStyleTextComponent());
             var xpBar = world.CreateEntity();
             world.AddComponent(xpBar, new UIProgressBarComponent(new Rectangle(250, 682, 780, 18), 0, 1) { BackgroundColor = new Color(18, 36, 25), ForegroundColor = new Color(83, 220, 112), BorderColor = new Color(192, 255, 203), BorderThickness = 2 });
             world.AddComponent(xpBar, new ArenaXpBarComponent());

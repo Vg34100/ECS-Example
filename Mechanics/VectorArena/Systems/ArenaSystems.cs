@@ -386,14 +386,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaRunComponent run = default;
                 foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
                 menu.Visible = run.IsGameOver;
-                menu.Title = $"RUN COMPLETE  //  SCORE {run.Score}";
-                menu.Entries = new[] { $"WAVE {run.Wave}  //  {run.Kills} KILLS", $"+{meta.LastRunReward} META CORE", "RUN AGAIN" };
-                menu.Details = new[] { "Your endless-run record. Push one wave further next attempt.", $"TOTAL CORE: {meta.Currency}\nPersistent rewards are saved.", "Press R or START to launch directly into the same loadout." };
-                menu.EntryPreviewShapes = new[] { UIPreviewShape.Octagon, UIPreviewShape.Diamond, UIPreviewShape.RoundedSquare };
-                menu.EntryPreviewColors = new[] { new Color(238, 103, 119), new Color(245, 220, 146), new Color(157, 226, 213) };
+                menu.Title = "RUN COMPLETE";
+                menu.Entries = new[] { run.Score.ToString("N0"), $"WAVE {run.Wave:00}", $"{run.Kills} KILLS", $"+{meta.LastRunReward} CORE", "RUN AGAIN" };
+                menu.Details = new[] { "SCORE", "WAVE REACHED", "HOSTILES CLEARED", $"TOTAL CORE {meta.Currency}", "Press R or START to launch directly into the same loadout." };
+                menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
+                menu.EntryPreviewColors = Array.Empty<Color>();
                 menu.SelectedIndex = 2;
                 menu.ShowControls = false;
-                menu.UseLargeCardLayout = true;
+                menu.UseLargeCardLayout = false;
+                menu.UseRunCompleteLayout = true;
                 world.AddComponent(entity, menu);
             }
             _previousMouse = mouse;
