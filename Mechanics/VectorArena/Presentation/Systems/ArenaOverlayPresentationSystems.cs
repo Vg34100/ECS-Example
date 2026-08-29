@@ -116,7 +116,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 bool active = currentChain.Count > 0 && !frontEndOpen && !upgradeOpen && !run.IsGameOver;
                 text.Text = active ? $"x{currentChain.Count}" : string.Empty;
                 text.Scale = 1.1f + _stylePulse * .5f;
-                text.Color = currentChain.Remaining < .75f ? new Color(255, 116, 106) : new Color(255, 178, 112);
+                byte alpha = (byte)MathHelper.Clamp(92f + currentChain.Remaining / 3f * 163f, 92f, 255f);
+                text.Color = currentChain.Remaining < .75f ? new Color((byte)255, (byte)116, (byte)106, alpha) : new Color((byte)255, (byte)178, (byte)112, alpha);
                 world.AddComponent(entity, text);
             }
             ArenaExperienceComponent xp = default;
