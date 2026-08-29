@@ -120,7 +120,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (!menu.Visible)
                     continue;
 
-                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout)
+                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout)
                 {
                     DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
                     DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
@@ -145,6 +145,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 else if (menu.UseLargeCardLayout)
                 {
                     DrawLargeCardMenu(spriteBatch, font, menu);
+                }
+                else if (menu.UseRunCompleteLayout)
+                {
+                    DrawRunCompleteLayout(spriteBatch, font, menu);
                 }
                 else if (menu.GridColumns > 0)
                 {
@@ -500,6 +504,43 @@ namespace ECS_Base.Mechanics.UI.Systems
                 }
             }
             DrawText(spriteBatch, font, "SELECT A MODULE", new Vector2(menu.Bounds.X + 72, menu.Bounds.Bottom - 64), new Color(176, 191, 212), .9f);
+        }
+
+        private void DrawRunCompleteLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(10, 11, 20, 250));
+            var board = new Rectangle(menu.Bounds.Center.X - 390, 42, 780, 636);
+            DrawPanel(spriteBatch, board, new Color(19, 29, 43, 250), new Color(123, 181, 207));
+            DrawText(spriteBatch, font, menu.Title, new Vector2(board.Center.X, 68), new Color(238, 91, 81), 3.45f, TextAlignment.Center);
+            DrawText(spriteBatch, font, "ENDLESS ARCADE // RESULTS", new Vector2(board.Center.X, 119), new Color(156, 192, 212), .72f, TextAlignment.Center);
+            var best = new Rectangle(board.X + 38, 150, board.Width - 76, 60);
+            DrawPanel(spriteBatch, best, new Color(39, 58, 77), new Color(145, 207, 226));
+            DrawText(spriteBatch, font, "BEST RUN", new Vector2(best.X + 18, best.Y + 16), new Color(204, 235, 245), 1.05f);
+            string score = menu.Entries.Length > 0 ? menu.Entries[0] : "0";
+            DrawText(spriteBatch, font, score, new Vector2(best.Right - 24, best.Y + 9), new Color(255, 213, 111), 2.0f, TextAlignment.Right);
+            if (menu.Details != null && menu.Details.Length > 0)
+                DrawText(spriteBatch, font, menu.Details[0], new Vector2(best.Right - 18, best.Y - 10), new Color(255, 232, 143), .74f, TextAlignment.Right);
+            for (int i = 1; i < Math.Min(6, menu.Entries.Length); i++)
+            {
+                int local = i - 1;
+                var stat = new Rectangle(board.X + 38 + (local % 2) * 237, 232 + (local / 2) * 57, 220, 47);
+                DrawPanel(spriteBatch, stat, new Color(33, 46, 64), new Color(87, 123, 149));
+                DrawText(spriteBatch, font, menu.Details[i], new Vector2(stat.X + 10, stat.Y + 7), new Color(157, 195, 217), .61f);
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(stat.Right - 10, stat.Y + 14), i == 5 ? new Color(153, 235, 205) : new Color(236, 242, 250), .95f, TextAlignment.Right);
+            }
+            var defeat = new Rectangle(board.X + 528, 232, 214, 172);
+            DrawPanel(spriteBatch, defeat, new Color(25, 35, 51), new Color(105, 138, 163));
+            DrawText(spriteBatch, font, menu.SideDetails, new Vector2(defeat.Center.X, defeat.Y + 10), new Color(157, 195, 217), .63f, TextAlignment.Center);
+            UIPreviewShape shape = menu.SidePreviewShapes != null && menu.SidePreviewShapes.Length > 0 ? menu.SidePreviewShapes[0] : UIPreviewShape.Circle;
+            Color color = menu.SidePreviewColors != null && menu.SidePreviewColors.Length > 0 ? menu.SidePreviewColors[0] : new Color(235, 90, 105);
+            DrawPreviewShape(spriteBatch, new Vector2(defeat.Center.X, defeat.Y + 83), shape, color, 2.8f);
+            DrawText(spriteBatch, font, menu.SideTitle, new Vector2(defeat.Center.X, defeat.Bottom - 38), new Color(231, 236, 246), .72f, TextAlignment.Center);
+            var newRun = new Rectangle(board.X + 38, 530, board.Width - 76, 45);
+            DrawPanel(spriteBatch, newRun, new Color(139, 45, 51), new Color(255, 150, 135));
+            DrawText(spriteBatch, font, menu.Entries.Length > 6 ? menu.Entries[6] : "NEW RUN", new Vector2(newRun.Center.X, newRun.Y + 9), new Color(255, 245, 237), 1.15f, TextAlignment.Center);
+            var mainMenu = new Rectangle(board.X + 38, 586, board.Width - 76, 45);
+            DrawPanel(spriteBatch, mainMenu, new Color(40, 74, 91), new Color(140, 216, 234));
+            DrawText(spriteBatch, font, menu.Entries.Length > 7 ? menu.Entries[7] : "MAIN MENU", new Vector2(mainMenu.Center.X, mainMenu.Y + 9), new Color(237, 252, 255), 1.15f, TextAlignment.Center);
         }
 
         private void DrawShopLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)

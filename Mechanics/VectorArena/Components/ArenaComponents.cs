@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.UI.Components;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Components
@@ -486,6 +487,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int Score;
         public int BossSpawnedWave;
         public bool IsGameOver;
+        public bool IsNewHighScore;
 
         public ArenaRunComponent()
         {
@@ -498,7 +500,18 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             Score = 0;
             BossSpawnedWave = 0;
             IsGameOver = false;
+            IsNewHighScore = false;
         }
+    }
+
+    /// <summary>Last meaningful hostile to damage the player, presented on the run summary.</summary>
+    public struct ArenaDefeatRecordComponent
+    {
+        public string Name;
+        public UIPreviewShape Shape;
+        public Color Color;
+        public ArenaDefeatRecordComponent(string name, UIPreviewShape shape, Color color)
+        { Name = name; Shape = shape; Color = color; }
     }
 
     /// <summary>
@@ -566,6 +579,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool Applied;
         public bool RunRewarded;
         public int LastRunReward;
+        public int BestScore;
         public int FrontEndScreen;
         public int MenuSelection;
         public ArenaLoadoutWeapon PrimaryWeapon;
@@ -584,7 +598,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaMetaProgressionComponent()
         {
             Currency = 0; FireLevel = 0; HullLevel = 0; BombLevel = 0;
-            HomeOpen = true; Applied = false; RunRewarded = false; LastRunReward = 0; FrontEndScreen = 0; MenuSelection = 0;
+            HomeOpen = true; Applied = false; RunRewarded = false; LastRunReward = 0; BestScore = 0; FrontEndScreen = 0; MenuSelection = 0;
             PrimaryWeapon = ArenaLoadoutWeapon.SingleShot; SecondaryWeapon = ArenaLoadoutWeapon.RayGun; Ability = ArenaLoadoutAbility.Bomb;
             UnlockedMetaMask = 1; EquippedMetaMask = 1;
             InventorySlot = 0;

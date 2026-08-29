@@ -87,7 +87,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                         float a = px * px + py * py - 1f;
                         if (a * a * a - px * px * py * py * py <= 0f) coverage++;
                     }
-                    data[y * size + x] = new Color(255, 255, 255, coverage * 63);
+                    byte alpha = (byte)(coverage * 63);
+                    // SpriteBatch's default blend is premultiplied. Transparent texels must have
+                    // zero RGB too, otherwise the texture becomes a faint square backdrop.
+                    data[y * size + x] = new Color(alpha, alpha, alpha, alpha);
                 }
             }
             texture.SetData(data);

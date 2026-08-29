@@ -208,6 +208,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     meta.Currency += reward;
                     meta.LastRunReward = reward;
+                    foreach (var runEntity in world.Query<ArenaRunComponent>())
+                    {
+                        var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                        run.IsNewHighScore = run.Score > meta.BestScore;
+                        if (run.IsNewHighScore) meta.BestScore = run.Score;
+                        world.AddComponent(runEntity, run);
+                        break;
+                    }
                     meta.RunRewarded = true;
                     Save(meta);
                 }
@@ -386,9 +394,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaRunComponent run = default;
                 foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
                 menu.Visible = run.IsGameOver;
-                menu.Title = "RUN COMPLETE";
-                menu.Entries = new[] { run.Score.ToString("N0"), $"WAVE {run.Wave:00}", $"{run.Kills} KILLS", $"+{meta.LastRunReward} CORE", "RUN AGAIN" };
-                menu.Details = new[] { "SCORE", "WAVE REACHED", "HOSTILES CLEARED", $"TOTAL CORE {meta.Currency}", "Press R or START to launch directly into the same loadout." };
+                menu.Title = "GAME OVER";
+                menu.Entries = new[] { run.Score.ToString("N0"), $"WAVE {run.Wave:00}", $"{run.Kills} KILLS", $"{run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}", $"PEAK x{GetPeakStyle(world)}", $"+{meta.LastRunReward} CORE", "NEW RUN", "MAIN MENU" };
+                menu.Details = new[] { run.IsNewHighScore ? "NEW HIGH SCORE!" : $"BEST {meta.BestScore:N0}", "WAVE REACHED", "HOSTILES CLEARED", "RUN TIME", "BEST STREAK", $"TOTAL CORE {meta.Currency}", "R / START", "ESC / M" };
+                Entity runEntity = FindRunEntity(world);
+                if (runEntity != null && world.TryGetComponent<ArenaDefeatRecordComponent>(runEntity, out var defeat))
+                {
+                    menu.SideTitle = defeat.Name;
+                    menu.SideDetails = "DEFEATED BY";
+                    menu.SidePreviewShapes = new[] { defeat.Shape };
+                    menu.SidePreviewColors = new[] { defeat.Color };
+                }
+                else { menu.SideTitle = "HOSTILE FIRE"; menu.SideDetails = "DEFEATED BY"; menu.SidePreviewShapes = new[] { UIPreviewShape.Circle }; menu.SidePreviewColors = new[] { new Color(235, 90, 105) }; }
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
                 menu.SelectedIndex = 2;
@@ -404,6 +421,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>()) return world.GetComponent<ArenaMetaProgressionComponent>(entity).HomeOpen;
             return false;
+        }
+
+        private static Entity FindRunEntity(World world)
+        {
+            foreach (var entity in world.Query<ArenaRunComponent>()) return entity;
+            return null;
+        }
+
+        private static int GetPeakStyle(World world)
+        {
+            foreach (var entity in world.Query<ArenaStyleChainComponent>()) return world.GetComponent<ArenaStyleChainComponent>(entity).Peak;
+            return 0;
         }
 
         private static int NavigateLoadout(int selected, UISelectionCommandComponent command)
@@ -1717,7 +1746,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                     }
                     if (!phasing && _stats.ApplyDamage(world, player, projectile.Damage, entity) > 0f)
+                    {
                         world.AddComponent(player, new ArenaHurtFeedbackComponent(projectile.Direction));
+                        RecordDefeatThreat(world, entity, "HOSTILE SHOT", UIPreviewShape.Circle, new Color(235, 90, 105));
+                    }
                     // A dash is a true phase: bullets remain in play and pass through the player rather than
                     // being silently consumed at the collision point.
                     if (!phasing) removals.Add(entity);
@@ -1736,6 +1768,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (_stats.ApplyDamage(world, player, contactDamage, entity) > 0f)
                 {
                     world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                    var definition = ArenaArchetypes.Enemy(enemy.Role);
+                    RecordDefeatThreat(world, entity, enemy.Role.ToString().ToUpper(), ToPreviewShape(definition.Glyph), definition.Color);
                     if (enemy.Role == ArenaEnemyRole.Spikes)
                     {
                         Vector2 direction = nudge.LengthSquared() > .001f ? Vector2.Normalize(nudge) : Vector2.UnitX;
@@ -1750,7 +1784,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var ghost = world.GetComponent<ArenaBrainGhostComponent>(ghostEntity);
                 if (ghost.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, ghostEntity))) continue;
                 Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, ghostEntity).Center.ToVector2();
-                if (_stats.ApplyDamage(world, player, 1f, ghostEntity) > 0f) world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                if (_stats.ApplyDamage(world, player, 1f, ghostEntity) > 0f)
+                {
+                    world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                    RecordDefeatThreat(world, ghostEntity, "FALSE MIND ECHO", UIPreviewShape.Octagon, new Color(164, 92, 220));
+                }
                 ghost.ContactCooldown = .75f;
                 world.AddComponent(ghostEntity, ghost);
             }
@@ -1781,7 +1819,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (creeper.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, creeperEntity))) continue;
                 Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, creeperEntity).Center.ToVector2();
                 if (_stats.ApplyDamage(world, player, 1f, creeperEntity) > 0f)
+                {
                     world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                    RecordDefeatThreat(world, creeperEntity, "FALSE MIND CREEPER", UIPreviewShape.Circle, new Color(164, 92, 220));
+                }
                 creeper.ContactCooldown = .65f;
                 world.AddComponent(creeperEntity, creeper);
             }
@@ -1830,6 +1871,34 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, modal);
             }
         }
+
+        private static void RecordDefeatThreat(World world, Entity source, string fallbackName, UIPreviewShape fallbackShape, Color fallbackColor)
+        {
+            string name = fallbackName;
+            UIPreviewShape shape = fallbackShape;
+            Color color = fallbackColor;
+            if (source != null && world.TryGetComponent<ArenaBossComponent>(source, out var boss))
+            {
+                var definition = ArenaBossArchetypes.Boss(boss.Kind);
+                name = definition.Name;
+                shape = UIPreviewShape.Octagon;
+                color = definition.Color;
+            }
+            foreach (var run in world.Query<ArenaRunComponent>())
+                world.AddComponent(run, new ArenaDefeatRecordComponent(name, shape, color));
+        }
+
+        private static UIPreviewShape ToPreviewShape(ArenaGlyphType glyph) => glyph switch
+        {
+            ArenaGlyphType.Triangle => UIPreviewShape.Triangle,
+            ArenaGlyphType.Diamond => UIPreviewShape.Diamond,
+            ArenaGlyphType.Octagon => UIPreviewShape.Octagon,
+            ArenaGlyphType.Circle => UIPreviewShape.Circle,
+            ArenaGlyphType.Pentagon => UIPreviewShape.Pentagon,
+            ArenaGlyphType.Hexagon => UIPreviewShape.Hexagon,
+            ArenaGlyphType.Plus => UIPreviewShape.Plus,
+            _ => UIPreviewShape.RoundedSquare
+        };
 
         private static bool TryGetPlayer(World world, out Entity player, out Rectangle bounds)
         {
@@ -2658,6 +2727,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly ECS_Base.Game1 _game;
         private KeyboardState _previousKeyboard;
         private GamePadState _previousGamePad;
+        private MouseState _previousMouse;
 
         public ArenaRestartSystem(ECS_Base.Game1 game)
         {
@@ -2668,18 +2738,25 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
+            var mouse = Mouse.GetState();
             if (ArenaRunSystem.IsGameOver(world))
             {
                 bool restart = (keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R)) ||
-                               (gamePad.IsConnected && gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released);
+                               (gamePad.IsConnected && gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released) ||
+                               (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && new Rectangle(288, 530, 704, 45).Contains(mouse.Position));
+                bool mainMenu = (keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M)) ||
+                                (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||
+                                (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && new Rectangle(288, 586, 704, 45).Contains(mouse.Position));
                 if (restart)
                 {
                     bool sandbox = world.Query<ArenaDebugSandboxComponent>().Any(entity => world.GetComponent<ArenaDebugSandboxComponent>(entity).Active);
                     if (sandbox) _game.RequestRestartIntoSandbox(); else _game.RequestRestartIntoGameplay();
                 }
+                else if (mainMenu) _game.RequestRestart();
             }
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;
+            _previousMouse = mouse;
         }
     }
 }
