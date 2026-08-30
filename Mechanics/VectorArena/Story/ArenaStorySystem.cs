@@ -56,7 +56,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     SpawnForMission(world, story.Mission, story.Spawned++);
                     story.SpawnTimer = story.Mission == 1 ? .52f : .8f;
                 }
-                if (MissionComplete(world, story)) CompleteMission(world, entity, ref story);
+                UpdateObjective(world, entity, story);
+                if (MissionComplete(world, story))
+                {
+                    if (world.TryGetComponent<CampaignObjectiveComponent>(entity, out var objective)) { objective.Complete = true; world.AddComponent(entity, objective); }
+                    CompleteMission(world, entity, ref story);
+                }
                 world.AddComponent(entity, story);
             }
             UpdateStoryText(world);
@@ -73,6 +78,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 if (story.Mission == 3) story.RouteChoice = routeChoice == 1;
                 story.KillsAtStart = GetRun(world).Kills;
                 story.Remaining = story.Mission == 1 ? 28f : story.Mission == 2 ? 34f : 999f;
+                world.AddComponent(entity, CreateObjective(story));
                 if (story.Mission == 2) SpawnRelay(world);
                 if (story.Mission == 4) SpawnWatcher(world);
                 foreach (var campaignEntity in world.Query<CampaignRunComponent>())
@@ -93,6 +99,25 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             if (story.Mission == 1 || story.Mission == 2) return story.Remaining <= 0f;
             if (story.Mission == 3) return run.Kills - story.KillsAtStart >= (story.RouteChoice ? 16 : 10);
             return story.Mission == 4 && !world.Query<ArenaBossComponent, StatsComponent>().Any(e => !world.GetComponent<StatsComponent>(e).IsDead);
+        }
+
+        private static CampaignObjectiveComponent CreateObjective(ArenaStoryComponent story) => story.Mission switch
+        {
+            0 => new CampaignObjectiveComponent(CampaignObjectiveType.Eliminate, 8),
+            1 => new CampaignObjectiveComponent(CampaignObjectiveType.Survive, 28, 28f),
+            2 => new CampaignObjectiveComponent(CampaignObjectiveType.Defend, 34, 34f),
+            3 => new CampaignObjectiveComponent(CampaignObjectiveType.Eliminate, story.RouteChoice ? 16 : 10),
+            _ => new CampaignObjectiveComponent(CampaignObjectiveType.Boss, 1)
+        };
+
+        private static void UpdateObjective(World world, Entity entity, ArenaStoryComponent story)
+        {
+            if (!world.TryGetComponent<CampaignObjectiveComponent>(entity, out var objective)) return;
+            if (objective.Type == CampaignObjectiveType.Eliminate) objective.Current = GetRun(world).Kills - story.KillsAtStart;
+            else if (objective.Type is CampaignObjectiveType.Survive or CampaignObjectiveType.Defend)
+            { objective.Current = Math.Max(0, objective.Required - (int)MathF.Ceiling(story.Remaining)); objective.RemainingSeconds = Math.Max(0f, story.Remaining); }
+            else if (objective.Type == CampaignObjectiveType.Boss) objective.Current = MissionComplete(world, story) ? 1 : 0;
+            world.AddComponent(entity, objective);
         }
 
         private static void CompleteMission(World world, Entity entity, ref ArenaStoryComponent story)
