@@ -227,7 +227,10 @@ namespace ECS_Base
             // Mouse wheel zoom for active camera
             var mouse = Mouse.GetState();
             int wheelDelta = mouse.ScrollWheelValue - _previousMouseWheel;
-            if (wheelDelta != 0)
+            // VECTOR is composed for one fixed camera framing. Other prototypes retain
+            // the shared wheel zoom unless they explicitly opt out with this marker.
+            bool fixedZoom = _world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaFixedCameraZoomComponent>().Any();
+            if (wheelDelta != 0 && !fixedZoom)
             {
                 var cameraEntity = _world.GetEntities()
                     .FirstOrDefault(e => _world.TryGetComponent<ECS_Base.Mechanics.Camera.Components.CameraComponent>(e, out var cam) && cam.IsActive);

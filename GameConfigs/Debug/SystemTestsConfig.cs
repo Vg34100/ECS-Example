@@ -323,6 +323,70 @@ namespace ECS_Base.GameConfigs.Debug
                 failed++;
             }
 
+            // Test 8: Story sessions own their kits/progression/failure state instead of inheriting Arcade.
+            try
+            {
+                var storyWorld = new World();
+                var runEntity = storyWorld.CreateEntity();
+                storyWorld.AddComponent(runEntity, new ArenaRunComponent());
+                var storyEntity = storyWorld.CreateEntity();
+                storyWorld.AddComponent(storyEntity, new ArenaStoryComponent());
+                storyWorld.AddComponent(storyEntity, new CampaignRunComponent("vector-pilot"));
+                var metaEntity = storyWorld.CreateEntity();
+                storyWorld.AddComponent(metaEntity, new ArenaMetaProgressionComponent());
+                var player = storyWorld.CreateEntity();
+                storyWorld.AddComponent(player, new ECS_Base.Mechanics.PlayerController.Components.PlayerComponent());
+                storyWorld.AddComponent(player, new PositionComponent(100, 100));
+                storyWorld.AddComponent(player, new VelocityComponent());
+                storyWorld.AddComponent(player, new StatsComponent(10f));
+                storyWorld.AddComponent(player, new ArenaWeaponComponent());
+                storyWorld.AddComponent(player, new ArenaExperienceComponent());
+                storyWorld.AddComponent(player, new ArenaLoadoutComponent(ArenaLoadoutWeapon.MineLayer, ArenaLoadoutWeapon.Boomerang, ArenaLoadoutAbility.MissileBarrage));
+
+                ArenaStorySystem.OpenPilot(storyWorld);
+                var story = storyWorld.GetComponent<ArenaStoryComponent>(storyEntity);
+                story.Mission = 2;
+                storyWorld.AddComponent(storyEntity, story);
+                ArenaStorySystem.BeginCurrentMission(storyWorld);
+                var kit = storyWorld.GetComponent<ArenaLoadoutComponent>(player);
+                var experience = storyWorld.GetComponent<ArenaExperienceComponent>(player);
+                var storySystem = new ArenaStorySystem();
+                storySystem.Update(storyWorld, .8f);
+                bool relayTargeted = storyWorld.Query<ArenaStoryRelayTargetComponent>().Any();
+
+                foreach (var relay in storyWorld.Query<ArenaStoryRelayComponent>())
+                {
+                    var state = storyWorld.GetComponent<ArenaStoryRelayComponent>(relay);
+                    state.Integrity = 0f;
+                    storyWorld.AddComponent(relay, state);
+                }
+                storySystem.Update(storyWorld, .1f);
+                var failedStory = storyWorld.GetComponent<ArenaStoryComponent>(storyEntity);
+                var failedMeta = storyWorld.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                ArenaStorySystem.RetryCurrentMission(storyWorld);
+                var retriedStory = storyWorld.GetComponent<ArenaStoryComponent>(storyEntity);
+                var retriedRun = storyWorld.GetComponent<ArenaRunComponent>(runEntity);
+
+                bool valid = kit.Primary == ArenaLoadoutWeapon.Pulse && kit.Secondary == ArenaLoadoutWeapon.RayGun && kit.Ability == ArenaLoadoutAbility.Shield &&
+                    experience.Required == 999999 && relayTargeted && failedStory.Failed && failedMeta.FrontEndScreen == 13 &&
+                    retriedStory.Active && retriedStory.InRun && !retriedRun.IsGameOver;
+                if (valid)
+                {
+                    LogPass("Story session uses authored kits and Story retry flow");
+                    passed++;
+                }
+                else
+                {
+                    LogFail("Story session uses authored kits and Story retry flow", "Story inherited Arcade state or did not enter its dedicated retry flow.");
+                    failed++;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogFail("Story session uses authored kits and Story retry flow", ex.Message);
+                failed++;
+            }
+
             // Summary
             Console.WriteLine();
             Console.WriteLine("=== Test Summary ===");

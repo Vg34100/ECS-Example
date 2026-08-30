@@ -118,7 +118,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     cursor.Count = itemCount;
                     int pointerSelection = FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, new Point(mouse.X, mouse.Y));
                     if (pointerSelection >= 0)
@@ -138,7 +138,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (meta.FrontEndScreen == 0)
                     {
                         if (confirm && meta.MenuSelection == 0) PushMenuScreen(ref meta, 1);
-                        if (confirm && meta.MenuSelection == 1) PushMenuScreen(ref meta, 11);
+                        if (confirm && meta.MenuSelection == 1) { ArenaStorySystem.OpenPilot(world); PushMenuScreen(ref meta, 11); }
                         if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
                         if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
                         if (confirm && meta.MenuSelection == 5)
@@ -162,7 +162,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
                             if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) PushMenuScreen(ref meta, 4);
                             if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
-                            if (confirm && meta.MenuSelection == 9) meta.HomeOpen = false;
+                            if (confirm && meta.MenuSelection == 9) { ApplyToPlayer(world, meta); meta.HomeOpen = false; }
                         }
                         else if (meta.FrontEndScreen == 2)
                         {
@@ -200,13 +200,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             meta.HomeOpen = false;
                             ArenaStorySystem.BeginCurrentMission(world, meta.MenuSelection);
                         }
-                        else if (meta.FrontEndScreen == 12 && confirm) { meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
+                        else if (meta.FrontEndScreen == 12 && confirm) { ArenaStorySystem.ReturnToHome(world); meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
+                        else if (meta.FrontEndScreen == 13 && confirm)
+                        {
+                            if (meta.MenuSelection == 0)
+                            {
+                                meta.HomeOpen = false;
+                                ArenaStorySystem.RetryCurrentMission(world);
+                            }
+                            else
+                            {
+                                ArenaStorySystem.ReturnToHome(world);
+                                meta.FrontEndScreen = 0; meta.MenuSelection = 0;
+                            }
+                        }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     world.AddComponent(entity, cursor);
                 }
-                if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
+                if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world) && !meta.RunRewarded)
                 {
                     int reward = 2;
                     foreach (var run in world.Query<ArenaRunComponent>())
@@ -389,10 +402,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 };
                 mission = Math.Clamp(mission, 0, names.Length - 1);
                 bool epilogue = meta.FrontEndScreen == 12;
-                menu.Visible = meta.HomeOpen && (meta.FrontEndScreen == 11 || epilogue);
-                menu.Title = epilogue ? "TRANSMISSION COMPLETE" : $"MISSION {mission + 1:00} // {names[mission]}";
-                menu.Entries = epilogue ? new[] { "RETURN TO HOME" } : mission == 3 ? new[] { "ASSAULT VECTOR", "RESCUE VECTOR" } : new[] { "LAUNCH MISSION" };
-                menu.Details = epilogue ? new[] { rescueRoute ? "The rescue vector held. The first relay has answered, and the quiet grid is no longer alone." : "The assault vector broke the lock. The first relay has answered, and the quiet grid is no longer alone." } : mission == 3
+                bool failed = meta.FrontEndScreen == 13;
+                menu.Visible = meta.HomeOpen && (meta.FrontEndScreen == 11 || epilogue || failed);
+                menu.Title = failed ? "TRANSMISSION LOST" : epilogue ? "TRANSMISSION COMPLETE" : $"MISSION {mission + 1:00} // {names[mission]}";
+                menu.Entries = failed ? new[] { "RETRY MISSION", "ABANDON PILOT" } : epilogue ? new[] { "RETURN TO HOME" } : mission == 3 ? new[] { "ASSAULT VECTOR", "RESCUE VECTOR" } : new[] { "LAUNCH MISSION" };
+                menu.Details = failed ? new[] { "The signal collapsed, but the relay still has your last position. Re-enter this mission with its curated kit.", "Leave this transmission and return to VECTOR's main menu." } : epilogue ? new[] { rescueRoute ? "The rescue vector held. The first relay has answered, and the quiet grid is no longer alone." : "The assault vector broke the lock. The first relay has answered, and the quiet grid is no longer alone." } : mission == 3
                     ? new[] { "Fast, hostile route: Chargers and Sprayers. Reach the Watcher sooner.", "Longer protective route: Warders and Shielders. The signal survives with you." }
                     : mission == 4 ? new[] { rescueRoute ? "Rescue vector: a reinforced Watcher lock. Hold your ground and restore the signal." : "Assault vector: a lighter but faster Watcher. Read its dash and finish the break." } : new[] { descriptions[mission] };
                 menu.SelectedIndex = meta.MenuSelection;
@@ -432,7 +446,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 ArenaRunComponent run = default;
                 foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
-                menu.Visible = run.IsGameOver;
+                menu.Visible = run.IsGameOver && !ArenaStorySystem.IsInStoryRun(world);
                 menu.Title = "GAME OVER";
                 menu.Entries = new[] { run.Score.ToString("N0"), $"WAVE {run.Wave:00}", $"{run.Kills} KILLS", $"{run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}", $"PEAK x{GetPeakStyle(world)}", $"+{meta.LastRunReward} CORE", "NEW RUN", "MAIN MENU" };
                 menu.Details = new[] { run.IsNewHighScore ? "NEW HIGH SCORE!" : $"BEST {meta.BestScore:N0}", "WAVE REACHED", "HOSTILES CLEARED", "RUN TIME", "BEST STREAK", $"TOTAL CORE {meta.Currency}", "R / START", "ESC / M" };
@@ -557,7 +571,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int i = 0; i < 5; i++) if (new Rectangle(285 + i * 182, 418, 170, 78).Contains(point)) return i + 3;
                 return new Rectangle(430, 646, 420, 42).Contains(point) ? 9 : -1;
             }
-            if (screen == 11)
+            if (screen == 11 || screen == 13)
             {
                 if (new Rectangle(342, 545, 596, 58).Contains(point)) return 0;
                 if (new Rectangle(264, 545, 364, 58).Contains(point)) return 0;
@@ -579,7 +593,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
         private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
-        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 || screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 || screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
 
         private static int StoryChoiceCount(World world)
         {
@@ -818,9 +832,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
-        internal static void SpawnEnemy(World world, Rectangle arena, ArenaEnemyRole role, Vector2 playerPosition)
+        internal static Entity SpawnEnemy(World world, Rectangle arena, ArenaEnemyRole role, Vector2 playerPosition)
         {
-            SpawnEnemyAt(world, role, FindSafeSpawn(arena, playerPosition));
+            return SpawnEnemyAt(world, role, FindSafeSpawn(arena, playerPosition));
         }
 
         private static void ScheduleEnemySpawn(World world, Rectangle arena, ArenaEnemyRole role, Vector2 playerPosition)
@@ -850,7 +864,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return spawn;
         }
 
-        private static void SpawnEnemyAt(World world, ArenaEnemyRole role, Vector2 spawn)
+        private static Entity SpawnEnemyAt(World world, ArenaEnemyRole role, Vector2 spawn)
         {
             var definition = ArenaArchetypes.Enemy(role);
             var enemy = world.CreateEntity();
@@ -903,6 +917,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
             AddVisualMotion(world, enemy, role);
+            return enemy;
         }
 
         private static void AddVisualMotion(World world, Entity enemy, ArenaEnemyRole role)
@@ -1159,6 +1174,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
                 var velocity = world.GetComponent<VelocityComponent>(entity);
+                Vector2 targetPosition = playerPosition;
+                if (world.HasComponent<ArenaStoryRelayTargetComponent>(entity) && ArenaAttachedHazardSystem.TryGetStoryRelayCenter(world, out var relayCenter))
+                    targetPosition = relayCenter;
                 if (world.HasComponent<ActionLockComponent>(entity))
                 {
                     velocity.Value = Vector2.Zero;
@@ -1174,7 +1192,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.TryGetComponent<ArenaLeapChargeComponent>(entity, out var leap))
                 {
                     leap.Cooldown = Math.Max(0f, leap.Cooldown - deltaTime);
-                    Vector2 leapOffset = playerPosition - GetCenter(world, entity, position.Value);
+                    Vector2 leapOffset = targetPosition - GetCenter(world, entity, position.Value);
                     float leapDistance = leapOffset.Length();
                     if (leap.IsWindingUp)
                     {
@@ -1215,7 +1233,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (enemy.Role == ArenaEnemyRole.Bomber && world.TryGetComponent<ArenaBomberFuseComponent>(entity, out var fuse))
                 {
-                    float bomberDistance = Vector2.Distance(playerPosition, GetCenter(world, entity, position.Value));
+                    float bomberDistance = Vector2.Distance(targetPosition, GetCenter(world, entity, position.Value));
                     if (!fuse.Armed && bomberDistance < 92f) { fuse.Armed = true; fuse.Remaining = .78f; }
                     if (fuse.Armed)
                     {
@@ -1241,7 +1259,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(entity, enemy);
                     continue;
                 }
-                Vector2 toPlayer = playerPosition - GetCenter(world, entity, position.Value);
+                Vector2 toPlayer = targetPosition - GetCenter(world, entity, position.Value);
                 float distance = toPlayer.Length();
                 Vector2 direction = distance > 0.01f ? toPlayer / distance : Vector2.Zero;
                 if (enemy.Role == ArenaEnemyRole.Orbiter && distance > 0.01f)
@@ -1288,6 +1306,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 position.Value = ArenaEnemySystem.GetCenter(world, source, sourcePosition.Value);
                 world.AddComponent(hazard, position);
             }
+        }
+
+        internal static bool TryGetStoryRelayCenter(World world, out Vector2 center)
+        {
+            foreach (var relay in world.Query<ArenaStoryRelayComponent, PositionComponent>())
+            {
+                center = world.GetComponent<PositionComponent>(relay).Value + new Vector2(12f);
+                return true;
+            }
+            center = Vector2.Zero;
+            return false;
         }
     }
 
@@ -1986,6 +2015,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (ArenaStorySystem.IsInStoryRun(world))
+            {
+                foreach (var pickup in world.Query<ArenaPickupComponent>().ToList()) world.RemoveEntity(pickup);
+                return;
+            }
             if (ArenaRunSystem.IsGameOver(world) || ArenaProgressionSystem.IsUpgradeOpen(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerCenter)) return;
             var removals = new List<Entity>();
@@ -2067,7 +2101,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 enemy.IsResolved = true;
                 world.AddComponent(entity, enemy);
                 Vector2 center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                if (!world.HasComponent<ArenaNoExperienceDropComponent>(entity))
+                if (!ArenaStorySystem.IsInStoryRun(world) && !world.HasComponent<ArenaNoExperienceDropComponent>(entity))
                 {
                     int drops = world.HasComponent<ArenaBossComponent>(entity) ? 7 : 1;
                     for (int i = 0; i < drops; i++)
@@ -2256,6 +2290,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (ArenaStorySystem.IsInStoryRun(world))
+            {
+                foreach (var pauseEntity in world.Query<GameplayPauseComponent>()) world.AddComponent(pauseEntity, new GameplayPauseComponent(false));
+                foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent, UIScreenComponent>())
+                {
+                    var experience = world.GetComponent<ArenaExperienceComponent>(player); experience.Choosing = false; world.AddComponent(player, experience);
+                    var screen = world.GetComponent<UIScreenComponent>(player); screen.Visible = false; world.AddComponent(player, screen);
+                }
+                foreach (var menuEntity in world.Query<UISelectionMenuComponent, ArenaUpgradeMenuComponent>())
+                {
+                    var menu = world.GetComponent<UISelectionMenuComponent>(menuEntity); menu.Visible = false; world.AddComponent(menuEntity, menu);
+                }
+                return;
+            }
             bool upgradeOpen = IsUpgradeOpen(world);
             foreach (var pauseEntity in world.Query<GameplayPauseComponent>())
                 world.AddComponent(pauseEntity, new GameplayPauseComponent(upgradeOpen));
@@ -2799,7 +2847,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             var mouse = Mouse.GetState();
-            if (ArenaRunSystem.IsGameOver(world))
+            if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world))
             {
                 bool restart = (keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R)) ||
                                (gamePad.IsConnected && gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released) ||

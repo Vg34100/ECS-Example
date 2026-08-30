@@ -9,6 +9,7 @@ using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering.Components;
+using ECS_Base.Mechanics.Progression.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
@@ -20,7 +21,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 {
     public struct ArenaStoryComponent
     {
-        public bool Active, AwaitingBriefing, RouteChoice;
+        public bool Active, AwaitingBriefing, RouteChoice, InRun, Failed;
         public int Mission, Spawned, KillsAtStart;
         public float SpawnTimer, Remaining;
     }
@@ -28,6 +29,10 @@ namespace ECS_Base.Mechanics.VectorArena.Story
     public struct ArenaStoryDialogueTextComponent { }
     public struct ArenaStoryObjectiveTextComponent { }
     public struct ArenaStoryRelayComponent { public float Integrity; public ArenaStoryRelayComponent(float integrity = 100f) { Integrity = integrity; } }
+    /// <summary>Static authored geometry, cleared between Story missions and never used by Arcade.</summary>
+    public struct ArenaStoryObstacleComponent { }
+    /// <summary>Marks siege hostiles that navigate to the relay instead of merely chasing the player.</summary>
+    public struct ArenaStoryRelayTargetComponent { }
 
     /// <summary>VECTOR content layer over reusable campaign state: five short authored pilot missions.</summary>
     public class ArenaStorySystem
@@ -68,16 +73,74 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         }
 
         public static bool IsActive(World world) => world.Query<ArenaStoryComponent>().Any(e => world.GetComponent<ArenaStoryComponent>(e).Active);
+        public static bool IsInStoryRun(World world) => world.Query<ArenaStoryComponent>().Any(e => world.GetComponent<ArenaStoryComponent>(e).InRun);
+
+        /// <summary>Starts a fresh authored pilot from Home without inheriting the Arcade run.</summary>
+        public static void OpenPilot(World world)
+        {
+            ClearStoryBattlefield(world);
+            foreach (var entity in world.Query<ArenaStoryComponent>())
+            {
+                var story = world.GetComponent<ArenaStoryComponent>(entity);
+                story.Active = false; story.AwaitingBriefing = true; story.RouteChoice = false; story.InRun = true; story.Failed = false;
+                story.Mission = 0; story.Spawned = 0; story.KillsAtStart = 0; story.SpawnTimer = 0f; story.Remaining = 0f;
+                world.AddComponent(entity, story);
+            }
+            ResetRunAndPlayer(world);
+            foreach (var campaignEntity in world.Query<CampaignRunComponent>())
+            {
+                var campaign = world.GetComponent<CampaignRunComponent>(campaignEntity);
+                campaign.Active = false; campaign.BriefingOpen = true; campaign.RouteChoiceOpen = false; campaign.RouteChoice = 0; campaign.MissionIndex = 0;
+                world.AddComponent(campaignEntity, campaign);
+            }
+        }
+
+        /// <summary>Retries the current authored mission in-place rather than rebuilding into Arcade.</summary>
+        public static void RetryCurrentMission(World world)
+        {
+            foreach (var entity in world.Query<ArenaStoryComponent>())
+            {
+                var story = world.GetComponent<ArenaStoryComponent>(entity);
+                if (!story.InRun) continue;
+                story.Failed = false; story.Active = false; story.AwaitingBriefing = false;
+                world.AddComponent(entity, story);
+            }
+            ClearStoryBattlefield(world);
+            ResetRunAndPlayer(world, preserveKills: true);
+            BeginCurrentMission(world);
+        }
+
+        /// <summary>Leaves the pilot cleanly so a later Arcade run reapplies its own selected loadout.</summary>
+        public static void ReturnToHome(World world)
+        {
+            ClearStoryBattlefield(world);
+            foreach (var entity in world.Query<ArenaStoryComponent>())
+            {
+                var story = world.GetComponent<ArenaStoryComponent>(entity);
+                story.Active = false; story.AwaitingBriefing = true; story.InRun = false; story.Failed = false; story.Mission = 0; story.RouteChoice = false;
+                world.AddComponent(entity, story);
+            }
+            foreach (var runEntity in world.Query<ArenaRunComponent>())
+            {
+                var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                run.IsGameOver = false;
+                world.AddComponent(runEntity, run);
+            }
+        }
 
         public static void BeginCurrentMission(World world, int routeChoice = 0)
         {
             foreach (var entity in world.Query<ArenaStoryComponent>().ToList())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
-                story.Active = true; story.AwaitingBriefing = false; story.Spawned = 0; story.SpawnTimer = .7f;
+                if (!story.InRun) story.InRun = true;
+                story.Active = true; story.AwaitingBriefing = false; story.Failed = false; story.Spawned = 0; story.SpawnTimer = .7f;
                 if (story.Mission == 3) story.RouteChoice = routeChoice == 1;
                 story.KillsAtStart = GetRun(world).Kills;
                 story.Remaining = story.Mission == 1 ? 28f : story.Mission == 2 ? 34f : 999f;
+                ClearMissionEnvironment(world);
+                ConfigureMissionLoadout(world, story);
+                BuildMissionArena(world, story);
                 world.AddComponent(entity, CreateObjective(story));
                 if (story.Mission == 2) SpawnRelay(world);
                 if (story.Mission == 4) SpawnWatcher(world);
@@ -134,7 +197,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             }
             if (story.Mission >= Names.Length)
             {
-                story.Active = false; story.AwaitingBriefing = false;
+                story.Active = false; story.AwaitingBriefing = false; story.Failed = false;
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
                 {
                     var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
@@ -160,10 +223,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             {
                 0 => ordinal % 3 == 0 ? ArenaEnemyRole.Shooter : ArenaEnemyRole.Chaser,
                 1 => ordinal % 4 == 0 ? ArenaEnemyRole.Hunter : ArenaEnemyRole.Seeker,
-                2 => ordinal % 5 == 0 ? ArenaEnemyRole.Turret : ordinal % 3 == 0 ? ArenaEnemyRole.Shielder : ArenaEnemyRole.Chaser,
+                2 => ordinal % 5 == 0 ? ArenaEnemyRole.Turret : ordinal % 3 == 0 ? ArenaEnemyRole.Shielder : ArenaEnemyRole.Shooter,
                 _ => storyRoute(world) ? ordinal % 3 == 0 ? ArenaEnemyRole.Warder : ArenaEnemyRole.Shielder : ordinal % 3 == 0 ? ArenaEnemyRole.Charger : ArenaEnemyRole.Sprayer
             };
-            ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), role, FindPlayerCenter(world));
+            var spawned = ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), role, FindPlayerCenter(world));
+            if (mission == 2 && spawned != null) world.AddComponent(spawned, new ArenaStoryRelayTargetComponent());
         }
 
         private static void SpawnWatcher(World world)
@@ -203,6 +267,131 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             world.AddComponent(relay, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .14f, pulseFrequency: 1.7f));
         }
 
+        private static void ConfigureMissionLoadout(World world, ArenaStoryComponent story)
+        {
+            // Story kits are part of the authored pacing, not the player's persistent Arcade inventory.
+            ArenaLoadoutComponent kit = story.Mission switch
+            {
+                0 => new ArenaLoadoutComponent(ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.RayGun, ArenaLoadoutAbility.Shield),
+                1 => new ArenaLoadoutComponent(ArenaLoadoutWeapon.Piercer, ArenaLoadoutWeapon.Lance, ArenaLoadoutAbility.DashBurst),
+                2 => new ArenaLoadoutComponent(ArenaLoadoutWeapon.Pulse, ArenaLoadoutWeapon.RayGun, ArenaLoadoutAbility.Shield),
+                3 when story.RouteChoice => new ArenaLoadoutComponent(ArenaLoadoutWeapon.Piercer, ArenaLoadoutWeapon.Lance, ArenaLoadoutAbility.Freeze),
+                3 => new ArenaLoadoutComponent(ArenaLoadoutWeapon.SpreadShot, ArenaLoadoutWeapon.ArcGun, ArenaLoadoutAbility.Bomb),
+                _ => new ArenaLoadoutComponent(ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.RayGun, ArenaLoadoutAbility.BlackHole)
+            };
+            foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>())
+            {
+                var weapon = world.GetComponent<ArenaWeaponComponent>(player);
+                weapon.FireRateLevel = 0; weapon.SpreadLevel = 0; weapon.ProjectileDamage = 2f;
+                weapon.FireCooldown = 0f; weapon.SecondaryCooldown = 0f; weapon.AbilityCooldown = 0f;
+                world.AddComponent(player, weapon);
+                world.AddComponent(player, kit);
+                world.AddComponent(player, new LoadoutSlotsComponent(kit.Primary.ToString(), kit.Secondary.ToString(), kit.Ability.ToString()));
+                if (world.TryGetComponent<ArenaExperienceComponent>(player, out var experience))
+                {
+                    experience.Choosing = false; experience.Current = 0; experience.Level = 0; experience.Required = 999999;
+                    world.AddComponent(player, experience);
+                }
+            }
+        }
+
+        private static void BuildMissionArena(World world, ArenaStoryComponent story)
+        {
+            // Each mission remains legible in VECTOR's one-screen arena, but gets an authored
+            // silhouette and real collision geometry rather than an endless empty rectangle.
+            Color wall = story.Mission switch
+            {
+                1 => new Color(89, 104, 128),
+                2 => new Color(91, 192, 207),
+                3 => story.RouteChoice ? new Color(119, 214, 181) : new Color(238, 123, 89),
+                4 => new Color(190, 77, 112),
+                _ => new Color(91, 129, 157)
+            };
+            switch (story.Mission)
+            {
+                case 0: // Wake: a restrained opening split around the relay ruins.
+                    AddStoryWall(world, new Rectangle(278, 136, 42, 155), wall);
+                    AddStoryWall(world, new Rectangle(640, 248, 42, 155), wall);
+                    AddStoryWall(world, new Rectangle(402, 390, 156, 32), wall);
+                    break;
+                case 1: // Debris Run: staggered chunks form a clear moving corridor.
+                    AddStoryWall(world, new Rectangle(112, 78, 230, 46), wall);
+                    AddStoryWall(world, new Rectangle(426, 0, 52, 198), wall);
+                    AddStoryWall(world, new Rectangle(694, 118, 188, 48), wall);
+                    AddStoryWall(world, new Rectangle(150, 354, 210, 52), wall);
+                    AddStoryWall(world, new Rectangle(494, 372, 54, 168), wall);
+                    AddStoryWall(world, new Rectangle(708, 422, 170, 44), wall);
+                    break;
+                case 2: // Siege: symmetric relay cover, with open attack lanes into the core.
+                    AddStoryWall(world, new Rectangle(324, 180, 104, 34), wall);
+                    AddStoryWall(world, new Rectangle(532, 180, 104, 34), wall);
+                    AddStoryWall(world, new Rectangle(324, 326, 104, 34), wall);
+                    AddStoryWall(world, new Rectangle(532, 326, 104, 34), wall);
+                    break;
+                case 3:
+                    if (story.RouteChoice)
+                    {
+                        AddStoryWall(world, new Rectangle(188, 112, 50, 304), wall);
+                        AddStoryWall(world, new Rectangle(722, 112, 50, 304), wall);
+                        AddStoryWall(world, new Rectangle(372, 228, 216, 34), wall);
+                    }
+                    else
+                    {
+                        AddStoryWall(world, new Rectangle(196, 186, 240, 38), wall);
+                        AddStoryWall(world, new Rectangle(524, 316, 240, 38), wall);
+                        AddStoryWall(world, new Rectangle(438, 96, 84, 78), wall);
+                    }
+                    break;
+                case 4: // Finale: four distant pylons frame an open Watcher arena.
+                    AddStoryWall(world, new Rectangle(142, 86, 78, 78), wall);
+                    AddStoryWall(world, new Rectangle(742, 86, 78, 78), wall);
+                    AddStoryWall(world, new Rectangle(142, 390, 78, 78), wall);
+                    AddStoryWall(world, new Rectangle(742, 390, 78, 78), wall);
+                    break;
+            }
+        }
+
+        private static void AddStoryWall(World world, Rectangle bounds, Color color)
+        {
+            var wall = world.CreateEntity();
+            world.AddComponent(wall, new ArenaStoryObstacleComponent());
+            world.AddComponent(wall, new PositionComponent(bounds.X, bounds.Y));
+            world.AddComponent(wall, new ColliderComponent(new Rectangle(0, 0, bounds.Width, bounds.Height), ColliderComponent.ColliderType.Static));
+            world.AddComponent(wall, new ArenaVisualComponent(new Vector2(bounds.Width, bounds.Height), color, Color.Black, 2.5f, ArenaGlyphType.Square));
+        }
+
+        private static void ClearMissionEnvironment(World world)
+        {
+            foreach (var entity in world.Query<ArenaStoryObstacleComponent>().ToList()) world.RemoveEntity(entity);
+            foreach (var entity in world.Query<ArenaStoryRelayComponent>().ToList()) world.RemoveEntity(entity);
+        }
+
+        private static void ClearStoryBattlefield(World world)
+        {
+            ClearMissionEnvironment(world);
+            ClearHostiles(world);
+            foreach (var entity in world.Query<ArenaPickupComponent>().ToList()) world.RemoveEntity(entity);
+            foreach (var entity in world.Query<ArenaProjectileComponent>().ToList()) world.RemoveEntity(entity);
+        }
+
+        private static void ResetRunAndPlayer(World world, bool preserveKills = false)
+        {
+            foreach (var runEntity in world.Query<ArenaRunComponent>())
+            {
+                var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                int kills = preserveKills ? run.Kills : 0;
+                run = new ArenaRunComponent { Kills = kills };
+                world.AddComponent(runEntity, run);
+            }
+            foreach (var player in world.Query<PlayerComponent, PositionComponent, VelocityComponent, StatsComponent>())
+            {
+                var position = world.GetComponent<PositionComponent>(player); position.Value = new Vector2(472, 262); world.AddComponent(player, position);
+                var velocity = world.GetComponent<VelocityComponent>(player); velocity.Value = Vector2.Zero; world.AddComponent(player, velocity);
+                var stats = world.GetComponent<StatsComponent>(player); stats.Health = stats.MaxHealth; stats.IsDead = false; stats.IsInvulnerable = false; world.AddComponent(player, stats);
+                if (world.TryGetComponent<ArenaExperienceComponent>(player, out var experience)) { experience.Choosing = false; experience.Current = 0; experience.Level = 0; experience.Required = 999999; world.AddComponent(player, experience); }
+            }
+        }
+
         private static bool UpdateRelay(World world, float deltaTime)
         {
             bool alive = true;
@@ -222,7 +411,20 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         private static void EndStoryAsFailed(World world)
         {
+            foreach (var storyEntity in world.Query<ArenaStoryComponent>())
+            {
+                var story = world.GetComponent<ArenaStoryComponent>(storyEntity);
+                if (!story.InRun) continue;
+                story.Active = false; story.AwaitingBriefing = false; story.Failed = true;
+                world.AddComponent(storyEntity, story);
+            }
             foreach (var runEntity in world.Query<ArenaRunComponent>()) { var run = world.GetComponent<ArenaRunComponent>(runEntity); run.IsGameOver = true; world.AddComponent(runEntity, run); }
+            foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                meta.HomeOpen = true; meta.FrontEndScreen = 13; meta.MenuSelection = 0;
+                world.AddComponent(metaEntity, meta);
+            }
         }
 
         private static void StartDialogue(World world, int mission)

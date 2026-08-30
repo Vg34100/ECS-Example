@@ -7,6 +7,7 @@ using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Systems;
+using ECS_Base.Mechanics.VectorArena.Story;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -91,13 +92,14 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         {
             bool frontEndOpen = ArenaMetaSystem.IsHomeOpen(world);
             bool upgradeOpen = ArenaProgressionSystem.IsUpgradeOpen(world);
+            bool storyRun = ArenaStorySystem.IsInStoryRun(world);
             ArenaRunComponent run = default;
             foreach (var entity in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(entity); break; }
             _hudTime += 1f / 60f;
             foreach (var entity in world.Query<UITextComponent, ArenaHudTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                if (frontEndOpen || upgradeOpen || run.IsGameOver) { text.Text = string.Empty; world.AddComponent(entity, text); continue; }
+                if (frontEndOpen || upgradeOpen || run.IsGameOver || storyRun) { text.Text = string.Empty; world.AddComponent(entity, text); continue; }
                 ArenaExperienceComponent experience = default;
                 foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
                 ArenaStyleChainComponent chain = default;
@@ -127,7 +129,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaScoreTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                text.Text = frontEndOpen || upgradeOpen || run.IsGameOver ? string.Empty : $"SCORE  {run.Score:N0}";
+                text.Text = frontEndOpen || upgradeOpen || run.IsGameOver || storyRun ? string.Empty : $"SCORE  {run.Score:N0}";
                 text.Scale = 1.35f + _scorePulse * .34f;
                 text.Color = _scorePulse > .02f ? new Color(255, 242, 184) : new Color(255, 220, 133);
                 world.AddComponent(entity, text);
@@ -135,7 +137,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaStyleTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                bool active = currentChain.Count > 0 && !frontEndOpen && !upgradeOpen && !run.IsGameOver;
+                bool active = currentChain.Count > 0 && !frontEndOpen && !upgradeOpen && !run.IsGameOver && !storyRun;
                 text.Text = active ? $"x{currentChain.Count}" : string.Empty;
                 text.Scale = 1.1f + _stylePulse * .5f;
                 float alpha = currentChain.Remaining < 1.05f
@@ -147,9 +149,9 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             ArenaExperienceComponent xp = default;
             foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { xp = world.GetComponent<ArenaExperienceComponent>(player); break; }
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaXpBarComponent>())
-            { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = !frontEndOpen && !upgradeOpen && !run.IsGameOver; world.AddComponent(entity, bar); }
+            { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = !frontEndOpen && !upgradeOpen && !run.IsGameOver && !storyRun; world.AddComponent(entity, bar); }
             foreach (var entity in world.Query<UITextComponent, ArenaXpLabelComponent>())
-            { var text = world.GetComponent<UITextComponent>(entity); text.Text = frontEndOpen || upgradeOpen || run.IsGameOver ? string.Empty : $"LEVEL {xp.Level}   //   XP {xp.Current}/{xp.Required}"; world.AddComponent(entity, text); }
+            { var text = world.GetComponent<UITextComponent>(entity); text.Text = frontEndOpen || upgradeOpen || run.IsGameOver || storyRun ? string.Empty : $"LEVEL {xp.Level}   //   XP {xp.Current}/{xp.Required}"; world.AddComponent(entity, text); }
             ArenaLoadoutComponent loadout = default;
             bool hasLoadout = false;
             foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>()) { loadout = world.GetComponent<ArenaLoadoutComponent>(player); hasLoadout = true; break; }
