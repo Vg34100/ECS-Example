@@ -196,7 +196,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         {
             var relay = world.CreateEntity();
             world.AddComponent(relay, new PositionComponent(468, 258));
-            world.AddComponent(relay, new ArenaStoryRelayComponent());
+            // Struct default construction bypasses the optional-parameter constructor;
+            // initialise explicitly so Relay Siege begins at full integrity.
+            world.AddComponent(relay, new ArenaStoryRelayComponent(100f));
             world.AddComponent(relay, new ArenaVisualComponent(new Vector2(24), new Color(117, 225, 244), Color.Black, 2f, ArenaGlyphType.Diamond));
             world.AddComponent(relay, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .14f, pulseFrequency: 1.7f));
         }

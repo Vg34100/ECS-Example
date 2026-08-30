@@ -15,6 +15,8 @@ using System.Linq;
 using ECS_Base.Mechanics.Campaign.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Story;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.VectorArena.Bosses;
 
 namespace ECS_Base.GameConfigs.Debug
 {
@@ -257,6 +259,67 @@ namespace ECS_Base.GameConfigs.Debug
             catch (Exception ex)
             {
                 LogFail("Story pilot maps every mission to campaign objectives", ex.Message);
+                failed++;
+            }
+
+            // Test 7: The authored pilot can flow end-to-end through all mission types.
+            try
+            {
+                var storyWorld = new World();
+                var runEntity = storyWorld.CreateEntity();
+                storyWorld.AddComponent(runEntity, new ArenaRunComponent());
+                var storyEntity = storyWorld.CreateEntity();
+                storyWorld.AddComponent(storyEntity, new ArenaStoryComponent { AwaitingBriefing = true });
+                storyWorld.AddComponent(storyEntity, new CampaignRunComponent("vector-pilot"));
+                var player = storyWorld.CreateEntity();
+                storyWorld.AddComponent(player, new ECS_Base.Mechanics.PlayerController.Components.PlayerComponent());
+                storyWorld.AddComponent(player, new PositionComponent(480, 270));
+                var storySystem = new ArenaStorySystem();
+
+                ArenaStorySystem.BeginCurrentMission(storyWorld); // Signal Wake
+                var runState = storyWorld.GetComponent<ArenaRunComponent>(runEntity);
+                runState.Kills = 8;
+                storyWorld.AddComponent(runEntity, runState);
+                storySystem.Update(storyWorld, .1f);
+
+                ArenaStorySystem.BeginCurrentMission(storyWorld); // Debris Run
+                storySystem.Update(storyWorld, 29f);
+
+                ArenaStorySystem.BeginCurrentMission(storyWorld); // Relay Siege
+                storySystem.Update(storyWorld, 35f);
+
+                ArenaStorySystem.BeginCurrentMission(storyWorld, 1); // Rescue branch
+                runState = storyWorld.GetComponent<ArenaRunComponent>(runEntity);
+                runState.Kills += 16;
+                storyWorld.AddComponent(runEntity, runState);
+                storySystem.Update(storyWorld, .1f);
+
+                ArenaStorySystem.BeginCurrentMission(storyWorld); // Watcher finale
+                foreach (var boss in storyWorld.Query<ArenaBossComponent, StatsComponent>())
+                {
+                    var stats = storyWorld.GetComponent<StatsComponent>(boss);
+                    stats.Health = 0f;
+                    stats.IsDead = true;
+                    storyWorld.AddComponent(boss, stats);
+                }
+                storySystem.Update(storyWorld, .1f);
+
+                var finalStory = storyWorld.GetComponent<ArenaStoryComponent>(storyEntity);
+                var finalCampaign = storyWorld.GetComponent<CampaignRunComponent>(storyEntity);
+                if (finalStory.Mission == 5 && !finalStory.Active && finalStory.RouteChoice && finalCampaign.MissionIndex == 5 && !finalCampaign.Active)
+                {
+                    LogPass("Story pilot completes all authored mission types");
+                    passed++;
+                }
+                else
+                {
+                    LogFail("Story pilot completes all authored mission types", $"Expected M5/inactive/rescue/epilogue; got M{finalStory.Mission}, active={finalStory.Active}, rescue={finalStory.RouteChoice}, campaignM={finalCampaign.MissionIndex}, campaignActive={finalCampaign.Active}.");
+                    failed++;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogFail("Story pilot completes all authored mission types", ex.Message);
                 failed++;
             }
 
