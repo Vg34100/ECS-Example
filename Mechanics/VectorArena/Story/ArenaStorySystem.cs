@@ -27,6 +27,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
     public struct ArenaStoryMenuComponent { }
     public struct ArenaStoryDialogueTextComponent { }
     public struct ArenaStoryObjectiveTextComponent { }
+    public struct ArenaStoryRelayComponent { public float Integrity; public ArenaStoryRelayComponent(float integrity = 100f) { Integrity = integrity; } }
 
     /// <summary>VECTOR content layer over reusable campaign state: five short authored pilot missions.</summary>
     public class ArenaStorySystem
@@ -48,6 +49,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
                 if (!story.Active || story.AwaitingBriefing) continue;
                 story.Remaining -= deltaTime;
+                if (story.Mission == 2 && !UpdateRelay(world, deltaTime)) { EndStoryAsFailed(world); continue; }
                 story.SpawnTimer -= deltaTime;
                 if (story.SpawnTimer <= 0f && story.Mission < 4)
                 {
@@ -71,6 +73,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 if (story.Mission == 3) story.RouteChoice = routeChoice == 1;
                 story.KillsAtStart = GetRun(world).Kills;
                 story.Remaining = story.Mission == 1 ? 28f : story.Mission == 2 ? 34f : 999f;
+                if (story.Mission == 2) SpawnRelay(world);
                 if (story.Mission == 4) SpawnWatcher(world);
                 StartDialogue(world, story.Mission);
                 world.AddComponent(entity, story);
@@ -89,6 +92,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         private static void CompleteMission(World world, Entity entity, ref ArenaStoryComponent story)
         {
             ClearHostiles(world);
+            foreach (var relay in world.Query<ArenaStoryRelayComponent>().ToList()) world.RemoveEntity(relay);
             story.Mission++;
             if (story.Mission >= Names.Length)
             {
@@ -147,6 +151,37 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 new[] { .32f, .42f, .24f, .42f, 1.1f }));
         }
 
+        private static void SpawnRelay(World world)
+        {
+            var relay = world.CreateEntity();
+            world.AddComponent(relay, new PositionComponent(468, 258));
+            world.AddComponent(relay, new ArenaStoryRelayComponent());
+            world.AddComponent(relay, new ArenaVisualComponent(new Vector2(24), new Color(117, 225, 244), Color.Black, 2f, ArenaGlyphType.Diamond));
+            world.AddComponent(relay, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .14f, pulseFrequency: 1.7f));
+        }
+
+        private static bool UpdateRelay(World world, float deltaTime)
+        {
+            bool alive = true;
+            foreach (var relayEntity in world.Query<ArenaStoryRelayComponent, PositionComponent>())
+            {
+                var relay = world.GetComponent<ArenaStoryRelayComponent>(relayEntity);
+                Vector2 center = world.GetComponent<PositionComponent>(relayEntity).Value + new Vector2(12);
+                int nearby = 0;
+                foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent, StatsComponent>())
+                    if (!world.GetComponent<StatsComponent>(enemy).IsDead && Vector2.DistanceSquared(center, world.GetComponent<PositionComponent>(enemy).Value) < 94f * 94f) nearby++;
+                relay.Integrity -= nearby * deltaTime * 3.2f;
+                if (relay.Integrity <= 0f) alive = false;
+                world.AddComponent(relayEntity, relay);
+            }
+            return alive;
+        }
+
+        private static void EndStoryAsFailed(World world)
+        {
+            foreach (var runEntity in world.Query<ArenaRunComponent>()) { var run = world.GetComponent<ArenaRunComponent>(runEntity); run.IsGameOver = true; world.AddComponent(runEntity, run); }
+        }
+
         private static void StartDialogue(World world, int mission)
         {
             string[] lines = mission switch
@@ -169,7 +204,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             foreach (var textEntity in world.Query<UITextComponent, ArenaStoryDialogueTextComponent>())
             { var text = world.GetComponent<UITextComponent>(textEntity); text.Text = string.IsNullOrEmpty(line) ? string.Empty : $"{speaker}\n{line}"; world.AddComponent(textEntity, text); }
             foreach (var textEntity in world.Query<UITextComponent, ArenaStoryObjectiveTextComponent>())
-            { var text = world.GetComponent<UITextComponent>(textEntity); text.Text = string.Empty; foreach (var e in world.Query<ArenaStoryComponent>()) { var s = world.GetComponent<ArenaStoryComponent>(e); if (s.Active && !s.AwaitingBriefing) text.Text = $"OBJECTIVE // {Names[s.Mission]}"; } world.AddComponent(textEntity, text); }
+            { var text = world.GetComponent<UITextComponent>(textEntity); text.Text = string.Empty; foreach (var e in world.Query<ArenaStoryComponent>()) { var s = world.GetComponent<ArenaStoryComponent>(e); if (s.Active && !s.AwaitingBriefing) text.Text = $"OBJECTIVE // {Names[s.Mission]}"; } foreach (var relay in world.Query<ArenaStoryRelayComponent>()) text.Text += $"  //  RELAY {world.GetComponent<ArenaStoryRelayComponent>(relay).Integrity:0}%"; world.AddComponent(textEntity, text); }
         }
 
         private static void ClearHostiles(World world)
