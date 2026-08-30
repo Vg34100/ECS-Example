@@ -8,18 +8,18 @@ using System.Linq;
 namespace ECS_Base.Mechanics.UI.Systems
 {
     /// <summary>
-    /// Renders hearts for health.
+    /// Renders clean rounded health pips for health.
     /// </summary>
     public class UIHeartsSystem
     {
         private readonly Texture2D _pixel;
-        private readonly Texture2D _heart;
+        private readonly Texture2D _pip;
 
         public UIHeartsSystem(GraphicsDevice graphicsDevice)
         {
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
-            _heart = CreateSmoothHeart(graphicsDevice);
+            _pip = CreateRoundedPip(graphicsDevice);
         }
 
         public void Draw(World world, SpriteBatch spriteBatch)
@@ -53,23 +53,23 @@ namespace ECS_Base.Mechanics.UI.Systems
                     hearts.Position.Y
                 );
 
-                DrawHeart(spriteBatch, heartPos, hearts, fillPercent);
+                DrawPip(spriteBatch, heartPos, hearts, fillPercent);
             }
         }
 
-        private void DrawHeart(SpriteBatch spriteBatch, Vector2 pos, UIHeartsComponent hearts, float fillPercent)
+        private void DrawPip(SpriteBatch spriteBatch, Vector2 pos, UIHeartsComponent hearts, float fillPercent)
         {
             int size = hearts.HeartSize;
             var destination = new Rectangle((int)pos.X, (int)pos.Y, size, size);
             if (hearts.OutlineColor.A > 0)
-                spriteBatch.Draw(_heart, new Rectangle(destination.X - 2, destination.Y - 2, size + 4, size + 4), hearts.OutlineColor);
-            spriteBatch.Draw(_heart, destination, hearts.EmptyColor);
+                spriteBatch.Draw(_pip, new Rectangle(destination.X - 2, destination.Y - 2, size + 4, size + 4), hearts.OutlineColor);
+            spriteBatch.Draw(_pip, destination, hearts.EmptyColor);
             int fillWidth = (int)System.MathF.Round(size * fillPercent);
             if (fillWidth > 0)
-                spriteBatch.Draw(_heart, new Rectangle(destination.X, destination.Y, fillWidth, size), new Rectangle(0, 0, (int)(_heart.Width * fillPercent), _heart.Height), hearts.FillColor);
+                spriteBatch.Draw(_pip, new Rectangle(destination.X, destination.Y, fillWidth, size), new Rectangle(0, 0, (int)(_pip.Width * fillPercent), _pip.Height), hearts.FillColor);
         }
 
-        private static Texture2D CreateSmoothHeart(GraphicsDevice graphicsDevice)
+        private static Texture2D CreateRoundedPip(GraphicsDevice graphicsDevice)
         {
             const int size = 64;
             var texture = new Texture2D(graphicsDevice, size, size);
@@ -82,9 +82,9 @@ namespace ECS_Base.Mechanics.UI.Systems
                     for (int sy = 0; sy < 2; sy++)
                     for (int sx = 0; sx < 2; sx++)
                     {
-                        float px = ((x + (sx + .5f) / 2f) / size) * 2.25f - 1.125f;
-                        float py = ((y + (sy + .5f) / 2f) / size) * 2.15f - .88f;
-                        if (InsideHeart(px, py)) coverage++;
+                        float px = ((x + (sx + .5f) / 2f) / size) * 2f - 1f;
+                        float py = ((y + (sy + .5f) / 2f) / size) * 2f - 1f;
+                        if (InsideRoundedPip(px, py)) coverage++;
                     }
                     byte alpha = (byte)(coverage * 63);
                     // SpriteBatch's default blend is premultiplied. Transparent texels must have
@@ -96,16 +96,13 @@ namespace ECS_Base.Mechanics.UI.Systems
             return texture;
         }
 
-        private static bool InsideHeart(float x, float y)
+        private static bool InsideRoundedPip(float x, float y)
         {
-            // Two round lobes plus a clean lower chevron: intentionally less mathematical
-            // than the old implicit equation, so the top reads as a true heart at HUD scale.
-            bool leftLobe = (x + .31f) * (x + .31f) + (y + .24f) * (y + .24f) <= .49f * .49f;
-            bool rightLobe = (x - .31f) * (x - .31f) + (y + .24f) * (y + .24f) <= .49f * .49f;
-            if (leftLobe || rightLobe) return true;
-            if (y < -.15f || y > 1.02f) return false;
-            float halfWidth = .74f * (1.02f - y) / 1.17f;
-            return System.MathF.Abs(x) <= halfWidth;
+            const float halfExtent = .84f;
+            const float cornerRadius = .31f;
+            float dx = System.MathF.Max(System.MathF.Abs(x) - (halfExtent - cornerRadius), 0f);
+            float dy = System.MathF.Max(System.MathF.Abs(y) - (halfExtent - cornerRadius), 0f);
+            return dx * dx + dy * dy <= cornerRadius * cornerRadius;
         }
 
         private bool TryGetStats(World world, int entityId, out StatsComponent stats)

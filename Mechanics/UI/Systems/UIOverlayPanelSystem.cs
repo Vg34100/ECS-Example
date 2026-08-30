@@ -516,9 +516,9 @@ namespace ECS_Base.Mechanics.UI.Systems
             spriteBatch.Draw(_pixel, menu.Bounds, new Color(10, 11, 20, 250));
             var board = new Rectangle(menu.Bounds.Center.X - 390, 42, 780, 636);
             DrawPanel(spriteBatch, board, new Color(19, 29, 43, 250), new Color(123, 181, 207));
-            DrawText(spriteBatch, font, menu.Title, new Vector2(board.Center.X, 68), new Color(238, 91, 81), 3.45f, TextAlignment.Center);
-            DrawText(spriteBatch, font, "ENDLESS ARCADE // RESULTS", new Vector2(board.Center.X, 119), new Color(156, 192, 212), .72f, TextAlignment.Center);
-            var best = new Rectangle(board.X + 38, 150, board.Width - 76, 60);
+            DrawText(spriteBatch, font, menu.Title, new Vector2(board.Center.X, 66), new Color(238, 91, 81), 3.45f, TextAlignment.Center);
+            DrawText(spriteBatch, font, "ENDLESS ARCADE // RESULTS", new Vector2(board.Center.X, 144), new Color(156, 192, 212), .72f, TextAlignment.Center);
+            var best = new Rectangle(board.X + 38, 174, board.Width - 76, 60);
             DrawPanel(spriteBatch, best, new Color(39, 58, 77), new Color(145, 207, 226));
             DrawText(spriteBatch, font, "BEST RUN", new Vector2(best.X + 18, best.Y + 16), new Color(204, 235, 245), 1.05f);
             string score = menu.Entries.Length > 0 ? menu.Entries[0] : "0";
@@ -528,12 +528,12 @@ namespace ECS_Base.Mechanics.UI.Systems
             for (int i = 1; i < Math.Min(6, menu.Entries.Length); i++)
             {
                 int local = i - 1;
-                var stat = new Rectangle(board.X + 38 + (local % 2) * 237, 232 + (local / 2) * 57, 220, 47);
+                var stat = new Rectangle(board.X + 38 + (local % 2) * 237, 256 + (local / 2) * 57, 220, 47);
                 DrawPanel(spriteBatch, stat, new Color(33, 46, 64), new Color(87, 123, 149));
                 DrawText(spriteBatch, font, menu.Details[i], new Vector2(stat.X + 10, stat.Y + 7), new Color(157, 195, 217), .61f);
                 DrawText(spriteBatch, font, menu.Entries[i], new Vector2(stat.Right - 10, stat.Y + 14), i == 5 ? new Color(153, 235, 205) : new Color(236, 242, 250), .95f, TextAlignment.Right);
             }
-            var defeat = new Rectangle(board.X + 528, 232, 214, 172);
+            var defeat = new Rectangle(board.X + 528, 256, 214, 172);
             DrawPanel(spriteBatch, defeat, new Color(25, 35, 51), new Color(105, 138, 163));
             DrawText(spriteBatch, font, menu.SideDetails, new Vector2(defeat.Center.X, defeat.Y + 10), new Color(157, 195, 217), .63f, TextAlignment.Center);
             UIPreviewShape shape = menu.SidePreviewShapes != null && menu.SidePreviewShapes.Length > 0 ? menu.SidePreviewShapes[0] : UIPreviewShape.Circle;

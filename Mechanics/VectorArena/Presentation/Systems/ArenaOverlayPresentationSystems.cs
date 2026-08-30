@@ -82,6 +82,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         private int _previousStyleCount;
         private float _stylePulse;
         private int _previousScore;
+        private int _previousKills;
+        private float _previousStyleBonus;
         private float _scorePulse;
         private float _hudTime;
 
@@ -108,14 +110,25 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             if (currentChain.Count > _previousStyleCount) _stylePulse = 1f;
             else _stylePulse = Math.Max(0f, _stylePulse - .075f);
             _previousStyleCount = currentChain.Count;
-            if (run.Score > _previousScore) _scorePulse = 1f;
-            else _scorePulse = Math.Max(0f, _scorePulse - .055f);
+            // Survival time advances the score every frame. Treat only a kill or a
+            // style-bonus increase as a score event, otherwise the score would twitch
+            // constantly just for staying alive.
+            bool meaningfulScoreEvent = run.Kills > _previousKills || currentChain.BonusScore > _previousStyleBonus + .01f;
+            int scoreGain = Math.Max(0, run.Score - _previousScore);
+            if (meaningfulScoreEvent)
+            {
+                float impulse = MathHelper.Clamp(scoreGain / 110f, .16f, 1f);
+                _scorePulse = Math.Max(_scorePulse, impulse);
+            }
+            else _scorePulse = Math.Max(0f, _scorePulse - .07f);
             _previousScore = run.Score;
+            _previousKills = run.Kills;
+            _previousStyleBonus = currentChain.BonusScore;
             foreach (var entity in world.Query<UITextComponent, ArenaScoreTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
                 text.Text = frontEndOpen || upgradeOpen || run.IsGameOver ? string.Empty : $"SCORE  {run.Score:N0}";
-                text.Scale = 1.35f + _scorePulse * .22f;
+                text.Scale = 1.35f + _scorePulse * .34f;
                 text.Color = _scorePulse > .02f ? new Color(255, 242, 184) : new Color(255, 220, 133);
                 world.AddComponent(entity, text);
             }
@@ -125,8 +138,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 bool active = currentChain.Count > 0 && !frontEndOpen && !upgradeOpen && !run.IsGameOver;
                 text.Text = active ? $"x{currentChain.Count}" : string.Empty;
                 text.Scale = 1.1f + _stylePulse * .5f;
-                float alpha = currentChain.Remaining < .75f
-                    ? 68f + 187f * (.5f + .5f * MathF.Sin(_hudTime * 34f))
+                float alpha = currentChain.Remaining < 1.05f
+                    ? 14f + 241f * MathF.Pow(.5f + .5f * MathF.Sin(_hudTime * 24f), 2.1f)
                     : 255f;
                 text.Color = new Color((byte)255, (byte)178, (byte)112, (byte)alpha);
                 world.AddComponent(entity, text);
