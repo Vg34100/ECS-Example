@@ -397,6 +397,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.UseStoryLayout = true;
+                menu.EntryCurrentRanks = new[] { mission };
                 world.AddComponent(entity, menu);
             }
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaMainMenuComponent>())

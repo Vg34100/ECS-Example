@@ -561,6 +561,14 @@ namespace ECS_Base.Mechanics.UI.Systems
             if (menu.Details != null && menu.Details.Length > 0)
                 DrawWrappedText(spriteBatch, font, menu.Details[0], new Rectangle(panel.X + 44, panel.Y + 96, 520, 145), new Color(218, 232, 245), 1.0f);
             DrawPreviewShape(spriteBatch, new Vector2(panel.Right - 176, panel.Center.Y), UIPreviewShape.Diamond, new Color(135, 215, 244), 6.2f);
+            int mission = menu.EntryCurrentRanks != null && menu.EntryCurrentRanks.Length > 0 ? Math.Clamp(menu.EntryCurrentRanks[0], 0, 4) : 0;
+            int mapY = 515;
+            spriteBatch.Draw(_pixel, new Rectangle(355, mapY, 570, 2), new Color(67, 117, 143));
+            for (int node = 0; node < 5; node++)
+            {
+                Color nodeColor = node < mission ? new Color(105, 195, 208) : node == mission ? new Color(255, 216, 119) : new Color(57, 76, 96);
+                DrawPreviewShape(spriteBatch, new Vector2(355 + node * 142, mapY + 1), node == 4 ? UIPreviewShape.Octagon : UIPreviewShape.Diamond, nodeColor, node == mission ? 1.55f : 1.12f);
+            }
             bool routeChoice = menu.Entries.Length > 1;
             for (int i = 0; i < Math.Max(1, menu.Entries.Length); i++)
             {
