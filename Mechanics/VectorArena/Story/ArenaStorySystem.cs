@@ -126,7 +126,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             world.AddComponent(boss, new DeathDespawnComponent(1f));
             world.AddComponent(boss, new ArenaBossComponent(ArenaBossKind.Eye));
             world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 58f));
+            world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
+            world.AddComponent(boss, new BossPresentationComponent("THE WATCHER"));
+            world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));
             world.AddComponent(boss, new ArenaVisualComponent(new Vector2(104), new Color(220, 72, 92), Color.Black, 3f, ArenaGlyphType.Octagon));
+            world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f));
+            world.AddComponent(boss, new BossPhaseSequenceComponent(
+                new[] { "eye-tell", "eye-dash", "eye-tell", "eye-dash", "eye-recover" },
+                new[] { .32f, .42f, .24f, .42f, 1.1f }));
         }
 
         private static void StartDialogue(World world, int mission)
