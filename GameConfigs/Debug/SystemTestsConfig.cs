@@ -12,6 +12,9 @@ using ECS_Base.Mechanics.Animation.Systems;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ECS_Base.Mechanics.Campaign.Components;
+using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Story;
 
 namespace ECS_Base.GameConfigs.Debug
 {
@@ -175,6 +178,39 @@ namespace ECS_Base.GameConfigs.Debug
             catch (Exception ex)
             {
                 LogFail("Animation system advances frames", ex.Message);
+                failed++;
+            }
+
+            // Test 5: Story pilot launch binds both game-specific and reusable campaign state.
+            try
+            {
+                var storyWorld = new World();
+                var run = storyWorld.CreateEntity();
+                storyWorld.AddComponent(run, new ArenaRunComponent());
+                var story = storyWorld.CreateEntity();
+                storyWorld.AddComponent(story, new ArenaStoryComponent { Mission = 3, AwaitingBriefing = true });
+                storyWorld.AddComponent(story, new CampaignRunComponent("vector-pilot"));
+                var player = storyWorld.CreateEntity();
+                storyWorld.AddComponent(player, new ECS_Base.Mechanics.PlayerController.Components.PlayerComponent());
+                storyWorld.AddComponent(player, new PositionComponent(480, 270));
+                ArenaStorySystem.BeginCurrentMission(storyWorld, 1);
+                var state = storyWorld.GetComponent<ArenaStoryComponent>(story);
+                var campaign = storyWorld.GetComponent<CampaignRunComponent>(story);
+                var objective = storyWorld.GetComponent<CampaignObjectiveComponent>(story);
+                if (state.Active && !state.AwaitingBriefing && state.RouteChoice && campaign.Active && campaign.RouteChoice == 1 && objective.Required == 16)
+                {
+                    LogPass("Story pilot launch persists route and objective state");
+                    passed++;
+                }
+                else
+                {
+                    LogFail("Story pilot launch persists route and objective state", "Launch state did not preserve the rescue branch.");
+                    failed++;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogFail("Story pilot launch persists route and objective state", ex.Message);
                 failed++;
             }
 

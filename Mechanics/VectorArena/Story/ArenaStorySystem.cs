@@ -71,7 +71,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         public static void BeginCurrentMission(World world, int routeChoice = 0)
         {
-            foreach (var entity in world.Query<ArenaStoryComponent>())
+            foreach (var entity in world.Query<ArenaStoryComponent>().ToList())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
                 story.Active = true; story.AwaitingBriefing = false; story.Spawned = 0; story.SpawnTimer = .7f;
