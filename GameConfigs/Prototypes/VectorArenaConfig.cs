@@ -14,6 +14,7 @@ using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.UI.Systems;
+using ECS_Base.Mechanics.Campaign.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.VectorArena.Presentation.Systems;
@@ -88,6 +89,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaBossSystem(arena));
             systemManager.AddSystem(new BossPhaseSequenceSystem());
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
+            systemManager.AddSystem(new CampaignDialogueSystem());
             systemManager.AddSystem(new ArenaFeedbackSystem());
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
