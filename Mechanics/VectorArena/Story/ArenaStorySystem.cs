@@ -90,7 +90,17 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         {
             ClearHostiles(world);
             story.Mission++;
-            if (story.Mission >= Names.Length) { story.Active = false; story.AwaitingBriefing = false; return; }
+            if (story.Mission >= Names.Length)
+            {
+                story.Active = false; story.AwaitingBriefing = false;
+                foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+                {
+                    var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                    meta.HomeOpen = true; meta.FrontEndScreen = 12; meta.MenuSelection = 0;
+                    world.AddComponent(metaEntity, meta);
+                }
+                return;
+            }
             story.AwaitingBriefing = true;
             foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
             {
