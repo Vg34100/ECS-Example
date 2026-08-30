@@ -62,12 +62,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         public static bool IsActive(World world) => world.Query<ArenaStoryComponent>().Any(e => world.GetComponent<ArenaStoryComponent>(e).Active);
 
-        public static void BeginCurrentMission(World world)
+        public static void BeginCurrentMission(World world, int routeChoice = 0)
         {
             foreach (var entity in world.Query<ArenaStoryComponent>())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
                 story.Active = true; story.AwaitingBriefing = false; story.Spawned = 0; story.SpawnTimer = .7f;
+                if (story.Mission == 3) story.RouteChoice = routeChoice == 1;
                 story.KillsAtStart = GetRun(world).Kills;
                 story.Remaining = story.Mission == 1 ? 28f : story.Mission == 2 ? 34f : 999f;
                 if (story.Mission == 4) SpawnWatcher(world);
@@ -81,7 +82,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             var run = GetRun(world);
             if (story.Mission == 0) return run.Kills - story.KillsAtStart >= 8;
             if (story.Mission == 1 || story.Mission == 2) return story.Remaining <= 0f;
-            if (story.Mission == 3) return run.Kills - story.KillsAtStart >= 12;
+            if (story.Mission == 3) return run.Kills - story.KillsAtStart >= (story.RouteChoice ? 16 : 10);
             return story.Mission == 4 && !world.Query<ArenaBossComponent, StatsComponent>().Any(e => !world.GetComponent<StatsComponent>(e).IsDead);
         }
 
@@ -108,7 +109,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 0 => ordinal % 3 == 0 ? ArenaEnemyRole.Shooter : ArenaEnemyRole.Chaser,
                 1 => ordinal % 4 == 0 ? ArenaEnemyRole.Hunter : ArenaEnemyRole.Seeker,
                 2 => ordinal % 5 == 0 ? ArenaEnemyRole.Turret : ordinal % 3 == 0 ? ArenaEnemyRole.Shielder : ArenaEnemyRole.Chaser,
-                _ => ordinal % 3 == 0 ? ArenaEnemyRole.Charger : ArenaEnemyRole.Sprayer
+                _ => storyRoute(world) ? ordinal % 3 == 0 ? ArenaEnemyRole.Warder : ArenaEnemyRole.Shielder : ordinal % 3 == 0 ? ArenaEnemyRole.Charger : ArenaEnemyRole.Sprayer
             };
             ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), role, FindPlayerCenter(world));
         }
@@ -165,5 +166,6 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         { foreach (var entity in world.Query<ArenaEnemyComponent>().ToList()) if (!world.HasComponent<PlayerComponent>(entity)) world.RemoveEntity(entity); }
         private static ArenaRunComponent GetRun(World world) { foreach (var e in world.Query<ArenaRunComponent>()) return world.GetComponent<ArenaRunComponent>(e); return default; }
         private static Vector2 FindPlayerCenter(World world) { foreach (var e in world.Query<PlayerComponent, PositionComponent>()) return world.GetComponent<PositionComponent>(e).Value + new Vector2(14); return new Vector2(480, 270); }
+        private static bool storyRoute(World world) { foreach (var e in world.Query<ArenaStoryComponent>()) return world.GetComponent<ArenaStoryComponent>(e).RouteChoice; return false; }
     }
 }

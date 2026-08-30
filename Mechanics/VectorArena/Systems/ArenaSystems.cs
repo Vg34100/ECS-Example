@@ -118,7 +118,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? 1 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     cursor.Count = itemCount;
                     int pointerSelection = FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, new Point(mouse.X, mouse.Y));
                     if (pointerSelection >= 0)
@@ -198,11 +198,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         else if (meta.FrontEndScreen == 11 && confirm)
                         {
                             meta.HomeOpen = false;
-                            ArenaStorySystem.BeginCurrentMission(world);
+                            ArenaStorySystem.BeginCurrentMission(world, meta.MenuSelection);
                         }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? 1 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -388,9 +388,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 mission = Math.Clamp(mission, 0, names.Length - 1);
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 11;
                 menu.Title = $"MISSION {mission + 1:00} // {names[mission]}";
-                menu.Entries = new[] { mission == 3 ? "CHOOSE VECTOR // ENTER" : "LAUNCH MISSION" };
-                menu.Details = new[] { descriptions[mission] };
-                menu.SelectedIndex = 0;
+                menu.Entries = mission == 3 ? new[] { "ASSAULT VECTOR", "RESCUE VECTOR" } : new[] { "LAUNCH MISSION" };
+                menu.Details = mission == 3
+                    ? new[] { "Fast, hostile route: Chargers and Sprayers. Reach the Watcher sooner.", "Longer protective route: Warders and Shielders. The signal survives with you." }
+                    : new[] { descriptions[mission] };
+                menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.UseStoryLayout = true;
                 world.AddComponent(entity, menu);
@@ -551,6 +553,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int i = 0; i < 5; i++) if (new Rectangle(285 + i * 182, 418, 170, 78).Contains(point)) return i + 3;
                 return new Rectangle(430, 646, 420, 42).Contains(point) ? 9 : -1;
             }
+            if (screen == 11)
+            {
+                if (new Rectangle(342, 545, 596, 58).Contains(point)) return 0;
+                if (new Rectangle(264, 545, 364, 58).Contains(point)) return 0;
+                return new Rectangle(652, 545, 364, 58).Contains(point) ? 1 : -1;
+            }
             if (screen == 5)
             {
                 const int visibleRows = 5;
@@ -568,6 +576,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
         private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
         private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 || screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+
+        private static int StoryChoiceCount(World world)
+        {
+            foreach (var entity in world.Query<ArenaStoryComponent>()) return world.GetComponent<ArenaStoryComponent>(entity).Mission == 3 ? 2 : 1;
+            return 1;
+        }
 
         private static int FindGridPointer(Point point, int count, int columns)
         {

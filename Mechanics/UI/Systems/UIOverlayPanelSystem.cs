@@ -561,10 +561,15 @@ namespace ECS_Base.Mechanics.UI.Systems
             if (menu.Details != null && menu.Details.Length > 0)
                 DrawWrappedText(spriteBatch, font, menu.Details[0], new Rectangle(panel.X + 44, panel.Y + 96, 520, 145), new Color(218, 232, 245), 1.0f);
             DrawPreviewShape(spriteBatch, new Vector2(panel.Right - 176, panel.Center.Y), UIPreviewShape.Diamond, new Color(135, 215, 244), 6.2f);
-            var launch = new Rectangle(342, 545, 596, 58);
-            bool hover = launch.Contains(Mouse.GetState().Position);
-            DrawPanel(spriteBatch, launch, hover ? new Color(48, 100, 119) : new Color(31, 66, 83), hover ? new Color(225, 252, 255) : new Color(137, 214, 237));
-            DrawText(spriteBatch, font, menu.Entries.Length > 0 ? menu.Entries[0] : "LAUNCH MISSION", new Vector2(launch.Center.X, launch.Y + 13), Color.White, 1.35f, TextAlignment.Center);
+            bool routeChoice = menu.Entries.Length > 1;
+            for (int i = 0; i < Math.Max(1, menu.Entries.Length); i++)
+            {
+                var launch = routeChoice ? new Rectangle(264 + i * 388, 545, 364, 58) : new Rectangle(342, 545, 596, 58);
+                bool hover = launch.Contains(Mouse.GetState().Position);
+                bool selected = menu.SelectedIndex == i;
+                DrawPanel(spriteBatch, launch, hover || selected ? new Color(48, 100, 119) : new Color(31, 66, 83), hover || selected ? new Color(225, 252, 255) : new Color(137, 214, 237));
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(launch.Center.X, launch.Y + 13), Color.White, routeChoice ? 1.0f : 1.35f, TextAlignment.Center);
+            }
             DrawText(spriteBatch, font, "ENTER / A TO DEPLOY     BACK TO RETURN", new Vector2(menu.Bounds.Center.X, 635), new Color(142, 171, 194), .68f, TextAlignment.Center);
         }
 
