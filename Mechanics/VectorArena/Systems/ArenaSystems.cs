@@ -406,7 +406,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 0;
                 menu.Title = "VECTOR";
-                menu.Entries = new[] { "ARCADE MODE", "STORY MODE // FUTURE", "CODEX", "SETTINGS", "EXIT", "SANDBOX" };
+                menu.Entries = new[] { "ARCADE MODE", "STORY MODE // PILOT", "CODEX", "SETTINGS", "EXIT", "SANDBOX" };
                 menu.Details = new[] { "Build a loadout and begin an endless run.", "", "Discover enemies, weapons, abilities, and upgrades.", "", "", "Open the card-grid sandbox to spawn and test every enemy or boss." };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
