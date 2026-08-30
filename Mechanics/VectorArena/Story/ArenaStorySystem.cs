@@ -168,11 +168,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         private static void SpawnWatcher(World world)
         {
+            // The fork remains meaningful through the finale: assault reaches a more exposed,
+            // faster Watcher, while rescue stabilizes the relay at the cost of a tougher lock.
+            bool rescueRoute = storyRoute(world);
             var boss = world.CreateEntity();
             world.AddComponent(boss, new PositionComponent(428, 36));
             world.AddComponent(boss, new VelocityComponent());
             world.AddComponent(boss, new ColliderComponent(new Rectangle(0, 0, 104, 104), ColliderComponent.ColliderType.Dynamic));
-            world.AddComponent(boss, new StatsComponent(520f, 1f, 0f, 1f));
+            world.AddComponent(boss, new StatsComponent(rescueRoute ? 610f : 470f, 1f, 0f, 1f));
             world.AddComponent(boss, new EnemyComponent());
             world.AddComponent(boss, new FactionComponent(Faction.Enemy));
             world.AddComponent(boss, new SeekTargetComponent(Faction.Player));
@@ -180,13 +183,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             world.AddComponent(boss, new ArenaBossComponent(ArenaBossKind.Eye));
             world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 58f));
             world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
-            world.AddComponent(boss, new BossPresentationComponent("THE WATCHER"));
+            world.AddComponent(boss, new BossPresentationComponent(rescueRoute ? "THE WATCHER // RESCUE LOCK" : "THE WATCHER // ASSAULT LOCK"));
             world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));
             world.AddComponent(boss, new ArenaVisualComponent(new Vector2(104), new Color(220, 72, 92), Color.Black, 3f, ArenaGlyphType.Octagon));
             world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f));
             world.AddComponent(boss, new BossPhaseSequenceComponent(
                 new[] { "eye-tell", "eye-dash", "eye-tell", "eye-dash", "eye-recover" },
-                new[] { .32f, .42f, .24f, .42f, 1.1f }));
+                rescueRoute ? new[] { .46f, .42f, .34f, .42f, 1.2f } : new[] { .24f, .46f, .18f, .46f, .82f }));
         }
 
         private static void SpawnRelay(World world)
@@ -228,7 +231,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 1 => new[] { "The corridor is collapsing—do not stop moving.", "Drive stability is rising. Keep the pressure off." },
                 2 => new[] { "Relay core exposed. Protect it long enough to lock the signal.", "They know what the core can do. Hold the line." },
                 3 => new[] { "Two routes. Assault is fast; rescue keeps the signal intact.", "Your vector decides what survives." },
-                _ => new[] { "It sees the signal. The Watcher is here.", "Break its lock before it breaks ours." }
+                _ => storyRoute(world)
+                    ? new[] { "The rescue vector held. The Watcher has a stronger lock—but the relay is with us.", "Break the lock before it reaches the restored signal." }
+                    : new[] { "The assault vector exposed it. The Watcher is moving faster than the signal can track.", "Read the dash tell. Break its lock before it breaks ours." }
             };
             var dialogue = world.CreateEntity();
             world.AddComponent(dialogue, new CampaignDialogueSequenceComponent("NOVA // RELAY CONTROL", lines, new[] { 3.6f, 3.6f }));

@@ -376,7 +376,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 int mission = 0;
-                foreach (var story in world.Query<ArenaStoryComponent>()) { mission = world.GetComponent<ArenaStoryComponent>(story).Mission; break; }
+                bool rescueRoute = false;
+                foreach (var story in world.Query<ArenaStoryComponent>()) { var state = world.GetComponent<ArenaStoryComponent>(story); mission = state.Mission; rescueRoute = state.RouteChoice; break; }
                 string[] names = { "SIGNAL WAKE", "DEBRIS RUN", "RELAY SIEGE", "THE FORK", "THE WATCHER" };
                 string[] descriptions =
                 {
@@ -391,9 +392,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Visible = meta.HomeOpen && (meta.FrontEndScreen == 11 || epilogue);
                 menu.Title = epilogue ? "TRANSMISSION COMPLETE" : $"MISSION {mission + 1:00} // {names[mission]}";
                 menu.Entries = epilogue ? new[] { "RETURN TO HOME" } : mission == 3 ? new[] { "ASSAULT VECTOR", "RESCUE VECTOR" } : new[] { "LAUNCH MISSION" };
-                menu.Details = epilogue ? new[] { "The first relay has answered. VECTOR is no longer alone in the quiet grid." } : mission == 3
+                menu.Details = epilogue ? new[] { rescueRoute ? "The rescue vector held. The first relay has answered, and the quiet grid is no longer alone." : "The assault vector broke the lock. The first relay has answered, and the quiet grid is no longer alone." } : mission == 3
                     ? new[] { "Fast, hostile route: Chargers and Sprayers. Reach the Watcher sooner.", "Longer protective route: Warders and Shielders. The signal survives with you." }
-                    : new[] { descriptions[mission] };
+                    : mission == 4 ? new[] { rescueRoute ? "Rescue vector: a reinforced Watcher lock. Hold your ground and restore the signal." : "Assault vector: a lighter but faster Watcher. Read its dash and finish the break." } : new[] { descriptions[mission] };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.UseStoryLayout = true;
