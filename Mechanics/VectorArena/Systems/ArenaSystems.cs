@@ -22,6 +22,7 @@ using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
+using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Progression.Components;
 
@@ -117,7 +118,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? 1 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     cursor.Count = itemCount;
                     int pointerSelection = FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, new Point(mouse.X, mouse.Y));
                     if (pointerSelection >= 0)
@@ -137,6 +138,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (meta.FrontEndScreen == 0)
                     {
                         if (confirm && meta.MenuSelection == 0) PushMenuScreen(ref meta, 1);
+                        if (confirm && meta.MenuSelection == 1) PushMenuScreen(ref meta, 11);
                         if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
                         if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
                         if (confirm && meta.MenuSelection == 5)
@@ -193,9 +195,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         {
                             PushMenuScreen(ref meta, meta.MenuSelection == 0 ? 8 : meta.MenuSelection == 1 ? 9 : 10);
                         }
+                        else if (meta.FrontEndScreen == 11 && confirm)
+                        {
+                            meta.HomeOpen = false;
+                            ArenaStorySystem.BeginCurrentMission(world);
+                        }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? 1 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !meta.RunRewarded)
@@ -360,6 +367,32 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Hexagon, UIPreviewShape.Circle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Diamond };
                     menu.EntryPreviewColors = new[] { new Color(255, 142, 97), new Color(135, 218, 255), new Color(113, 169, 255), new Color(178, 121, 235), new Color(247, 230, 183), new Color(255, 173, 83), new Color(126, 229, 246) };
                 }
+                world.AddComponent(entity, menu);
+            }
+            foreach (var entity in world.Query<UISelectionMenuComponent, ArenaStoryMenuComponent>())
+            {
+                var menu = world.GetComponent<UISelectionMenuComponent>(entity);
+                ArenaMetaProgressionComponent meta = default;
+                foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
+                int mission = 0;
+                foreach (var story in world.Query<ArenaStoryComponent>()) { mission = world.GetComponent<ArenaStoryComponent>(story).Mission; break; }
+                string[] names = { "SIGNAL WAKE", "DEBRIS RUN", "RELAY SIEGE", "THE FORK", "THE WATCHER" };
+                string[] descriptions =
+                {
+                    "A dead relay is calling from inside the quiet grid. Clear the first responders and bring its signal online.",
+                    "The route collapses behind you. Keep moving through the debris corridor until the drive stabilizes.",
+                    "A relay core is exposed. Hold the field while hostile formations test its defenses.",
+                    "Two vectors open ahead: assault the source or protect the rescue route. Your choice shapes the final approach.",
+                    "The Watcher has found the signal. Break its lock and finish the first transmission."
+                };
+                mission = Math.Clamp(mission, 0, names.Length - 1);
+                menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 11;
+                menu.Title = $"MISSION {mission + 1:00} // {names[mission]}";
+                menu.Entries = new[] { mission == 3 ? "CHOOSE VECTOR // ENTER" : "LAUNCH MISSION" };
+                menu.Details = new[] { descriptions[mission] };
+                menu.SelectedIndex = 0;
+                menu.ShowControls = false;
+                menu.UseStoryLayout = true;
                 world.AddComponent(entity, menu);
             }
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaMainMenuComponent>())
@@ -681,6 +714,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
+            if (ArenaStorySystem.IsActive(world)) return;
             foreach (var debug in world.Query<ArenaDebugSandboxComponent>()) if (world.GetComponent<ArenaDebugSandboxComponent>(debug).Active) return;
             ResolvePendingSpawns(world, deltaTime);
             // Spawning enemies adds entities, so snapshot the run state before mutating the World's live entity list.

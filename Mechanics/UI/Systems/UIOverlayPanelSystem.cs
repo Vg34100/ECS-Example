@@ -121,7 +121,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (!menu.Visible)
                     continue;
 
-                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout)
+                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout && !menu.UseStoryLayout)
                 {
                     DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
                     DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
@@ -150,6 +150,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 else if (menu.UseRunCompleteLayout)
                 {
                     DrawRunCompleteLayout(spriteBatch, font, menu);
+                }
+                else if (menu.UseStoryLayout)
+                {
+                    DrawStoryLayout(spriteBatch, font, menu);
                 }
                 else if (menu.GridColumns > 0)
                 {
@@ -544,6 +548,24 @@ namespace ECS_Base.Mechanics.UI.Systems
             bool mainMenuHover = mainMenu.Contains(Mouse.GetState().Position);
             DrawPanel(spriteBatch, mainMenu, mainMenuHover ? new Color(51, 101, 121) : new Color(40, 74, 91), mainMenuHover ? new Color(212, 251, 255) : new Color(140, 216, 234));
             DrawText(spriteBatch, font, menu.Entries.Length > 7 ? menu.Entries[7] : "MAIN MENU", new Vector2(mainMenu.Center.X, mainMenu.Y + 9), new Color(237, 252, 255), 1.15f, TextAlignment.Center);
+        }
+
+        private void DrawStoryLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(11, 14, 25, 246));
+            DrawText(spriteBatch, font, "VECTOR", new Vector2(menu.Bounds.Center.X, 72), new Color(215, 236, 255), 3.25f, TextAlignment.Center);
+            DrawText(spriteBatch, font, "PILOT EPISODE // TRANSMISSION 01", new Vector2(menu.Bounds.Center.X, 122), new Color(130, 192, 222), .78f, TextAlignment.Center);
+            var panel = new Rectangle(180, 174, 920, 330);
+            DrawPanel(spriteBatch, panel, new Color(24, 37, 55, 248), new Color(119, 190, 219));
+            DrawText(spriteBatch, font, menu.Title, new Vector2(panel.X + 42, panel.Y + 38), new Color(255, 213, 116), 2.0f);
+            if (menu.Details != null && menu.Details.Length > 0)
+                DrawWrappedText(spriteBatch, font, menu.Details[0], new Rectangle(panel.X + 44, panel.Y + 96, 520, 145), new Color(218, 232, 245), 1.0f);
+            DrawPreviewShape(spriteBatch, new Vector2(panel.Right - 176, panel.Center.Y), UIPreviewShape.Diamond, new Color(135, 215, 244), 6.2f);
+            var launch = new Rectangle(342, 545, 596, 58);
+            bool hover = launch.Contains(Mouse.GetState().Position);
+            DrawPanel(spriteBatch, launch, hover ? new Color(48, 100, 119) : new Color(31, 66, 83), hover ? new Color(225, 252, 255) : new Color(137, 214, 237));
+            DrawText(spriteBatch, font, menu.Entries.Length > 0 ? menu.Entries[0] : "LAUNCH MISSION", new Vector2(launch.Center.X, launch.Y + 13), Color.White, 1.35f, TextAlignment.Center);
+            DrawText(spriteBatch, font, "ENTER / A TO DEPLOY     BACK TO RETURN", new Vector2(menu.Bounds.Center.X, 635), new Color(142, 171, 194), .68f, TextAlignment.Center);
         }
 
         private void DrawShopLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)

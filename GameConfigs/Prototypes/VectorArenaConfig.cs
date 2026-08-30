@@ -18,6 +18,7 @@ using ECS_Base.Mechanics.Campaign.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.VectorArena.Presentation.Systems;
+using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.AI.Systems;
 using ECS_Base.Mechanics.Combat.Systems;
@@ -90,6 +91,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new BossPhaseSequenceSystem());
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
             systemManager.AddSystem(new CampaignDialogueSystem());
+            systemManager.AddSystem(new ArenaStorySystem());
             systemManager.AddSystem(new ArenaFeedbackSystem());
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
@@ -104,6 +106,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());
             world.AddComponent(run, new ArenaStyleChainComponent());
+            var story = world.CreateEntity();
+            world.AddComponent(story, new ArenaStoryComponent { AwaitingBriefing = true });
 
             var gameplayPause = world.CreateEntity();
             world.AddComponent(gameplayPause, new GameplayPauseComponent());
@@ -220,6 +224,15 @@ namespace ECS_Base.GameConfigs.Prototypes
             var endMenu = world.CreateEntity();
             world.AddComponent(endMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "RUN COMPLETE"));
             world.AddComponent(endMenu, new ArenaEndRunMenuComponent());
+            var storyMenu = world.CreateEntity();
+            world.AddComponent(storyMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "PILOT EPISODE"));
+            world.AddComponent(storyMenu, new ArenaStoryMenuComponent());
+            var storyDialogue = world.CreateEntity();
+            world.AddComponent(storyDialogue, new UITextComponent(null, "", new Vector2(640, 584)) { Color = new Color(224, 239, 255), Scale = .82f, Alignment = TextAlignment.Center });
+            world.AddComponent(storyDialogue, new ArenaStoryDialogueTextComponent());
+            var storyObjective = world.CreateEntity();
+            world.AddComponent(storyObjective, new UITextComponent(null, "", new Vector2(640, 108)) { Color = new Color(185, 224, 241), Scale = .75f, Alignment = TextAlignment.Center });
+            world.AddComponent(storyObjective, new ArenaStoryObjectiveTextComponent());
             var upgradeMenu = world.CreateEntity();
             world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "LEVEL UP"));
             world.AddComponent(upgradeMenu, new ArenaUpgradeMenuComponent());
