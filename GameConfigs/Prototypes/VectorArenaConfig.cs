@@ -97,6 +97,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
+            systemManager.AddSystem(new ArenaStoryOverlaySystem(game.GraphicsDevice));
             systemManager.AddSystem(new ArenaHudSystem());
             systemManager.AddSystem(new ArenaDebugSystem());
             systemManager.AddSystem(new ArenaRestartSystem(game));
@@ -230,7 +231,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(storyMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "PILOT EPISODE"));
             world.AddComponent(storyMenu, new ArenaStoryMenuComponent());
             var storyDialogue = world.CreateEntity();
-            world.AddComponent(storyDialogue, new UITextComponent(null, "", new Vector2(640, 584)) { Color = new Color(224, 239, 255), Scale = .82f, Alignment = TextAlignment.Center });
+            world.AddComponent(storyDialogue, new UITextComponent(null, "", new Vector2(640, 141)) { Color = new Color(224, 239, 255), Scale = .82f, Alignment = TextAlignment.Center });
             world.AddComponent(storyDialogue, new ArenaStoryDialogueTextComponent());
             var storyObjective = world.CreateEntity();
             world.AddComponent(storyObjective, new UITextComponent(null, "", new Vector2(640, 108)) { Color = new Color(185, 224, 241), Scale = .75f, Alignment = TextAlignment.Center });
