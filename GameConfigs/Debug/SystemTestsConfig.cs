@@ -122,14 +122,16 @@ namespace ECS_Base.GameConfigs.Debug
 
                 var results = world.Query<PositionComponent>();
 
-                if (results.Count() == 2)
+                // The visual harness owns a camera entity, so assert the two test entities
+                // were added rather than assuming the world begins empty.
+                if (results.Count() >= 3)
                 {
                     LogPass("Query returns entities with components");
                     passed++;
                 }
                 else
                 {
-                    LogFail("Query returns entities with components", $"Expected 2, got {results.Count()}");
+                    LogFail("Query returns entities with components", $"Expected the camera plus two test positions, got {results.Count()}");
                     failed++;
                 }
             }
@@ -211,6 +213,50 @@ namespace ECS_Base.GameConfigs.Debug
             catch (Exception ex)
             {
                 LogFail("Story pilot launch persists route and objective state", ex.Message);
+                failed++;
+            }
+
+            // Test 6: Every authored pilot mission maps into generic campaign objectives.
+            try
+            {
+                var expected = new[]
+                {
+                    (CampaignObjectiveType.Eliminate, 8),
+                    (CampaignObjectiveType.Survive, 28),
+                    (CampaignObjectiveType.Defend, 34),
+                    (CampaignObjectiveType.Eliminate, 10),
+                    (CampaignObjectiveType.Boss, 1)
+                };
+                bool valid = true;
+                for (int mission = 0; mission < expected.Length; mission++)
+                {
+                    var storyWorld = new World();
+                    var run = storyWorld.CreateEntity();
+                    storyWorld.AddComponent(run, new ArenaRunComponent());
+                    var story = storyWorld.CreateEntity();
+                    storyWorld.AddComponent(story, new ArenaStoryComponent { Mission = mission, AwaitingBriefing = true });
+                    storyWorld.AddComponent(story, new CampaignRunComponent("vector-pilot"));
+                    var player = storyWorld.CreateEntity();
+                    storyWorld.AddComponent(player, new ECS_Base.Mechanics.PlayerController.Components.PlayerComponent());
+                    storyWorld.AddComponent(player, new PositionComponent(480, 270));
+                    ArenaStorySystem.BeginCurrentMission(storyWorld);
+                    var objective = storyWorld.GetComponent<CampaignObjectiveComponent>(story);
+                    valid &= objective.Type == expected[mission].Item1 && objective.Required == expected[mission].Item2;
+                }
+                if (valid)
+                {
+                    LogPass("Story pilot maps every mission to campaign objectives");
+                    passed++;
+                }
+                else
+                {
+                    LogFail("Story pilot maps every mission to campaign objectives", "One or more authored mission objectives were incorrect.");
+                    failed++;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogFail("Story pilot maps every mission to campaign objectives", ex.Message);
                 failed++;
             }
 

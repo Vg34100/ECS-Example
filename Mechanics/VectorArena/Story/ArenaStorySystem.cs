@@ -242,7 +242,31 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             foreach (var textEntity in world.Query<UITextComponent, ArenaStoryDialogueTextComponent>())
             { var text = world.GetComponent<UITextComponent>(textEntity); text.Text = string.IsNullOrEmpty(line) ? string.Empty : $"{speaker}\n{line}"; world.AddComponent(textEntity, text); }
             foreach (var textEntity in world.Query<UITextComponent, ArenaStoryObjectiveTextComponent>())
-            { var text = world.GetComponent<UITextComponent>(textEntity); text.Text = string.Empty; foreach (var e in world.Query<ArenaStoryComponent>()) { var s = world.GetComponent<ArenaStoryComponent>(e); if (s.Active && !s.AwaitingBriefing) text.Text = $"OBJECTIVE // {Names[s.Mission]}"; } foreach (var relay in world.Query<ArenaStoryRelayComponent>()) text.Text += $"  //  RELAY {world.GetComponent<ArenaStoryRelayComponent>(relay).Integrity:0}%"; world.AddComponent(textEntity, text); }
+            {
+                var text = world.GetComponent<UITextComponent>(textEntity);
+                text.Text = string.Empty;
+                foreach (var e in world.Query<ArenaStoryComponent>())
+                {
+                    var story = world.GetComponent<ArenaStoryComponent>(e);
+                    if (!story.Active || story.AwaitingBriefing) continue;
+                    text.Text = $"OBJECTIVE // {Names[story.Mission]}";
+                    if (world.TryGetComponent<CampaignObjectiveComponent>(e, out var objective))
+                    {
+                        string progress = objective.Type switch
+                        {
+                            CampaignObjectiveType.Eliminate => $"{Math.Min(objective.Current, objective.Required)}/{objective.Required}",
+                            CampaignObjectiveType.Survive => $"SURVIVE {MathF.Ceiling(objective.RemainingSeconds):0}s",
+                            CampaignObjectiveType.Defend => $"HOLD {MathF.Ceiling(objective.RemainingSeconds):0}s",
+                            CampaignObjectiveType.Boss => objective.Current > 0 ? "LOCK BROKEN" : "ENGAGE",
+                            _ => string.Empty
+                        };
+                        if (!string.IsNullOrEmpty(progress)) text.Text += $"  //  {progress}";
+                    }
+                }
+                foreach (var relay in world.Query<ArenaStoryRelayComponent>())
+                    text.Text += $"  //  RELAY {world.GetComponent<ArenaStoryRelayComponent>(relay).Integrity:0}%";
+                world.AddComponent(textEntity, text);
+            }
         }
 
         private static void ClearHostiles(World world)
