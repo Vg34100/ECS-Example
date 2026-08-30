@@ -52,6 +52,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             foreach (var entity in world.Query<ArenaStoryComponent>().ToList())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
+                if (story.InRun && !story.Failed && ArenaRunSystem.IsGameOver(world))
+                {
+                    EndStoryAsFailed(world);
+                    continue;
+                }
                 if (!story.Active || story.AwaitingBriefing) continue;
                 story.Remaining -= deltaTime;
                 if (story.Mission == 2 && !UpdateRelay(world, deltaTime)) { EndStoryAsFailed(world); continue; }
@@ -79,6 +84,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public static void OpenPilot(World world)
         {
             ClearStoryBattlefield(world);
+            ClearStoryDialogue(world);
             foreach (var entity in world.Query<ArenaStoryComponent>())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
@@ -114,6 +120,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public static void ReturnToHome(World world)
         {
             ClearStoryBattlefield(world);
+            ClearStoryDialogue(world);
             foreach (var entity in world.Query<ArenaStoryComponent>())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
@@ -411,6 +418,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         private static void EndStoryAsFailed(World world)
         {
+            ClearStoryDialogue(world);
             foreach (var storyEntity in world.Query<ArenaStoryComponent>())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(storyEntity);
@@ -441,6 +449,16 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             };
             var dialogue = world.CreateEntity();
             world.AddComponent(dialogue, new CampaignDialogueSequenceComponent("NOVA // RELAY CONTROL", lines, new[] { 3.6f, 3.6f }));
+        }
+
+        private static void ClearStoryDialogue(World world)
+        {
+            foreach (var dialogueEntity in world.Query<CampaignDialogueSequenceComponent>())
+            {
+                var dialogue = world.GetComponent<CampaignDialogueSequenceComponent>(dialogueEntity);
+                dialogue.Active = false;
+                world.AddComponent(dialogueEntity, dialogue);
+            }
         }
 
         private static void UpdateStoryText(World world)

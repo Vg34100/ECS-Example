@@ -387,6 +387,36 @@ namespace ECS_Base.GameConfigs.Debug
                 failed++;
             }
 
+            // Test 9: A player death during Story opens Story failure, never Arcade results.
+            try
+            {
+                var storyWorld = new World();
+                var runEntity = storyWorld.CreateEntity();
+                storyWorld.AddComponent(runEntity, new ArenaRunComponent { IsGameOver = true });
+                var storyEntity = storyWorld.CreateEntity();
+                storyWorld.AddComponent(storyEntity, new ArenaStoryComponent { InRun = true, Active = true, Mission = 1 });
+                var metaEntity = storyWorld.CreateEntity();
+                storyWorld.AddComponent(metaEntity, new ArenaMetaProgressionComponent());
+                new ArenaStorySystem().Update(storyWorld, .016f);
+                var story = storyWorld.GetComponent<ArenaStoryComponent>(storyEntity);
+                var meta = storyWorld.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                if (story.Failed && !story.Active && meta.HomeOpen && meta.FrontEndScreen == 13)
+                {
+                    LogPass("Story player death opens Story failure screen");
+                    passed++;
+                }
+                else
+                {
+                    LogFail("Story player death opens Story failure screen", "Player death did not enter the Story retry menu.");
+                    failed++;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogFail("Story player death opens Story failure screen", ex.Message);
+                failed++;
+            }
+
             // Summary
             Console.WriteLine();
             Console.WriteLine("=== Test Summary ===");
