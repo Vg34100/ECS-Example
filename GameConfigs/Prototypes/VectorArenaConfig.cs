@@ -15,6 +15,7 @@ using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.Campaign.Systems;
+using ECS_Base.Mechanics.Campaign.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.VectorArena.Presentation.Systems;
@@ -108,6 +109,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(run, new ArenaStyleChainComponent());
             var story = world.CreateEntity();
             world.AddComponent(story, new ArenaStoryComponent { AwaitingBriefing = true });
+            world.AddComponent(story, new CampaignRunComponent("vector-pilot"));
 
             var gameplayPause = world.CreateEntity();
             world.AddComponent(gameplayPause, new GameplayPauseComponent());

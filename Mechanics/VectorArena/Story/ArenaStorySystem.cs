@@ -75,6 +75,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 story.Remaining = story.Mission == 1 ? 28f : story.Mission == 2 ? 34f : 999f;
                 if (story.Mission == 2) SpawnRelay(world);
                 if (story.Mission == 4) SpawnWatcher(world);
+                foreach (var campaignEntity in world.Query<CampaignRunComponent>())
+                {
+                    var campaign = world.GetComponent<CampaignRunComponent>(campaignEntity);
+                    campaign.Active = true; campaign.BriefingOpen = false; campaign.MissionIndex = story.Mission; campaign.RouteChoice = story.RouteChoice ? 1 : 0;
+                    world.AddComponent(campaignEntity, campaign);
+                }
                 StartDialogue(world, story.Mission);
                 world.AddComponent(entity, story);
             }
@@ -94,6 +100,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             ClearHostiles(world);
             foreach (var relay in world.Query<ArenaStoryRelayComponent>().ToList()) world.RemoveEntity(relay);
             story.Mission++;
+            foreach (var campaignEntity in world.Query<CampaignRunComponent>())
+            {
+                var campaign = world.GetComponent<CampaignRunComponent>(campaignEntity);
+                campaign.MissionIndex = story.Mission; campaign.BriefingOpen = true;
+                if (story.Mission >= Names.Length) campaign.Active = false;
+                world.AddComponent(campaignEntity, campaign);
+            }
             if (story.Mission >= Names.Length)
             {
                 story.Active = false; story.AwaitingBriefing = false;
