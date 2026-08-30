@@ -100,6 +100,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 world.AddComponent(minion, new FactionComponent(Faction.Enemy));
                 world.AddComponent(minion, new DeathDespawnComponent(1f));
                 world.AddComponent(minion, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, 118f));
+                world.AddComponent(minion, new ArenaNoExperienceDropComponent());
                 world.AddComponent(minion, new ArenaVisualComponent(new Vector2(12, 12), new Color(238, 103, 119), Color.Black, 2f, ArenaGlyphType.Triangle));
                 world.AddComponent(minion, new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, 2.1f));
                 SpawnTelegraph(world, spawn, 16f);

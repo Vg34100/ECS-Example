@@ -136,7 +136,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaXpBarComponent>())
             { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = !frontEndOpen && !upgradeOpen && !run.IsGameOver; world.AddComponent(entity, bar); }
             foreach (var entity in world.Query<UITextComponent, ArenaXpLabelComponent>())
-            { var text = world.GetComponent<UITextComponent>(entity); text.Text = frontEndOpen || upgradeOpen ? string.Empty : $"LEVEL {xp.Level}   //   XP {xp.Current}/{xp.Required}"; world.AddComponent(entity, text); }
+            { var text = world.GetComponent<UITextComponent>(entity); text.Text = frontEndOpen || upgradeOpen || run.IsGameOver ? string.Empty : $"LEVEL {xp.Level}   //   XP {xp.Current}/{xp.Required}"; world.AddComponent(entity, text); }
             ArenaLoadoutComponent loadout = default;
             bool hasLoadout = false;
             foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>()) { loadout = world.GetComponent<ArenaLoadoutComponent>(player); hasLoadout = true; break; }

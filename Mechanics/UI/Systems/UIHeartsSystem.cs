@@ -82,10 +82,9 @@ namespace ECS_Base.Mechanics.UI.Systems
                     for (int sy = 0; sy < 2; sy++)
                     for (int sx = 0; sx < 2; sx++)
                     {
-                        float px = ((x + (sx + .5f) / 2f) / size) * 2.4f - 1.2f;
-                        float py = 1.08f - ((y + (sy + .5f) / 2f) / size) * 2.35f;
-                        float a = px * px + py * py - 1f;
-                        if (a * a * a - px * px * py * py * py <= 0f) coverage++;
+                        float px = ((x + (sx + .5f) / 2f) / size) * 2.25f - 1.125f;
+                        float py = ((y + (sy + .5f) / 2f) / size) * 2.15f - .88f;
+                        if (InsideHeart(px, py)) coverage++;
                     }
                     byte alpha = (byte)(coverage * 63);
                     // SpriteBatch's default blend is premultiplied. Transparent texels must have
@@ -95,6 +94,18 @@ namespace ECS_Base.Mechanics.UI.Systems
             }
             texture.SetData(data);
             return texture;
+        }
+
+        private static bool InsideHeart(float x, float y)
+        {
+            // Two round lobes plus a clean lower chevron: intentionally less mathematical
+            // than the old implicit equation, so the top reads as a true heart at HUD scale.
+            bool leftLobe = (x + .31f) * (x + .31f) + (y + .24f) * (y + .24f) <= .49f * .49f;
+            bool rightLobe = (x - .31f) * (x - .31f) + (y + .24f) * (y + .24f) <= .49f * .49f;
+            if (leftLobe || rightLobe) return true;
+            if (y < -.15f || y > 1.02f) return false;
+            float halfWidth = .74f * (1.02f - y) / 1.17f;
+            return System.MathF.Abs(x) <= halfWidth;
         }
 
         private bool TryGetStats(World world, int entityId, out StatsComponent stats)

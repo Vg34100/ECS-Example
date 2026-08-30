@@ -2,6 +2,7 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.UI.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using System;
 
 namespace ECS_Base.Mechanics.UI.Systems
@@ -536,10 +537,12 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawPreviewShape(spriteBatch, new Vector2(defeat.Center.X, defeat.Y + 83), shape, color, 2.8f);
             DrawText(spriteBatch, font, menu.SideTitle, new Vector2(defeat.Center.X, defeat.Bottom - 38), new Color(231, 236, 246), .72f, TextAlignment.Center);
             var newRun = new Rectangle(board.X + 38, 530, board.Width - 76, 45);
-            DrawPanel(spriteBatch, newRun, new Color(139, 45, 51), new Color(255, 150, 135));
+            bool newRunHover = newRun.Contains(Mouse.GetState().Position);
+            DrawPanel(spriteBatch, newRun, newRunHover ? new Color(184, 59, 63) : new Color(139, 45, 51), newRunHover ? new Color(255, 232, 193) : new Color(255, 150, 135));
             DrawText(spriteBatch, font, menu.Entries.Length > 6 ? menu.Entries[6] : "NEW RUN", new Vector2(newRun.Center.X, newRun.Y + 9), new Color(255, 245, 237), 1.15f, TextAlignment.Center);
             var mainMenu = new Rectangle(board.X + 38, 586, board.Width - 76, 45);
-            DrawPanel(spriteBatch, mainMenu, new Color(40, 74, 91), new Color(140, 216, 234));
+            bool mainMenuHover = mainMenu.Contains(Mouse.GetState().Position);
+            DrawPanel(spriteBatch, mainMenu, mainMenuHover ? new Color(51, 101, 121) : new Color(40, 74, 91), mainMenuHover ? new Color(212, 251, 255) : new Color(140, 216, 234));
             DrawText(spriteBatch, font, menu.Entries.Length > 7 ? menu.Entries[7] : "MAIN MENU", new Vector2(mainMenu.Center.X, mainMenu.Y + 9), new Color(237, 252, 255), 1.15f, TextAlignment.Center);
         }
 

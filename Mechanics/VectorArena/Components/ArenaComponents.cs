@@ -514,6 +514,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         { Name = name; Shape = shape; Color = color; }
     }
 
+    /// <summary>Marks spawned combat actors that should not produce an experience pickup.</summary>
+    public struct ArenaNoExperienceDropComponent { }
+
     /// <summary>
     /// Reusable arcade score-chain state. Combat reports kills/damage; this component
     /// owns decay and the score multiplier without changing weapon or enemy behavior.
