@@ -54,10 +54,20 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             RenderHazardZones(world);
             RenderGroundShadows(world);
 
-            // 2. RENDER 3D THROW TRAJECTORY PARABOLIC ARC
+            // 2. RENDER BOSS STOMP IMPACT SHADOW RINGS
+            foreach (var creatureEntity in world.Query<HostileCreatureComponent>())
+            {
+                var creature = world.GetComponent<HostileCreatureComponent>(creatureEntity);
+                if (creature.IsStomper && creature.State == CreatureState.Jumping)
+                {
+                    Draw3DRing(creature.StompTargetPos, 3.5f, new Color(255, 60, 40, 200));
+                }
+            }
+
+            // 3. RENDER 3D THROW TRAJECTORY PARABOLIC ARC
             RenderThrowTrajectory(world);
 
-            // 3. RENDER 3D WHISTLE EXPANDING CYLINDER RINGS
+            // 4. RENDER 3D WHISTLE EXPANDING CYLINDER RINGS
             foreach (var whistleEntity in world.Query<SquadWhistleComponent>())
             {
                 var whistle = world.GetComponent<SquadWhistleComponent>(whistleEntity);
@@ -69,7 +79,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // 4. RENDER 3D AIM RETICLE
+            // 5. RENDER 3D AIM RETICLE
             foreach (var reticleEntity in world.Query<AimReticle3DComponent>())
             {
                 var reticle = world.GetComponent<AimReticle3DComponent>(reticleEntity);
@@ -79,7 +89,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // 5. RENDER 2D SCREEN SPACE OVERLAYS & HUD
+            // 6. RENDER 2D SCREEN SPACE OVERLAYS & HUD
             if (_spriteBatch != null && _font != null)
             {
                 Render2DOverlays(world, view, projection);
@@ -170,7 +180,27 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             Viewport viewport = _graphicsDevice.Viewport;
             _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
 
-            // A. FLOATING WORLD LABELS: Carryable weight numbers
+            // A. FLOATING GUIDE SIGNPOST LABELS FOR TESTING SECTORS
+            foreach (var entity in world.Query<TestGuideSignComponent, Transform3DComponent>())
+            {
+                var sign = world.GetComponent<TestGuideSignComponent>(entity);
+                var trans = world.GetComponent<Transform3DComponent>(entity);
+
+                Vector3 worldPos = trans.Position + new Vector3(0f, 2.5f, 0f);
+                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
+
+                if (screenPos.Z < 1f)
+                {
+                    string signText = $"═══ {sign.Title} ═══\n{sign.Instructions}";
+                    Vector2 labelSize = _font.MeasureString(signText);
+                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+
+                    _spriteBatch.DrawString(_font, signText, textPos + new Vector2(2, 2), Color.Black);
+                    _spriteBatch.DrawString(_font, signText, textPos, sign.TextColor);
+                }
+            }
+
+            // B. FLOATING WORLD LABELS: Carryables & Treasures
             foreach (var entity in world.Query<CarryableComponent, Transform3DComponent>())
             {
                 var carryable = world.GetComponent<CarryableComponent>(entity);
@@ -182,7 +212,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 if (screenPos.Z < 1f)
                 {
                     int current = carryable.AttachedMinionIds?.Count ?? 0;
-                    string label = $"[{current}/{carryable.RequiredMinions}] {carryable.Name}";
+                    string tag = carryable.IsTreasure ? $"[TREASURE +{carryable.CapacityReward} SQUAD CAP]" : "";
+                    string label = $"[{current}/{carryable.RequiredMinions}] {carryable.Name} {tag}";
                     Color col = carryable.IsLifted ? Color.LimeGreen : Color.Yellow;
                     Vector2 labelSize = _font.MeasureString(label);
                     Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
@@ -192,13 +223,34 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // B. FLOATING WORLD LABELS: Creature HP Bars & Attack Telegraph Warnings
+            // C. FLOATING WORLD LABELS: Pushable Boulders
+            foreach (var entity in world.Query<PushableBoulderComponent, Transform3DComponent>())
+            {
+                var boulder = world.GetComponent<PushableBoulderComponent>(entity);
+                var trans = world.GetComponent<Transform3DComponent>(entity);
+
+                Vector3 worldPos = trans.Position + new Vector3(0f, 2.2f, 0f);
+                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
+
+                if (screenPos.Z < 1f)
+                {
+                    int current = boulder.AttachedPusherIds?.Count ?? 0;
+                    string label = boulder.IsComplete ? "[CLEAR] Heavy Boulder Moved" : $"[{current}/{boulder.RequiredPushers} PUSHERS] Pushable Boulder";
+                    Vector2 labelSize = _font.MeasureString(label);
+                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+
+                    _spriteBatch.DrawString(_font, label, textPos + new Vector2(1, 1), Color.Black);
+                    _spriteBatch.DrawString(_font, label, textPos, Color.SandyBrown);
+                }
+            }
+
+            // D. FLOATING WORLD LABELS: Creature HP & Attack Telegraphs
             foreach (var entity in world.Query<HostileCreatureComponent, Transform3DComponent>())
             {
                 var creature = world.GetComponent<HostileCreatureComponent>(entity);
                 var trans = world.GetComponent<Transform3DComponent>(entity);
 
-                Vector3 worldPos = trans.Position + new Vector3(0f, 1.6f, 0f);
+                Vector3 worldPos = trans.Position + new Vector3(0f, 1.8f, 0f);
                 Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
 
                 if (screenPos.Z < 1f)
@@ -213,37 +265,21 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     {
                         hpText = $"[!] WARNING: BITE IN {creature.StateTimer:0.0}s!\n" + hpText;
                     }
+                    else if (creature.State == CreatureState.Jumping)
+                    {
+                        hpText = $"[!] WARNING: STOMPING LANDING IN {creature.StateTimer:0.0}s!\n" + hpText;
+                    }
 
                     Vector2 labelSize = _font.MeasureString(hpText);
                     Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
-                    Color textCol = creature.State == CreatureState.TelegraphingBite ? Color.Red : (creature.State == CreatureState.TelegraphingShake ? Color.Orange : Color.Coral);
+                    Color textCol = creature.State == CreatureState.Jumping ? Color.Red : (creature.State == CreatureState.TelegraphingShake ? Color.Orange : Color.Coral);
 
                     _spriteBatch.DrawString(_font, hpText, textPos + new Vector2(1, 1), Color.Black);
                     _spriteBatch.DrawString(_font, hpText, textPos, textCol);
                 }
             }
 
-            // C. FLOATING WORLD LABELS: Breakable Wall HP Bars
-            foreach (var entity in world.Query<BreakableWallComponent, Transform3DComponent>())
-            {
-                var wall = world.GetComponent<BreakableWallComponent>(entity);
-                var trans = world.GetComponent<Transform3DComponent>(entity);
-
-                Vector3 worldPos = trans.Position + new Vector3(0f, 1.8f, 0f);
-                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
-
-                if (screenPos.Z < 1f)
-                {
-                    string wallText = $"{wall.Name} HP: {MathF.Max(0f, wall.CurrentHealth):0}/{wall.MaxHealth:0}";
-                    Vector2 labelSize = _font.MeasureString(wallText);
-                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
-
-                    _spriteBatch.DrawString(_font, wallText, textPos + new Vector2(1, 1), Color.Black);
-                    _spriteBatch.DrawString(_font, wallText, textPos, Color.Orange);
-                }
-            }
-
-            // D. FLOATING WORLD LABELS: Wild Sprout Pluck Prompts
+            // E. FLOATING WORLD LABELS: Wild Sprout Pluck Prompts
             foreach (var entity in world.Query<WildSproutComponent, Transform3DComponent>())
             {
                 var sprout = world.GetComponent<WildSproutComponent>(entity);
@@ -266,9 +302,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // E. TOP-LEFT MAIN HUD PANEL
+            // F. TOP-LEFT MAIN HUD PANEL
             int following = 0, thrown = 0, attacking = 0, carrying = 0, panicking = 0, idle = 0;
-            int redCount = 0, blueCount = 0, yellowCount = 0, wingedCount = 0;
+            int redCount = 0, blueCount = 0, yellowCount = 0, wingedCount = 0, flowerCount = 0;
 
             foreach (var entity in world.Query<MinionComponent>())
             {
@@ -289,55 +325,59 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     case MinionType.Yellow: yellowCount++; break;
                     case MinionType.Winged: wingedCount++; break;
                 }
+                if (minion.Growth == MinionGrowth.Flower) flowerCount++;
             }
 
             MinionType selectedType = MinionType.Red;
             float playerHp = 5f, playerMaxHp = 5f;
+            int lockedTargetId = -1;
             foreach (var leaderEntity in world.Query<SquadLeaderComponent, PlayerHealthComponent>())
             {
-                selectedType = world.GetComponent<SquadLeaderComponent>(leaderEntity).SelectedType;
+                var leaderComp = world.GetComponent<SquadLeaderComponent>(leaderEntity);
+                selectedType = leaderComp.SelectedType;
+                lockedTargetId = leaderComp.LockedTargetEntityId;
                 var hpComp = world.GetComponent<PlayerHealthComponent>(leaderEntity);
                 playerHp = hpComp.CurrentHealth;
                 playerMaxHp = hpComp.MaxHealth;
                 break;
             }
 
-            int incubating = 0, totalStored = 0;
+            int incubating = 0, totalStored = 0, maxCap = 50;
             bool menuOpen = false;
             foreach (var nestEntity in world.Query<MinionNestComponent>())
             {
                 var nest = world.GetComponent<MinionNestComponent>(nestEntity);
                 incubating = nest.IncubatingMinions;
                 totalStored = nest.TotalStored;
+                maxCap = nest.MaxSquadCapacity;
                 menuOpen = nest.MenuOpen;
                 break;
             }
 
             int totalField = following + thrown + attacking + carrying + panicking + idle;
-
             string hearts = string.Concat(Enumerable.Repeat("♥ ", (int)MathF.Max(0f, playerHp)));
+            string lockTag = lockedTargetId != -1 ? " [LOCK-ON TARGET ACTIVE]" : "";
 
             string hudText =
-                $"=== 3D SQUAD ADVENTURE HUD ===\n" +
+                $"=== 3D SQUAD PLAYGROUND HUD ==={lockTag}\n" +
                 $"LEADER HEALTH: [ {hearts}] ({playerHp:0}/{playerMaxHp:0})\n" +
-                $"SQUAD IN FORMATION: {following}  |  TOTAL FIELD: {totalField}\n" +
-                $"TYPES: Red(Brawler): {redCount}  |  Blue(Water): {blueCount}  |  Yellow(High Arc): {yellowCount}  |  Pink(Winged): {wingedCount}\n" +
+                $"SQUAD IN FORMATION: {following}  |  TOTAL FIELD: {totalField}/{maxCap}  |  FLOWER MINIONS: {flowerCount}\n" +
+                $"TYPES: Red: {redCount} | Blue: {blueCount} | Yellow: {yellowCount} | Winged: {wingedCount}\n" +
                 $"SELECTED TYPE: {selectedType.ToString().ToUpper()}\n" +
-                $"STATES: Idle: {idle}  |  Attacking: {attacking}  |  Carrying: {carrying}  |  Panicking: {panicking}\n" +
-                $"NEST BASE: Stored: {totalStored}  |  Incubating Payload: {incubating} Seed(s)\n\n" +
+                $"NEST BASE: Stored: {totalStored}  |  Incubating: {incubating} Seed(s)  |  Max Field Cap: {maxCap}\n\n" +
                 $"CONTROLS:\n" +
-                $"• WASD / Left Stick: Move Leader  |  Arrows / Right Stick: Orbit / Aim Reticle\n" +
-                $"• Left Click / RT / A: Throw Minion (Auto-Magnetic Target Snap)\n" +
-                $"• Right Click / LT / B: Whistle (3D Cylinder Recall & Cure Panic)\n" +
-                $"• Q / E / LB / RB: Cycle Selected Minion Type\n" +
-                $"• C / Hold R-Stick: Swarm Charge Squad (Aggro Pathing)\n" +
-                $"• F / X: Interact with Nest Base / Pluck Wild Sprouts";
+                $"• WASD / Left Stick: Move  |  Arrows / Right Stick: Orbit Cam / Aim Reticle\n" +
+                $"• Left Click / RT / A: Throw  |  Right Click / LT / B: Whistle 3D Ring\n" +
+                $"• Q / E / LB / RB: Cycle Type  |  C / RS-Click: Swarm Charge\n" +
+                $"• Tab / DPad Down: Disband Squad into Color Clusters\n" +
+                $"• Middle Click / L Key: Toggle Camera Lock-On Target\n" +
+                $"• F / X: Pluck Sprout / Open Nest Storage Menu";
 
             Vector2 hudPos = new Vector2(18, 18);
             _spriteBatch.DrawString(_font, hudText, hudPos + new Vector2(1, 1), Color.Black);
             _spriteBatch.DrawString(_font, hudText, hudPos, Color.Yellow);
 
-            // F. INTERACTIVE NEST BASE DEPOSIT / WITHDRAW MENU MODAL
+            // G. INTERACTIVE NEST BASE DEPOSIT / WITHDRAW MENU MODAL
             if (menuOpen)
             {
                 Vector2 menuPos = new Vector2(340, 150);

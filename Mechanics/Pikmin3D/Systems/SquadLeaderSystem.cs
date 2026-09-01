@@ -42,7 +42,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 if (leader.ThrowTimer > 0f)
                     leader.ThrowTimer -= deltaTime;
 
-                // Cycle Minion Type (Q/E or LB/RB or DPad)
+                // Cycle Minion Type (Q/E or LB/RB or DPad Left/Right)
                 bool prevType = (keyboard.IsKeyDown(Keys.Q) && !_prevKeyboard.IsKeyDown(Keys.Q)) ||
                                (gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _prevGamePad.Buttons.LeftShoulder == ButtonState.Released) ||
                                (gamePad.DPad.Left == ButtonState.Pressed && _prevGamePad.DPad.Left == ButtonState.Released);
@@ -54,18 +54,55 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 if (prevType) leader.SelectedType = (MinionType)(((int)leader.SelectedType + 3) % 4);
                 if (nextType) leader.SelectedType = (MinionType)(((int)leader.SelectedType + 1) % 4);
 
-                // Gamepad Right-Stick Reticle Aim Offset
-                Vector2 rightStick = gamePad.ThumbSticks.Right;
-                if (rightStick.LengthSquared() > 0.04f)
+                // --- LOCK-ON TARGETING (Middle Click / LT) ---
+                bool lockOnPressed = (mouse.MiddleButton == ButtonState.Pressed && _prevMouse.MiddleButton == ButtonState.Released) ||
+                                     (keyboard.IsKeyDown(Keys.L) && !_prevKeyboard.IsKeyDown(Keys.L)) ||
+                                     (gamePad.Triggers.Left > 0.5f && _prevGamePad.Triggers.Left <= 0.5f);
+
+                if (lockOnPressed)
                 {
-                    Vector3 stickAim = new Vector3(rightStick.X, 0f, -rightStick.Y);
-                    stickAim = Vector3.Transform(stickAim, Matrix.CreateRotationY(cameraYaw));
-                    leader.AimTargetPosition = transform.Position + stickAim * (leader.AimDistance * 1.2f);
+                    var nearestCreature = world.Query<HostileCreatureComponent, Transform3DComponent>()
+                        .Select(c => (Entity: c, Trans: world.GetComponent<Transform3DComponent>(c)))
+                        .OrderBy(c => Vector3.Distance(transform.Position, c.Trans.Position))
+                        .FirstOrDefault();
+
+                    if (nearestCreature.Entity != null && Vector3.Distance(transform.Position, nearestCreature.Trans.Position) <= 12f)
+                    {
+                        leader.LockedTargetEntityId = nearestCreature.Entity.Id;
+                    }
+                    else
+                    {
+                        leader.LockedTargetEntityId = -1;
+                    }
+                }
+
+                // Gamepad Right-Stick Reticle Aim Offset vs Lock-On Target
+                if (leader.LockedTargetEntityId != -1)
+                {
+                    var lockedEnt = world.GetEntities().FirstOrDefault(e => e.Id == leader.LockedTargetEntityId);
+                    if (lockedEnt != null && world.TryGetComponent<Transform3DComponent>(lockedEnt, out var lockedTrans))
+                    {
+                        leader.AimTargetPosition = lockedTrans.Position;
+                    }
+                    else
+                    {
+                        leader.LockedTargetEntityId = -1;
+                    }
                 }
                 else
                 {
-                    Vector3 forwardDir = Vector3.Transform(Vector3.Forward, Matrix.CreateRotationY(transform.Rotation.Y));
-                    leader.AimTargetPosition = transform.Position + forwardDir * leader.AimDistance;
+                    Vector2 rightStick = gamePad.ThumbSticks.Right;
+                    if (rightStick.LengthSquared() > 0.04f)
+                    {
+                        Vector3 stickAim = new Vector3(rightStick.X, 0f, -rightStick.Y);
+                        stickAim = Vector3.Transform(stickAim, Matrix.CreateRotationY(cameraYaw));
+                        leader.AimTargetPosition = transform.Position + stickAim * (leader.AimDistance * 1.2f);
+                    }
+                    else
+                    {
+                        Vector3 forwardDir = Vector3.Transform(Vector3.Forward, Matrix.CreateRotationY(transform.Rotation.Y));
+                        leader.AimTargetPosition = transform.Position + forwardDir * leader.AimDistance;
+                    }
                 }
                 leader.AimTargetPosition.Y = 0.25f;
 
@@ -170,7 +207,41 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
                 else
                 {
-                    // Normal Field Controls when Nest Menu is NOT open
+                    // Field Controls
+
+                    // --- DISBAND SQUAD COMMAND (Tab / DPad Down) ---
+                    bool disbandPressed = (keyboard.IsKeyDown(Keys.Tab) && !_prevKeyboard.IsKeyDown(Keys.Tab)) ||
+                                          (gamePad.DPad.Down == ButtonState.Pressed && _prevGamePad.DPad.Down == ButtonState.Released);
+
+                    if (disbandPressed)
+                    {
+                        var squadMinions = world.Query<MinionComponent, Transform3DComponent>()
+                            .Select(m => (Entity: m, Comp: world.GetComponent<MinionComponent>(m), Trans: world.GetComponent<Transform3DComponent>(m)))
+                            .Where(m => m.Comp.State == MinionState.Following)
+                            .ToList();
+
+                        for (int i = 0; i < squadMinions.Count; i++)
+                        {
+                            var item = squadMinions[i];
+                            var mComp = item.Comp;
+                            var mTrans = item.Trans;
+
+                            // Disband into 4 color clusters around leader
+                            float clusterAngle = ((int)mComp.Type / 4f) * MathHelper.TwoPi;
+                            Vector3 clusterCenter = transform.Position + new Vector3(MathF.Cos(clusterAngle) * 3.5f, 0f, MathF.Sin(clusterAngle) * 3.5f);
+
+                            Random rnd = new Random(i);
+                            Vector3 offset = new Vector3((float)rnd.NextDouble() * 1.5f - 0.75f, 0f, (float)rnd.NextDouble() * 1.5f - 0.75f);
+                            mTrans.Position = clusterCenter + offset;
+                            mTrans.Position.Y = mComp.Type == MinionType.Winged ? 1.55f : 0.35f;
+
+                            mComp.State = MinionState.Idle;
+                            mComp.TargetEntityId = -1;
+
+                            world.AddComponent(item.Entity, mComp);
+                            world.AddComponent(item.Entity, mTrans);
+                        }
+                    }
 
                     // --- THROW MECHANIC ---
                     bool throwPressed = (keyboard.IsKeyDown(Keys.J) && !_prevKeyboard.IsKeyDown(Keys.J)) ||
@@ -216,7 +287,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     // --- WHISTLE MECHANIC ---
                     bool whistleHeld = keyboard.IsKeyDown(Keys.K) || keyboard.IsKeyDown(Keys.LeftShift) ||
                                        mouse.RightButton == ButtonState.Pressed ||
-                                       gamePad.Triggers.Left > 0.3f || gamePad.Buttons.B == ButtonState.Pressed;
+                                       gamePad.Buttons.B == ButtonState.Pressed;
 
                     foreach (var whistleEntity in world.Query<SquadWhistleComponent>())
                     {
@@ -242,7 +313,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 var minionTrans = world.GetComponent<Transform3DComponent>(minionEntity);
                                 minionTrans.Position += chargeDir * 8f * deltaTime;
 
-                                // Active Swarm Aggro / Target Contact Check
                                 float swarmAggroRadius = 2.0f;
                                 foreach (var creatureEntity in world.Query<HostileCreatureComponent, Transform3DComponent>())
                                 {
@@ -266,8 +336,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                     }
                                 }
 
-                                world.AddComponent(minionEntity, minion);
                                 world.AddComponent(minionEntity, minionTrans);
+                                world.AddComponent(minionEntity, minion);
                             }
                         }
                     }

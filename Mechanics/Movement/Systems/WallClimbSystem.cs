@@ -55,11 +55,27 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     velocity.Value.X = 0f;
                     velocity.Value.Y = verticalInput * climb.ClimbSpeed;
 
+                    // Ledge Corner Auto-Vaulting check: if climbing up and wall ends at head, pop up over ledge!
+                    if (verticalInput < 0f && !IsWallAtHeadLevel(world, entity, pos.Value, collider.Bounds, adjacentWall))
+                    {
+                        pos.Value.Y -= 28f;
+                        pos.Value.X += adjacentWall * 20f;
+                        velocity.Value.Y = -120f;
+                        velocity.Value.X = adjacentWall * 100f;
+                        climb.IsClimbing = false;
+
+                        world.AddComponent(entity, pos);
+                        world.AddComponent(entity, velocity);
+                        world.AddComponent(entity, climb);
+                        continue;
+                    }
+
                     // Drain stamina: minimal rate (0.15/s) when stationary wall latching, higher (0.65/s) when climbing
                     if (containsStaminaComp)
                     {
                         float drainRate = verticalInput != 0f ? climb.StaminaCostPerSecond : 0.15f;
                         stamina.CurrentStamina = MathF.Max(0f, stamina.CurrentStamina - drainRate * deltaTime);
+                        stamina.RechargeDelayTimer = 0.40f;
                         world.AddComponent(entity, stamina);
                     }
 
@@ -75,7 +91,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                 }
                 else if (!isGrounded && adjacentWall != 0 && velocity.Value.Y > 0f)
                 {
-                    // Wall Sliding (slow slide down wall when not holding climb)
+                    // Wall Sliding
                     climb.IsClimbing = false;
                     velocity.Value.Y = MathHelper.Min(velocity.Value.Y, 85f);
 
@@ -98,10 +114,37 @@ namespace ECS_Base.Mechanics.Movement.Systems
             _previousKeyboard = keyboard;
         }
 
+        private bool IsWallAtHeadLevel(World world, Entity actor, Vector2 actorPos, Rectangle actorBounds, int wallDir)
+        {
+            int sensorX = wallDir < 0 ? (int)actorPos.X - 5 : (int)actorPos.X + actorBounds.Width - 1;
+            Rectangle headSensor = new Rectangle(sensorX, (int)actorPos.Y - 6, 6, 8);
+
+            foreach (var wallEntity in world.Query<ColliderComponent, PositionComponent>())
+            {
+                if (wallEntity.Id == actor.Id) continue;
+                if (!world.TryGetComponent<ColliderComponent>(wallEntity, out var wallCollider) ||
+                    !world.TryGetComponent<PositionComponent>(wallEntity, out var wallPos))
+                    continue;
+
+                if (wallCollider.Type != ColliderComponent.ColliderType.Static) continue;
+
+                Rectangle wallBounds = new Rectangle(
+                    (int)wallPos.Value.X + wallCollider.Bounds.X,
+                    (int)wallPos.Value.Y + wallCollider.Bounds.Y,
+                    wallCollider.Bounds.Width,
+                    wallCollider.Bounds.Height
+                );
+
+                if (headSensor.Intersects(wallBounds)) return true;
+            }
+
+            return false;
+        }
+
         private int CheckAdjacentWalls(World world, Entity actor, Vector2 actorPos, Rectangle actorBounds)
         {
-            Rectangle leftSensor = new Rectangle((int)actorPos.X - 5, (int)actorPos.Y + 4, 6, actorBounds.Height - 8);
-            Rectangle rightSensor = new Rectangle((int)actorPos.X + actorBounds.Width - 1, (int)actorPos.Y + 4, 6, actorBounds.Height - 8);
+            Rectangle leftSensor = new Rectangle((int)actorPos.X - 5, (int)actorPos.Y + 6, 6, actorBounds.Height - 12);
+            Rectangle rightSensor = new Rectangle((int)actorPos.X + actorBounds.Width - 1, (int)actorPos.Y + 6, 6, actorBounds.Height - 12);
 
             foreach (var wallEntity in world.Query<ColliderComponent, PositionComponent>())
             {

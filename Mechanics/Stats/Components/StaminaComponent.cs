@@ -6,19 +6,21 @@ namespace ECS_Base.Mechanics.Stats.Components
     {
         public int SegmentCount;
         public float StaminaPerSegment;
-        public float CurrentStamina;
         public float RechargeRatePerSecond;
+        public float CurrentStamina;
+        public float RechargeDelayTimer;
 
-        public StaminaComponent(int segmentCount = 2, float staminaPerSegment = 1.5f, float rechargeRate = 3.0f)
+        public float TotalMaxStamina => SegmentCount * StaminaPerSegment;
+        public float MaxStamina => TotalMaxStamina;
+
+        public StaminaComponent(int segmentCount = 2, float staminaPerSegment = 1.5f, float rechargeRate = 4.0f)
         {
             SegmentCount = segmentCount;
             StaminaPerSegment = staminaPerSegment;
-            CurrentStamina = segmentCount * staminaPerSegment;
             RechargeRatePerSecond = rechargeRate;
+            CurrentStamina = segmentCount * staminaPerSegment;
+            RechargeDelayTimer = 0f;
         }
-
-        public float TotalMaxStamina => SegmentCount * StaminaPerSegment;
-        public float NormalizedStamina => TotalMaxStamina > 0 ? MathHelper.Clamp(CurrentStamina / TotalMaxStamina, 0f, 1f) : 0f;
 
         public void RefillToFull()
         {

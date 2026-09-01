@@ -45,10 +45,11 @@ namespace ECS_Base.Mechanics.Movement.Systems
                 {
                     glide.IsGliding = true;
 
-                    // Drain stamina over time while gliding
+                    // Drain stamina over time while gliding & set recharge delay
                     if (containsStamina)
                     {
                         stamina.CurrentStamina = MathF.Max(0f, stamina.CurrentStamina - 0.35f * deltaTime);
+                        stamina.RechargeDelayTimer = 0.40f;
                         world.AddComponent(entity, stamina);
                     }
 

@@ -69,10 +69,11 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     dash.DashTimer = dash.DashDuration;
                     dash.DashDirection = dir;
 
-                    // Consume stamina for Air Dash
+                    // Consume stamina for Air Dash & set recharge delay
                     if (hasStaminaComp)
                     {
                         stamina.CurrentStamina = System.MathF.Max(0f, stamina.CurrentStamina - 0.40f);
+                        stamina.RechargeDelayTimer = 0.40f;
                         world.AddComponent(entity, stamina);
                     }
 

@@ -224,7 +224,7 @@ namespace ECS_Base.GameConfigs.Debug
                 var expected = new[]
                 {
                     (CampaignObjectiveType.Eliminate, 8),
-                    (CampaignObjectiveType.Survive, 28),
+                    (CampaignObjectiveType.ReachExit, 1),
                     (CampaignObjectiveType.Defend, 34),
                     (CampaignObjectiveType.Eliminate, 10),
                     (CampaignObjectiveType.Boss, 1)
@@ -283,7 +283,10 @@ namespace ECS_Base.GameConfigs.Debug
                 storySystem.Update(storyWorld, .1f);
 
                 ArenaStorySystem.BeginCurrentMission(storyWorld); // Debris Run
-                storySystem.Update(storyWorld, 29f);
+                var exitPosition = storyWorld.GetComponent<PositionComponent>(player);
+                exitPosition.Value = new Vector2(850, 460); // center lands on the authored exit beacon
+                storyWorld.AddComponent(player, exitPosition);
+                storySystem.Update(storyWorld, .1f);
 
                 ArenaStorySystem.BeginCurrentMission(storyWorld); // Relay Siege
                 storySystem.Update(storyWorld, 35f);
@@ -292,7 +295,7 @@ namespace ECS_Base.GameConfigs.Debug
                 runState = storyWorld.GetComponent<ArenaRunComponent>(runEntity);
                 runState.Kills += 16;
                 storyWorld.AddComponent(runEntity, runState);
-                storySystem.Update(storyWorld, .1f);
+                storySystem.Update(storyWorld, 1.5f);
 
                 ArenaStorySystem.BeginCurrentMission(storyWorld); // Watcher finale
                 foreach (var boss in storyWorld.Query<ArenaBossComponent, StatsComponent>())

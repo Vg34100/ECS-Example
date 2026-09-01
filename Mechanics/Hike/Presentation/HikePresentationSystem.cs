@@ -13,11 +13,6 @@ using ECS_Base.Mechanics.Dialogue.Components;
 
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
-    /// <summary>
-    /// Vector Hike Presentation System using Vector Arena's exact visual architecture:
-    /// Premultiplied anti-aliased glyph masks, velocity squish & stretch deformation,
-    /// motion banking tilting, glowing vector outlines, and translucent purple gravity cave box!
-    /// </summary>
     public class HikePresentationSystem
     {
         private readonly SpriteBatch _spriteBatch;
@@ -38,7 +33,6 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
 
-            // Create Vector Arena exact anti-aliased glyph masks
             _roundedSquareMask = CreateRoundedSquareMask(graphicsDevice, 128, 0.28f);
             _diamondMask = CreateDiamondMask(graphicsDevice, 128);
             _circleMask = CreateCircleMask(graphicsDevice, 128);
@@ -62,7 +56,22 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             // -------------------------------------------------------------------------
             _spriteBatch.Begin(transformMatrix: viewMatrix, blendState: BlendState.AlphaBlend, samplerState: SamplerState.LinearClamp);
 
-            // 1. Draw Translucent Purple Inverted Gravity Zone Box with Glowing Border
+            // 1. Draw World-Space Floating Sector Test Signs
+            foreach (var signEntity in world.Query<FloatingTextComponent, PositionComponent>())
+            {
+                if (!world.TryGetComponent<PositionComponent>(signEntity, out var signPos) ||
+                    !world.TryGetComponent<FloatingTextComponent>(signEntity, out var sign))
+                    continue;
+
+                if (_font != null)
+                {
+                    Vector2 textOrigin = Vector2.Zero;
+                    _spriteBatch.DrawString(_font, sign.Text, signPos.Value + new Vector2(2, 2), Color.Black * 0.7f, 0f, textOrigin, sign.Scale, SpriteEffects.None, 0f);
+                    _spriteBatch.DrawString(_font, sign.Text, signPos.Value, sign.TextColor, 0f, textOrigin, sign.Scale, SpriteEffects.None, 0f);
+                }
+            }
+
+            // 2. Draw Translucent Purple Inverted Gravity Zone Box with Glowing Border
             foreach (var zoneEntity in world.Query<GravityZoneComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(zoneEntity, out var zonePos) ||
@@ -76,10 +85,8 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     zone.ZoneArea.Height
                 );
 
-                // Translucent Purple Fill
                 _spriteBatch.Draw(_pixel, caveRect, new Color(160, 80, 240, 55));
 
-                // Glowing Purple Border
                 int b = 3;
                 _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Y, caveRect.Width, b), new Color(210, 120, 255));
                 _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Bottom - b, caveRect.Width, b), new Color(210, 120, 255));
@@ -87,7 +94,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_pixel, new Rectangle(caveRect.Right - b, caveRect.Y, b, caveRect.Height), new Color(210, 120, 255));
             }
 
-            // 2. Draw Platform Ledges using Vector Arena Rounded Square Mask
+            // 3. Draw Platform Ledges using Vector Arena Rounded Square Mask
             foreach (var platformEntity in world.Query<PlatformComponent, PositionComponent, ShapeComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(platformEntity, out var platPos) ||
@@ -99,24 +106,15 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 int h = (int)plat.Height;
                 Rectangle platRect = new Rectangle((int)platPos.Value.X, (int)platPos.Value.Y, w, h);
 
-                // Vector Arena Soft Drop Shadow
                 VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, platRect, new Vector2(4, 6), new Color(0, 0, 0, 110));
-
-                // Vector Arena Rounded Square Platform Body
                 _spriteBatch.Draw(_roundedSquareMask, platRect, shape.Color);
 
-                // Top Rim Cap Layer
                 Color topCapColor = platPos.Value.Y < -600 ? new Color(240, 248, 255) : new Color(60, 180, 110);
                 Rectangle capRect = new Rectangle((int)platPos.Value.X + 2, (int)platPos.Value.Y, w - 4, 5);
                 _spriteBatch.Draw(_pixel, capRect, topCapColor);
             }
 
-            // 3. Draw Vector Arena Crystals
-            VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-540, 180), new Color(180, 90, 255), 1.2f);
-            VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-480, -180), new Color(200, 120, 255), 1.4f);
-            VectorRenderHelper.DrawVectorCrystal(_spriteBatch, _pixel, new Vector2(-320, -160), new Color(160, 80, 240), 1.0f);
-
-            // 4. Draw Vector Arena Campfires (Clean Flame Triangles)
+            // 4. Draw Campfires
             foreach (var fireEntity in world.Query<CampfireComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(fireEntity, out var firePos))
@@ -125,13 +123,12 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 Vector2 pos = firePos.Value;
 
                 _spriteBatch.Draw(_circleMask, new Rectangle((int)pos.X - 16, (int)pos.Y + 12, 32, 10), new Color(0, 0, 0, 120));
-
                 DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 14), 22, 24, new Color(255, 90, 20));
                 DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 10), 16, 18, new Color(255, 170, 30));
                 DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 6), 10, 12, new Color(255, 230, 90));
             }
 
-            // 5. Draw Vector Arena Tether Star Nodes (Outer Glowing Ring & Inner Diamond)
+            // 5. Draw Tether Star Nodes
             foreach (var nodeEntity in world.Query<TetherNodeComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(nodeEntity, out var nodePos))
@@ -144,7 +141,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_diamondMask, new Rectangle((int)pos.X - 10, (int)pos.Y - 10, 20, 20), new Color(220, 250, 255));
             }
 
-            // 6. Draw Vector Arena NPC Avatars (Diamond Mask with Drop Shadow)
+            // 6. Draw NPC Vector Avatars
             foreach (var npcEntity in world.Query<DialogueComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(npcEntity, out var npcPos) ||
@@ -162,7 +159,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_diamondMask, new Rectangle((int)pos.X + 6, (int)pos.Y + 10, 16, 16), Color.White * 0.9f);
             }
 
-            // 7. Draw Vector Arena Player Avatar with Velocity Squish/Stretch & Motion Tilt!
+            // 7. Draw Vector Arena Player Avatar with Motion Squish/Stretch & High-Speed Speed Lines!
             foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(playerEntity, out var pPos) ||
@@ -173,20 +170,29 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 Vector2 vel = pVel.Value;
                 float speed = vel.Length();
 
-                // Vector Arena Dynamic Squish & Stretch calculation
+                // High-Speed Vector Speed Lines FX!
+                if (speed > 340f)
+                {
+                    Vector2 backTrailDir = -Vector2.Normalize(vel);
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        Vector2 linePos = pos + new Vector2(13, 17) + backTrailDir * (i * 14f);
+                        _spriteBatch.Draw(_pixel, new Rectangle((int)linePos.X, (int)linePos.Y, (int)MathHelper.Clamp(speed / 40f, 6f, 22f), 3), new Color(140, 230, 255, 160));
+                    }
+                }
+
+                // Dynamic Squish & Stretch calculation
                 float stretch = MathHelper.Clamp(speed / 380f, 0f, 0.40f);
                 float widthScale = 1f;
                 float heightScale = 1f;
 
                 if (MathF.Abs(vel.Y) > MathF.Abs(vel.X))
                 {
-                    // Vertical Motion Stretch
                     widthScale = 1f - stretch * 0.40f;
                     heightScale = 1f + stretch * 0.70f;
                 }
                 else
                 {
-                    // Horizontal Motion Stretch
                     widthScale = 1f + stretch * 0.60f;
                     heightScale = 1f - stretch * 0.35f;
                 }
@@ -201,13 +207,10 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     pos.Y + (baseH - drawH) / 2f
                 );
 
-                // Vector Arena Motion Tilt Angle
                 float tiltAngle = vel.X * 0.0012f;
 
-                // Soft Circle Ground Drop Shadow
                 _spriteBatch.Draw(_circleMask, new Rectangle((int)pos.X - 4, (int)pos.Y + baseH - 4, baseW + 8, 12), new Color(0, 0, 0, 130));
 
-                // Vector Arena Player Body (Rounded Square Mask with AlphaBlend & Motion Tilt)
                 Rectangle playerRect = new Rectangle((int)drawPos.X, (int)drawPos.Y, drawW, drawH);
                 Vector2 origin = new Vector2(_roundedSquareMask.Width / 2f, _roundedSquareMask.Height / 2f);
                 Vector2 centerPos = new Vector2(drawPos.X + drawW / 2f, drawPos.Y + drawH / 2f);
@@ -224,7 +227,6 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     0f
                 );
 
-                // Core Glowing Inner Vector Gem
                 _spriteBatch.Draw(
                     _diamondMask,
                     centerPos,
@@ -288,7 +290,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             // 2. Draw Vector Controls Overlay (Top-Right Panel with Drop Shadow)
             if (_font != null)
             {
-                string infoText = "CONTROLS:\n[A/D or Arrows] Move\n[SPACE] Jump / Feather Double-Jump / GLIDE\n[W/UP at Wall] CLIMB\n[SHIFT] Air-Dash\n[S/DOWN] Slope Surf\n[E] Aim & Pull ANGRY BIRDS SLINGSHOT / Talk\n[Q] Sonar Echo Pulse";
+                string infoText = "CONTROLS:\n[A/D or Arrows] Move\n[SPACE] Jump / Feather Double-Jump / GLIDE\n[W/UP at Wall] CLIMB & LEDGE VAULT\n[SHIFT] Air-Dash\n[S/DOWN] Slope Surf & Ramp Launch\n[E] Aim & Pull ANGRY BIRDS SLINGSHOT / Talk\n[Q] Sonar Echo Pulse";
                 Vector2 infoSize = _font.MeasureString(infoText) * 0.60f;
 
                 Rectangle panelRect = new Rectangle((int)(screenSize.X - infoSize.X - 36), 16, (int)infoSize.X + 24, (int)infoSize.Y + 20);

@@ -15,6 +15,11 @@ namespace ECS_Base.Mechanics.Stats.Systems
                 if (!world.TryGetComponent<StaminaComponent>(entity, out var stamina))
                     continue;
 
+                if (stamina.RechargeDelayTimer > 0f)
+                {
+                    stamina.RechargeDelayTimer -= deltaTime;
+                }
+
                 bool isGrounded = false;
                 if (world.TryGetComponent<PlatformerPhysicsComponent>(entity, out var physics))
                 {
@@ -25,11 +30,12 @@ namespace ECS_Base.Mechanics.Stats.Systems
                     isGrounded = grounded.IsGrounded;
                 }
 
-                if (isGrounded && stamina.CurrentStamina < stamina.TotalMaxStamina)
+                if (isGrounded && stamina.RechargeDelayTimer <= 0f && stamina.CurrentStamina < stamina.TotalMaxStamina)
                 {
                     stamina.CurrentStamina = MathHelper.Min(stamina.TotalMaxStamina, stamina.CurrentStamina + stamina.RechargeRatePerSecond * deltaTime);
-                    world.AddComponent(entity, stamina);
                 }
+
+                world.AddComponent(entity, stamina);
             }
         }
     }

@@ -32,7 +32,7 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                     if (dist <= fire.Radius && restKeyPressed)
                     {
                         // Instantly refill all feather stamina
-                        stamina.RefillToFull();
+                        stamina.CurrentStamina = stamina.MaxStamina;
                         world.AddComponent(playerEntity, stamina);
                     }
                 }

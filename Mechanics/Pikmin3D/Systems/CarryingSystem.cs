@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            var absorbedCarryables = new List<(Entity ItemEntity, int MinionValue)>();
+            var absorbedCarryables = new List<(Entity ItemEntity, int MinionValue, bool IsTreasure, int CapacityReward)>();
 
             var nestEntity = world.Query<MinionNestComponent, Transform3DComponent>().FirstOrDefault();
             Vector3 nestPos = Vector3.Zero;
@@ -99,7 +99,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                     if (distToNest <= 1.8f)
                     {
-                        absorbedCarryables.Add((itemEntity, carryable.MinionValue));
+                        absorbedCarryables.Add((itemEntity, carryable.MinionValue, carryable.IsTreasure, carryable.CapacityReward));
                     }
                     else
                     {
@@ -123,7 +123,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             }
 
             // Process payload absorptions
-            foreach (var (itemEntity, yieldValue) in absorbedCarryables)
+            foreach (var (itemEntity, yieldValue, isTreasure, rewardCap) in absorbedCarryables)
             {
                 var carryable = world.GetComponent<CarryableComponent>(itemEntity);
 
@@ -145,6 +145,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 {
                     var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
                     nestComp.IncubatingMinions += yieldValue;
+                    if (isTreasure)
+                    {
+                        nestComp.MaxSquadCapacity += rewardCap;
+                    }
                     world.AddComponent(nestEntity, nestComp);
                 }
 

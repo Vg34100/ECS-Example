@@ -1,0 +1,143 @@
+using System;
+using System.Linq;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Pikmin3D.Components;
+using ECS_Base.Mechanics.Rendering3D.Components;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.Pikmin3D.Systems
+{
+    public class BossCreatureSystem
+    {
+        private readonly Random _random = new Random();
+
+        public void Update(World world, float deltaTime)
+        {
+            var leaderEntity = world.Query<SquadLeaderComponent, Transform3DComponent>().FirstOrDefault();
+
+            foreach (var entity in world.Query<HostileCreatureComponent, Transform3DComponent>())
+            {
+                var creature = world.GetComponent<HostileCreatureComponent>(entity);
+                var transform = world.GetComponent<Transform3DComponent>(entity);
+
+                if (creature.IsDead) continue;
+
+                // 1. WOLLYWOG STOMPER BEAST
+                if (creature.IsStomper)
+                {
+                    switch (creature.State)
+                    {
+                        case CreatureState.Wandering:
+                        case CreatureState.Chasing:
+                            creature.AttackTimer += deltaTime;
+                            if (creature.AttackTimer >= 4.0f)
+                            {
+                                creature.AttackTimer = 0f;
+                                creature.State = CreatureState.Jumping;
+                                creature.StateTimer = 1.2f;
+
+                                Vector3 targetPos = transform.Position;
+                                if (leaderEntity != null && world.TryGetComponent<Transform3DComponent>(leaderEntity, out var leaderTrans))
+                                {
+                                    targetPos = leaderTrans.Position;
+                                }
+                                creature.StompTargetPos = targetPos;
+                            }
+                            break;
+
+                        case CreatureState.Jumping:
+                            creature.StateTimer -= deltaTime;
+                            transform.Position.Y += 8.0f * deltaTime; // Air jump elevation
+
+                            if (creature.StateTimer <= 0f)
+                            {
+                                creature.State = CreatureState.Stomping;
+                                creature.StateTimer = 0.3f;
+                                transform.Position = creature.StompTargetPos + new Vector3(0f, 0.6f, 0f);
+
+                                // Crush grounded minions in stomp radius
+                                float stompRadius = 3.5f;
+                                foreach (var mEnt in world.Query<MinionComponent, Transform3DComponent>().ToList())
+                                {
+                                    var mComp = world.GetComponent<MinionComponent>(mEnt);
+                                    var mTrans = world.GetComponent<Transform3DComponent>(mEnt);
+
+                                    if (mComp.State == MinionState.Idle || mComp.State == MinionState.Following)
+                                    {
+                                        if (Vector3.Distance(transform.Position, mTrans.Position) <= stompRadius)
+                                        {
+                                            SpawnSoulEffect(world, mTrans.Position, MinionComponent.GetColor(mComp.Type));
+                                            world.RemoveEntity(mEnt);
+                                        }
+                                    }
+                                }
+                            }
+                            break;
+
+                        case CreatureState.Stomping:
+                            creature.StateTimer -= deltaTime;
+                            if (creature.StateTimer <= 0f)
+                            {
+                                creature.State = CreatureState.Wandering;
+                                creature.StateTimer = 0f;
+                                transform.Position.Y = 0.6f;
+                            }
+                            break;
+                    }
+                }
+
+                // 2. BURROWING SNAGRET SNAKE BEAST
+                if (creature.IsBurrower)
+                {
+                    switch (creature.State)
+                    {
+                        case CreatureState.Burrowed:
+                            transform.Position.Y = -2.0f; // Underground
+                            if (leaderEntity != null && world.TryGetComponent<Transform3DComponent>(leaderEntity, out var lTrans))
+                            {
+                                if (Vector3.Distance(transform.Position, lTrans.Position) <= creature.DetectionRadius)
+                                {
+                                    creature.State = CreatureState.Erupting;
+                                    creature.StateTimer = 0.8f;
+                                    transform.Position = lTrans.Position + new Vector3(0f, -2.0f, 0f);
+                                }
+                            }
+                            break;
+
+                        case CreatureState.Erupting:
+                            creature.StateTimer -= deltaTime;
+                            transform.Position.Y = MathF.Min(0.6f, transform.Position.Y + 6.0f * deltaTime);
+
+                            if (creature.StateTimer <= 0f)
+                            {
+                                creature.State = CreatureState.Chasing;
+                                creature.StateTimer = 0f;
+                                transform.Position.Y = 0.6f;
+                            }
+                            break;
+
+                        case CreatureState.Chasing:
+                            creature.StateTimer += deltaTime;
+                            if (creature.StateTimer >= 6.0f)
+                            {
+                                creature.State = CreatureState.Burrowed;
+                                creature.StateTimer = 0f;
+                            }
+                            break;
+                    }
+                }
+
+                world.AddComponent(entity, creature);
+                world.AddComponent(entity, transform);
+            }
+        }
+
+        private static void SpawnSoulEffect(World world, Vector3 pos, Color color)
+        {
+            var soul = world.CreateEntity();
+            world.AddComponent(soul, new Transform3DComponent(pos + new Vector3(0f, 0.4f, 0f)));
+            world.AddComponent(soul, new MinionSoulEffectComponent(color));
+            world.AddComponent(soul, new Primitive3DComponent(Primitive3DType.Cube, new Color(color.R, color.G, color.B, (byte)180), new Vector3(0.25f, 0.25f, 0.25f)));
+        }
+    }
+}

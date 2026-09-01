@@ -11,6 +11,13 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         Winged  // Flyer: Flies over chasms/water/walls, carries overhead
     }
 
+    public enum MinionGrowth
+    {
+        Leaf,
+        Bud,
+        Flower
+    }
+
     public enum MinionState
     {
         Following,
@@ -18,7 +25,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         Attacking,
         Carrying,
         Panicking,
-        Idle
+        Idle,
+        Pushing,
+        BuildingBridge
     }
 
     public enum HazardType
@@ -34,7 +43,11 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         TelegraphingShake,
         ShakingOff,
         TelegraphingBite,
-        Biting
+        Biting,
+        Jumping,
+        Stomping,
+        Burrowed,
+        Erupting
     }
 
     /// <summary>
@@ -43,6 +56,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
     public struct MinionComponent
     {
         public MinionType Type;
+        public MinionGrowth Growth;
         public MinionState State;
         public int LeaderEntityId;
         public int TargetEntityId;
@@ -56,6 +70,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public MinionComponent(int leaderId, Vector3 formationOffset, MinionType type = MinionType.Red)
         {
             Type = type;
+            Growth = MinionGrowth.Leaf;
             State = MinionState.Following;
             LeaderEntityId = leaderId;
             TargetEntityId = -1;
@@ -66,6 +81,13 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             PanicTimer = 0f;
             PanicHazard = HazardType.Fire;
         }
+
+        public readonly float SpeedMultiplier => Growth switch
+        {
+            MinionGrowth.Flower => 1.4f,
+            MinionGrowth.Bud => 1.2f,
+            _ => 1.0f
+        };
 
         public static Color GetColor(MinionType type) => type switch
         {
@@ -90,6 +112,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float AimDistance;
         public MinionType SelectedType;
         public bool IsSwarming;
+        public int LockedTargetEntityId;
 
         public SquadLeaderComponent(int maxSquadSize = 50)
         {
@@ -101,6 +124,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             AimDistance = 6f;
             SelectedType = MinionType.Red;
             IsSwarming = false;
+            LockedTargetEntityId = -1;
         }
     }
 
@@ -157,8 +181,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public int MinionValue;
         public Vector3 Size;
         public Color Color;
+        public bool IsTreasure;
+        public int CapacityReward;
 
-        public CarryableComponent(string name, int requiredMinions, int maxMinions, int minionValue, Vector3 size, Color color)
+        public CarryableComponent(string name, int requiredMinions, int maxMinions, int minionValue, Vector3 size, Color color, bool isTreasure = false, int capacityReward = 0)
         {
             Name = name;
             RequiredMinions = requiredMinions;
@@ -168,6 +194,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             MinionValue = minionValue;
             Size = size;
             Color = color;
+            IsTreasure = isTreasure;
+            CapacityReward = capacityReward;
         }
 
         public readonly bool IsLifted => AttachedMinionIds != null && AttachedMinionIds.Count >= RequiredMinions;
@@ -187,8 +215,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float SpawnTimer;
         public Vector3 LandingZoneOffset;
         public bool MenuOpen;
+        public int MaxSquadCapacity;
 
-        public MinionNestComponent(int initialStored = 5)
+        public MinionNestComponent(int initialStored = 5, int maxCapacity = 50)
         {
             RedStored = initialStored;
             BlueStored = initialStored;
@@ -199,6 +228,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             SpawnTimer = 0f;
             LandingZoneOffset = new Vector3(0f, 0.5f, 2.5f);
             MenuOpen = false;
+            MaxSquadCapacity = maxCapacity;
         }
 
         public readonly int TotalStored => RedStored + BlueStored + YellowStored + WingedStored;
@@ -226,13 +256,18 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public CreatureState State;
         public float StateTimer;
 
-        public HostileCreatureComponent(string name, float health, float damage, int pelletYield)
+        // Wollywog / Snagret special abilities
+        public bool IsStomper;
+        public bool IsBurrower;
+        public Vector3 StompTargetPos;
+
+        public HostileCreatureComponent(string name, float health, float damage, int pelletYield, bool isStomper = false, bool isBurrower = false)
         {
             Name = name;
             MaxHealth = health;
             CurrentHealth = health;
-            DetectionRadius = 8f;
-            AttackRadius = 1.8f;
+            DetectionRadius = 9f;
+            AttackRadius = 2.0f;
             AttackCooldown = 1.5f;
             AttackTimer = 0f;
             Damage = damage;
@@ -243,6 +278,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             WanderTarget = Vector3.Zero;
             State = CreatureState.Wandering;
             StateTimer = 0f;
+            IsStomper = isStomper;
+            IsBurrower = isBurrower;
+            StompTargetPos = Vector3.Zero;
         }
 
         public readonly bool IsDead => CurrentHealth <= 0f;
@@ -285,24 +323,20 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
     }
 
     /// <summary>
-    /// Unfinished Bridge Obstacle.
+    /// Nectar Pool dropped on ground for leveling minions to Flower stage.
     /// </summary>
-    public struct BridgeConstructionComponent
+    public struct NectarPoolComponent
     {
-        public int RequiredTiles;
-        public int PlacedTiles;
-        public Vector3 StartPos;
-        public Vector3 EndPos;
+        public int RemainingUses;
+        public float Radius;
 
-        public BridgeConstructionComponent(int requiredTiles, Vector3 startPos, Vector3 endPos)
+        public NectarPoolComponent(int uses = 8, float radius = 2.0f)
         {
-            RequiredTiles = requiredTiles;
-            PlacedTiles = 0;
-            StartPos = startPos;
-            EndPos = endPos;
+            RemainingUses = uses;
+            Radius = radius;
         }
 
-        public readonly bool IsComplete => PlacedTiles >= RequiredTiles;
+        public readonly bool IsEmpty => RemainingUses <= 0;
     }
 
     /// <summary>
@@ -311,6 +345,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
     public struct PushableBoulderComponent
     {
         public int RequiredPushers;
+        public List<int> AttachedPusherIds;
         public Vector3 PushDirection;
         public float TargetDistance;
         public float MovedDistance;
@@ -318,9 +353,65 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public PushableBoulderComponent(int requiredPushers, Vector3 direction, float distance)
         {
             RequiredPushers = requiredPushers;
-            PushDirection = direction;
+            AttachedPusherIds = new List<int>();
+            PushDirection = Vector3.Normalize(direction);
             TargetDistance = distance;
             MovedDistance = 0f;
+        }
+
+        public readonly bool IsComplete => MovedDistance >= TargetDistance;
+    }
+
+    /// <summary>
+    /// Unfinished Bridge Obstacle.
+    /// </summary>
+    public struct BridgeConstructionComponent
+    {
+        public int RequiredPlanks;
+        public int DeliveredPlanks;
+        public Vector3 StartPos;
+        public Vector3 EndPos;
+
+        public BridgeConstructionComponent(int requiredPlanks, Vector3 startPos, Vector3 endPos)
+        {
+            RequiredPlanks = requiredPlanks;
+            DeliveredPlanks = 0;
+            StartPos = startPos;
+            EndPos = endPos;
+        }
+
+        public readonly bool IsComplete => DeliveredPlanks >= RequiredPlanks;
+    }
+
+    /// <summary>
+    /// Mushroom Spring Launch Pad.
+    /// </summary>
+    public struct MushroomBouncePadComponent
+    {
+        public Vector3 TargetLandingPos;
+        public float LaunchForce;
+
+        public MushroomBouncePadComponent(Vector3 landingPos, float force = 14f)
+        {
+            TargetLandingPos = landingPos;
+            LaunchForce = force;
+        }
+    }
+
+    /// <summary>
+    /// Guide Signpost with floating label text in testing sectors.
+    /// </summary>
+    public struct TestGuideSignComponent
+    {
+        public string Title;
+        public string Instructions;
+        public Color TextColor;
+
+        public TestGuideSignComponent(string title, string instructions, Color color)
+        {
+            Title = title;
+            Instructions = instructions;
+            TextColor = color;
         }
     }
 

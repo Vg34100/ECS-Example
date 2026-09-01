@@ -11,133 +11,92 @@ using ECS_Base.Mechanics.Interactive.Components;
 namespace ECS_Base.Mechanics.Hike.Data
 {
     /// <summary>
-    /// Solid Mountain Massif Realm Generator:
-    /// Clean entity creation without overlaying raw shape rectangle components on world entities.
+    /// Test Gym Sector Mountain Generator:
+    /// 5 Blocked-Out Sectors with Floating Guidance Text Signs for testing each mechanic.
     /// </summary>
     public static class HikeGeneratorSystem
     {
         public static void GenerateVectorMountain(World world)
         {
-            // =========================================================================
-            // REGION 1: FOOTHILLS VALLEY & MEADOW (Y: 450 to 700)
-            // =========================================================================
-            // Solid Ground Base
-            CreateVectorPlatform(world, new Vector2(-400, 680), 1800, 50, new Color(42, 138, 92));
+            // Outer Mountain Boundaries
+            CreateVectorWall(world, new Vector2(-500, -1850), 40, 2600, new Color(55, 65, 80));
+            CreateVectorWall(world, new Vector2(2450, -1850), 40, 2600, new Color(55, 65, 80));
 
-            // West Mountain Wall Base
-            CreateVectorWall(world, new Vector2(-420, -1650), 40, 2380, new Color(55, 65, 80));
-
-            // East Mountain Boundary Wall
-            CreateVectorWall(world, new Vector2(1380, -1650), 40, 2380, new Color(55, 65, 80));
-
-            // Sloped Hill Ridge 1 (West Meadow Hill slope for Slope Surfing!)
-            CreateVectorPlatform(world, new Vector2(-300, 580), 300, 28, new Color(55, 160, 110));
-
-            // Stepping ledges into East & West Regional Branches
-            CreateVectorPlatform(world, new Vector2(140, 560), 220, 24, new Color(55, 160, 110));
-            CreateVectorPlatform(world, new Vector2(440, 480), 240, 24, new Color(55, 160, 110));
-
-            // Foothills Campfire Station
-            CreateCampfire(world, new Vector2(240, 626));
-
-            // NPC 1: Ranger Barnaby at Foothills Base
-            var ranger = world.CreateEntity();
-            world.AddComponent(ranger, new PositionComponent(80, 642));
-            world.AddComponent(ranger, new DialogueComponent(
-                "Ranger Barnaby",
-                new[]
-                {
-                    "Welcome to Hawk Peak Realm! The mountain branches into two paths.",
-                    "West leads into the Gravity Crystal Caves; East leads up the Sky Spires.",
-                    "Hold [E] at cyan star nodes to pull back like an ANGRY BIRDS SLINGSHOT and launch in any 360 direction!",
-                    "Collect Golden Feathers to unlock mid-air double-jump wing flaps!"
-                },
-                triggerRadius: 85f
-            ));
-
-            // Feather 1 on Foothills Ledge
-            SpawnGoldenFeather(world, new Vector2(520, 440));
+            // Base Ground Floor
+            CreateVectorPlatform(world, new Vector2(-480, 680), 2900, 60, new Color(42, 138, 92));
 
             // =========================================================================
-            // REGION 2: WEST CRYSTAL CAVERNS & GRAVITY CHAMBER (X: -600 to -100, Y: -450 to 350)
+            // SECTOR 1: SLOPE SURFING & RAMP LAUNCH ZONE (X: -400 to 200, Y: 400 to 680)
             // =========================================================================
-            // Contiguous Cavern Floor
-            CreateVectorPlatform(world, new Vector2(-380, 360), 460, 28, new Color(75, 85, 110));
-            CreateVectorPlatform(world, new Vector2(-380, 100), 340, 28, new Color(75, 85, 110));
+            CreateFloatingText(world, new Vector2(-360, 440), "SECTOR 1: SLOPE SURFING & RAMP LAUNCH\nHold [S/DOWN] downhill to build kinetic speed!\nPress [SPACE] at hill lip to LAUNCH across gap!", new Color(255, 230, 140));
 
-            // Contiguous Cavern Roof / Ceiling for Stable Inverted Gravity Ceiling Walking
-            CreateVectorPlatform(world, new Vector2(-380, -260), 440, 36, new Color(75, 85, 110));
+            // Steep downhill surf slope
+            CreateVectorPlatform(world, new Vector2(-380, 560), 320, 30, new Color(55, 160, 110));
+            CreateVectorPlatform(world, new Vector2(-80, 620), 160, 24, new Color(55, 160, 110));
 
-            // Gravity Inversion Cave Zone
-            CreateGravityCave(world, new Vector2(-380, -220), 420, 300);
-
-            // Resonance Gate inside Cavern (Unlocked by Sonar Echo Pulse 'Q')
-            CreateResonanceGate(world, new Vector2(-280, 20f));
-
-            // Feather 2 inside Crystal Cavern
-            SpawnGoldenFeather(world, new Vector2(-320, -200));
-
-            // Slingshot Tether Node inside Cavern chasm
-            CreateTetherNode(world, new Vector2(-120, 180));
+            // Slopes Ramp Lip Landing Ledge
+            CreateVectorPlatform(world, new Vector2(180, 520), 200, 26, new Color(55, 160, 110));
+            SpawnGoldenFeather(world, new Vector2(260, 470));
 
             // =========================================================================
-            // REGION 3: EAST SKY SPIRES & WIND SHAFTS (X: 650 to 1200, Y: -600 to 350)
+            // SECTOR 2: WALL CLIMBING & LEDGE CORNER VAULT ZONE (X: 350 to 800, Y: 150 to 680)
             // =========================================================================
-            // East Cliff Overhangs
-            CreateVectorPlatform(world, new Vector2(700, 360), 340, 28, new Color(85, 105, 128));
-            CreateVectorPlatform(world, new Vector2(820, 120), 300, 28, new Color(85, 105, 128));
-            CreateVectorPlatform(world, new Vector2(660, -180), 320, 28, new Color(85, 105, 128));
+            CreateFloatingText(world, new Vector2(400, 240), "SECTOR 2: WALL CLIMB & LEDGE VAULT\nHold [W/UP] near wall to climb.\nAuto-vaults smoothly over top ledge at top!", new Color(180, 230, 255));
 
-            // Mid-Cliffs Campfire Station
-            CreateCampfire(world, new Vector2(850, 66));
-
-            // Vertical Updraft Wind Shaft 1 (East Chasm - Animated Cyan Wind Currents!)
-            CreateUpdraft(world, new Vector2(1040, -150), 130, 520, 680f);
-
-            // Angry Birds Slingshot Tether Nodes across East Chasm
-            CreateTetherNode(world, new Vector2(600, 260));
-            CreateTetherNode(world, new Vector2(800, -320));
-
-            // NPC 2: Hiker Pippin on East Sky Cliff
-            var hiker = world.CreateEntity();
-            world.AddComponent(hiker, new PositionComponent(890, 82));
-            world.AddComponent(hiker, new DialogueComponent(
-                "Pippin the Hiker",
-                new[]
-                {
-                    "Phew! The animated updraft wind shaft to the right is soaring!",
-                    "Hold [GLIDE / SPACE] inside the wind shaft to ride the currents up!",
-                    "Hawk Peak Summit is straight above through the upper spires!"
-                },
-                triggerRadius: 80f
-            ));
-
-            // Feather 3 on East Sky Ledge
-            SpawnGoldenFeather(world, new Vector2(700, -220));
+            // Vertical Wall Ledge Structure
+            CreateVectorWall(world, new Vector2(480, 320), 36, 320, new Color(75, 95, 120));
+            CreateVectorPlatform(world, new Vector2(516, 320), 220, 28, new Color(85, 105, 130)); // Top Ledge to vault onto!
+            SpawnGoldenFeather(world, new Vector2(620, 270));
 
             // =========================================================================
-            // REGION 4: HAWK PEAK SUMMIT RIDGE (X: 0 to 900, Y: -1600 to -700)
+            // SECTOR 3: 360° ANGRY BIRDS SLINGSHOT ZONE (X: 850 to 1400, Y: -100 to 500)
             // =========================================================================
-            // Upper Mountain Ridge Spires
-            CreateVectorPlatform(world, new Vector2(140, -650), 320, 28, new Color(150, 175, 205));
-            CreateVectorPlatform(world, new Vector2(500, -880), 320, 28, new Color(175, 195, 225));
-            CreateVectorPlatform(world, new Vector2(220, -1180), 340, 28, new Color(200, 218, 240));
+            CreateFloatingText(world, new Vector2(900, 180), "SECTOR 3: 360 ANGRY BIRDS SLINGSHOT\nHold [E] + Movement Keys to aim & stretch band.\nRelease [E] for 1-frame IMPULSE momentum launch!", new Color(255, 180, 80));
 
-            // Slingshot Tether Node to Summit Spire
-            CreateTetherNode(world, new Vector2(460, -1020));
+            CreateVectorPlatform(world, new Vector2(850, 480), 220, 28, new Color(85, 105, 130));
+            CreateTetherNode(world, new Vector2(960, 360));
+            CreateTetherNode(world, new Vector2(1200, 180));
 
-            // Vertical Updraft Wind Shaft 2 (Summit Ascent)
-            CreateUpdraft(world, new Vector2(160, -1350), 120, 540, 720f);
+            CreateVectorPlatform(world, new Vector2(1300, 120), 240, 28, new Color(85, 105, 130));
+            SpawnGoldenFeather(world, new Vector2(1400, 70));
 
-            // Hawk Peak Summit Platform
-            CreateVectorPlatform(world, new Vector2(340, -1600), 400, 40, new Color(230, 242, 255));
+            // =========================================================================
+            // SECTOR 4: INVERTED GRAVITY CRYSTAL CAVERN ZONE (X: 1550 to 2100, Y: -300 to 400)
+            // =========================================================================
+            CreateFloatingText(world, new Vector2(1600, 100), "SECTOR 4: INVERTED GRAVITY CAVERN\nEnter purple box to invert gravity &\nwalk stably upside-down on ceiling!", new Color(210, 130, 255));
 
-            // Summit Monument Victory Flag
+            // Cavern Floor & Ceiling
+            CreateVectorPlatform(world, new Vector2(1580, 340), 480, 30, new Color(75, 85, 110));
+            CreateVectorPlatform(world, new Vector2(1580, -220), 480, 36, new Color(75, 85, 110)); // Ceiling
+
+            CreateGravityCave(world, new Vector2(1580, -180), 480, 480);
+            SpawnGoldenFeather(world, new Vector2(1820, -160));
+
+            // =========================================================================
+            // SECTOR 5: HAWK PEAK SUMMIT & DYNAMIC CAMERA LOOKOUT (Y: -1600 to -800)
+            // =========================================================================
+            CreateFloatingText(world, new Vector2(400, -1350), "SECTOR 5: HAWK PEAK SUMMIT LOOKOUT\nObserve dynamic camera zoom-out panoramic view at peak!", new Color(255, 240, 180));
+
+            CreateVectorPlatform(world, new Vector2(300, -1200), 500, 36, new Color(200, 218, 240));
+            CreateVectorPlatform(world, new Vector2(400, -1600), 400, 40, new Color(230, 242, 255));
+
             var peakFlag = world.CreateEntity();
-            world.AddComponent(peakFlag, new PositionComponent(520, -1645));
+            world.AddComponent(peakFlag, new PositionComponent(580, -1645));
 
-            // Feather 4 near Summit Ridge
-            SpawnGoldenFeather(world, new Vector2(280, -1220));
+            // Rest Stations & NPCs
+            CreateCampfire(world, new Vector2(-220, 506));
+            CreateCampfire(world, new Vector2(1360, 66));
+
+            var ranger = world.CreateEntity();
+            world.AddComponent(ranger, new PositionComponent(-300, 522));
+            world.AddComponent(ranger, new DialogueComponent("Ranger Barnaby", new[] { "Welcome to the Vector Hike Test Gym!", "Explore Sectors 1 through 5 to test all refined movement systems!" }));
+        }
+
+        private static void CreateFloatingText(World world, Vector2 pos, string text, Color color)
+        {
+            var sign = world.CreateEntity();
+            world.AddComponent(sign, new PositionComponent(pos.X, pos.Y));
+            world.AddComponent(sign, new FloatingTextComponent(text, color, 0.65f));
         }
 
         private static void CreateVectorPlatform(World world, Vector2 pos, int width, int height, Color color)
@@ -157,13 +116,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(wall, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(width, height)));
         }
 
-        private static void CreateUpdraft(World world, Vector2 pos, int width, int height, float force)
-        {
-            var updraft = world.CreateEntity();
-            world.AddComponent(updraft, new PositionComponent(pos.X, pos.Y));
-            world.AddComponent(updraft, WindZoneComponent.CreateUpdraft(new Rectangle(0, 0, width, height), force));
-        }
-
         private static void SpawnGoldenFeather(World world, Vector2 pos)
         {
             var feather = world.CreateEntity();
@@ -177,7 +129,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         {
             var node = world.CreateEntity();
             world.AddComponent(node, new PositionComponent(pos.X, pos.Y));
-            world.AddComponent(node, new TetherNodeComponent(radius: 110f, launchForce: 850f));
+            world.AddComponent(node, new TetherNodeComponent(radius: 110f, launchForce: 820f));
         }
 
         private static void CreateGravityCave(World world, Vector2 pos, int width, int height)
@@ -185,13 +137,6 @@ namespace ECS_Base.Mechanics.Hike.Data
             var cave = world.CreateEntity();
             world.AddComponent(cave, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(cave, GravityZoneComponent.CreateInvertedCave(new Rectangle(0, 0, width, height)));
-        }
-
-        private static void CreateResonanceGate(World world, Vector2 pos)
-        {
-            var gate = world.CreateEntity();
-            world.AddComponent(gate, new PositionComponent(pos.X, pos.Y));
-            world.AddComponent(gate, new ResonanceGateComponent(triggerRadius: 280f));
         }
 
         private static void CreateCampfire(World world, Vector2 pos)
