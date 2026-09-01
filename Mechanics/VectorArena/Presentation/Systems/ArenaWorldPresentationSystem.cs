@@ -12,6 +12,7 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Story;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -248,6 +249,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private void DrawFeedback(World world)
         {
+            // The Relay is an authored mission objective, not just another invisible target.
+            // Its ring and quiet enemy tethers make the siege readable at a glance.
+            foreach (var relay in world.Query<ArenaStoryRelayComponent, PositionComponent>())
+            {
+                var relayData = world.GetComponent<ArenaStoryRelayComponent>(relay);
+                Vector2 relayCenter = world.GetComponent<PositionComponent>(relay).Value + new Vector2(18f);
+                float integrity = MathHelper.Clamp(relayData.Integrity / 100f, 0f, 1f);
+                Color ringColor = integrity > .5f ? new Color(104, 228, 240, 190) : new Color(255, 158, 98, 200);
+                DrawSmoothCircle(relayCenter, 44f, new Color(ringColor.R, ringColor.G, ringColor.B, (byte)34));
+                DrawPolygon(Octagon(relayCenter, 44f), ringColor, 2f);
+                foreach (var attacker in world.Query<ArenaStoryRelayTargetComponent, PositionComponent, StatsComponent>())
+                {
+                    if (world.GetComponent<StatsComponent>(attacker).IsDead) continue;
+                    Vector2 source = ArenaEnemySystem.GetCenter(world, attacker, world.GetComponent<PositionComponent>(attacker).Value);
+                    DrawLine(source, relayCenter, new Color(ringColor.R, ringColor.G, ringColor.B, (byte)45), 1f);
+                }
+            }
             // Support effects are intentionally rendered from the same relationship components that apply damage modifiers.
             foreach (var provider in world.Query<NearbyAllyProtectionComponent, PositionComponent, StatsComponent>())
             {

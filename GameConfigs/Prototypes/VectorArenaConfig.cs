@@ -237,6 +237,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             var storyObjective = world.CreateEntity();
             world.AddComponent(storyObjective, new UITextComponent(null, "", new Vector2(640, 108)) { Color = new Color(185, 224, 241), Scale = .75f, Alignment = TextAlignment.Center });
             world.AddComponent(storyObjective, new ArenaStoryObjectiveTextComponent());
+            var storyTitle = world.CreateEntity();
+            world.AddComponent(storyTitle, new UITextComponent(null, "", new Vector2(640, 245)) { Color = new Color(255, 224, 141), Scale = 1.15f, Alignment = TextAlignment.Center });
+            world.AddComponent(storyTitle, new ArenaStoryTitleTextComponent());
             var upgradeMenu = world.CreateEntity();
             world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "LEVEL UP"));
             world.AddComponent(upgradeMenu, new ArenaUpgradeMenuComponent());

@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
@@ -166,7 +167,15 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 world.AddComponent(entity, display);
             }
             bool hasBoss = false; float bossHealth = 0f, bossMax = 1f; string bossName = string.Empty;
-            foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>()) { var stats = world.GetComponent<StatsComponent>(boss); var kind = world.GetComponent<ArenaBossComponent>(boss).Kind; hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth; bossName = kind == ArenaBossKind.Eye ? "THE WATCHER" : kind == ArenaBossKind.Worm ? "THE DIVIDER" : "THE FALSE MIND"; break; }
+            foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>())
+            {
+                var stats = world.GetComponent<StatsComponent>(boss);
+                var kind = world.GetComponent<ArenaBossComponent>(boss).Kind;
+                hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth;
+                bossName = kind == ArenaBossKind.Eye ? "THE WATCHER" : kind == ArenaBossKind.Worm ? "THE DIVIDER" : "THE FALSE MIND";
+                if (world.TryGetComponent<BossPresentationComponent>(boss, out var presentation) && !string.IsNullOrWhiteSpace(presentation.Name)) bossName = presentation.Name;
+                break;
+            }
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaBossBarComponent>())
             { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = hasBoss ? bossHealth : 0; bar.MaxValue = hasBoss ? bossMax : 1; bar.Visible = hasBoss && !frontEndOpen && !upgradeOpen && !run.IsGameOver; world.AddComponent(entity, bar); }
             foreach (var entity in world.Query<UITextComponent, ArenaBossNameTextComponent>())

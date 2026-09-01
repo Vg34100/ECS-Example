@@ -24,11 +24,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public bool Active, AwaitingBriefing, RouteChoice, InRun, Failed;
         public bool FirstEventSent, HalfEventSent, FinaleCollapseStarted;
         public int Mission, Spawned, KillsAtStart;
-        public float SpawnTimer, Remaining, Elapsed, FinaleCollapseRemaining;
+        public float SpawnTimer, Remaining, Elapsed, FinaleCollapseRemaining, TitleCardRemaining;
     }
     public struct ArenaStoryMenuComponent { }
     public struct ArenaStoryDialogueTextComponent { }
     public struct ArenaStoryObjectiveTextComponent { }
+    public struct ArenaStoryTitleTextComponent { }
     public struct ArenaStoryRelayComponent { public float Integrity; public ArenaStoryRelayComponent(float integrity = 100f) { Integrity = integrity; } }
     /// <summary>Static authored geometry, cleared between Story missions and never used by Arcade.</summary>
     public struct ArenaStoryObstacleComponent { }
@@ -63,6 +64,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 }
                 if (!story.Active || story.AwaitingBriefing) continue;
                 story.Elapsed += deltaTime;
+                story.TitleCardRemaining = Math.Max(0f, story.TitleCardRemaining - deltaTime);
                 story.Remaining -= deltaTime;
                 if (story.Mission == 0) UpdateSignalWake(world, ref story, deltaTime);
                 if (story.Mission == 1) UpdateDebrisRun(world, ref story, deltaTime);
@@ -153,7 +155,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
                 if (!story.InRun) story.InRun = true;
-                story.Active = true; story.AwaitingBriefing = false; story.Failed = false; story.Spawned = 0; story.SpawnTimer = .7f; story.Elapsed = 0f; story.FirstEventSent = false; story.HalfEventSent = false; story.FinaleCollapseStarted = false; story.FinaleCollapseRemaining = -1f;
+                story.Active = true; story.AwaitingBriefing = false; story.Failed = false; story.Spawned = 0; story.SpawnTimer = .7f; story.Elapsed = 0f; story.FirstEventSent = false; story.HalfEventSent = false; story.FinaleCollapseStarted = false; story.FinaleCollapseRemaining = -1f; story.TitleCardRemaining = 2.6f;
                 if (story.Mission == 3) story.RouteChoice = routeChoice == 1;
                 story.KillsAtStart = GetRun(world).Kills;
                 story.Remaining = story.Mission == 1 ? 42f : story.Mission == 2 ? 34f : 999f;
@@ -294,7 +296,20 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>().ToList())
             {
                 var stats = world.GetComponent<StatsComponent>(boss);
-                if (!stats.IsDead) { alive = true; if (!story.HalfEventSent && stats.HealthPercentage <= .5f) { story.HalfEventSent = true; StartEventDialogue(world, "WATCHER LOCK FRACTURING. ITS DASH WINDOW IS SHORTER NOW."); } }
+                if (!stats.IsDead)
+                {
+                    alive = true;
+                    if (!story.HalfEventSent && stats.HealthPercentage <= .5f)
+                    {
+                        story.HalfEventSent = true;
+                        if (world.TryGetComponent<BossPresentationComponent>(boss, out var presentation))
+                        {
+                            presentation.Name = "THE WATCHER // PHASE 02: FRACTURE";
+                            world.AddComponent(boss, presentation);
+                        }
+                        StartEventDialogue(world, "PHASE 02 // FRACTURE. WATCHER DASH WINDOWS ARE NOW SHORTER.");
+                    }
+                }
             }
             if (!alive && !story.FinaleCollapseStarted)
             {
@@ -322,7 +337,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             world.AddComponent(boss, new ArenaBossComponent(ArenaBossKind.Eye));
             world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 58f));
             world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
-            world.AddComponent(boss, new BossPresentationComponent(rescueRoute ? "THE WATCHER // RESCUE LOCK" : "THE WATCHER // ASSAULT LOCK"));
+            world.AddComponent(boss, new BossPresentationComponent("THE WATCHER // PHASE 01: LOCK"));
             world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));
             world.AddComponent(boss, new ArenaVisualComponent(new Vector2(104), new Color(220, 72, 92), Color.Black, 3f, ArenaGlyphType.Octagon));
             world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f));
@@ -595,8 +610,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 2 => new[] { "Relay core exposed. Protect it long enough to lock the signal.", "They know what the core can do. Hold the line." },
                 3 => new[] { "Two routes. Assault is fast; rescue keeps the signal intact.", "Your vector decides what survives." },
                 _ => storyRoute(world)
-                    ? new[] { "The rescue vector held. The Watcher has a stronger lock—but the relay is with us.", "Break the lock before it reaches the restored signal." }
-                    : new[] { "The assault vector exposed it. The Watcher is moving faster than the signal can track.", "Read the dash tell. Break its lock before it breaks ours." }
+                    ? new[] { "RESCUE VECTOR CONFIRMED. The relay is with us.", "THE WATCHER // PHASE 01: LOCK. Break it before it reaches the restored signal." }
+                    : new[] { "ASSAULT VECTOR CONFIRMED. The lock is moving faster than the signal can track.", "THE WATCHER // PHASE 01: LOCK. Read the dash tell and break it." }
             };
             var dialogue = world.CreateEntity();
             world.AddComponent(dialogue, new CampaignDialogueSequenceComponent("NOVA // RELAY CONTROL", lines, new[] { 3.6f, 3.6f }));
@@ -619,6 +634,19 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             { var d = world.GetComponent<CampaignDialogueSequenceComponent>(entity); if (d.Active) { speaker = d.Speaker; line = d.Lines[d.LineIndex]; break; } }
             foreach (var textEntity in world.Query<UITextComponent, ArenaStoryDialogueTextComponent>())
             { var text = world.GetComponent<UITextComponent>(textEntity); text.Text = string.IsNullOrEmpty(line) ? string.Empty : $"{speaker}\n{line}"; world.AddComponent(textEntity, text); }
+            foreach (var textEntity in world.Query<UITextComponent, ArenaStoryTitleTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(textEntity);
+                text.Text = string.Empty;
+                foreach (var e in world.Query<ArenaStoryComponent>())
+                {
+                    var story = world.GetComponent<ArenaStoryComponent>(e);
+                    if (!story.Active || story.TitleCardRemaining <= 0f) continue;
+                    string objective = story.Mission switch { 0 => "CLEAR THE SIGNAL", 1 => "REACH THE EXIT BEACON", 2 => "DEFEND AND REPAIR THE RELAY", 3 => story.RouteChoice ? "RESCUE VECTOR" : "ASSAULT VECTOR", _ => "BREAK THE WATCHER LOCK" };
+                    text.Text = $"MISSION {story.Mission + 1:00} // {Names[story.Mission]}\n{objective}";
+                }
+                world.AddComponent(textEntity, text);
+            }
             foreach (var textEntity in world.Query<UITextComponent, ArenaStoryObjectiveTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(textEntity);

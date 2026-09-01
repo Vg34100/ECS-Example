@@ -25,6 +25,15 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 if (world.GetComponent<CampaignDialogueSequenceComponent>(entity).Active) { active = true; break; }
             if (!ArenaStorySystem.IsActive(world)) return;
             _spriteBatch.Begin();
+            foreach (var storyEntity in world.Query<ArenaStoryComponent>())
+            {
+                var story = world.GetComponent<ArenaStoryComponent>(storyEntity);
+                if (story.TitleCardRemaining <= 0f) continue;
+                float alpha = MathHelper.Clamp(story.TitleCardRemaining / .4f, 0f, 1f);
+                var title = new Rectangle(365, 215, 550, 72);
+                _spriteBatch.Draw(_pixel, title, new Color((byte)10, (byte)16, (byte)27, (byte)(220f * alpha)));
+                _spriteBatch.Draw(_pixel, new Rectangle(title.X, title.Bottom - 2, title.Width, 2), new Color((byte)255, (byte)214, (byte)114, (byte)(220f * alpha)));
+            }
             if (active)
             {
                 var panel = new Rectangle(232, 132, 816, 60);
