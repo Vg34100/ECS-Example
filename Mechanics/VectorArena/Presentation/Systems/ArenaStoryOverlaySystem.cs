@@ -1,5 +1,8 @@
 using ECS_Base.Mechanics.Campaign.Components;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.PlayerController.Components;
+using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Story;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -30,9 +33,17 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 var story = world.GetComponent<ArenaStoryComponent>(storyEntity);
                 if (story.TitleCardRemaining <= 0f) continue;
                 float alpha = MathHelper.Clamp(story.TitleCardRemaining / .4f, 0f, 1f);
-                var title = new Rectangle(365, 215, 550, 72);
+                var title = new Rectangle(365, 186, 550, 132);
                 _spriteBatch.Draw(_pixel, title, new Color((byte)10, (byte)16, (byte)27, (byte)(220f * alpha)));
                 _spriteBatch.Draw(_pixel, new Rectangle(title.X, title.Bottom - 2, title.Width, 2), new Color((byte)255, (byte)214, (byte)114, (byte)(220f * alpha)));
+                foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>())
+                {
+                    var kit = world.GetComponent<ArenaLoadoutComponent>(player);
+                    DrawKitGlyph(new Vector2(title.X + 232, title.Bottom - 23), ArenaLoadouts.Weapon(kit.Primary).Color, 0, alpha);
+                    DrawKitGlyph(new Vector2(title.X + 275, title.Bottom - 23), ArenaLoadouts.Weapon(kit.Secondary).Color, 1, alpha);
+                    DrawKitGlyph(new Vector2(title.X + 318, title.Bottom - 23), AbilityColor(kit.Ability), 2, alpha);
+                    break;
+                }
             }
             if (active)
             {
@@ -40,6 +51,12 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 _spriteBatch.Draw(_pixel, panel, new Color(11, 20, 31, 218));
                 _spriteBatch.Draw(_pixel, new Rectangle(panel.X, panel.Y, 5, panel.Height), new Color(126, 225, 246));
                 _spriteBatch.Draw(_pixel, new Rectangle(panel.X + 14, panel.Bottom - 3, panel.Width - 28, 1), new Color(108, 172, 198, 170));
+                DrawPortrait(new Vector2(panel.X + 27, panel.Center.Y), new Color(126, 225, 246), false);
+                foreach (var storyEntity in world.Query<ArenaStoryComponent>())
+                {
+                    var story = world.GetComponent<ArenaStoryComponent>(storyEntity);
+                    if (story.Active && story.Mission == 4) DrawPortrait(new Vector2(panel.Right - 27, panel.Center.Y), new Color(220, 72, 92), true);
+                }
             }
             foreach (var relay in world.Query<ArenaStoryRelayComponent>())
             {
@@ -51,5 +68,32 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             }
             _spriteBatch.End();
         }
+
+        private void DrawKitGlyph(Vector2 center, Color color, int glyph, float alpha)
+        {
+            Color tint = new Color(color.R, color.G, color.B, (byte)(235f * alpha));
+            _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - 15, (int)center.Y - 15, 30, 30), null, new Color((byte)3, (byte)8, (byte)14, (byte)(230f * alpha)), 0f, new Vector2(.5f), SpriteEffects.None, 0f);
+            float rotation = glyph == 0 ? MathHelper.PiOver4 : glyph == 1 ? 0f : MathHelper.PiOver4 * 2f;
+            _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - 8, (int)center.Y - 8, 16, 16), null, tint, rotation, new Vector2(.5f), SpriteEffects.None, 0f);
+        }
+
+        private void DrawPortrait(Vector2 center, Color color, bool watcher)
+        {
+            Color shadow = new Color((byte)4, (byte)8, (byte)14, (byte)255);
+            int size = watcher ? 24 : 20;
+            _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - size / 2 + 2, (int)center.Y - size / 2 + 2, size, size), null, shadow, MathHelper.PiOver4, new Vector2(.5f), SpriteEffects.None, 0f);
+            _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - size / 2, (int)center.Y - size / 2, size, size), null, color, MathHelper.PiOver4, new Vector2(.5f), SpriteEffects.None, 0f);
+            if (watcher)
+                _spriteBatch.Draw(_pixel, new Rectangle((int)center.X - 4, (int)center.Y - 4, 8, 8), null, Color.Black, 0f, new Vector2(.5f), SpriteEffects.None, 0f);
+        }
+
+        private static Color AbilityColor(ArenaLoadoutAbility ability) => ability switch
+        {
+            ArenaLoadoutAbility.Bomb => new Color(220, 76, 84),
+            ArenaLoadoutAbility.Shield => new Color(104, 219, 226),
+            ArenaLoadoutAbility.BlackHole => new Color(132, 92, 222),
+            ArenaLoadoutAbility.Freeze or ArenaLoadoutAbility.TimeSlow => new Color(105, 197, 245),
+            _ => new Color(255, 204, 105)
+        };
     }
 }
