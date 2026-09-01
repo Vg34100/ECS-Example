@@ -113,18 +113,27 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         {
             ClearStoryBattlefield(world);
             ClearStoryDialogue(world);
+            int checkpoint = 0;
+            foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                // A completed pilot starts a deliberate replay from Mission 01; otherwise resume the
+                // last completed hand-off at its briefing, never in the middle of an arena.
+                checkpoint = meta.StoryPilotComplete ? 0 : Math.Clamp(meta.StoryCheckpoint, 0, Names.Length - 1);
+                break;
+            }
             foreach (var entity in world.Query<ArenaStoryComponent>())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
                 story.Active = false; story.AwaitingBriefing = true; story.RouteChoice = false; story.InRun = true; story.Failed = false;
-                story.Mission = 0; story.Spawned = 0; story.KillsAtStart = 0; story.SpawnTimer = 0f; story.Remaining = 0f;
+                story.Mission = checkpoint; story.Spawned = 0; story.KillsAtStart = 0; story.SpawnTimer = 0f; story.Remaining = 0f;
                 world.AddComponent(entity, story);
             }
             ResetRunAndPlayer(world);
             foreach (var campaignEntity in world.Query<CampaignRunComponent>())
             {
                 var campaign = world.GetComponent<CampaignRunComponent>(campaignEntity);
-                campaign.Active = false; campaign.BriefingOpen = true; campaign.RouteChoiceOpen = false; campaign.RouteChoice = 0; campaign.MissionIndex = 0;
+                campaign.Active = false; campaign.BriefingOpen = true; campaign.RouteChoiceOpen = false; campaign.RouteChoice = 0; campaign.MissionIndex = checkpoint;
                 world.AddComponent(campaignEntity, campaign);
             }
         }
@@ -225,6 +234,15 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             ClearHostiles(world);
             foreach (var relay in world.Query<ArenaStoryRelayComponent>().ToList()) world.RemoveEntity(relay);
             story.Mission++;
+            foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                meta.StoryHighestMission = Math.Max(meta.StoryHighestMission, story.Mission);
+                meta.StoryCheckpoint = story.Mission >= Names.Length ? 0 : story.Mission;
+                if (story.Mission >= Names.Length) meta.StoryPilotComplete = true;
+                ArenaMetaSystem.SaveProgress(meta);
+                world.AddComponent(metaEntity, meta);
+            }
             foreach (var campaignEntity in world.Query<CampaignRunComponent>())
             {
                 var campaign = world.GetComponent<CampaignRunComponent>(campaignEntity);

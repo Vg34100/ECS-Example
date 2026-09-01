@@ -597,6 +597,10 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool FiltersEnabled;
         public bool ReducedFlashing;
         public float UiScale;
+        /// <summary>Saved Story-pilot resume point. It is intentionally separate from Arcade run state.</summary>
+        public int StoryCheckpoint;
+        public int StoryHighestMission;
+        public bool StoryPilotComplete;
         /// <summary>Navigation stack for VECTOR's nested front-end screens.</summary>
         public int[] MenuHistory;
         public int MenuHistoryCount;
@@ -609,6 +613,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             UnlockedMetaMask = 1; EquippedMetaMask = 1;
             InventorySlot = 0;
             FiltersEnabled = true; ReducedFlashing = false; UiScale = 1f;
+            StoryCheckpoint = 0; StoryHighestMission = 0; StoryPilotComplete = false;
             MenuHistory = new int[8]; MenuHistoryCount = 0;
         }
     }
