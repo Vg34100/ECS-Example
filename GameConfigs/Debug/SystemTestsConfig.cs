@@ -280,7 +280,7 @@ namespace ECS_Base.GameConfigs.Debug
                 var runState = storyWorld.GetComponent<ArenaRunComponent>(runEntity);
                 runState.Kills = 8;
                 storyWorld.AddComponent(runEntity, runState);
-                storySystem.Update(storyWorld, .1f);
+                storySystem.Update(storyWorld, 1.5f);
 
                 ArenaStorySystem.BeginCurrentMission(storyWorld); // Debris Run
                 var exitPosition = storyWorld.GetComponent<PositionComponent>(player);
@@ -305,7 +305,7 @@ namespace ECS_Base.GameConfigs.Debug
                     stats.IsDead = true;
                     storyWorld.AddComponent(boss, stats);
                 }
-                storySystem.Update(storyWorld, .1f);
+                storySystem.Update(storyWorld, 1.5f);
 
                 var finalStory = storyWorld.GetComponent<ArenaStoryComponent>(storyEntity);
                 var finalCampaign = storyWorld.GetComponent<CampaignRunComponent>(storyEntity);
@@ -357,6 +357,10 @@ namespace ECS_Base.GameConfigs.Debug
                 storySystem.Update(storyWorld, .8f);
                 bool relayTargeted = storyWorld.Query<ArenaStoryRelayTargetComponent>().Any();
 
+                var awayFromRelay = storyWorld.GetComponent<PositionComponent>(player);
+                awayFromRelay.Value = new Vector2(100, 100);
+                storyWorld.AddComponent(player, awayFromRelay);
+
                 foreach (var relay in storyWorld.Query<ArenaStoryRelayComponent>())
                 {
                     var state = storyWorld.GetComponent<ArenaStoryRelayComponent>(relay);
@@ -380,7 +384,7 @@ namespace ECS_Base.GameConfigs.Debug
                 }
                 else
                 {
-                    LogFail("Story session uses authored kits and Story retry flow", "Story inherited Arcade state or did not enter its dedicated retry flow.");
+                    LogFail("Story session uses authored kits and Story retry flow", $"kit={kit.Primary}/{kit.Secondary}/{kit.Ability}, xp={experience.Required}, relayTarget={relayTargeted}, failed={failedStory.Failed}, screen={failedMeta.FrontEndScreen}, retried={retriedStory.Active}/{retriedStory.InRun}, gameOver={retriedRun.IsGameOver}.");
                     failed++;
                 }
             }

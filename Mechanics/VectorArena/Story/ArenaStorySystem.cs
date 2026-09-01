@@ -255,7 +255,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         {
             if (story.Spawned >= 3 || story.SpawnTimer > 0f) { story.SpawnTimer -= deltaTime; return; }
             int count = story.Spawned == 0 ? 2 : story.Spawned == 1 ? 3 : 3;
-            foreach (var pylon in world.Query<ArenaStoryPylonComponent, ArenaVisualComponent>())
+            foreach (var pylon in world.Query<ArenaStoryPylonComponent, ArenaVisualComponent>().ToList())
             {
                 var marker = world.GetComponent<ArenaStoryPylonComponent>(pylon);
                 if (marker.Beat != story.Spawned) continue;
@@ -273,7 +273,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         private static void UpdateDebrisRun(World world, ref ArenaStoryComponent story, float deltaTime)
         {
-            foreach (var gateEntity in world.Query<ArenaStoryGateComponent, ArenaVisualComponent>())
+            foreach (var gateEntity in world.Query<ArenaStoryGateComponent, ArenaVisualComponent>().ToList())
             {
                 var gate = world.GetComponent<ArenaStoryGateComponent>(gateEntity);
                 if (gate.Closed || story.Elapsed < gate.CloseAt) continue;
@@ -291,7 +291,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         private static void UpdateWatcherEvents(World world, ref ArenaStoryComponent story, float deltaTime)
         {
             bool alive = false;
-            foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>())
+            foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>().ToList())
             {
                 var stats = world.GetComponent<StatsComponent>(boss);
                 if (!stats.IsDead) { alive = true; if (!story.HalfEventSent && stats.HealthPercentage <= .5f) { story.HalfEventSent = true; StartEventDialogue(world, "WATCHER LOCK FRACTURING. ITS DASH WINDOW IS SHORTER NOW."); } }
@@ -534,7 +534,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         private static bool UpdateRelay(World world, float deltaTime, ref ArenaStoryComponent story)
         {
             bool alive = true;
-            foreach (var relayEntity in world.Query<ArenaStoryRelayComponent, PositionComponent>())
+            foreach (var relayEntity in world.Query<ArenaStoryRelayComponent, PositionComponent>().ToList())
             {
                 var relay = world.GetComponent<ArenaStoryRelayComponent>(relayEntity);
                 Vector2 center = world.GetComponent<PositionComponent>(relayEntity).Value + new Vector2(12);
