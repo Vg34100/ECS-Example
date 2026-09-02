@@ -1,6 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
+using ECS_Base.Mechanics.Collision3D.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Pikmin3D.Components;
 using ECS_Base.Mechanics.Rendering3D.Components;
@@ -10,283 +10,241 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 {
     public class MinionAISystem
     {
-        private const float Gravity = 18f;
-        private const float GroundLevel = 0.35f;
-
         public void Update(World world, float deltaTime)
         {
-            var random = new Random();
-            var faintedMinions = new List<Entity>();
+            var leaderEntity = world.Query<SquadLeaderComponent, Transform3DComponent>().FirstOrDefault();
+            Vector3 leaderPos = Vector3.Zero;
+            bool hasLeader = false;
+
+            if (leaderEntity != null)
+            {
+                leaderPos = world.GetComponent<Transform3DComponent>(leaderEntity).Position;
+                hasLeader = true;
+            }
 
             foreach (var entity in world.Query<MinionComponent, Transform3DComponent>())
             {
                 var minion = world.GetComponent<MinionComponent>(entity);
                 var transform = world.GetComponent<Transform3DComponent>(entity);
 
-                // --- HAZARD DETECTION (Ignored while Thrown in air) ---
-                if (minion.State != MinionState.Thrown)
-                {
-                    CheckHazards(world, entity, ref minion, ref transform, deltaTime);
-                }
-
                 switch (minion.State)
                 {
                     case MinionState.Following:
-                        UpdateFollowingState(world, entity, ref minion, ref transform, deltaTime);
+                        if (hasLeader)
+                        {
+                            Vector3 targetPos = leaderPos + minion.FormationOffset;
+                            targetPos.Y = minion.Type == MinionType.Winged ? 1.55f : 0.35f;
+
+                            Vector3 delta = targetPos - transform.Position;
+                            float distance = delta.Length();
+
+                            if (distance > 0.4f)
+                            {
+                                Vector3 moveDir = Vector3.Normalize(delta);
+                                float moveSpeed = (minion.Type == MinionType.Blue ? 7.5f : 5.0f) * minion.SpeedMultiplier;
+                                transform.Position += moveDir * moveSpeed * deltaTime;
+                            }
+                        }
                         break;
 
                     case MinionState.Thrown:
-                        UpdateThrownState(world, entity, ref minion, ref transform, deltaTime);
+                        // Physics parabolic flight
+                        transform.Position += minion.Velocity * deltaTime;
+                        minion.Velocity.Y -= 18f * deltaTime; // Gravity
+
+                        // Wall Collision Check (Bounce off static walls)
+                        foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
+                        {
+                            var collider = world.GetComponent<Collider3DComponent>(wallEnt);
+                            if (collider.IsStatic)
+                            {
+                                var wallTrans = world.GetComponent<Transform3DComponent>(wallEnt);
+                                BoundingBox wallBox = new BoundingBox(
+                                    wallTrans.Position - collider.HalfExtents,
+                                    wallTrans.Position + collider.HalfExtents
+                                );
+                                BoundingSphere minionSphere = new BoundingSphere(transform.Position, 0.4f);
+
+                                if (wallBox.Intersects(minionSphere))
+                                {
+                                    minion.Velocity.X = -minion.Velocity.X * 0.4f;
+                                    minion.Velocity.Z = -minion.Velocity.Z * 0.4f;
+                                    break;
+                                }
+                            }
+                        }
+
+                        float targetY = minion.Type == MinionType.Winged ? 1.55f : 0.35f;
+
+                        if (transform.Position.Y <= targetY)
+                        {
+                            transform.Position.Y = targetY;
+
+                            // Magnetic Target Seek Snap upon landing
+                            bool snappedTarget = false;
+
+                            // Check Pushable Boulder Target
+                            foreach (var boulderEntity in world.Query<PushableBoulderComponent, Transform3DComponent>())
+                            {
+                                var boulderTrans = world.GetComponent<Transform3DComponent>(boulderEntity);
+                                var boulder = world.GetComponent<PushableBoulderComponent>(boulderEntity);
+
+                                if (!boulder.IsComplete && Vector3.Distance(transform.Position, boulderTrans.Position) <= 2.8f)
+                                {
+                                    minion.State = MinionState.Pushing;
+                                    minion.TargetEntityId = boulderEntity.Id;
+                                    if (boulder.AttachedPusherIds != null && !boulder.AttachedPusherIds.Contains(entity.Id))
+                                    {
+                                        boulder.AttachedPusherIds.Add(entity.Id);
+                                    }
+                                    world.AddComponent(boulderEntity, boulder);
+                                    snappedTarget = true;
+                                    break;
+                                }
+                            }
+
+                            // Check Creature Target
+                            if (!snappedTarget)
+                            {
+                                foreach (var creatureEntity in world.Query<HostileCreatureComponent, Transform3DComponent>())
+                                {
+                                    var cTrans = world.GetComponent<Transform3DComponent>(creatureEntity);
+                                    var creature = world.GetComponent<HostileCreatureComponent>(creatureEntity);
+
+                                    if (!creature.IsDead && Vector3.Distance(transform.Position, cTrans.Position) <= creature.DetectionRadius * 0.45f)
+                                    {
+                                        minion.State = MinionState.Attacking;
+                                        minion.TargetEntityId = creatureEntity.Id;
+                                        snappedTarget = true;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            // Check Carryable / Plank Target
+                            if (!snappedTarget)
+                            {
+                                foreach (var carryEntity in world.Query<CarryableComponent, Transform3DComponent>())
+                                {
+                                    var cTrans = world.GetComponent<Transform3DComponent>(carryEntity);
+                                    if (Vector3.Distance(transform.Position, cTrans.Position) <= 2.2f)
+                                    {
+                                        minion.State = MinionState.Carrying;
+                                        minion.TargetEntityId = carryEntity.Id;
+                                        snappedTarget = true;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            if (!snappedTarget)
+                            {
+                                minion.State = MinionState.Following;
+                            }
+                        }
                         break;
 
                     case MinionState.Attacking:
-                        UpdateAttackingState(world, entity, ref minion, ref transform, deltaTime);
+                        if (minion.TargetEntityId != -1)
+                        {
+                            var targetEnt = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
+                            if (targetEnt != null && world.TryGetComponent<HostileCreatureComponent>(targetEnt, out var creature) && world.TryGetComponent<Transform3DComponent>(targetEnt, out var cTrans))
+                            {
+                                Vector3 mouthOffset = cTrans.Position + new Vector3(0f, 0.4f, 0f);
+                                Vector3 delta = mouthOffset - transform.Position;
+
+                                if (delta.Length() > 0.8f)
+                                {
+                                    transform.Position += Vector3.Normalize(delta) * 7f * minion.SpeedMultiplier * deltaTime;
+                                }
+                                else
+                                {
+                                    minion.AttackTimer += deltaTime;
+                                    if (minion.AttackTimer >= 0.5f)
+                                    {
+                                        minion.AttackTimer = 0f;
+                                        creature.CurrentHealth -= minion.AttackDamage;
+                                        world.AddComponent(targetEnt, creature);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                minion.State = MinionState.Following;
+                                minion.TargetEntityId = -1;
+                            }
+                        }
+                        break;
+
+                    case MinionState.Pushing:
+                        if (minion.TargetEntityId != -1)
+                        {
+                            var bEnt = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
+                            if (bEnt == null || !world.TryGetComponent<PushableBoulderComponent>(bEnt, out var boulder) || boulder.IsComplete)
+                            {
+                                minion.State = MinionState.Following;
+                                minion.TargetEntityId = -1;
+                            }
+                        }
                         break;
 
                     case MinionState.Panicking:
-                        if (UpdatePanickingState(ref minion, ref transform, deltaTime, random))
-                        {
-                            faintedMinions.Add(entity);
-                        }
-                        break;
+                        minion.PanicTimer -= deltaTime;
+                        Vector3 jitter = new Vector3((float)MathF.Sin(minion.PanicTimer * 20f) * 0.08f, 0f, (float)MathF.Cos(minion.PanicTimer * 20f) * 0.08f);
+                        transform.Position += jitter;
 
-                    case MinionState.Carrying:
-                        // Managed by CarryingSystem
+                        if (minion.PanicTimer <= 0f)
+                        {
+                            world.RemoveEntity(entity);
+                            continue;
+                        }
                         break;
 
                     case MinionState.Idle:
-                        float targetY = minion.Type == MinionType.Winged ? GroundLevel + 1.2f : GroundLevel;
-                        if (transform.Position.Y > targetY)
+                        // Smooth Disband Walking Transition to cluster spot
+                        if (minion.DisbandTargetPos != Vector3.Zero)
                         {
-                            transform.Position.Y = MathF.Max(targetY, transform.Position.Y - Gravity * deltaTime);
+                            Vector3 dDelta = minion.DisbandTargetPos - transform.Position;
+                            dDelta.Y = 0f;
+                            if (dDelta.Length() > 0.3f)
+                            {
+                                transform.Position += Vector3.Normalize(dDelta) * 4.5f * minion.SpeedMultiplier * deltaTime;
+                            }
+                            else
+                            {
+                                minion.DisbandTargetPos = Vector3.Zero;
+                            }
                         }
                         break;
+                }
+
+                // Environmental Hazard Checks
+                if (minion.State != MinionState.Thrown && minion.State != MinionState.Panicking)
+                {
+                    foreach (var hazardEntity in world.Query<HazardZoneComponent>())
+                    {
+                        var hazard = world.GetComponent<HazardZoneComponent>(hazardEntity);
+
+                        if ((hazard.Type == HazardType.Fire && minion.Type == MinionType.Red) ||
+                            (hazard.Type == HazardType.Water && minion.Type == MinionType.Blue))
+                        {
+                            continue;
+                        }
+
+                        if (Vector3.Distance(transform.Position, hazard.Center) <= hazard.Radius)
+                        {
+                            minion.State = MinionState.Panicking;
+                            minion.PanicTimer = 5.0f;
+                            minion.PanicHazard = hazard.Type;
+                            minion.TargetEntityId = -1;
+                            break;
+                        }
+                    }
                 }
 
                 world.AddComponent(entity, minion);
                 world.AddComponent(entity, transform);
             }
-
-            // Process fainted minions that expired in fire/water without being whistled
-            foreach (var fEnt in faintedMinions)
-            {
-                if (world.TryGetComponent<Transform3DComponent>(fEnt, out var fTrans) && world.TryGetComponent<MinionComponent>(fEnt, out var fComp))
-                {
-                    SpawnSoulEffect(world, fTrans.Position, MinionComponent.GetColor(fComp.Type));
-                }
-                world.RemoveEntity(fEnt);
-            }
-        }
-
-        private static void CheckHazards(World world, Entity minionEntity, ref MinionComponent minion, ref Transform3DComponent transform, float deltaTime)
-        {
-            if (minion.State == MinionState.Panicking) return;
-
-            foreach (var hzEntity in world.Query<HazardZoneComponent>())
-            {
-                var hazard = world.GetComponent<HazardZoneComponent>(hzEntity);
-                float dist = Vector3.Distance(new Vector3(transform.Position.X, 0f, transform.Position.Z), new Vector3(hazard.Center.X, 0f, hazard.Center.Z));
-
-                if (dist <= hazard.Radius)
-                {
-                    if (hazard.Type == HazardType.Fire && minion.Type != MinionType.Red)
-                    {
-                        minion.State = MinionState.Panicking;
-                        minion.PanicHazard = HazardType.Fire;
-                        minion.PanicTimer = 5.0f; // 5 seconds to whistle before fainting
-                        return;
-                    }
-
-                    if (hazard.Type == HazardType.Water && minion.Type != MinionType.Blue && minion.Type != MinionType.Winged)
-                    {
-                        minion.State = MinionState.Panicking;
-                        minion.PanicHazard = HazardType.Water;
-                        minion.PanicTimer = 5.0f; // 5 seconds to whistle before drowning
-                        return;
-                    }
-                }
-            }
-        }
-
-        private static bool UpdatePanickingState(ref MinionComponent minion, ref Transform3DComponent transform, float deltaTime, Random random)
-        {
-            minion.PanicTimer -= deltaTime;
-            if (minion.PanicTimer <= 0f)
-            {
-                return true; // Fainted!
-            }
-
-            // Run erratically
-            Vector3 panicDir = new Vector3((float)random.NextDouble() * 2f - 1f, 0f, (float)random.NextDouble() * 2f - 1f);
-            if (panicDir != Vector3.Zero) panicDir.Normalize();
-            transform.Position += panicDir * 4.5f * deltaTime;
-            return false;
-        }
-
-        private static void UpdateFollowingState(World world, Entity minionEntity, ref MinionComponent minion, ref Transform3DComponent transform, float deltaTime)
-        {
-            int leaderId = minion.LeaderEntityId;
-            var leaderEntity = world.GetEntities().FirstOrDefault(e => e.Id == leaderId);
-            if (leaderEntity == null || !world.TryGetComponent<Transform3DComponent>(leaderEntity, out var leaderTransform))
-                return;
-
-            Vector3 targetPos = leaderTransform.Position + minion.FormationOffset;
-            targetPos.Y = minion.Type == MinionType.Winged ? GroundLevel + 1.2f : GroundLevel;
-
-            Vector3 delta = targetPos - transform.Position;
-            delta.Y = 0f;
-            float dist = delta.Length();
-
-            if (dist > 0.15f)
-            {
-                Vector3 moveDir = Vector3.Normalize(delta);
-                float speedMultiplier = minion.Type == MinionType.Blue ? 1.5f : 1.0f;
-                float speed = MathHelper.Clamp(dist * 6f, 2.5f, 9f) * speedMultiplier;
-                transform.Position += moveDir * speed * deltaTime;
-                transform.Rotation.Y = (float)Math.Atan2(-moveDir.X, -moveDir.Z);
-            }
-
-            transform.Position.Y = targetPos.Y;
-        }
-
-        private static void UpdateThrownState(World world, Entity minionEntity, ref MinionComponent minion, ref Transform3DComponent transform, float deltaTime)
-        {
-            minion.Velocity.Y -= Gravity * deltaTime;
-            transform.Position += minion.Velocity * deltaTime;
-
-            float landingY = minion.Type == MinionType.Winged ? GroundLevel + 1.2f : GroundLevel;
-
-            // --- MAGNETIC AUTO-SEEKING TARGET SNAP ---
-            float magneticRadius = 2.5f;
-
-            // 1. Check Creatures
-            foreach (var creatureEntity in world.Query<HostileCreatureComponent, Transform3DComponent>())
-            {
-                var creature = world.GetComponent<HostileCreatureComponent>(creatureEntity);
-                var creatureTrans = world.GetComponent<Transform3DComponent>(creatureEntity);
-
-                if (creature.IsDead) continue;
-
-                if (Vector3.Distance(transform.Position, creatureTrans.Position) <= magneticRadius)
-                {
-                    minion.State = MinionState.Attacking;
-                    minion.TargetEntityId = creatureEntity.Id;
-                    minion.Velocity = Vector3.Zero;
-                    return;
-                }
-            }
-
-            // 2. Check Breakable Walls
-            foreach (var wallEntity in world.Query<BreakableWallComponent, Transform3DComponent>())
-            {
-                var wall = world.GetComponent<BreakableWallComponent>(wallEntity);
-                var wallTrans = world.GetComponent<Transform3DComponent>(wallEntity);
-
-                if (wall.IsDestroyed) continue;
-
-                if (Vector3.Distance(transform.Position, wallTrans.Position) <= magneticRadius)
-                {
-                    minion.State = MinionState.Attacking;
-                    minion.TargetEntityId = wallEntity.Id;
-                    minion.Velocity = Vector3.Zero;
-                    return;
-                }
-            }
-
-            // 3. Check Carryables
-            foreach (var carryableEntity in world.Query<CarryableComponent, Transform3DComponent>())
-            {
-                var carryableTrans = world.GetComponent<Transform3DComponent>(carryableEntity);
-                if (Vector3.Distance(transform.Position, carryableTrans.Position) <= magneticRadius)
-                {
-                    minion.State = MinionState.Carrying;
-                    minion.TargetEntityId = carryableEntity.Id;
-                    minion.Velocity = Vector3.Zero;
-                    return;
-                }
-            }
-
-            // Ground landing
-            if (minion.Velocity.Y <= 0f && transform.Position.Y <= landingY)
-            {
-                transform.Position.Y = landingY;
-                minion.Velocity = Vector3.Zero;
-                minion.State = MinionState.Idle;
-            }
-        }
-
-        private static void UpdateAttackingState(World world, Entity minionEntity, ref MinionComponent minion, ref Transform3DComponent transform, float deltaTime)
-        {
-            int targetId = minion.TargetEntityId;
-            var targetEntity = world.GetEntities().FirstOrDefault(e => e.Id == targetId);
-
-            if (targetEntity == null)
-            {
-                minion.State = MinionState.Idle;
-                minion.TargetEntityId = -1;
-                return;
-            }
-
-            // Attack Hostile Creature
-            if (world.TryGetComponent<HostileCreatureComponent>(targetEntity, out var creature))
-            {
-                if (creature.IsDead)
-                {
-                    minion.State = MinionState.Idle;
-                    minion.TargetEntityId = -1;
-                    return;
-                }
-
-                if (world.TryGetComponent<Transform3DComponent>(targetEntity, out var creatureTrans))
-                {
-                    Vector3 offsetDir = Vector3.Normalize(transform.Position - creatureTrans.Position);
-                    if (offsetDir == Vector3.Zero) offsetDir = Vector3.Forward;
-                    float heightOffset = minion.Type == MinionType.Winged ? 1.2f : 0.4f;
-                    transform.Position = creatureTrans.Position + offsetDir * 0.9f + new Vector3(0f, heightOffset, 0f);
-
-                    minion.AttackTimer += deltaTime;
-                    if (minion.AttackTimer >= 0.75f)
-                    {
-                        minion.AttackTimer = 0f;
-                        creature.CurrentHealth -= minion.AttackDamage;
-                        world.AddComponent(targetEntity, creature);
-                    }
-                }
-            }
-
-            // Attack Breakable Wall
-            if (world.TryGetComponent<BreakableWallComponent>(targetEntity, out var wall))
-            {
-                if (wall.IsDestroyed)
-                {
-                    minion.State = MinionState.Idle;
-                    minion.TargetEntityId = -1;
-                    return;
-                }
-
-                if (world.TryGetComponent<Transform3DComponent>(targetEntity, out var wallTrans))
-                {
-                    Vector3 offsetDir = Vector3.Normalize(transform.Position - wallTrans.Position);
-                    if (offsetDir == Vector3.Zero) offsetDir = Vector3.Forward;
-                    transform.Position = wallTrans.Position + offsetDir * 1.2f + new Vector3(0f, 0.4f, 0f);
-
-                    minion.AttackTimer += deltaTime;
-                    if (minion.AttackTimer >= 0.65f)
-                    {
-                        minion.AttackTimer = 0f;
-                        wall.CurrentHealth -= minion.AttackDamage;
-                        world.AddComponent(targetEntity, wall);
-                    }
-                }
-            }
-        }
-
-        private static void SpawnSoulEffect(World world, Vector3 pos, Color color)
-        {
-            var soul = world.CreateEntity();
-            world.AddComponent(soul, new Transform3DComponent(pos + new Vector3(0f, 0.4f, 0f)));
-            world.AddComponent(soul, new MinionSoulEffectComponent(color));
-            world.AddComponent(soul, new Primitive3DComponent(Primitive3DType.Cube, new Color(color.R, color.G, color.B, (byte)180), new Vector3(0.25f, 0.25f, 0.25f)));
         }
     }
 }

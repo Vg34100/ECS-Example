@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
 using ECS_Base.Mechanics.Core;
@@ -54,29 +55,50 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 if (prevType) leader.SelectedType = (MinionType)(((int)leader.SelectedType + 3) % 4);
                 if (nextType) leader.SelectedType = (MinionType)(((int)leader.SelectedType + 1) % 4);
 
-                // --- LOCK-ON TARGETING (Middle Click / LT) ---
+                // --- TOGGLE LOCK-ON TARGETING (Middle Click / L Key / LT) ---
                 bool lockOnPressed = (mouse.MiddleButton == ButtonState.Pressed && _prevMouse.MiddleButton == ButtonState.Released) ||
                                      (keyboard.IsKeyDown(Keys.L) && !_prevKeyboard.IsKeyDown(Keys.L)) ||
                                      (gamePad.Triggers.Left > 0.5f && _prevGamePad.Triggers.Left <= 0.5f);
 
                 if (lockOnPressed)
                 {
-                    var nearestCreature = world.Query<HostileCreatureComponent, Transform3DComponent>()
-                        .Select(c => (Entity: c, Trans: world.GetComponent<Transform3DComponent>(c)))
-                        .OrderBy(c => Vector3.Distance(transform.Position, c.Trans.Position))
-                        .FirstOrDefault();
-
-                    if (nearestCreature.Entity != null && Vector3.Distance(transform.Position, nearestCreature.Trans.Position) <= 12f)
+                    if (leader.LockedTargetEntityId != -1)
                     {
-                        leader.LockedTargetEntityId = nearestCreature.Entity.Id;
+                        // Toggle Lock-On OFF
+                        leader.LockedTargetEntityId = -1;
                     }
                     else
                     {
-                        leader.LockedTargetEntityId = -1;
+                        // Find nearest interactable entity (Creatures, Carryables, Treasures, Boulders, Mushroom Pads)
+                        var candidates = new List<(Entity Ent, Vector3 Pos)>();
+
+                        foreach (var cEnt in world.Query<HostileCreatureComponent, Transform3DComponent>())
+                        {
+                            var cComp = world.GetComponent<HostileCreatureComponent>(cEnt);
+                            if (!cComp.IsDead) candidates.Add((cEnt, world.GetComponent<Transform3DComponent>(cEnt).Position));
+                        }
+                        foreach (var cEnt in world.Query<CarryableComponent, Transform3DComponent>())
+                        {
+                            candidates.Add((cEnt, world.GetComponent<Transform3DComponent>(cEnt).Position));
+                        }
+                        foreach (var bEnt in world.Query<PushableBoulderComponent, Transform3DComponent>())
+                        {
+                            candidates.Add((bEnt, world.GetComponent<Transform3DComponent>(bEnt).Position));
+                        }
+                        foreach (var pEnt in world.Query<MushroomBouncePadComponent, Transform3DComponent>())
+                        {
+                            candidates.Add((pEnt, world.GetComponent<Transform3DComponent>(pEnt).Position));
+                        }
+
+                        var match = candidates.OrderBy(c => Vector3.Distance(transform.Position, c.Pos)).FirstOrDefault();
+                        if (match.Ent != null && Vector3.Distance(transform.Position, match.Pos) <= 16f)
+                        {
+                            leader.LockedTargetEntityId = match.Ent.Id;
+                        }
                     }
                 }
 
-                // Gamepad Right-Stick Reticle Aim Offset vs Lock-On Target
+                // Lock-On Aim Position vs Manual Aim
                 if (leader.LockedTargetEntityId != -1)
                 {
                     var lockedEnt = world.GetEntities().FirstOrDefault(e => e.Id == leader.LockedTargetEntityId);
@@ -106,7 +128,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
                 leader.AimTargetPosition.Y = 0.25f;
 
-                // Update Reticle Entity
+                // Update Reticle Entity Position
                 foreach (var reticleEntity in world.Query<AimReticle3DComponent, Transform3DComponent>())
                 {
                     var reticleTrans = world.GetComponent<Transform3DComponent>(reticleEntity);
@@ -209,7 +231,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 {
                     // Field Controls
 
-                    // --- DISBAND SQUAD COMMAND (Tab / DPad Down) ---
+                    // --- DISBAND SQUAD COMMAND (Tab / DPad Down) - Smooth Walking Transition ---
                     bool disbandPressed = (keyboard.IsKeyDown(Keys.Tab) && !_prevKeyboard.IsKeyDown(Keys.Tab)) ||
                                           (gamePad.DPad.Down == ButtonState.Pressed && _prevGamePad.DPad.Down == ButtonState.Released);
 
@@ -224,22 +246,19 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         {
                             var item = squadMinions[i];
                             var mComp = item.Comp;
-                            var mTrans = item.Trans;
 
-                            // Disband into 4 color clusters around leader
+                            // Assign smooth target cluster walking destination
                             float clusterAngle = ((int)mComp.Type / 4f) * MathHelper.TwoPi;
-                            Vector3 clusterCenter = transform.Position + new Vector3(MathF.Cos(clusterAngle) * 3.5f, 0f, MathF.Sin(clusterAngle) * 3.5f);
+                            Vector3 clusterCenter = transform.Position + new Vector3(MathF.Cos(clusterAngle) * 4.0f, 0f, MathF.Sin(clusterAngle) * 4.0f);
 
-                            Random rnd = new Random(i);
-                            Vector3 offset = new Vector3((float)rnd.NextDouble() * 1.5f - 0.75f, 0f, (float)rnd.NextDouble() * 1.5f - 0.75f);
-                            mTrans.Position = clusterCenter + offset;
-                            mTrans.Position.Y = mComp.Type == MinionType.Winged ? 1.55f : 0.35f;
+                            Random rnd = new Random(i * 17);
+                            Vector3 offset = new Vector3((float)rnd.NextDouble() * 1.6f - 0.8f, 0f, (float)rnd.NextDouble() * 1.6f - 0.8f);
+                            mComp.DisbandTargetPos = clusterCenter + offset;
 
                             mComp.State = MinionState.Idle;
                             mComp.TargetEntityId = -1;
 
                             world.AddComponent(item.Entity, mComp);
-                            world.AddComponent(item.Entity, mTrans);
                         }
                     }
 
@@ -311,9 +330,28 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             if (minion.State == MinionState.Following)
                             {
                                 var minionTrans = world.GetComponent<Transform3DComponent>(minionEntity);
-                                minionTrans.Position += chargeDir * 8f * deltaTime;
+                                minionTrans.Position += chargeDir * 8.5f * deltaTime;
 
-                                float swarmAggroRadius = 2.0f;
+                                float swarmAggroRadius = 2.5f;
+
+                                // Check Boulder interaction during swarm
+                                foreach (var bEnt in world.Query<PushableBoulderComponent, Transform3DComponent>())
+                                {
+                                    var bTrans = world.GetComponent<Transform3DComponent>(bEnt);
+                                    if (Vector3.Distance(minionTrans.Position, bTrans.Position) <= swarmAggroRadius)
+                                    {
+                                        minion.State = MinionState.Pushing;
+                                        minion.TargetEntityId = bEnt.Id;
+                                        var boulder = world.GetComponent<PushableBoulderComponent>(bEnt);
+                                        if (boulder.AttachedPusherIds != null && !boulder.AttachedPusherIds.Contains(minionEntity.Id))
+                                        {
+                                            boulder.AttachedPusherIds.Add(minionEntity.Id);
+                                        }
+                                        world.AddComponent(bEnt, boulder);
+                                        break;
+                                    }
+                                }
+
                                 foreach (var creatureEntity in world.Query<HostileCreatureComponent, Transform3DComponent>())
                                 {
                                     var cTrans = world.GetComponent<Transform3DComponent>(creatureEntity);

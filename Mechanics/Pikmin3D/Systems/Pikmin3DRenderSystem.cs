@@ -54,20 +54,23 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             RenderHazardZones(world);
             RenderGroundShadows(world);
 
-            // 2. RENDER BOSS STOMP IMPACT SHADOW RINGS
+            // 2. RENDER FLOWER MINION HEAD BADGES (3D FLOWER STEM & CROWN)
+            RenderFlowerBadges(world);
+
+            // 3. RENDER BOSS STOMP IMPACT SHADOW RINGS
             foreach (var creatureEntity in world.Query<HostileCreatureComponent>())
             {
                 var creature = world.GetComponent<HostileCreatureComponent>(creatureEntity);
-                if (creature.IsStomper && creature.State == CreatureState.Jumping)
+                if (creature.IsStomper && (creature.State == CreatureState.Jumping || creature.State == CreatureState.Stomping))
                 {
-                    Draw3DRing(creature.StompTargetPos, 3.5f, new Color(255, 60, 40, 200));
+                    Draw3DRing(creature.StompTargetPos, 3.5f, new Color(255, 60, 40, 220));
                 }
             }
 
-            // 3. RENDER 3D THROW TRAJECTORY PARABOLIC ARC
+            // 4. RENDER 3D THROW TRAJECTORY PARABOLIC ARC
             RenderThrowTrajectory(world);
 
-            // 4. RENDER 3D WHISTLE EXPANDING CYLINDER RINGS
+            // 5. RENDER 3D WHISTLE EXPANDING CYLINDER RINGS
             foreach (var whistleEntity in world.Query<SquadWhistleComponent>())
             {
                 var whistle = world.GetComponent<SquadWhistleComponent>(whistleEntity);
@@ -79,7 +82,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // 5. RENDER 3D AIM RETICLE
+            // 6. RENDER 3D AIM RETICLE & LOCK-ON TARGET MARKER
             foreach (var reticleEntity in world.Query<AimReticle3DComponent>())
             {
                 var reticle = world.GetComponent<AimReticle3DComponent>(reticleEntity);
@@ -89,10 +92,42 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // 6. RENDER 2D SCREEN SPACE OVERLAYS & HUD
+            // Lock-On Ring Marker
+            foreach (var leaderEntity in world.Query<SquadLeaderComponent>())
+            {
+                var leader = world.GetComponent<SquadLeaderComponent>(leaderEntity);
+                if (leader.LockedTargetEntityId != -1)
+                {
+                    var lockEnt = world.GetEntities().FirstOrDefault(e => e.Id == leader.LockedTargetEntityId);
+                    if (lockEnt != null && world.TryGetComponent<Transform3DComponent>(lockEnt, out var lockTrans))
+                    {
+                        Draw3DRing(lockTrans.Position + new Vector3(0f, 0.1f, 0f), 1.6f, Color.Gold);
+                        Draw3DRing(lockTrans.Position + new Vector3(0f, 1.8f, 0f), 1.4f, Color.Gold);
+                    }
+                }
+            }
+
+            // 7. RENDER 2D SCREEN SPACE OVERLAYS & HUD
             if (_spriteBatch != null && _font != null)
             {
                 Render2DOverlays(world, view, projection);
+            }
+        }
+
+        private void RenderFlowerBadges(World world)
+        {
+            foreach (var entity in world.Query<MinionComponent, Transform3DComponent>())
+            {
+                var minion = world.GetComponent<MinionComponent>(entity);
+                var trans = world.GetComponent<Transform3DComponent>(entity);
+
+                if (minion.Growth == MinionGrowth.Flower)
+                {
+                    // Draw White & Gold Flower Crown ring on head
+                    Vector3 headPos = trans.Position + new Vector3(0f, 0.35f, 0f);
+                    Draw3DRing(headPos, 0.3f, Color.White);
+                    Draw3DRing(headPos + new Vector3(0f, 0.1f, 0f), 0.15f, Color.Gold);
+                }
             }
         }
 
@@ -200,7 +235,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // B. FLOATING WORLD LABELS: Carryables & Treasures
+            // B. FLOATING WORLD LABELS: Carryables, Treasures & Bridge Planks
             foreach (var entity in world.Query<CarryableComponent, Transform3DComponent>())
             {
                 var carryable = world.GetComponent<CarryableComponent>(entity);
@@ -212,7 +247,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 if (screenPos.Z < 1f)
                 {
                     int current = carryable.AttachedMinionIds?.Count ?? 0;
-                    string tag = carryable.IsTreasure ? $"[TREASURE +{carryable.CapacityReward} SQUAD CAP]" : "";
+                    string tag = carryable.IsTreasure ? $"[TREASURE +{carryable.CapacityReward} SQUAD CAP]" : (carryable.IsBridgePlank ? "[BRIDGE PLANK]" : "");
                     string label = $"[{current}/{carryable.RequiredMinions}] {carryable.Name} {tag}";
                     Color col = carryable.IsLifted ? Color.LimeGreen : Color.Yellow;
                     Vector2 labelSize = _font.MeasureString(label);
@@ -223,7 +258,27 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // C. FLOATING WORLD LABELS: Pushable Boulders
+            // C. FLOATING WORLD LABELS: Bridge Construction Framework
+            foreach (var entity in world.Query<BridgeConstructionComponent, Transform3DComponent>())
+            {
+                var bridge = world.GetComponent<BridgeConstructionComponent>(entity);
+                var trans = world.GetComponent<Transform3DComponent>(entity);
+
+                Vector3 worldPos = trans.Position + new Vector3(0f, 1.2f, 0f);
+                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
+
+                if (screenPos.Z < 1f)
+                {
+                    string label = bridge.IsComplete ? "[COMPLETE BRIDGE] Unfinished Bridge" : $"[{bridge.DeliveredPlanks}/{bridge.RequiredPlanks} PLANKS] Bridge Framework (Throw Planks Here!)";
+                    Vector2 labelSize = _font.MeasureString(label);
+                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+
+                    _spriteBatch.DrawString(_font, label, textPos + new Vector2(1, 1), Color.Black);
+                    _spriteBatch.DrawString(_font, label, textPos, Color.BurlyWood);
+                }
+            }
+
+            // D. FLOATING WORLD LABELS: Pushable Boulders
             foreach (var entity in world.Query<PushableBoulderComponent, Transform3DComponent>())
             {
                 var boulder = world.GetComponent<PushableBoulderComponent>(entity);
@@ -244,7 +299,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // D. FLOATING WORLD LABELS: Creature HP & Attack Telegraphs
+            // E. FLOATING WORLD LABELS: Creature HP & Attack Telegraphs
             foreach (var entity in world.Query<HostileCreatureComponent, Transform3DComponent>())
             {
                 var creature = world.GetComponent<HostileCreatureComponent>(entity);
@@ -267,7 +322,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                     else if (creature.State == CreatureState.Jumping)
                     {
-                        hpText = $"[!] WARNING: STOMPING LANDING IN {creature.StateTimer:0.0}s!\n" + hpText;
+                        hpText = $"[!] WARNING: AIR STOMP IN PROGRESS!\n" + hpText;
                     }
 
                     Vector2 labelSize = _font.MeasureString(hpText);
@@ -279,7 +334,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // E. FLOATING WORLD LABELS: Wild Sprout Pluck Prompts
+            // F. FLOATING WORLD LABELS: Wild Sprout Pluck Prompts
             foreach (var entity in world.Query<WildSproutComponent, Transform3DComponent>())
             {
                 var sprout = world.GetComponent<WildSproutComponent>(entity);
@@ -302,7 +357,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // F. TOP-LEFT MAIN HUD PANEL
+            // G. TOP-LEFT MAIN HUD PANEL
             int following = 0, thrown = 0, attacking = 0, carrying = 0, panicking = 0, idle = 0;
             int redCount = 0, blueCount = 0, yellowCount = 0, wingedCount = 0, flowerCount = 0;
 
@@ -356,7 +411,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
             int totalField = following + thrown + attacking + carrying + panicking + idle;
             string hearts = string.Concat(Enumerable.Repeat("♥ ", (int)MathF.Max(0f, playerHp)));
-            string lockTag = lockedTargetId != -1 ? " [LOCK-ON TARGET ACTIVE]" : "";
+            string lockTag = lockedTargetId != -1 ? " [LOCK-ON TARGET ACTIVE (Press L / M-Click to Toggle OFF)]" : "";
 
             string hudText =
                 $"=== 3D SQUAD PLAYGROUND HUD ==={lockTag}\n" +
@@ -366,45 +421,16 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 $"SELECTED TYPE: {selectedType.ToString().ToUpper()}\n" +
                 $"NEST BASE: Stored: {totalStored}  |  Incubating: {incubating} Seed(s)  |  Max Field Cap: {maxCap}\n\n" +
                 $"CONTROLS:\n" +
-                $"• WASD / Left Stick: Move  |  Arrows / Right Stick: Orbit Cam / Aim Reticle\n" +
+                $"• WASD / Left Stick: Move  |  Right Click Drag / Arrows / Right Stick: Orbit Cam / Aim\n" +
                 $"• Left Click / RT / A: Throw  |  Right Click / LT / B: Whistle 3D Ring\n" +
                 $"• Q / E / LB / RB: Cycle Type  |  C / RS-Click: Swarm Charge\n" +
-                $"• Tab / DPad Down: Disband Squad into Color Clusters\n" +
-                $"• Middle Click / L Key: Toggle Camera Lock-On Target\n" +
+                $"• Tab / DPad Down: Disband Squad (Smooth Walk to Clusters)\n" +
+                $"• Middle Click / L Key: Toggle Camera Lock-On Target (All Objects)\n" +
                 $"• F / X: Pluck Sprout / Open Nest Storage Menu";
 
             Vector2 hudPos = new Vector2(18, 18);
             _spriteBatch.DrawString(_font, hudText, hudPos + new Vector2(1, 1), Color.Black);
             _spriteBatch.DrawString(_font, hudText, hudPos, Color.Yellow);
-
-            // G. INTERACTIVE NEST BASE DEPOSIT / WITHDRAW MENU MODAL
-            if (menuOpen)
-            {
-                Vector2 menuPos = new Vector2(340, 150);
-                int redStored = (world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).RedStored : 0);
-                int blueStored = (world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).BlueStored : 0);
-                int yellowStored = (world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).YellowStored : 0);
-                int wingedStored = (world.Query<MinionNestComponent>().FirstOrDefault() != null ? world.GetComponent<MinionNestComponent>(world.Query<MinionNestComponent>().First()).WingedStored : 0);
-
-                string menuText =
-                    $"╔══════════════════════════════════════════════════════╗\n" +
-                    $"║               NEST BASE STORAGE MENU                 ║\n" +
-                    $"╠══════════════════════════════════════════════════════╣\n" +
-                    $"║ STORED IN NEST:                                      ║\n" +
-                    $"║ • Red Minions:    {redStored}                                   ║\n" +
-                    $"║ • Blue Minions:   {blueStored}                                   ║\n" +
-                    $"║ • Yellow Minions: {yellowStored}                                   ║\n" +
-                    $"║ • Winged Minions: {wingedStored}                                   ║\n" +
-                    $"╠══════════════════════════════════════════════════════╣\n" +
-                    $"║ CONTROLS:                                            ║\n" +
-                    $"║ [ 1 Key / Button Y / D-Pad Up ] Deposit All Minions  ║\n" +
-                    $"║ [ 2 Key / Button A / D-Pad Down ] Withdraw {selectedType.ToString().ToUpper()} Minion ║\n" +
-                    $"║ [ F Key / Button X / Button B ] Close Storage Menu   ║\n" +
-                    $"╚══════════════════════════════════════════════════════╝";
-
-                _spriteBatch.DrawString(_font, menuText, menuPos + new Vector2(2, 2), Color.Black);
-                _spriteBatch.DrawString(_font, menuText, menuPos, Color.Gold);
-            }
 
             _spriteBatch.End();
         }

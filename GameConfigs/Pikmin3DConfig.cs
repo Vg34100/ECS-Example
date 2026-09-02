@@ -94,7 +94,7 @@ namespace ECS_Base.GameConfigs
             // =========================================================================
             // SECTOR 1: NECTAR & MINION LEVELING ZONE (NORTH: Z = -18)
             // =========================================================================
-            SpawnGuideSign(world, new Vector3(0f, 0.5f, -14f), "SECTOR 1: NECTAR & LEVELING ZONE", "Throw minions near Nectar Pool to blossom them from Leaf -> Flower (+40% Speed)!", Color.Gold);
+            SpawnGuideSign(world, new Vector3(0f, 0.5f, -14f), "SECTOR 1: NECTAR & LEVELING ZONE", "Throw minions near Nectar Pool to blossom them into Flower Minions (+50% Speed & Flower Crown)!", Color.Gold);
             var nectarPool = world.CreateEntity();
             world.AddComponent(nectarPool, new Transform3DComponent(new Vector3(0f, 0.05f, -18f)));
             world.AddComponent(nectarPool, new NectarPoolComponent(uses: 12, radius: 3.0f));
@@ -103,7 +103,7 @@ namespace ECS_Base.GameConfigs
             // =========================================================================
             // SECTOR 2: BOULDER & BRIDGE PUZZLE ZONE (EAST: X = +18)
             // =========================================================================
-            SpawnGuideSign(world, new Vector3(14f, 0.5f, 0f), "SECTOR 2: BOULDER & BRIDGE PUZZLE", "Swarm or throw 6 minions on Boulder to push it! Throw minions at Planks to build Bridge!", Color.SandyBrown);
+            SpawnGuideSign(world, new Vector3(14f, 0.5f, 0f), "SECTOR 2: BOULDER & BRIDGE PUZZLE", "Throw/Swarm 6 minions at Boulder to push it! Throw minions at Planks to carry them to Bridge!", Color.SandyBrown);
 
             var boulder = world.CreateEntity();
             world.AddComponent(boulder, new Transform3DComponent(new Vector3(18f, 1.25f, -3f)));
@@ -116,34 +116,50 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(bridge, new BridgeConstructionComponent(requiredPlanks: 5, new Vector3(18f, 0.2f, 4f), new Vector3(24f, 0.2f, 4f)));
             world.AddComponent(bridge, new Primitive3DComponent(Primitive3DType.Cube, new Color(160, 120, 80), new Vector3(6f, 0.2f, 2f)));
 
+            // Spawn 5 Carryable Bridge Planks
+            for (int i = 0; i < 5; i++)
+            {
+                var plank = world.CreateEntity();
+                Vector3 pPos = new Vector3(14f + (i % 3) * 1.5f, 0.3f, 5f + (i / 3) * 1.5f);
+                world.AddComponent(plank, new Transform3DComponent(pPos));
+                world.AddComponent(plank, new CarryableComponent("Bridge Plank", 1, 3, 0, new Vector3(1.2f, 0.25f, 0.6f), Color.BurlyWood, isBridgePlank: true, targetBridgeEntityId: bridge.Id));
+                world.AddComponent(plank, new Primitive3DComponent(Primitive3DType.Cube, Color.BurlyWood, new Vector3(1.2f, 0.25f, 0.6f)));
+            }
+
             // =========================================================================
             // SECTOR 3: MUSHROOM BOUNCE LEDGE ZONE (SOUTH-EAST: X = +14, Z = +14)
             // =========================================================================
-            SpawnGuideSign(world, new Vector3(12f, 0.5f, 12f), "SECTOR 3: MUSHROOM BOUNCE LEDGE", "Throw Yellow Acrobat minions onto Mushroom Pad to launch them onto high cliff ledge!", Color.YellowGreen);
+            SpawnGuideSign(world, new Vector3(12f, 0.5f, 12f), "SECTOR 3: MUSHROOM BOUNCE LEDGE", "Lock-On to Mushroom Pad! Launch Yellow Acrobat minions up to retrieve Golden Acorn Treasure!", Color.YellowGreen);
 
-            // Elevated Cliff Ledge
+            // Elevated Cliff Ledge Box Wall
             var cliff = world.CreateEntity();
             world.AddComponent(cliff, new Transform3DComponent(new Vector3(18f, 2.5f, 18f)));
             world.AddComponent(cliff, new Collider3DComponent(new Vector3(3f, 2.5f, 3f), isStatic: true));
             world.AddComponent(cliff, new Primitive3DComponent(Primitive3DType.Cube, new Color(100, 90, 80), new Vector3(6f, 5f, 6f)));
 
-            // Mushroom Spring Pad
+            // Mushroom Spring Launch Pad
             var pad = world.CreateEntity();
             world.AddComponent(pad, new Transform3DComponent(new Vector3(14f, 0.35f, 18f)));
             world.AddComponent(pad, new MushroomBouncePadComponent(new Vector3(18f, 5.2f, 18f), force: 12f));
             world.AddComponent(pad, new Primitive3DComponent(Primitive3DType.Cube, new Color(240, 90, 140), new Vector3(2f, 0.4f, 2f)));
 
+            // Golden Acorn Treasure on Cliff Ledge Top
+            var cliffTreasure = world.CreateEntity();
+            world.AddComponent(cliffTreasure, new Transform3DComponent(new Vector3(18f, 5.5f, 18f)));
+            world.AddComponent(cliffTreasure, new CarryableComponent("Golden Acorn Treasure", 6, 12, 10, new Vector3(1.4f, 0.8f, 1.4f), Color.Goldenrod, isTreasure: true, capacityReward: 25));
+            world.AddComponent(cliffTreasure, new Primitive3DComponent(Primitive3DType.Cube, Color.Goldenrod, new Vector3(1.4f, 0.8f, 1.4f)));
+
             // =========================================================================
             // SECTOR 4: DISBAND & LOCK-ON CAMERA ZONE (SOUTH: Z = +18)
             // =========================================================================
-            SpawnGuideSign(world, new Vector3(0f, 0.5f, 14f), "SECTOR 4: DISBAND & LOCK-ON TEST", "Press [Tab / DPad Down] to Disband squad! Press [Middle Click / LT] to Lock-On Target!", Color.Cyan);
+            SpawnGuideSign(world, new Vector3(0f, 0.5f, 14f), "SECTOR 4: DISBAND & LOCK-ON TEST", "Press [Tab / DPad Down] to Disband squad! Press [Middle Click / L] to Toggle Lock-On Target!", Color.Cyan);
             SpawnHostileCreature(world, new Vector3(-3f, 0.6f, 18f), "Target Beast Alpha", 15f, 2f, 4);
             SpawnHostileCreature(world, new Vector3(3f, 0.6f, 18f), "Target Beast Beta", 15f, 2f, 4);
 
             // =========================================================================
             // SECTOR 5: BOSS ARENA ZONE (WEST: X = -18)
             // =========================================================================
-            SpawnGuideSign(world, new Vector3(-14f, 0.5f, 0f), "SECTOR 5: BOSS ARENA", "Beware! Wollywog Stomper jumps high & crushes! Snagret Serpent burrows underground!", Color.OrangeRed);
+            SpawnGuideSign(world, new Vector3(-14f, 0.5f, 0f), "SECTOR 5: BOSS ARENA", "Beware! Wollywog Stomper leaps high in smooth arc! Snagret Serpent burrows underground!", Color.OrangeRed);
 
             // Wollywog Jump/Stomp Toad Boss
             var wollywog = world.CreateEntity();

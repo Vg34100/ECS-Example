@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            var absorbedCarryables = new List<(Entity ItemEntity, int MinionValue, bool IsTreasure, int CapacityReward)>();
+            var absorbedCarryables = new List<(Entity ItemEntity, int MinionValue, bool IsTreasure, int CapacityReward, bool IsPlank, int TargetBridgeId)>();
 
             var nestEntity = world.Query<MinionNestComponent, Transform3DComponent>().FirstOrDefault();
             Vector3 nestPos = Vector3.Zero;
@@ -89,17 +89,28 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                 }
 
-                // Move payload to Nest if lifted
-                if (carryable.IsLifted && hasNest)
+                // Move payload to destination (Bridge vs Nest)
+                if (carryable.IsLifted)
                 {
-                    Vector3 delta = nestPos - itemTrans.Position;
+                    Vector3 destPos = nestPos;
+
+                    if (carryable.IsBridgePlank && carryable.TargetBridgeEntityId != -1)
+                    {
+                        var bridgeEnt = world.GetEntities().FirstOrDefault(e => e.Id == carryable.TargetBridgeEntityId);
+                        if (bridgeEnt != null && world.TryGetComponent<Transform3DComponent>(bridgeEnt, out var bTrans))
+                        {
+                            destPos = bTrans.Position;
+                        }
+                    }
+
+                    Vector3 delta = destPos - itemTrans.Position;
                     if (!isFlyingCarry) delta.Y = 0f;
 
-                    float distToNest = delta.Length();
+                    float distToDest = delta.Length();
 
-                    if (distToNest <= 1.8f)
+                    if (distToDest <= 2.2f)
                     {
-                        absorbedCarryables.Add((itemEntity, carryable.MinionValue, carryable.IsTreasure, carryable.CapacityReward));
+                        absorbedCarryables.Add((itemEntity, carryable.MinionValue, carryable.IsTreasure, carryable.CapacityReward, carryable.IsBridgePlank, carryable.TargetBridgeEntityId));
                     }
                     else
                     {
@@ -123,7 +134,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             }
 
             // Process payload absorptions
-            foreach (var (itemEntity, yieldValue, isTreasure, rewardCap) in absorbedCarryables)
+            foreach (var (itemEntity, yieldValue, isTreasure, rewardCap, isPlank, targetBridgeId) in absorbedCarryables)
             {
                 var carryable = world.GetComponent<CarryableComponent>(itemEntity);
 
@@ -141,7 +152,16 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                 }
 
-                if (nestEntity != null)
+                if (isPlank && targetBridgeId != -1)
+                {
+                    var bridgeEnt = world.GetEntities().FirstOrDefault(e => e.Id == targetBridgeId);
+                    if (bridgeEnt != null && world.TryGetComponent<BridgeConstructionComponent>(bridgeEnt, out var bridgeComp))
+                    {
+                        bridgeComp.DeliveredPlanks++;
+                        world.AddComponent(bridgeEnt, bridgeComp);
+                    }
+                }
+                else if (nestEntity != null)
                 {
                     var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
                     nestComp.IncubatingMinions += yieldValue;

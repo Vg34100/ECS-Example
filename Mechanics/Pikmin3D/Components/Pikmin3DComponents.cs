@@ -64,6 +64,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float AttackTimer;
         public float AttackDamage;
         public Vector3 FormationOffset;
+        public Vector3 DisbandTargetPos;
         public float PanicTimer;
         public HazardType PanicHazard;
 
@@ -78,14 +79,15 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             AttackTimer = 0f;
             AttackDamage = type == MinionType.Red ? 3.0f : 1.5f;
             FormationOffset = formationOffset;
+            DisbandTargetPos = Vector3.Zero;
             PanicTimer = 0f;
             PanicHazard = HazardType.Fire;
         }
 
         public readonly float SpeedMultiplier => Growth switch
         {
-            MinionGrowth.Flower => 1.4f,
-            MinionGrowth.Bud => 1.2f,
+            MinionGrowth.Flower => 1.5f,
+            MinionGrowth.Bud => 1.25f,
             _ => 1.0f
         };
 
@@ -169,7 +171,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
     }
 
     /// <summary>
-    /// Component for carryable payloads (pellets, corpses, treasures).
+    /// Component for carryable payloads (pellets, corpses, treasures, bridge planks).
     /// </summary>
     public struct CarryableComponent
     {
@@ -183,8 +185,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public Color Color;
         public bool IsTreasure;
         public int CapacityReward;
+        public bool IsBridgePlank;
+        public int TargetBridgeEntityId;
 
-        public CarryableComponent(string name, int requiredMinions, int maxMinions, int minionValue, Vector3 size, Color color, bool isTreasure = false, int capacityReward = 0)
+        public CarryableComponent(string name, int requiredMinions, int maxMinions, int minionValue, Vector3 size, Color color, bool isTreasure = false, int capacityReward = 0, bool isBridgePlank = false, int targetBridgeEntityId = -1)
         {
             Name = name;
             RequiredMinions = requiredMinions;
@@ -196,6 +200,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             Color = color;
             IsTreasure = isTreasure;
             CapacityReward = capacityReward;
+            IsBridgePlank = isBridgePlank;
+            TargetBridgeEntityId = targetBridgeEntityId;
         }
 
         public readonly bool IsLifted => AttachedMinionIds != null && AttachedMinionIds.Count >= RequiredMinions;
@@ -260,6 +266,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public bool IsStomper;
         public bool IsBurrower;
         public Vector3 StompTargetPos;
+        public Vector3 JumpStartPos;
 
         public HostileCreatureComponent(string name, float health, float damage, int pelletYield, bool isStomper = false, bool isBurrower = false)
         {
@@ -281,6 +288,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             IsStomper = isStomper;
             IsBurrower = isBurrower;
             StompTargetPos = Vector3.Zero;
+            JumpStartPos = Vector3.Zero;
         }
 
         public readonly bool IsDead => CurrentHealth <= 0f;

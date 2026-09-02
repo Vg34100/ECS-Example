@@ -22,7 +22,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                 if (creature.IsDead) continue;
 
-                // 1. WOLLYWOG STOMPER BEAST
+                // 1. WOLLYWOG STOMPER BEAST (Smooth Parabolic Air Leap Arc)
                 if (creature.IsStomper)
                 {
                     switch (creature.State)
@@ -30,11 +30,12 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         case CreatureState.Wandering:
                         case CreatureState.Chasing:
                             creature.AttackTimer += deltaTime;
-                            if (creature.AttackTimer >= 4.0f)
+                            if (creature.AttackTimer >= 4.5f)
                             {
                                 creature.AttackTimer = 0f;
                                 creature.State = CreatureState.Jumping;
-                                creature.StateTimer = 1.2f;
+                                creature.StateTimer = 1.6f;
+                                creature.JumpStartPos = transform.Position;
 
                                 Vector3 targetPos = transform.Position;
                                 if (leaderEntity != null && world.TryGetComponent<Transform3DComponent>(leaderEntity, out var leaderTrans))
@@ -47,15 +48,22 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                         case CreatureState.Jumping:
                             creature.StateTimer -= deltaTime;
-                            transform.Position.Y += 8.0f * deltaTime; // Air jump elevation
+                            float totalDuration = 1.6f;
+                            float t = MathHelper.Clamp(1.0f - (creature.StateTimer / totalDuration), 0f, 1f);
+
+                            // Smooth 3D Parabolic Leap Trajectory
+                            Vector3 horizPos = Vector3.Lerp(creature.JumpStartPos, creature.StompTargetPos, t);
+                            float arcHeight = MathF.Sin(t * MathF.PI) * 9.5f;
+
+                            transform.Position = new Vector3(horizPos.X, 0.6f + arcHeight, horizPos.Z);
 
                             if (creature.StateTimer <= 0f)
                             {
                                 creature.State = CreatureState.Stomping;
-                                creature.StateTimer = 0.3f;
+                                creature.StateTimer = 0.4f;
                                 transform.Position = creature.StompTargetPos + new Vector3(0f, 0.6f, 0f);
 
-                                // Crush grounded minions in stomp radius
+                                // Impact crush on grounded non-whistled minions
                                 float stompRadius = 3.5f;
                                 foreach (var mEnt in world.Query<MinionComponent, Transform3DComponent>().ToList())
                                 {
