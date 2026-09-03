@@ -18,7 +18,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
         private KeyboardState _prevKeyboard;
         private MouseState _prevMouse;
         private GamePadState _prevGamePad;
-        private int _throwPitchCounter = 0;
 
         public void Update(World world, float deltaTime)
         {
@@ -47,14 +46,13 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 if (leader.ThrowTimer > 0f)
                     leader.ThrowTimer -= deltaTime;
 
-                // Dynamic max throw distance based on minion selection (Yellow = 14m, Others = 8.5m)
                 float maxThrowDist = leader.SelectedType == MinionType.Yellow ? 14.0f : 8.5f;
                 leader.AimDistance = maxThrowDist;
 
-                // --- (1) COYOTE TIME & (2) JUMP BUFFERING & (17) VARIABLE JUMP HEIGHT ---
+                // --- COYOTE TIME & JUMP BUFFERING & VARIABLE JUMP HEIGHT ---
                 if (character.IsGrounded)
                 {
-                    leader.CoyoteTimer = 0.15f; // Grace period active
+                    leader.CoyoteTimer = 0.15f;
                     leader.IsJumping = false;
                     leader.VariableJumpTimer = 0f;
                 }
@@ -63,7 +61,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     if (leader.CoyoteTimer > 0f) leader.CoyoteTimer -= deltaTime;
                 }
 
-                // Buffer jump input
                 bool jumpPressed = (keyboard.IsKeyDown(Keys.Space) && !_prevKeyboard.IsKeyDown(Keys.Space)) ||
                                    (gamePad.Buttons.A == ButtonState.Pressed && _prevGamePad.Buttons.A == ButtonState.Released);
 
@@ -76,7 +73,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     leader.JumpBufferTimer -= deltaTime;
                 }
 
-                // Execute Jump (Ground or Coyote Time)
                 if (leader.JumpBufferTimer > 0f && (character.IsGrounded || leader.CoyoteTimer > 0f))
                 {
                     character.VerticalVelocity = 8.5f;
@@ -87,7 +83,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     leader.VariableJumpTimer = 0.25f;
                 }
 
-                // Variable Jump Height: Holding Jump applies upward thrust
                 bool jumpHeld = keyboard.IsKeyDown(Keys.Space) || gamePad.Buttons.A == ButtonState.Pressed;
                 if (leader.IsJumping && jumpHeld && leader.VariableJumpTimer > 0f)
                 {
@@ -112,9 +107,15 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                      (keyboard.IsKeyDown(Keys.L) && !_prevKeyboard.IsKeyDown(Keys.L)) ||
                                      (gamePad.Triggers.Left > 0.5f && _prevGamePad.Triggers.Left <= 0.5f);
 
-                // --- (11) LOCK-ON TARGET CYCLING (Tab Key / R Key / Scroll Wheel) ---
+                // --- (2) CONTROLLER & KEYBOARD LOCK-ON TARGET CYCLING (R Key / Tab / Scroll Wheel / Y Button / DPad Up / RS Click) ---
                 bool cycleTargetPressed = (keyboard.IsKeyDown(Keys.R) && !_prevKeyboard.IsKeyDown(Keys.R)) ||
-                                           (mouse.ScrollWheelValue != _prevMouse.ScrollWheelValue && leader.LockedTargetEntityId != -1);
+                                          (keyboard.IsKeyDown(Keys.Tab) && !_prevKeyboard.IsKeyDown(Keys.Tab)) ||
+                                          (gamePad.Buttons.Y == ButtonState.Pressed && _prevGamePad.Buttons.Y == ButtonState.Released) ||
+                                          (gamePad.Buttons.RightStick == ButtonState.Pressed && _prevGamePad.Buttons.RightStick == ButtonState.Released) ||
+                                          (gamePad.DPad.Up == ButtonState.Pressed && _prevGamePad.DPad.Up == ButtonState.Released) ||
+                                          (mouse.ScrollWheelValue != _prevMouse.ScrollWheelValue && leader.LockedTargetEntityId != -1);
+
+                Vector3 forwardDir = Vector3.Transform(Vector3.Forward, Matrix.CreateRotationY(transform.Rotation.Y));
 
                 if (lockOnPressed)
                 {
@@ -124,13 +125,14 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                     else
                     {
-                        leader.LockedTargetEntityId = FindBestLockOnTarget(world, transform.Position, maxThrowDist);
+                        // (3) Smart Lock-On Selection nearest to facing/aim direction
+                        leader.LockedTargetEntityId = FindBestLockOnTarget(world, transform.Position, forwardDir, maxThrowDist);
                     }
                 }
                 else if (cycleTargetPressed && leader.LockedTargetEntityId != -1)
                 {
-                    // Cycle to NEXT available target in range
-                    leader.LockedTargetEntityId = FindNextLockOnTarget(world, transform.Position, maxThrowDist, leader.LockedTargetEntityId);
+                    // (2 & 3) Cycle to NEXT adjacent target in range
+                    leader.LockedTargetEntityId = FindNextLockOnTarget(world, transform.Position, forwardDir, maxThrowDist, leader.LockedTargetEntityId);
                 }
 
                 // Check Lock-On Target Distance Limit (14.0m max)
@@ -176,7 +178,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                     else
                     {
-                        Vector3 forwardDir = Vector3.Transform(Vector3.Forward, Matrix.CreateRotationY(transform.Rotation.Y));
                         leader.AimTargetPosition = transform.Position + forwardDir * maxThrowDist;
                     }
                 }
@@ -191,14 +192,12 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                 // Check Nest Menu State
                 bool isNestMenuOpen = false;
-                Entity activeNestEntity = null;
                 foreach (var nestEntity in world.Query<MinionNestComponent>())
                 {
                     var nest = world.GetComponent<MinionNestComponent>(nestEntity);
                     if (nest.MenuOpen)
                     {
                         isNestMenuOpen = true;
-                        activeNestEntity = nestEntity;
                         break;
                     }
                 }
@@ -235,7 +234,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         }
                     }
 
-                    // --- THROW MECHANIC WITH PITCH MODULATION (Left Click / J Key / RT / A) ---
+                    // --- THROW MECHANIC (Left Click / J Key / RT / A) ---
                     bool throwPressed = (keyboard.IsKeyDown(Keys.J) && !_prevKeyboard.IsKeyDown(Keys.J)) ||
                                         (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released) ||
                                         (gamePad.Triggers.Right > 0.3f && _prevGamePad.Triggers.Right <= 0.3f);
@@ -257,9 +256,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                             Vector3 startPos = transform.Position + new Vector3(0f, 0.8f, 0f);
                             minionTrans.Position = startPos;
-
-                            // (19) Dynamic Throw Pitch Counter (cycles 1..5 for musical scale)
-                            _throwPitchCounter = (_throwPitchCounter % 5) + 1;
 
                             float flightTime = 0.65f;
                             Vector3 delta = leader.AimTargetPosition - startPos;
@@ -393,15 +389,15 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             _prevGamePad = gamePad;
         }
 
-        private static int FindBestLockOnTarget(World world, Vector3 playerPos, float maxDist)
+        private static int FindBestLockOnTarget(World world, Vector3 playerPos, Vector3 aimDir, float maxDist)
         {
-            var candidates = GetAllLockOnCandidates(world, playerPos, maxDist);
+            var candidates = GetAllLockOnCandidates(world, playerPos, aimDir, maxDist);
             return candidates.Count > 0 ? candidates[0].Id : -1;
         }
 
-        private static int FindNextLockOnTarget(World world, Vector3 playerPos, float maxDist, int currentTargetId)
+        private static int FindNextLockOnTarget(World world, Vector3 playerPos, Vector3 aimDir, float maxDist, int currentTargetId)
         {
-            var candidates = GetAllLockOnCandidates(world, playerPos, maxDist);
+            var candidates = GetAllLockOnCandidates(world, playerPos, aimDir, maxDist);
             if (candidates.Count <= 1) return currentTargetId;
 
             int index = candidates.FindIndex(c => c.Id == currentTargetId);
@@ -409,7 +405,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             return candidates[nextIndex].Id;
         }
 
-        private static List<(int Id, Vector3 Pos)> GetAllLockOnCandidates(World world, Vector3 playerPos, float maxDist)
+        private static List<(int Id, Vector3 Pos, float AngleScore)> GetAllLockOnCandidates(World world, Vector3 playerPos, Vector3 aimDir, float maxDist)
         {
             var candidates = new List<(int Id, Vector3 Pos)>();
 
@@ -448,8 +444,17 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 if (!mound.IsFullyDug) candidates.Add((moundEnt.Id, world.GetComponent<Transform3DComponent>(moundEnt).Position));
             }
 
+            // (3) Smart angle score: Combines distance and alignment with facing/aim direction
             return candidates.Where(c => Vector3.Distance(playerPos, c.Pos) <= maxDist)
-                             .OrderBy(c => Vector3.Distance(playerPos, c.Pos))
+                             .Select(c =>
+                             {
+                                 Vector3 dirToTarget = Vector3.Normalize(c.Pos - playerPos);
+                                 dirToTarget.Y = 0f;
+                                 float dot = Vector3.Dot(aimDir, dirToTarget);
+                                 float score = Vector3.Distance(playerPos, c.Pos) * (1.5f - dot * 0.5f);
+                                 return (c.Id, c.Pos, AngleScore: score);
+                             })
+                             .OrderBy(c => c.AngleScore)
                              .ToList();
         }
     }

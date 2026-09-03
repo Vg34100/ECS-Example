@@ -29,20 +29,28 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     {
                         case CreatureState.Wandering:
                         case CreatureState.Chasing:
-                            creature.AttackTimer += deltaTime;
-                            if (creature.AttackTimer >= 4.5f)
+                            float distToPlayer = leaderEntity != null ? Vector3.Distance(transform.Position, world.GetComponent<Transform3DComponent>(leaderEntity).Position) : 999f;
+                            if (distToPlayer <= 10.0f)
+                            {
+                                creature.AttackTimer += deltaTime;
+                                if (creature.AttackTimer >= 4.5f)
+                                {
+                                    creature.AttackTimer = 0f;
+                                    creature.State = CreatureState.Jumping;
+                                    creature.StateTimer = 2.2f;
+                                    creature.JumpStartPos = transform.Position;
+
+                                    Vector3 targetPos = transform.Position;
+                                    if (leaderEntity != null && world.TryGetComponent<Transform3DComponent>(leaderEntity, out var leaderTrans))
+                                    {
+                                        targetPos = leaderTrans.Position;
+                                    }
+                                    creature.StompTargetPos = targetPos;
+                                }
+                            }
+                            else
                             {
                                 creature.AttackTimer = 0f;
-                                creature.State = CreatureState.Jumping;
-                                creature.StateTimer = 2.2f; // Extended jump duration for clear warning
-                                creature.JumpStartPos = transform.Position;
-
-                                Vector3 targetPos = transform.Position;
-                                if (leaderEntity != null && world.TryGetComponent<Transform3DComponent>(leaderEntity, out var leaderTrans))
-                                {
-                                    targetPos = leaderTrans.Position;
-                                }
-                                creature.StompTargetPos = targetPos;
                             }
                             break;
 

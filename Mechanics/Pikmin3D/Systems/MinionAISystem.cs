@@ -32,10 +32,26 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 var transform = item.Trans;
                 var entity = item.Entity;
 
+                float groundY = minion.Type == MinionType.Winged ? 1.55f : 0.35f;
+
+                // (8) CONTINUOUS GRAVITY PHYSICS FOR NON-WINGED MINIONS (No floating!)
+                if (minion.Type != MinionType.Winged && minion.State != MinionState.Thrown)
+                {
+                    if (transform.Position.Y > groundY)
+                    {
+                        minion.Velocity.Y -= 18f * deltaTime;
+                        transform.Position.Y = MathF.Max(groundY, transform.Position.Y + minion.Velocity.Y * deltaTime);
+                    }
+                    else
+                    {
+                        transform.Position.Y = groundY;
+                        minion.Velocity.Y = 0f;
+                    }
+                }
+
                 switch (minion.State)
                 {
                     case MinionState.NoticeReaction:
-                        // (7) Whistle Anticipation & Notice Hop Reaction
                         minion.ReactionTimer -= deltaTime;
                         transform.Position.Y += MathF.Sin(minion.ReactionTimer * 30f) * 0.05f;
 
@@ -49,12 +65,11 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         if (hasLeader)
                         {
                             Vector3 targetPos = leaderPos + minion.FormationOffset;
-                            targetPos.Y = minion.Type == MinionType.Winged ? 1.55f : 0.35f;
+                            targetPos.Y = groundY;
 
                             Vector3 delta = targetPos - transform.Position;
                             float distance = delta.Length();
 
-                            // (8) Minion Spatial Boids Separation (soft repulsion force to prevent stacking)
                             Vector3 separationForce = Vector3.Zero;
                             foreach (var other in allMinions)
                             {
@@ -70,11 +85,12 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
 
+                            // (9) SQUAD TRAILING DISTINCTION: Leaf Pikmin move at 4.8m/s (naturally trail leader at 5.5m/s)
                             if (distance > 0.5f)
                             {
                                 Vector3 moveDir = Vector3.Normalize(delta + separationForce * 0.4f);
-                                float maxSpeed = (minion.Type == MinionType.Blue ? 7.2f : 5.0f) * minion.SpeedMultiplier;
-                                Vector3 targetVel = moveDir * maxSpeed;
+                                float baseSpeed = 4.8f * minion.SpeedMultiplier; // Leaf=4.8m/s, Bud=6.0m/s, Flower=7.2m/s
+                                Vector3 targetVel = moveDir * baseSpeed;
 
                                 minion.Velocity = Vector3.Lerp(minion.Velocity, targetVel, 10.0f * deltaTime);
                                 transform.Position += minion.Velocity * deltaTime;
@@ -88,11 +104,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         break;
 
                     case MinionState.Thrown:
-                        // Perform Full 3D Thrown Parabolic Flight Arc
                         transform.Position += minion.Velocity * deltaTime;
-                        minion.Velocity.Y -= 18f * deltaTime; // Gravity
+                        minion.Velocity.Y -= 18f * deltaTime;
 
-                        // Wall Collision Check (Bounce off static walls)
                         foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
                         {
                             var collider = world.GetComponent<Collider3DComponent>(wallEnt);
@@ -113,9 +127,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
                         }
-
-                        // Landing check ONLY when descending (Velocity.Y <= 0) and reaching ground surface Y
-                        float groundY = minion.Type == MinionType.Winged ? 1.55f : 0.35f;
 
                         if (minion.Velocity.Y <= 0f && transform.Position.Y <= groundY)
                         {
@@ -142,45 +153,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                             minion.State = MinionState.Digging;
 
                                         snappedTarget = true;
-                                    }
-                                }
-                            }
-
-                            if (!snappedTarget)
-                            {
-                                foreach (var boulderEntity in world.Query<PushableBoulderComponent, Transform3DComponent>())
-                                {
-                                    var boulderTrans = world.GetComponent<Transform3DComponent>(boulderEntity);
-                                    var boulder = world.GetComponent<PushableBoulderComponent>(boulderEntity);
-
-                                    if (!boulder.IsComplete && Vector3.Distance(transform.Position, boulderTrans.Position) <= 2.8f)
-                                    {
-                                        minion.State = MinionState.Pushing;
-                                        minion.TargetEntityId = boulderEntity.Id;
-                                        if (boulder.AttachedPusherIds != null && !boulder.AttachedPusherIds.Contains(entity.Id))
-                                        {
-                                            boulder.AttachedPusherIds.Add(entity.Id);
-                                        }
-                                        world.AddComponent(boulderEntity, boulder);
-                                        snappedTarget = true;
-                                        break;
-                                    }
-                                }
-                            }
-
-                            if (!snappedTarget)
-                            {
-                                foreach (var creatureEntity in world.Query<HostileCreatureComponent, Transform3DComponent>())
-                                {
-                                    var cTrans = world.GetComponent<Transform3DComponent>(creatureEntity);
-                                    var creature = world.GetComponent<HostileCreatureComponent>(creatureEntity);
-
-                                    if (!creature.IsDead && Vector3.Distance(transform.Position, cTrans.Position) <= creature.DetectionRadius * 0.45f)
-                                    {
-                                        minion.State = MinionState.Attacking;
-                                        minion.TargetEntityId = creatureEntity.Id;
-                                        snappedTarget = true;
-                                        break;
                                     }
                                 }
                             }
@@ -240,8 +212,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                     mound.CurrentDigProgress += deltaTime * 1.5f;
                                     world.AddComponent(mEnt, mound);
 
-                                    // Digging hop motion
-                                    transform.Position.Y = 0.35f + MathF.Sin(mound.CurrentDigProgress * 15f) * 0.12f;
+                                    transform.Position.Y = groundY + MathF.Sin(mound.CurrentDigProgress * 15f) * 0.12f;
 
                                     if (mound.IsFullyDug)
                                     {
@@ -278,7 +249,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                     {
                                         minion.AttackTimer = 0f;
                                         creature.CurrentHealth -= minion.AttackDamage;
-                                        creature.HitFlashTimer = 0.15f; // (10) Enemy hit flash
+                                        creature.HitFlashTimer = 0.15f;
                                         world.AddComponent(targetEnt, creature);
                                     }
                                 }
@@ -316,7 +287,21 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         break;
 
                     case MinionState.Idle:
-                        if (minion.DisbandTargetPos != Vector3.Zero)
+                        // (11) IDLE MINION AUTONOMOUS PROXIMITY TARGETING (Auto-target nearby carryables/treasures < 3.0m!)
+                        foreach (var carryEnt in world.Query<CarryableComponent, Transform3DComponent>())
+                        {
+                            var cComp = world.GetComponent<CarryableComponent>(carryEnt);
+                            var cTrans = world.GetComponent<Transform3DComponent>(carryEnt);
+
+                            if (!cComp.IsLifted && Vector3.Distance(transform.Position, cTrans.Position) <= 3.0f)
+                            {
+                                minion.State = MinionState.Carrying;
+                                minion.TargetEntityId = carryEnt.Id;
+                                break;
+                            }
+                        }
+
+                        if (minion.State == MinionState.Idle && minion.DisbandTargetPos != Vector3.Zero)
                         {
                             Vector3 dDelta = minion.DisbandTargetPos - transform.Position;
                             dDelta.Y = 0f;

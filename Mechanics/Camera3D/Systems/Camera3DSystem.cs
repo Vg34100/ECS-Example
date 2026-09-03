@@ -16,6 +16,11 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
         private bool _isMouseCaptured = true;
         private KeyboardState _prevKeyboard;
 
+        // Smooth Camera Interpolation State
+        private Vector3 _currentCameraTarget = Vector3.Zero;
+        private float _currentCameraDistance = 15f;
+        private bool _isFirstFrame = true;
+
         public Camera3DSystem(Game game = null)
         {
             _game = game;
@@ -90,24 +95,35 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 var playerTarget = world.GetEntities().FirstOrDefault(e => e.Id == camera.TargetEntityId);
                 if (playerTarget != null && world.TryGetComponent<Transform3DComponent>(playerTarget, out var targetTransform))
                 {
-                    Vector3 focusPoint = targetTransform.Position + camera.TargetOffset;
+                    Vector3 desiredTarget = targetTransform.Position + camera.TargetOffset;
 
-                    // (20) DYNAMIC LOCK-ON CAMERA FRAMING (Midpoint between Player & Target)
+                    // (1) SUBTLE & SMOOTH LOCK-ON CAMERA FRAMING (0.15f blend factor, no jarring jump)
                     if (world.TryGetComponent<SquadLeaderComponent>(playerTarget, out var leaderComp) && leaderComp.LockedTargetEntityId != -1)
                     {
                         var lockedEnt = world.GetEntities().FirstOrDefault(e => e.Id == leaderComp.LockedTargetEntityId);
                         if (lockedEnt != null && world.TryGetComponent<Transform3DComponent>(lockedEnt, out var lockTrans))
                         {
-                            focusPoint = Vector3.Lerp(targetTransform.Position, lockTrans.Position, 0.4f) + camera.TargetOffset;
+                            desiredTarget = Vector3.Lerp(targetTransform.Position, lockTrans.Position, 0.15f) + camera.TargetOffset;
                         }
                     }
 
-                    camera.Target = focusPoint;
+                    if (_isFirstFrame)
+                    {
+                        _currentCameraTarget = desiredTarget;
+                        _currentCameraDistance = camera.Distance;
+                        _isFirstFrame = false;
+                    }
+                    else
+                    {
+                        // Smooth slerp target transition
+                        _currentCameraTarget = Vector3.Lerp(_currentCameraTarget, desiredTarget, 6.0f * deltaTime);
+                    }
 
-                    float actualDist = camera.Distance;
+                    camera.Target = _currentCameraTarget;
 
-                    // (20) SMART OBSTACLE COLLISION AVOIDANCE (Pull camera closer if wall blocks view)
-                    Vector3 desiredPos = camera.Target + Vector3.Transform(new Vector3(0f, 0f, actualDist), Matrix.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0f));
+                    // (4) SMOOTH CAMERA DISTANCE ZOOM TRANSITION (No sudden teleporting!)
+                    float targetDist = camera.Distance;
+                    Vector3 desiredPos = camera.Target + Vector3.Transform(new Vector3(0f, 0f, targetDist), Matrix.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0f));
 
                     foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
                     {
@@ -117,14 +133,17 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                             var wallTrans = world.GetComponent<Transform3DComponent>(wallEnt);
                             if (Vector3.Distance(desiredPos, wallTrans.Position) <= collider.HalfExtents.X + 1.2f)
                             {
-                                actualDist = MathF.Max(6.0f, actualDist * 0.65f);
+                                targetDist = MathF.Max(7.0f, targetDist * 0.7f);
                                 break;
                             }
                         }
                     }
 
+                    // Lerp camera distance smoothly
+                    _currentCameraDistance = MathHelper.Lerp(_currentCameraDistance, targetDist, 7.0f * deltaTime);
+
                     var offset = Vector3.Transform(
-                        new Vector3(0f, 0f, actualDist),
+                        new Vector3(0f, 0f, _currentCameraDistance),
                         Matrix.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0f));
                     camera.Position = camera.Target + offset;
                 }

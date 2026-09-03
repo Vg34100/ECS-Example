@@ -21,7 +21,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 .ToList();
 
             var mainShipPod = onionPods.FirstOrDefault(o => o.Pod.IsMainShip);
-            Vector3 mainShipPos = mainShipPod.Entity != null ? mainShipPod.Trans.Position + mainShipPod.Pod.LandingZoneOffset : new Vector3(-4f, 1.2f, -4f);
+            Vector3 mainShipPos = mainShipPod.Entity != null ? mainShipPod.Trans.Position + mainShipPod.Pod.LandingZoneOffset : new Vector3(0f, 1.2f, -8f);
 
             foreach (var itemEntity in world.Query<CarryableComponent, Transform3DComponent>())
             {
@@ -120,7 +120,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 {
                     Vector3 destPos = mainShipPos;
 
-                    // (28) Non-treasure payloads route to specific Onion Pod of majority Pikmin type!
                     if (!carryable.IsTreasure)
                     {
                         var targetPod = onionPods.FirstOrDefault(o => o.Pod.Type == majorityType);
@@ -142,36 +141,22 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     Vector3 delta = destPos - itemTrans.Position;
                     if (!isFlyingCarry) delta.Y = 0f;
 
-                    // (18) SMART PATHFINDING: WATER AVOIDANCE & WALL WAITING
+                    // (6) PRECISE TALL VERTICAL WALL OBSTACLE CHECK ONLY
                     bool isPathBlockedByWall = false;
-                    bool isPathBlockedByWater = false;
 
                     if (!isFlyingCarry)
                     {
                         Vector3 moveDir = Vector3.Normalize(delta);
 
-                        // Check water hazard pools ahead
-                        if (!isSwimmingCarry)
-                        {
-                            foreach (var hEnt in world.Query<HazardZoneComponent>())
-                            {
-                                var hazard = world.GetComponent<HazardZoneComponent>(hEnt);
-                                if (hazard.Type == HazardType.Water && Vector3.Distance(itemTrans.Position + moveDir * 1.5f, hazard.Center) <= hazard.Radius)
-                                {
-                                    isPathBlockedByWater = true;
-                                    break;
-                                }
-                            }
-                        }
-
-                        // Check solid wall blocking path ahead
                         foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
                         {
                             var collider = world.GetComponent<Collider3DComponent>(wallEnt);
-                            if (collider.IsStatic)
+                            // Check only tall static obstacles (e.g. Breakable Walls with height > 2.0m) directly blocking path
+                            if (collider.IsStatic && collider.HalfExtents.Y >= 2.0f)
                             {
                                 var wallTrans = world.GetComponent<Transform3DComponent>(wallEnt);
-                                if (Vector3.Distance(itemTrans.Position + moveDir * 1.8f, wallTrans.Position) <= collider.HalfExtents.X + 1.0f)
+                                float distToWall = Vector3.Distance(itemTrans.Position + moveDir * 1.5f, wallTrans.Position);
+                                if (distToWall <= collider.HalfExtents.X + 0.8f)
                                 {
                                     isPathBlockedByWall = true;
                                     break;
@@ -186,9 +171,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     {
                         absorbedCarryables.Add((itemEntity, carryable.MinionValue, carryable.IsTreasure, carryable.CapacityReward, carryable.IsBridgePlank, carryable.TargetBridgeEntityId, majorityType));
                     }
-                    else if (isPathBlockedByWall || isPathBlockedByWater)
+                    else if (isPathBlockedByWall)
                     {
-                        // (18) Pikmin wait in front of obstacle, walking in small circles waiting for path!
                         carryable.IsWaitingForPath = true;
                         float waitCircle = (float)MathF.Sin(itemTrans.Position.X * 5f) * 0.05f;
                         itemTrans.Position += new Vector3(waitCircle, 0f, -waitCircle);
@@ -241,13 +225,11 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         bridgeComp.DeliveredPlanks++;
                         world.AddComponent(bridgeEnt, bridgeComp);
 
-                        // (15) Delivery Banner Effect
                         SpawnBannerEffect(world, "BRIDGE PLANK DELIVERED!", $"Progress: [{bridgeComp.DeliveredPlanks}/{bridgeComp.RequiredPlanks}] Planks", Color.BurlyWood);
                     }
                 }
                 else
                 {
-                    // Route incubation to matching Onion Pod or Main Nest
                     var matchingPod = onionPods.FirstOrDefault(o => o.Pod.Type == majType);
                     if (matchingPod.Entity != null)
                     {
@@ -266,7 +248,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             break;
                         }
 
-                        // (15) Delivery Banner Effect
                         SpawnBannerEffect(world, "TREASURE DELIVERED TO SHIP!", $"{carryable.Name} (+{rewardCap} SQUAD CAPACITY)", Color.Gold);
                     }
                     else
