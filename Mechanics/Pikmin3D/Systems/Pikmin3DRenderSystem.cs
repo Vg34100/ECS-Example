@@ -18,7 +18,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
         private readonly SpriteBatch _spriteBatch;
         private readonly SpriteFont _font;
 
-        public Pikmin3DRenderSystem(GraphicsDevice graphicsDevice, ContentManager content)
+        public Pikmin3DRenderSystem(GraphicsDevice graphicsDevice, SpriteFont font)
         {
             _graphicsDevice = graphicsDevice;
             _effect = new BasicEffect(graphicsDevice)
@@ -27,14 +27,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 LightingEnabled = false
             };
             _spriteBatch = new SpriteBatch(graphicsDevice);
-            try
-            {
-                _font = content.Load<SpriteFont>("Default");
-            }
-            catch
-            {
-                _font = null;
-            }
+            _font = font;
         }
 
         public void Draw(World world)

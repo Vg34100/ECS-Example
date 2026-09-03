@@ -12,7 +12,9 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering3D.Components;
 using ECS_Base.Mechanics.Rendering3D.Systems;
 using ECS_Base.Mechanics.UI.Components;
+using ECS_Base.Mechanics.UI.Systems;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace ECS_Base.GameConfigs
 {
@@ -22,6 +24,8 @@ namespace ECS_Base.GameConfigs
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {
+            var defaultFont = game.Content.Load<SpriteFont>("Default");
+
             // Register Systems
             systemManager.AddSystem(new PlayerInput3DSystem());
             systemManager.AddSystem(new SquadLeaderSystem());
@@ -37,7 +41,8 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new Camera3DSystem(game));
             systemManager.AddSystem(new Pikmin3DHudSystem());
             systemManager.AddSystem(new CozyRenderSystem(game.GraphicsDevice));
-            systemManager.AddSystem(new Pikmin3DRenderSystem(game.GraphicsDevice, game.Content));
+            systemManager.AddSystem(new Pikmin3DRenderSystem(game.GraphicsDevice, defaultFont));
+            systemManager.AddSystem(new UISystem(game.GraphicsDevice, new SpriteBatch(game.GraphicsDevice), defaultFont));
 
             // Create Squad Leader (Player)
             var player = world.CreateEntity();
@@ -67,10 +72,7 @@ namespace ECS_Base.GameConfigs
             // Build Playground Terrain Map & Boundaries
             SpawnPlaygroundTerrain(world);
 
-            // =========================================================================
-            // (14) SECTOR 0: SAFE HUB & (28) INDIVIDUAL ONION PODS
-            // =========================================================================
-            // Main Ship Pod (Treasures delivered here!)
+            // SECTOR 0: SAFE HUB & INDIVIDUAL ONION PODS
             var mainShip = world.CreateEntity();
             world.AddComponent(mainShip, new Transform3DComponent(new Vector3(0f, 1.2f, -8f)));
             world.AddComponent(mainShip, new Primitive3DComponent(Primitive3DType.Cube, Color.Gold, new Vector3(3f, 2.4f, 3f)));
@@ -104,9 +106,7 @@ namespace ECS_Base.GameConfigs
                 world.AddComponent(minion, new Primitive3DComponent(Primitive3DType.Cube, MinionComponent.GetColor(mType), new Vector3(0.45f, 0.45f, 0.45f)));
             }
 
-            // =========================================================================
-            // SECTOR 1: NECTAR & CANDYPOP TRANSMUTATION FLOWERS (NORTH: Z = -18)
-            // =========================================================================
+            // SECTOR 1: NECTAR & CANDYPOP FLOWERS
             SpawnGuideSign(world, new Vector3(0f, 0.5f, -14f), "SECTOR 1: NECTAR & CANDYPOP FLOWERS", "Throw minions into Nectar Pool to blossom Flower stage! Throw into Candypop Flowers to transmute type!", Color.Gold);
 
             var nectarPool = world.CreateEntity();
@@ -114,13 +114,10 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(nectarPool, new NectarPoolComponent(uses: 12, radius: 3.0f));
             world.AddComponent(nectarPool, new Primitive3DComponent(Primitive3DType.Cube, new Color(255, 215, 0, 160), new Vector3(5f, 0.05f, 5f)));
 
-            // (29) Candypop Transmutation Flowers
             SpawnCandypopFlower(world, new Vector3(-5f, 0.4f, -18f), MinionType.Yellow);
             SpawnCandypopFlower(world, new Vector3(5f, 0.4f, -18f), MinionType.Blue);
 
-            // =========================================================================
-            // SECTOR 2: BOULDER, BRIDGE & (23) SEESAW BALANCE PUZZLE (EAST: X = +18)
-            // =========================================================================
+            // SECTOR 2: BOULDER, BRIDGE & SEESAW SCALES
             SpawnGuideSign(world, new Vector3(14f, 0.5f, 0f), "SECTOR 2: BOULDERS & SEESAW SCALES", "Push Boulder with 6 minions! Throw minions onto Seesaw Scale to balance height for player!", Color.SandyBrown);
 
             var boulder = world.CreateEntity();
@@ -129,7 +126,6 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(boulder, new Collider3DComponent(new Vector3(1.25f, 1.25f, 1.25f), isStatic: false));
             world.AddComponent(boulder, new Primitive3DComponent(Primitive3DType.Cube, new Color(130, 110, 95), new Vector3(2.5f, 2.5f, 2.5f)));
 
-            // (23) Counterweight Seesaw Scale Balance Puzzle
             var seesaw = world.CreateEntity();
             world.AddComponent(seesaw, new Transform3DComponent(new Vector3(18f, 0.2f, 3f)));
             world.AddComponent(seesaw, new CounterweightSeesawComponent());
@@ -149,9 +145,7 @@ namespace ECS_Base.GameConfigs
                 world.AddComponent(plank, new Primitive3DComponent(Primitive3DType.Cube, Color.BurlyWood, new Vector3(1.2f, 0.25f, 0.6f)));
             }
 
-            // =========================================================================
-            // SECTOR 3: (24) STEAM GEYSER & MUSHROOM BOUNCE LEDGE (SOUTH-EAST: X = +18, Z = +18)
-            // =========================================================================
+            // SECTOR 3: STEAM GEYSER & CLIFF LEDGE
             SpawnGuideSign(world, new Vector3(12f, 0.5f, 12f), "SECTOR 3: STEAM GEYSER & CLIFF LEDGE", "Step on Steam Geyser Vent to launch Leader & Squad up to high cliff top surface!", Color.YellowGreen);
 
             var cliff = world.CreateEntity();
@@ -159,7 +153,6 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(cliff, new Collider3DComponent(new Vector3(3.0f, 2.5f, 3.0f), isStatic: true));
             world.AddComponent(cliff, new Primitive3DComponent(Primitive3DType.Cube, new Color(100, 90, 80), new Vector3(6f, 5f, 6f)));
 
-            // (24) Steam Geyser / Updraft Vent (launches leader & all Pikmin!)
             var vent = world.CreateEntity();
             world.AddComponent(vent, new Transform3DComponent(new Vector3(14f, 0.35f, 18f)));
             world.AddComponent(vent, new AirUpdraftVentComponent(new Vector3(18f, 5.5f, 18f), force: 15f));
@@ -171,10 +164,8 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(cliffTreasure, new CarryableComponent("Golden Acorn Treasure", 6, 12, 10, new Vector3(1.4f, 0.8f, 1.4f), Color.Goldenrod, isTreasure: true, capacityReward: 25));
             world.AddComponent(cliffTreasure, new Primitive3DComponent(Primitive3DType.Cube, Color.Goldenrod, new Vector3(1.4f, 0.8f, 1.4f)));
 
-            // =========================================================================
-            // SECTOR 4: (25) ELECTRIC CIRCUIT WIRE PUZZLE & LOCK-ON (SOUTH: Z = +18)
-            // =========================================================================
-            SpawnGuideSign(world, new Vector3(0f, 0.5f, 14f), "SECTOR 4: ELECTRIC CIRCUIT & LOCK-ON", "Throw 4 Yellow Pikmin at Electric Wire Circuit to conduct power! Press R / Tab to cycle lock-on targets!", Color.Cyan);
+            // SECTOR 4: ELECTRIC CIRCUIT WIRE PUZZLE & LOCK-ON
+            SpawnGuideSign(world, new Vector3(0f, 0.5f, 14f), "SECTOR 4: ELECTRIC CIRCUIT & LOCK-ON", "Throw 4 Yellow Pikmin at Electric Wire Circuit to conduct power! Press R / Tab / RS / Y to cycle lock-on targets!", Color.Cyan);
 
             var circuit = world.CreateEntity();
             world.AddComponent(circuit, new Transform3DComponent(new Vector3(0f, 0.3f, 18f)));
@@ -184,9 +175,7 @@ namespace ECS_Base.GameConfigs
             SpawnHostileCreature(world, new Vector3(-4f, 0.6f, 22f), "Target Beast Alpha", 15f, 2f, 4);
             SpawnHostileCreature(world, new Vector3(4f, 0.6f, 22f), "Target Beast Beta", 15f, 2f, 4);
 
-            // =========================================================================
-            // (14) SECTOR 5: BOSS ARENA ZONE (FAR WEST: X = -28, Z = -28)
-            // =========================================================================
+            // SECTOR 5: FAR BOSS ARENA
             SpawnGuideSign(world, new Vector3(-18f, 0.5f, -18f), "SECTOR 5: FAR BOSS ARENA", "Wollywog Stomper & Snagret Serpent pushed far back so Sector 0 spawn remains completely safe!", Color.OrangeRed);
 
             var wollywog = world.CreateEntity();
@@ -201,18 +190,14 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(snagret, new Collider3DComponent(new Vector3(0.9f, 1.1f, 0.9f), isStatic: false));
             world.AddComponent(snagret, new HostileCreatureComponent("Burrowing Snagret", 30f, 2.5f, 8, isBurrower: true));
 
-            // =========================================================================
-            // SECTOR 6: (26) BURIED DIRT MOUND & (27) PELLET POSIES (NORTH-WEST: X = -18, Z = -18)
-            // =========================================================================
+            // SECTOR 6: BURIED MOUNDS & PELLET POSIES
             SpawnGuideSign(world, new Vector3(-12f, 0.5f, -12f), "SECTOR 6: BURIED MOUNDS & PELLET POSIES", "Throw Pikmin at Dirt Mound to dig up buried treasure! Hit Pellet Posies to harvest seeds!", Color.Yellow);
 
-            // (26) Buried Dirt Mound
             var mound = world.CreateEntity();
             world.AddComponent(mound, new Transform3DComponent(new Vector3(-18f, 0.3f, -18f)));
             world.AddComponent(mound, new BuriedMoundComponent("Golden Key Treasure", maxProgress: 8f));
             world.AddComponent(mound, new Primitive3DComponent(Primitive3DType.Cube, Color.SaddleBrown, new Vector3(2.5f, 0.5f, 2.5f)));
 
-            // (27) Pellet Posies ($1$, $5$, $10$ Pellets)
             SpawnPelletPosy(world, new Vector3(-14f, 0.4f, -14f), 5, MinionType.Red);
             SpawnPelletPosy(world, new Vector3(-14f, 0.4f, -22f), 10, MinionType.Blue);
 
@@ -226,12 +211,12 @@ namespace ECS_Base.GameConfigs
             SpawnWildSprout(world, new Vector3(2f, 0.2f, 3f), MinionType.Yellow);
             SpawnWildSprout(world, new Vector3(-2f, 0.2f, -3f), MinionType.Winged);
 
-            // Create 2D HUD Marker
+            // Create Top-Left 2D HUD Marker
             var hudText = world.CreateEntity();
-            world.AddComponent(hudText, new UITextComponent(null, "", new Vector2(20, 20))
+            world.AddComponent(hudText, new UITextComponent(defaultFont, "", new Vector2(18, 18))
             {
-                Color = new Color(245, 245, 240),
-                Scale = 1.0f
+                Color = new Color(255, 255, 120),
+                Scale = 0.8f
             });
             world.AddComponent(hudText, new Pikmin3DHudMarkerComponent());
         }
@@ -268,7 +253,6 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(posy, new PelletPosyComponent(value, type));
             world.AddComponent(posy, new Primitive3DComponent(Primitive3DType.Cube, MinionComponent.GetColor(type), new Vector3(1.2f, 1.4f, 1.2f)));
 
-            // Also spawn initial pellet payload item nearby
             var pellet = world.CreateEntity();
             world.AddComponent(pellet, new Transform3DComponent(pos + new Vector3(1.2f, 0.3f, 0f)));
             world.AddComponent(pellet, new CarryableComponent($"{value}-Pellet ({type})", 1, value * 2, value, new Vector3(1.0f, 0.3f, 1.0f), MinionComponent.GetColor(type), primaryType: type));
