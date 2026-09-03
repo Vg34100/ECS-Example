@@ -11,6 +11,7 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
     public class Camera3DSystem
     {
         private Point _prevMousePos;
+        private bool _isFirstUpdate = true;
 
         public void Update(World world, float deltaTime)
         {
@@ -18,21 +19,28 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
             var mouse = Mouse.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
 
+            Point currentMousePos = mouse.Position;
+
+            if (_isFirstUpdate)
+            {
+                _prevMousePos = currentMousePos;
+                _isFirstUpdate = false;
+            }
+
             foreach (var entity in world.Query<Camera3DComponent>())
             {
                 var camera = world.GetComponent<Camera3DComponent>(entity);
                 if (!camera.IsActive)
                     continue;
 
-                // Mouse Drag Orbit Controls (Flipped Mouse Horizontal per feedback)
-                Point currentMousePos = mouse.Position;
-                if (mouse.RightButton == ButtonState.Pressed)
-                {
-                    float dx = currentMousePos.X - _prevMousePos.X;
-                    float dy = currentMousePos.Y - _prevMousePos.Y;
+                // Direct Mouse Orbit Camera Controls (Always active on mouse move)
+                float dx = currentMousePos.X - _prevMousePos.X;
+                float dy = currentMousePos.Y - _prevMousePos.Y;
 
-                    camera.Yaw -= dx * 0.005f; // Flipped mouse horizontal
-                    camera.Pitch = MathHelper.Clamp(camera.Pitch - dy * 0.005f, -1.1f, -0.15f);
+                if (MathF.Abs(dx) > 0.1f || MathF.Abs(dy) > 0.1f)
+                {
+                    camera.Yaw -= dx * 0.004f; // Direct mouse horizontal
+                    camera.Pitch = MathHelper.Clamp(camera.Pitch - dy * 0.004f, -1.1f, -0.15f);
                 }
 
                 // Keyboard Arrow Keys
@@ -41,12 +49,12 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 if (keyboard.IsKeyDown(Keys.Up)) camera.Pitch = MathHelper.Clamp(camera.Pitch - 1.2f * deltaTime, -1.1f, -0.15f);
                 if (keyboard.IsKeyDown(Keys.Down)) camera.Pitch = MathHelper.Clamp(camera.Pitch + 1.2f * deltaTime, -1.1f, -0.15f);
 
-                // GamePad Right Stick Orbit Controls (Flipped Controller Vertical per feedback)
+                // GamePad Right Stick Orbit Controls
                 Vector2 rightStick = gamePad.ThumbSticks.Right;
                 if (rightStick.LengthSquared() > 0.04f)
                 {
                     camera.Yaw += rightStick.X * 2.2f * deltaTime;
-                    camera.Pitch = MathHelper.Clamp(camera.Pitch + rightStick.Y * 1.5f * deltaTime, -1.1f, -0.15f); // Flipped controller vertical
+                    camera.Pitch = MathHelper.Clamp(camera.Pitch + rightStick.Y * 1.5f * deltaTime, -1.1f, -0.15f);
                 }
 
                 var playerTarget = world.GetEntities().FirstOrDefault(e => e.Id == camera.TargetEntityId);
@@ -63,7 +71,7 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 world.AddComponent(entity, camera);
             }
 
-            _prevMousePos = mouse.Position;
+            _prevMousePos = currentMousePos;
         }
     }
 }
