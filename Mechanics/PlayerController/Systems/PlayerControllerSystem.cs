@@ -7,6 +7,7 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Platformer.Components;
 using ECS_Base.Mechanics.Interactive.Components;
+using ECS_Base.Mechanics.Stats.Components;
 
 namespace ECS_Base.Mechanics.PlayerController.Systems
 {
@@ -31,7 +32,7 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                     touchingRight = grounded.TouchingRight;
                 }
 
-                // Update coyote time if the component exists
+                // Update coyote time
                 bool canJumpCoyote = isGrounded;
                 if (world.TryGetComponent<CoyoteTimeComponent>(entity, out var coyoteTime))
                 {
@@ -40,7 +41,7 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                     world.AddComponent(entity, coyoteTime);
                 }
 
-                // Update jump buffer if the component exists
+                // Update jump buffer
                 if (world.TryGetComponent<JumpBufferComponent>(entity, out var jumpBuffer))
                 {
                     UpdateJumpBuffer(ref jumpBuffer, input.Jump, deltaTime);
@@ -120,27 +121,57 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                     }
                 }
 
-                // Vertical Movement / Jump Logic
+                // Vertical Movement & Feather Double Jump Logic
                 bool wantsToJump = input.Jump;
                 if (world.TryGetComponent<JumpBufferComponent>(entity, out var buffer) && buffer.IsBuffered)
                 {
                     wantsToJump = true;
                 }
 
-                if (wantsToJump && canJumpCoyote)
+                if (wantsToJump)
                 {
-                    velocity.Value.Y = -player.JumpForce;
-
-                    if (world.TryGetComponent<CoyoteTimeComponent>(entity, out var cTime))
+                    // 1. Ground / Coyote Jump
+                    if (canJumpCoyote)
                     {
-                        cTime.TimeLeftGround = 999f;
-                        world.AddComponent(entity, cTime);
+                        velocity.Value.Y = -player.JumpForce;
+
+                        if (world.TryGetComponent<CoyoteTimeComponent>(entity, out var cTime))
+                        {
+                            cTime.TimeLeftGround = 999f;
+                            world.AddComponent(entity, cTime);
+                        }
+
+                        if (world.TryGetComponent<JumpBufferComponent>(entity, out var jBuf))
+                        {
+                            jBuf.Consume();
+                            world.AddComponent(entity, jBuf);
+                        }
                     }
-
-                    if (world.TryGetComponent<JumpBufferComponent>(entity, out var jBuf))
+                    // 2. Mid-Air Feather Double Jump (uses AirJumpsRemaining or Stamina Feathers)
+                    else if (!isGrounded)
                     {
-                        jBuf.Consume();
-                        world.AddComponent(entity, jBuf);
+                        bool doubleJumped = false;
+
+                        if (world.TryGetComponent<PlatformerPhysicsComponent>(entity, out var phys) && phys.AirJumpsRemaining > 0)
+                        {
+                            phys.AirJumpsRemaining--;
+                            velocity.Value.Y = -player.JumpForce * 0.92f;
+                            world.AddComponent(entity, phys);
+                            doubleJumped = true;
+                        }
+                        else if (world.TryGetComponent<StaminaComponent>(entity, out var stamina) && stamina.CurrentStamina >= 1.0f)
+                        {
+                            stamina.CurrentStamina -= 1.0f;
+                            velocity.Value.Y = -player.JumpForce * 0.92f;
+                            world.AddComponent(entity, stamina);
+                            doubleJumped = true;
+                        }
+
+                        if (doubleJumped && world.TryGetComponent<JumpBufferComponent>(entity, out var jBuf))
+                        {
+                            jBuf.Consume();
+                            world.AddComponent(entity, jBuf);
+                        }
                     }
                 }
 

@@ -113,14 +113,19 @@ namespace ECS_Base.GameConfigs.Prototypes
             if (_worldInitialized) return;
             _worldInitialized = true;
 
-            // Player (Vector Hiker Avatar)
+            // Player (Vector Hiker Avatar with Air Jumps Enabled!)
             var player = world.CreateEntity();
             world.AddComponent(player, new PositionComponent(40, 620));
             world.AddComponent(player, new VelocityComponent(0f, 0f));
             world.AddComponent(player, new InputComponent());
             world.AddComponent(player, new PlayerComponent(moveSpeed: 240f, jumpForce: 520f));
             world.AddComponent(player, new CameraTargetComponent(true));
-            world.AddComponent(player, new PlatformerPhysicsComponent(340f, 1100f));
+
+            var phys = new PlatformerPhysicsComponent(340f, 1100f);
+            phys.MaxAirJumps = 2;
+            phys.AirJumpsRemaining = 2;
+            world.AddComponent(player, phys);
+
             world.AddComponent(player, new GroundedComponent(false));
             world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 24, 32), ColliderComponent.ColliderType.Dynamic));
 
