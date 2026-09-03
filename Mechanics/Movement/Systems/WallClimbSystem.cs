@@ -55,7 +55,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     velocity.Value.X = 0f;
                     velocity.Value.Y = verticalInput * climb.ClimbSpeed;
 
-                    // Ledge Corner Auto-Vaulting check: if climbing up and wall ends at head, pop up over ledge!
+                    // Ledge Corner Auto-Vaulting check
                     if (verticalInput < 0f && !IsWallAtHeadLevel(world, entity, pos.Value, collider.Bounds, adjacentWall))
                     {
                         pos.Value.Y -= 28f;
@@ -70,7 +70,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         continue;
                     }
 
-                    // Drain stamina: minimal rate (0.15/s) when stationary wall latching, higher (0.65/s) when climbing
+                    // Drain stamina while climbing or latching
                     if (containsStaminaComp)
                     {
                         float drainRate = verticalInput != 0f ? climb.StaminaCostPerSecond : 0.15f;
@@ -79,12 +79,26 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         world.AddComponent(entity, stamina);
                     }
 
-                    // Wall Jump
+                    // Wall Jump with Stamina Dependency!
                     if (jumpJustPressed)
                     {
                         climb.IsClimbing = false;
-                        velocity.Value.X = -adjacentWall * 290f;
-                        velocity.Value.Y = -360f;
+                        if (containsStaminaComp && stamina.CurrentStamina >= 0.35f)
+                        {
+                            // Full Power Wall Jump
+                            velocity.Value.X = -adjacentWall * 290f;
+                            velocity.Value.Y = -360f;
+
+                            stamina.CurrentStamina = MathF.Max(0f, stamina.CurrentStamina - 0.35f);
+                            stamina.RechargeDelayTimer = 0.40f;
+                            world.AddComponent(entity, stamina);
+                        }
+                        else
+                        {
+                            // Stamina Exhausted Weak Hop (prevents infinite wall scaling!)
+                            velocity.Value.X = -adjacentWall * 90f;
+                            velocity.Value.Y = -110f;
+                        }
                     }
 
                     world.AddComponent(entity, velocity);
@@ -97,8 +111,20 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
                     if (jumpJustPressed)
                     {
-                        velocity.Value.X = -adjacentWall * 270f;
-                        velocity.Value.Y = -340f;
+                        if (containsStaminaComp && stamina.CurrentStamina >= 0.35f)
+                        {
+                            velocity.Value.X = -adjacentWall * 270f;
+                            velocity.Value.Y = -340f;
+
+                            stamina.CurrentStamina = MathF.Max(0f, stamina.CurrentStamina - 0.35f);
+                            stamina.RechargeDelayTimer = 0.40f;
+                            world.AddComponent(entity, stamina);
+                        }
+                        else
+                        {
+                            velocity.Value.X = -adjacentWall * 80f;
+                            velocity.Value.Y = -100f;
+                        }
                     }
 
                     world.AddComponent(entity, velocity);

@@ -22,74 +22,80 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreateVectorWall(world, new Vector2(-500, -1850), 40, 2600, new Color(55, 65, 80));
             CreateVectorWall(world, new Vector2(2450, -1850), 40, 2600, new Color(55, 65, 80));
 
-            // Base Ground Floor
-            CreateVectorPlatform(world, new Vector2(-480, 680), 2900, 60, new Color(42, 138, 92));
+            // Base Ground Floor with Pit in Sector 1
+            CreateVectorPlatform(world, new Vector2(-480, 680), 550, 60, new Color(42, 138, 92)); // Left Floor
+            CreateVectorPlatform(world, new Vector2(350, 680), 2070, 60, new Color(42, 138, 92)); // Right Floor (Pit between X: 70 and 350)
 
             // =========================================================================
-            // SECTOR 1: SLOPE SURFING & RAMP LAUNCH ZONE (X: -400 to 200, Y: 400 to 680)
+            // SECTOR 1: SLOPE SURFING DOWNHILL HILL CONTOUR & RAMP LAUNCH (X: -400 to 450)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(-360, 440), "SECTOR 1: SLOPE SURFING & RAMP LAUNCH\nHold [S/DOWN] downhill to build kinetic speed!\nPress [SPACE] at hill lip to LAUNCH across gap!", new Color(255, 230, 140));
+            CreateFloatingText(world, new Vector2(-360, 360), "SECTOR 1: SLOPE SURFING HILL CONTOUR\nHold [S/DOWN] downhill to build kinetic surfing speed!\nPress [SPACE] at the hill lip ramp to LAUNCH over the pit!", new Color(255, 230, 140));
 
-            // Steep downhill surf slope
-            CreateVectorPlatform(world, new Vector2(-380, 560), 320, 30, new Color(55, 160, 110));
-            CreateVectorPlatform(world, new Vector2(-80, 620), 160, 24, new Color(55, 160, 110));
+            // Downhill Sloped Ridge Tier (Stepped Hill Slope Profile)
+            CreateVectorPlatform(world, new Vector2(-400, 440), 160, 24, new Color(55, 160, 110)); // Top Hill
+            CreateVectorPlatform(world, new Vector2(-260, 485), 160, 24, new Color(55, 160, 110)); // Mid Slope 1
+            CreateVectorPlatform(world, new Vector2(-120, 530), 160, 24, new Color(55, 160, 110)); // Mid Slope 2
+            CreateVectorPlatform(world, new Vector2(20, 575), 140, 24, new Color(55, 160, 110));   // Lip Ramp Start
+            CreateVectorPlatform(world, new Vector2(140, 560), 60, 30, new Color(65, 190, 130));   // Upward Ramp Lip Launch Point!
 
-            // Slopes Ramp Lip Landing Ledge
-            CreateVectorPlatform(world, new Vector2(180, 520), 200, 26, new Color(55, 160, 110));
-            SpawnGoldenFeather(world, new Vector2(260, 470));
+            // Sector 1 Ramp Landing Platform across Pit
+            CreateVectorPlatform(world, new Vector2(380, 520), 200, 26, new Color(55, 160, 110));
+            SpawnGoldenFeather(world, new Vector2(460, 470));
 
             // =========================================================================
-            // SECTOR 2: WALL CLIMBING & LEDGE CORNER VAULT ZONE (X: 350 to 800, Y: 150 to 680)
+            // SECTOR 2: WALL CLIMBING & LEDGE CORNER VAULT ZONE (X: 600 to 1000, Y: 150 to 680)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(400, 240), "SECTOR 2: WALL CLIMB & LEDGE VAULT\nHold [W/UP] near wall to climb.\nAuto-vaults smoothly over top ledge at top!", new Color(180, 230, 255));
+            CreateFloatingText(world, new Vector2(620, 240), "SECTOR 2: WALL CLIMB & STAMINA WALL JUMPS\nHold [W/UP] near wall to climb. Wall jumps cost stamina!\nAuto-vaults smoothly over top ledge at top!", new Color(180, 230, 255));
 
             // Vertical Wall Ledge Structure
-            CreateVectorWall(world, new Vector2(480, 320), 36, 320, new Color(75, 95, 120));
-            CreateVectorPlatform(world, new Vector2(516, 320), 220, 28, new Color(85, 105, 130)); // Top Ledge to vault onto!
-            SpawnGoldenFeather(world, new Vector2(620, 270));
+            CreateVectorWall(world, new Vector2(680, 320), 36, 340, new Color(75, 95, 120));
+            CreateVectorPlatform(world, new Vector2(716, 320), 220, 28, new Color(85, 105, 130)); // Top Ledge to vault onto!
+            SpawnGoldenFeather(world, new Vector2(820, 270));
 
             // =========================================================================
-            // SECTOR 3: 360° ANGRY BIRDS SLINGSHOT ZONE (X: 850 to 1400, Y: -100 to 500)
+            // SECTOR 3: 360° ANGRY BIRDS SLINGSHOT ZONE (X: 1050 to 1500, Y: -100 to 500)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(900, 180), "SECTOR 3: 360 ANGRY BIRDS SLINGSHOT\nHold [E] + Movement Keys to aim & stretch band.\nRelease [E] for 1-frame IMPULSE momentum launch!", new Color(255, 180, 80));
+            CreateFloatingText(world, new Vector2(1080, 180), "SECTOR 3: 360 ANGRY BIRDS SLINGSHOT\nHold [E] + Movement Keys to aim & stretch band.\nRelease [E] for 1-frame IMPULSE momentum launch!", new Color(255, 180, 80));
 
-            CreateVectorPlatform(world, new Vector2(850, 480), 220, 28, new Color(85, 105, 130));
-            CreateTetherNode(world, new Vector2(960, 360));
-            CreateTetherNode(world, new Vector2(1200, 180));
+            CreateVectorPlatform(world, new Vector2(1050, 480), 220, 28, new Color(85, 105, 130));
+            CreateTetherNode(world, new Vector2(1160, 360));
+            CreateTetherNode(world, new Vector2(1380, 180));
 
-            CreateVectorPlatform(world, new Vector2(1300, 120), 240, 28, new Color(85, 105, 130));
-            SpawnGoldenFeather(world, new Vector2(1400, 70));
+            CreateVectorPlatform(world, new Vector2(1480, 120), 240, 28, new Color(85, 105, 130));
+            SpawnGoldenFeather(world, new Vector2(1580, 70));
 
             // =========================================================================
-            // SECTOR 4: INVERTED GRAVITY CRYSTAL CAVERN ZONE (X: 1550 to 2100, Y: -300 to 400)
+            // SECTOR 4: INVERTED GRAVITY CRYSTAL CAVERN ZONE (X: 1750 to 2300, Y: -300 to 400)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(1600, 100), "SECTOR 4: INVERTED GRAVITY CAVERN\nEnter purple box to invert gravity &\nwalk stably upside-down on ceiling!", new Color(210, 130, 255));
+            CreateFloatingText(world, new Vector2(1780, 100), "SECTOR 4: INVERTED GRAVITY CAVERN\nEnter purple box to invert gravity &\nwalk stably upside-down on ceiling!", new Color(210, 130, 255));
 
             // Cavern Floor & Ceiling
-            CreateVectorPlatform(world, new Vector2(1580, 340), 480, 30, new Color(75, 85, 110));
-            CreateVectorPlatform(world, new Vector2(1580, -220), 480, 36, new Color(75, 85, 110)); // Ceiling
+            CreateVectorPlatform(world, new Vector2(1750, 340), 520, 30, new Color(75, 85, 110));
+            CreateVectorPlatform(world, new Vector2(1750, -220), 520, 36, new Color(75, 85, 110)); // Ceiling
 
-            CreateGravityCave(world, new Vector2(1580, -180), 480, 480);
-            SpawnGoldenFeather(world, new Vector2(1820, -160));
+            CreateGravityCave(world, new Vector2(1750, -180), 520, 480);
+            SpawnGoldenFeather(world, new Vector2(2000, -160));
 
             // =========================================================================
             // SECTOR 5: HAWK PEAK SUMMIT & DYNAMIC CAMERA LOOKOUT (Y: -1600 to -800)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(400, -1350), "SECTOR 5: HAWK PEAK SUMMIT LOOKOUT\nObserve dynamic camera zoom-out panoramic view at peak!", new Color(255, 240, 180));
+            CreateFloatingText(world, new Vector2(400, -1350), "SECTOR 5: HAWK PEAK SUMMIT LOOKOUT\nLand directly on the summit platform to claim victory!\nObserve smooth camera zoom-out panoramic view at peak!", new Color(255, 240, 180));
 
             CreateVectorPlatform(world, new Vector2(300, -1200), 500, 36, new Color(200, 218, 240));
+
+            // Hawk Peak Summit Platform
             CreateVectorPlatform(world, new Vector2(400, -1600), 400, 40, new Color(230, 242, 255));
 
             var peakFlag = world.CreateEntity();
             world.AddComponent(peakFlag, new PositionComponent(580, -1645));
 
             // Rest Stations & NPCs
-            CreateCampfire(world, new Vector2(-220, 506));
-            CreateCampfire(world, new Vector2(1360, 66));
+            CreateCampfire(world, new Vector2(-220, 404));
+            CreateCampfire(world, new Vector2(1540, 66));
 
             var ranger = world.CreateEntity();
-            world.AddComponent(ranger, new PositionComponent(-300, 522));
-            world.AddComponent(ranger, new DialogueComponent("Ranger Barnaby", new[] { "Welcome to the Vector Hike Test Gym!", "Explore Sectors 1 through 5 to test all refined movement systems!" }));
+            world.AddComponent(ranger, new PositionComponent(-300, 402));
+            world.AddComponent(ranger, new DialogueComponent("Ranger Barnaby", new[] { "Welcome to Vector Hike!", "Surf down the hill ridge in Sector 1, wall-climb in Sector 2, and slingshot up to Hawk Peak!" }));
         }
 
         private static void CreateFloatingText(World world, Vector2 pos, string text, Color color)

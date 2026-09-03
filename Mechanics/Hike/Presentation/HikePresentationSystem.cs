@@ -159,7 +159,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_diamondMask, new Rectangle((int)pos.X + 6, (int)pos.Y + 10, 16, 16), Color.White * 0.9f);
             }
 
-            // 7. Draw Vector Arena Player Avatar with Motion Squish/Stretch & High-Speed Speed Lines!
+            // 7. Draw Vector Arena Player Avatar with Motion Squish/Stretch & Sleek Tapered Speed Trails!
             foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(playerEntity, out var pPos) ||
@@ -170,14 +170,30 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 Vector2 vel = pVel.Value;
                 float speed = vel.Length();
 
-                // High-Speed Vector Speed Lines FX!
-                if (speed > 340f)
+                // Sleek Tapered Vector Motion Stream Trail FX
+                if (speed > 380f)
                 {
-                    Vector2 backTrailDir = -Vector2.Normalize(vel);
-                    for (int i = 1; i <= 4; i++)
+                    Vector2 backDir = -Vector2.Normalize(vel);
+                    float trailAngle = MathF.Atan2(vel.Y, vel.X);
+
+                    for (int i = 1; i <= 3; i++)
                     {
-                        Vector2 linePos = pos + new Vector2(13, 17) + backTrailDir * (i * 14f);
-                        _spriteBatch.Draw(_pixel, new Rectangle((int)linePos.X, (int)linePos.Y, (int)MathHelper.Clamp(speed / 40f, 6f, 22f), 3), new Color(140, 230, 255, 160));
+                        float dist = i * 16f;
+                        Vector2 trailPos = pos + new Vector2(13, 17) + backDir * dist;
+                        float alphaRatio = (4 - i) / 4f;
+                        Color streamColor = new Color(140, 230, 255) * (alphaRatio * 0.65f);
+
+                        _spriteBatch.Draw(
+                            _pixel,
+                            trailPos,
+                            null,
+                            streamColor,
+                            trailAngle,
+                            Vector2.Zero,
+                            new Vector2(MathHelper.Clamp(speed / 22f, 12f, 32f), 2f),
+                            SpriteEffects.None,
+                            0f
+                        );
                     }
                 }
 
