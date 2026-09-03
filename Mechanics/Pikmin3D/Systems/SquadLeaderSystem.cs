@@ -43,6 +43,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 if (leader.ThrowTimer > 0f)
                     leader.ThrowTimer -= deltaTime;
 
+                // Dynamic max throw distance based on minion selection (Yellow = 14m, Others = 8.5m)
+                float maxThrowDist = leader.SelectedType == MinionType.Yellow ? 14.0f : 8.5f;
+                leader.AimDistance = maxThrowDist;
+
                 // Cycle Minion Type (Q/E or LB/RB or DPad Left/Right)
                 bool prevType = (keyboard.IsKeyDown(Keys.Q) && !_prevKeyboard.IsKeyDown(Keys.Q)) ||
                                (gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _prevGamePad.Buttons.LeftShoulder == ButtonState.Released) ||
@@ -98,7 +102,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                 }
 
-                // Check Lock-On Target Max Distance Limit (14.0m max)
+                // Check Lock-On Target Distance Limit (14.0m max)
                 if (leader.LockedTargetEntityId != -1)
                 {
                     var lockedEnt = world.GetEntities().FirstOrDefault(e => e.Id == leader.LockedTargetEntityId);
@@ -108,8 +112,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                         if (targetDist <= 14.0f)
                         {
-                            // Clamp aim to selected minion's max throw distance
-                            float maxThrowDist = leader.SelectedType == MinionType.Yellow ? 14.0f : 9.5f;
                             Vector3 dir = lockedTrans.Position - transform.Position;
                             if (dir.Length() > maxThrowDist)
                             {
@@ -122,7 +124,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         }
                         else
                         {
-                            // Automatically disengage Lock-On if player walked out of max range!
+                            // Automatically disengage Lock-On if player walked out of max range
                             leader.LockedTargetEntityId = -1;
                         }
                     }
@@ -134,7 +136,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                 if (leader.LockedTargetEntityId == -1)
                 {
-                    float maxThrowDist = leader.SelectedType == MinionType.Yellow ? 14.0f : 9.5f;
                     Vector2 rightStick = gamePad.ThumbSticks.Right;
 
                     if (rightStick.LengthSquared() > 0.04f)
@@ -146,10 +147,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     else
                     {
                         Vector3 forwardDir = Vector3.Transform(Vector3.Forward, Matrix.CreateRotationY(transform.Rotation.Y));
-                        leader.AimTargetPosition = transform.Position + forwardDir * MathF.Min(leader.AimDistance, maxThrowDist);
+                        leader.AimTargetPosition = transform.Position + forwardDir * maxThrowDist;
                     }
                 }
-                leader.AimTargetPosition.Y = 0.25f;
 
                 // Update Reticle Entity Position
                 foreach (var reticleEntity in world.Query<AimReticle3DComponent, Transform3DComponent>())
@@ -285,7 +285,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         }
                     }
 
-                    // --- THROW MECHANIC ---
+                    // --- THROW MECHANIC (EXACT PARABOLIC BALLISTICS WITHOUT OVERSHOOTING) ---
                     bool throwPressed = (keyboard.IsKeyDown(Keys.J) && !_prevKeyboard.IsKeyDown(Keys.J)) ||
                                         (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released) ||
                                         (gamePad.Triggers.Right > 0.3f && _prevGamePad.Triggers.Right <= 0.3f) ||
@@ -306,14 +306,15 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             var minionComp = minionToThrow.Minion;
                             var minionTrans = world.GetComponent<Transform3DComponent>(minionToThrow.Entity);
 
-                            minionTrans.Position = transform.Position + new Vector3(0f, 0.8f, 0f);
+                            Vector3 startPos = transform.Position + new Vector3(0f, 0.8f, 0f);
+                            minionTrans.Position = startPos;
 
+                            // Exact Parabolic Ballistics Computation
                             float flightTime = 0.65f;
-                            Vector3 delta = leader.AimTargetPosition - minionTrans.Position;
+                            Vector3 delta = leader.AimTargetPosition - startPos;
                             Vector3 horizontalVelocity = new Vector3(delta.X, 0f, delta.Z) / flightTime;
                             float gravity = 18f;
-                            float heightBoost = minionComp.Type == MinionType.Yellow ? 5.5f : (minionComp.Type == MinionType.Winged ? 3.0f : 0f);
-                            float verticalVelocity = (delta.Y / flightTime) + (0.5f * gravity * flightTime) + heightBoost;
+                            float verticalVelocity = (delta.Y / flightTime) + (0.5f * gravity * flightTime);
 
                             minionComp.State = MinionState.Thrown;
                             minionComp.Velocity = horizontalVelocity + new Vector3(0f, verticalVelocity, 0f);

@@ -131,10 +131,10 @@ namespace ECS_Base.GameConfigs
             // =========================================================================
             SpawnGuideSign(world, new Vector3(12f, 0.5f, 12f), "SECTOR 3: MUSHROOM BOUNCE LEDGE", "Lock-On to Mushroom Pad! Launch Yellow Acrobat minions up to retrieve Golden Acorn Treasure!", Color.YellowGreen);
 
-            // Elevated Cliff Ledge Box Wall (Surface at Y = 5.0)
+            // Elevated Cliff Ledge Box Wall (Base = Y=0, Size Y=5.0 -> Top Surface at Y=5.0)
             var cliff = world.CreateEntity();
             world.AddComponent(cliff, new Transform3DComponent(new Vector3(18f, 2.5f, 18f)));
-            world.AddComponent(cliff, new Collider3DComponent(new Vector3(3f, 2.5f, 3f), isStatic: true));
+            world.AddComponent(cliff, new Collider3DComponent(new Vector3(3.0f, 2.5f, 3.0f), isStatic: true));
             world.AddComponent(cliff, new Primitive3DComponent(Primitive3DType.Cube, new Color(100, 90, 80), new Vector3(6f, 5f, 6f)));
 
             // Mushroom Spring Launch Pad
@@ -143,9 +143,10 @@ namespace ECS_Base.GameConfigs
             world.AddComponent(pad, new MushroomBouncePadComponent(new Vector3(18f, 5.5f, 18f), force: 12f));
             world.AddComponent(pad, new Primitive3DComponent(Primitive3DType.Cube, new Color(240, 90, 140), new Vector3(2f, 0.4f, 2f)));
 
-            // Golden Acorn Treasure Resting ON TOP of Cliff Ledge (Y = 5.5)
+            // Golden Acorn Treasure Resting ON TOP of Cliff Ledge Box Surface (Y = 5.5)
             var cliffTreasure = world.CreateEntity();
             world.AddComponent(cliffTreasure, new Transform3DComponent(new Vector3(18f, 5.5f, 18f)));
+            world.AddComponent(cliffTreasure, new Collider3DComponent(new Vector3(0.7f, 0.4f, 0.7f), isStatic: false));
             world.AddComponent(cliffTreasure, new CarryableComponent("Golden Acorn Treasure", 6, 12, 10, new Vector3(1.4f, 0.8f, 1.4f), Color.Goldenrod, isTreasure: true, capacityReward: 25));
             world.AddComponent(cliffTreasure, new Primitive3DComponent(Primitive3DType.Cube, Color.Goldenrod, new Vector3(1.4f, 0.8f, 1.4f)));
 
