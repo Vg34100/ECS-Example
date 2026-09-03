@@ -2,7 +2,9 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Hike.Data;
+using ECS_Base.GameConfigs.Prototypes;
 
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
@@ -39,7 +41,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         public void SetFont(SpriteFont font) => _font = font;
 
-        public void Update(float deltaTime)
+        public void Update(World world, float deltaTime)
         {
             if (HikeGameState.CurrentMode != HikeGameMode.MainMenu)
                 return;
@@ -67,9 +69,18 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             {
                 switch (HikeGameState.SelectedMenuIndex)
                 {
-                    case 0: HikeGameState.CurrentMode = HikeGameMode.HikeTestGym; break;
-                    case 1: HikeGameState.CurrentMode = HikeGameMode.UpwellMode; break;
-                    case 2: HikeGameState.CurrentMode = HikeGameMode.SilksongAdventureMode; break;
+                    case 0:
+                        HikeGameState.CurrentMode = HikeGameMode.HikeTestGym;
+                        HikeConfig.LoadTestGymWorld(world);
+                        break;
+                    case 1:
+                        HikeGameState.CurrentMode = HikeGameMode.UpwellMode;
+                        HikeConfig.LoadTestGymWorld(world);
+                        break;
+                    case 2:
+                        HikeGameState.CurrentMode = HikeGameMode.SilksongAdventureMode;
+                        HikeConfig.LoadTestGymWorld(world);
+                        break;
                 }
             }
 
@@ -88,10 +99,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
             _spriteBatch.Begin(blendState: BlendState.AlphaBlend, samplerState: SamplerState.LinearClamp);
 
-            // Dark Vector Grid Background
+            // Clean Vector Arena Dark Standalone Menu Screen
             _spriteBatch.Draw(_pixel, new Rectangle(0, 0, (int)screenSize.X, (int)screenSize.Y), new Color(15, 20, 32));
 
-            // Main Title Banner Panel
             Rectangle titlePanel = new Rectangle((int)(screenSize.X / 2f - 360), 60, 720, 110);
             _spriteBatch.Draw(_roundedSquareMask, titlePanel, new Color(25, 38, 60, 230));
 
@@ -106,7 +116,6 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.DrawString(_font, sub, new Vector2(screenSize.X / 2f - sSize.X / 2f, 125), new Color(180, 220, 255), 0f, Vector2.Zero, 0.70f, SpriteEffects.None, 0f);
             }
 
-            // Draw Menu Option Buttons
             int startY = 220;
             int buttonW = 680;
             int buttonH = 68;
@@ -124,7 +133,6 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
                 if (isSelected)
                 {
-                    // Pulsing Selection Cursor Diamond
                     float pulse = (MathF.Sin(_animTimer * 10f) + 1f) * 0.5f;
                     int dSize = (int)(20 + pulse * 6);
                     _spriteBatch.Draw(_diamondMask, new Rectangle(bRect.X + 24, bRect.Y + buttonH / 2 - dSize / 2, dSize, dSize), new Color(255, 230, 80));
@@ -136,7 +144,6 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // Footer Controls Text
             if (_font != null)
             {
                 string footer = "[W/S or Arrow Keys] Select Mode   |   [ENTER / SPACE] Launch Mode";

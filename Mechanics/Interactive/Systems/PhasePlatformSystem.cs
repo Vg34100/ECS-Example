@@ -1,5 +1,7 @@
+using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Interactive.Components;
+using ECS_Base.Mechanics.Collision.Components;
 
 namespace ECS_Base.Mechanics.Interactive.Systems
 {
@@ -17,6 +19,22 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                 {
                     phase.Timer = 0f;
                     phase.IsSolid = !phase.IsSolid;
+
+                    if (phase.IsSolid)
+                    {
+                        if (!world.HasComponent<ColliderComponent>(entity))
+                        {
+                            world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, phase.Width, phase.Height), ColliderComponent.ColliderType.Static));
+                        }
+                    }
+                    else
+                    {
+                        if (world.HasComponent<ColliderComponent>(entity))
+                        {
+                            world.RemoveComponent<ColliderComponent>(entity);
+                        }
+                    }
+
                     world.AddComponent(entity, phase);
                 }
                 else

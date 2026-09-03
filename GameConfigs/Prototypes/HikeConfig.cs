@@ -27,14 +27,18 @@ namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
     /// Vector Hike Prototype & Master 25-Feature Test Platformer Engine.
-    /// Features 10-Sector mountain test layout, reusable ECS components, Vector Arena Main Menu, and full feature suite.
+    /// Standalone Main Menu scene that loads the 10-Sector test mountain world on demand.
     /// </summary>
     public class HikeConfig : IGameConfig
     {
         public string Name => "Vector Hike";
+        private static bool _worldInitialized = false;
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {
+            _worldInitialized = false;
+            HikeGameState.CurrentMode = HikeGameMode.MainMenu;
+
             var physicsSystem = new PlatformerPhysicsSystem();
 
             var cameraSystem = new CameraSystem(new Vector2(
@@ -64,6 +68,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ConveyorBeltSystem());
             systemManager.AddSystem(new PhasePlatformSystem());
             systemManager.AddSystem(new SeesawPulleySystem());
+            systemManager.AddSystem(new PushableBlockSystem());
             systemManager.AddSystem(new WeightSwitchSystem());
             systemManager.AddSystem(new WaterOrbSystem());
             systemManager.AddSystem(new StalactiteSystem());
@@ -83,16 +88,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 
             systemManager.AddSystem(new ParallaxBackgroundSystem(game.GraphicsDevice, cameraSystem));
 
-            // Presentation CRT Shader Filter Entity
-            var filter = world.CreateEntity();
-            world.AddComponent(filter, new PresentationFilterComponent
-            {
-                VignetteStrength = 0.55f,
-                ChromaticOffset = 0.0018f,
-                Curvature = 0.025f
-            });
-
-            // Camera entity (tracks player smoothly with wide viewport & screen shake)
+            // Camera entity
             var camera = world.CreateEntity();
             world.AddComponent(camera, new CameraComponent(
                 initialPosition: new Vector2(400, 500),
@@ -102,6 +98,20 @@ namespace ECS_Base.GameConfigs.Prototypes
                 dampeningThreshold: 2f
             ));
             world.AddComponent(camera, new CameraShakeComponent(maxOffset: 16f, decayRate: 2.5f));
+
+            // Register UI & Presentation Systems
+            SpriteFont font = null;
+            try { font = game.Content.Load<SpriteFont>("Default"); } catch { }
+
+            systemManager.AddSystem(new HikePresentationSystem(game.GraphicsDevice, font, cameraSystem));
+            systemManager.AddSystem(new DialoguePresentationSystem(game.GraphicsDevice, font));
+            systemManager.AddSystem(new SummitVictorySystem(game.GraphicsDevice, font));
+        }
+
+        public static void LoadTestGymWorld(World world)
+        {
+            if (_worldInitialized) return;
+            _worldInitialized = true;
 
             // Player (Vector Hiker Avatar)
             var player = world.CreateEntity();
@@ -118,21 +128,13 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new GlidingComponent(maxFallSpeed: 70f, airSteerForce: 460f));
             world.AddComponent(player, new WallClimbComponent(climbSpeed: 115f, staminaCostPerSecond: 0.85f));
             world.AddComponent(player, new AirDashComponent(dashSpeed: 540f, dashDuration: 0.18f));
-            world.AddComponent(player, new GroundPoundComponent(slamSpeed: 950f, impactRadius: 85f));
+            world.AddComponent(player, new GroundPoundComponent(slamSpeed: 600f, impactRadius: 85f));
             world.AddComponent(player, new SlopeSurfingComponent(surfSpeedBoost: 1.6f));
             world.AddComponent(player, new AvatarRotationComponent(rotationSpeed: 12f));
             world.AddComponent(player, new StaminaComponent(segmentCount: 2, staminaPerSegment: 1.5f, rechargeRate: 4.0f));
 
-            // Generate 10-Sector Mountain Test Environment
+            // Generate 10-Sector Mountain World
             HikeGeneratorSystem.GenerateVectorMountain(world);
-
-            // Register UI, Menu & Presentation Systems
-            SpriteFont font = null;
-            try { font = game.Content.Load<SpriteFont>("Default"); } catch { }
-
-            systemManager.AddSystem(new HikePresentationSystem(game.GraphicsDevice, font, cameraSystem));
-            systemManager.AddSystem(new DialoguePresentationSystem(game.GraphicsDevice, font));
-            systemManager.AddSystem(new SummitVictorySystem(game.GraphicsDevice, font));
         }
     }
 }

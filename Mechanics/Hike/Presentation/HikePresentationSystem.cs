@@ -99,10 +99,10 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
             _previousKeyboard = keyboard;
 
-            // If in Vector Arena Main Menu mode, render menu & return!
+            // Standalone Main Menu Scene rendering
             if (HikeGameState.CurrentMode == HikeGameMode.MainMenu)
             {
-                _menuSystem.Update(0.016f);
+                _menuSystem.Update(world, 0.016f);
                 _menuSystem.Draw();
                 return;
             }
@@ -113,7 +113,6 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _graphicsDevice.Viewport.Height > 0 ? _graphicsDevice.Viewport.Height : 720
             );
 
-            // Update particles
             for (int i = _particles.Count - 1; i >= 0; i--)
             {
                 var p = _particles[i];
@@ -137,7 +136,24 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 2. Vector Slope Ramps
+            // 2. Translucent Purple Inverted Gravity Cavern Box
+            foreach (var zoneEntity in world.Query<GravityZoneComponent, PositionComponent>())
+            {
+                if (world.TryGetComponent<PositionComponent>(zoneEntity, out var zonePos) &&
+                    world.TryGetComponent<GravityZoneComponent>(zoneEntity, out var zone))
+                {
+                    Rectangle caveRect = new Rectangle((int)zonePos.Value.X, (int)zonePos.Value.Y, zone.ZoneArea.Width, zone.ZoneArea.Height);
+
+                    _spriteBatch.Draw(_pixel, caveRect, new Color(160, 80, 240, 55));
+                    int b = 3;
+                    _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Y, caveRect.Width, b), new Color(210, 120, 255));
+                    _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Bottom - b, caveRect.Width, b), new Color(210, 120, 255));
+                    _spriteBatch.Draw(_pixel, new Rectangle(caveRect.X, caveRect.Y, b, caveRect.Height), new Color(210, 120, 255));
+                    _spriteBatch.Draw(_pixel, new Rectangle(caveRect.Right - b, caveRect.Y, b, caveRect.Height), new Color(210, 120, 255));
+                }
+            }
+
+            // 3. Vector Slope Ramps
             foreach (var slopeEntity in world.Query<VectorSlopeComponent>())
             {
                 if (world.TryGetComponent<VectorSlopeComponent>(slopeEntity, out var slope))
@@ -152,7 +168,19 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 3. Floating Water Orbs (Zero-G Bubbles)
+            // 4. Slingshot Tether Nodes (Glowing Cyan Star Nodes!)
+            foreach (var nodeEntity in world.Query<TetherNodeComponent, PositionComponent>())
+            {
+                if (world.TryGetComponent<PositionComponent>(nodeEntity, out var nodePos))
+                {
+                    Vector2 pos = nodePos.Value;
+                    _spriteBatch.Draw(_circleMask, new Rectangle((int)pos.X - 16, (int)pos.Y + 18, 32, 12), new Color(0, 0, 0, 110));
+                    _spriteBatch.Draw(_circleMask, new Rectangle((int)pos.X - 22, (int)pos.Y - 22, 44, 44), new Color(80, 230, 255, 180));
+                    _spriteBatch.Draw(_diamondMask, new Rectangle((int)pos.X - 12, (int)pos.Y - 12, 24, 24), new Color(220, 250, 255));
+                }
+            }
+
+            // 5. Floating Water Orbs
             foreach (var orbEntity in world.Query<WaterOrbComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(orbEntity, out var oPos) &&
@@ -166,7 +194,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 4. Golden Feathers
+            // 6. Golden Feathers
             foreach (var featherEntity in world.Query<CollectibleComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(featherEntity, out var fPos))
@@ -182,7 +210,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 5. Destructible Crates
+            // 7. Destructible Crates
             foreach (var crateEntity in world.Query<DestructibleComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(crateEntity, out var cPos) &&
@@ -194,7 +222,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 6. Crumbling Platforms
+            // 8. Crumbling Platforms
             foreach (var crumbleEntity in world.Query<CrumblingPlatformComponent, PositionComponent, PlatformComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(crumbleEntity, out var cPos) &&
@@ -208,7 +236,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 7. Phase Platforms
+            // 9. Phase Platforms
             foreach (var phaseEntity in world.Query<PhasePlatformComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(phaseEntity, out var pPos) &&
@@ -221,7 +249,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 8. Pushable Blocks & Weight Switches
+            // 10. Pushable Blocks & Weight Switches
             foreach (var blockEntity in world.Query<PushableBlockComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(blockEntity, out var bPos) &&
@@ -243,7 +271,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 9. Falling Stalactites
+            // 11. Falling Stalactites
             foreach (var stEntity in world.Query<StalactiteHazardComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(stEntity, out var stPos) &&
@@ -253,7 +281,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 10. Breakable Shortcut Walls
+            // 12. Breakable Shortcut Walls
             foreach (var wallEntity in world.Query<BreakableWallComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(wallEntity, out var wPos) &&
@@ -265,7 +293,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 11. Platforms
+            // 13. Platforms
             foreach (var platformEntity in world.Query<PlatformComponent, PositionComponent, ShapeComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(platformEntity, out var platPos) &&
@@ -284,14 +312,14 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 12. Particles
+            // 14. Particles
             foreach (var p in _particles)
             {
                 float alpha = p.Lifetime / p.MaxLifetime;
                 _spriteBatch.Draw(_circleMask, new Rectangle((int)p.Position.X, (int)p.Position.Y, (int)p.Scale, (int)p.Scale), p.Color * alpha);
             }
 
-            // 13. Vector Player Avatar with Procedural Squash & Stretch
+            // 15. Vector Player Avatar
             foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(playerEntity, out var pPos) &&

@@ -32,18 +32,32 @@ namespace ECS_Base.Mechanics.Interactive.Systems
 
                     if (dist <= orb.Radius)
                     {
-                        // Swimming flotation inside Water Orb
-                        vel.Value *= 0.88f; // Water drag
+                        // Strong water buoyancy drag: instantly dampen high falling velocity!
+                        vel.Value.Y = MathHelper.Clamp(vel.Value.Y * 0.25f, -360f, 120f);
+                        vel.Value.X *= 0.85f;
 
-                        if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) vel.Value.X -= 320f * deltaTime;
-                        if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) vel.Value.X += 320f * deltaTime;
-                        if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)) vel.Value.Y -= 320f * deltaTime;
-                        if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down)) vel.Value.Y += 320f * deltaTime;
+                        // W / UP swims UPWARD in water!
+                        if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up))
+                        {
+                            vel.Value.Y -= 480f * deltaTime;
+                        }
+                        if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down))
+                        {
+                            vel.Value.Y += 480f * deltaTime;
+                        }
+                        if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left))
+                        {
+                            vel.Value.X -= 480f * deltaTime;
+                        }
+                        if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right))
+                        {
+                            vel.Value.X += 480f * deltaTime;
+                        }
 
-                        // Jump launch out of Water Orb!
+                        // Jump launch out of water orb!
                         if (jumpPressed)
                         {
-                            Vector2 launchDir = vel.Value.Length() > 20f ? Vector2.Normalize(vel.Value) : new Vector2(0, -1f);
+                            Vector2 launchDir = vel.Value.Length() > 20f ? Vector2.Normalize(vel.Value) : new Vector2(0f, -1f);
                             vel.Value = launchDir * orb.LaunchSpeed;
                         }
 

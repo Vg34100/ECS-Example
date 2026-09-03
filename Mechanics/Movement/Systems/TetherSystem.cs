@@ -22,8 +22,8 @@ namespace ECS_Base.Mechanics.Movement.Systems
     }
 
     /// <summary>
-    /// Angry Birds Style Slingshot Tether System:
-    /// Pure 1-frame instantaneous velocity impulse launch! No timers!
+    /// Bulletproof Angry Birds Slingshot System:
+    /// Pure 1-frame instantaneous velocity impulse launch in intended launch direction!
     /// </summary>
     public class TetherSystem
     {
@@ -78,9 +78,9 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
                 if (isLatched)
                 {
-                    // Find latched tether node position
                     Vector2 nodePos = playerPos.Value;
                     float launchForce = 820f;
+
                     foreach (var nodeEntity in world.Query<TetherNodeComponent, PositionComponent>())
                     {
                         if (nodeEntity.Id == tetherState.TetherNodeEntityId &&
@@ -95,7 +95,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
                     if (interactPressed)
                     {
-                        // Smooth analog 360-degree pull-back aiming
+                        // Analog stretch aiming
                         if (input.Movement != Vector2.Zero)
                         {
                             Vector2 pullStep = input.Movement * 380f * deltaTime;
@@ -111,7 +111,6 @@ namespace ECS_Base.Mechanics.Movement.Systems
                             tetherState.PullOffset = new Vector2(0f, 35f);
                         }
 
-                        // Lock velocity & snap player to stretched pull position
                         velocity.Value = Vector2.Zero;
                         playerPos.Value = nodePos + tetherState.PullOffset;
 
@@ -121,26 +120,30 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     }
                     else if (interactJustReleased || !interactPressed)
                     {
-                        // Pure 1-frame instantaneous velocity impulse launch!
-                        Vector2 pullVector = tetherState.PullOffset;
+                        // Clean launch direction calculation:
+                        // Pulling back (S/Down) launches UP! Holding directional keys launches in aimed direction!
                         Vector2 launchDirection;
-
-                        if (pullVector.Length() < 5f)
+                        if (input.Movement != Vector2.Zero)
                         {
+                            launchDirection = Vector2.Normalize(input.Movement);
+                        }
+                        else if (tetherState.PullOffset.Y > 0f)
+                        {
+                            // Pulled down -> Launch UP!
                             launchDirection = new Vector2(0f, -1f);
                         }
                         else
                         {
-                            launchDirection = -Vector2.Normalize(pullVector);
+                            launchDirection = -Vector2.Normalize(tetherState.PullOffset);
                         }
 
-                        float tensionRatio = MathHelper.Clamp(pullVector.Length() / tetherState.MaxStretch, 0.40f, 1.0f);
+                        if (launchDirection == Vector2.Zero) launchDirection = new Vector2(0f, -1f);
+
+                        float tensionRatio = MathHelper.Clamp(tetherState.PullOffset.Length() / tetherState.MaxStretch, 0.50f, 1.0f);
                         Vector2 instantaneousImpulse = launchDirection * (launchForce * tensionRatio);
 
-                        // Set impulse velocity directly
                         velocity.Value = instantaneousImpulse;
 
-                        // Add node re-latch cooldown so player launches cleanly
                         world.AddComponent(playerEntity, new TetherCooldownComponent(tetherState.TetherNodeEntityId, 0.60f));
                         world.RemoveComponent<TetherStateComponent>(playerEntity);
                         world.AddComponent(playerEntity, velocity);
@@ -154,27 +157,27 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         lastNodeId = cdComp.NodeEntityId;
                     }
 
-                    // Latch to nearest tether node in radius (ignoring recently launched node)
+                    // Latch to nearest node in radius
                     foreach (var nodeEntity in world.Query<TetherNodeComponent, PositionComponent>())
                     {
                         if (nodeEntity.Id == lastNodeId) continue;
 
-                        if (!world.TryGetComponent<PositionComponent>(nodeEntity, out var nodePos) ||
-                            !world.TryGetComponent<TetherNodeComponent>(nodeEntity, out var node))
-                            continue;
-
-                        float dist = Vector2.Distance(playerPos.Value, nodePos.Value);
-                        if (dist <= node.Radius)
+                        if (world.TryGetComponent<PositionComponent>(nodeEntity, out var nodePos) &&
+                            world.TryGetComponent<TetherNodeComponent>(nodeEntity, out var node))
                         {
-                            tetherState = new TetherStateComponent(nodeEntity.Id);
-                            tetherState.PullOffset = new Vector2(0f, 35f);
-                            playerPos.Value = nodePos.Value + tetherState.PullOffset;
-                            velocity.Value = Vector2.Zero;
+                            float dist = Vector2.Distance(playerPos.Value, nodePos.Value);
+                            if (dist <= node.Radius)
+                            {
+                                tetherState = new TetherStateComponent(nodeEntity.Id);
+                                tetherState.PullOffset = new Vector2(0f, 35f);
+                                playerPos.Value = nodePos.Value + tetherState.PullOffset;
+                                velocity.Value = Vector2.Zero;
 
-                            world.AddComponent(playerEntity, tetherState);
-                            world.AddComponent(playerEntity, playerPos);
-                            world.AddComponent(playerEntity, velocity);
-                            break;
+                                world.AddComponent(playerEntity, tetherState);
+                                world.AddComponent(playerEntity, playerPos);
+                                world.AddComponent(playerEntity, velocity);
+                                break;
+                            }
                         }
                     }
                 }
@@ -208,23 +211,23 @@ namespace ECS_Base.Mechanics.Movement.Systems
                 }
 
                 float tension = tetherState.TensionRatio;
-                Color bandColor = Color.Lerp(new Color(80, 240, 255), new Color(255, 130, 40), tension);
+                Color bandColor = Color.Lerp(new Color(80, 240, 255), new Color(255, 140, 40), tension);
 
-                // 1. Draw Angry Birds elastic slingshot band line
+                // Draw Elastic Slingshot Band
                 DrawLine(nodePos, playerPos.Value, bandColor, thickness: (int)MathHelper.Lerp(4f, 7f, tension));
 
-                // 2. Draw Trajectory Prediction Dots in exact launch direction!
-                Vector2 launchDirection = -tetherState.PullOffset;
-                if (launchDirection != Vector2.Zero)
+                // Draw Trajectory Dots
+                Vector2 launchDir = -tetherState.PullOffset;
+                if (launchDir != Vector2.Zero)
                 {
-                    launchDirection.Normalize();
+                    launchDir.Normalize();
                     Vector2 trajPos = playerPos.Value;
-                    Vector2 trajVel = launchDirection * (820f * MathHelper.Clamp(tension, 0.40f, 1f));
+                    Vector2 trajVel = launchDir * (820f * MathHelper.Clamp(tension, 0.50f, 1f));
 
                     for (int i = 1; i <= 10; i++)
                     {
                         float stepTime = i * 0.05f;
-                        Vector2 dotPos = trajPos + trajVel * stepTime + new Vector2(0f, 600f * 0.5f * stepTime * stepTime);
+                        Vector2 dotPos = trajPos + trajVel * stepTime + new Vector2(0f, 500f * 0.5f * stepTime * stepTime);
                         _spriteBatch.Draw(_pixel, new Rectangle((int)dotPos.X - 3, (int)dotPos.Y - 3, 6, 6), bandColor * 0.9f);
                     }
                 }

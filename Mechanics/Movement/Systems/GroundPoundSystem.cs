@@ -5,6 +5,7 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Platformer.Components;
+using ECS_Base.Mechanics.Interactive.Components;
 using ECS_Base.Mechanics.Camera.Systems;
 
 namespace ECS_Base.Mechanics.Movement.Systems
@@ -27,26 +28,49 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     !world.TryGetComponent<GroundedComponent>(entity, out var grounded))
                     continue;
 
-                // Initiate Ground Pound in Mid-Air when pressing S / DOWN
-                if (!grounded.IsGrounded && downPressed && !pound.IsGroundPounding)
+                // Check if on a slope
+                bool isOnSlope = false;
+                if (world.TryGetComponent<SlopeSurfingComponent>(entity, out var surf) && surf.IsSurfing)
+                {
+                    isOnSlope = true;
+                }
+
+                // Ground Pound ONLY triggers in mid-air when NOT on a slope!
+                if (!grounded.IsGrounded && !isOnSlope && downPressed && !pound.IsGroundPounding)
                 {
                     pound.IsGroundPounding = true;
                     velocity.Value.X = 0f;
-                    velocity.Value.Y = pound.SlamSpeed; // Rapid downward meteor slam!
+                    velocity.Value.Y = pound.SlamSpeed;
 
                     world.AddComponent(entity, pound);
                     world.AddComponent(entity, velocity);
                     continue;
                 }
 
-                // Execute Ground Pound Slam Impact on Landing
                 if (pound.IsGroundPounding)
                 {
-                    if (grounded.IsGrounded)
+                    if (grounded.IsGrounded || isOnSlope)
                     {
                         pound.IsGroundPounding = false;
 
-                        // Trigger micro camera screen shake & impact pause
+                        // Shatter crates & breakable walls beneath player
+                        Rectangle slamRect = new Rectangle((int)pos.Value.X - 20, (int)pos.Value.Y + 20, 66, 30);
+
+                        foreach (var crateEntity in world.Query<DestructibleComponent, PositionComponent>())
+                        {
+                            if (world.TryGetComponent<PositionComponent>(crateEntity, out var cPos) &&
+                                world.TryGetComponent<DestructibleComponent>(crateEntity, out var crate) && !crate.IsDestroyed)
+                            {
+                                Rectangle crateRect = new Rectangle((int)cPos.Value.X, (int)cPos.Value.Y, 48, 48);
+                                if (slamRect.Intersects(crateRect))
+                                {
+                                    crate.IsDestroyed = true;
+                                    world.AddComponent(crateEntity, crate);
+                                    world.RemoveComponent<ColliderComponent>(crateEntity);
+                                }
+                            }
+                        }
+
                         CameraShakeSystem.TriggerShake(world, 0.45f);
                         HitStopSystem.TriggerHitStop(0.06f);
 
