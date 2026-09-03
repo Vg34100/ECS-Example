@@ -8,12 +8,6 @@ using ECS_Base.Mechanics.Platformer.Components;
 
 namespace ECS_Base.Mechanics.Movement.Systems
 {
-    /// <summary>
-    /// Bulletproof Slope Surfing System:
-    /// - Refreshes grounded state & abilities when on slope.
-    /// - Fast explosive downhill surf acceleration when holding S / DOWN.
-    /// - Clean directional jump launching.
-    /// </summary>
     public class SlopeSurfingSystem
     {
         private KeyboardState _previousKeyboard;
@@ -30,6 +24,14 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     !world.TryGetComponent<PositionComponent>(entity, out var pos) ||
                     !world.TryGetComponent<VelocityComponent>(entity, out var velocity))
                     continue;
+
+                // Update slope jump cooldown
+                if (surf.JumpCooldownTimer > 0f)
+                {
+                    surf.JumpCooldownTimer -= deltaTime;
+                    world.AddComponent(entity, surf);
+                    continue; // Skip slope snapping while airborne from slope jump!
+                }
 
                 bool isOnSlope = false;
                 VectorSlopeComponent activeSlope = default;
@@ -50,12 +52,12 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     float slopeY = activeSlope.GetHeightAtX(pos.Value.X);
                     float feetY = pos.Value.Y + 34f;
 
-                    // Check if player is standing/touching the slope surface
+                    // Check if player is touching the slope surface
                     bool isTouchingSlope = MathF.Abs(feetY - slopeY) <= 14f;
 
                     if (isTouchingSlope)
                     {
-                        // REFRESH GROUNDED STATE & ABILITIES (Jumps, Air Dash, Stamina Recharge)
+                        // Refresh grounded state & jump abilities
                         world.AddComponent(entity, new GroundedComponent(true));
                         if (world.TryGetComponent<PlatformerPhysicsComponent>(entity, out var phys))
                         {
@@ -65,22 +67,42 @@ namespace ECS_Base.Mechanics.Movement.Systems
                             world.AddComponent(entity, phys);
                         }
 
-                        // 1. Handle Jump from Slope
+                        // 1. Handle Jump from Slope (Standard Walking Jump or High-Speed Surf Ramp Launch)
                         if (jumpJustPressed)
                         {
+                            // Lift player's feet off the slope surface immediately to launch into the air
+                            pos.Value.Y -= 12f;
                             velocity.Value.Y = -440f;
 
-                            float jumpDir = 0f;
-                            if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) jumpDir = -1f;
-                            else if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) jumpDir = 1f;
-                            else jumpDir = MathF.Sign(velocity.Value.X);
+                            bool isLeftPressed = keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left);
+                            bool isRightPressed = keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right);
 
-                            if (jumpDir == 0f) jumpDir = MathF.Sign(activeSlope.PointB.X - activeSlope.PointA.X);
+                            if (surf.IsSurfing)
+                            {
+                                // High-Speed Slope Surf Launch Jump
+                                float launchDir = isLeftPressed ? -1f : (isRightPressed ? 1f : MathF.Sign(velocity.Value.X));
+                                if (launchDir == 0f) launchDir = MathF.Sign(activeSlope.PointB.X - activeSlope.PointA.X);
 
-                            float currentSpeed = MathF.Abs(velocity.Value.X);
-                            velocity.Value.X = jumpDir * MathF.Max(560f, currentSpeed * 1.30f);
+                                float speed = MathF.Abs(velocity.Value.X);
+                                velocity.Value.X = launchDir * MathF.Max(560f, speed * 1.30f);
+                            }
+                            else
+                            {
+                                // Standard Walking Jump on Slope (Walk Left -> Jump Left, Walk Right -> Jump Right)
+                                if (isLeftPressed)
+                                {
+                                    velocity.Value.X = -MathF.Max(260f, MathF.Abs(velocity.Value.X));
+                                }
+                                else if (isRightPressed)
+                                {
+                                    velocity.Value.X = MathF.Max(260f, MathF.Abs(velocity.Value.X));
+                                }
+                            }
 
                             surf.IsSurfing = false;
+                            surf.JumpCooldownTimer = 0.22f; // Cooldown prevents slope snapping on frame +1
+
+                            world.AddComponent(entity, pos);
                             world.AddComponent(entity, velocity);
                             world.AddComponent(entity, surf);
                             continue;
