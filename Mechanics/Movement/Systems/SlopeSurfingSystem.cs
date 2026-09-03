@@ -8,6 +8,12 @@ using ECS_Base.Mechanics.Platformer.Components;
 
 namespace ECS_Base.Mechanics.Movement.Systems
 {
+    /// <summary>
+    /// Clean, Intuitive Slope Surfing System:
+    /// - Normal walking/standing when on slope.
+    /// - Surfing downhill ONLY when holding S / DOWN.
+    /// - Clean natural jumping along current movement direction.
+    /// </summary>
     public class SlopeSurfingSystem
     {
         private KeyboardState _previousKeyboard;
@@ -25,6 +31,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     !world.TryGetComponent<VelocityComponent>(entity, out var velocity))
                     continue;
 
+                // Check if player's X position is over a VectorSlopeComponent
                 bool isOnSlope = false;
                 VectorSlopeComponent activeSlope = default;
 
@@ -42,52 +49,68 @@ namespace ECS_Base.Mechanics.Movement.Systems
                 if (isOnSlope)
                 {
                     float slopeY = activeSlope.GetHeightAtX(pos.Value.X);
+                    float feetY = pos.Value.Y + 34f;
 
-                    // Player is touching the slope surface
-                    if (pos.Value.Y >= slopeY - 45f && pos.Value.Y <= slopeY + 25f)
+                    // Check if player is standing/touching the slope surface
+                    bool isTouchingSlope = MathF.Abs(feetY - slopeY) <= 12f;
+
+                    if (isTouchingSlope)
                     {
-                        // Snap feet smoothly to exact diagonal slope line
-                        pos.Value.Y = slopeY - 34f;
-
-                        // Jump off slope in the player's intended movement/facing direction!
+                        // 1. Handle Jump from Slope
                         if (jumpJustPressed)
                         {
-                            float jumpDir = 0f;
-                            if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) jumpDir = -1f;
-                            else if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) jumpDir = 1f;
-                            else jumpDir = MathF.Sign(velocity.Value.X);
+                            // Jump upwards while preserving current horizontal momentum!
+                            velocity.Value.Y = -420f;
 
-                            if (jumpDir == 0f) jumpDir = MathF.Sign(activeSlope.PointB.X - activeSlope.PointA.X);
+                            // If holding a direction key, direct momentum towards that key
+                            if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left))
+                            {
+                                velocity.Value.X = -MathF.Max(260f, MathF.Abs(velocity.Value.X));
+                            }
+                            else if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right))
+                            {
+                                velocity.Value.X = MathF.Max(260f, MathF.Abs(velocity.Value.X));
+                            }
 
-                            float currentSpeed = MathF.Abs(velocity.Value.X);
-                            velocity.Value.Y = -460f;
-                            velocity.Value.X = jumpDir * MathF.Max(520f, currentSpeed * 1.30f);
                             surf.IsSurfing = false;
+                            world.AddComponent(entity, velocity);
+                            world.AddComponent(entity, surf);
+                            continue;
+                        }
+
+                        // 2. Handle Slope Surfing Stance (Holding S / DOWN)
+                        if (crouchHeld)
+                        {
+                            surf.IsSurfing = true;
+
+                            // Gently align feet to slope height
+                            pos.Value.Y = slopeY - 34f;
+
+                            // Vector slope direction (downhill direction)
+                            float downhillDir = MathF.Sign(activeSlope.PointB.X - activeSlope.PointA.X);
+                            if (downhillDir == 0f) downhillDir = 1f;
+
+                            // Accelerate downhill velocity smoothly
+                            velocity.Value.X += downhillDir * 650f * deltaTime;
+                            velocity.Value.Y = 0f;
 
                             world.AddComponent(entity, pos);
                             world.AddComponent(entity, velocity);
                             world.AddComponent(entity, surf);
                             continue;
                         }
-
-                        // ONLY activate slope surfing & downhill acceleration when holding S / DOWN!
-                        if (crouchHeld)
-                        {
-                            surf.IsSurfing = true;
-
-                            // Downhill slope direction vector
-                            float downhillDir = MathF.Sign(activeSlope.PointB.X - activeSlope.PointA.X);
-                            velocity.Value.X += downhillDir * 780f * deltaTime;
-                        }
                         else
                         {
+                            // Standing/walking normally on slope
                             surf.IsSurfing = false;
-                        }
+                            pos.Value.Y = slopeY - 34f;
+                            velocity.Value.Y = 0f;
 
-                        world.AddComponent(entity, pos);
-                        world.AddComponent(entity, velocity);
-                        world.AddComponent(entity, surf);
-                        continue;
+                            world.AddComponent(entity, pos);
+                            world.AddComponent(entity, velocity);
+                            world.AddComponent(entity, surf);
+                            continue;
+                        }
                     }
                 }
 
