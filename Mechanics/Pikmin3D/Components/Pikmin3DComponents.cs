@@ -71,6 +71,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float PanicTimer;
         public HazardType PanicHazard;
         public float ReactionTimer; // Whistle anticipation reaction
+        public float WhistleRescueTimer; // Temporary grace window to escape hazards when whistled
 
         public MinionComponent(int leaderId, Vector3 formationOffset, MinionType type = MinionType.Red)
         {
@@ -87,6 +88,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             PanicTimer = 0f;
             PanicHazard = HazardType.Fire;
             ReactionTimer = 0f;
+            WhistleRescueTimer = 0f;
         }
 
         public readonly float SpeedMultiplier => Growth switch

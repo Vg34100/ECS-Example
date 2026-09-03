@@ -318,9 +318,13 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         break;
                 }
 
-                // (2) HAZARD IMMUNITY WHILE FOLLOWING/NOTICE REACTION (Allows whistling Pikmin out of water!)
-                if (minion.State != MinionState.Thrown && minion.State != MinionState.Panicking &&
-                    minion.State != MinionState.Following && minion.State != MinionState.NoticeReaction)
+                if (minion.WhistleRescueTimer > 0f)
+                {
+                    minion.WhistleRescueTimer -= deltaTime;
+                }
+
+                // ENVIRONMENTAL HAZARD CHECKS (Pikmin panic when touching non-immune hazards unless whistled rescue is active)
+                if (minion.State != MinionState.Thrown && minion.State != MinionState.Panicking && minion.WhistleRescueTimer <= 0f)
                 {
                     foreach (var hazardEntity in world.Query<HazardZoneComponent>())
                     {

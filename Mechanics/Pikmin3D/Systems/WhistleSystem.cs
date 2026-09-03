@@ -66,6 +66,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 minion.ReactionTimer = 0.15f;
                                 minion.TargetEntityId = -1;
                                 minion.PanicTimer = 0f;
+                                minion.WhistleRescueTimer = 2.5f;
                                 minion.Velocity = Vector3.Zero;
                             }
 
