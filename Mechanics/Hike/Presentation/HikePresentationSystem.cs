@@ -10,6 +10,7 @@ using ECS_Base.Mechanics.Interactive.Components;
 using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Platformer.Components;
 using ECS_Base.Mechanics.Dialogue.Components;
+using ECS_Base.Mechanics.Progression.Components;
 
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
@@ -71,7 +72,68 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 2. Draw Translucent Purple Inverted Gravity Zone Box with Glowing Border
+            // 2. Draw Continuous Rotated Angled Slope Hill Ramp (Point A -> Point B Smooth Rotated Polygon)
+            foreach (var slopeEntity in world.Query<VectorSlopeComponent>())
+            {
+                if (!world.TryGetComponent<VectorSlopeComponent>(slopeEntity, out var slope))
+                    continue;
+
+                Vector2 pA = slope.PointA;
+                Vector2 pB = slope.PointB;
+                float distance = Vector2.Distance(pA, pB);
+                float angle = MathF.Atan2(pB.Y - pA.Y, pB.X - pA.X);
+
+                // Draw Smooth Continuous Rotated Angled Slope Ramp Surface
+                _spriteBatch.Draw(
+                    _pixel,
+                    pA,
+                    null,
+                    slope.SlopeColor,
+                    angle,
+                    Vector2.Zero,
+                    new Vector2(distance, 24f),
+                    SpriteEffects.None,
+                    0f
+                );
+
+                // Top Smooth Grass/Snow Cap Line
+                _spriteBatch.Draw(
+                    _pixel,
+                    pA,
+                    null,
+                    new Color(90, 220, 140),
+                    angle,
+                    Vector2.Zero,
+                    new Vector2(distance, 4f),
+                    SpriteEffects.None,
+                    0f
+                );
+            }
+
+            // 3. Draw Golden Feathers Floating Collectibles in World Space!
+            foreach (var featherEntity in world.Query<CollectibleComponent, PositionComponent>())
+            {
+                if (!world.TryGetComponent<PositionComponent>(featherEntity, out var fPos))
+                    continue;
+
+                Vector2 pos = fPos.Value;
+                float floatOffset = MathF.Sin(_animTimer * 4f) * 4f;
+                Vector2 drawPos = new Vector2(pos.X, pos.Y + floatOffset);
+
+                // Soft Drop Shadow
+                _spriteBatch.Draw(_circleMask, new Rectangle((int)drawPos.X - 4, (int)drawPos.Y + 20, 24, 10), new Color(0, 0, 0, 110));
+
+                // Outer Glowing Golden Aura Ring
+                _spriteBatch.Draw(_circleMask, new Rectangle((int)drawPos.X - 6, (int)drawPos.Y - 6, 28, 34), new Color(255, 220, 50, 140));
+
+                // Inner Golden Feather Capsule Body
+                _spriteBatch.Draw(_roundedSquareMask, new Rectangle((int)drawPos.X, (int)drawPos.Y, 16, 24), new Color(255, 215, 0));
+
+                // Diamond Core Shine
+                _spriteBatch.Draw(_diamondMask, new Rectangle((int)drawPos.X + 3, (int)drawPos.Y + 5, 10, 14), Color.White * 0.95f);
+            }
+
+            // 4. Draw Translucent Purple Inverted Gravity Zone Box with Glowing Border
             foreach (var zoneEntity in world.Query<GravityZoneComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(zoneEntity, out var zonePos) ||
@@ -94,7 +156,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_pixel, new Rectangle(caveRect.Right - b, caveRect.Y, b, caveRect.Height), new Color(210, 120, 255));
             }
 
-            // 3. Draw Platform Ledges using Vector Arena Rounded Square Mask
+            // 5. Draw Platform Ledges using Vector Arena Rounded Square Mask
             foreach (var platformEntity in world.Query<PlatformComponent, PositionComponent, ShapeComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(platformEntity, out var platPos) ||
@@ -114,7 +176,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_pixel, capRect, topCapColor);
             }
 
-            // 4. Draw Campfires
+            // 6. Draw Campfires
             foreach (var fireEntity in world.Query<CampfireComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(fireEntity, out var firePos))
@@ -128,7 +190,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 DrawTriangle(_spriteBatch, _pixel, new Vector2(pos.X, pos.Y - 6), 10, 12, new Color(255, 230, 90));
             }
 
-            // 5. Draw Tether Star Nodes
+            // 7. Draw Tether Star Nodes
             foreach (var nodeEntity in world.Query<TetherNodeComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(nodeEntity, out var nodePos))
@@ -141,7 +203,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_diamondMask, new Rectangle((int)pos.X - 10, (int)pos.Y - 10, 20, 20), new Color(220, 250, 255));
             }
 
-            // 6. Draw NPC Vector Avatars
+            // 8. Draw NPC Vector Avatars
             foreach (var npcEntity in world.Query<DialogueComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(npcEntity, out var npcPos) ||
@@ -159,7 +221,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _spriteBatch.Draw(_diamondMask, new Rectangle((int)pos.X + 6, (int)pos.Y + 10, 16, 16), Color.White * 0.9f);
             }
 
-            // 7. Draw Vector Arena Player Avatar with Motion Squish/Stretch & Sleek Tapered Speed Trails!
+            // 9. Draw Vector Arena Player Avatar with Motion Squish/Stretch
             foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(playerEntity, out var pPos) ||
@@ -169,33 +231,6 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 Vector2 pos = pPos.Value;
                 Vector2 vel = pVel.Value;
                 float speed = vel.Length();
-
-                // Sleek Tapered Vector Motion Stream Trail FX
-                if (speed > 380f)
-                {
-                    Vector2 backDir = -Vector2.Normalize(vel);
-                    float trailAngle = MathF.Atan2(vel.Y, vel.X);
-
-                    for (int i = 1; i <= 3; i++)
-                    {
-                        float dist = i * 16f;
-                        Vector2 trailPos = pos + new Vector2(13, 17) + backDir * dist;
-                        float alphaRatio = (4 - i) / 4f;
-                        Color streamColor = new Color(140, 230, 255) * (alphaRatio * 0.65f);
-
-                        _spriteBatch.Draw(
-                            _pixel,
-                            trailPos,
-                            null,
-                            streamColor,
-                            trailAngle,
-                            Vector2.Zero,
-                            new Vector2(MathHelper.Clamp(speed / 22f, 12f, 32f), 2f),
-                            SpriteEffects.None,
-                            0f
-                        );
-                    }
-                }
 
                 // Dynamic Squish & Stretch calculation
                 float stretch = MathHelper.Clamp(speed / 380f, 0f, 0.40f);

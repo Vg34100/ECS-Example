@@ -32,30 +32,31 @@ namespace ECS_Base.Mechanics.Camera.Systems
 
             if (targetEntity != null && world.TryGetComponent<PositionComponent>(targetEntity, out var targetPos))
             {
-                // Dynamic Camera Zoom Calculation
+                // Dynamic Camera Zoom Calculation:
+                // Do NOT zoom on vertical jumps/falls! ONLY zoom during sustained high horizontal speed or summit lookout.
                 float targetZoom = 0.95f;
-                float playerSpeed = 0f;
+                float horizontalSpeed = 0f;
 
                 if (world.TryGetComponent<VelocityComponent>(targetEntity, out var playerVel))
                 {
-                    playerSpeed = playerVel.Value.Length();
+                    horizontalSpeed = MathF.Abs(playerVel.Value.X);
                 }
 
-                if (playerSpeed > 260f || targetPos.Value.Y < -1200f)
+                if (horizontalSpeed > 460f || targetPos.Value.Y < -1200f)
                 {
-                    // Noticeable Zoom OUT for panoramic view during high speed or summit lookout
-                    targetZoom = 0.72f;
+                    // Gentle Zoom OUT for sustained high horizontal launch or summit lookout
+                    targetZoom = 0.78f;
                 }
                 else if (targetPos.Value.X > 1700f && targetPos.Value.Y > -300f && targetPos.Value.Y < 380f)
                 {
-                    // Noticeable Zoom IN inside crystal cavern
-                    targetZoom = 1.18f;
+                    // Gentle Zoom IN inside crystal cavern
+                    targetZoom = 1.10f;
                 }
 
-                // Smooth responsive zoom transition
-                camera.Zoom = MathHelper.Lerp(camera.Zoom, targetZoom, deltaTime * 3.5f);
+                // Ultra-smooth, slow zoom transition (eliminates jarring jump jerks)
+                camera.Zoom = MathHelper.Lerp(camera.Zoom, targetZoom, deltaTime * 0.9f);
 
-                // Smooth floaty camera tracking with camera lag
+                // Smooth floaty camera lag tracking
                 camera.TargetPosition = targetPos.Value - (_screenCenter / camera.Zoom) + (camera.Offset / camera.Zoom);
 
                 Vector2 difference = camera.TargetPosition - camera.Position;
@@ -63,7 +64,7 @@ namespace ECS_Base.Mechanics.Camera.Systems
 
                 if (distance > 4f)
                 {
-                    camera.Position = Vector2.Lerp(camera.Position, camera.TargetPosition, deltaTime * 5.0f);
+                    camera.Position = Vector2.Lerp(camera.Position, camera.TargetPosition, deltaTime * 4.5f);
                 }
 
                 world.AddComponent(cameraEntity, camera);

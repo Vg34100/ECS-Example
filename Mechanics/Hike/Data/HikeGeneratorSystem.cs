@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 {
     /// <summary>
     /// Test Gym Sector Mountain Generator:
-    /// 5 Blocked-Out Sectors with Floating Guidance Text Signs for testing each mechanic.
+    /// Continuous Rotated Angled Slope Hill Ramp in Sector 1 & Visible Golden Feathers.
     /// </summary>
     public static class HikeGeneratorSystem
     {
@@ -26,27 +26,17 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreateVectorPlatform(world, new Vector2(-480, 680), 2900, 60, new Color(42, 138, 92));
 
             // =========================================================================
-            // SECTOR 1: CONTINUOUS DOWNHILL ANGLED SLOPE HILL RAMP & LAUNCH (X: -420 to 350)
+            // SECTOR 1: CONTINUOUS ROTATED ANGLED SLOPE HILL RAMP (Point A: -450,400 -> Point B: 180,610)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(-360, 340), "SECTOR 1: CONTINUOUS ANGLED SLOPE HILL RAMP\nHold [S/DOWN] downhill to build kinetic surfing speed!\nPress [SPACE] at the ramp lip to LAUNCH across the valley!", new Color(255, 230, 140));
+            CreateFloatingText(world, new Vector2(-360, 320), "SECTOR 1: CONTINUOUS ANGLED SLOPE HILL RAMP\nHold [S/DOWN] downhill to build kinetic surfing speed!\nPress [SPACE] at the ramp lip to LAUNCH across the valley!", new Color(255, 230, 140));
 
-            // Continuous Downhill Angled Slope Hill Ramp (Smooth 35-degree diagonal incline)
-            int slopeSteps = 30;
-            float startX = -420f;
-            float startY = 400f;
-            float endX = 180f;
-            float endY = 610f;
-
-            for (int i = 0; i <= slopeSteps; i++)
-            {
-                float t = (float)i / slopeSteps;
-                float px = MathHelper.Lerp(startX, endX, t);
-                float py = MathHelper.Lerp(startY, endY, t);
-                CreateVectorPlatform(world, new Vector2(px, py), 28, 20, new Color(55, 160, 110));
-            }
+            // Continuous Rotated Angled Slope Hill Ramp Entity
+            var hillSlope = world.CreateEntity();
+            world.AddComponent(hillSlope, new PositionComponent(-450, 400));
+            world.AddComponent(hillSlope, new VectorSlopeComponent(new Vector2(-450, 400), new Vector2(180, 610), new Color(55, 160, 110)));
 
             // Upward Launch Ramp Lip Point
-            CreateVectorPlatform(world, new Vector2(200, 590), 50, 30, new Color(65, 190, 130));
+            CreateVectorPlatform(world, new Vector2(180, 590), 50, 30, new Color(65, 190, 130));
 
             // Sector 1 Landing Platform across Valley
             CreateVectorPlatform(world, new Vector2(380, 510), 200, 26, new Color(55, 160, 110));
@@ -105,7 +95,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 
             var ranger = world.CreateEntity();
             world.AddComponent(ranger, new PositionComponent(-420, 362));
-            world.AddComponent(ranger, new DialogueComponent("Ranger Barnaby", new[] { "Welcome to Vector Hike!", "Surf down the continuous angled hill slope in Sector 1, wall-climb in Sector 2, and slingshot up to Hawk Peak!" }));
+            world.AddComponent(ranger, new DialogueComponent("Ranger Barnaby", new[] { "Welcome to Vector Hike!", "Surf down the continuous angled slope in Sector 1, wall-climb in Sector 2, and slingshot up to Hawk Peak!" }));
         }
 
         private static void CreateFloatingText(World world, Vector2 pos, string text, Color color)
@@ -137,7 +127,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             var feather = world.CreateEntity();
             world.AddComponent(feather, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(feather, new CollectibleComponent(CollectibleType.Star, amount: 1, scoreValue: 500));
-            world.AddComponent(feather, new ColliderComponent(new Rectangle(0, 0, 16, 24), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(feather, new ColliderComponent(new Rectangle(0, 0, 20, 28), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(feather, new FloatingComponent(pos, amplitude: 4f, speed: 2f));
         }
 
