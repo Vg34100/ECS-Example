@@ -34,7 +34,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                 float groundY = minion.Type == MinionType.Winged ? 1.55f : 0.35f;
 
-                // (8) CONTINUOUS GRAVITY PHYSICS FOR NON-WINGED MINIONS (No floating!)
+                // Continuous Gravity for non-winged minions
                 if (minion.Type != MinionType.Winged && minion.State != MinionState.Thrown)
                 {
                     if (transform.Position.Y > groundY)
@@ -53,7 +53,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 {
                     case MinionState.NoticeReaction:
                         minion.ReactionTimer -= deltaTime;
-                        transform.Position.Y += MathF.Sin(minion.ReactionTimer * 30f) * 0.05f;
+                        transform.Position.Y += MathF.Sin(minion.ReactionTimer * 30f) * 0.04f;
 
                         if (minion.ReactionTimer <= 0f)
                         {
@@ -85,20 +85,22 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
 
-                            // (9) SQUAD TRAILING DISTINCTION: Leaf Pikmin move at 4.8m/s (naturally trail leader at 5.5m/s)
-                            if (distance > 0.5f)
+                            if (distance > 0.4f)
                             {
                                 Vector3 moveDir = Vector3.Normalize(delta + separationForce * 0.4f);
-                                float baseSpeed = 4.8f * minion.SpeedMultiplier; // Leaf=4.8m/s, Bud=6.0m/s, Flower=7.2m/s
-                                Vector3 targetVel = moveDir * baseSpeed;
 
-                                minion.Velocity = Vector3.Lerp(minion.Velocity, targetVel, 10.0f * deltaTime);
+                                // (4) NECTAR / FLOWER PIKMIN SPEED CLAMP: Max follow speed = 5.2m/s (NEVER exceeds player 5.5m/s!)
+                                float desiredSpeed = MathF.Min(5.2f, distance * 3.5f * minion.SpeedMultiplier);
+                                Vector3 targetVel = moveDir * desiredSpeed;
+
+                                // Smooth acceleration dampening to eliminate jittering
+                                minion.Velocity = Vector3.Lerp(minion.Velocity, targetVel, 8.0f * deltaTime);
                                 transform.Position += minion.Velocity * deltaTime;
                             }
                             else
                             {
                                 minion.Velocity = Vector3.Lerp(minion.Velocity, Vector3.Zero, 12.0f * deltaTime);
-                                transform.Position += separationForce * 1.5f * deltaTime;
+                                transform.Position += separationForce * 1.2f * deltaTime;
                             }
                         }
                         break;
@@ -287,7 +289,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         break;
 
                     case MinionState.Idle:
-                        // (11) IDLE MINION AUTONOMOUS PROXIMITY TARGETING (Auto-target nearby carryables/treasures < 3.0m!)
                         foreach (var carryEnt in world.Query<CarryableComponent, Transform3DComponent>())
                         {
                             var cComp = world.GetComponent<CarryableComponent>(carryEnt);
@@ -317,8 +318,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         break;
                 }
 
-                // Environmental Hazard Checks
-                if (minion.State != MinionState.Thrown && minion.State != MinionState.Panicking)
+                // (2) HAZARD IMMUNITY WHILE FOLLOWING/NOTICE REACTION (Allows whistling Pikmin out of water!)
+                if (minion.State != MinionState.Thrown && minion.State != MinionState.Panicking &&
+                    minion.State != MinionState.Following && minion.State != MinionState.NoticeReaction)
                 {
                     foreach (var hazardEntity in world.Query<HazardZoneComponent>())
                     {

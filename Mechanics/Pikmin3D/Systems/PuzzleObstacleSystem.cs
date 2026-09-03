@@ -116,13 +116,14 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                 }
 
-                // Launch ALL Pikmin types!
+                // Launch ALL Pikmin types (if not whistled)!
                 foreach (var mEnt in world.Query<MinionComponent, Transform3DComponent>())
                 {
                     var minion = world.GetComponent<MinionComponent>(mEnt);
                     var mTrans = world.GetComponent<Transform3DComponent>(mEnt);
 
-                    if (Vector3.Distance(mTrans.Position, ventTrans.Position) <= 1.8f && minion.State != MinionState.Thrown)
+                    if (Vector3.Distance(mTrans.Position, ventTrans.Position) <= 1.8f &&
+                        minion.State != MinionState.Thrown && minion.State != MinionState.Following && minion.State != MinionState.NoticeReaction)
                     {
                         float flightTime = 0.85f;
                         Vector3 delta = vent.TargetLandingPos - mTrans.Position;

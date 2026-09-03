@@ -45,35 +45,29 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         Vector3 delta = transform.Position - center;
                         delta.Y = 0f;
                         float dist = delta.Length();
-
                         float distToPlayer = Vector3.Distance(transform.Position, playerPos);
 
-                        if (dist <= whistle.CurrentRadius || distToPlayer <= 2.2f)
+                        if (dist <= whistle.CurrentRadius || distToPlayer <= 2.5f)
                         {
-                            if (minion.State == MinionState.Carrying && minion.TargetEntityId != -1)
-                            {
-                                var carryEntity = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
-                                if (carryEntity != null && world.TryGetComponent<CarryableComponent>(carryEntity, out var carryable))
-                                {
-                                    carryable.AttachedMinionIds?.Remove(minionEntity.Id);
-                                    world.AddComponent(carryEntity, carryable);
-                                }
-                            }
-
-                            // (7) Whistle Anticipation & Notice Hop Reaction!
+                            // Trigger Notice Reaction ONCE upon initial whistle contact
                             if (minion.State != MinionState.NoticeReaction && minion.State != MinionState.Following)
                             {
+                                if (minion.State == MinionState.Carrying && minion.TargetEntityId != -1)
+                                {
+                                    var carryEntity = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
+                                    if (carryEntity != null && world.TryGetComponent<CarryableComponent>(carryEntity, out var carryable))
+                                    {
+                                        carryable.AttachedMinionIds?.Remove(minionEntity.Id);
+                                        world.AddComponent(carryEntity, carryable);
+                                    }
+                                }
+
                                 minion.State = MinionState.NoticeReaction;
                                 minion.ReactionTimer = 0.15f;
+                                minion.TargetEntityId = -1;
+                                minion.PanicTimer = 0f;
+                                minion.Velocity = Vector3.Zero;
                             }
-                            else if (minion.State == MinionState.NoticeReaction && minion.ReactionTimer <= 0f)
-                            {
-                                minion.State = MinionState.Following;
-                            }
-
-                            minion.TargetEntityId = -1;
-                            minion.Velocity = Vector3.Zero;
-                            minion.PanicTimer = 0f;
 
                             world.AddComponent(minionEntity, minion);
                         }
