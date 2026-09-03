@@ -22,6 +22,8 @@ namespace ECS_Base.GameConfigs.Prototypes
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {
+            var defaultFont = game.Content.Load<SpriteFont>("Default");
+
             // Register 3D and Pikmin Systems
             systemManager.AddSystem(new PlayerInput3DSystem());
             systemManager.AddSystem(new SquadLeaderSystem());
@@ -31,10 +33,11 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new CarryingSystem());
             systemManager.AddSystem(new NestSystem());
             systemManager.AddSystem(new Collision3DSystem());
-            systemManager.AddSystem(new Camera3DSystem());
+            systemManager.AddSystem(new Camera3DSystem(game));
             systemManager.AddSystem(new Pikmin3DHudSystem());
             systemManager.AddSystem(new CozyRenderSystem(game.GraphicsDevice));
-            systemManager.AddSystem(new Pikmin3DRenderSystem(game.GraphicsDevice, game.Content));
+            systemManager.AddSystem(new Pikmin3DRenderSystem(game.GraphicsDevice, defaultFont));
+            systemManager.AddSystem(new ECS_Base.Mechanics.UI.Systems.UISystem(game.GraphicsDevice, new Microsoft.Xna.Framework.Graphics.SpriteBatch(game.GraphicsDevice), defaultFont));
 
             // Create Squad Leader (Player)
             var player = world.CreateEntity();
