@@ -22,13 +22,29 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 hasLeader = true;
             }
 
-            foreach (var entity in world.Query<MinionComponent, Transform3DComponent>())
+            var allMinions = world.Query<MinionComponent, Transform3DComponent>()
+                .Select(e => (Entity: e, Comp: world.GetComponent<MinionComponent>(e), Trans: world.GetComponent<Transform3DComponent>(e)))
+                .ToList();
+
+            foreach (var item in allMinions)
             {
-                var minion = world.GetComponent<MinionComponent>(entity);
-                var transform = world.GetComponent<Transform3DComponent>(entity);
+                var minion = item.Comp;
+                var transform = item.Trans;
+                var entity = item.Entity;
 
                 switch (minion.State)
                 {
+                    case MinionState.NoticeReaction:
+                        // (7) Whistle Anticipation & Notice Hop Reaction
+                        minion.ReactionTimer -= deltaTime;
+                        transform.Position.Y += MathF.Sin(minion.ReactionTimer * 30f) * 0.05f;
+
+                        if (minion.ReactionTimer <= 0f)
+                        {
+                            minion.State = MinionState.Following;
+                        }
+                        break;
+
                     case MinionState.Following:
                         if (hasLeader)
                         {
@@ -38,10 +54,25 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             Vector3 delta = targetPos - transform.Position;
                             float distance = delta.Length();
 
-                            // Smooth Acceleration & Velocity Trailing (no position snapping or jittering!)
+                            // (8) Minion Spatial Boids Separation (soft repulsion force to prevent stacking)
+                            Vector3 separationForce = Vector3.Zero;
+                            foreach (var other in allMinions)
+                            {
+                                if (other.Entity.Id != entity.Id)
+                                {
+                                    Vector3 sepDelta = transform.Position - other.Trans.Position;
+                                    sepDelta.Y = 0f;
+                                    float sepDist = sepDelta.Length();
+                                    if (sepDist > 0.001f && sepDist < 0.65f)
+                                    {
+                                        separationForce += Vector3.Normalize(sepDelta) * ((0.65f - sepDist) / 0.65f);
+                                    }
+                                }
+                            }
+
                             if (distance > 0.5f)
                             {
-                                Vector3 moveDir = Vector3.Normalize(delta);
+                                Vector3 moveDir = Vector3.Normalize(delta + separationForce * 0.4f);
                                 float maxSpeed = (minion.Type == MinionType.Blue ? 7.2f : 5.0f) * minion.SpeedMultiplier;
                                 Vector3 targetVel = moveDir * maxSpeed;
 
@@ -51,6 +82,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             else
                             {
                                 minion.Velocity = Vector3.Lerp(minion.Velocity, Vector3.Zero, 12.0f * deltaTime);
+                                transform.Position += separationForce * 1.5f * deltaTime;
                             }
                         }
                         break;
@@ -90,10 +122,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             transform.Position.Y = groundY;
                             minion.Velocity = Vector3.Zero;
 
-                            // Magnetic Target Snap & Fallback Seeking
                             bool snappedTarget = false;
 
-                            // If thrown with a locked target, prioritize seeking it!
                             if (minion.TargetEntityId != -1)
                             {
                                 var tEnt = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
@@ -108,13 +138,14 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                             minion.State = MinionState.Carrying;
                                         else if (world.HasComponent<PushableBoulderComponent>(tEnt))
                                             minion.State = MinionState.Pushing;
+                                        else if (world.HasComponent<BuriedMoundComponent>(tEnt))
+                                            minion.State = MinionState.Digging;
 
                                         snappedTarget = true;
                                     }
                                 }
                             }
 
-                            // Check Pushable Boulder Target
                             if (!snappedTarget)
                             {
                                 foreach (var boulderEntity in world.Query<PushableBoulderComponent, Transform3DComponent>())
@@ -137,7 +168,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
 
-                            // Check Creature Target
                             if (!snappedTarget)
                             {
                                 foreach (var creatureEntity in world.Query<HostileCreatureComponent, Transform3DComponent>())
@@ -155,7 +185,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
 
-                            // Check Carryable Target
                             if (!snappedTarget)
                             {
                                 foreach (var carryEntity in world.Query<CarryableComponent, Transform3DComponent>())
@@ -171,10 +200,60 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
 
-                            // THROWN MINIONS REMAIN IDLE ON LANDING UNTIL WHISTLED!
+                            if (!snappedTarget)
+                            {
+                                foreach (var moundEntity in world.Query<BuriedMoundComponent, Transform3DComponent>())
+                                {
+                                    var moundTrans = world.GetComponent<Transform3DComponent>(moundEntity);
+                                    var mound = world.GetComponent<BuriedMoundComponent>(moundEntity);
+                                    if (!mound.IsFullyDug && Vector3.Distance(transform.Position, moundTrans.Position) <= 2.8f)
+                                    {
+                                        minion.State = MinionState.Digging;
+                                        minion.TargetEntityId = moundEntity.Id;
+                                        snappedTarget = true;
+                                        break;
+                                    }
+                                }
+                            }
+
                             if (!snappedTarget)
                             {
                                 minion.State = MinionState.Idle;
+                            }
+                        }
+                        break;
+
+                    case MinionState.Digging:
+                        if (minion.TargetEntityId != -1)
+                        {
+                            var mEnt = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
+                            if (mEnt != null && world.TryGetComponent<BuriedMoundComponent>(mEnt, out var mound) && world.TryGetComponent<Transform3DComponent>(mEnt, out var moundTrans))
+                            {
+                                Vector3 digTarget = moundTrans.Position;
+                                Vector3 dDelta = digTarget - transform.Position;
+                                if (dDelta.Length() > 0.5f)
+                                {
+                                    transform.Position += Vector3.Normalize(dDelta) * 5f * deltaTime;
+                                }
+                                else
+                                {
+                                    mound.CurrentDigProgress += deltaTime * 1.5f;
+                                    world.AddComponent(mEnt, mound);
+
+                                    // Digging hop motion
+                                    transform.Position.Y = 0.35f + MathF.Sin(mound.CurrentDigProgress * 15f) * 0.12f;
+
+                                    if (mound.IsFullyDug)
+                                    {
+                                        minion.State = MinionState.Idle;
+                                        minion.TargetEntityId = -1;
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                minion.State = MinionState.Idle;
+                                minion.TargetEntityId = -1;
                             }
                         }
                         break;
@@ -199,6 +278,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                     {
                                         minion.AttackTimer = 0f;
                                         creature.CurrentHealth -= minion.AttackDamage;
+                                        creature.HitFlashTimer = 0.15f; // (10) Enemy hit flash
                                         world.AddComponent(targetEnt, creature);
                                     }
                                 }
@@ -236,7 +316,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         break;
 
                     case MinionState.Idle:
-                        // Smooth Disband Walking Transition to cluster spot
                         if (minion.DisbandTargetPos != Vector3.Zero)
                         {
                             Vector3 dDelta = minion.DisbandTargetPos - transform.Position;

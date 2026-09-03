@@ -54,10 +54,16 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             RenderHazardZones(world);
             RenderGroundShadows(world);
 
-            // 2. RENDER FLOWER MINION HEAD BADGES (3D FLOWER STEM & CROWN)
+            // 2. (28) RENDER INDIVIDUAL ONION PODS (RED, BLUE, YELLOW, WINGED & MAIN SHIP)
+            RenderOnionPods(world);
+
+            // 3. (23-29) RENDER PUZZLE OBJECTS (SEESAW, AIR VENTS, CIRCUITS, BURIED MOUNDS, CANDYPOP FLOWERS)
+            RenderPuzzleObjects(world);
+
+            // 4. RENDER FLOWER MINION HEAD BADGES
             RenderFlowerBadges(world);
 
-            // 3. RENDER BOSS STOMP IMPACT SHADOW RINGS
+            // 5. RENDER STOMP IMPACT SHADOW RINGS
             foreach (var creatureEntity in world.Query<HostileCreatureComponent>())
             {
                 var creature = world.GetComponent<HostileCreatureComponent>(creatureEntity);
@@ -67,50 +73,85 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // 4. RENDER DYNAMIC 3D THROW TRAJECTORY PARABOLIC ARC (MODULATED BY MINION TYPE)
+            // 6. RENDER THROW TRAJECTORY PARABOLIC ARC
             RenderThrowTrajectory(world);
 
-            // 5. RENDER 3D WHISTLE EXPANDING CYLINDER RINGS (PLAYER-CENTERED OUTWARD EXPANSION)
-            foreach (var whistleEntity in world.Query<SquadWhistleComponent>())
-            {
-                var whistle = world.GetComponent<SquadWhistleComponent>(whistleEntity);
-                if (whistle.IsBlowing && whistle.CurrentRadius > 0.1f)
-                {
-                    Draw3DRing(whistle.CurrentPosition, whistle.CurrentRadius, new Color(255, 230, 80));
-                    Draw3DRing(whistle.CurrentPosition + new Vector3(0f, 1.2f, 0f), whistle.CurrentRadius * 0.85f, new Color(255, 230, 80));
-                    Draw3DRing(whistle.CurrentPosition + new Vector3(0f, 2.4f, 0f), whistle.CurrentRadius * 0.7f, new Color(255, 230, 80));
-                }
-            }
+            // 7. (12) RENDER WHISTLE RINGS & WHISTLE PRE-RANGE BOUNDARY PREVIEW RING
+            RenderWhistleRings(world);
 
-            // 6. RENDER 3D AIM RETICLE & LOCK-ON TARGET MARKER
-            foreach (var reticleEntity in world.Query<AimReticle3DComponent>())
-            {
-                var reticle = world.GetComponent<AimReticle3DComponent>(reticleEntity);
-                if (reticle.IsActive)
-                {
-                    Draw3DRing(reticle.Position, 0.75f, new Color(100, 220, 255));
-                }
-            }
+            // 8. (11) RENDER 3D AIM RETICLE & LOCK-ON TARGET SILHOUETTE RING
+            RenderReticleAndLockOn(world);
 
-            // Lock-On Ring Marker
-            foreach (var leaderEntity in world.Query<SquadLeaderComponent>())
-            {
-                var leader = world.GetComponent<SquadLeaderComponent>(leaderEntity);
-                if (leader.LockedTargetEntityId != -1)
-                {
-                    var lockEnt = world.GetEntities().FirstOrDefault(e => e.Id == leader.LockedTargetEntityId);
-                    if (lockEnt != null && world.TryGetComponent<Transform3DComponent>(lockEnt, out var lockTrans))
-                    {
-                        Draw3DRing(lockTrans.Position + new Vector3(0f, 0.1f, 0f), 1.6f, Color.Gold);
-                        Draw3DRing(lockTrans.Position + new Vector3(0f, 1.8f, 0f), 1.4f, Color.Gold);
-                    }
-                }
-            }
-
-            // 7. RENDER 2D SCREEN SPACE OVERLAYS & HUD
+            // 9. RENDER 2D SCREEN SPACE OVERLAYS, HUD & DELIVERY BANNERS
             if (_spriteBatch != null && _font != null)
             {
                 Render2DOverlays(world, view, projection);
+            }
+        }
+
+        private void RenderOnionPods(World world)
+        {
+            foreach (var podEntity in world.Query<IndividualOnionPodComponent, Transform3DComponent>())
+            {
+                var pod = world.GetComponent<IndividualOnionPodComponent>(podEntity);
+                var trans = world.GetComponent<Transform3DComponent>(podEntity);
+
+                Color podColor = pod.IsMainShip ? Color.Gold : MinionComponent.GetColor(pod.Type);
+                Draw3DRing(trans.Position, 2.5f, podColor);
+                Draw3DRing(trans.Position + new Vector3(0f, 1.5f, 0f), 1.8f, podColor);
+            }
+        }
+
+        private void RenderPuzzleObjects(World world)
+        {
+            // Air Vents
+            foreach (var ventEnt in world.Query<AirUpdraftVentComponent, Transform3DComponent>())
+            {
+                var ventTrans = world.GetComponent<Transform3DComponent>(ventEnt);
+                Draw3DRing(ventTrans.Position, 1.8f, Color.Cyan);
+                Draw3DRing(ventTrans.Position + new Vector3(0f, 1.0f, 0f), 1.2f, Color.Cyan);
+            }
+
+            // Seesaw Scales
+            foreach (var seesawEnt in world.Query<CounterweightSeesawComponent, Transform3DComponent>())
+            {
+                var seesaw = world.GetComponent<CounterweightSeesawComponent>(seesawEnt);
+                var sTrans = world.GetComponent<Transform3DComponent>(seesawEnt);
+
+                Vector3 leftPos = sTrans.Position + new Vector3(-2.2f, seesaw.LeftHeight, 0f);
+                Vector3 rightPos = sTrans.Position + new Vector3(2.2f, seesaw.RightHeight, 0f);
+
+                Draw3DRing(leftPos, 1.6f, Color.Khaki);
+                Draw3DRing(rightPos, 1.6f, Color.Khaki);
+            }
+
+            // Electric Circuits
+            foreach (var circuitEnt in world.Query<ElectricCircuitComponent, Transform3DComponent>())
+            {
+                var circuit = world.GetComponent<ElectricCircuitComponent>(circuitEnt);
+                var cTrans = world.GetComponent<Transform3DComponent>(circuitEnt);
+                Color wireColor = circuit.IsPowered ? Color.Yellow : Color.Gray;
+                Draw3DRing(cTrans.Position, 3.2f, wireColor);
+            }
+
+            // Buried Dirt Mounds
+            foreach (var moundEnt in world.Query<BuriedMoundComponent, Transform3DComponent>())
+            {
+                var mound = world.GetComponent<BuriedMoundComponent>(moundEnt);
+                var mTrans = world.GetComponent<Transform3DComponent>(moundEnt);
+                if (!mound.IsFullyDug)
+                {
+                    Draw3DRing(mTrans.Position, 2.2f, Color.SaddleBrown);
+                }
+            }
+
+            // Candypop Transmutation Flowers
+            foreach (var flowerEnt in world.Query<CandypopFlowerComponent, Transform3DComponent>())
+            {
+                var flower = world.GetComponent<CandypopFlowerComponent>(flowerEnt);
+                var fTrans = world.GetComponent<Transform3DComponent>(flowerEnt);
+                Color fCol = MinionComponent.GetColor(flower.TargetType);
+                Draw3DRing(fTrans.Position, 1.8f, fCol);
             }
         }
 
@@ -195,6 +236,56 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             }
         }
 
+        private void RenderWhistleRings(World world)
+        {
+            var leaderEntity = world.Query<SquadLeaderComponent, Transform3DComponent>().FirstOrDefault();
+            if (leaderEntity != null)
+            {
+                var lTrans = world.GetComponent<Transform3DComponent>(leaderEntity);
+                // (12) Whistle Max Pre-Range Boundary Preview Ring around player
+                Draw3DRing(lTrans.Position, 7.5f, new Color(255, 255, 120, 60));
+            }
+
+            foreach (var whistleEntity in world.Query<SquadWhistleComponent>())
+            {
+                var whistle = world.GetComponent<SquadWhistleComponent>(whistleEntity);
+                if (whistle.IsBlowing && whistle.CurrentRadius > 0.1f)
+                {
+                    Draw3DRing(whistle.CurrentPosition, whistle.CurrentRadius, new Color(255, 230, 80));
+                    Draw3DRing(whistle.CurrentPosition + new Vector3(0f, 1.2f, 0f), whistle.CurrentRadius * 0.85f, new Color(255, 230, 80));
+                    Draw3DRing(whistle.CurrentPosition + new Vector3(0f, 2.4f, 0f), whistle.CurrentRadius * 0.7f, new Color(255, 230, 80));
+                }
+            }
+        }
+
+        private void RenderReticleAndLockOn(World world)
+        {
+            foreach (var reticleEntity in world.Query<AimReticle3DComponent>())
+            {
+                var reticle = world.GetComponent<AimReticle3DComponent>(reticleEntity);
+                if (reticle.IsActive)
+                {
+                    Draw3DRing(reticle.Position, 0.75f, new Color(100, 220, 255));
+                }
+            }
+
+            foreach (var leaderEntity in world.Query<SquadLeaderComponent>())
+            {
+                var leader = world.GetComponent<SquadLeaderComponent>(leaderEntity);
+                if (leader.LockedTargetEntityId != -1)
+                {
+                    var lockEnt = world.GetEntities().FirstOrDefault(e => e.Id == leader.LockedTargetEntityId);
+                    if (lockEnt != null && world.TryGetComponent<Transform3DComponent>(lockEnt, out var lockTrans))
+                    {
+                        // (11) Lock-On Silhouette / Target Highlight Ring
+                        Draw3DRing(lockTrans.Position + new Vector3(0f, 0.1f, 0f), 1.8f, Color.Gold);
+                        Draw3DRing(lockTrans.Position + new Vector3(0f, 1.8f, 0f), 1.5f, Color.Gold);
+                        Draw3DRing(lockTrans.Position + new Vector3(0f, 3.2f, 0f), 1.2f, Color.Gold);
+                    }
+                }
+            }
+        }
+
         private void Draw3DRing(Vector3 center, float radius, Color color)
         {
             int segments = 24;
@@ -223,222 +314,139 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             Viewport viewport = _graphicsDevice.Viewport;
             _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
 
-            // A. FLOATING GUIDE SIGNPOST LABELS FOR TESTING SECTORS
+            var playerEntity = world.Query<PlayerComponent, Transform3DComponent>().FirstOrDefault();
+            Vector3 pPos = playerEntity != null ? world.GetComponent<Transform3DComponent>(playerEntity).Position : Vector3.Zero;
+
+            // (13) CLEAN DIEGETIC INTERACT PROMPTS (Only visible when within range < 3.5m!)
             foreach (var entity in world.Query<TestGuideSignComponent, Transform3DComponent>())
             {
                 var sign = world.GetComponent<TestGuideSignComponent>(entity);
                 var trans = world.GetComponent<Transform3DComponent>(entity);
 
-                Vector3 worldPos = trans.Position + new Vector3(0f, 2.5f, 0f);
-                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
-
-                if (screenPos.Z < 1f)
+                if (Vector3.Distance(pPos, trans.Position) <= 6.5f)
                 {
-                    string signText = $"═══ {sign.Title} ═══\n{sign.Instructions}";
-                    Vector2 labelSize = _font.MeasureString(signText);
-                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+                    Vector3 worldPos = trans.Position + new Vector3(0f, 2.5f, 0f);
+                    Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
 
-                    _spriteBatch.DrawString(_font, signText, textPos + new Vector2(2, 2), Color.Black);
-                    _spriteBatch.DrawString(_font, signText, textPos, sign.TextColor);
+                    if (screenPos.Z < 1f)
+                    {
+                        string signText = $"═══ {sign.Title} ═══\n{sign.Instructions}";
+                        Vector2 labelSize = _font.MeasureString(signText);
+                        Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+
+                        _spriteBatch.DrawString(_font, signText, textPos + new Vector2(2, 2), Color.Black);
+                        _spriteBatch.DrawString(_font, signText, textPos, sign.TextColor);
+                    }
                 }
             }
 
-            // B. FLOATING WORLD LABELS: Carryables, Treasures & Bridge Planks
+            // Carryables (Range-filtered)
             foreach (var entity in world.Query<CarryableComponent, Transform3DComponent>())
             {
                 var carryable = world.GetComponent<CarryableComponent>(entity);
                 var trans = world.GetComponent<Transform3DComponent>(entity);
 
-                Vector3 worldPos = trans.Position + new Vector3(0f, carryable.Size.Y + 0.5f, 0f);
-                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
-
-                if (screenPos.Z < 1f)
+                if (Vector3.Distance(pPos, trans.Position) <= 12.0f)
                 {
-                    int current = carryable.AttachedMinionIds?.Count ?? 0;
-                    string tag = carryable.IsTreasure ? $"[TREASURE +{carryable.CapacityReward} SQUAD CAP]" : (carryable.IsBridgePlank ? "[BRIDGE PLANK]" : "");
-                    string label = $"[{current}/{carryable.RequiredMinions}] {carryable.Name} {tag}";
-                    Color col = carryable.IsLifted ? Color.LimeGreen : Color.Yellow;
-                    Vector2 labelSize = _font.MeasureString(label);
-                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+                    Vector3 worldPos = trans.Position + new Vector3(0f, carryable.Size.Y + 0.5f, 0f);
+                    Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
 
-                    _spriteBatch.DrawString(_font, label, textPos + new Vector2(1, 1), Color.Black);
-                    _spriteBatch.DrawString(_font, label, textPos, col);
+                    if (screenPos.Z < 1f)
+                    {
+                        int current = carryable.AttachedMinionIds?.Count ?? 0;
+                        string waitTag = carryable.IsWaitingForPath ? " [WAITING FOR CLEAR PATH]" : "";
+                        string tag = carryable.IsTreasure ? $"[TREASURE +{carryable.CapacityReward} SQUAD CAP]" : (carryable.IsBridgePlank ? "[BRIDGE PLANK]" : "");
+                        string label = $"[{current}/{carryable.RequiredMinions}] {carryable.Name} ({carryable.PrimaryType} Pod){tag}{waitTag}";
+                        Color col = carryable.IsLifted ? Color.LimeGreen : Color.Yellow;
+                        Vector2 labelSize = _font.MeasureString(label);
+                        Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+
+                        _spriteBatch.DrawString(_font, label, textPos + new Vector2(1, 1), Color.Black);
+                        _spriteBatch.DrawString(_font, label, textPos, col);
+                    }
                 }
             }
 
-            // C. FLOATING WORLD LABELS: Bridge Construction Framework
-            foreach (var entity in world.Query<BridgeConstructionComponent, Transform3DComponent>())
+            // Puzzle Prompts (Range-filtered)
+            foreach (var entity in world.Query<BuriedMoundComponent, Transform3DComponent>())
             {
-                var bridge = world.GetComponent<BridgeConstructionComponent>(entity);
+                var mound = world.GetComponent<BuriedMoundComponent>(entity);
                 var trans = world.GetComponent<Transform3DComponent>(entity);
 
-                Vector3 worldPos = trans.Position + new Vector3(0f, 1.2f, 0f);
-                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
-
-                if (screenPos.Z < 1f)
+                if (!mound.IsFullyDug && Vector3.Distance(pPos, trans.Position) <= 8.0f)
                 {
-                    string label = bridge.IsComplete ? "[COMPLETE BRIDGE] Unfinished Bridge" : $"[{bridge.DeliveredPlanks}/{bridge.RequiredPlanks} PLANKS] Bridge Framework (Throw Planks Here!)";
-                    Vector2 labelSize = _font.MeasureString(label);
-                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
-
-                    _spriteBatch.DrawString(_font, label, textPos + new Vector2(1, 1), Color.Black);
-                    _spriteBatch.DrawString(_font, label, textPos, Color.BurlyWood);
+                    Vector3 worldPos = trans.Position + new Vector3(0f, 1.2f, 0f);
+                    Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
+                    if (screenPos.Z < 1f)
+                    {
+                        string label = $"[DIGGING MOUND ({mound.CurrentDigProgress:0.0}/{mound.MaxDigProgress:0.0}s)] Throw Pikmin to Dig!";
+                        Vector2 textPos = new Vector2(screenPos.X - _font.MeasureString(label).X * 0.5f, screenPos.Y);
+                        _spriteBatch.DrawString(_font, label, textPos + new Vector2(1, 1), Color.Black);
+                        _spriteBatch.DrawString(_font, label, textPos, Color.SaddleBrown);
+                    }
                 }
             }
 
-            // D. FLOATING WORLD LABELS: Pushable Boulders
-            foreach (var entity in world.Query<PushableBoulderComponent, Transform3DComponent>())
-            {
-                var boulder = world.GetComponent<PushableBoulderComponent>(entity);
-                var trans = world.GetComponent<Transform3DComponent>(entity);
-
-                Vector3 worldPos = trans.Position + new Vector3(0f, 2.2f, 0f);
-                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
-
-                if (screenPos.Z < 1f)
-                {
-                    int current = boulder.AttachedPusherIds?.Count ?? 0;
-                    string label = boulder.IsComplete ? "[CLEAR] Heavy Boulder Moved" : $"[{current}/{boulder.RequiredPushers} PUSHERS] Pushable Boulder";
-                    Vector2 labelSize = _font.MeasureString(label);
-                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
-
-                    _spriteBatch.DrawString(_font, label, textPos + new Vector2(1, 1), Color.Black);
-                    _spriteBatch.DrawString(_font, label, textPos, Color.SandyBrown);
-                }
-            }
-
-            // E. FLOATING WORLD LABELS: Creature HP & Attack Telegraphs
+            // Creature HP & State Labels
             foreach (var entity in world.Query<HostileCreatureComponent, Transform3DComponent>())
             {
                 var creature = world.GetComponent<HostileCreatureComponent>(entity);
                 var trans = world.GetComponent<Transform3DComponent>(entity);
 
-                Vector3 worldPos = trans.Position + new Vector3(0f, 1.8f, 0f);
-                Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
-
-                if (screenPos.Z < 1f)
+                if (Vector3.Distance(pPos, trans.Position) <= 15.0f)
                 {
-                    string hpText = $"{creature.Name} HP: {MathF.Max(0f, creature.CurrentHealth):0}/{creature.MaxHealth:0}";
-
-                    if (creature.State == CreatureState.TelegraphingShake)
-                    {
-                        hpText = $"[!] WARNING: SHAKE OFF IN {creature.StateTimer:0.0}s!\n" + hpText;
-                    }
-                    else if (creature.State == CreatureState.TelegraphingBite)
-                    {
-                        hpText = $"[!] WARNING: BITE IN {creature.StateTimer:0.0}s!\n" + hpText;
-                    }
-                    else if (creature.State == CreatureState.Jumping)
-                    {
-                        hpText = $"[!] WARNING: AIR STOMP IN PROGRESS!\n" + hpText;
-                    }
-
-                    Vector2 labelSize = _font.MeasureString(hpText);
-                    Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
-                    Color textCol = creature.State == CreatureState.Jumping ? Color.Red : (creature.State == CreatureState.TelegraphingShake ? Color.Orange : Color.Coral);
-
-                    _spriteBatch.DrawString(_font, hpText, textPos + new Vector2(1, 1), Color.Black);
-                    _spriteBatch.DrawString(_font, hpText, textPos, textCol);
-                }
-            }
-
-            // F. FLOATING WORLD LABELS: Wild Sprout Pluck Prompts
-            foreach (var entity in world.Query<WildSproutComponent, Transform3DComponent>())
-            {
-                var sprout = world.GetComponent<WildSproutComponent>(entity);
-                var trans = world.GetComponent<Transform3DComponent>(entity);
-
-                if (!sprout.IsPlucked)
-                {
-                    Vector3 worldPos = trans.Position + new Vector3(0f, 0.8f, 0f);
+                    Vector3 worldPos = trans.Position + new Vector3(0f, 1.8f, 0f);
                     Vector3 screenPos = viewport.Project(worldPos, projection, view, Matrix.Identity);
 
                     if (screenPos.Z < 1f)
                     {
-                        string sproutText = $"[F / X] Pluck {sprout.Type} Sprout";
-                        Vector2 labelSize = _font.MeasureString(sproutText);
-                        Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+                        string hpText = $"{creature.Name} HP: {MathF.Max(0f, creature.CurrentHealth):0}/{creature.MaxHealth:0}";
 
-                        _spriteBatch.DrawString(_font, sproutText, textPos + new Vector2(1, 1), Color.Black);
-                        _spriteBatch.DrawString(_font, sproutText, textPos, MinionComponent.GetColor(sprout.Type));
+                        if (creature.State == CreatureState.TelegraphingShake)
+                        {
+                            hpText = $"[!] WARNING: SHAKE OFF IN {creature.StateTimer:0.0}s!\n" + hpText;
+                        }
+                        else if (creature.State == CreatureState.TelegraphingBite)
+                        {
+                            hpText = $"[!] WARNING: BITE IN {creature.StateTimer:0.0}s!\n" + hpText;
+                        }
+                        else if (creature.State == CreatureState.Jumping)
+                        {
+                            hpText = $"[!] WARNING: AIR STOMP IN PROGRESS!\n" + hpText;
+                        }
+
+                        Vector2 labelSize = _font.MeasureString(hpText);
+                        Vector2 textPos = new Vector2(screenPos.X - labelSize.X * 0.5f, screenPos.Y);
+                        Color textCol = creature.State == CreatureState.Jumping ? Color.Red : (creature.State == CreatureState.TelegraphingShake ? Color.Orange : Color.Coral);
+
+                        _spriteBatch.DrawString(_font, hpText, textPos + new Vector2(1, 1), Color.Black);
+                        _spriteBatch.DrawString(_font, hpText, textPos, textCol);
                     }
                 }
             }
 
-            // G. TOP-LEFT MAIN HUD PANEL
-            int following = 0, thrown = 0, attacking = 0, carrying = 0, panicking = 0, idle = 0;
-            int redCount = 0, blueCount = 0, yellowCount = 0, wingedCount = 0, flowerCount = 0;
-
-            foreach (var entity in world.Query<MinionComponent>())
+            // (15) RENDER DELIVERY SUMMARY BANNER EFFECT POPUPS AT TOP OF SCREEN
+            foreach (var bannerEnt in world.Query<DeliveryBannerEffectComponent>())
             {
-                var minion = world.GetComponent<MinionComponent>(entity);
-                switch (minion.State)
+                var banner = world.GetComponent<DeliveryBannerEffectComponent>(bannerEnt);
+
+                string bannerStr = $"★ {banner.Title} ★\n{banner.Subtitle}";
+                Vector2 bSize = _font.MeasureString(bannerStr);
+                Vector2 bPos = new Vector2(viewport.Width * 0.5f - bSize.X * 0.5f, 60f);
+
+                _spriteBatch.DrawString(_font, bannerStr, bPos + new Vector2(2, 2), Color.Black);
+                _spriteBatch.DrawString(_font, bannerStr, bPos, banner.TextColor);
+
+                banner.Lifetime -= 0.016f;
+                if (banner.Lifetime <= 0f)
                 {
-                    case MinionState.Following: following++; break;
-                    case MinionState.Thrown: thrown++; break;
-                    case MinionState.Attacking: attacking++; break;
-                    case MinionState.Carrying: carrying++; break;
-                    case MinionState.Panicking: panicking++; break;
-                    case MinionState.Idle: idle++; break;
+                    world.RemoveEntity(bannerEnt);
                 }
-                switch (minion.Type)
+                else
                 {
-                    case MinionType.Red: redCount++; break;
-                    case MinionType.Blue: blueCount++; break;
-                    case MinionType.Yellow: yellowCount++; break;
-                    case MinionType.Winged: wingedCount++; break;
+                    world.AddComponent(bannerEnt, banner);
                 }
-                if (minion.Growth == MinionGrowth.Flower) flowerCount++;
             }
-
-            MinionType selectedType = MinionType.Red;
-            float playerHp = 5f, playerMaxHp = 5f;
-            int lockedTargetId = -1;
-            foreach (var leaderEntity in world.Query<SquadLeaderComponent, PlayerHealthComponent>())
-            {
-                var leaderComp = world.GetComponent<SquadLeaderComponent>(leaderEntity);
-                selectedType = leaderComp.SelectedType;
-                lockedTargetId = leaderComp.LockedTargetEntityId;
-                var hpComp = world.GetComponent<PlayerHealthComponent>(leaderEntity);
-                playerHp = hpComp.CurrentHealth;
-                playerMaxHp = hpComp.MaxHealth;
-                break;
-            }
-
-            int incubating = 0, totalStored = 0, maxCap = 50;
-            bool menuOpen = false;
-            foreach (var nestEntity in world.Query<MinionNestComponent>())
-            {
-                var nest = world.GetComponent<MinionNestComponent>(nestEntity);
-                incubating = nest.IncubatingMinions;
-                totalStored = nest.TotalStored;
-                maxCap = nest.MaxSquadCapacity;
-                menuOpen = nest.MenuOpen;
-                break;
-            }
-
-            int totalField = following + thrown + attacking + carrying + panicking + idle;
-            string hearts = string.Concat(Enumerable.Repeat("♥ ", (int)MathF.Max(0f, playerHp)));
-            string lockTag = lockedTargetId != -1 ? " [LOCK-ON TARGET ACTIVE (Press L / M-Click to Toggle OFF)]" : "";
-
-            string hudText =
-                $"=== 3D SQUAD PLAYGROUND HUD ==={lockTag}\n" +
-                $"LEADER HEALTH: [ {hearts}] ({playerHp:0}/{playerMaxHp:0})\n" +
-                $"SQUAD IN FORMATION: {following}  |  TOTAL FIELD: {totalField}/{maxCap}  |  FLOWER MINIONS: {flowerCount}\n" +
-                $"TYPES: Red: {redCount} | Blue: {blueCount} | Yellow: {yellowCount} | Winged: {wingedCount}\n" +
-                $"SELECTED TYPE: {selectedType.ToString().ToUpper()}\n" +
-                $"NEST BASE: Stored: {totalStored}  |  Incubating: {incubating} Seed(s)  |  Max Field Cap: {maxCap}\n\n" +
-                $"CONTROLS:\n" +
-                $"• WASD / Left Stick: Move  |  Mouse Motion / Arrows / Right Stick: Orbit Cam / Aim\n" +
-                $"• Left Click / RT / A: Throw  |  Right Click / LT / B: Whistle 3D Ring (Player Centered)\n" +
-                $"• Q / E / LB / RB: Cycle Type  |  C / RS-Click: Swarm Charge\n" +
-                $"• Tab / DPad Down: Disband Squad (Smooth Walk to Clusters)\n" +
-                $"• Middle Click / L Key: Toggle Camera Lock-On Target (All Objects)\n" +
-                $"• F / X: Pluck Sprout / Open Nest Storage Menu";
-
-            Vector2 hudPos = new Vector2(18, 18);
-            _spriteBatch.DrawString(_font, hudText, hudPos + new Vector2(1, 1), Color.Black);
-            _spriteBatch.DrawString(_font, hudText, hudPos, Color.Yellow);
 
             _spriteBatch.End();
         }

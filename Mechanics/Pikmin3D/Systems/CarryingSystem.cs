@@ -13,19 +13,15 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            var absorbedCarryables = new List<(Entity ItemEntity, int MinionValue, bool IsTreasure, int CapacityReward, bool IsPlank, int TargetBridgeId)>();
+            var absorbedCarryables = new List<(Entity ItemEntity, int MinionValue, bool IsTreasure, int CapacityReward, bool IsPlank, int TargetBridgeId, MinionType MajorityType)>();
 
-            var nestEntity = world.Query<MinionNestComponent, Transform3DComponent>().FirstOrDefault();
-            Vector3 nestPos = Vector3.Zero;
-            bool hasNest = false;
+            // Find Onion Pods & Main Ship Pod
+            var onionPods = world.Query<IndividualOnionPodComponent, Transform3DComponent>()
+                .Select(e => (Entity: e, Pod: world.GetComponent<IndividualOnionPodComponent>(e), Trans: world.GetComponent<Transform3DComponent>(e)))
+                .ToList();
 
-            if (nestEntity != null)
-            {
-                var nestTrans = world.GetComponent<Transform3DComponent>(nestEntity);
-                var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
-                nestPos = nestTrans.Position + nestComp.LandingZoneOffset;
-                hasNest = true;
-            }
+            var mainShipPod = onionPods.FirstOrDefault(o => o.Pod.IsMainShip);
+            Vector3 mainShipPos = mainShipPod.Entity != null ? mainShipPod.Trans.Position + mainShipPod.Pod.LandingZoneOffset : new Vector3(-4f, 1.2f, -4f);
 
             foreach (var itemEntity in world.Query<CarryableComponent, Transform3DComponent>())
             {
@@ -54,44 +50,54 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                 }
 
-                // Check if carried primarily by Winged flyers
+                // Determine majority Pikmin type carrying payload
+                MinionType majorityType = MinionType.Red;
                 bool isFlyingCarry = false;
-                int wingedCount = 0;
+                bool isSwimmingCarry = false;
                 int count = carryable.AttachedMinionIds?.Count ?? 0;
 
                 if (count > 0)
                 {
+                    int redC = 0, blueC = 0, yellowC = 0, wingedC = 0;
                     foreach (int mId in carryable.AttachedMinionIds)
                     {
                         var mEnt = world.GetEntities().FirstOrDefault(e => e.Id == mId);
-                        if (mEnt != null && world.TryGetComponent<MinionComponent>(mEnt, out var mComp) && mComp.Type == MinionType.Winged)
+                        if (mEnt != null && world.TryGetComponent<MinionComponent>(mEnt, out var mComp))
                         {
-                            wingedCount++;
+                            switch (mComp.Type)
+                            {
+                                case MinionType.Red: redC++; break;
+                                case MinionType.Blue: blueC++; break;
+                                case MinionType.Yellow: yellowC++; break;
+                                case MinionType.Winged: wingedC++; break;
+                            }
                         }
                     }
-                    isFlyingCarry = wingedCount >= (count / 2 + 1);
+
+                    if (blueC >= count / 2) isSwimmingCarry = true;
+                    if (wingedC >= count / 2 + 1) isFlyingCarry = true;
+
+                    if (blueC >= redC && blueC >= yellowC && blueC >= wingedC) majorityType = MinionType.Blue;
+                    else if (yellowC >= redC && yellowC >= blueC && yellowC >= wingedC) majorityType = MinionType.Yellow;
+                    else if (wingedC >= redC && wingedC >= blueC && wingedC >= yellowC) majorityType = MinionType.Winged;
                 }
 
-                // Find actual ground/surface elevation directly beneath the item
+                // Find surface elevation
                 float surfaceY = 0.35f;
                 foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
                 {
                     var collider = world.GetComponent<Collider3DComponent>(wallEnt);
                     var wallTrans = world.GetComponent<Transform3DComponent>(wallEnt);
 
-                    // Check horizontal overlap with static box/cliff
                     if (MathF.Abs(itemTrans.Position.X - wallTrans.Position.X) <= collider.HalfExtents.X + 0.5f &&
                         MathF.Abs(itemTrans.Position.Z - wallTrans.Position.Z) <= collider.HalfExtents.Z + 0.5f)
                     {
                         float boxTopY = wallTrans.Position.Y + collider.HalfExtents.Y + (carryable.Size.Y * 0.5f);
-                        if (boxTopY > surfaceY)
-                        {
-                            surfaceY = boxTopY;
-                        }
+                        if (boxTopY > surfaceY) surfaceY = boxTopY;
                     }
                 }
 
-                // Arrange attached minions around payload perimeter
+                // Arrange attached minions around perimeter
                 float radius = MathF.Max(carryable.Size.X, carryable.Size.Z) * 0.65f;
                 float heightY = isFlyingCarry ? itemTrans.Position.Y : surfaceY;
 
@@ -109,10 +115,20 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                 }
 
-                // Move payload to destination (Bridge vs Nest)
+                // Move payload to destination
                 if (carryable.IsLifted)
                 {
-                    Vector3 destPos = nestPos;
+                    Vector3 destPos = mainShipPos;
+
+                    // (28) Non-treasure payloads route to specific Onion Pod of majority Pikmin type!
+                    if (!carryable.IsTreasure)
+                    {
+                        var targetPod = onionPods.FirstOrDefault(o => o.Pod.Type == majorityType);
+                        if (targetPod.Entity != null)
+                        {
+                            destPos = targetPod.Trans.Position + targetPod.Pod.LandingZoneOffset;
+                        }
+                    }
 
                     if (carryable.IsBridgePlank && carryable.TargetBridgeEntityId != -1)
                     {
@@ -126,14 +142,60 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     Vector3 delta = destPos - itemTrans.Position;
                     if (!isFlyingCarry) delta.Y = 0f;
 
+                    // (18) SMART PATHFINDING: WATER AVOIDANCE & WALL WAITING
+                    bool isPathBlockedByWall = false;
+                    bool isPathBlockedByWater = false;
+
+                    if (!isFlyingCarry)
+                    {
+                        Vector3 moveDir = Vector3.Normalize(delta);
+
+                        // Check water hazard pools ahead
+                        if (!isSwimmingCarry)
+                        {
+                            foreach (var hEnt in world.Query<HazardZoneComponent>())
+                            {
+                                var hazard = world.GetComponent<HazardZoneComponent>(hEnt);
+                                if (hazard.Type == HazardType.Water && Vector3.Distance(itemTrans.Position + moveDir * 1.5f, hazard.Center) <= hazard.Radius)
+                                {
+                                    isPathBlockedByWater = true;
+                                    break;
+                                }
+                            }
+                        }
+
+                        // Check solid wall blocking path ahead
+                        foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
+                        {
+                            var collider = world.GetComponent<Collider3DComponent>(wallEnt);
+                            if (collider.IsStatic)
+                            {
+                                var wallTrans = world.GetComponent<Transform3DComponent>(wallEnt);
+                                if (Vector3.Distance(itemTrans.Position + moveDir * 1.8f, wallTrans.Position) <= collider.HalfExtents.X + 1.0f)
+                                {
+                                    isPathBlockedByWall = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
                     float distToDest = delta.Length();
 
                     if (distToDest <= 2.2f)
                     {
-                        absorbedCarryables.Add((itemEntity, carryable.MinionValue, carryable.IsTreasure, carryable.CapacityReward, carryable.IsBridgePlank, carryable.TargetBridgeEntityId));
+                        absorbedCarryables.Add((itemEntity, carryable.MinionValue, carryable.IsTreasure, carryable.CapacityReward, carryable.IsBridgePlank, carryable.TargetBridgeEntityId, majorityType));
+                    }
+                    else if (isPathBlockedByWall || isPathBlockedByWater)
+                    {
+                        // (18) Pikmin wait in front of obstacle, walking in small circles waiting for path!
+                        carryable.IsWaitingForPath = true;
+                        float waitCircle = (float)MathF.Sin(itemTrans.Position.X * 5f) * 0.05f;
+                        itemTrans.Position += new Vector3(waitCircle, 0f, -waitCircle);
                     }
                     else
                     {
+                        carryable.IsWaitingForPath = false;
                         Vector3 moveDir = Vector3.Normalize(delta);
                         float baseSpeed = carryable.CarrySpeed * (1f + 0.15f * (count - carryable.RequiredMinions));
                         itemTrans.Position += moveDir * baseSpeed * deltaTime;
@@ -142,7 +204,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
                 else
                 {
-                    // Drop floating airborne payload back down to nearest surface Y (not 0.35f floor!)
                     if (itemTrans.Position.Y > surfaceY)
                     {
                         itemTrans.Position.Y = MathF.Max(surfaceY, itemTrans.Position.Y - 9.8f * deltaTime);
@@ -154,7 +215,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             }
 
             // Process payload absorptions
-            foreach (var (itemEntity, yieldValue, isTreasure, rewardCap, isPlank, targetBridgeId) in absorbedCarryables)
+            foreach (var (itemEntity, yieldValue, isTreasure, rewardCap, isPlank, targetBridgeId, majType) in absorbedCarryables)
             {
                 var carryable = world.GetComponent<CarryableComponent>(itemEntity);
 
@@ -179,21 +240,49 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     {
                         bridgeComp.DeliveredPlanks++;
                         world.AddComponent(bridgeEnt, bridgeComp);
+
+                        // (15) Delivery Banner Effect
+                        SpawnBannerEffect(world, "BRIDGE PLANK DELIVERED!", $"Progress: [{bridgeComp.DeliveredPlanks}/{bridgeComp.RequiredPlanks}] Planks", Color.BurlyWood);
                     }
                 }
-                else if (nestEntity != null)
+                else
                 {
-                    var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
-                    nestComp.IncubatingMinions += yieldValue;
+                    // Route incubation to matching Onion Pod or Main Nest
+                    var matchingPod = onionPods.FirstOrDefault(o => o.Pod.Type == majType);
+                    if (matchingPod.Entity != null)
+                    {
+                        var podComp = matchingPod.Pod;
+                        podComp.IncubatingMinions += yieldValue;
+                        world.AddComponent(matchingPod.Entity, podComp);
+                    }
+
                     if (isTreasure)
                     {
-                        nestComp.MaxSquadCapacity += rewardCap;
+                        foreach (var nestEntity in world.Query<MinionNestComponent>())
+                        {
+                            var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
+                            nestComp.MaxSquadCapacity += rewardCap;
+                            world.AddComponent(nestEntity, nestComp);
+                            break;
+                        }
+
+                        // (15) Delivery Banner Effect
+                        SpawnBannerEffect(world, "TREASURE DELIVERED TO SHIP!", $"{carryable.Name} (+{rewardCap} SQUAD CAPACITY)", Color.Gold);
                     }
-                    world.AddComponent(nestEntity, nestComp);
+                    else
+                    {
+                        SpawnBannerEffect(world, "PELLET DELIVERED!", $"{yieldValue} {majType} SEEDS INCUBATED AT ONION", MinionComponent.GetColor(majType));
+                    }
                 }
 
                 world.RemoveEntity(itemEntity);
             }
+        }
+
+        private static void SpawnBannerEffect(World world, string title, string subtitle, Color color)
+        {
+            var banner = world.CreateEntity();
+            world.AddComponent(banner, new DeliveryBannerEffectComponent(title, subtitle, color, 3.8f));
         }
     }
 }

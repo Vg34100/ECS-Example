@@ -1,7 +1,9 @@
 using System;
 using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
+using ECS_Base.Mechanics.Collision3D.Components;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Pikmin3D.Components;
 using ECS_Base.Mechanics.Rendering3D.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -34,7 +36,6 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 _isMouseCaptured = !_isMouseCaptured;
             }
 
-            // Dynamically show/hide system mouse cursor based on capture state
             if (_game != null)
             {
                 _game.IsMouseVisible = !_isMouseCaptured;
@@ -46,10 +47,9 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 if (!camera.IsActive)
                     continue;
 
-                // Standard 3D Game Mouse Pointer Capture (Center-Screen Relative Delta)
+                // Standard 3D Game Mouse Pointer Capture
                 if (_isMouseCaptured)
                 {
-                    // Center screen coordinates (400, 300 for 800x600 viewport)
                     int centerX = 400;
                     int centerY = 300;
 
@@ -59,17 +59,16 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
 
                     if (MathF.Abs(dx) > 0.01f || MathF.Abs(dy) > 0.01f)
                     {
-                        camera.Yaw -= dx * 0.003f; // Smooth mouse horizontal
+                        camera.Yaw -= dx * 0.003f;
                         camera.Pitch = MathHelper.Clamp(camera.Pitch - dy * 0.003f, -1.1f, -0.15f);
 
-                        // Reset cursor to center of screen every frame (Standard FPS/3D Game Mouse Capture!)
                         try
                         {
                             Mouse.SetPosition(centerX, centerY);
                         }
                         catch
                         {
-                            // Ignore if running headless
+                            // Ignore if headless
                         }
                     }
                 }
@@ -91,10 +90,41 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 var playerTarget = world.GetEntities().FirstOrDefault(e => e.Id == camera.TargetEntityId);
                 if (playerTarget != null && world.TryGetComponent<Transform3DComponent>(playerTarget, out var targetTransform))
                 {
-                    camera.Target = targetTransform.Position + camera.TargetOffset;
+                    Vector3 focusPoint = targetTransform.Position + camera.TargetOffset;
+
+                    // (20) DYNAMIC LOCK-ON CAMERA FRAMING (Midpoint between Player & Target)
+                    if (world.TryGetComponent<SquadLeaderComponent>(playerTarget, out var leaderComp) && leaderComp.LockedTargetEntityId != -1)
+                    {
+                        var lockedEnt = world.GetEntities().FirstOrDefault(e => e.Id == leaderComp.LockedTargetEntityId);
+                        if (lockedEnt != null && world.TryGetComponent<Transform3DComponent>(lockedEnt, out var lockTrans))
+                        {
+                            focusPoint = Vector3.Lerp(targetTransform.Position, lockTrans.Position, 0.4f) + camera.TargetOffset;
+                        }
+                    }
+
+                    camera.Target = focusPoint;
+
+                    float actualDist = camera.Distance;
+
+                    // (20) SMART OBSTACLE COLLISION AVOIDANCE (Pull camera closer if wall blocks view)
+                    Vector3 desiredPos = camera.Target + Vector3.Transform(new Vector3(0f, 0f, actualDist), Matrix.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0f));
+
+                    foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
+                    {
+                        var collider = world.GetComponent<Collider3DComponent>(wallEnt);
+                        if (collider.IsStatic)
+                        {
+                            var wallTrans = world.GetComponent<Transform3DComponent>(wallEnt);
+                            if (Vector3.Distance(desiredPos, wallTrans.Position) <= collider.HalfExtents.X + 1.2f)
+                            {
+                                actualDist = MathF.Max(6.0f, actualDist * 0.65f);
+                                break;
+                            }
+                        }
+                    }
 
                     var offset = Vector3.Transform(
-                        new Vector3(0f, 0f, camera.Distance),
+                        new Vector3(0f, 0f, actualDist),
                         Matrix.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0f));
                     camera.Position = camera.Target + offset;
                 }

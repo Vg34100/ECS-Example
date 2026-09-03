@@ -7,7 +7,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
     {
         Red,    // Brawler: 2x damage, immune to fire
         Blue,   // Swimmer: 1.5x carry speed, immune to water
-        Yellow, // Acrobat: High throw arc trajectory
+        Yellow, // Acrobat: High throw arc trajectory, conducts electricity
         Winged  // Flyer: Flies over chasms/water/walls, carries overhead
     }
 
@@ -27,7 +27,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         Panicking,
         Idle,
         Pushing,
-        BuildingBridge
+        BuildingBridge,
+        Digging,
+        WaitingAtObstacle,
+        NoticeReaction
     }
 
     public enum HazardType
@@ -67,6 +70,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public Vector3 DisbandTargetPos;
         public float PanicTimer;
         public HazardType PanicHazard;
+        public float ReactionTimer; // Whistle anticipation reaction
 
         public MinionComponent(int leaderId, Vector3 formationOffset, MinionType type = MinionType.Red)
         {
@@ -82,6 +86,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             DisbandTargetPos = Vector3.Zero;
             PanicTimer = 0f;
             PanicHazard = HazardType.Fire;
+            ReactionTimer = 0f;
         }
 
         public readonly float SpeedMultiplier => Growth switch
@@ -103,6 +108,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
 
     /// <summary>
     /// Component attached to Squad Leader (Player).
+    /// Features Coyote Time, Jump Buffering, Variable Jump, and Lock-On cycling.
     /// </summary>
     public struct SquadLeaderComponent
     {
@@ -116,6 +122,14 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public bool IsSwarming;
         public int LockedTargetEntityId;
 
+        // Mobility Refinement Timers
+        public float CoyoteTimer;
+        public float JumpBufferTimer;
+        public float VariableJumpTimer;
+        public bool IsJumping;
+        public Vector3 PreviousPosition;
+        public Vector3 Velocity;
+
         public SquadLeaderComponent(int maxSquadSize = 50)
         {
             MaxSquadSize = maxSquadSize;
@@ -127,6 +141,13 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             SelectedType = MinionType.Red;
             IsSwarming = false;
             LockedTargetEntityId = -1;
+
+            CoyoteTimer = 0f;
+            JumpBufferTimer = 0f;
+            VariableJumpTimer = 0f;
+            IsJumping = false;
+            PreviousPosition = Vector3.Zero;
+            Velocity = Vector3.Zero;
         }
     }
 
@@ -175,6 +196,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
 
     /// <summary>
     /// Component for carryable payloads (pellets, corpses, treasures, bridge planks).
+    /// Features Smart Water Avoidance, Obstacle Waiting, and Primary Type Destination Routing.
     /// </summary>
     public struct CarryableComponent
     {
@@ -190,8 +212,11 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public int CapacityReward;
         public bool IsBridgePlank;
         public int TargetBridgeEntityId;
+        public MinionType PrimaryType; // Preferred Onion Pod destination
+        public bool IsWaitingForPath;
+        public Vector3 WaitPosition;
 
-        public CarryableComponent(string name, int requiredMinions, int maxMinions, int minionValue, Vector3 size, Color color, bool isTreasure = false, int capacityReward = 0, bool isBridgePlank = false, int targetBridgeEntityId = -1)
+        public CarryableComponent(string name, int requiredMinions, int maxMinions, int minionValue, Vector3 size, Color color, bool isTreasure = false, int capacityReward = 0, bool isBridgePlank = false, int targetBridgeEntityId = -1, MinionType primaryType = MinionType.Red)
         {
             Name = name;
             RequiredMinions = requiredMinions;
@@ -205,9 +230,35 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             CapacityReward = capacityReward;
             IsBridgePlank = isBridgePlank;
             TargetBridgeEntityId = targetBridgeEntityId;
+            PrimaryType = primaryType;
+            IsWaitingForPath = false;
+            WaitPosition = Vector3.Zero;
         }
 
         public readonly bool IsLifted => AttachedMinionIds != null && AttachedMinionIds.Count >= RequiredMinions;
+    }
+
+    /// <summary>
+    /// Individual Onion Pod for specific Pikmin types (Red, Blue, Yellow, Winged) or Main Ship.
+    /// </summary>
+    public struct IndividualOnionPodComponent
+    {
+        public MinionType Type;
+        public bool IsMainShip;
+        public int StoredCount;
+        public int IncubatingMinions;
+        public float SpawnTimer;
+        public Vector3 LandingZoneOffset;
+
+        public IndividualOnionPodComponent(MinionType type, bool isMainShip = false, int initialStored = 8)
+        {
+            Type = type;
+            IsMainShip = isMainShip;
+            StoredCount = initialStored;
+            IncubatingMinions = 0;
+            SpawnTimer = 0f;
+            LandingZoneOffset = new Vector3(0f, 0.5f, 2.2f);
+        }
     }
 
     /// <summary>
@@ -270,6 +321,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public bool IsBurrower;
         public Vector3 StompTargetPos;
         public Vector3 JumpStartPos;
+        public float HitFlashTimer;
 
         public HostileCreatureComponent(string name, float health, float damage, int pelletYield, bool isStomper = false, bool isBurrower = false)
         {
@@ -292,9 +344,137 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             IsBurrower = isBurrower;
             StompTargetPos = Vector3.Zero;
             JumpStartPos = Vector3.Zero;
+            HitFlashTimer = 0f;
         }
 
         public readonly bool IsDead => CurrentHealth <= 0f;
+    }
+
+    /// <summary>
+    /// Counterweight Seesaw Scale Balance Puzzle.
+    /// </summary>
+    public struct CounterweightSeesawComponent
+    {
+        public int LeftMinionCount;
+        public int RightMinionCount;
+        public float LeftHeight;
+        public float RightHeight;
+
+        public CounterweightSeesawComponent(float defaultLeftHeight = 0.5f, float defaultRightHeight = 4.5f)
+        {
+            LeftMinionCount = 0;
+            RightMinionCount = 0;
+            LeftHeight = defaultLeftHeight;
+            RightHeight = defaultRightHeight;
+        }
+    }
+
+    /// <summary>
+    /// Steam Geyser & Updraft Vent (launches leader & all Pikmin types up!).
+    /// </summary>
+    public struct AirUpdraftVentComponent
+    {
+        public Vector3 TargetLandingPos;
+        public float LaunchForce;
+
+        public AirUpdraftVentComponent(Vector3 landingPos, float force = 15f)
+        {
+            TargetLandingPos = landingPos;
+            LaunchForce = force;
+        }
+    }
+
+    /// <summary>
+    /// Electric Circuit Wire Puzzle (Requires Yellow Pikmin to conduct power).
+    /// </summary>
+    public struct ElectricCircuitComponent
+    {
+        public int RequiredYellowPikmin;
+        public int ConnectedYellowPikmin;
+        public bool IsPowered;
+        public int TargetGateEntityId;
+
+        public ElectricCircuitComponent(int requiredPikmin = 4, int gateId = -1)
+        {
+            RequiredYellowPikmin = requiredPikmin;
+            ConnectedYellowPikmin = 0;
+            IsPowered = false;
+            TargetGateEntityId = gateId;
+        }
+    }
+
+    /// <summary>
+    /// Buried Dirt Mound (Pikmin dig unearthing treasures/pellets).
+    /// </summary>
+    public struct BuriedMoundComponent
+    {
+        public float MaxDigProgress;
+        public float CurrentDigProgress;
+        public int AttachedDiggers;
+        public string UnburiedItemName;
+        public bool IsFullyDug;
+
+        public BuriedMoundComponent(string item = "Golden Key Treasure", float maxProgress = 10f)
+        {
+            MaxDigProgress = maxProgress;
+            CurrentDigProgress = 0f;
+            AttachedDiggers = 0;
+            UnburiedItemName = item;
+            IsFullyDug = false;
+        }
+    }
+
+    /// <summary>
+    /// Pellet Posy Flower (Growing plant with 1, 5, 10 pellet yield).
+    /// </summary>
+    public struct PelletPosyComponent
+    {
+        public int PelletValue;
+        public MinionType Type;
+        public float Health;
+        public bool IsKnockedDown;
+
+        public PelletPosyComponent(int pelletValue = 5, MinionType type = MinionType.Red)
+        {
+            PelletValue = pelletValue;
+            Type = type;
+            Health = 6f;
+            IsKnockedDown = false;
+        }
+    }
+
+    /// <summary>
+    /// Candypop Transmutation Flower (Converts Pikmin thrown into it into flower's color).
+    /// </summary>
+    public struct CandypopFlowerComponent
+    {
+        public MinionType TargetType;
+        public int RemainingTransmutations;
+
+        public CandypopFlowerComponent(MinionType targetType, int capacity = 5)
+        {
+            TargetType = targetType;
+            RemainingTransmutations = capacity;
+        }
+    }
+
+    /// <summary>
+    /// Delivery Summary Banner Effect for UI popups.
+    /// </summary>
+    public struct DeliveryBannerEffectComponent
+    {
+        public string Title;
+        public string Subtitle;
+        public Color TextColor;
+        public float Lifetime;
+
+        public DeliveryBannerEffectComponent(string title, string subtitle, Color color, float lifetime = 3.5f)
+        {
+            Title = title;
+            Subtitle = subtitle;
+            TextColor = color;
+            Lifetime = lifetime;
+        }
     }
 
     /// <summary>

@@ -32,7 +32,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     whistle.HoldTimer += deltaTime;
                     float t = MathHelper.Clamp(whistle.HoldTimer / 1.0f, 0f, 1f);
 
-                    // Whistle starts DIRECTLY AT PLAYER CENTER and expands outward in forward direction
                     whistle.CurrentPosition = Vector3.Lerp(playerPos, playerPos + forwardDir * 7.5f, t);
                     whistle.CurrentRadius = MathHelper.Lerp(1.2f, 7.5f, t);
 
@@ -47,12 +46,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         delta.Y = 0f;
                         float dist = delta.Length();
 
-                        // Also whistle minions directly in front of player
                         float distToPlayer = Vector3.Distance(transform.Position, playerPos);
 
                         if (dist <= whistle.CurrentRadius || distToPlayer <= 2.2f)
                         {
-                            // Detach from carrying items if carrying
                             if (minion.State == MinionState.Carrying && minion.TargetEntityId != -1)
                             {
                                 var carryEntity = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
@@ -63,8 +60,17 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
 
-                            // Recall to Following & Cure Panic / Burning / Drowning!
-                            minion.State = MinionState.Following;
+                            // (7) Whistle Anticipation & Notice Hop Reaction!
+                            if (minion.State != MinionState.NoticeReaction && minion.State != MinionState.Following)
+                            {
+                                minion.State = MinionState.NoticeReaction;
+                                minion.ReactionTimer = 0.15f;
+                            }
+                            else if (minion.State == MinionState.NoticeReaction && minion.ReactionTimer <= 0f)
+                            {
+                                minion.State = MinionState.Following;
+                            }
+
                             minion.TargetEntityId = -1;
                             minion.Velocity = Vector3.Zero;
                             minion.PanicTimer = 0f;

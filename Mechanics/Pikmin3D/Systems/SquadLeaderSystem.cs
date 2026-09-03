@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
+using ECS_Base.Mechanics.Collision3D.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement3D.Components;
 using ECS_Base.Mechanics.Pikmin3D.Components;
+using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering3D.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -16,6 +18,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
         private KeyboardState _prevKeyboard;
         private MouseState _prevMouse;
         private GamePadState _prevGamePad;
+        private int _throwPitchCounter = 0;
 
         public void Update(World world, float deltaTime)
         {
@@ -35,10 +38,11 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            foreach (var entity in world.Query<SquadLeaderComponent, Transform3DComponent>())
+            foreach (var entity in world.Query<SquadLeaderComponent, Transform3DComponent, CharacterController3DComponent>())
             {
                 var leader = world.GetComponent<SquadLeaderComponent>(entity);
                 var transform = world.GetComponent<Transform3DComponent>(entity);
+                var character = world.GetComponent<CharacterController3DComponent>(entity);
 
                 if (leader.ThrowTimer > 0f)
                     leader.ThrowTimer -= deltaTime;
@@ -46,6 +50,50 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 // Dynamic max throw distance based on minion selection (Yellow = 14m, Others = 8.5m)
                 float maxThrowDist = leader.SelectedType == MinionType.Yellow ? 14.0f : 8.5f;
                 leader.AimDistance = maxThrowDist;
+
+                // --- (1) COYOTE TIME & (2) JUMP BUFFERING & (17) VARIABLE JUMP HEIGHT ---
+                if (character.IsGrounded)
+                {
+                    leader.CoyoteTimer = 0.15f; // Grace period active
+                    leader.IsJumping = false;
+                    leader.VariableJumpTimer = 0f;
+                }
+                else
+                {
+                    if (leader.CoyoteTimer > 0f) leader.CoyoteTimer -= deltaTime;
+                }
+
+                // Buffer jump input
+                bool jumpPressed = (keyboard.IsKeyDown(Keys.Space) && !_prevKeyboard.IsKeyDown(Keys.Space)) ||
+                                   (gamePad.Buttons.A == ButtonState.Pressed && _prevGamePad.Buttons.A == ButtonState.Released);
+
+                if (jumpPressed)
+                {
+                    leader.JumpBufferTimer = 0.15f;
+                }
+                else if (leader.JumpBufferTimer > 0f)
+                {
+                    leader.JumpBufferTimer -= deltaTime;
+                }
+
+                // Execute Jump (Ground or Coyote Time)
+                if (leader.JumpBufferTimer > 0f && (character.IsGrounded || leader.CoyoteTimer > 0f))
+                {
+                    character.Velocity.Y = 8.5f;
+                    character.IsGrounded = false;
+                    leader.CoyoteTimer = 0f;
+                    leader.JumpBufferTimer = 0f;
+                    leader.IsJumping = true;
+                    leader.VariableJumpTimer = 0.25f;
+                }
+
+                // Variable Jump Height: Holding Jump applies upward thrust
+                bool jumpHeld = keyboard.IsKeyDown(Keys.Space) || gamePad.Buttons.A == ButtonState.Pressed;
+                if (leader.IsJumping && jumpHeld && leader.VariableJumpTimer > 0f)
+                {
+                    character.Velocity.Y += 16f * deltaTime;
+                    leader.VariableJumpTimer -= deltaTime;
+                }
 
                 // Cycle Minion Type (Q/E or LB/RB or DPad Left/Right)
                 bool prevType = (keyboard.IsKeyDown(Keys.Q) && !_prevKeyboard.IsKeyDown(Keys.Q)) ||
@@ -64,42 +112,25 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                      (keyboard.IsKeyDown(Keys.L) && !_prevKeyboard.IsKeyDown(Keys.L)) ||
                                      (gamePad.Triggers.Left > 0.5f && _prevGamePad.Triggers.Left <= 0.5f);
 
+                // --- (11) LOCK-ON TARGET CYCLING (Tab Key / R Key / Scroll Wheel) ---
+                bool cycleTargetPressed = (keyboard.IsKeyDown(Keys.R) && !_prevKeyboard.IsKeyDown(Keys.R)) ||
+                                           (mouse.ScrollWheelValue != _prevMouse.ScrollWheelValue && leader.LockedTargetEntityId != -1);
+
                 if (lockOnPressed)
                 {
                     if (leader.LockedTargetEntityId != -1)
                     {
-                        // Toggle Lock-On OFF
-                        leader.LockedTargetEntityId = -1;
+                        leader.LockedTargetEntityId = -1; // Toggle Off
                     }
                     else
                     {
-                        // Find nearest interactable entity within max 14m range
-                        var candidates = new List<(Entity Ent, Vector3 Pos)>();
-
-                        foreach (var cEnt in world.Query<HostileCreatureComponent, Transform3DComponent>())
-                        {
-                            var cComp = world.GetComponent<HostileCreatureComponent>(cEnt);
-                            if (!cComp.IsDead) candidates.Add((cEnt, world.GetComponent<Transform3DComponent>(cEnt).Position));
-                        }
-                        foreach (var cEnt in world.Query<CarryableComponent, Transform3DComponent>())
-                        {
-                            candidates.Add((cEnt, world.GetComponent<Transform3DComponent>(cEnt).Position));
-                        }
-                        foreach (var bEnt in world.Query<PushableBoulderComponent, Transform3DComponent>())
-                        {
-                            candidates.Add((bEnt, world.GetComponent<Transform3DComponent>(bEnt).Position));
-                        }
-                        foreach (var pEnt in world.Query<MushroomBouncePadComponent, Transform3DComponent>())
-                        {
-                            candidates.Add((pEnt, world.GetComponent<Transform3DComponent>(pEnt).Position));
-                        }
-
-                        var match = candidates.OrderBy(c => Vector3.Distance(transform.Position, c.Pos)).FirstOrDefault();
-                        if (match.Ent != null && Vector3.Distance(transform.Position, match.Pos) <= 14f)
-                        {
-                            leader.LockedTargetEntityId = match.Ent.Id;
-                        }
+                        leader.LockedTargetEntityId = FindBestLockOnTarget(world, transform.Position, maxThrowDist);
                     }
+                }
+                else if (cycleTargetPressed && leader.LockedTargetEntityId != -1)
+                {
+                    // Cycle to NEXT available target in range
+                    leader.LockedTargetEntityId = FindNextLockOnTarget(world, transform.Position, maxThrowDist, leader.LockedTargetEntityId);
                 }
 
                 // Check Lock-On Target Distance Limit (14.0m max)
@@ -124,7 +155,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         }
                         else
                         {
-                            // Automatically disengage Lock-On if player walked out of max range
                             leader.LockedTargetEntityId = -1;
                         }
                     }
@@ -173,89 +203,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                 }
 
-                if (isNestMenuOpen && activeNestEntity != null)
+                if (!isNestMenuOpen)
                 {
-                    var nestComp = world.GetComponent<MinionNestComponent>(activeNestEntity);
-
-                    // Deposit All Squad Minions: 1 Key / Button Y / DPad Up
-                    bool depositPressed = (keyboard.IsKeyDown(Keys.D1) && !_prevKeyboard.IsKeyDown(Keys.D1)) ||
-                                          (gamePad.Buttons.Y == ButtonState.Pressed && _prevGamePad.Buttons.Y == ButtonState.Released) ||
-                                          (gamePad.DPad.Up == ButtonState.Pressed && _prevGamePad.DPad.Up == ButtonState.Released);
-
-                    if (depositPressed)
-                    {
-                        var squadMinions = world.Query<MinionComponent>().Where(m => world.GetComponent<MinionComponent>(m).State == MinionState.Following).ToList();
-                        foreach (var mEnt in squadMinions)
-                        {
-                            var mComp = world.GetComponent<MinionComponent>(mEnt);
-                            switch (mComp.Type)
-                            {
-                                case MinionType.Red: nestComp.RedStored++; break;
-                                case MinionType.Blue: nestComp.BlueStored++; break;
-                                case MinionType.Yellow: nestComp.YellowStored++; break;
-                                case MinionType.Winged: nestComp.WingedStored++; break;
-                            }
-                            world.RemoveEntity(mEnt);
-                        }
-                        world.AddComponent(activeNestEntity, nestComp);
-                    }
-
-                    // Withdraw Selected Minion Type: 2 Key / Button A / DPad Down
-                    bool withdrawPressed = (keyboard.IsKeyDown(Keys.D2) && !_prevKeyboard.IsKeyDown(Keys.D2)) ||
-                                           (gamePad.Buttons.A == ButtonState.Pressed && _prevGamePad.Buttons.A == ButtonState.Released) ||
-                                           (gamePad.DPad.Down == ButtonState.Pressed && _prevGamePad.DPad.Down == ButtonState.Released);
-
-                    if (withdrawPressed)
-                    {
-                        bool canWithdraw = leader.SelectedType switch
-                        {
-                            MinionType.Red => nestComp.RedStored > 0,
-                            MinionType.Blue => nestComp.BlueStored > 0,
-                            MinionType.Yellow => nestComp.YellowStored > 0,
-                            MinionType.Winged => nestComp.WingedStored > 0,
-                            _ => false
-                        };
-
-                        if (canWithdraw)
-                        {
-                            switch (leader.SelectedType)
-                            {
-                                case MinionType.Red: nestComp.RedStored--; break;
-                                case MinionType.Blue: nestComp.BlueStored--; break;
-                                case MinionType.Yellow: nestComp.YellowStored--; break;
-                                case MinionType.Winged: nestComp.WingedStored--; break;
-                            }
-                            world.AddComponent(activeNestEntity, nestComp);
-
-                            Random rnd = new Random();
-                            Vector3 offset = new Vector3((float)rnd.NextDouble() * 2f - 1f, 0f, (float)rnd.NextDouble() * 2f - 1f);
-
-                            var newMinion = world.CreateEntity();
-                            float heightY = leader.SelectedType == MinionType.Winged ? 1.55f : 0.35f;
-                            world.AddComponent(newMinion, new Transform3DComponent(transform.Position + offset + new Vector3(0f, heightY, 0f)));
-                            world.AddComponent(newMinion, new MinionComponent(entity.Id, offset, leader.SelectedType));
-                            world.AddComponent(newMinion, new Primitive3DComponent(Primitive3DType.Cube, MinionComponent.GetColor(leader.SelectedType), new Vector3(0.45f, 0.45f, 0.45f)));
-                        }
-                    }
-
-                    // Close Storage Menu: F / X / B / Esc
-                    bool closePressed = (keyboard.IsKeyDown(Keys.F) && !_prevKeyboard.IsKeyDown(Keys.F)) ||
-                                        (keyboard.IsKeyDown(Keys.Escape) && !_prevKeyboard.IsKeyDown(Keys.Escape)) ||
-                                        (gamePad.Buttons.X == ButtonState.Pressed && _prevGamePad.Buttons.X == ButtonState.Released) ||
-                                        (gamePad.Buttons.B == ButtonState.Pressed && _prevGamePad.Buttons.B == ButtonState.Released);
-
-                    if (closePressed)
-                    {
-                        nestComp.MenuOpen = false;
-                        world.AddComponent(activeNestEntity, nestComp);
-                    }
-                }
-                else
-                {
-                    // Field Controls
-
-                    // --- DISBAND SQUAD COMMAND (Tab / DPad Down) - Smooth Walking Transition ---
-                    bool disbandPressed = (keyboard.IsKeyDown(Keys.Tab) && !_prevKeyboard.IsKeyDown(Keys.Tab)) ||
+                    // --- DISBAND SQUAD COMMAND (T Key / DPad Down) ---
+                    bool disbandPressed = (keyboard.IsKeyDown(Keys.T) && !_prevKeyboard.IsKeyDown(Keys.T)) ||
                                           (gamePad.DPad.Down == ButtonState.Pressed && _prevGamePad.DPad.Down == ButtonState.Released);
 
                     if (disbandPressed)
@@ -270,7 +221,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             var item = squadMinions[i];
                             var mComp = item.Comp;
 
-                            // Assign smooth target cluster walking destination
                             float clusterAngle = ((int)mComp.Type / 4f) * MathHelper.TwoPi;
                             Vector3 clusterCenter = transform.Position + new Vector3(MathF.Cos(clusterAngle) * 4.0f, 0f, MathF.Sin(clusterAngle) * 4.0f);
 
@@ -285,11 +235,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         }
                     }
 
-                    // --- THROW MECHANIC (EXACT PARABOLIC BALLISTICS WITHOUT OVERSHOOTING) ---
+                    // --- THROW MECHANIC WITH PITCH MODULATION (Left Click / J Key / RT / A) ---
                     bool throwPressed = (keyboard.IsKeyDown(Keys.J) && !_prevKeyboard.IsKeyDown(Keys.J)) ||
                                         (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released) ||
-                                        (gamePad.Triggers.Right > 0.3f && _prevGamePad.Triggers.Right <= 0.3f) ||
-                                        (gamePad.Buttons.A == ButtonState.Pressed && _prevGamePad.Buttons.A == ButtonState.Released);
+                                        (gamePad.Triggers.Right > 0.3f && _prevGamePad.Triggers.Right <= 0.3f);
 
                     if (throwPressed && leader.ThrowTimer <= 0f)
                     {
@@ -309,7 +258,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             Vector3 startPos = transform.Position + new Vector3(0f, 0.8f, 0f);
                             minionTrans.Position = startPos;
 
-                            // Exact Parabolic Ballistics Computation
+                            // (19) Dynamic Throw Pitch Counter (cycles 1..5 for musical scale)
+                            _throwPitchCounter = (_throwPitchCounter % 5) + 1;
+
                             float flightTime = 0.65f;
                             Vector3 delta = leader.AimTargetPosition - startPos;
                             Vector3 horizontalVelocity = new Vector3(delta.X, 0f, delta.Z) / flightTime;
@@ -408,7 +359,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                     if (interactPressed)
                     {
-                        // Pluck wild sprouts nearby
                         foreach (var sproutEntity in world.Query<WildSproutComponent, Transform3DComponent>())
                         {
                             var sprout = world.GetComponent<WildSproutComponent>(sproutEntity);
@@ -431,29 +381,76 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 break;
                             }
                         }
-
-                        // Open Nest Storage Menu
-                        foreach (var nestEntity in world.Query<MinionNestComponent, Transform3DComponent>())
-                        {
-                            var nestTrans = world.GetComponent<Transform3DComponent>(nestEntity);
-                            var nestComp = world.GetComponent<MinionNestComponent>(nestEntity);
-
-                            if (Vector3.Distance(transform.Position, nestTrans.Position) <= 4.5f)
-                            {
-                                nestComp.MenuOpen = true;
-                                world.AddComponent(nestEntity, nestComp);
-                                break;
-                            }
-                        }
                     }
                 }
 
                 world.AddComponent(entity, leader);
+                world.AddComponent(entity, character);
             }
 
             _prevKeyboard = keyboard;
             _prevMouse = mouse;
             _prevGamePad = gamePad;
+        }
+
+        private static int FindBestLockOnTarget(World world, Vector3 playerPos, float maxDist)
+        {
+            var candidates = GetAllLockOnCandidates(world, playerPos, maxDist);
+            return candidates.Count > 0 ? candidates[0].Id : -1;
+        }
+
+        private static int FindNextLockOnTarget(World world, Vector3 playerPos, float maxDist, int currentTargetId)
+        {
+            var candidates = GetAllLockOnCandidates(world, playerPos, maxDist);
+            if (candidates.Count <= 1) return currentTargetId;
+
+            int index = candidates.FindIndex(c => c.Id == currentTargetId);
+            int nextIndex = (index + 1) % candidates.Count;
+            return candidates[nextIndex].Id;
+        }
+
+        private static List<(int Id, Vector3 Pos)> GetAllLockOnCandidates(World world, Vector3 playerPos, float maxDist)
+        {
+            var candidates = new List<(int Id, Vector3 Pos)>();
+
+            foreach (var cEnt in world.Query<HostileCreatureComponent, Transform3DComponent>())
+            {
+                var cComp = world.GetComponent<HostileCreatureComponent>(cEnt);
+                if (!cComp.IsDead) candidates.Add((cEnt.Id, world.GetComponent<Transform3DComponent>(cEnt).Position));
+            }
+            foreach (var cEnt in world.Query<CarryableComponent, Transform3DComponent>())
+            {
+                candidates.Add((cEnt.Id, world.GetComponent<Transform3DComponent>(cEnt).Position));
+            }
+            foreach (var bEnt in world.Query<PushableBoulderComponent, Transform3DComponent>())
+            {
+                candidates.Add((bEnt.Id, world.GetComponent<Transform3DComponent>(bEnt).Position));
+            }
+            foreach (var pEnt in world.Query<MushroomBouncePadComponent, Transform3DComponent>())
+            {
+                candidates.Add((pEnt.Id, world.GetComponent<Transform3DComponent>(pEnt).Position));
+            }
+            foreach (var sEnt in world.Query<CounterweightSeesawComponent, Transform3DComponent>())
+            {
+                candidates.Add((sEnt.Id, world.GetComponent<Transform3DComponent>(sEnt).Position));
+            }
+            foreach (var ventEnt in world.Query<AirUpdraftVentComponent, Transform3DComponent>())
+            {
+                candidates.Add((ventEnt.Id, world.GetComponent<Transform3DComponent>(ventEnt).Position));
+            }
+            foreach (var elecEnt in world.Query<ElectricCircuitComponent, Transform3DComponent>())
+            {
+                candidates.Add((elecEnt.Id, world.GetComponent<Transform3DComponent>(elecEnt).Position));
+            }
+            foreach (var moundEnt in world.Query<BuriedMoundComponent, Transform3DComponent>())
+            {
+                var mound = world.GetComponent<BuriedMoundComponent>(moundEnt);
+                if (!mound.IsFullyDug) candidates.Add((moundEnt.Id, world.GetComponent<Transform3DComponent>(moundEnt).Position));
+            }
+
+            return candidates.Where(c => Vector3.Distance(playerPos, c.Pos) <= maxDist)
+                             .OrderBy(c => Vector3.Distance(playerPos, c.Pos))
+                             .ToList();
         }
     }
 }
