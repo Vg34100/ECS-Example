@@ -8,8 +8,12 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 {
     public class WhistleSystem
     {
+        private readonly Audio3DSystem _audioSystem = new Audio3DSystem();
+
         public void Update(World world, float deltaTime)
         {
+            _audioSystem.Update(world);
+
             var leaderEntity = world.Query<SquadLeaderComponent, Transform3DComponent>().FirstOrDefault();
             Vector3 playerPos = Vector3.Zero;
             Vector3 forwardDir = Vector3.Forward;
@@ -29,6 +33,11 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                 if (whistle.IsBlowing)
                 {
+                    if (whistle.HoldTimer == 0f)
+                    {
+                        _audioSystem.PlaySoundCue(playerPos, playerPos, SoundCueType.WhistleBlow);
+                    }
+
                     whistle.HoldTimer += deltaTime;
                     float t = MathHelper.Clamp(whistle.HoldTimer / 1.0f, 0f, 1f);
 

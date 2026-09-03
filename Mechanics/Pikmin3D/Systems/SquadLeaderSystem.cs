@@ -18,6 +18,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
         private KeyboardState _prevKeyboard;
         private MouseState _prevMouse;
         private GamePadState _prevGamePad;
+        private readonly Audio3DSystem _audioSystem = new Audio3DSystem();
 
         public void Update(World world, float deltaTime)
         {
@@ -269,6 +270,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                             world.AddComponent(minionToThrow.Entity, minionComp);
                             world.AddComponent(minionToThrow.Entity, minionTrans);
+
+                            _audioSystem.PlaySoundCue(startPos, transform.Position, SoundCueType.PikminThrow);
 
                             leader.ThrowTimer = leader.ThrowCooldown;
                         }
