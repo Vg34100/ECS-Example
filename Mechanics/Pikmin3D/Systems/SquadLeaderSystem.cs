@@ -336,7 +336,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     {
                         var whistle = world.GetComponent<SquadWhistleComponent>(whistleEntity);
                         whistle.IsBlowing = whistleHeld;
-                        whistle.TargetPosition = leader.AimTargetPosition;
                         world.AddComponent(whistleEntity, whistle);
                     }
 
