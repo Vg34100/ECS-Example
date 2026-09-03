@@ -10,8 +10,14 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
 {
     public class Camera3DSystem
     {
+        private readonly Game _game;
         private bool _isMouseCaptured = true;
         private KeyboardState _prevKeyboard;
+
+        public Camera3DSystem(Game game = null)
+        {
+            _game = game;
+        }
 
         public void Update(World world, float deltaTime)
         {
@@ -26,6 +32,12 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
             if (togglePause)
             {
                 _isMouseCaptured = !_isMouseCaptured;
+            }
+
+            // Dynamically show/hide system mouse cursor based on capture state
+            if (_game != null)
+            {
+                _game.IsMouseVisible = !_isMouseCaptured;
             }
 
             foreach (var entity in world.Query<Camera3DComponent>())

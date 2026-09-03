@@ -34,7 +34,7 @@ namespace ECS_Base.GameConfigs
             systemManager.AddSystem(new CarryingSystem());
             systemManager.AddSystem(new NestSystem());
             systemManager.AddSystem(new Collision3DSystem());
-            systemManager.AddSystem(new Camera3DSystem());
+            systemManager.AddSystem(new Camera3DSystem(game));
             systemManager.AddSystem(new Pikmin3DHudSystem());
             systemManager.AddSystem(new CozyRenderSystem(game.GraphicsDevice));
             systemManager.AddSystem(new Pikmin3DRenderSystem(game.GraphicsDevice, game.Content));
