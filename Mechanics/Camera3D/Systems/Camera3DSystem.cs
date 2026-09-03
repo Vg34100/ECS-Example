@@ -10,8 +10,8 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
 {
     public class Camera3DSystem
     {
-        private Point _prevMousePos;
-        private bool _isFirstUpdate = true;
+        private bool _isMouseCaptured = true;
+        private KeyboardState _prevKeyboard;
 
         public void Update(World world, float deltaTime)
         {
@@ -19,12 +19,13 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
             var mouse = Mouse.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
 
-            Point currentMousePos = mouse.Position;
+            // Toggle Mouse Pointer Lock with Escape / P Key
+            bool togglePause = (keyboard.IsKeyDown(Keys.Escape) && !_prevKeyboard.IsKeyDown(Keys.Escape)) ||
+                               (keyboard.IsKeyDown(Keys.P) && !_prevKeyboard.IsKeyDown(Keys.P));
 
-            if (_isFirstUpdate)
+            if (togglePause)
             {
-                _prevMousePos = currentMousePos;
-                _isFirstUpdate = false;
+                _isMouseCaptured = !_isMouseCaptured;
             }
 
             foreach (var entity in world.Query<Camera3DComponent>())
@@ -33,17 +34,31 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 if (!camera.IsActive)
                     continue;
 
-                // Mouse Orbit Camera Controls (Active on mouse drag or when inside window viewport)
-                float dx = currentMousePos.X - _prevMousePos.X;
-                float dy = currentMousePos.Y - _prevMousePos.Y;
-
-                // Require mouse right-click drag OR left-shift hold for smooth mouse camera rotation to prevent accidental window clicks out
-                if (mouse.RightButton == ButtonState.Pressed || keyboard.IsKeyDown(Keys.LeftShift))
+                // Standard 3D Game Mouse Pointer Capture (Center-Screen Relative Delta)
+                if (_isMouseCaptured)
                 {
-                    if (MathF.Abs(dx) > 0.1f || MathF.Abs(dy) > 0.1f)
+                    // Center screen coordinates (400, 300 for 800x600 viewport)
+                    int centerX = 400;
+                    int centerY = 300;
+
+                    Point currentMousePos = mouse.Position;
+                    float dx = currentMousePos.X - centerX;
+                    float dy = currentMousePos.Y - centerY;
+
+                    if (MathF.Abs(dx) > 0.01f || MathF.Abs(dy) > 0.01f)
                     {
-                        camera.Yaw -= dx * 0.004f; // Direct mouse horizontal
-                        camera.Pitch = MathHelper.Clamp(camera.Pitch - dy * 0.004f, -1.1f, -0.15f);
+                        camera.Yaw -= dx * 0.003f; // Smooth mouse horizontal
+                        camera.Pitch = MathHelper.Clamp(camera.Pitch - dy * 0.003f, -1.1f, -0.15f);
+
+                        // Reset cursor to center of screen every frame (Standard FPS/3D Game Mouse Capture!)
+                        try
+                        {
+                            Mouse.SetPosition(centerX, centerY);
+                        }
+                        catch
+                        {
+                            // Ignore if running headless
+                        }
                     }
                 }
 
@@ -75,7 +90,7 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 world.AddComponent(entity, camera);
             }
 
-            _prevMousePos = currentMousePos;
+            _prevKeyboard = keyboard;
         }
     }
 }

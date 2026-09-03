@@ -56,17 +56,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         break;
 
                     case MinionState.Thrown:
-                        // Winged Pikmin Direct Flight vs Parabolic Ground Flight
-                        if (minion.Type == MinionType.Winged)
-                        {
-                            transform.Position += minion.Velocity * deltaTime;
-                            minion.Velocity.Y *= 0.95f; // Hover flight dampening
-                        }
-                        else
-                        {
-                            transform.Position += minion.Velocity * deltaTime;
-                            minion.Velocity.Y -= 18f * deltaTime; // Gravity
-                        }
+                        // Perform Full 3D Thrown Parabolic Flight Arc
+                        transform.Position += minion.Velocity * deltaTime;
+                        minion.Velocity.Y -= 18f * deltaTime; // Gravity
 
                         // Wall Collision Check (Bounce off static walls)
                         foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
@@ -90,11 +82,13 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             }
                         }
 
-                        float targetY = minion.Type == MinionType.Winged ? 1.55f : 0.35f;
+                        // Landing check ONLY when descending (Velocity.Y <= 0) and reaching ground surface Y
+                        float groundY = minion.Type == MinionType.Winged ? 1.55f : 0.35f;
 
-                        if (transform.Position.Y <= targetY)
+                        if (minion.Velocity.Y <= 0f && transform.Position.Y <= groundY)
                         {
-                            transform.Position.Y = targetY;
+                            transform.Position.Y = groundY;
+                            minion.Velocity = Vector3.Zero;
 
                             // Magnetic Target Snap & Fallback Seeking
                             bool snappedTarget = false;
@@ -177,11 +171,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
 
-                            // THROWN MINIONS REMAIN IDLE ON LANDING UNTIL WHISTLED! (Do NOT auto-return!)
+                            // THROWN MINIONS REMAIN IDLE ON LANDING UNTIL WHISTLED!
                             if (!snappedTarget)
                             {
                                 minion.State = MinionState.Idle;
-                                minion.Velocity = Vector3.Zero;
                             }
                         }
                         break;
