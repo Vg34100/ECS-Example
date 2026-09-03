@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ECS_Base.Mechanics.Collision3D.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Pikmin3D.Components;
 using ECS_Base.Mechanics.Rendering3D.Components;
@@ -71,9 +72,28 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     isFlyingCarry = wingedCount >= (count / 2 + 1);
                 }
 
+                // Find actual ground/surface elevation directly beneath the item
+                float surfaceY = 0.35f;
+                foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
+                {
+                    var collider = world.GetComponent<Collider3DComponent>(wallEnt);
+                    var wallTrans = world.GetComponent<Transform3DComponent>(wallEnt);
+
+                    // Check horizontal overlap with static box/cliff
+                    if (MathF.Abs(itemTrans.Position.X - wallTrans.Position.X) <= collider.HalfExtents.X + 0.5f &&
+                        MathF.Abs(itemTrans.Position.Z - wallTrans.Position.Z) <= collider.HalfExtents.Z + 0.5f)
+                    {
+                        float boxTopY = wallTrans.Position.Y + collider.HalfExtents.Y + (carryable.Size.Y * 0.5f);
+                        if (boxTopY > surfaceY)
+                        {
+                            surfaceY = boxTopY;
+                        }
+                    }
+                }
+
                 // Arrange attached minions around payload perimeter
                 float radius = MathF.Max(carryable.Size.X, carryable.Size.Z) * 0.65f;
-                float heightY = isFlyingCarry ? 1.4f : 0.35f;
+                float heightY = isFlyingCarry ? itemTrans.Position.Y : surfaceY;
 
                 for (int i = 0; i < count; i++)
                 {
@@ -117,15 +137,15 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         Vector3 moveDir = Vector3.Normalize(delta);
                         float baseSpeed = carryable.CarrySpeed * (1f + 0.15f * (count - carryable.RequiredMinions));
                         itemTrans.Position += moveDir * baseSpeed * deltaTime;
-                        itemTrans.Position.Y = isFlyingCarry ? 1.4f : 0.4f;
+                        if (isFlyingCarry) itemTrans.Position.Y = 1.4f;
                     }
                 }
                 else
                 {
-                    // Drop floating airborne payload back to ground if minions detach/whistled
-                    if (itemTrans.Position.Y > 0.35f)
+                    // Drop floating airborne payload back down to nearest surface Y (not 0.35f floor!)
+                    if (itemTrans.Position.Y > surfaceY)
                     {
-                        itemTrans.Position.Y = MathF.Max(0.35f, itemTrans.Position.Y - 9.8f * deltaTime);
+                        itemTrans.Position.Y = MathF.Max(surfaceY, itemTrans.Position.Y - 9.8f * deltaTime);
                     }
                 }
 

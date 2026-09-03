@@ -33,14 +33,18 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 if (!camera.IsActive)
                     continue;
 
-                // Direct Mouse Orbit Camera Controls (Always active on mouse move)
+                // Mouse Orbit Camera Controls (Active on mouse drag or when inside window viewport)
                 float dx = currentMousePos.X - _prevMousePos.X;
                 float dy = currentMousePos.Y - _prevMousePos.Y;
 
-                if (MathF.Abs(dx) > 0.1f || MathF.Abs(dy) > 0.1f)
+                // Require mouse right-click drag OR left-shift hold for smooth mouse camera rotation to prevent accidental window clicks out
+                if (mouse.RightButton == ButtonState.Pressed || keyboard.IsKeyDown(Keys.LeftShift))
                 {
-                    camera.Yaw -= dx * 0.004f; // Direct mouse horizontal
-                    camera.Pitch = MathHelper.Clamp(camera.Pitch - dy * 0.004f, -1.1f, -0.15f);
+                    if (MathF.Abs(dx) > 0.1f || MathF.Abs(dy) > 0.1f)
+                    {
+                        camera.Yaw -= dx * 0.004f; // Direct mouse horizontal
+                        camera.Pitch = MathHelper.Clamp(camera.Pitch - dy * 0.004f, -1.1f, -0.15f);
+                    }
                 }
 
                 // Keyboard Arrow Keys

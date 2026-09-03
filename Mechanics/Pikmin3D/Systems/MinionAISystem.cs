@@ -177,9 +177,11 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
 
+                            // THROWN MINIONS REMAIN IDLE ON LANDING UNTIL WHISTLED! (Do NOT auto-return!)
                             if (!snappedTarget)
                             {
-                                minion.State = MinionState.Following;
+                                minion.State = MinionState.Idle;
+                                minion.Velocity = Vector3.Zero;
                             }
                         }
                         break;
@@ -210,7 +212,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             }
                             else
                             {
-                                minion.State = MinionState.Following;
+                                minion.State = MinionState.Idle;
                                 minion.TargetEntityId = -1;
                             }
                         }
@@ -222,7 +224,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             var bEnt = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
                             if (bEnt == null || !world.TryGetComponent<PushableBoulderComponent>(bEnt, out var boulder) || boulder.IsComplete)
                             {
-                                minion.State = MinionState.Following;
+                                minion.State = MinionState.Idle;
                                 minion.TargetEntityId = -1;
                             }
                         }
