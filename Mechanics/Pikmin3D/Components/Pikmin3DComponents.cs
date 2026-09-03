@@ -151,6 +151,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
 
     /// <summary>
     /// Whistle component for gathering minions.
+    /// Expands outward from player center smoothly independent of minion type.
     /// </summary>
     public struct SquadWhistleComponent
     {
@@ -158,15 +159,17 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public float CurrentRadius;
         public float MaxRadius;
         public float ExpansionSpeed;
-        public Vector3 TargetPosition;
+        public Vector3 CurrentPosition;
+        public float HoldTimer;
 
-        public SquadWhistleComponent(float maxRadius = 6f, float expansionSpeed = 15f)
+        public SquadWhistleComponent(float maxRadius = 7.5f, float expansionSpeed = 12f)
         {
             IsBlowing = false;
-            CurrentRadius = 0.5f;
+            CurrentRadius = 1.0f;
             MaxRadius = maxRadius;
             ExpansionSpeed = expansionSpeed;
-            TargetPosition = Vector3.Zero;
+            CurrentPosition = Vector3.Zero;
+            HoldTimer = 0f;
         }
     }
 

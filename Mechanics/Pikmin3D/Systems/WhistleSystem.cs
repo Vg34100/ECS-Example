@@ -10,17 +10,33 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            var leaderEntity = world.Query<SquadLeaderComponent, Transform3DComponent>().FirstOrDefault();
+            Vector3 playerPos = Vector3.Zero;
+            Vector3 forwardDir = Vector3.Forward;
+
+            if (leaderEntity != null)
+            {
+                var pTrans = world.GetComponent<Transform3DComponent>(leaderEntity);
+                playerPos = pTrans.Position;
+                forwardDir = Vector3.Transform(Vector3.Forward, Matrix.CreateRotationY(pTrans.Rotation.Y));
+                forwardDir.Y = 0f;
+                if (forwardDir.LengthSquared() > 0.001f) forwardDir.Normalize();
+            }
+
             foreach (var entity in world.Query<SquadWhistleComponent>())
             {
                 var whistle = world.GetComponent<SquadWhistleComponent>(entity);
 
                 if (whistle.IsBlowing)
                 {
-                    whistle.CurrentRadius = MathHelper.Clamp(
-                        whistle.CurrentRadius + whistle.ExpansionSpeed * deltaTime,
-                        0.5f, whistle.MaxRadius);
+                    whistle.HoldTimer += deltaTime;
+                    float t = MathHelper.Clamp(whistle.HoldTimer / 1.0f, 0f, 1f);
 
-                    Vector3 center = whistle.TargetPosition;
+                    // Whistle starts DIRECTLY AT PLAYER CENTER and expands outward in forward direction
+                    whistle.CurrentPosition = Vector3.Lerp(playerPos, playerPos + forwardDir * 7.5f, t);
+                    whistle.CurrentRadius = MathHelper.Lerp(1.2f, 7.5f, t);
+
+                    Vector3 center = whistle.CurrentPosition;
 
                     foreach (var minionEntity in world.Query<MinionComponent, Transform3DComponent>())
                     {
@@ -31,7 +47,10 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         delta.Y = 0f;
                         float dist = delta.Length();
 
-                        if (dist <= whistle.CurrentRadius)
+                        // Also whistle minions directly in front of player
+                        float distToPlayer = Vector3.Distance(transform.Position, playerPos);
+
+                        if (dist <= whistle.CurrentRadius || distToPlayer <= 2.2f)
                         {
                             // Detach from carrying items if carrying
                             if (minion.State == MinionState.Carrying && minion.TargetEntityId != -1)
@@ -56,7 +75,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
                 else
                 {
-                    whistle.CurrentRadius = 0.5f;
+                    whistle.HoldTimer = 0f;
+                    whistle.CurrentRadius = 0f;
+                    whistle.CurrentPosition = playerPos;
                 }
 
                 world.AddComponent(entity, whistle);

@@ -70,15 +70,15 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             // 4. RENDER DYNAMIC 3D THROW TRAJECTORY PARABOLIC ARC (MODULATED BY MINION TYPE)
             RenderThrowTrajectory(world);
 
-            // 5. RENDER 3D WHISTLE EXPANDING CYLINDER RINGS
+            // 5. RENDER 3D WHISTLE EXPANDING CYLINDER RINGS (PLAYER-CENTERED OUTWARD EXPANSION)
             foreach (var whistleEntity in world.Query<SquadWhistleComponent>())
             {
                 var whistle = world.GetComponent<SquadWhistleComponent>(whistleEntity);
                 if (whistle.IsBlowing && whistle.CurrentRadius > 0.1f)
                 {
-                    Draw3DRing(whistle.TargetPosition, whistle.CurrentRadius, new Color(255, 230, 80));
-                    Draw3DRing(whistle.TargetPosition + new Vector3(0f, 1.2f, 0f), whistle.CurrentRadius * 0.85f, new Color(255, 230, 80));
-                    Draw3DRing(whistle.TargetPosition + new Vector3(0f, 2.4f, 0f), whistle.CurrentRadius * 0.7f, new Color(255, 230, 80));
+                    Draw3DRing(whistle.CurrentPosition, whistle.CurrentRadius, new Color(255, 230, 80));
+                    Draw3DRing(whistle.CurrentPosition + new Vector3(0f, 1.2f, 0f), whistle.CurrentRadius * 0.85f, new Color(255, 230, 80));
+                    Draw3DRing(whistle.CurrentPosition + new Vector3(0f, 2.4f, 0f), whistle.CurrentRadius * 0.7f, new Color(255, 230, 80));
                 }
             }
 
@@ -164,7 +164,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             Vector3 startPos = leaderTrans.Position + new Vector3(0f, 0.8f, 0f);
             Vector3 endPos = leader.AimTargetPosition;
 
-            // Modulate Arc UI Height and Color based on Selected Minion Type!
             float arcPeakHeight = leader.SelectedType switch
             {
                 MinionType.Yellow => 4.5f,
@@ -430,8 +429,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 $"SELECTED TYPE: {selectedType.ToString().ToUpper()}\n" +
                 $"NEST BASE: Stored: {totalStored}  |  Incubating: {incubating} Seed(s)  |  Max Field Cap: {maxCap}\n\n" +
                 $"CONTROLS:\n" +
-                $"• WASD / Left Stick: Move  |  Right Click Drag / Arrows / Right Stick: Orbit Cam / Aim\n" +
-                $"• Left Click / RT / A: Throw  |  Right Click / LT / B: Whistle 3D Ring\n" +
+                $"• WASD / Left Stick: Move  |  Mouse Motion / Arrows / Right Stick: Orbit Cam / Aim\n" +
+                $"• Left Click / RT / A: Throw  |  Right Click / LT / B: Whistle 3D Ring (Player Centered)\n" +
                 $"• Q / E / LB / RB: Cycle Type  |  C / RS-Click: Swarm Charge\n" +
                 $"• Tab / DPad Down: Disband Squad (Smooth Walk to Clusters)\n" +
                 $"• Middle Click / L Key: Toggle Camera Lock-On Target (All Objects)\n" +
