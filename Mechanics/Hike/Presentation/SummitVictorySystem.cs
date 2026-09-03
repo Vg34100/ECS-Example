@@ -3,6 +3,8 @@ using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Camera.Components;
+using ECS_Base.Mechanics.Platformer.Components;
+using ECS_Base.Mechanics.Collision.Components;
 
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
@@ -28,18 +30,26 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         public void Update(World world, float deltaTime)
         {
-            // Check player proximity to Hawk Peak Summit Flag at (520, -1645)
+            // Check player landing directly on Hawk Peak Summit Platform at X: 380-820, Y: -1600
             foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent>())
             {
                 if (!world.TryGetComponent<PositionComponent>(playerEntity, out var pos))
                     continue;
 
-                if (pos.Value.Y <= -1580f)
+                bool isGrounded = false;
+                if (world.TryGetComponent<PlatformerPhysicsComponent>(playerEntity, out var phys)) isGrounded = phys.IsGrounded;
+                else if (world.TryGetComponent<GroundedComponent>(playerEntity, out var gComp)) isGrounded = gComp.IsGrounded;
+
+                // Require player to actually touch/land directly on the Hawk Peak Summit platform!
+                bool isOnSummitPlatform = isGrounded &&
+                                          pos.Value.X >= 380f && pos.Value.X <= 820f &&
+                                          pos.Value.Y >= -1650f && pos.Value.Y <= -1560f;
+
+                if (isOnSummitPlatform)
                 {
                     _victoryTriggered = true;
                     _bannerAlpha = MathHelper.Clamp(_bannerAlpha + deltaTime * 1.5f, 0f, 1f);
 
-                    // Zoom camera out for panoramic summit view
                     foreach (var camEntity in world.Query<CameraComponent>())
                     {
                         if (world.TryGetComponent<CameraComponent>(camEntity, out var cam))
@@ -62,41 +72,25 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _graphicsDevice.Viewport.Height > 0 ? _graphicsDevice.Viewport.Height : 720
             );
 
-            _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            _spriteBatch.Begin(blendState: BlendState.AlphaBlend);
 
-            int bannerWidth = (int)(screenSize.X * 0.75f);
-            int bannerHeight = 110;
-            int bannerX = (int)((screenSize.X - bannerWidth) * 0.5f);
-            int bannerY = 80;
-
-            Rectangle bannerRect = new Rectangle(bannerX, bannerY, bannerWidth, bannerHeight);
-
-            Color bgCol = new Color(15, 20, 35, (int)(220 * _bannerAlpha));
-            Color borderCol = new Color(255, 215, 0, (int)(255 * _bannerAlpha));
-
-            _spriteBatch.Draw(_pixel, bannerRect, bgCol);
-            DrawOutline(bannerRect, borderCol, 3);
+            // Semi-translucent top victory banner
+            int bannerH = 110;
+            Rectangle bannerRect = new Rectangle(0, 0, (int)screenSize.X, bannerH);
+            _spriteBatch.Draw(_pixel, bannerRect, new Color(15, 25, 45, 210) * _bannerAlpha);
 
             if (_font != null)
             {
-                string title = "★ HAWK PEAK SUMMIT REACHED! ★";
-                Vector2 titleSize = _font.MeasureString(title) * 1.0f;
-                _spriteBatch.DrawString(_font, title, new Vector2((screenSize.X - titleSize.X) * 0.5f, bannerY + 16), borderCol * _bannerAlpha, 0f, Vector2.Zero, 1.0f, SpriteEffects.None, 0f);
+                string title = "HAWK PEAK SUMMIT REACHED!";
+                string sub = "Congratulations! You have conquered the mountain realm!";
+                Vector2 tSize = _font.MeasureString(title);
+                Vector2 sSize = _font.MeasureString(sub) * 0.70f;
 
-                string subtitle = "You have scaled the highest peak in the mountain realm!";
-                Vector2 subSize = _font.MeasureString(subtitle) * 0.75f;
-                _spriteBatch.DrawString(_font, subtitle, new Vector2((screenSize.X - subSize.X) * 0.5f, bannerY + 60), Color.White * _bannerAlpha, 0f, Vector2.Zero, 0.75f, SpriteEffects.None, 0f);
+                _spriteBatch.DrawString(_font, title, new Vector2((screenSize.X - tSize.X) / 2f, 22), new Color(255, 215, 0) * _bannerAlpha);
+                _spriteBatch.DrawString(_font, sub, new Vector2((screenSize.X - sSize.X) / 2f, 62), new Color(200, 235, 255) * _bannerAlpha, 0f, Vector2.Zero, 0.70f, SpriteEffects.None, 0f);
             }
 
             _spriteBatch.End();
-        }
-
-        private void DrawOutline(Rectangle rect, Color color, int thickness)
-        {
-            _spriteBatch.Draw(_pixel, new Rectangle(rect.X, rect.Y, rect.Width, thickness), color);
-            _spriteBatch.Draw(_pixel, new Rectangle(rect.X, rect.Bottom - thickness, rect.Width, thickness), color);
-            _spriteBatch.Draw(_pixel, new Rectangle(rect.X, rect.Y, thickness, rect.Height), color);
-            _spriteBatch.Draw(_pixel, new Rectangle(rect.Right - thickness, rect.Y, thickness, rect.Height), color);
         }
     }
 }

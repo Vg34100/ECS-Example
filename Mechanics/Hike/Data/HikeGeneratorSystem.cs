@@ -22,25 +22,35 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreateVectorWall(world, new Vector2(-500, -1850), 40, 2600, new Color(55, 65, 80));
             CreateVectorWall(world, new Vector2(2450, -1850), 40, 2600, new Color(55, 65, 80));
 
-            // Base Ground Floor with Pit in Sector 1
-            CreateVectorPlatform(world, new Vector2(-480, 680), 550, 60, new Color(42, 138, 92)); // Left Floor
-            CreateVectorPlatform(world, new Vector2(350, 680), 2070, 60, new Color(42, 138, 92)); // Right Floor (Pit between X: 70 and 350)
+            // Complete Solid Ground Floor Across Whole Mountain (NO VOID PITS!)
+            CreateVectorPlatform(world, new Vector2(-480, 680), 2900, 60, new Color(42, 138, 92));
 
             // =========================================================================
-            // SECTOR 1: SLOPE SURFING DOWNHILL HILL CONTOUR & RAMP LAUNCH (X: -400 to 450)
+            // SECTOR 1: CONTINUOUS DOWNHILL ANGLED SLOPE HILL RAMP & LAUNCH (X: -420 to 350)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(-360, 360), "SECTOR 1: SLOPE SURFING HILL CONTOUR\nHold [S/DOWN] downhill to build kinetic surfing speed!\nPress [SPACE] at the hill lip ramp to LAUNCH over the pit!", new Color(255, 230, 140));
+            CreateFloatingText(world, new Vector2(-360, 340), "SECTOR 1: CONTINUOUS ANGLED SLOPE HILL RAMP\nHold [S/DOWN] downhill to build kinetic surfing speed!\nPress [SPACE] at the ramp lip to LAUNCH across the valley!", new Color(255, 230, 140));
 
-            // Downhill Sloped Ridge Tier (Stepped Hill Slope Profile)
-            CreateVectorPlatform(world, new Vector2(-400, 440), 160, 24, new Color(55, 160, 110)); // Top Hill
-            CreateVectorPlatform(world, new Vector2(-260, 485), 160, 24, new Color(55, 160, 110)); // Mid Slope 1
-            CreateVectorPlatform(world, new Vector2(-120, 530), 160, 24, new Color(55, 160, 110)); // Mid Slope 2
-            CreateVectorPlatform(world, new Vector2(20, 575), 140, 24, new Color(55, 160, 110));   // Lip Ramp Start
-            CreateVectorPlatform(world, new Vector2(140, 560), 60, 30, new Color(65, 190, 130));   // Upward Ramp Lip Launch Point!
+            // Continuous Downhill Angled Slope Hill Ramp (Smooth 35-degree diagonal incline)
+            int slopeSteps = 30;
+            float startX = -420f;
+            float startY = 400f;
+            float endX = 180f;
+            float endY = 610f;
 
-            // Sector 1 Ramp Landing Platform across Pit
-            CreateVectorPlatform(world, new Vector2(380, 520), 200, 26, new Color(55, 160, 110));
-            SpawnGoldenFeather(world, new Vector2(460, 470));
+            for (int i = 0; i <= slopeSteps; i++)
+            {
+                float t = (float)i / slopeSteps;
+                float px = MathHelper.Lerp(startX, endX, t);
+                float py = MathHelper.Lerp(startY, endY, t);
+                CreateVectorPlatform(world, new Vector2(px, py), 28, 20, new Color(55, 160, 110));
+            }
+
+            // Upward Launch Ramp Lip Point
+            CreateVectorPlatform(world, new Vector2(200, 590), 50, 30, new Color(65, 190, 130));
+
+            // Sector 1 Landing Platform across Valley
+            CreateVectorPlatform(world, new Vector2(380, 510), 200, 26, new Color(55, 160, 110));
+            SpawnGoldenFeather(world, new Vector2(460, 460));
 
             // =========================================================================
             // SECTOR 2: WALL CLIMBING & LEDGE CORNER VAULT ZONE (X: 600 to 1000, Y: 150 to 680)
@@ -90,12 +100,12 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(peakFlag, new PositionComponent(580, -1645));
 
             // Rest Stations & NPCs
-            CreateCampfire(world, new Vector2(-220, 404));
+            CreateCampfire(world, new Vector2(-360, 366));
             CreateCampfire(world, new Vector2(1540, 66));
 
             var ranger = world.CreateEntity();
-            world.AddComponent(ranger, new PositionComponent(-300, 402));
-            world.AddComponent(ranger, new DialogueComponent("Ranger Barnaby", new[] { "Welcome to Vector Hike!", "Surf down the hill ridge in Sector 1, wall-climb in Sector 2, and slingshot up to Hawk Peak!" }));
+            world.AddComponent(ranger, new PositionComponent(-420, 362));
+            world.AddComponent(ranger, new DialogueComponent("Ranger Barnaby", new[] { "Welcome to Vector Hike!", "Surf down the continuous angled hill slope in Sector 1, wall-climb in Sector 2, and slingshot up to Hawk Peak!" }));
         }
 
         private static void CreateFloatingText(World world, Vector2 pos, string text, Color color)
