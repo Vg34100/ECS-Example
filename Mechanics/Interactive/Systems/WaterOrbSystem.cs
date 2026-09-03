@@ -32,32 +32,27 @@ namespace ECS_Base.Mechanics.Interactive.Systems
 
                     if (dist <= orb.Radius)
                     {
-                        // Strong water buoyancy drag: instantly dampen high falling velocity!
-                        vel.Value.Y = MathHelper.Clamp(vel.Value.Y * 0.25f, -360f, 120f);
-                        vel.Value.X *= 0.85f;
+                        // 4-Directional Zero-G Swimming Controls
+                        Vector2 swimDir = Vector2.Zero;
+                        if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)) swimDir.Y -= 1f;
+                        if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down)) swimDir.Y += 1f;
+                        if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) swimDir.X -= 1f;
+                        if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) swimDir.X += 1f;
 
-                        // W / UP swims UPWARD in water!
-                        if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up))
+                        if (swimDir != Vector2.Zero)
                         {
-                            vel.Value.Y -= 480f * deltaTime;
+                            swimDir.Normalize();
+                            vel.Value = swimDir * 340f;
                         }
-                        if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down))
+                        else
                         {
-                            vel.Value.Y += 480f * deltaTime;
-                        }
-                        if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left))
-                        {
-                            vel.Value.X -= 480f * deltaTime;
-                        }
-                        if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right))
-                        {
-                            vel.Value.X += 480f * deltaTime;
+                            vel.Value *= 0.90f; // Smooth water resistance float
                         }
 
                         // Jump launch out of water orb!
                         if (jumpPressed)
                         {
-                            Vector2 launchDir = vel.Value.Length() > 20f ? Vector2.Normalize(vel.Value) : new Vector2(0f, -1f);
+                            Vector2 launchDir = swimDir != Vector2.Zero ? swimDir : new Vector2(0f, -1f);
                             vel.Value = launchDir * orb.LaunchSpeed;
                         }
 

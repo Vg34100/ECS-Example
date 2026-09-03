@@ -28,15 +28,52 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     !world.TryGetComponent<GroundedComponent>(entity, out var grounded))
                     continue;
 
-                // Check if on a slope
+                // 1. NEVER ground pound if latched or launching from a slingshot!
+                if (world.HasComponent<TetherStateComponent>(entity) || world.HasComponent<TetherCooldownComponent>(entity))
+                {
+                    pound.IsGroundPounding = false;
+                    world.AddComponent(entity, pound);
+                    continue;
+                }
+
+                // 2. NEVER ground pound if inside a Water Orb!
+                bool isInWaterOrb = false;
+                foreach (var orbEntity in world.Query<WaterOrbComponent, PositionComponent>())
+                {
+                    if (world.TryGetComponent<PositionComponent>(orbEntity, out var oPos) &&
+                        world.TryGetComponent<WaterOrbComponent>(orbEntity, out var orb))
+                    {
+                        if (Vector2.Distance(pos.Value + new Vector2(13, 17), oPos.Value) <= orb.Radius)
+                        {
+                            isInWaterOrb = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (isInWaterOrb)
+                {
+                    pound.IsGroundPounding = false;
+                    world.AddComponent(entity, pound);
+                    continue;
+                }
+
+                // 3. NEVER ground pound if on a slope!
                 bool isOnSlope = false;
                 if (world.TryGetComponent<SlopeSurfingComponent>(entity, out var surf) && surf.IsSurfing)
                 {
                     isOnSlope = true;
                 }
 
-                // Ground Pound ONLY triggers in mid-air when NOT on a slope!
-                if (!grounded.IsGrounded && !isOnSlope && downPressed && !pound.IsGroundPounding)
+                if (isOnSlope)
+                {
+                    pound.IsGroundPounding = false;
+                    world.AddComponent(entity, pound);
+                    continue;
+                }
+
+                // Ground Pound ONLY triggers in mid-air when NOT slingshotting, NOT in water, NOT on slopes!
+                if (!grounded.IsGrounded && downPressed && !pound.IsGroundPounding)
                 {
                     pound.IsGroundPounding = true;
                     velocity.Value.X = 0f;
@@ -49,11 +86,11 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
                 if (pound.IsGroundPounding)
                 {
-                    if (grounded.IsGrounded || isOnSlope)
+                    if (grounded.IsGrounded)
                     {
                         pound.IsGroundPounding = false;
 
-                        // Shatter crates & breakable walls beneath player
+                        // Shatter destructible crates beneath player
                         Rectangle slamRect = new Rectangle((int)pos.Value.X - 20, (int)pos.Value.Y + 20, 66, 30);
 
                         foreach (var crateEntity in world.Query<DestructibleComponent, PositionComponent>())

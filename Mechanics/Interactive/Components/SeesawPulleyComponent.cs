@@ -10,6 +10,14 @@ namespace ECS_Base.Mechanics.Interactive.Components
         public float BaseY;
         public float MaxOffset;
 
+        public SeesawPulleyComponent(float baseY, float maxOffset = 120f)
+        {
+            ConnectedPartner = null;
+            BaseY = baseY;
+            TargetY = baseY;
+            MaxOffset = maxOffset;
+        }
+
         public SeesawPulleyComponent(Entity partner, float baseY, float maxOffset = 120f)
         {
             ConnectedPartner = partner;

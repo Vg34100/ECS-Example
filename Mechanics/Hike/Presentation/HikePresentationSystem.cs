@@ -210,7 +210,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 7. Destructible Crates
+            // 7. Destructible Crates (ONLY RENDER IF NOT DESTROYED!)
             foreach (var crateEntity in world.Query<DestructibleComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(crateEntity, out var cPos) &&
@@ -222,7 +222,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 8. Crumbling Platforms
+            // 8. Crumbling Platforms (ONLY RENDER IF NOT CRUMBLED!)
             foreach (var crumbleEntity in world.Query<CrumblingPlatformComponent, PositionComponent, PlatformComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(crumbleEntity, out var cPos) &&
@@ -230,20 +230,20 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     world.TryGetComponent<PlatformComponent>(crumbleEntity, out var plat) && !crumble.IsCrumbled)
                 {
                     Rectangle cRect = new Rectangle((int)cPos.Value.X, (int)cPos.Value.Y, (int)plat.Width, (int)plat.Height);
-                    Color cColor = crumble.IsSteppedOn ? (MathF.Sin(_animTimer * 20f) > 0f ? Color.Orange : Color.Yellow) : new Color(240, 210, 80);
+                    Color cColor = crumble.IsSteppedOn ? (MathF.Sin(_animTimer * 24f) > 0f ? Color.Red : Color.Orange) : new Color(240, 210, 80);
 
                     _spriteBatch.Draw(_roundedSquareMask, cRect, cColor);
                 }
             }
 
-            // 9. Phase Platforms
+            // 9. Phase Platforms (SHOW SOLID CYAN WHEN SOLID, 20% ALPHA GHOST WHEN NON-SOLID!)
             foreach (var phaseEntity in world.Query<PhasePlatformComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<PositionComponent>(phaseEntity, out var pPos) &&
                     world.TryGetComponent<PhasePlatformComponent>(phaseEntity, out var phase))
                 {
                     Rectangle pRect = new Rectangle((int)pPos.Value.X, (int)pPos.Value.Y, phase.Width, phase.Height);
-                    Color pColor = phase.IsSolid ? new Color(80, 230, 255) : new Color(80, 230, 255, 60);
+                    Color pColor = phase.IsSolid ? new Color(80, 230, 255) : new Color(80, 230, 255, 45);
 
                     _spriteBatch.Draw(_roundedSquareMask, pRect, pColor);
                 }
@@ -293,9 +293,18 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
 
-            // 13. Platforms
+            // 13. Generic Platforms (EXCLUDE ALL SPECIALIZED INTERACTIVE PLATFORMS!)
             foreach (var platformEntity in world.Query<PlatformComponent, PositionComponent, ShapeComponent>())
             {
+                if (world.HasComponent<DestructibleComponent>(platformEntity) ||
+                    world.HasComponent<CrumblingPlatformComponent>(platformEntity) ||
+                    world.HasComponent<PhasePlatformComponent>(platformEntity) ||
+                    world.HasComponent<BreakableWallComponent>(platformEntity) ||
+                    world.HasComponent<PushableBlockComponent>(platformEntity))
+                {
+                    continue; // Handled by specialized rendering loops above!
+                }
+
                 if (world.TryGetComponent<PositionComponent>(platformEntity, out var platPos) &&
                     world.TryGetComponent<PlatformComponent>(platformEntity, out var plat) &&
                     world.TryGetComponent<ShapeComponent>(platformEntity, out var shape))
@@ -307,7 +316,11 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     VectorRenderHelper.DrawDropShadow(_spriteBatch, _pixel, platRect, new Vector2(4, 6), new Color(0, 0, 0, 110));
                     _spriteBatch.Draw(_roundedSquareMask, platRect, shape.Color);
 
-                    Color topCapColor = platPos.Value.Y < -600 ? new Color(240, 248, 255) : new Color(60, 180, 110);
+                    // If Ice Platform (Sector 9), draw glowing white/cyan ice top cap!
+                    Color topCapColor = world.HasComponent<IcePlatformComponent>(platformEntity)
+                        ? new Color(180, 240, 255)
+                        : (platPos.Value.Y < -600 ? new Color(240, 248, 255) : new Color(60, 180, 110));
+
                     _spriteBatch.Draw(_pixel, new Rectangle((int)platPos.Value.X + 2, (int)platPos.Value.Y, w - 4, 5), topCapColor);
                 }
             }

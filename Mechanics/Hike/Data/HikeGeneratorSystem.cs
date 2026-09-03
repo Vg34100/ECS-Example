@@ -1,100 +1,104 @@
+using System;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
-using ECS_Base.Mechanics.Rendering.Components;
-using ECS_Base.Mechanics.Dialogue.Components;
-using ECS_Base.Mechanics.Progression.Components;
 using ECS_Base.Mechanics.Platformer.Components;
+using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Interactive.Components;
+using ECS_Base.Mechanics.Dialogue.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Progression.Components;
 
 namespace ECS_Base.Mechanics.Hike.Data
 {
     /// <summary>
-    /// Master 10-Sector Test Layout Mountain Generator:
-    /// Fully blocked out testing sectors for all 25 platformer features & mechanics.
+    /// Master 10-Sector Mountain Generator:
+    /// Spawns 10 distinct, spacious test sectors with guide signs for all 25 features!
     /// </summary>
-    public static class HikeGeneratorSystem
+    public class HikeGeneratorSystem
     {
         public static void GenerateVectorMountain(World world)
         {
-            // Outer World Boundaries
-            CreateVectorWall(world, new Vector2(-600, -2200), 40, 3100, new Color(55, 65, 80));
-            CreateVectorWall(world, new Vector2(4600, -2200), 40, 3100, new Color(55, 65, 80));
+            // =========================================================================
+            // SECTOR 1: SLOPE SURFING & ANGLED HILL RAMP (X: -500 to 500)
+            // =========================================================================
+            CreateFloatingText(world, new Vector2(-480, 310), "SECTOR 1: SLOPE SURFING & HILL RAMP\nHold [S] / [DOWN] while on slopes to SURF downhill & LAUNCH off ramps!", new Color(255, 230, 140));
 
-            // Solid Ground Floor Across Whole World (NO VOID PITS!)
-            CreateVectorPlatform(world, new Vector2(-580, 720), 5150, 60, new Color(42, 138, 92));
+            // Flat baseline
+            CreateVectorPlatform(world, new Vector2(-500, 400), 240, 30, new Color(75, 110, 85));
+
+            // Rotated 35-degree continuous hill slope ramp
+            var slope = world.CreateEntity();
+            world.AddComponent(slope, new VectorSlopeComponent(new Vector2(-260, 400), new Vector2(280, 770), new Color(120, 180, 100)));
+
+            CreateVectorPlatform(world, new Vector2(280, 770), 260, 30, new Color(75, 110, 85));
 
             // =========================================================================
-            // SECTOR 1: CONTINUOUS ROTATED ANGLED SLOPE HILL RAMP & LAUNCH (X: -450 to 200)
+            // SECTOR 2: WALL CLIMBING & AUTO-LEDGE VAULTING (X: 580 to 950)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(-420, 320), "SECTOR 1: CONTINUOUS ANGLED SLOPE HILL RAMP\nHold [S/DOWN] downhill to surf & build explosive speed!\nPress [SPACE] at ramp lip to LAUNCH across valley!", new Color(255, 230, 140));
+            CreateFloatingText(world, new Vector2(580, 280), "SECTOR 2: WALL CLIMBING & AUTO VAULTING\nHold [W] against walls to climb! Ledge vault triggers automatically at tops!", new Color(140, 220, 255));
 
-            var hillSlope = world.CreateEntity();
-            world.AddComponent(hillSlope, new PositionComponent(-450, 400));
-            world.AddComponent(hillSlope, new VectorSlopeComponent(new Vector2(-450, 400), new Vector2(180, 610), new Color(55, 160, 110)));
-
-            CreateVectorPlatform(world, new Vector2(180, 590), 50, 30, new Color(65, 190, 130)); // Ramp lip
-            CreateVectorPlatform(world, new Vector2(380, 510), 200, 26, new Color(55, 160, 110)); // Landing platform
-            SpawnGoldenFeather(world, new Vector2(460, 460));
+            CreateVectorPlatform(world, new Vector2(580, 520), 160, 26, new Color(85, 120, 95));
+            CreateVectorWall(world, new Vector2(740, 220), 32, 300, new Color(110, 90, 80));
+            CreateVectorPlatform(world, new Vector2(772, 220), 200, 26, new Color(85, 120, 95));
 
             // =========================================================================
-            // SECTOR 2: WALL CLIMBING & STAMINA WALL JUMPS (X: 620 to 950)
+            // SECTOR 3: ANGRY BIRDS SLINGSHOT & TETHER NODES (X: 1020 to 1480)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(620, 240), "SECTOR 2: WALL CLIMB & STAMINA WALL JUMPS\nHold [W/UP] near wall to climb. Wall jumps cost stamina!\nAuto-vaults over top ledge at peak!", new Color(180, 230, 255));
+            CreateFloatingText(world, new Vector2(1020, 120), "SECTOR 3: ANGRY BIRDS SLINGSHOT TETHER NODES\nPress [E] near glowing cyan nodes to latch! Pull back to aim & release [E] to launch!", new Color(255, 220, 100));
 
-            CreateVectorWall(world, new Vector2(680, 320), 36, 380, new Color(75, 95, 120));
-            CreateVectorPlatform(world, new Vector2(716, 320), 200, 28, new Color(85, 105, 130));
-            SpawnGoldenFeather(world, new Vector2(810, 270));
-
-            // =========================================================================
-            // SECTOR 3: 360° SLINGSHOT ZONE & TETHER NODES (X: 1020 to 1450)
-            // =========================================================================
-            CreateFloatingText(world, new Vector2(1040, 180), "SECTOR 3: 360 ANGRY BIRDS SLINGSHOT\nHold [E] + Movement Keys to aim & stretch band.\nRelease [E] for 1-frame IMPULSE launch!", new Color(255, 180, 80));
-
-            CreateVectorPlatform(world, new Vector2(1020, 480), 220, 28, new Color(85, 105, 130));
+            CreateVectorPlatform(world, new Vector2(1020, 480), 140, 26, new Color(85, 120, 95));
             CreateTetherNode(world, new Vector2(1140, 360));
             CreateTetherNode(world, new Vector2(1360, 180));
-            CreateVectorPlatform(world, new Vector2(1450, 120), 220, 28, new Color(85, 105, 130));
-            SpawnGoldenFeather(world, new Vector2(1540, 70));
+            CreateVectorPlatform(world, new Vector2(1480, 260), 160, 26, new Color(85, 120, 95));
 
             // =========================================================================
-            // SECTOR 4: GROUND POUND SLAM & DESTRUCTIBLE CRATES (X: 1650 to 1950)
+            // SECTOR 4: GROUND-POUND SLAM & DESTRUCTIBLE CRATES (X: 1680 to 2050)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(1650, 240), "SECTOR 4: GROUND POUND SLAM & DESTRUCTIBLE CRATES\nPress [S/DOWN] in mid-air for METEOR SLAM!\nShatters crates into vector debris fragments!", new Color(255, 140, 100));
+            CreateFloatingText(world, new Vector2(1680, 310), "SECTOR 4: GROUND-POUND SLAM & DESTRUCTIBLE CRATES\nPress [S] in mid-air to execute a meteor slam & shatter crates!", new Color(255, 180, 120));
 
-            CreateVectorPlatform(world, new Vector2(1650, 520), 320, 30, new Color(90, 100, 125));
-            CreateDestructibleCrate(world, new Vector2(1740, 472));
-            CreateDestructibleCrate(world, new Vector2(1810, 472));
-
-            // =========================================================================
-            // SECTOR 5: CRUMBLING PLATFORMS & PHASE GHOST PLATFORMS (X: 2020 to 2400)
-            // =========================================================================
-            CreateFloatingText(world, new Vector2(2020, 240), "SECTOR 5: CRUMBLING & PHASE GHOST PLATFORMS\nYellow platforms crumble 0.4s after touched!\nCyan ghost platforms toggle solid/non-solid rhythmically!", new Color(255, 230, 100));
-
-            CreateCrumblingPlatform(world, new Vector2(2020, 480), 160, 24);
-            CreatePhasePlatform(world, new Vector2(2240, 420), 180, 24);
+            CreateVectorPlatform(world, new Vector2(1680, 520), 360, 30, new Color(85, 120, 95));
+            CreateDestructibleCrate(world, new Vector2(1820, 472));
+            CreateDestructibleCrate(world, new Vector2(1868, 472));
 
             // =========================================================================
-            // SECTOR 6: CONVEYOR BELTS & CONNECTED SEESAW PULLEYS (X: 2480 to 2880)
+            // SECTOR 5: CRUMBLING PLATFORMS & PHASE GHOST PLATFORMS (X: 2120 to 2550)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(2480, 240), "SECTOR 6: CONVEYOR BELTS & SEESAW PULLEYS\nConveyor belts accelerate horizontal movement!\nStanding on one seesaw platform lowers it & raises partner!", new Color(140, 230, 255));
+            CreateFloatingText(world, new Vector2(2120, 240), "SECTOR 5: CRUMBLING & RHYTHMIC PHASE PLATFORMS\nYellow platforms collapse when stepped on!\nCyan ghost platforms rhythmically toggle solid state!", new Color(240, 220, 120));
 
-            CreateConveyorBelt(world, new Vector2(2480, 520), 240, 24, beltSpeed: 240f);
+            CreateVectorPlatform(world, new Vector2(2120, 520), 140, 26, new Color(85, 120, 95));
+            CreateCrumblingPlatform(world, new Vector2(2300, 480), 120, 24);
+            CreatePhasePlatform(world, new Vector2(2460, 440), 120, 24);
 
-            var seesawLeft = CreatePlatformEntity(world, new Vector2(2760, 460), 120, 24, new Color(180, 140, 220));
-            var seesawRight = CreatePlatformEntity(world, new Vector2(2920, 460), 120, 24, new Color(180, 140, 220));
+            // =========================================================================
+            // SECTOR 6: CONVEYOR BELTS & SEESAW PULLEYS (X: 2620 to 3000)
+            // =========================================================================
+            CreateFloatingText(world, new Vector2(2620, 300), "SECTOR 6: CONVEYOR BELTS & CONNECTED SEESAW PULLEYS\nBelts boost speed! Standing on a seesaw lowers it while raising its partner!", new Color(180, 240, 180));
 
-            world.AddComponent(seesawLeft, new SeesawPulleyComponent(seesawRight, 460f));
-            world.AddComponent(seesawRight, new SeesawPulleyComponent(seesawLeft, 460f));
+            CreateConveyorBelt(world, new Vector2(2620, 520), 180, 26, beltSpeed: 240f);
+
+            var seesawA = createSeesawPlatform(world, new Vector2(2840, 480), 100, 24, baseY: 480f);
+            var seesawB = createSeesawPlatform(world, new Vector2(2980, 400), 100, 24, baseY: 400f);
+
+            if (world.TryGetComponent<SeesawPulleyComponent>(seesawA, out var sCompA))
+            {
+                sCompA.ConnectedPartner = seesawB;
+                world.AddComponent(seesawA, sCompA);
+            }
+            if (world.TryGetComponent<SeesawPulleyComponent>(seesawB, out var sCompB))
+            {
+                sCompB.ConnectedPartner = seesawA;
+                world.AddComponent(seesawB, sCompB);
+            }
 
             // =========================================================================
             // SECTOR 7: PUSHABLE BLOCKS & WEIGHT SWITCHES (X: 3080 to 3450)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(3080, 240), "SECTOR 7: PUSHABLE BLOCKS & WEIGHT SWITCHES\nPush vector crates onto floor pressure plates\nto activate weight sensors!", new Color(255, 190, 110));
+            CreateFloatingText(world, new Vector2(3080, 320), "SECTOR 7: PUSHABLE VECTOR BLOCKS & WEIGHT SWITCHES\nPush wooden blocks onto floor pressure plates to trigger mechanisms!", new Color(220, 180, 140));
 
-            CreateVectorPlatform(world, new Vector2(3080, 540), 380, 30, new Color(85, 95, 115));
-            CreatePushableBlock(world, new Vector2(3140, 492));
+            CreateVectorPlatform(world, new Vector2(3080, 540), 380, 30, new Color(85, 120, 95));
+            CreatePushableBlock(world, new Vector2(3160, 492));
 
             var wSwitch = world.CreateEntity();
             world.AddComponent(wSwitch, new PositionComponent(3320, 524));
@@ -103,7 +107,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             // =========================================================================
             // SECTOR 8: ZERO-G WATER ORBS & FALLING STALACTITES (X: 3520 to 3950)
             // =========================================================================
-            CreateFloatingText(world, new Vector2(3520, 180), "SECTOR 8: ZERO-G WATER ORBS & FALLING STALACTITES\nSwim inside floating water bubbles & jump launch out!\nBeware stalactites that shake & drop when walked under!", new Color(120, 220, 255));
+            CreateFloatingText(world, new Vector2(3520, 180), "SECTOR 8: ZERO-G WATER ORBS & FALLING STALACTITES\nSwim inside floating water bubbles [WASD] & press [SPACE] to launch out!\nBeware stalactites that shake & drop when walked under!", new Color(120, 220, 255));
 
             CreateWaterOrb(world, new Vector2(3620, 380), radius: 75f);
             CreateStalactiteHazard(world, new Vector2(3820, 200));
@@ -115,7 +119,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreateFloatingText(world, new Vector2(4020, 100), "SECTOR 9: FROZEN GLACIER & CRYSTAL GROTTO BIOMES\nGlacier ice features low friction sliding!\nCrystal cave features inverted gravity ceiling navigation!", new Color(200, 160, 255));
 
             // Glacier Slippery Ice Platform
-            CreateVectorPlatform(world, new Vector2(4020, 480), 240, 26, new Color(220, 240, 255));
+            CreateIcePlatform(world, new Vector2(4020, 480), 240, 26);
 
             // Crystal Grotto Inverted Cave
             CreateVectorPlatform(world, new Vector2(4300, 340), 280, 30, new Color(75, 85, 110));
@@ -169,21 +173,22 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreatePlatformEntity(world, pos, width, height, color);
         }
 
+        private static void CreateIcePlatform(World world, Vector2 pos, int width, int height)
+        {
+            var plat = world.CreateEntity();
+            world.AddComponent(plat, new PositionComponent(pos.X, pos.Y));
+            world.AddComponent(plat, new IcePlatformComponent(0.988f));
+            world.AddComponent(plat, new PlatformComponent(width, height, false));
+            world.AddComponent(plat, new ColliderComponent(new Rectangle(0, 0, width, height), ColliderComponent.ColliderType.Static));
+            world.AddComponent(plat, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(200, 240, 255), new Vector2(width, height)));
+        }
+
         private static void CreateVectorWall(World world, Vector2 pos, int width, int height, Color color)
         {
             var wall = world.CreateEntity();
             world.AddComponent(wall, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(wall, new ColliderComponent(new Rectangle(0, 0, width, height), ColliderComponent.ColliderType.Static));
             world.AddComponent(wall, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(width, height)));
-        }
-
-        private static void SpawnGoldenFeather(World world, Vector2 pos)
-        {
-            var feather = world.CreateEntity();
-            world.AddComponent(feather, new PositionComponent(pos.X, pos.Y));
-            world.AddComponent(feather, new CollectibleComponent(CollectibleType.Star, amount: 1, scoreValue: 500));
-            world.AddComponent(feather, new ColliderComponent(new Rectangle(0, 0, 20, 28), ColliderComponent.ColliderType.Dynamic));
-            world.AddComponent(feather, new FloatingComponent(pos, amplitude: 4f, speed: 2f));
         }
 
         private static void CreateTetherNode(World world, Vector2 pos)
@@ -212,6 +217,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             var crate = world.CreateEntity();
             world.AddComponent(crate, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(crate, new DestructibleComponent(health: 1, new Color(220, 140, 60)));
+            world.AddComponent(crate, new PlatformComponent(48, 48, false));
             world.AddComponent(crate, new ColliderComponent(new Rectangle(0, 0, 48, 48), ColliderComponent.ColliderType.Static));
             world.AddComponent(crate, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(220, 140, 60), new Vector2(48, 48)));
         }
@@ -246,11 +252,23 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(belt, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(180, 180, 200), new Vector2(width, height)));
         }
 
+        private static Entity createSeesawPlatform(World world, Vector2 pos, int width, int height, float baseY)
+        {
+            var plat = world.CreateEntity();
+            world.AddComponent(plat, new PositionComponent(pos.X, pos.Y));
+            world.AddComponent(plat, new SeesawPulleyComponent(baseY, maxOffset: 120f));
+            world.AddComponent(plat, new PlatformComponent(width, height, false));
+            world.AddComponent(plat, new ColliderComponent(new Rectangle(0, 0, width, height), ColliderComponent.ColliderType.Static));
+            world.AddComponent(plat, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(190, 100, 230), new Vector2(width, height)));
+            return plat;
+        }
+
         private static void CreatePushableBlock(World world, Vector2 pos)
         {
             var block = world.CreateEntity();
             world.AddComponent(block, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(block, new PushableBlockComponent(48, 48, new Color(180, 130, 90)));
+            world.AddComponent(block, new PlatformComponent(48, 48, false));
             world.AddComponent(block, new ColliderComponent(new Rectangle(0, 0, 48, 48), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(block, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(180, 130, 90), new Vector2(48, 48)));
         }
