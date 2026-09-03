@@ -1,9 +1,11 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Interactive.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Platformer.Components;
+using ECS_Base.Mechanics.Rendering.Components;
 
 namespace ECS_Base.Mechanics.Interactive.Systems
 {
@@ -50,10 +52,12 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                 if (crumble.IsCrumbled)
                 {
                     crumble.RespawnTimer += deltaTime;
+
                     if (world.HasComponent<ColliderComponent>(entity))
-                    {
                         world.RemoveComponent<ColliderComponent>(entity);
-                    }
+
+                    if (world.HasComponent<ShapeComponent>(entity))
+                        world.RemoveComponent<ShapeComponent>(entity);
 
                     if (crumble.RespawnTimer >= crumble.RespawnDelay)
                     {
@@ -63,6 +67,7 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                         crumble.RespawnTimer = 0f;
                         world.AddComponent(entity, crumble);
                         world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, (int)plat.Width, (int)plat.Height), ColliderComponent.ColliderType.Static));
+                        world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(240, 210, 80), new Vector2(plat.Width, plat.Height)));
                     }
                     else
                     {
@@ -78,7 +83,10 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                     {
                         crumble.IsCrumbled = true;
                         world.AddComponent(entity, crumble);
-                        world.RemoveComponent<ColliderComponent>(entity);
+                        if (world.HasComponent<ColliderComponent>(entity))
+                            world.RemoveComponent<ColliderComponent>(entity);
+                        if (world.HasComponent<ShapeComponent>(entity))
+                            world.RemoveComponent<ShapeComponent>(entity);
                     }
                     else
                     {

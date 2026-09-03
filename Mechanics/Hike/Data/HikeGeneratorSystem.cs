@@ -14,7 +14,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 {
     /// <summary>
     /// Master 10-Sector Mountain Generator:
-    /// Spawns 10 distinct, spacious test sectors with guide signs and continuous safety bedrock ground landing platforms across the entire mountain!
+    /// Spawns 10 distinct, spacious test sectors with Golden Feathers, guide signs, and continuous safety bedrock ground landing platforms!
     /// </summary>
     public class HikeGeneratorSystem
     {
@@ -38,6 +38,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(slope, new VectorSlopeComponent(new Vector2(-260, 400), new Vector2(280, 770), new Color(120, 180, 100)));
 
             CreateVectorPlatform(world, new Vector2(280, 770), 260, 30, new Color(75, 110, 85));
+            SpawnGoldenFeather(world, new Vector2(-150, 350));
 
             // =========================================================================
             // SECTOR 2: WALL CLIMBING & AUTO-LEDGE VAULTING (X: 580 to 950)
@@ -61,6 +62,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreateVectorPlatform(world, new Vector2(1100, 220), 180, 26, new Color(85, 120, 95));
             CreateVectorPlatform(world, new Vector2(1340, 60), 200, 26, new Color(85, 120, 95));
             CreateVectorPlatform(world, new Vector2(1480, 260), 160, 26, new Color(85, 120, 95));
+            SpawnGoldenFeather(world, new Vector2(1360, 130));
 
             // =========================================================================
             // SECTOR 4: GROUND-POUND SLAM & DESTRUCTIBLE CRATES (X: 1680 to 2050)
@@ -79,7 +81,8 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreateVectorPlatform(world, new Vector2(2120, 520), 140, 26, new Color(85, 120, 95));
             CreateCrumblingPlatform(world, new Vector2(2300, 480), 120, 24);
             CreatePhasePlatform(world, new Vector2(2460, 440), 120, 24);
-            CreateVectorPlatform(world, new Vector2(2120, 680), 460, 26, new Color(70, 95, 80)); // Safety catch platform
+            CreateVectorPlatform(world, new Vector2(2120, 680), 460, 26, new Color(70, 95, 80));
+            SpawnGoldenFeather(world, new Vector2(2460, 390));
 
             // =========================================================================
             // SECTOR 6: CONVEYOR BELTS & SEESAW PULLEYS (X: 2620 to 3000)
@@ -113,6 +116,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             var wSwitch = world.CreateEntity();
             world.AddComponent(wSwitch, new PositionComponent(3320, 524));
             world.AddComponent(wSwitch, new WeightSwitchComponent(64, 16));
+            SpawnGoldenFeather(world, new Vector2(3320, 470));
 
             // =========================================================================
             // SECTOR 8: ZERO-G WATER ORBS & FALLING STALACTITES (X: 3520 to 3950)
@@ -135,6 +139,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreateVectorPlatform(world, new Vector2(4300, 340), 280, 30, new Color(75, 85, 110));
             CreateVectorPlatform(world, new Vector2(4300, -180), 280, 30, new Color(75, 85, 110)); // Ceiling
             CreateGravityCave(world, new Vector2(4300, -140), 280, 480);
+            SpawnGoldenFeather(world, new Vector2(4300, 280));
 
             // =========================================================================
             // SECTOR 10: HAWK PEAK SUMMIT & BREAKABLE SHORTCUT WALL (Y: -1600 to -800)
@@ -148,6 +153,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 
             // Hawk Peak Summit Platform
             CreateVectorPlatform(world, new Vector2(400, -1600), 400, 40, new Color(230, 242, 255));
+            SpawnGoldenFeather(world, new Vector2(400, -1650));
 
             var peakFlag = world.CreateEntity();
             world.AddComponent(peakFlag, new PositionComponent(580, -1645));
@@ -199,6 +205,15 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(wall, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(wall, new ColliderComponent(new Rectangle(0, 0, width, height), ColliderComponent.ColliderType.Static));
             world.AddComponent(wall, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(width, height)));
+        }
+
+        private static void SpawnGoldenFeather(World world, Vector2 pos)
+        {
+            var feather = world.CreateEntity();
+            world.AddComponent(feather, new PositionComponent(pos.X, pos.Y));
+            world.AddComponent(feather, new CollectibleComponent(CollectibleType.Star, amount: 1, scoreValue: 500));
+            world.AddComponent(feather, new ColliderComponent(new Rectangle(0, 0, 20, 28), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(feather, new FloatingComponent(pos, amplitude: 4f, speed: 2f));
         }
 
         private static void CreateTetherNode(World world, Vector2 pos)
@@ -279,7 +294,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             world.AddComponent(block, new PositionComponent(pos.X, pos.Y));
             world.AddComponent(block, new PushableBlockComponent(48, 48, new Color(180, 130, 90)));
             world.AddComponent(block, new PlatformComponent(48, 48, false));
-            world.AddComponent(block, new ColliderComponent(new Rectangle(0, 0, 48, 48), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(block, new ColliderComponent(new Rectangle(0, 0, 48, 48), ColliderComponent.ColliderType.Static));
             world.AddComponent(block, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(180, 130, 90), new Vector2(48, 48)));
         }
 

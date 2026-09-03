@@ -8,9 +8,6 @@ using ECS_Base.Mechanics.Interactive.Components;
 
 namespace ECS_Base.Mechanics.Platformer.Systems
 {
-    /// <summary>
-    /// System that handles platformer-specific physics
-    /// </summary>
     public class PlatformerPhysicsSystem
     {
         public void Update(World world, float deltaTime)
@@ -33,7 +30,7 @@ namespace ECS_Base.Mechanics.Platformer.Systems
                 if (!world.TryGetComponent<VelocityComponent>(entity, out var velocity))
                     continue;
 
-                // Sync grounded state from CollisionSystem's GroundedComponent
+                // Sync grounded state
                 if (world.TryGetComponent<GroundedComponent>(entity, out var groundedComp))
                 {
                     physics.IsGrounded = groundedComp.IsGrounded;
@@ -63,12 +60,14 @@ namespace ECS_Base.Mechanics.Platformer.Systems
 
                 physics.TimeSinceJumpPressed += deltaTime;
 
-                // Apply gravity unless inverted gravity or slingshot boost is active
+                // Apply gravity ONLY when NOT grounded, NOT slingshotting, and NOT inside Water Orb!
                 if (!physics.IsGrounded)
                 {
-                    if (world.HasComponent<InvertedGravityStateComponent>(entity) || world.HasComponent<SlingshotLaunchBoostComponent>(entity))
+                    if (world.HasComponent<InvertedGravityStateComponent>(entity) ||
+                        world.HasComponent<TetherStateComponent>(entity) ||
+                        world.HasComponent<InWaterOrbComponent>(entity))
                     {
-                        // Custom gravity/momentum handled by specialized systems
+                        // Custom gravity/movement handled by specialized system
                     }
                     else
                     {
@@ -119,40 +118,37 @@ namespace ECS_Base.Mechanics.Platformer.Systems
             if (world.TryGetComponent<PlatformerPhysicsComponent>(entity, out var physics) &&
                 world.TryGetComponent<VelocityComponent>(entity, out var velocity))
             {
-                if (physics.IsJumping && velocity.Value.Y < 0)
+                if (velocity.Value.Y < 0 && physics.IsJumping)
                 {
-                    velocity.Value.Y *= physics.MinJumpMultiplier;
+                    velocity.Value.Y *= 0.5f;
                     physics.IsJumping = false;
+
                     world.AddComponent(entity, physics);
                     world.AddComponent(entity, velocity);
                 }
             }
         }
 
-        public void SetGrounded(World world, Entity entity, bool isGrounded)
+        public void SetGrounded(World world, Entity entity, bool grounded)
         {
             if (world.TryGetComponent<PlatformerPhysicsComponent>(entity, out var physics))
             {
-                physics.IsGrounded = isGrounded;
+                physics.IsGrounded = grounded;
+                if (grounded)
+                {
+                    physics.TimeSinceGrounded = 0f;
+                    physics.AirJumpsRemaining = physics.MaxAirJumps;
+                }
                 world.AddComponent(entity, physics);
             }
         }
 
         private void PerformJump(ref PlatformerPhysicsComponent physics, ref VelocityComponent velocity)
         {
-            if (physics.IsGrounded)
-            {
-                velocity.Value.Y = -physics.JumpForce;
-                physics.IsJumping = true;
-                physics.IsGrounded = false;
-                physics.TimeSinceGrounded = 999f;
-            }
-            else if (physics.AirJumpsRemaining > 0)
-            {
-                velocity.Value.Y = -physics.JumpForce;
-                physics.AirJumpsRemaining--;
-                physics.IsJumping = true;
-            }
+            velocity.Value.Y = -physics.JumpForce;
+            physics.IsJumping = true;
+            physics.IsGrounded = false;
+            physics.TimeSinceGrounded = 999f;
         }
     }
 }

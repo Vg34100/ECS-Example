@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Interactive.Components;
 using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Rendering.Components;
 
 namespace ECS_Base.Mechanics.Interactive.Systems
 {

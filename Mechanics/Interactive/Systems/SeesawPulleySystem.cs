@@ -18,8 +18,9 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                     !world.TryGetComponent<PlatformComponent>(entity, out var plat))
                     continue;
 
-                Rectangle platRect = new Rectangle((int)pos.Value.X, (int)pos.Value.Y - 6, (int)plat.Width, (int)plat.Height + 10);
+                Rectangle platRect = new Rectangle((int)pos.Value.X, (int)pos.Value.Y - 6, (int)plat.Width, (int)plat.Height + 12);
                 bool isWeighted = false;
+                Entity standingPlayer = null;
 
                 foreach (var pEnt in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, GroundedComponent>())
                 {
@@ -28,11 +29,12 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                         !grounded.IsGrounded)
                         continue;
 
-                    Rectangle feetRect = new Rectangle((int)pPos.Value.X, (int)pPos.Value.Y + 30, 26, 10);
+                    Rectangle feetRect = new Rectangle((int)pPos.Value.X, (int)pPos.Value.Y + 28, 26, 12);
 
                     if (feetRect.Intersects(platRect))
                     {
                         isWeighted = true;
+                        standingPlayer = pEnt;
                         break;
                     }
                 }
@@ -41,7 +43,6 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                 {
                     seesaw.TargetY = MathHelper.Clamp(seesaw.TargetY + 180f * deltaTime, seesaw.BaseY - seesaw.MaxOffset, seesaw.BaseY + seesaw.MaxOffset);
 
-                    // Raise connected partner up!
                     if (seesaw.ConnectedPartner != null && world.TryGetComponent<SeesawPulleyComponent>(seesaw.ConnectedPartner, out var partner))
                     {
                         partner.TargetY = seesaw.BaseY - (seesaw.TargetY - seesaw.BaseY);
@@ -49,7 +50,19 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                     }
                 }
 
-                pos.Value.Y = MathHelper.Lerp(pos.Value.Y, seesaw.TargetY, deltaTime * 6f);
+                float oldY = pos.Value.Y;
+                float newY = MathHelper.Lerp(oldY, seesaw.TargetY, deltaTime * 8f);
+                float deltaY = newY - oldY;
+
+                pos.Value.Y = newY;
+
+                // Ride player smoothly with zero vertical jitter!
+                if (standingPlayer != null && world.TryGetComponent<PositionComponent>(standingPlayer, out var playerPos))
+                {
+                    playerPos.Value.Y += deltaY;
+                    world.AddComponent(standingPlayer, playerPos);
+                }
+
                 world.AddComponent(entity, pos);
                 world.AddComponent(entity, seesaw);
             }
