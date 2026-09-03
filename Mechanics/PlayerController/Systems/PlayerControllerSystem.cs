@@ -50,8 +50,14 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                 float moveSpeed = player.MoveSpeed;
                 float inputDir = input.Movement.X;
 
+                bool isSlopeSurfing = world.TryGetComponent<SlopeSurfingComponent>(entity, out var sComp) && sComp.IsSurfing;
+
+                if (isSlopeSurfing)
+                {
+                    // Slope surfing active: preserve downhill surf acceleration!
+                }
                 // Stop movement into walls
-                if ((touchingLeft && inputDir < 0) || (touchingRight && inputDir > 0))
+                else if ((touchingLeft && inputDir < 0) || (touchingRight && inputDir > 0))
                 {
                     velocity.Value.X = 0;
                 }
