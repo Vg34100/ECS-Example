@@ -14,12 +14,17 @@ namespace ECS_Base.Mechanics.Hike.Data
 {
     /// <summary>
     /// Master 10-Sector Mountain Generator:
-    /// Spawns 10 distinct, spacious test sectors with guide signs for all 25 features!
+    /// Spawns 10 distinct, spacious test sectors with guide signs and continuous safety bedrock ground landing platforms across the entire mountain!
     /// </summary>
     public class HikeGeneratorSystem
     {
         public static void GenerateVectorMountain(World world)
         {
+            // =========================================================================
+            // CONTINUOUS MOUNTAIN BEDROCK GROUND LANDING PLATFORM (X: -1000 to 5500)
+            // =========================================================================
+            CreateVectorPlatform(world, new Vector2(-1000, 820), 6500, 60, new Color(50, 75, 60));
+
             // =========================================================================
             // SECTOR 1: SLOPE SURFING & ANGLED HILL RAMP (X: -500 to 500)
             // =========================================================================
@@ -51,6 +56,10 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreateVectorPlatform(world, new Vector2(1020, 480), 140, 26, new Color(85, 120, 95));
             CreateTetherNode(world, new Vector2(1140, 360));
             CreateTetherNode(world, new Vector2(1360, 180));
+
+            // Slingshot Target Landing Platforms
+            CreateVectorPlatform(world, new Vector2(1100, 220), 180, 26, new Color(85, 120, 95));
+            CreateVectorPlatform(world, new Vector2(1340, 60), 200, 26, new Color(85, 120, 95));
             CreateVectorPlatform(world, new Vector2(1480, 260), 160, 26, new Color(85, 120, 95));
 
             // =========================================================================
@@ -70,6 +79,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             CreateVectorPlatform(world, new Vector2(2120, 520), 140, 26, new Color(85, 120, 95));
             CreateCrumblingPlatform(world, new Vector2(2300, 480), 120, 24);
             CreatePhasePlatform(world, new Vector2(2460, 440), 120, 24);
+            CreateVectorPlatform(world, new Vector2(2120, 680), 460, 26, new Color(70, 95, 80)); // Safety catch platform
 
             // =========================================================================
             // SECTOR 6: CONVEYOR BELTS & SEESAW PULLEYS (X: 2620 to 3000)
