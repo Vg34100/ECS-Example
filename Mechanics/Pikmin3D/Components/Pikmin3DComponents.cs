@@ -248,6 +248,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
         public int StoredCount;
         public int IncubatingMinions;
         public float SpawnTimer;
+        public float SpawnCooldown;
         public Vector3 LandingZoneOffset;
 
         public IndividualOnionPodComponent(MinionType type, bool isMainShip = false, int initialStored = 8)
@@ -257,6 +258,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Components
             StoredCount = initialStored;
             IncubatingMinions = 0;
             SpawnTimer = 0f;
+            SpawnCooldown = 0.35f;
             LandingZoneOffset = new Vector3(0f, 0.5f, 2.2f);
         }
     }
