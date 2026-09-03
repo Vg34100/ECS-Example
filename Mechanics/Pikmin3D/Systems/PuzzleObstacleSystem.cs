@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using ECS_Base.Mechanics.Collision3D.Components;
+using ECS_Base.Mechanics.Movement3D.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Pikmin3D.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
@@ -107,9 +108,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 {
                     var pTrans = world.GetComponent<Transform3DComponent>(pEnt);
                     var pChar = world.GetComponent<CharacterController3DComponent>(pEnt);
-                    if (Vector3.Distance(pTrans.Position, ventTrans.Position) <= 1.8f && pChar.Velocity.Y <= 0.5f)
+                    if (Vector3.Distance(pTrans.Position, ventTrans.Position) <= 1.8f && pChar.VerticalVelocity <= 0.5f)
                     {
-                        pChar.Velocity.Y = vent.LaunchForce;
+                        pChar.VerticalVelocity = vent.LaunchForce;
                         pChar.IsGrounded = false;
                         world.AddComponent(pEnt, pChar);
                     }

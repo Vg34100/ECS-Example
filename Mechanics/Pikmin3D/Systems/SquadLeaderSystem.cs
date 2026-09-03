@@ -79,7 +79,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 // Execute Jump (Ground or Coyote Time)
                 if (leader.JumpBufferTimer > 0f && (character.IsGrounded || leader.CoyoteTimer > 0f))
                 {
-                    character.Velocity.Y = 8.5f;
+                    character.VerticalVelocity = 8.5f;
                     character.IsGrounded = false;
                     leader.CoyoteTimer = 0f;
                     leader.JumpBufferTimer = 0f;
@@ -91,7 +91,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 bool jumpHeld = keyboard.IsKeyDown(Keys.Space) || gamePad.Buttons.A == ButtonState.Pressed;
                 if (leader.IsJumping && jumpHeld && leader.VariableJumpTimer > 0f)
                 {
-                    character.Velocity.Y += 16f * deltaTime;
+                    character.VerticalVelocity += 16f * deltaTime;
                     leader.VariableJumpTimer -= deltaTime;
                 }
 

@@ -3,6 +3,7 @@ using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Pikmin3D.Components;
+using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering3D.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
