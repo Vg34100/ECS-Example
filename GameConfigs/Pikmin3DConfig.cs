@@ -131,7 +131,7 @@ namespace ECS_Base.GameConfigs
             // =========================================================================
             SpawnGuideSign(world, new Vector3(12f, 0.5f, 12f), "SECTOR 3: MUSHROOM BOUNCE LEDGE", "Lock-On to Mushroom Pad! Launch Yellow Acrobat minions up to retrieve Golden Acorn Treasure!", Color.YellowGreen);
 
-            // Elevated Cliff Ledge Box Wall
+            // Elevated Cliff Ledge Box Wall (Surface at Y = 5.0)
             var cliff = world.CreateEntity();
             world.AddComponent(cliff, new Transform3DComponent(new Vector3(18f, 2.5f, 18f)));
             world.AddComponent(cliff, new Collider3DComponent(new Vector3(3f, 2.5f, 3f), isStatic: true));
@@ -140,10 +140,10 @@ namespace ECS_Base.GameConfigs
             // Mushroom Spring Launch Pad
             var pad = world.CreateEntity();
             world.AddComponent(pad, new Transform3DComponent(new Vector3(14f, 0.35f, 18f)));
-            world.AddComponent(pad, new MushroomBouncePadComponent(new Vector3(18f, 5.2f, 18f), force: 12f));
+            world.AddComponent(pad, new MushroomBouncePadComponent(new Vector3(18f, 5.5f, 18f), force: 12f));
             world.AddComponent(pad, new Primitive3DComponent(Primitive3DType.Cube, new Color(240, 90, 140), new Vector3(2f, 0.4f, 2f)));
 
-            // Golden Acorn Treasure on Cliff Ledge Top
+            // Golden Acorn Treasure Resting ON TOP of Cliff Ledge (Y = 5.5)
             var cliffTreasure = world.CreateEntity();
             world.AddComponent(cliffTreasure, new Transform3DComponent(new Vector3(18f, 5.5f, 18f)));
             world.AddComponent(cliffTreasure, new CarryableComponent("Golden Acorn Treasure", 6, 12, 10, new Vector3(1.4f, 0.8f, 1.4f), Color.Goldenrod, isTreasure: true, capacityReward: 25));
@@ -159,7 +159,7 @@ namespace ECS_Base.GameConfigs
             // =========================================================================
             // SECTOR 5: BOSS ARENA ZONE (WEST: X = -18)
             // =========================================================================
-            SpawnGuideSign(world, new Vector3(-14f, 0.5f, 0f), "SECTOR 5: BOSS ARENA", "Beware! Wollywog Stomper leaps high in smooth arc! Snagret Serpent burrows underground!", Color.OrangeRed);
+            SpawnGuideSign(world, new Vector3(-14f, 0.5f, 0f), "SECTOR 5: BOSS ARENA", "Beware! Wollywog Stomper leaps high with hover warning! Snagret Serpent burrows underground!", Color.OrangeRed);
 
             // Wollywog Jump/Stomp Toad Boss
             var wollywog = world.CreateEntity();

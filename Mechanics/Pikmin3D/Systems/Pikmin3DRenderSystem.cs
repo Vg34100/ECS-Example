@@ -67,7 +67,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            // 4. RENDER 3D THROW TRAJECTORY PARABOLIC ARC
+            // 4. RENDER DYNAMIC 3D THROW TRAJECTORY PARABOLIC ARC (MODULATED BY MINION TYPE)
             RenderThrowTrajectory(world);
 
             // 5. RENDER 3D WHISTLE EXPANDING CYLINDER RINGS
@@ -123,7 +123,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                 if (minion.Growth == MinionGrowth.Flower)
                 {
-                    // Draw White & Gold Flower Crown ring on head
                     Vector3 headPos = trans.Position + new Vector3(0f, 0.35f, 0f);
                     Draw3DRing(headPos, 0.3f, Color.White);
                     Draw3DRing(headPos + new Vector3(0f, 0.1f, 0f), 0.15f, Color.Gold);
@@ -165,15 +164,25 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             Vector3 startPos = leaderTrans.Position + new Vector3(0f, 0.8f, 0f);
             Vector3 endPos = leader.AimTargetPosition;
 
-            int steps = 16;
+            // Modulate Arc UI Height and Color based on Selected Minion Type!
+            float arcPeakHeight = leader.SelectedType switch
+            {
+                MinionType.Yellow => 4.5f,
+                MinionType.Winged => 3.4f,
+                _ => 2.6f
+            };
+
+            Color arcColor = MinionComponent.GetColor(leader.SelectedType);
+
+            int steps = 18;
             var arcPoints = new VertexPositionColor[steps + 1];
 
             for (int i = 0; i <= steps; i++)
             {
                 float t = i / (float)steps;
                 Vector3 pos = Vector3.Lerp(startPos, endPos, t);
-                pos.Y += MathF.Sin(t * MathF.PI) * 2.8f;
-                arcPoints[i] = new VertexPositionColor(pos, new Color(255, 220, 100));
+                pos.Y += MathF.Sin(t * MathF.PI) * arcPeakHeight;
+                arcPoints[i] = new VertexPositionColor(pos, arcColor);
             }
 
             _graphicsDevice.DepthStencilState = DepthStencilState.Default;

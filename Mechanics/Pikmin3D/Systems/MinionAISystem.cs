@@ -38,19 +38,35 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             Vector3 delta = targetPos - transform.Position;
                             float distance = delta.Length();
 
-                            if (distance > 0.4f)
+                            // Smooth Acceleration & Velocity Trailing (no position snapping or jittering!)
+                            if (distance > 0.5f)
                             {
                                 Vector3 moveDir = Vector3.Normalize(delta);
-                                float moveSpeed = (minion.Type == MinionType.Blue ? 7.5f : 5.0f) * minion.SpeedMultiplier;
-                                transform.Position += moveDir * moveSpeed * deltaTime;
+                                float maxSpeed = (minion.Type == MinionType.Blue ? 7.2f : 5.0f) * minion.SpeedMultiplier;
+                                Vector3 targetVel = moveDir * maxSpeed;
+
+                                minion.Velocity = Vector3.Lerp(minion.Velocity, targetVel, 10.0f * deltaTime);
+                                transform.Position += minion.Velocity * deltaTime;
+                            }
+                            else
+                            {
+                                minion.Velocity = Vector3.Lerp(minion.Velocity, Vector3.Zero, 12.0f * deltaTime);
                             }
                         }
                         break;
 
                     case MinionState.Thrown:
-                        // Physics parabolic flight
-                        transform.Position += minion.Velocity * deltaTime;
-                        minion.Velocity.Y -= 18f * deltaTime; // Gravity
+                        // Winged Pikmin Direct Flight vs Parabolic Ground Flight
+                        if (minion.Type == MinionType.Winged)
+                        {
+                            transform.Position += minion.Velocity * deltaTime;
+                            minion.Velocity.Y *= 0.95f; // Hover flight dampening
+                        }
+                        else
+                        {
+                            transform.Position += minion.Velocity * deltaTime;
+                            minion.Velocity.Y -= 18f * deltaTime; // Gravity
+                        }
 
                         // Wall Collision Check (Bounce off static walls)
                         foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
@@ -80,26 +96,50 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         {
                             transform.Position.Y = targetY;
 
-                            // Magnetic Target Seek Snap upon landing
+                            // Magnetic Target Snap & Fallback Seeking
                             bool snappedTarget = false;
 
-                            // Check Pushable Boulder Target
-                            foreach (var boulderEntity in world.Query<PushableBoulderComponent, Transform3DComponent>())
+                            // If thrown with a locked target, prioritize seeking it!
+                            if (minion.TargetEntityId != -1)
                             {
-                                var boulderTrans = world.GetComponent<Transform3DComponent>(boulderEntity);
-                                var boulder = world.GetComponent<PushableBoulderComponent>(boulderEntity);
-
-                                if (!boulder.IsComplete && Vector3.Distance(transform.Position, boulderTrans.Position) <= 2.8f)
+                                var tEnt = world.GetEntities().FirstOrDefault(e => e.Id == minion.TargetEntityId);
+                                if (tEnt != null && world.TryGetComponent<Transform3DComponent>(tEnt, out var tTrans))
                                 {
-                                    minion.State = MinionState.Pushing;
-                                    minion.TargetEntityId = boulderEntity.Id;
-                                    if (boulder.AttachedPusherIds != null && !boulder.AttachedPusherIds.Contains(entity.Id))
+                                    float distToLock = Vector3.Distance(transform.Position, tTrans.Position);
+                                    if (distToLock <= 4.5f)
                                     {
-                                        boulder.AttachedPusherIds.Add(entity.Id);
+                                        if (world.HasComponent<HostileCreatureComponent>(tEnt))
+                                            minion.State = MinionState.Attacking;
+                                        else if (world.HasComponent<CarryableComponent>(tEnt))
+                                            minion.State = MinionState.Carrying;
+                                        else if (world.HasComponent<PushableBoulderComponent>(tEnt))
+                                            minion.State = MinionState.Pushing;
+
+                                        snappedTarget = true;
                                     }
-                                    world.AddComponent(boulderEntity, boulder);
-                                    snappedTarget = true;
-                                    break;
+                                }
+                            }
+
+                            // Check Pushable Boulder Target
+                            if (!snappedTarget)
+                            {
+                                foreach (var boulderEntity in world.Query<PushableBoulderComponent, Transform3DComponent>())
+                                {
+                                    var boulderTrans = world.GetComponent<Transform3DComponent>(boulderEntity);
+                                    var boulder = world.GetComponent<PushableBoulderComponent>(boulderEntity);
+
+                                    if (!boulder.IsComplete && Vector3.Distance(transform.Position, boulderTrans.Position) <= 2.8f)
+                                    {
+                                        minion.State = MinionState.Pushing;
+                                        minion.TargetEntityId = boulderEntity.Id;
+                                        if (boulder.AttachedPusherIds != null && !boulder.AttachedPusherIds.Contains(entity.Id))
+                                        {
+                                            boulder.AttachedPusherIds.Add(entity.Id);
+                                        }
+                                        world.AddComponent(boulderEntity, boulder);
+                                        snappedTarget = true;
+                                        break;
+                                    }
                                 }
                             }
 
@@ -121,7 +161,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                                 }
                             }
 
-                            // Check Carryable / Plank Target
+                            // Check Carryable Target
                             if (!snappedTarget)
                             {
                                 foreach (var carryEntity in world.Query<CarryableComponent, Transform3DComponent>())

@@ -64,15 +64,17 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 {
                     camera.Target = targetTransform.Position + camera.TargetOffset;
 
-                    // Orient camera towards Lock-On target if active
+                    // Orient camera towards Lock-On target if active (wrapped angle to prevent 360 spin bug!)
                     if (lockedTargetId != -1)
                     {
                         var lockEnt = world.GetEntities().FirstOrDefault(e => e.Id == lockedTargetId);
                         if (lockEnt != null && world.TryGetComponent<Transform3DComponent>(lockEnt, out var lockTrans))
                         {
-                            Vector3 dir = lockTrans.Position - camera.Target;
+                            Vector3 lockPos = lockTrans.Position + new Vector3(0f, 1.8f, 0f);
+                            Vector3 dir = lockPos - camera.Target;
                             float desiredYaw = MathF.Atan2(dir.X, dir.Z);
-                            camera.Yaw = MathHelper.Lerp(camera.Yaw, desiredYaw, 8.0f * deltaTime);
+                            float deltaYaw = MathHelper.WrapAngle(desiredYaw - camera.Yaw);
+                            camera.Yaw += deltaYaw * MathF.Min(1.0f, 8.0f * deltaTime);
                         }
                     }
 

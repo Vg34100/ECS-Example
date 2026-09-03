@@ -22,7 +22,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                 if (creature.IsDead) continue;
 
-                // 1. WOLLYWOG STOMPER BEAST (Smooth Parabolic Air Leap Arc)
+                // 1. WOLLYWOG STOMPER BEAST (Smooth Air Leap & Hover Apex Telegraph)
                 if (creature.IsStomper)
                 {
                     switch (creature.State)
@@ -34,7 +34,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                             {
                                 creature.AttackTimer = 0f;
                                 creature.State = CreatureState.Jumping;
-                                creature.StateTimer = 1.6f;
+                                creature.StateTimer = 2.2f; // Extended jump duration for clear warning
                                 creature.JumpStartPos = transform.Position;
 
                                 Vector3 targetPos = transform.Position;
@@ -48,12 +48,31 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                         case CreatureState.Jumping:
                             creature.StateTimer -= deltaTime;
-                            float totalDuration = 1.6f;
+                            float totalDuration = 2.2f;
                             float t = MathHelper.Clamp(1.0f - (creature.StateTimer / totalDuration), 0f, 1f);
 
-                            // Smooth 3D Parabolic Leap Trajectory
+                            // Smooth 3D Trajectory with Hovering Apex at top of leap
                             Vector3 horizPos = Vector3.Lerp(creature.JumpStartPos, creature.StompTargetPos, t);
-                            float arcHeight = MathF.Sin(t * MathF.PI) * 9.5f;
+                            float arcHeight;
+
+                            if (t < 0.4f)
+                            {
+                                // Ascend phase
+                                float subT = t / 0.4f;
+                                arcHeight = MathF.Sin(subT * MathF.PI * 0.5f) * 5.5f;
+                            }
+                            else if (t < 0.75f)
+                            {
+                                // Hover Apex Phase (gives player clear warning to run!)
+                                float hoverJitter = (float)MathF.Sin(t * 30f) * 0.2f;
+                                arcHeight = 5.5f + hoverJitter;
+                            }
+                            else
+                            {
+                                // Fast Slam Down phase
+                                float subT = (t - 0.75f) / 0.25f;
+                                arcHeight = (1.0f - subT) * 5.5f;
+                            }
 
                             transform.Position = new Vector3(horizPos.X, 0.6f + arcHeight, horizPos.Z);
 

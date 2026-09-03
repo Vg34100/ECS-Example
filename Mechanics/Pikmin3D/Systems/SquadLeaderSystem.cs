@@ -69,7 +69,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                     }
                     else
                     {
-                        // Find nearest interactable entity (Creatures, Carryables, Treasures, Boulders, Mushroom Pads)
+                        // Find nearest interactable entity within max 14m range
                         var candidates = new List<(Entity Ent, Vector3 Pos)>();
 
                         foreach (var cEnt in world.Query<HostileCreatureComponent, Transform3DComponent>())
@@ -91,39 +91,62 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         }
 
                         var match = candidates.OrderBy(c => Vector3.Distance(transform.Position, c.Pos)).FirstOrDefault();
-                        if (match.Ent != null && Vector3.Distance(transform.Position, match.Pos) <= 16f)
+                        if (match.Ent != null && Vector3.Distance(transform.Position, match.Pos) <= 14f)
                         {
                             leader.LockedTargetEntityId = match.Ent.Id;
                         }
                     }
                 }
 
-                // Lock-On Aim Position vs Manual Aim
+                // Check Lock-On Target Max Distance Limit (14.0m max)
                 if (leader.LockedTargetEntityId != -1)
                 {
                     var lockedEnt = world.GetEntities().FirstOrDefault(e => e.Id == leader.LockedTargetEntityId);
                     if (lockedEnt != null && world.TryGetComponent<Transform3DComponent>(lockedEnt, out var lockedTrans))
                     {
-                        leader.AimTargetPosition = lockedTrans.Position;
+                        float targetDist = Vector3.Distance(transform.Position, lockedTrans.Position);
+
+                        if (targetDist <= 14.0f)
+                        {
+                            // Clamp aim to selected minion's max throw distance
+                            float maxThrowDist = leader.SelectedType == MinionType.Yellow ? 14.0f : 9.5f;
+                            Vector3 dir = lockedTrans.Position - transform.Position;
+                            if (dir.Length() > maxThrowDist)
+                            {
+                                leader.AimTargetPosition = transform.Position + Vector3.Normalize(dir) * maxThrowDist;
+                            }
+                            else
+                            {
+                                leader.AimTargetPosition = lockedTrans.Position;
+                            }
+                        }
+                        else
+                        {
+                            // Automatically disengage Lock-On if player walked out of max range!
+                            leader.LockedTargetEntityId = -1;
+                        }
                     }
                     else
                     {
                         leader.LockedTargetEntityId = -1;
                     }
                 }
-                else
+
+                if (leader.LockedTargetEntityId == -1)
                 {
+                    float maxThrowDist = leader.SelectedType == MinionType.Yellow ? 14.0f : 9.5f;
                     Vector2 rightStick = gamePad.ThumbSticks.Right;
+
                     if (rightStick.LengthSquared() > 0.04f)
                     {
                         Vector3 stickAim = new Vector3(rightStick.X, 0f, -rightStick.Y);
                         stickAim = Vector3.Transform(stickAim, Matrix.CreateRotationY(cameraYaw));
-                        leader.AimTargetPosition = transform.Position + stickAim * (leader.AimDistance * 1.2f);
+                        leader.AimTargetPosition = transform.Position + stickAim * maxThrowDist;
                     }
                     else
                     {
                         Vector3 forwardDir = Vector3.Transform(Vector3.Forward, Matrix.CreateRotationY(transform.Rotation.Y));
-                        leader.AimTargetPosition = transform.Position + forwardDir * leader.AimDistance;
+                        leader.AimTargetPosition = transform.Position + forwardDir * MathF.Min(leader.AimDistance, maxThrowDist);
                     }
                 }
                 leader.AimTargetPosition.Y = 0.25f;
@@ -294,7 +317,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                             minionComp.State = MinionState.Thrown;
                             minionComp.Velocity = horizontalVelocity + new Vector3(0f, verticalVelocity, 0f);
-                            minionComp.TargetEntityId = -1;
+                            minionComp.TargetEntityId = leader.LockedTargetEntityId;
 
                             world.AddComponent(minionToThrow.Entity, minionComp);
                             world.AddComponent(minionToThrow.Entity, minionTrans);
@@ -334,7 +357,6 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                                 float swarmAggroRadius = 2.5f;
 
-                                // Check Boulder interaction during swarm
                                 foreach (var bEnt in world.Query<PushableBoulderComponent, Transform3DComponent>())
                                 {
                                     var bTrans = world.GetComponent<Transform3DComponent>(bEnt);
