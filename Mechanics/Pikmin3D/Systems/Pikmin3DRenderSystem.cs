@@ -420,6 +420,8 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             }
 
             // (15) RENDER DELIVERY SUMMARY BANNER EFFECT POPUPS AT TOP OF SCREEN
+            var expiredBanners = new System.Collections.Generic.List<Entity>();
+
             foreach (var bannerEnt in world.Query<DeliveryBannerEffectComponent>())
             {
                 var banner = world.GetComponent<DeliveryBannerEffectComponent>(bannerEnt);
@@ -434,12 +436,17 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 banner.Lifetime -= 0.016f;
                 if (banner.Lifetime <= 0f)
                 {
-                    world.RemoveEntity(bannerEnt);
+                    expiredBanners.Add(bannerEnt);
                 }
                 else
                 {
                     world.AddComponent(bannerEnt, banner);
                 }
+            }
+
+            foreach (var bannerEnt in expiredBanners)
+            {
+                world.RemoveEntity(bannerEnt);
             }
 
             _spriteBatch.End();
