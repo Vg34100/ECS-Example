@@ -13,6 +13,7 @@ using ECS_Base.Mechanics.Rendering3D.Components;
 using ECS_Base.Mechanics.Rendering3D.Systems;
 using ECS_Base.Mechanics.UI.Components;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace ECS_Base.GameConfigs.Prototypes
 {
