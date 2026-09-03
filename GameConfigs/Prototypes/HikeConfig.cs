@@ -26,8 +26,8 @@ using ECS_Base.Mechanics.Hike.Presentation;
 namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
-    /// Vector Hike Prototype: A 2D cozy adventure platformer inspired by A Short Hike.
-    /// Features vertical mountain exploration, wall-climbing, gliding, air-dashing, slope-surfing, vector slingshots, sonar echo pulse, gravity caves, campfires, summit victory, CRT vector shader, parallax silhouettes, particles, and dialogue.
+    /// Vector Hike Prototype & Master 25-Feature Test Platformer Engine.
+    /// Features 10-Sector mountain test layout, reusable ECS components, Vector Arena Main Menu, and full feature suite.
     /// </summary>
     public class HikeConfig : IGameConfig
     {
@@ -51,18 +51,31 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new GlidingSystem());
             systemManager.AddSystem(new WallClimbSystem());
             systemManager.AddSystem(new AirDashSystem());
+            systemManager.AddSystem(new GroundPoundSystem());
             systemManager.AddSystem(new SlopeSurfingSystem());
             systemManager.AddSystem(new TetherSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new WindZoneSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new GravityZoneSystem());
             systemManager.AddSystem(new CampfireSystem());
             systemManager.AddSystem(new FeatherPickupSystem());
+
+            // Interactive Environment ECS Systems
+            systemManager.AddSystem(new CrumblingPlatformSystem());
+            systemManager.AddSystem(new ConveyorBeltSystem());
+            systemManager.AddSystem(new PhasePlatformSystem());
+            systemManager.AddSystem(new SeesawPulleySystem());
+            systemManager.AddSystem(new WeightSwitchSystem());
+            systemManager.AddSystem(new WaterOrbSystem());
+            systemManager.AddSystem(new StalactiteSystem());
+            systemManager.AddSystem(new BreakableWallSystem());
+
             systemManager.AddSystem(new MovementSystem());
             systemManager.AddSystem(new AvatarRotationSystem());
             systemManager.AddSystem(new StaminaSystem());
             systemManager.AddSystem(new DialogueSystem());
             systemManager.AddSystem(new SonarPulseSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new HikeParticleSystem(game.GraphicsDevice, cameraSystem));
+            systemManager.AddSystem(new CameraShakeSystem());
 
             var collisionSystem = new CollisionSystem();
             systemManager.AddSystem(collisionSystem);
@@ -79,7 +92,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 Curvature = 0.025f
             });
 
-            // Camera entity (tracks player smoothly with wide viewport)
+            // Camera entity (tracks player smoothly with wide viewport & screen shake)
             var camera = world.CreateEntity();
             world.AddComponent(camera, new CameraComponent(
                 initialPosition: new Vector2(400, 500),
@@ -88,6 +101,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 zoom: 1.15f,
                 dampeningThreshold: 2f
             ));
+            world.AddComponent(camera, new CameraShakeComponent(maxOffset: 16f, decayRate: 2.5f));
 
             // Player (Vector Hiker Avatar)
             var player = world.CreateEntity();
@@ -104,14 +118,15 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new GlidingComponent(maxFallSpeed: 70f, airSteerForce: 460f));
             world.AddComponent(player, new WallClimbComponent(climbSpeed: 115f, staminaCostPerSecond: 0.85f));
             world.AddComponent(player, new AirDashComponent(dashSpeed: 540f, dashDuration: 0.18f));
+            world.AddComponent(player, new GroundPoundComponent(slamSpeed: 950f, impactRadius: 85f));
             world.AddComponent(player, new SlopeSurfingComponent(surfSpeedBoost: 1.6f));
             world.AddComponent(player, new AvatarRotationComponent(rotationSpeed: 12f));
             world.AddComponent(player, new StaminaComponent(segmentCount: 2, staminaPerSegment: 1.5f, rechargeRate: 4.0f));
 
-            // Generate Mountain Environment (Vector shapes, updrafts, tether nodes, gravity caves, campfires, feathers, NPCs)
+            // Generate 10-Sector Mountain Test Environment
             HikeGeneratorSystem.GenerateVectorMountain(world);
 
-            // Register UI & Presentation Systems
+            // Register UI, Menu & Presentation Systems
             SpriteFont font = null;
             try { font = game.Content.Load<SpriteFont>("Default"); } catch { }
 

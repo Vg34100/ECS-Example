@@ -1,0 +1,58 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Interactive.Components;
+using ECS_Base.Mechanics.Movement.Components;
+
+namespace ECS_Base.Mechanics.Interactive.Systems
+{
+    public class WaterOrbSystem
+    {
+        private KeyboardState _previousKeyboard;
+
+        public void Update(World world, float deltaTime)
+        {
+            var keyboard = Keyboard.GetState();
+            bool jumpPressed = keyboard.IsKeyDown(Keys.Space) && !_previousKeyboard.IsKeyDown(Keys.Space);
+
+            foreach (var orbEntity in world.Query<WaterOrbComponent, PositionComponent>())
+            {
+                if (!world.TryGetComponent<PositionComponent>(orbEntity, out var orbPos) ||
+                    !world.TryGetComponent<WaterOrbComponent>(orbEntity, out var orb))
+                    continue;
+
+                foreach (var playerEntity in world.Query<PlayerController.Components.PlayerComponent, PositionComponent, VelocityComponent>())
+                {
+                    if (!world.TryGetComponent<PositionComponent>(playerEntity, out var pPos) ||
+                        !world.TryGetComponent<VelocityComponent>(playerEntity, out var vel))
+                        continue;
+
+                    float dist = Vector2.Distance(pPos.Value + new Vector2(13, 17), orbPos.Value);
+
+                    if (dist <= orb.Radius)
+                    {
+                        // Swimming flotation inside Water Orb
+                        vel.Value *= 0.88f; // Water drag
+
+                        if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) vel.Value.X -= 320f * deltaTime;
+                        if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) vel.Value.X += 320f * deltaTime;
+                        if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)) vel.Value.Y -= 320f * deltaTime;
+                        if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down)) vel.Value.Y += 320f * deltaTime;
+
+                        // Jump launch out of Water Orb!
+                        if (jumpPressed)
+                        {
+                            Vector2 launchDir = vel.Value.Length() > 20f ? Vector2.Normalize(vel.Value) : new Vector2(0, -1f);
+                            vel.Value = launchDir * orb.LaunchSpeed;
+                        }
+
+                        world.AddComponent(playerEntity, vel);
+                    }
+                }
+            }
+
+            _previousKeyboard = keyboard;
+        }
+    }
+}
