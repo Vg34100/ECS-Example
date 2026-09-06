@@ -783,6 +783,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             try
             {
+                VectorSaveService.LoadSettings();
+                VectorAudioService.MasterVolume = VectorSaveService.Settings.MasterVolume;
+                VectorAudioService.SfxVolume = VectorSaveService.Settings.SfxVolume;
+                VectorAudioService.MusicVolume = VectorSaveService.Settings.MusicVolume;
+                VectorAudioService.Muted = VectorSaveService.Settings.Muted;
                 if (!File.Exists(SavePath)) return;
                 var saved = JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(File.ReadAllText(SavePath), new JsonSerializerOptions { IncludeFields = true });
                 meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
@@ -797,7 +802,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static void Save(ArenaMetaProgressionComponent meta)
         {
-            try { Directory.CreateDirectory(Path.GetDirectoryName(SavePath)); File.WriteAllText(SavePath, JsonSerializer.Serialize(meta, new JsonSerializerOptions { IncludeFields = true })); } catch { }
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(SavePath));
+                File.WriteAllText(SavePath, JsonSerializer.Serialize(meta, new JsonSerializerOptions { IncludeFields = true }));
+                VectorSaveService.SaveSettings();
+            }
+            catch { }
         }
     }
 
