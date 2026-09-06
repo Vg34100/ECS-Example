@@ -169,8 +169,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Draw(World world)
         {
+            Rectangle activeArena = _arena;
+            foreach (var cam in world.Query<SectorCameraComponent>())
+            {
+                activeArena = world.GetComponent<SectorCameraComponent>(cam).SectorBounds;
+                break;
+            }
+
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
-            _spriteBatch.Draw(_pixel, _arena, new Color(34, 24, 42));
+            _spriteBatch.Draw(_pixel, activeArena, new Color(34, 24, 42));
             foreach (var entity in world.Query<ArenaTrailComponent>())
             {
                 var trail = world.GetComponent<ArenaTrailComponent>(entity);
@@ -265,13 +272,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
             }
 
-            // Hazard Lasers: vibrant red beams
+            // Hazard Lasers: clean vibrant red beams
             foreach (var laserEntity in world.Query<HazardLaserComponent>())
             {
                 var laser = world.GetComponent<HazardLaserComponent>(laserEntity);
                 if (!laser.IsActive) continue;
-                DrawLine(laser.Start, laser.End, new Color(255, 65, 85, 235), laser.Thickness);
-                DrawLine(laser.Start, laser.End, Color.White, 1f);
+                DrawLine(laser.Start, laser.End, new Color(255, 65, 85, 220), laser.Thickness);
+            }
+
+            // Exit Beacons: glowing golden extraction portal
+            foreach (var exitEntity in world.Query<ArenaStoryExitBeaconComponent, PositionComponent>())
+            {
+                var beacon = world.GetComponent<ArenaStoryExitBeaconComponent>(exitEntity);
+                float radius = beacon.Radius > 0f ? beacon.Radius : 65f;
+                Vector2 center = world.GetComponent<PositionComponent>(exitEntity).Value + new Vector2(24f, 24f);
+                Color portalGold = new Color(255, 215, 90, 230);
+                DrawSmoothCircle(center, radius, new Color(255, 215, 90, 35));
+                DrawPolygon(Octagon(center, radius), portalGold, 2.5f);
+                DrawSmoothCircle(center, radius * 0.45f, new Color(255, 240, 160, 70));
             }
 
             // The Relay is an authored mission objective, not just another invisible target.

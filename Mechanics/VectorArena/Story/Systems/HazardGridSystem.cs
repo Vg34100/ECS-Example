@@ -44,13 +44,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Systems
 
                 if (laser.SweepSpeed != 0f)
                 {
-                    laser.SweepAngle += laser.SweepSpeed * deltaTime;
-                    // Rotate end point around start
-                    Vector2 baseDir = laser.End - laser.Start;
-                    float length = baseDir.Length();
-                    float baseAngle = MathF.Atan2(baseDir.Y, baseDir.X);
-                    float curAngle = baseAngle + laser.SweepAngle;
-                    laser.End = laser.Start + new Vector2(MathF.Cos(curAngle), MathF.Sin(curAngle)) * length;
+                    laser.CycleTimer += deltaTime;
+                    float baseAngle = MathF.Atan2(laser.End.Y - laser.Start.Y, laser.End.X - laser.Start.X);
+                    float length = Vector2.Distance(laser.Start, laser.End);
+                    float offset = MathF.Sin(laser.CycleTimer * laser.SweepSpeed) * 0.45f;
+                    laser.End = laser.Start + new Vector2(MathF.Cos(baseAngle + offset), MathF.Sin(baseAngle + offset)) * length;
                 }
 
                 if (laser.IsActive && hasPlayer)

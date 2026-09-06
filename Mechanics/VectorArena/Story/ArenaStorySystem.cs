@@ -37,7 +37,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
     public struct ArenaStoryObstacleComponent { }
     /// <summary>Marks siege hostiles that navigate to the relay instead of merely chasing the player.</summary>
     public struct ArenaStoryRelayTargetComponent { }
-    public struct ArenaStoryExitBeaconComponent { public float Radius; public ArenaStoryExitBeaconComponent(float radius = 34f) { Radius = radius; } }
+    public struct ArenaStoryExitBeaconComponent { public float Radius; public ArenaStoryExitBeaconComponent(float radius = 65f) { Radius = radius > 0f ? radius : 65f; } }
     public struct ArenaStoryGateComponent { public float CloseAt; public bool Closed; public ArenaStoryGateComponent(float closeAt) { CloseAt = closeAt; Closed = false; } }
     public struct ArenaStoryPylonComponent { public int Beat; public bool Lit; public ArenaStoryPylonComponent(int beat) { Beat = beat; Lit = false; } }
     /// <summary>Reusable authored mover: debris translates between two positions and changes the open lane.</summary>
@@ -197,6 +197,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         {
             ClearStoryBattlefield(world);
             ClearStoryDialogue(world);
+            foreach (var entity in world.Query<SectorCameraComponent>().ToList()) world.RemoveEntity(entity);
             foreach (var entity in world.Query<ArenaStoryComponent>())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
@@ -220,20 +221,26 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 story.Active = true; story.AwaitingBriefing = false; story.Failed = false; story.Spawned = 0; story.SpawnTimer = .7f; story.Elapsed = 0f; story.FirstEventSent = false; story.HalfEventSent = false; story.FinaleCollapseStarted = false; story.FinaleCollapseRemaining = -1f; story.TitleCardRemaining = 2.6f;
                 if (story.Mission == 3) story.RouteChoice = routeChoice == 1;
                 story.KillsAtStart = GetRun(world).Kills;
-                story.Remaining = story.Mission == 1 ? 42f : story.Mission == 2 ? 34f : 999f;
+                story.Remaining = story.Mission == 2 ? 34f : 999f;
                 ClearMissionEnvironment(world);
                 ConfigureMissionLoadout(world, story);
                 BuildMissionArena(world, story);
                 world.AddComponent(entity, CreateObjective(story));
+                Vector2 playerSpawn = story.Mission == 1 ? new Vector2(100, 270) : new Vector2(472, 262);
                 foreach (var player in world.Query<PlayerComponent>())
                 {
-                    world.AddComponent(player, new StoryPlayerStateComponent(3, new Vector2(472, 262)));
+                    world.AddComponent(player, new StoryPlayerStateComponent(3, playerSpawn));
+                    if (world.TryGetComponent<PositionComponent>(player, out var pos))
+                    {
+                        pos.Value = playerSpawn;
+                        world.AddComponent(player, pos);
+                    }
                 }
                 var sectorCamEntity = world.Query<SectorCameraComponent>().FirstOrDefault();
                 if (sectorCamEntity == null) sectorCamEntity = world.CreateEntity();
                 world.AddComponent(sectorCamEntity, new SectorCameraComponent(
                     story.Mission == 1 ? CameraFramingMode.PlayerFollow : CameraFramingMode.ArenaLock,
-                    new Rectangle(0, 0, story.Mission == 1 ? 1400 : 960, 540)
+                    new Rectangle(0, 0, story.Mission == 1 ? 2800 : 960, 540)
                 ));
                 if (story.Mission == 2) SpawnRelay(world);
                 if (story.Mission == 4) SpawnWatcher(world);
@@ -270,7 +277,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         private static CampaignObjectiveComponent CreateObjective(ArenaStoryComponent story) => story.Mission switch
         {
             0 => new CampaignObjectiveComponent(CampaignObjectiveType.Defend, 3),
-            1 => new CampaignObjectiveComponent(CampaignObjectiveType.ReachExit, 1, 42f),
+            1 => new CampaignObjectiveComponent(CampaignObjectiveType.ReachExit, 1),
             2 => new CampaignObjectiveComponent(CampaignObjectiveType.Defend, 34, 34f),
             3 => new CampaignObjectiveComponent(CampaignObjectiveType.Eliminate, story.RouteChoice ? 16 : 10),
             _ => new CampaignObjectiveComponent(CampaignObjectiveType.Boss, 1)
@@ -339,7 +346,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 2 => ordinal % 5 == 0 ? ArenaEnemyRole.Turret : ordinal % 3 == 0 ? ArenaEnemyRole.Shielder : ArenaEnemyRole.Shooter,
                 _ => storyRoute(world) ? ordinal % 3 == 0 ? ArenaEnemyRole.Warder : ArenaEnemyRole.Shielder : ordinal % 3 == 0 ? ArenaEnemyRole.Charger : ArenaEnemyRole.Sprayer
             };
-            var spawned = ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), role, FindPlayerCenter(world));
+            Vector2 playerCenter = FindPlayerCenter(world);
+            Rectangle spawnArena = mission == 1
+                ? new Rectangle((int)Math.Max(30f, playerCenter.X - 350f), 30, (int)Math.Min(Math.Max(200f, 2750f - playerCenter.X), 800f), 480)
+                : new Rectangle(0, 0, 960, 540);
+            var spawned = ArenaRunSystem.SpawnEnemy(world, spawnArena, role, playerCenter);
             if (mission == 2 && spawned != null) world.AddComponent(spawned, new ArenaStoryRelayTargetComponent());
         }
 
@@ -388,24 +399,25 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         private static void UpdateDebrisRun(World world, ref ArenaStoryComponent story, float deltaTime)
         {
-            // The corridor is authored around a shifting, visible cyan route: the guide lights
-            // and blocking debris use the exact same oscillation rather than a survival timer.
-            UpdateMovingDebris(world, story.Elapsed);
-            UpdateSafeRouteGuides(world, story.Elapsed);
-            foreach (var gateEntity in world.Query<ArenaStoryGateComponent, ArenaVisualComponent>().ToList())
+            Vector2 playerPos = FindPlayerCenter(world);
+
+            if (!story.FirstEventSent && story.Elapsed > 1.2f)
             {
-                var gate = world.GetComponent<ArenaStoryGateComponent>(gateEntity);
-                if (gate.Closed || story.Elapsed < gate.CloseAt) continue;
-                gate.Closed = true; world.AddComponent(gateEntity, gate);
-                if (!world.HasComponent<ColliderComponent>(gateEntity) && world.TryGetComponent<ArenaVisualComponent>(gateEntity, out var visual))
-                {
-                    world.AddComponent(gateEntity, new ColliderComponent(new Rectangle(0, 0, (int)visual.BaseSize.X, (int)visual.BaseSize.Y), ColliderComponent.ColliderType.Static));
-                    visual.FillColor = new Color(238, 114, 99); world.AddComponent(gateEntity, visual);
-                    StartEventDialogue(world, "DEBRIS GATE CLOSING—STAY ON THE OPEN VECTOR.");
-                    VectorAudioService.PlayWarning();
-                }
+                story.FirstEventSent = true;
+                StartEventDialogue(world, "DEBRIS RUN INITIATED. NAVIGATE EAST THROUGH THE TRENCH TO THE GOLD BEACON.");
             }
-            if (!story.FirstEventSent && story.Elapsed > 3f) { story.FirstEventSent = true; StartEventDialogue(world, "EXIT BEACON ACQUIRED. REACH THE GOLD VECTOR BEFORE THE FIELD CLOSES."); }
+
+            if (!story.HalfEventSent && playerPos.X > 1300f)
+            {
+                story.HalfEventSent = true;
+                StartEventDialogue(world, "HALFWAY POINT REACHED! SECURITY LASERS DETECTED AHEAD—TIME YOUR APPROACH.");
+            }
+
+            if (playerPos.X > 2400f && !story.FinaleCollapseStarted)
+            {
+                story.FinaleCollapseStarted = true;
+                StartEventDialogue(world, "EXTRACTION BEACON IN SIGHT! ENTER THE GOLD VECTOR TO ENGAGE HYPERDRIVE.");
+            }
         }
 
         private static void UpdateWatcherEvents(World world, ref ArenaStoryComponent story, float deltaTime)
@@ -525,23 +537,32 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     AddStoryPylon(world, new Vector2(750, 146), 1);
                     AddStoryPylon(world, new Vector2(450, 438), 2);
                     break;
-                case 1: // Debris Run: staggered chunks form a clear moving corridor.
-                    AddStoryWall(world, new Rectangle(112, 78, 230, 46), wall);
-                    AddStoryWall(world, new Rectangle(426, 0, 52, 198), wall);
-                    AddStoryWall(world, new Rectangle(694, 118, 188, 48), wall);
-                    AddStoryWall(world, new Rectangle(150, 354, 210, 52), wall);
-                    AddStoryWall(world, new Rectangle(494, 372, 54, 168), wall);
-                    AddStoryWall(world, new Rectangle(708, 422, 170, 44), wall);
-                    AddStoryGate(world, new Rectangle(362, 278, 42, 134), 8f);
-                    AddStoryGate(world, new Rectangle(588, 72, 42, 136), 16f);
-                    AddMovingDebris(world, new Rectangle(430, 208, 44, 78), new Vector2(430, 208), new Vector2(430, 302), 4.8f, .15f);
-                    AddMovingDebris(world, new Rectangle(610, 258, 48, 92), new Vector2(610, 258), new Vector2(610, 152), 5.6f, .55f);
-                    AddSafeRouteGuide(world, new Vector2(474, 286), new Vector2(532, 286), 4.8f, .15f);
-                    AddSafeRouteGuide(world, new Vector2(562, 304), new Vector2(604, 246), 5.6f, .55f);
-                    AddSafeRouteGuide(world, new Vector2(666, 300), new Vector2(780, 394), 4.2f, .3f);
-                    AddHazardLaser(world, new Vector2(370, 140), new Vector2(470, 240), 3.4f, 0.32f, 15f);
-                    AddHazardLaser(world, new Vector2(620, 260), new Vector2(700, 380), 4.0f, -0.32f, 15f);
-                    AddStoryExit(world, new Vector2(864, 474));
+                case 1: // Debris Run: 2800px Star Fox trench run!
+                    // Outer solid boundaries enclosing the full 2800x540 trench
+                    AddStoryWall(world, new Rectangle(0, 0, 2800, 24), wall);
+                    AddStoryWall(world, new Rectangle(0, 516, 2800, 24), wall);
+                    AddStoryWall(world, new Rectangle(0, 0, 24, 540), wall);
+                    AddStoryWall(world, new Rectangle(2776, 0, 24, 540), wall);
+
+                    // Segment 1 (X: 450 to 850): Asteroid obstacles
+                    AddStoryWall(world, new Rectangle(480, 24, 64, 250), wall);
+                    AddStoryWall(world, new Rectangle(820, 266, 64, 250), wall);
+
+                    // Segment 2 (X: 1150 to 1550): Slalom barriers leaving wide center corridor
+                    AddStoryWall(world, new Rectangle(1180, 24, 54, 180), wall);
+                    AddStoryWall(world, new Rectangle(1180, 336, 54, 180), wall);
+                    AddStoryWall(world, new Rectangle(1520, 160, 68, 220), wall);
+
+                    // Segment 3 (X: 1850 to 2200): Timed security laser fence
+                    AddStoryWall(world, new Rectangle(1880, 24, 50, 160), wall);
+                    AddStoryWall(world, new Rectangle(1880, 356, 50, 160), wall);
+                    AddHazardLaser(world, new Vector2(1905, 184), new Vector2(1905, 356), cycleDuration: 3.2f, sweepSpeed: 0f, damage: 15f);
+
+                    AddStoryWall(world, new Rectangle(2250, 24, 50, 230), wall);
+                    AddStoryWall(world, new Rectangle(2420, 286, 50, 230), wall);
+
+                    // Segment 4 (X: 2650, Y: 270): Golden Extraction Beacon
+                    AddStoryExit(world, new Vector2(2650, 270));
                     break;
                 case 2: // Siege: symmetric relay cover, with open attack lanes into the core.
                     AddStoryWall(world, new Rectangle(324, 180, 104, 34), wall);
@@ -652,10 +673,10 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         {
             var exit = world.CreateEntity();
             world.AddComponent(exit, new ArenaStoryObstacleComponent());
-            world.AddComponent(exit, new ArenaStoryExitBeaconComponent());
-            world.AddComponent(exit, new PositionComponent(center.X - 18f, center.Y - 18f));
-            world.AddComponent(exit, new ArenaVisualComponent(new Vector2(36f), new Color(255, 215, 112), Color.Black, 2.5f, ArenaGlyphType.Diamond));
-            world.AddComponent(exit, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .18f, pulseFrequency: 2.4f));
+            world.AddComponent(exit, new ArenaStoryExitBeaconComponent(65f));
+            world.AddComponent(exit, new PositionComponent(center.X - 24f, center.Y - 24f));
+            world.AddComponent(exit, new ArenaVisualComponent(new Vector2(48f), new Color(255, 215, 112), Color.Black, 3f, ArenaGlyphType.Diamond));
+            world.AddComponent(exit, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .25f, pulseFrequency: 3.0f));
         }
 
         private static void AddHazardLaser(World world, Vector2 start, Vector2 end, float cycleDuration = 0f, float sweepSpeed = 0f, float damage = 15f)
@@ -667,12 +688,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         private static bool PlayerReachedExit(World world)
         {
+            Vector2 playerCenter = FindPlayerCenter(world);
             foreach (var exit in world.Query<ArenaStoryExitBeaconComponent, PositionComponent>())
-            foreach (var player in world.Query<PlayerComponent, PositionComponent>())
             {
                 var beacon = world.GetComponent<ArenaStoryExitBeaconComponent>(exit);
-                Vector2 exitCenter = world.GetComponent<PositionComponent>(exit).Value + new Vector2(18f);
-                if (Vector2.DistanceSquared(FindPlayerCenter(world), exitCenter) <= beacon.Radius * beacon.Radius)
+                float radius = beacon.Radius > 0f ? beacon.Radius : 65f;
+                Vector2 exitCenter = world.GetComponent<PositionComponent>(exit).Value + new Vector2(24f, 24f);
+                if (Vector2.Distance(playerCenter, exitCenter) <= radius)
                 {
                     VectorAudioService.PlayUplinkComplete();
                     return true;
@@ -857,6 +879,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                             CampaignObjectiveType.Eliminate => $"{Math.Min(objective.Current, objective.Required)}/{objective.Required}",
                             CampaignObjectiveType.Survive => $"SURVIVE {MathF.Ceiling(objective.RemainingSeconds):0}s",
                             CampaignObjectiveType.Defend => $"HOLD {MathF.Ceiling(objective.RemainingSeconds):0}s",
+                            CampaignObjectiveType.ReachExit => GetExitDistanceText(world),
                             CampaignObjectiveType.Boss => objective.Current > 0 ? "LOCK BROKEN" : "ENGAGE",
                             _ => string.Empty
                         };
@@ -904,6 +927,19 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         { foreach (var entity in world.Query<ArenaEnemyComponent>().ToList()) if (!world.HasComponent<PlayerComponent>(entity)) world.RemoveEntity(entity); }
         private static ArenaRunComponent GetRun(World world) { foreach (var e in world.Query<ArenaRunComponent>()) return world.GetComponent<ArenaRunComponent>(e); return default; }
         private static Vector2 FindPlayerCenter(World world) { foreach (var e in world.Query<PlayerComponent, PositionComponent>()) return world.GetComponent<PositionComponent>(e).Value + new Vector2(14); return new Vector2(480, 270); }
+        private static string GetExitDistanceText(World world)
+        {
+            Vector2 playerPos = FindPlayerCenter(world);
+            foreach (var e in world.Query<ArenaStoryExitBeaconComponent, PositionComponent>())
+            {
+                var beacon = world.GetComponent<ArenaStoryExitBeaconComponent>(e);
+                float radius = beacon.Radius > 0f ? beacon.Radius : 65f;
+                var pos = world.GetComponent<PositionComponent>(e).Value + new Vector2(24f, 24f);
+                float dist = MathF.Max(0f, Vector2.Distance(playerPos, pos) - radius);
+                return $"DISTANCE {dist:0}m";
+            }
+            return "ESCAPE SECTOR";
+        }
         private static bool storyRoute(World world) { foreach (var e in world.Query<ArenaStoryComponent>()) return world.GetComponent<ArenaStoryComponent>(e).RouteChoice; return false; }
     }
 }

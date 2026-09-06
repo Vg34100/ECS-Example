@@ -1809,7 +1809,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var position = world.GetComponent<PositionComponent>(entity).Value;
                 var collider = world.GetComponent<ColliderComponent>(entity).Bounds;
                 Rectangle bounds = new Rectangle((int)position.X + collider.X, (int)position.Y + collider.Y, collider.Width, collider.Height);
-                bool touchedArenaEdge = bounds.Left <= _arena.Left || bounds.Right >= _arena.Right || bounds.Top <= _arena.Top || bounds.Bottom >= _arena.Bottom;
+                Rectangle activeArena = _arena;
+                foreach (var cam in world.Query<SectorCameraComponent>()) { activeArena = world.GetComponent<SectorCameraComponent>(cam).SectorBounds; break; }
+                bool touchedArenaEdge = bounds.Left <= activeArena.Left || bounds.Right >= activeArena.Right || bounds.Top <= activeArena.Top || bounds.Bottom >= activeArena.Bottom;
                 bool stopped = world.TryGetComponent<VelocityComponent>(entity, out var velocity) && velocity.Value.LengthSquared() < 1f;
                 if (touchedArenaEdge && world.TryGetComponent<BoundsBounceComponent>(entity, out var bounce) && bounce.RemainingBounces > 0) continue;
                 if (projectile.PreviousPosition != Vector2.Zero && (stopped || touchedArenaEdge))
@@ -1896,10 +1898,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (ArenaRunSystem.IsGameOver(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerBounds)) return;
             var removals = new List<Entity>();
+            Rectangle activeArena = _arena;
+            foreach (var cam in world.Query<SectorCameraComponent>()) { activeArena = world.GetComponent<SectorCameraComponent>(cam).SectorBounds; break; }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent, ColliderComponent>())
             {
                 var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
-                if (!Bounds(world, entity).Intersects(_arena))
+                if (!Bounds(world, entity).Intersects(activeArena))
                 {
                     removals.Add(entity);
                     continue;
