@@ -33,6 +33,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly Texture2D _hexagonMask;
         private readonly Texture2D _plusMask;
         private readonly Texture2D _roundedSquareMask;
+        private readonly Texture2D _cornerMask;
         private readonly GraphicsDevice _graphicsDevice;
         private readonly CameraSystem _cameraSystem;
         private readonly Rectangle _arena;
@@ -52,6 +53,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _hexagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Hexagon);
             _plusMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Plus);
             _roundedSquareMask = CreateRoundedSquareMask(graphicsDevice);
+            _cornerMask = CreateCornerMask(graphicsDevice);
             _cameraSystem = cameraSystem;
             _arena = arena;
         }
@@ -612,7 +614,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static Texture2D CreateRoundedSquareMask(GraphicsDevice graphicsDevice)
         {
             const int size = 128, supersample = 4;
-            var texture = new Texture2D(graphicsDevice, size, size); var pixels = new Color[size * size];
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var pixels = new Color[size * size];
+            const float corner = 0.12f;
+            const float straight = 1.0f - corner;
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
             {
                 int coverage = 0;
@@ -620,12 +625,72 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     float px = MathF.Abs(((x + (sx + .5f) / supersample) / size) * 2f - 1f);
                     float py = MathF.Abs(((y + (sy + .5f) / supersample) / size) * 2f - 1f);
-                    float dx = Math.Max(px - .68f, 0f), dy = Math.Max(py - .68f, 0f);
-                    if (dx * dx + dy * dy <= .14f * .14f) coverage++;
+                    float dx = Math.Max(px - straight, 0f), dy = Math.Max(py - straight, 0f);
+                    if (dx * dx + dy * dy <= corner * corner) coverage++;
                 }
-                byte alpha = (byte)(coverage * 255 / (supersample * supersample)); pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+                byte alpha = (byte)(coverage * 255 / (supersample * supersample));
+                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
             }
-            texture.SetData(pixels); return texture;
+            texture.SetData(pixels);
+            return texture;
+        }
+
+        private static Texture2D CreateCornerMask(GraphicsDevice graphicsDevice)
+        {
+            const int size = 64, supersample = 4;
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int coverage = 0;
+                for (int sy = 0; sy < supersample; sy++) for (int sx = 0; sx < supersample; sx++)
+                {
+                    float fx = x + (sx + .5f) / supersample;
+                    float fy = y + (sy + .5f) / supersample;
+                    float dx = size - fx;
+                    float dy = size - fy;
+                    if (dx * dx + dy * dy <= size * size) coverage++;
+                }
+                byte alpha = (byte)(coverage * 255 / (supersample * supersample));
+                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+            }
+            texture.SetData(pixels);
+            return texture;
+        }
+
+        private void DrawRoundedRectPieces(int x, int y, int w, int h, int r, Color color)
+        {
+            if (w <= 0 || h <= 0) return;
+            if (r <= 0 || w < 2 * r || h < 2 * r)
+            {
+                _spriteBatch.Draw(_pixel, new Rectangle(x, y, w, h), color);
+                return;
+            }
+
+            // 4 Corner Arcs
+            _spriteBatch.Draw(_cornerMask, new Rectangle(x, y, r, r), null, color, 0f, Vector2.Zero, SpriteEffects.None, 0f);
+            _spriteBatch.Draw(_cornerMask, new Rectangle(x + w - r, y, r, r), null, color, 0f, Vector2.Zero, SpriteEffects.FlipHorizontally, 0f);
+            _spriteBatch.Draw(_cornerMask, new Rectangle(x, y + h - r, r, r), null, color, 0f, Vector2.Zero, SpriteEffects.FlipVertically, 0f);
+            _spriteBatch.Draw(_cornerMask, new Rectangle(x + w - r, y + h - r, r, r), null, color, 0f, Vector2.Zero, SpriteEffects.FlipHorizontally | SpriteEffects.FlipVertically, 0f);
+
+            // 3 Flat Fill Sections
+            _spriteBatch.Draw(_pixel, new Rectangle(x, y + r, w, h - 2 * r), color);
+            _spriteBatch.Draw(_pixel, new Rectangle(x + r, y, w - 2 * r, r), color);
+            _spriteBatch.Draw(_pixel, new Rectangle(x + r, y + h - r, w - 2 * r, r), color);
+        }
+
+        private void DrawRoundedRectangle(Vector2 position, float width, float height, Color fillColor)
+        {
+            int x = (int)MathF.Round(position.X);
+            int y = (int)MathF.Round(position.Y);
+            int w = Math.Max(1, (int)MathF.Round(width));
+            int h = Math.Max(1, (int)MathF.Round(height));
+            int r = (int)MathHelper.Clamp(MathF.Min(w, h) * 0.14f, 2f, 8f);
+
+            // Ink shadow
+            DrawRoundedRectPieces(x + 2, y + 3, w, h, r, new Color(10, 8, 14, 210));
+            // Main fill
+            DrawRoundedRectPieces(x, y, w, h, r, fillColor);
         }
 
         private static Texture2D CreatePremultipliedCircleMask(GraphicsDevice graphicsDevice)
@@ -664,6 +729,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Vector2 center = position + new Vector2(width, height) * .5f;
             if (visual.Glyph == ArenaGlyphType.Square)
             {
+                if (MathF.Abs(visual.Rotation) < 0.001f)
+                {
+                    DrawRoundedRectangle(position, width, height, visual.FillColor);
+                    return;
+                }
                 DrawRotatedGlyph(_roundedSquareMask, center + new Vector2(2f, 3f), width, height, visual.Rotation, new Color(10, 8, 14, 210));
                 DrawRotatedGlyph(_roundedSquareMask, center, width, height, visual.Rotation, visual.FillColor);
                 return;
