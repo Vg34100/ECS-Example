@@ -1864,8 +1864,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly Rectangle _arena;
         public ArenaProjectileWallCleanupSystem(Rectangle arena) { _arena = arena; }
 
-        public void Update(World world) => Update(world, 0.016f);
-
         public void Update(World world, float deltaTime)
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;

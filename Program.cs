@@ -1,4 +1,4 @@
-﻿
+
 using ECS_Base.GameConfigs;
 using System;
 using System.IO;
@@ -20,5 +20,16 @@ File.AppendAllText(debugPath, $"Config created: {config.Name}\n");
 
 System.Console.WriteLine($"Starting with configuration: {config.Name}");
 
-using var game = new ECS_Base.Game1(config);
-game.Run();
+try
+{
+    using var game = new ECS_Base.Game1(config);
+    File.AppendAllText(debugPath, "Game instance created successfully\n");
+    game.Run();
+    File.AppendAllText(debugPath, "Game.Run() finished normally\n");
+}
+catch (Exception ex)
+{
+    File.AppendAllText(debugPath, $"CRASH EXCEPTION: {ex}\n");
+    System.Console.Error.WriteLine($"FATAL CRASH: {ex}");
+    throw;
+}
