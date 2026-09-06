@@ -1,0 +1,72 @@
+using System;
+using Microsoft.Xna.Framework.Audio;
+
+namespace ECS_Base.Mechanics.Audio
+{
+    /// <summary>
+    /// Global audio service for Vector Arena & Story mode.
+    /// Supports volume controls (Master, SFX, Music) and pre-synthesizes retro effects.
+    /// </summary>
+    public static class VectorAudioService
+    {
+        public static float MasterVolume { get; set; } = 0.85f;
+        public static float SfxVolume { get; set; } = 0.90f;
+        public static float MusicVolume { get; set; } = 0.70f;
+        public static bool Muted { get; set; } = false;
+
+        private static SoundEffect _laser;
+        private static SoundEffect _explosion;
+        private static SoundEffect _hit;
+        private static SoundEffect _dash;
+        private static SoundEffect _radioChirp;
+        private static SoundEffect _uiBeep;
+        private static SoundEffect _uiConfirm;
+        private static SoundEffect _uplinkPulse;
+        private static SoundEffect _uplinkComplete;
+        private static bool _initialized = false;
+
+        public static void Initialize()
+        {
+            if (_initialized) return;
+            try
+            {
+                _laser = VectorSoundSynthesizer.CreateLaser();
+                _explosion = VectorSoundSynthesizer.CreateExplosion();
+                _hit = VectorSoundSynthesizer.CreateHit();
+                _dash = VectorSoundSynthesizer.CreateDash();
+                _radioChirp = VectorSoundSynthesizer.CreateRadioChirp();
+                _uiBeep = VectorSoundSynthesizer.CreateUiBeep(false);
+                _uiConfirm = VectorSoundSynthesizer.CreateUiBeep(true);
+                _uplinkPulse = VectorSoundSynthesizer.CreateUplinkPulse();
+                _uplinkComplete = VectorSoundSynthesizer.CreateUplinkComplete();
+                _initialized = true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[VectorAudioService] Init failed: {ex.Message}");
+            }
+        }
+
+        private static float EffectiveSfxVolume => Muted ? 0f : Math.Clamp(MasterVolume * SfxVolume, 0f, 1f);
+
+        public static void PlayLaser(float pitch = 0f, float pan = 0f) => Play(_laser, EffectiveSfxVolume * 0.75f, pitch, pan);
+        public static void PlayExplosion(float volumeMod = 1f, float pitch = 0f) => Play(_explosion, EffectiveSfxVolume * volumeMod, pitch, 0f);
+        public static void PlayHit() => Play(_hit, EffectiveSfxVolume * 0.8f, 0f, 0f);
+        public static void PlayDash() => Play(_dash, EffectiveSfxVolume * 0.9f, 0f, 0f);
+        public static void PlayRadioChirp() => Play(_radioChirp, EffectiveSfxVolume * 0.85f, 0f, 0f);
+        public static void PlayUi(bool confirm = false) => Play(confirm ? _uiConfirm : _uiBeep, EffectiveSfxVolume * 0.7f, 0f, 0f);
+        public static void PlayUplinkPulse() => Play(_uplinkPulse, EffectiveSfxVolume * 0.65f, 0f, 0f);
+        public static void PlayUplinkComplete() => Play(_uplinkComplete, EffectiveSfxVolume * 1.0f, 0f, 0f);
+
+        private static void Play(SoundEffect sfx, float volume, float pitch, float pan)
+        {
+            if (!_initialized) Initialize();
+            if (sfx == null || volume <= 0.001f) return;
+            try
+            {
+                sfx.Play(Math.Clamp(volume, 0f, 1f), Math.Clamp(pitch, -1f, 1f), Math.Clamp(pan, -1f, 1f));
+            }
+            catch { }
+        }
+    }
+}

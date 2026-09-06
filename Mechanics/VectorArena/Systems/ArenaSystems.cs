@@ -23,6 +23,7 @@ using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
 using ECS_Base.Mechanics.VectorArena.Story;
+using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Progression.Components;
 
@@ -54,10 +55,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     continue;
                 }
                 Vector2 movement = Vector2.Zero;
-                if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) movement.X -= 1f;
-                if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) movement.X += 1f;
-                if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)) movement.Y -= 1f;
-                if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down)) movement.Y += 1f;
+                var bindings = VectorSaveService.Settings?.KeyBindings;
+                var moveLeft = bindings?.MoveLeft ?? Keys.A;
+                var moveRight = bindings?.MoveRight ?? Keys.D;
+                var moveUp = bindings?.MoveUp ?? Keys.W;
+                var moveDown = bindings?.MoveDown ?? Keys.S;
+
+                if (keyboard.IsKeyDown(moveLeft) || keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) movement.X -= 1f;
+                if (keyboard.IsKeyDown(moveRight) || keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) movement.X += 1f;
+                if (keyboard.IsKeyDown(moveUp) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)) movement.Y -= 1f;
+                if (keyboard.IsKeyDown(moveDown) || keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down)) movement.Y += 1f;
                 if (gamePad.IsConnected && gamePad.ThumbSticks.Left.LengthSquared() > 0.04f)
                     movement = new Vector2(gamePad.ThumbSticks.Left.X, -gamePad.ThumbSticks.Left.Y);
                 input.Movement = movement;
@@ -118,7 +125,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 7 : meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     cursor.Count = itemCount;
                     int pointerSelection = FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, new Point(mouse.X, mouse.Y));
                     if (pointerSelection >= 0)
@@ -130,6 +137,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) : cursor.Index;
                     bool confirm = command.Confirm || (mouseClick && pointerSelection >= 0);
                     bool back = command.Cancel;
+                    if (confirm || back)
+                    {
+                        VectorAudioService.PlayUi();
+                    }
                     if (back)
                     {
                         PopMenuScreen(ref meta);
@@ -185,9 +196,43 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 6 && confirm)
                         {
-                            if (meta.MenuSelection == 0) meta.FiltersEnabled = !meta.FiltersEnabled;
-                            if (meta.MenuSelection == 1) meta.ReducedFlashing = !meta.ReducedFlashing;
-                            if (meta.MenuSelection == 2) meta.UiScale = meta.UiScale >= 1.25f ? .9f : meta.UiScale + .1f;
+                            var settings = VectorSaveService.Settings;
+                            if (meta.MenuSelection == 0)
+                            {
+                                meta.FiltersEnabled = !meta.FiltersEnabled;
+                                settings.FiltersEnabled = meta.FiltersEnabled;
+                            }
+                            else if (meta.MenuSelection == 1)
+                            {
+                                meta.ReducedFlashing = !meta.ReducedFlashing;
+                                settings.ReducedFlashing = meta.ReducedFlashing;
+                            }
+                            else if (meta.MenuSelection == 2)
+                            {
+                                meta.UiScale = meta.UiScale >= 1.25f ? .9f : meta.UiScale + .1f;
+                                settings.UiScale = meta.UiScale;
+                            }
+                            else if (meta.MenuSelection == 3)
+                            {
+                                settings.MasterVolume = settings.MasterVolume >= 1.0f ? 0.0f : MathF.Round(settings.MasterVolume + 0.1f, 1);
+                                VectorAudioService.MasterVolume = settings.MasterVolume;
+                            }
+                            else if (meta.MenuSelection == 4)
+                            {
+                                settings.SfxVolume = settings.SfxVolume >= 1.0f ? 0.0f : MathF.Round(settings.SfxVolume + 0.1f, 1);
+                                VectorAudioService.SfxVolume = settings.SfxVolume;
+                            }
+                            else if (meta.MenuSelection == 5)
+                            {
+                                settings.MusicVolume = settings.MusicVolume >= 1.0f ? 0.0f : MathF.Round(settings.MusicVolume + 0.1f, 1);
+                                VectorAudioService.MusicVolume = settings.MusicVolume;
+                            }
+                            else if (meta.MenuSelection == 6)
+                            {
+                                settings.Muted = !settings.Muted;
+                                VectorAudioService.Muted = settings.Muted;
+                            }
+                            VectorSaveService.SaveSettings();
                             ApplySettings(world, meta);
                             Save(meta);
                         }
@@ -216,7 +261,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 || meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 7 : meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world) && !meta.RunRewarded)
@@ -341,8 +386,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else if (meta.FrontEndScreen == 6)
                 {
                     menu.Title = "SETTINGS";
-                    menu.Entries = new[] { $"POST PROCESS // {(meta.FiltersEnabled ? "ON" : "OFF")}", $"REDUCED FLASHING // {(meta.ReducedFlashing ? "ON" : "OFF")}", $"UI SCALE // {meta.UiScale:0.0}x" };
-                    menu.Details = new[] { "Toggle VECTOR's vignette and chromatic presentation filter.", "Reduce high-intensity flashes and camera feedback.", "Cycle the menu and HUD scale." };
+                    var settings = VectorSaveService.Settings;
+                    menu.Entries = new[]
+                    {
+                        $"POST PROCESS // {(meta.FiltersEnabled ? "ON" : "OFF")}",
+                        $"REDUCED FLASHING // {(meta.ReducedFlashing ? "ON" : "OFF")}",
+                        $"UI SCALE // {meta.UiScale:0.0}x",
+                        $"MASTER VOLUME // {(settings.Muted ? "MUTED" : $"{(int)Math.Round(settings.MasterVolume * 100)}%")}",
+                        $"SFX VOLUME // {(int)Math.Round(settings.SfxVolume * 100)}%",
+                        $"MUSIC VOLUME // {(int)Math.Round(settings.MusicVolume * 100)}%",
+                        $"MUTE AUDIO // {(settings.Muted ? "ON" : "OFF")}"
+                    };
+                    menu.Details = new[]
+                    {
+                        "Toggle VECTOR's vignette and chromatic presentation filter.",
+                        "Reduce high-intensity flashes and camera feedback.",
+                        "Cycle the menu and HUD scale.",
+                        "Adjust overall master audio output level.",
+                        "Adjust procedural weapon and impact sound effects volume.",
+                        "Adjust background synth ambience and drone volume.",
+                        "Mute or unmute all sound playback."
+                    };
                     menu.GridColumns = 0;
                 }
                 else if (meta.FrontEndScreen == 7)
@@ -593,7 +657,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
         private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
-        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 || screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 ? 7 : screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
 
         private static int StoryChoiceCount(World world)
         {
@@ -1002,7 +1066,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 _previousGamePad = gamePad;
                 return;
             }
-            bool dashPressed = (keyboard.IsKeyDown(Keys.LeftShift) && _previousKeyboard.IsKeyUp(Keys.LeftShift)) ||
+            var dashKey = VectorSaveService.Settings?.KeyBindings?.Dash ?? Keys.LeftShift;
+            bool dashPressed = (keyboard.IsKeyDown(dashKey) && _previousKeyboard.IsKeyUp(dashKey)) ||
+                               (keyboard.IsKeyDown(Keys.LeftShift) && _previousKeyboard.IsKeyUp(Keys.LeftShift)) ||
                                (gamePad.IsConnected && gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released);
             if (!ArenaRunSystem.IsGameOver(world))
             {
@@ -1021,6 +1087,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (dashPressed) dash.BufferedTime = .12f;
                     if (dash.BufferedTime > 0f && dash.Cooldown <= 0f)
                     {
+                        VectorAudioService.PlayDash();
                         dash.Direction = input.Movement.LengthSquared() > 0.01f ? Vector2.Normalize(input.Movement) : aim.Direction;
                         dash.ActiveTime = .17f + dash.DistanceLevel * .02f;
                         dash.Cooldown = dash.CooldownDuration;
@@ -1142,6 +1209,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 break;
             }
             if (cameraEntity == null) return;
+            if (world.Query<SectorCameraComponent>().Any()) return;
 
             foreach (var entity in world.Query<PlayerComponent, PositionComponent, VelocityComponent>())
             {
@@ -1397,12 +1465,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var mouse = Mouse.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             var keyboard = Keyboard.GetState();
-            // Keyboard: Space primary, E secondary, Q ability, Left Shift dash. Mouse/controller remain available too.
-            bool primaryHeld = mouse.LeftButton == ButtonState.Pressed || keyboard.IsKeyDown(Keys.Space) || (gamePad.IsConnected && gamePad.Triggers.Right > 0.20f);
-            bool secondaryHeld = mouse.RightButton == ButtonState.Pressed || keyboard.IsKeyDown(Keys.E) || (gamePad.IsConnected && gamePad.Triggers.Left > 0.20f);
+            // Keyboard: Configurable primary, secondary, ability. Mouse/controller remain available too.
+            var bindings = VectorSaveService.Settings?.KeyBindings;
+            var primaryKey = bindings?.FirePrimary ?? Keys.Space;
+            var secondaryKey = bindings?.FireSecondary ?? Keys.E;
+            var abilityKey = bindings?.Ability ?? Keys.Q;
+
+            bool primaryHeld = mouse.LeftButton == ButtonState.Pressed || keyboard.IsKeyDown(primaryKey) || keyboard.IsKeyDown(Keys.Space) || (gamePad.IsConnected && gamePad.Triggers.Right > 0.20f);
+            bool secondaryHeld = mouse.RightButton == ButtonState.Pressed || keyboard.IsKeyDown(secondaryKey) || keyboard.IsKeyDown(Keys.E) || (gamePad.IsConnected && gamePad.Triggers.Left > 0.20f);
             // Weapons are distinct commitments: holding both cannot become a free DPS stack.
             if (primaryHeld) secondaryHeld = false;
-            bool abilityPressed = (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q)) ||
+            bool abilityPressed = (keyboard.IsKeyDown(abilityKey) && _previousKeyboard.IsKeyUp(abilityKey)) ||
+                (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q)) ||
                 (gamePad.IsConnected && gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released);
             foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>())
             {
@@ -1547,10 +1621,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(bomb, new AreaEffectVisualComponent());
                 world.AddComponent(bomb, new AreaDamageComponent(76f + radiusBonus * .52f, i == 0 ? 10f : 3f, Faction.Enemy, i * .05f, .32f));
             }
+            VectorAudioService.PlayExplosion();
         }
 
         private static float FireWeapon(World world, Entity owner, Vector2 center, Vector2 direction, ArenaLoadoutWeapon weapon, ArenaWeaponComponent upgrades)
         {
+            VectorAudioService.PlayLaser();
             var definition = ArenaLoadouts.Weapon(weapon);
             if (weapon == ArenaLoadoutWeapon.Pulse)
             {
@@ -1832,6 +1908,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     if (!phasing && _stats.ApplyDamage(world, player, projectile.Damage, entity) > 0f)
                     {
+                        VectorAudioService.PlayHit();
                         world.AddComponent(player, new ArenaHurtFeedbackComponent(projectile.Direction));
                         RecordDefeatThreat(world, entity, "HOSTILE SHOT", UIPreviewShape.Circle, new Color(235, 90, 105));
                     }
@@ -1852,6 +1929,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float contactDamage = enemy.Role == ArenaEnemyRole.Tank ? 2f : 1f;
                 if (_stats.ApplyDamage(world, player, contactDamage, entity) > 0f)
                 {
+                    VectorAudioService.PlayHit();
                     world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
                     var definition = ArenaArchetypes.Enemy(enemy.Role);
                     RecordDefeatThreat(world, entity, enemy.Role.ToString().ToUpper(), ToPreviewShape(definition.Glyph), definition.Color);
@@ -1871,6 +1949,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, ghostEntity).Center.ToVector2();
                 if (_stats.ApplyDamage(world, player, 1f, ghostEntity) > 0f)
                 {
+                    VectorAudioService.PlayHit();
                     world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
                     RecordDefeatThreat(world, ghostEntity, "FALSE MIND ECHO", UIPreviewShape.Octagon, new Color(164, 92, 220));
                 }
@@ -1943,6 +2022,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static void SetGameOver(World world)
         {
+            VectorAudioService.PlayExplosion();
             foreach (var entity in world.Query<ArenaRunComponent>())
             {
                 var run = world.GetComponent<ArenaRunComponent>(entity);
@@ -2104,6 +2184,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
                 enemy.IsResolved = true;
                 world.AddComponent(entity, enemy);
+                VectorAudioService.PlayExplosion();
                 Vector2 center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                 if (!ArenaStorySystem.IsInStoryRun(world) && !world.HasComponent<ArenaNoExperienceDropComponent>(entity))
                 {

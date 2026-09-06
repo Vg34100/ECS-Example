@@ -13,6 +13,7 @@ using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Story;
+using ECS_Base.Mechanics.VectorArena.Story.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -249,6 +250,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private void DrawFeedback(World world)
         {
+            // Uplink Zones: broadcast rings with live capture progress fill
+            foreach (var uplinkEntity in world.Query<UplinkZoneComponent, PositionComponent>())
+            {
+                var uplink = world.GetComponent<UplinkZoneComponent>(uplinkEntity);
+                Vector2 center = world.GetComponent<PositionComponent>(uplinkEntity).Value + new Vector2(15f, 15f);
+                Color ringColor = uplink.IsCaptured ? new Color(255, 235, 120, 225) : new Color(116, 232, 244, 185);
+                DrawSmoothCircle(center, uplink.Radius, new Color(ringColor.R, ringColor.G, ringColor.B, (byte)(uplink.IsCaptured ? 42 : 22)));
+                DrawPolygon(Octagon(center, uplink.Radius), ringColor, uplink.IsCaptured ? 2.5f : 1.8f);
+                if (uplink.Progress > 0f)
+                {
+                    float currentRadius = uplink.Radius * MathHelper.Clamp(uplink.Progress / 100f, 0f, 1f);
+                    DrawSmoothCircle(center, currentRadius, new Color(ringColor.R, ringColor.G, ringColor.B, (byte)(uplink.IsCaptured ? 60 : 45)));
+                }
+            }
+
+            // Hazard Lasers: vibrant red beams
+            foreach (var laserEntity in world.Query<HazardLaserComponent>())
+            {
+                var laser = world.GetComponent<HazardLaserComponent>(laserEntity);
+                if (!laser.IsActive) continue;
+                DrawLine(laser.Start, laser.End, new Color(255, 65, 85, 235), laser.Thickness);
+                DrawLine(laser.Start, laser.End, Color.White, 1f);
+            }
+
             // The Relay is an authored mission objective, not just another invisible target.
             // Its ring and quiet enemy tethers make the siege readable at a glance.
             foreach (var relay in world.Query<ArenaStoryRelayComponent, PositionComponent>())

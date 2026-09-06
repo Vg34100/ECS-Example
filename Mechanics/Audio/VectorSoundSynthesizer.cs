@@ -1,0 +1,216 @@
+using System;
+using Microsoft.Xna.Framework.Audio;
+
+namespace ECS_Base.Mechanics.Audio
+{
+    /// <summary>
+    /// Pure in-code 16-bit 44.1kHz PCM sound synthesizer for retro-arcade vector SFX.
+    /// Eliminates dependency on external audio content compilation.
+    /// </summary>
+    public static class VectorSoundSynthesizer
+    {
+        private const int SampleRate = 44100;
+
+        public static byte[] GenerateLaserPcm(float duration = 0.12f, float startFreq = 950f, float endFreq = 220f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phase = 0.0;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float currentFreq = Lerp(startFreq, endFreq, t * t);
+                phase += 2.0 * Math.PI * currentFreq / SampleRate;
+
+                // Triangle / Sawtooth wave blend for arcade bite
+                float sampleValue = (float)(2.0 * (phase / (2.0 * Math.PI) - Math.Floor(phase / (2.0 * Math.PI) + 0.5)));
+                float envelope = (1.0f - t); // Linear decay
+
+                short sample = (short)(sampleValue * envelope * 24000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return buffer;
+        }
+
+        public static SoundEffect CreateLaser(float duration = 0.12f, float startFreq = 950f, float endFreq = 220f)
+        {
+            return new SoundEffect(GenerateLaserPcm(duration, startFreq, endFreq), SampleRate, AudioChannels.Mono);
+        }
+
+        public static byte[] GenerateExplosionPcm(float duration = 0.32f, float lowpass = 450f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            var random = new Random(1337);
+            float lastVal = 0f;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float rawNoise = (float)(random.NextDouble() * 2.0 - 1.0);
+                // Low-pass filter for bass thump
+                lastVal = Lerp(lastVal, rawNoise, 0.22f);
+                float envelope = MathF.Pow(1.0f - t, 2.2f);
+
+                short sample = (short)(lastVal * envelope * 28000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return buffer;
+        }
+
+        public static SoundEffect CreateExplosion(float duration = 0.32f, float lowpass = 450f)
+        {
+            return new SoundEffect(GenerateExplosionPcm(duration, lowpass), SampleRate, AudioChannels.Mono);
+        }
+
+        public static SoundEffect CreateHit(float duration = 0.05f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phase = 0.0;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float freq = Lerp(1400f, 320f, t);
+                phase += 2.0 * Math.PI * freq / SampleRate;
+                float val = MathF.Sin((float)phase) > 0f ? 0.7f : -0.7f;
+                float envelope = 1f - t;
+
+                short sample = (short)(val * envelope * 22000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
+        }
+
+        public static SoundEffect CreateDash(float duration = 0.16f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            var random = new Random(42);
+            float lastVal = 0f;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float rawNoise = (float)(random.NextDouble() * 2.0 - 1.0);
+                // Frequency sweep filter
+                float filter = Lerp(0.35f, 0.08f, t);
+                lastVal = Lerp(lastVal, rawNoise, filter);
+                float envelope = MathF.Sin(t * MathF.PI); // Bell curve envelope
+
+                short sample = (short)(lastVal * envelope * 25000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
+        }
+
+        public static byte[] GenerateRadioChirpPcm(float duration = 0.07f)
+        {
+            // Star Fox Arwing style transmission chirp
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phase = 0.0;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float freq = t < 0.5f ? 1480f : 1760f;
+                phase += 2.0 * Math.PI * freq / SampleRate;
+                float val = MathF.Sin((float)phase);
+                float envelope = MathF.Sin(t * MathF.PI);
+
+                short sample = (short)(val * envelope * 18000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return buffer;
+        }
+
+        public static SoundEffect CreateRadioChirp(float duration = 0.07f)
+        {
+            return new SoundEffect(GenerateRadioChirpPcm(duration), SampleRate, AudioChannels.Mono);
+        }
+
+        public static SoundEffect CreateUiBeep(bool confirm = false)
+        {
+            float duration = confirm ? 0.09f : 0.04f;
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phase = 0.0;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float freq = confirm ? Lerp(580f, 960f, t) : 880f;
+                phase += 2.0 * Math.PI * freq / SampleRate;
+                float val = MathF.Sin((float)phase);
+                float envelope = 1f - t;
+
+                short sample = (short)(val * envelope * 16000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
+        }
+
+        public static SoundEffect CreateUplinkPulse(float duration = 0.15f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phase = 0.0;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float freq = Lerp(660f, 990f, t);
+                phase += 2.0 * Math.PI * freq / SampleRate;
+                float val = MathF.Sin((float)phase);
+                float envelope = MathF.Sin(t * MathF.PI);
+
+                short sample = (short)(val * envelope * 20000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
+        }
+
+        public static SoundEffect CreateUplinkComplete(float duration = 0.45f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phase1 = 0.0, phase2 = 0.0;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float freq1 = t < 0.5f ? 659.25f : 1046.50f; // E5 -> C6
+                float freq2 = t < 0.5f ? 783.99f : 1318.51f; // G5 -> E6
+                phase1 += 2.0 * Math.PI * freq1 / SampleRate;
+                phase2 += 2.0 * Math.PI * freq2 / SampleRate;
+                float val = (MathF.Sin((float)phase1) + MathF.Sin((float)phase2)) * 0.5f;
+                float envelope = 1f - t;
+
+                short sample = (short)(val * envelope * 22000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
+        }
+
+        private static float Lerp(float value1, float value2, float amount) => value1 + (value2 - value1) * amount;
+    }
+}
