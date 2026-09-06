@@ -198,6 +198,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             ClearStoryBattlefield(world);
             ClearStoryDialogue(world);
             foreach (var entity in world.Query<SectorCameraComponent>().ToList()) world.RemoveEntity(entity);
+            foreach (var p in world.Query<StoryPlayerStateComponent>().ToList()) world.RemoveComponent<StoryPlayerStateComponent>(p);
             ArenaBoundaryHelper.CreateBoundaries(world, new Rectangle(0, 0, 960, 540));
             foreach (var entity in world.Query<ArenaStoryComponent>())
             {
@@ -319,6 +320,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             if (story.Mission >= Names.Length)
             {
                 story.Active = false; story.AwaitingBriefing = false; story.Failed = false;
+                foreach (var camEntity in world.Query<SectorCameraComponent>().ToList()) world.RemoveEntity(camEntity);
+                foreach (var p in world.Query<StoryPlayerStateComponent>().ToList()) world.RemoveComponent<StoryPlayerStateComponent>(p);
+                ArenaBoundaryHelper.CreateBoundaries(world, new Rectangle(0, 0, 960, 540));
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
                 {
                     var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
@@ -877,10 +881,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             {
                 var text = world.GetComponent<UITextComponent>(textEntity);
                 text.Text = string.Empty;
+                bool isStoryRunning = false;
                 foreach (var e in world.Query<ArenaStoryComponent>())
                 {
                     var story = world.GetComponent<ArenaStoryComponent>(e);
                     if (!story.Active || story.AwaitingBriefing) continue;
+                    isStoryRunning = true;
                     text.Text = $"OBJECTIVE // {Names[story.Mission]}";
                     if (world.TryGetComponent<CampaignObjectiveComponent>(e, out var objective))
                     {
@@ -895,6 +901,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                         };
                         if (!string.IsNullOrEmpty(progress)) text.Text += $"  //  {progress}";
                     }
+                }
+                if (!isStoryRunning)
+                {
+                    text.Text = string.Empty;
+                    world.AddComponent(textEntity, text);
+                    continue;
                 }
                 int uplinkTotal = 0;
                 int uplinkCaptured = 0;
