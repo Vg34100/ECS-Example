@@ -32,7 +32,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
     public struct ArenaStoryDialogueTextComponent { }
     public struct ArenaStoryObjectiveTextComponent { }
     public struct ArenaStoryTitleTextComponent { }
-    public struct ArenaStoryRelayComponent { public float Integrity; public ArenaStoryRelayComponent(float integrity = 100f) { Integrity = integrity; } }
+    public struct ArenaStoryRelayComponent
+    {
+        public float Integrity;
+        public float PulseTimer;
+        public ArenaStoryRelayComponent(float integrity = 100f) { Integrity = integrity; PulseTimer = 0f; }
+    }
     /// <summary>Static authored geometry, cleared between Story missions and never used by Arcade.</summary>
     public struct ArenaStoryObstacleComponent { }
     /// <summary>Marks siege hostiles that navigate to the relay instead of merely chasing the player.</summary>
@@ -125,13 +130,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 if (story.Mission == 2 && !UpdateRelay(world, deltaTime, ref story)) { EndStoryAsFailed(world); continue; }
                 if (story.Mission == 3) UpdateForkEvents(world, ref story, deltaTime);
                 if (story.Mission == 4) UpdateWatcherEvents(world, ref story, deltaTime);
-                if (story.Mission != 0 && story.Mission != 2)
+                if (story.Mission != 0)
                 {
                     story.SpawnTimer -= deltaTime;
                     if (story.SpawnTimer <= 0f && story.Mission < 4)
                     {
                         SpawnForMission(world, story.Mission, story.Spawned++);
-                        story.SpawnTimer = story.Mission == 1 ? .95f : 1.3f;
+                        story.SpawnTimer = story.Mission == 1 ? .95f : story.Mission == 2 ? 1.8f : 1.3f;
                     }
                 }
                 UpdateObjective(world, entity, story);
@@ -264,7 +269,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     }
                     if (world.TryGetComponent<StatsComponent>(player, out var stats))
                     {
-                        stats.MaxHealth = 100f + ((meta.EquippedMetaMask & 2) != 0 ? 20f : 0f);
+                        stats.MaxHealth = 10f + meta.HullLevel * 2f + ((meta.EquippedMetaMask & 2) != 0 ? 2f : 0f);
                         stats.Health = stats.MaxHealth;
                         stats.IsDead = false;
                         world.AddComponent(player, stats);
@@ -276,7 +281,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     CameraFramingMode.PlayerFollow,
                     sectorBounds
                 ));
-                if (story.Mission == 2) SpawnRelay(world);
+                if (story.Mission == 2)
+                {
+                    SpawnRelay(world);
+                    for (int i = 0; i < 3; i++) SpawnForMission(world, 2, story.Spawned++);
+                }
                 if (story.Mission == 4) SpawnWatcher(world);
                 foreach (var campaignEntity in world.Query<CampaignRunComponent>())
                 {
@@ -310,7 +319,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         {
             0 => new CampaignObjectiveComponent(CampaignObjectiveType.Defend, 3),
             1 => new CampaignObjectiveComponent(CampaignObjectiveType.ReachExit, 1),
-            2 => new CampaignObjectiveComponent(CampaignObjectiveType.Defend, 45, 45f),
+            2 => new CampaignObjectiveComponent(CampaignObjectiveType.Eliminate, 2),
             3 => new CampaignObjectiveComponent(story.RouteChoice ? CampaignObjectiveType.Defend : CampaignObjectiveType.Eliminate, 3),
             _ => new CampaignObjectiveComponent(CampaignObjectiveType.Boss, 1)
         };
@@ -341,17 +350,20 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             {
                 if (story.FinaleCollapseStarted)
                 {
+                    objective.Type = CampaignObjectiveType.Defend;
                     objective.Current = Math.Max(0, 20 - (int)MathF.Ceiling(story.Remaining));
                     objective.RemainingSeconds = Math.Max(0f, story.Remaining);
                 }
                 else
                 {
+                    objective.Type = CampaignObjectiveType.Eliminate;
                     int deadCarriers = 2;
                     foreach (var c in world.Query<ArenaStoryCarrierComponent, StatsComponent>())
                     {
                         if (!world.GetComponent<StatsComponent>(c).IsDead && world.GetComponent<StatsComponent>(c).Health > 0f) deadCarriers--;
                     }
                     objective.Current = Math.Max(0, deadCarriers);
+                    objective.Required = 2;
                 }
             }
             else if (story.Mission == 3)
@@ -1211,9 +1223,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                         repairing = true;
                     }
                 }
-                if (repairing && MathF.IEEERemainder(story.Elapsed, 0.7f) < deltaTime)
+                if (repairing)
                 {
-                    VectorAudioService.PlayUplinkPulse();
+                    relay.PulseTimer -= deltaTime;
+                    if (relay.PulseTimer <= 0f)
+                    {
+                        relay.PulseTimer = 0.75f;
+                        VectorAudioService.PlayUplinkPulse();
+                    }
                 }
                 if (!story.HalfEventSent && relay.Integrity <= 50f)
                 {
@@ -1236,7 +1253,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 carrier.SpawnCooldown -= deltaTime;
                 if (carrier.SpawnCooldown <= 0f)
                 {
-                    carrier.SpawnCooldown = 4.5f;
+                    carrier.SpawnCooldown = 2.5f;
                     Vector2 podCenter = world.GetComponent<PositionComponent>(carrierEntity).Value + new Vector2(28f, 28f);
                     ArenaEnemyRole role = (carrier.Index == 0) ? ArenaEnemyRole.Shooter : ArenaEnemyRole.Chaser;
                     var spawned = ArenaRunSystem.SpawnEnemy(world, new Rectangle((int)podCenter.X - 50, (int)podCenter.Y - 50, 100, 100), role, relayPos);
@@ -1245,14 +1262,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 world.AddComponent(carrierEntity, carrier);
             }
 
-            if (!story.FirstEventSent && story.Elapsed > 7f)
+            if (!story.FirstEventSent && story.Elapsed > 0.6f)
             {
                 story.FirstEventSent = true;
-                StartEventDialogue(world, "HOSTILE FACTORY CARRIERS DETECTED IN SECTORS ALPHA & BETA! DESTROY BOTH PODS!");
+                StartEventDialogue(world, "HOSTILE CARRIER PODS DETECTED IN SECTORS ALPHA & BETA! DESTROY BOTH PODS!");
             }
 
             // Phase 3: When carriers are dead, start final 20s defense countdown
-            if (story.FirstEventSent && livingCarriers == 0 && !story.FinaleCollapseStarted)
+            if (livingCarriers == 0 && !story.FinaleCollapseStarted)
             {
                 story.FinaleCollapseStarted = true;
                 story.Remaining = 20f;
@@ -1288,7 +1305,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             {
                 0 => new[] { "VECTOR, wake up. Move inside each pylon's broadcast ring to synchronize data.", "Hostile first responders inbound—hold your position inside the vector." },
                 1 => new[] { "The corridor is collapsing—do not stop moving.", "Drive stability is rising. Keep the pressure off." },
-                2 => new[] { "Relay core exposed. Protect it long enough to lock the signal.", "They know what the core can do. Hold the line." },
+                2 => new[] { "RELAY CORE UNDER SIEGE! DESTROY THE 2 HOSTILE CARRIERS (ALPHA & BETA) DEPLOYING PERIMETER DRONES!", "STAND WITHIN THE CENTER CYAN RING TO RESTORE RELAY INTEGRITY IF DAMAGED." },
                 3 => new[] { "Two routes. Assault is fast; rescue keeps the signal intact.", "Your vector decides what survives." },
                 _ => storyRoute(world)
                     ? new[] { "RESCUE VECTOR CONFIRMED. The relay is with us.", "THE WATCHER // PHASE 01: LOCK. Break it before it reaches the restored signal." }
@@ -1334,11 +1351,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 var text = world.GetComponent<UITextComponent>(textEntity);
                 text.Text = string.Empty;
                 bool isStoryRunning = false;
+                ArenaStoryComponent activeStory = default;
                 foreach (var e in world.Query<ArenaStoryComponent>())
                 {
                     var story = world.GetComponent<ArenaStoryComponent>(e);
                     if (!story.Active || story.AwaitingBriefing) continue;
                     isStoryRunning = true;
+                    activeStory = story;
                     text.Text = $"OBJECTIVE // {Names[story.Mission]}";
                     if (world.TryGetComponent<CampaignObjectiveComponent>(e, out var objective))
                     {
@@ -1393,13 +1412,26 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     text.Text += $"  //  GATES: {activeGates} ACTIVE";
                 }
 
-                // Mission 2 Carriers
+                // Mission 2 Carriers & Relay
                 int livingCarriers = 0;
                 foreach (var c in world.Query<ArenaStoryCarrierComponent, StatsComponent>())
                     if (!world.GetComponent<StatsComponent>(c).IsDead && world.GetComponent<StatsComponent>(c).Health > 0f) livingCarriers++;
-                if (livingCarriers > 0)
+                if (activeStory.Mission == 2)
                 {
-                    text.Text += $"  //  CARRIERS: {livingCarriers}";
+                    float relayIntegrity = 100f;
+                    foreach (var r in world.Query<ArenaStoryRelayComponent>())
+                    {
+                        relayIntegrity = world.GetComponent<ArenaStoryRelayComponent>(r).Integrity;
+                        break;
+                    }
+                    if (!activeStory.FinaleCollapseStarted)
+                    {
+                        text.Text = $"OBJECTIVE // DESTROY HOSTILE CARRIERS: {2 - livingCarriers}/2  //  RELAY HEALTH: {relayIntegrity:0}%";
+                    }
+                    else
+                    {
+                        text.Text = $"OBJECTIVE // DEFEND RELAY: {MathF.Ceiling(activeStory.Remaining):0}s  //  RELAY HEALTH: {relayIntegrity:0}%";
+                    }
                 }
 
                 // Mission 3 Fortress Sub-Cores
