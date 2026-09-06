@@ -125,7 +125,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 7 : meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 14 ? 10 : meta.FrontEndScreen == 15 ? 1 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 7 : meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     cursor.Count = itemCount;
                     int pointerSelection = FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, new Point(mouse.X, mouse.Y));
                     if (pointerSelection >= 0)
@@ -144,12 +144,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (back)
                     {
                         PopMenuScreen(ref meta);
-                        confirm = false;
                     }
-                    if (meta.FrontEndScreen == 0)
+                    else if (meta.FrontEndScreen == 0)
                     {
                         if (confirm && meta.MenuSelection == 0) PushMenuScreen(ref meta, 1);
-                        if (confirm && meta.MenuSelection == 1) { ArenaStorySystem.OpenPilot(world); PushMenuScreen(ref meta, 11); }
+                        if (confirm && meta.MenuSelection == 1) { ArenaStorySystem.OpenPilot(world); PushMenuScreen(ref meta, 14); }
                         if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
                         if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
                         if (confirm && meta.MenuSelection == 5)
@@ -259,9 +258,107 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 meta.FrontEndScreen = 0; meta.MenuSelection = 0;
                             }
                         }
+                        else if (meta.FrontEndScreen == 14 && confirm)
+                        {
+                            if (meta.MenuSelection == 0)
+                            {
+                                int current = (int)meta.CampaignPrimaryWeapon;
+                                meta.CampaignPrimaryWeapon = (ArenaLoadoutWeapon)((current + 1) % Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length);
+                                Save(meta);
+                            }
+                            else if (meta.MenuSelection == 1)
+                            {
+                                int current = (int)meta.CampaignSecondaryWeapon;
+                                meta.CampaignSecondaryWeapon = (ArenaLoadoutWeapon)((current + 1) % Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length);
+                                Save(meta);
+                            }
+                            else if (meta.MenuSelection == 2)
+                            {
+                                int current = (int)meta.CampaignAbility;
+                                meta.CampaignAbility = (ArenaLoadoutAbility)((current + 1) % Enum.GetValues(typeof(ArenaLoadoutAbility)).Length);
+                                Save(meta);
+                            }
+                            else if (meta.MenuSelection == 3)
+                            {
+                                if (meta.CampaignSkillPoints >= 1 && meta.CampaignHullRanks < 5)
+                                {
+                                    meta.CampaignSkillPoints--;
+                                    meta.CampaignHullRanks++;
+                                    VectorAudioService.PlayUpgrade();
+                                    Save(meta);
+                                }
+                            }
+                            else if (meta.MenuSelection == 4)
+                            {
+                                if (meta.CampaignSkillPoints >= 1 && meta.CampaignCapacitorRanks < 5)
+                                {
+                                    meta.CampaignSkillPoints--;
+                                    meta.CampaignCapacitorRanks++;
+                                    VectorAudioService.PlayUpgrade();
+                                    Save(meta);
+                                }
+                            }
+                            else if (meta.MenuSelection == 5)
+                            {
+                                if (meta.CampaignSkillPoints >= 1 && meta.CampaignPhaseRanks < 5)
+                                {
+                                    meta.CampaignSkillPoints--;
+                                    meta.CampaignPhaseRanks++;
+                                    VectorAudioService.PlayUpgrade();
+                                    Save(meta);
+                                }
+                            }
+                            else if (meta.MenuSelection == 6)
+                            {
+                                if (meta.CampaignSkillPoints >= 1 && meta.CampaignKineticRanks < 5)
+                                {
+                                    meta.CampaignSkillPoints--;
+                                    meta.CampaignKineticRanks++;
+                                    VectorAudioService.PlayUpgrade();
+                                    Save(meta);
+                                }
+                            }
+                            else if (meta.MenuSelection == 7)
+                            {
+                                if (meta.CampaignSkillPoints >= 1 && meta.CampaignMagnetRanks < 5)
+                                {
+                                    meta.CampaignSkillPoints--;
+                                    meta.CampaignMagnetRanks++;
+                                    VectorAudioService.PlayUpgrade();
+                                    Save(meta);
+                                }
+                            }
+                            else if (meta.MenuSelection == 8)
+                            {
+                                PushMenuScreen(ref meta, 11);
+                            }
+                            else if (meta.MenuSelection == 9)
+                            {
+                                PopMenuScreen(ref meta);
+                            }
+                        }
+                        else if (meta.FrontEndScreen == 15 && confirm)
+                        {
+                            ArenaStoryResultsComponent res = default;
+                            foreach (var rEntity in world.Query<ArenaStoryResultsComponent>())
+                            {
+                                res = world.GetComponent<ArenaStoryResultsComponent>(rEntity);
+                                break;
+                            }
+                            if (res.NextMissionIndex >= 5)
+                            {
+                                meta.FrontEndScreen = 12;
+                                meta.MenuSelection = 0;
+                            }
+                            else
+                            {
+                                meta.FrontEndScreen = 14;
+                                meta.MenuSelection = 8;
+                            }
+                        }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 7 : meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 14 ? 10 : meta.FrontEndScreen == 15 ? 1 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 7 : meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world) && !meta.RunRewarded)
@@ -467,12 +564,61 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 mission = Math.Clamp(mission, 0, names.Length - 1);
                 bool epilogue = meta.FrontEndScreen == 12;
                 bool failed = meta.FrontEndScreen == 13;
-                menu.Visible = meta.HomeOpen && (meta.FrontEndScreen == 11 || epilogue || failed);
-                menu.Title = failed ? "TRANSMISSION LOST" : epilogue ? "TRANSMISSION COMPLETE" : $"MISSION {mission + 1:00} // {names[mission]}";
-                menu.Entries = failed ? new[] { "RETRY MISSION", "ABANDON PILOT" } : epilogue ? new[] { "RETURN TO HOME" } : mission == 3 ? new[] { "ASSAULT VECTOR", "RESCUE VECTOR" } : new[] { "LAUNCH MISSION" };
-                menu.Details = failed ? new[] { "The signal collapsed, but the relay still has your last position. Re-enter this mission with its curated kit.", "Leave this transmission and return to VECTOR's main menu." } : epilogue ? new[] { rescueRoute ? "The rescue vector held. The first relay has answered.\nNOVA: You kept more than a signal alive today.\nTRANSMISSION 02 INCOMING." : "The assault vector broke the lock. The first relay has answered.\nNOVA: The quiet grid knows your vector now.\nTRANSMISSION 02 INCOMING." } : mission == 3
-                    ? new[] { "Fast, hostile route: Chargers and Sprayers. Reach the Watcher sooner.", "Longer protective route: Warders and Shielders. The signal survives with you." }
-                    : mission == 4 ? new[] { rescueRoute ? "Rescue vector: a reinforced Watcher lock. Hold your ground and restore the signal." : "Assault vector: a lighter but faster Watcher. Read its dash and finish the break." } : new[] { descriptions[mission] };
+                bool hangar = meta.FrontEndScreen == 14;
+                bool results = meta.FrontEndScreen == 15;
+                menu.Visible = meta.HomeOpen && (meta.FrontEndScreen == 11 || epilogue || failed || hangar || results);
+                if (hangar)
+                {
+                    menu.Title = $"PRE-FLIGHT HANGAR // SKILL POINTS: {meta.CampaignSkillPoints}";
+                    menu.Entries = new[]
+                    {
+                        $"PRIMARY: {meta.CampaignPrimaryWeapon}",
+                        $"SECONDARY: {meta.CampaignSecondaryWeapon}",
+                        $"ABILITY: {meta.CampaignAbility}",
+                        $"REINFORCED HULL [LVL {meta.CampaignHullRanks}/5]",
+                        $"RAY CAPACITOR [LVL {meta.CampaignCapacitorRanks}/5]",
+                        $"PHASE SHIFT [LVL {meta.CampaignPhaseRanks}/5]",
+                        $"KINETIC CALIBRATION [LVL {meta.CampaignKineticRanks}/5]",
+                        $"HARVEST MAGNET [LVL {meta.CampaignMagnetRanks}/5]",
+                        "LAUNCH SORTIE",
+                        "RETURN TO MENU"
+                    };
+                    menu.Details = new[]
+                    {
+                        "Cycle primary weapon for the mission (SingleShot, RayGun, Shotgun, FlakCannon, WaveBeamer, ChainGun).",
+                        "Cycle secondary ordnance weapon.",
+                        "Cycle tactical defense/mobility ability.",
+                        $"Hull integrity and emergency shields (+20 HP/rank). Upgrade cost: 1 SP (Available: {meta.CampaignSkillPoints}).",
+                        $"Weapon firing rate and cooldown acceleration. Upgrade cost: 1 SP (Available: {meta.CampaignSkillPoints}).",
+                        $"Evasive dash distance and invulnerability window. Upgrade cost: 1 SP (Available: {meta.CampaignSkillPoints}).",
+                        $"Ballistic velocity and kinetic impact force. Upgrade cost: 1 SP (Available: {meta.CampaignSkillPoints}).",
+                        $"Data pod and energy pickup collection radius. Upgrade cost: 1 SP (Available: {meta.CampaignSkillPoints}).",
+                        "Proceed to tactical sector briefing and launch mission.",
+                        "Return to VECTOR main menu."
+                    };
+                }
+                else if (results)
+                {
+                    ArenaStoryResultsComponent res = default;
+                    foreach (var rEntity in world.Query<ArenaStoryResultsComponent>())
+                    {
+                        res = world.GetComponent<ArenaStoryResultsComponent>(rEntity);
+                        break;
+                    }
+                    int mins = (int)(res.TimeElapsed / 60f);
+                    int secs = (int)(res.TimeElapsed % 60f);
+                    menu.Title = $"SECTOR SECURED // {res.SectorName ?? "MISSION COMPLETE"}";
+                    menu.Entries = new[] { "PROCEED TO HANGAR // UPGRADES" };
+                    menu.Details = new[] { $"OPERATION TIME: {mins:00}:{secs:00}  |  HOSTILES: {res.ThreatsDestroyed}  |  AWARDED: +{res.SkillPointsEarned} SP (TOTAL: {meta.CampaignSkillPoints})\nPress CONFIRM to enter equipment hangar, tailor weapons, and spend skill points." };
+                }
+                else
+                {
+                    menu.Title = failed ? "TRANSMISSION LOST" : epilogue ? "TRANSMISSION COMPLETE" : $"MISSION {mission + 1:00} // {names[mission]}";
+                    menu.Entries = failed ? new[] { "RETRY MISSION", "ABANDON PILOT" } : epilogue ? new[] { "RETURN TO HOME" } : mission == 3 ? new[] { "ASSAULT VECTOR", "RESCUE VECTOR" } : new[] { "LAUNCH MISSION" };
+                    menu.Details = failed ? new[] { "The signal collapsed, but the relay still has your last position. Re-enter this mission with your hangar kit.", "Leave this transmission and return to VECTOR's main menu." } : epilogue ? new[] { rescueRoute ? "The rescue vector held. The first relay has answered.\nNOVA: You kept more than a signal alive today.\nTRANSMISSION 02 INCOMING." : "The assault vector broke the lock. The first relay has answered.\nNOVA: The quiet grid knows your vector now.\nTRANSMISSION 02 INCOMING." } : mission == 3
+                        ? new[] { "Fast, hostile route: Chargers and Sprayers. Reach the Watcher sooner.", "Longer protective route: Warders and Shielders. The signal survives with you." }
+                        : mission == 4 ? new[] { rescueRoute ? "Rescue vector: a reinforced Watcher lock. Hold your ground and restore the signal." : "Assault vector: a lighter but faster Watcher. Read its dash and finish the break." } : new[] { descriptions[mission] };
+                }
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.UseStoryLayout = true;
@@ -793,6 +939,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
                 meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask; meta.FiltersEnabled = saved.FiltersEnabled; meta.ReducedFlashing = saved.ReducedFlashing; meta.UiScale = saved.UiScale <= 0f ? 1f : saved.UiScale; meta.MenuHistory = saved.MenuHistory; meta.MenuHistoryCount = saved.MenuHistoryCount;
                 meta.StoryCheckpoint = Math.Clamp(saved.StoryCheckpoint, 0, 4); meta.StoryHighestMission = Math.Clamp(saved.StoryHighestMission, 0, 5); meta.StoryPilotComplete = saved.StoryPilotComplete;
+                meta.CampaignSkillPoints = saved.CampaignSkillPoints; meta.CampaignHullRanks = saved.CampaignHullRanks; meta.CampaignCapacitorRanks = saved.CampaignCapacitorRanks; meta.CampaignPhaseRanks = saved.CampaignPhaseRanks; meta.CampaignKineticRanks = saved.CampaignKineticRanks; meta.CampaignMagnetRanks = saved.CampaignMagnetRanks;
+                meta.CampaignPrimaryWeapon = saved.CampaignPrimaryWeapon; meta.CampaignSecondaryWeapon = saved.CampaignSecondaryWeapon; meta.CampaignAbility = saved.CampaignAbility;
+                if (VectorSaveService.Story != null)
+                {
+                    if (meta.CampaignSkillPoints == 0 && VectorSaveService.Story.SkillPoints > 0) meta.CampaignSkillPoints = VectorSaveService.Story.SkillPoints;
+                    if (meta.CampaignHullRanks == 0 && VectorSaveService.Story.HullRanks > 0) meta.CampaignHullRanks = VectorSaveService.Story.HullRanks;
+                }
             }
             catch { }
         }
@@ -806,6 +959,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(SavePath));
                 File.WriteAllText(SavePath, JsonSerializer.Serialize(meta, new JsonSerializerOptions { IncludeFields = true }));
+                VectorSaveService.Story.SkillPoints = meta.CampaignSkillPoints;
+                VectorSaveService.Story.HullRanks = meta.CampaignHullRanks;
+                VectorSaveService.Story.CapacitorRanks = meta.CampaignCapacitorRanks;
+                VectorSaveService.Story.PhaseRanks = meta.CampaignPhaseRanks;
+                VectorSaveService.Story.KineticRanks = meta.CampaignKineticRanks;
+                VectorSaveService.Story.MagnetRanks = meta.CampaignMagnetRanks;
+                VectorSaveService.Story.PrimaryWeapon = (int)meta.CampaignPrimaryWeapon;
+                VectorSaveService.Story.SecondaryWeapon = (int)meta.CampaignSecondaryWeapon;
+                VectorSaveService.Story.Ability = (int)meta.CampaignAbility;
+                VectorSaveService.Story.CheckpointMission = meta.StoryCheckpoint;
+                VectorSaveService.Story.HighestMission = meta.StoryHighestMission;
+                VectorSaveService.Story.StoryPilotComplete = meta.StoryPilotComplete;
+                VectorSaveService.SaveStory();
                 VectorSaveService.SaveSettings();
             }
             catch { }
@@ -2245,7 +2411,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 toPlayer = playerCenter - center;
                 float distance = toPlayer.Length();
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
-                    if ((world.GetComponent<ArenaMetaProgressionComponent>(metaEntity).EquippedMetaMask & 64) != 0) pickup.MagnetRange = 145f;
+                {
+                    var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                    if ((meta.EquippedMetaMask & 64) != 0) pickup.MagnetRange = 145f;
+                    if (meta.CampaignMagnetRanks > 0) pickup.MagnetRange = Math.Max(pickup.MagnetRange, 88f + meta.CampaignMagnetRanks * 35f);
+                }
                 if (distance < pickup.MagnetRange && distance > 1f)
                 {
                     position.Value += toPlayer / distance * pickup.MagnetSpeed * deltaTime;

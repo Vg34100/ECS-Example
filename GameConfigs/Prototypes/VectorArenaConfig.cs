@@ -94,7 +94,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
             systemManager.AddSystem(new CampaignDialogueSystem());
             systemManager.AddSystem(new UplinkSystem());
-            systemManager.AddSystem(new HazardGridSystem());
+            systemManager.AddSystem(new HazardGridSystem(statsSystem));
             systemManager.AddSystem(new ArenaStorySystem());
             systemManager.AddSystem(new ArenaFeedbackSystem());
             systemManager.AddSystem(new SectorCameraSystem(new Vector2(1280, 720)));

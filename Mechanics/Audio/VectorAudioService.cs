@@ -59,6 +59,7 @@ namespace ECS_Base.Mechanics.Audio
         public static void PlayUi(bool confirm = false) => Play(confirm ? _uiConfirm : _uiBeep, EffectiveSfxVolume * 0.7f, 0f, 0f);
         public static void PlayUplinkPulse() => Play(_uplinkPulse, EffectiveSfxVolume * 0.65f, 0f, 0f);
         public static void PlayUplinkComplete() => Play(_uplinkComplete, EffectiveSfxVolume * 1.0f, 0f, 0f);
+        public static void PlayUpgrade() => Play(_uiConfirm, EffectiveSfxVolume * 0.9f, 0.2f, 0f);
         public static void PlayWarning() => Play(_warning, EffectiveSfxVolume * 0.85f, 0f, 0f);
 
         private static void Play(SoundEffect sfx, float volume, float pitch, float pan)

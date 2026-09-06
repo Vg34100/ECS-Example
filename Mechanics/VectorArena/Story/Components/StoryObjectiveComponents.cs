@@ -70,4 +70,35 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Components
             DataPods = 0;
         }
     }
+
+    public struct ArenaStoryDestructibleNodeComponent
+    {
+        public int NodeKind; // 0 = Gate Generator, 1 = Carrier Pod, 2 = Sub-Core, 3 = Watcher Shield Pylon
+        public int Index;
+        public ArenaStoryDestructibleNodeComponent(int kind, int index)
+        {
+            NodeKind = kind;
+            Index = index;
+        }
+    }
+
+    public struct ArenaStoryCarrierComponent
+    {
+        public int Index;
+        public float SpawnCooldown;
+        public ArenaStoryCarrierComponent(int index, float initialCooldown = 3.5f)
+        {
+            Index = index;
+            SpawnCooldown = initialCooldown;
+        }
+    }
+
+    public struct ArenaStoryBlastGateComponent
+    {
+        public int GateId;
+        public ArenaStoryBlastGateComponent(int gateId)
+        {
+            GateId = gateId;
+        }
+    }
 }

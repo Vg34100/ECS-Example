@@ -12,6 +12,15 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public int HighestMission { get; set; } = 0;
         public bool StoryPilotComplete { get; set; } = false;
         public int TotalDataPods { get; set; } = 0;
+        public int SkillPoints { get; set; } = 0;
+        public int HullRanks { get; set; } = 0;
+        public int CapacitorRanks { get; set; } = 0;
+        public int PhaseRanks { get; set; } = 0;
+        public int KineticRanks { get; set; } = 0;
+        public int MagnetRanks { get; set; } = 0;
+        public int PrimaryWeapon { get; set; } = 0;
+        public int SecondaryWeapon { get; set; } = 1;
+        public int Ability { get; set; } = 0;
         public List<string> UnlockedRoutes { get; set; } = new List<string> { "SIGNAL WAKE" };
         public Dictionary<int, int> BestScores { get; set; } = new Dictionary<int, int>();
     }

@@ -603,6 +603,15 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int StoryCheckpoint;
         public int StoryHighestMission;
         public bool StoryPilotComplete;
+        public int CampaignSkillPoints;
+        public int CampaignHullRanks;
+        public int CampaignCapacitorRanks;
+        public int CampaignPhaseRanks;
+        public int CampaignKineticRanks;
+        public int CampaignMagnetRanks;
+        public ArenaLoadoutWeapon CampaignPrimaryWeapon;
+        public ArenaLoadoutWeapon CampaignSecondaryWeapon;
+        public ArenaLoadoutAbility CampaignAbility;
         /// <summary>Navigation stack for VECTOR's nested front-end screens.</summary>
         public int[] MenuHistory;
         public int MenuHistoryCount;
@@ -616,8 +625,21 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             InventorySlot = 0;
             FiltersEnabled = true; ReducedFlashing = false; UiScale = 1f;
             StoryCheckpoint = 0; StoryHighestMission = 0; StoryPilotComplete = false;
+            CampaignSkillPoints = 0; CampaignHullRanks = 0; CampaignCapacitorRanks = 0; CampaignPhaseRanks = 0; CampaignKineticRanks = 0; CampaignMagnetRanks = 0;
+            CampaignPrimaryWeapon = ArenaLoadoutWeapon.SingleShot; CampaignSecondaryWeapon = ArenaLoadoutWeapon.RayGun; CampaignAbility = ArenaLoadoutAbility.Shield;
             MenuHistory = new int[8]; MenuHistoryCount = 0;
         }
+    }
+
+    public struct ArenaStoryResultsComponent
+    {
+        public string SectorName;
+        public float TimeElapsed;
+        public int ThreatsDestroyed;
+        public int SkillPointsEarned;
+        public int NextMissionIndex;
+        public ArenaStoryResultsComponent(string name, float time, int threats, int sp, int next)
+        { SectorName = name; TimeElapsed = time; ThreatsDestroyed = threats; SkillPointsEarned = sp; NextMissionIndex = next; }
     }
 
     public struct ArenaLoadoutComponent
