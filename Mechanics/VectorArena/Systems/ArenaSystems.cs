@@ -1824,27 +1824,111 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
-    /// <summary>Runs after collision resolution so any projectile stopped by an arena wall is removed immediately.</summary>
+    /// <summary>Runs after collision resolution so any projectile stopped by an arena wall or obstacle is removed or ricocheted.</summary>
     public class ArenaProjectileWallCleanupSystem
     {
         private readonly Rectangle _arena;
         public ArenaProjectileWallCleanupSystem(Rectangle arena) { _arena = arena; }
         public void Update(World world)
         {
-            var remove = new List<Entity>();
+            var remove = new HashSet<Entity>();
+            Rectangle activeArena = _arena;
+            foreach (var cam in world.Query<SectorCameraComponent>()) { activeArena = world.GetComponent<SectorCameraComponent>(cam).SectorBounds; break; }
+
+            // Collect all static obstacles in the world
+            var staticWalls = new List<Rectangle>();
+            foreach (var wEntity in world.Query<ColliderComponent, PositionComponent>())
+            {
+                var col = world.GetComponent<ColliderComponent>(wEntity);
+                if (col.Type != ColliderComponent.ColliderType.Static) continue;
+                var pos = world.GetComponent<PositionComponent>(wEntity).Value;
+                staticWalls.Add(new Rectangle((int)pos.X + col.Bounds.X, (int)pos.Y + col.Bounds.Y, col.Bounds.Width, col.Bounds.Height));
+            }
+
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent, ColliderComponent>())
             {
+                if (remove.Contains(entity)) continue;
                 var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
-                var position = world.GetComponent<PositionComponent>(entity).Value;
+                var posComp = world.GetComponent<PositionComponent>(entity);
+                var position = posComp.Value;
                 var collider = world.GetComponent<ColliderComponent>(entity).Bounds;
                 Rectangle bounds = new Rectangle((int)position.X + collider.X, (int)position.Y + collider.Y, collider.Width, collider.Height);
-                Rectangle activeArena = _arena;
-                foreach (var cam in world.Query<SectorCameraComponent>()) { activeArena = world.GetComponent<SectorCameraComponent>(cam).SectorBounds; break; }
-                bool touchedArenaEdge = bounds.Left <= activeArena.Left || bounds.Right >= activeArena.Right || bounds.Top <= activeArena.Top || bounds.Bottom >= activeArena.Bottom;
-                bool stopped = world.TryGetComponent<VelocityComponent>(entity, out var velocity) && velocity.Value.LengthSquared() < 1f;
-                if (touchedArenaEdge && world.TryGetComponent<BoundsBounceComponent>(entity, out var bounce) && bounce.RemainingBounces > 0) continue;
-                if (projectile.PreviousPosition != Vector2.Zero && (stopped || touchedArenaEdge))
+                bool hasVelocity = world.TryGetComponent<VelocityComponent>(entity, out var velocity);
+                bool hasBounce = world.TryGetComponent<BoundsBounceComponent>(entity, out var bounce) && bounce.RemainingBounces > 0;
+
+                // 1. Check outer active arena boundaries
+                bool hitLeft = bounds.Left <= activeArena.Left;
+                bool hitRight = bounds.Right >= activeArena.Right;
+                bool hitTop = bounds.Top <= activeArena.Top;
+                bool hitBottom = bounds.Bottom >= activeArena.Bottom;
+                bool touchedArenaEdge = hitLeft || hitRight || hitTop || hitBottom;
+
+                if (touchedArenaEdge)
+                {
+                    if (hasBounce && hasVelocity)
+                    {
+                        if (hitLeft) { velocity.Value.X = MathF.Abs(velocity.Value.X != 0 ? velocity.Value.X : (projectile.Direction.X != 0 ? MathF.Abs(projectile.Direction.X) * 500f : 450f)); posComp.Value.X = activeArena.Left + 2f; }
+                        else if (hitRight) { velocity.Value.X = -MathF.Abs(velocity.Value.X != 0 ? velocity.Value.X : (projectile.Direction.X != 0 ? MathF.Abs(projectile.Direction.X) * 500f : 450f)); posComp.Value.X = activeArena.Right - collider.Width - 2f; }
+                        if (hitTop) { velocity.Value.Y = MathF.Abs(velocity.Value.Y != 0 ? velocity.Value.Y : (projectile.Direction.Y != 0 ? MathF.Abs(projectile.Direction.Y) * 500f : 450f)); posComp.Value.Y = activeArena.Top + 2f; }
+                        else if (hitBottom) { velocity.Value.Y = -MathF.Abs(velocity.Value.Y != 0 ? velocity.Value.Y : (projectile.Direction.Y != 0 ? MathF.Abs(projectile.Direction.Y) * 500f : 450f)); posComp.Value.Y = activeArena.Bottom - collider.Height - 2f; }
+                        bounce.RemainingBounces--;
+                        world.AddComponent(entity, bounce);
+                        world.AddComponent(entity, velocity);
+                        world.AddComponent(entity, posComp);
+                        VectorAudioService.PlayHit();
+                        continue;
+                    }
+                    else
+                    {
+                        remove.Add(entity);
+                        continue;
+                    }
+                }
+
+                // 2. Check interior in-room static obstacles
+                bool hitObstacle = false;
+                foreach (var wallBounds in staticWalls)
+                {
+                    if (bounds.Intersects(wallBounds))
+                    {
+                        hitObstacle = true;
+                        if (hasBounce && hasVelocity)
+                        {
+                            float overlapLeft = bounds.Right - wallBounds.Left;
+                            float overlapRight = wallBounds.Right - bounds.Left;
+                            float overlapTop = bounds.Bottom - wallBounds.Top;
+                            float overlapBottom = wallBounds.Bottom - bounds.Top;
+                            float minOverlapX = MathF.Min(overlapLeft, overlapRight);
+                            float minOverlapY = MathF.Min(overlapTop, overlapBottom);
+
+                            if (minOverlapX < minOverlapY)
+                            {
+                                if (overlapLeft < overlapRight) { velocity.Value.X = -MathF.Abs(velocity.Value.X != 0 ? velocity.Value.X : 450f); posComp.Value.X = wallBounds.Left - collider.Width - 2f; }
+                                else { velocity.Value.X = MathF.Abs(velocity.Value.X != 0 ? velocity.Value.X : 450f); posComp.Value.X = wallBounds.Right + 2f; }
+                            }
+                            else
+                            {
+                                if (overlapTop < overlapBottom) { velocity.Value.Y = -MathF.Abs(velocity.Value.Y != 0 ? velocity.Value.Y : 450f); posComp.Value.Y = wallBounds.Top - collider.Height - 2f; }
+                                else { velocity.Value.Y = MathF.Abs(velocity.Value.Y != 0 ? velocity.Value.Y : 450f); posComp.Value.Y = wallBounds.Bottom + 2f; }
+                            }
+                            bounce.RemainingBounces--;
+                            world.AddComponent(entity, bounce);
+                            world.AddComponent(entity, velocity);
+                            world.AddComponent(entity, posComp);
+                            VectorAudioService.PlayHit();
+                        }
+                        else
+                        {
+                            remove.Add(entity);
+                        }
+                        break;
+                    }
+                }
+
+                if (!hitObstacle && projectile.PreviousPosition != Vector2.Zero && hasVelocity && velocity.Value.LengthSquared() < 1f)
+                {
                     remove.Add(entity);
+                }
             }
             foreach (var entity in remove) world.RemoveEntity(entity);
         }
