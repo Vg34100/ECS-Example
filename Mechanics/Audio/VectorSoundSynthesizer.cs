@@ -211,6 +211,33 @@ namespace ECS_Base.Mechanics.Audio
             return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
         }
 
+        public static byte[] GenerateWarningPcm(float duration = 0.28f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phase = 0.0;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float freq = (t < 0.5f) ? 440f : 880f;
+                phase += 2.0 * Math.PI * freq / SampleRate;
+                float val = MathF.Sin((float)phase) > 0f ? 0.7f : -0.7f; // Square wave alarm
+                float envelope = MathF.Sin(t * MathF.PI);
+
+                short sample = (short)(val * envelope * 18000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return buffer;
+        }
+
+        public static SoundEffect CreateWarning(float duration = 0.28f)
+        {
+            return new SoundEffect(GenerateWarningPcm(duration), SampleRate, AudioChannels.Mono);
+        }
+
         private static float Lerp(float value1, float value2, float amount) => value1 + (value2 - value1) * amount;
     }
 }

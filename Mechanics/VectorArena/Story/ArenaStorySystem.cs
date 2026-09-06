@@ -402,6 +402,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     world.AddComponent(gateEntity, new ColliderComponent(new Rectangle(0, 0, (int)visual.BaseSize.X, (int)visual.BaseSize.Y), ColliderComponent.ColliderType.Static));
                     visual.FillColor = new Color(238, 114, 99); world.AddComponent(gateEntity, visual);
                     StartEventDialogue(world, "DEBRIS GATE CLOSING—STAY ON THE OPEN VECTOR.");
+                    VectorAudioService.PlayWarning();
                 }
             }
             if (!story.FirstEventSent && story.Elapsed > 3f) { story.FirstEventSent = true; StartEventDialogue(world, "EXIT BEACON ACQUIRED. REACH THE GOLD VECTOR BEFORE THE FIELD CLOSES."); }
@@ -538,6 +539,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     AddSafeRouteGuide(world, new Vector2(474, 286), new Vector2(532, 286), 4.8f, .15f);
                     AddSafeRouteGuide(world, new Vector2(562, 304), new Vector2(604, 246), 5.6f, .55f);
                     AddSafeRouteGuide(world, new Vector2(666, 300), new Vector2(780, 394), 4.2f, .3f);
+                    AddHazardLaser(world, new Vector2(370, 140), new Vector2(470, 240), 3.4f, 0.32f, 15f);
+                    AddHazardLaser(world, new Vector2(620, 260), new Vector2(700, 380), 4.0f, -0.32f, 15f);
                     AddStoryExit(world, new Vector2(864, 474));
                     break;
                 case 2: // Siege: symmetric relay cover, with open attack lanes into the core.
@@ -552,12 +555,15 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                         AddStoryWall(world, new Rectangle(188, 112, 50, 304), wall);
                         AddStoryWall(world, new Rectangle(722, 112, 50, 304), wall);
                         AddStoryWall(world, new Rectangle(372, 228, 216, 34), wall);
+                        AddHazardLaser(world, new Vector2(238, 262), new Vector2(372, 262), 3.0f, 0f, 18f);
+                        AddHazardLaser(world, new Vector2(588, 262), new Vector2(722, 262), 3.0f, 0f, 18f);
                     }
                     else
                     {
                         AddStoryWall(world, new Rectangle(196, 186, 240, 38), wall);
                         AddStoryWall(world, new Rectangle(524, 316, 240, 38), wall);
                         AddStoryWall(world, new Rectangle(438, 96, 84, 78), wall);
+                        AddHazardLaser(world, new Vector2(438, 250), new Vector2(522, 250), 2.5f, 0.45f, 20f);
                     }
                     break;
                 case 4: // Finale: four distant pylons frame an open Watcher arena.
@@ -652,6 +658,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             world.AddComponent(exit, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .18f, pulseFrequency: 2.4f));
         }
 
+        private static void AddHazardLaser(World world, Vector2 start, Vector2 end, float cycleDuration = 0f, float sweepSpeed = 0f, float damage = 15f)
+        {
+            var laser = world.CreateEntity();
+            world.AddComponent(laser, new ArenaStoryObstacleComponent());
+            world.AddComponent(laser, new HazardLaserComponent(start, end, cycleDuration, sweepSpeed, damage));
+        }
+
         private static bool PlayerReachedExit(World world)
         {
             foreach (var exit in world.Query<ArenaStoryExitBeaconComponent, PositionComponent>())
@@ -659,7 +672,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             {
                 var beacon = world.GetComponent<ArenaStoryExitBeaconComponent>(exit);
                 Vector2 exitCenter = world.GetComponent<PositionComponent>(exit).Value + new Vector2(18f);
-                if (Vector2.DistanceSquared(FindPlayerCenter(world), exitCenter) <= beacon.Radius * beacon.Radius) return true;
+                if (Vector2.DistanceSquared(FindPlayerCenter(world), exitCenter) <= beacon.Radius * beacon.Radius)
+                {
+                    VectorAudioService.PlayUplinkComplete();
+                    return true;
+                }
             }
             return false;
         }
@@ -734,10 +751,18 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                         repairing = true;
                     }
                 }
+                if (repairing)
+                {
+                    if (MathF.IEEERemainder(story.Elapsed, 0.7f) < deltaTime)
+                    {
+                        VectorAudioService.PlayUplinkPulse();
+                    }
+                }
                 if (!story.HalfEventSent && relay.Integrity <= 50f)
                 {
                     story.HalfEventSent = true;
                     StartEventDialogue(world, "RELAY AT HALF. STAND INSIDE THE CYAN RING TO REPAIR ITS SIGNAL.");
+                    VectorAudioService.PlayWarning();
                 }
                 if (repairing && !story.FirstEventSent)
                 {
