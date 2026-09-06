@@ -253,7 +253,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
                     break;
                 }
-                int initialLives = 3 + (meta.CampaignHullRanks / 2);
+                int initialLives = 3;
                 foreach (var player in world.Query<PlayerComponent>())
                 {
                     world.AddComponent(player, new StoryPlayerStateComponent(initialLives, playerSpawn));
@@ -264,7 +264,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     }
                     if (world.TryGetComponent<StatsComponent>(player, out var stats))
                     {
-                        stats.MaxHealth = 100f + meta.CampaignHullRanks * 20f;
+                        stats.MaxHealth = 100f + ((meta.EquippedMetaMask & 2) != 0 ? 20f : 0f);
                         stats.Health = stats.MaxHealth;
                         stats.IsDead = false;
                         world.AddComponent(player, stats);
@@ -425,7 +425,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 meta.StoryHighestMission = Math.Max(meta.StoryHighestMission, story.Mission);
                 meta.StoryCheckpoint = story.Mission >= Names.Length ? 0 : story.Mission;
                 if (story.Mission >= Names.Length) meta.StoryPilotComplete = true;
-                meta.CampaignSkillPoints += earnedSP;
+                meta.Currency += earnedSP * 10;
                 ArenaMetaSystem.SaveProgress(meta);
                 world.AddComponent(metaEntity, meta);
             }
@@ -438,33 +438,21 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 world.AddComponent(campaignEntity, campaign);
             }
 
-            // Create or update Results entity
-            var existingResults = world.Query<ArenaStoryResultsComponent>().ToList();
-            foreach (var r in existingResults) world.RemoveEntity(r);
-            var resultsEntity = world.CreateEntity();
-            world.AddComponent(resultsEntity, new ArenaStoryResultsComponent(
-                completedMissionName,
-                elapsed,
-                threatsNeutralized,
-                earnedSP,
-                story.Mission
-            ));
-
             story.Active = false;
             story.AwaitingBriefing = true;
             story.Failed = false;
 
-            // Remove sector camera so results menu is framed properly
+            // Remove sector camera so briefing menu is framed properly
             foreach (var camEntity in world.Query<SectorCameraComponent>().ToList()) world.RemoveEntity(camEntity);
             foreach (var p in world.Query<StoryPlayerStateComponent>().ToList()) world.RemoveComponent<StoryPlayerStateComponent>(p);
             ArenaBoundaryHelper.CreateBoundaries(world, new Rectangle(0, 0, 960, 540));
 
-            // Show Screen 15 (Results Screen)
+            // Return to briefing screen (Screen 11) or epilogue (Screen 12)
             foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
             {
                 var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
                 meta.HomeOpen = true;
-                meta.FrontEndScreen = 15;
+                meta.FrontEndScreen = story.Mission >= Names.Length ? 12 : 11;
                 meta.MenuSelection = 0;
                 world.AddComponent(metaEntity, meta);
             }
@@ -792,13 +780,15 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 break;
             }
 
-            var kit = new ArenaLoadoutComponent(meta.CampaignPrimaryWeapon, meta.CampaignSecondaryWeapon, meta.CampaignAbility);
+            var kit = new ArenaLoadoutComponent(meta.PrimaryWeapon, meta.SecondaryWeapon, meta.Ability);
             foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);
-                weapon.ProjectileDamage = 2f + meta.CampaignKineticRanks * 0.8f;
-                weapon.FireRateLevel = Math.Min(3, meta.CampaignCapacitorRanks);
-                weapon.SpreadLevel = meta.CampaignCapacitorRanks >= 2 ? 1 : 0;
+                weapon.FireRateLevel = (meta.EquippedMetaMask & 1) != 0 ? 1 + meta.FireLevel : meta.FireLevel;
+                weapon.SpreadLevel = 0;
+                weapon.ProjectileDamage = 2f;
+                weapon.AbilityInterval = (meta.EquippedMetaMask & 4) != 0 ? Math.Max(3f, 6f - meta.BombLevel * .55f) : Math.Max(3f, 8f - meta.BombLevel * .55f);
+                weapon.SecondaryInterval = (meta.EquippedMetaMask & 8) != 0 ? .85f : 1.2f;
                 weapon.FireCooldown = 0f; weapon.SecondaryCooldown = 0f; weapon.AbilityCooldown = 0f;
                 world.AddComponent(player, weapon);
                 world.AddComponent(player, kit);
@@ -806,13 +796,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
                 if (world.TryGetComponent<TopDownMovementComponent>(player, out var movement))
                 {
-                    movement.MoveSpeed = 155f + meta.CampaignPhaseRanks * 15f;
+                    movement.MoveSpeed = (meta.EquippedMetaMask & 32) != 0 ? 185f : 155f;
                     world.AddComponent(player, movement);
                 }
 
                 if (world.TryGetComponent<ArenaDashComponent>(player, out var dash))
                 {
-                    dash.CooldownDuration = Math.Max(0.32f, 0.65f - meta.CampaignPhaseRanks * 0.07f);
+                    dash.CooldownDuration = (meta.EquippedMetaMask & 16) != 0 ? .42f : .65f;
                     world.AddComponent(player, dash);
                 }
 

@@ -243,8 +243,8 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private void DrawLoadoutLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
-            spriteBatch.Draw(_pixel, menu.Bounds, new Color(14, 12, 24, 246));
-            DrawText(spriteBatch, font, "ARCADE", new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 34), new Color(225, 237, 255), 2.5f, TextAlignment.Center);
+            string header = (menu.Title != null && menu.Title.StartsWith("STORY")) ? "STORY" : "ARCADE";
+            DrawText(spriteBatch, font, header, new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 34), new Color(225, 237, 255), 2.5f, TextAlignment.Center);
             Vector2 playerCenter = new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 178);
             DrawPreviewShape(spriteBatch, playerCenter, UIPreviewShape.RoundedSquare, Color.White, 3.1f);
 
