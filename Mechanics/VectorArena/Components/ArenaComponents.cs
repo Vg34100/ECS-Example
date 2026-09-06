@@ -106,6 +106,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
+    public struct ArenaBoundaryWallComponent { }
+
     public struct ArenaWeaponComponent
     {
         public float FireCooldown;

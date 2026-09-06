@@ -159,10 +159,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new ArenaTrailComponent(28));
             world.AddComponent(player, new ArenaVisualComponent(new Vector2(28, 28), Color.White, Color.Black, 2.5f));
 
-            CreateBoundary(world, arena.Left - 16, arena.Top - 16, arena.Width + 32, 16);
-            CreateBoundary(world, arena.Left - 16, arena.Bottom, arena.Width + 32, 16);
-            CreateBoundary(world, arena.Left - 16, arena.Top, 16, arena.Height);
-            CreateBoundary(world, arena.Right, arena.Top, 16, arena.Height);
+            ArenaBoundaryHelper.CreateBoundaries(world, arena);
 
             var health = world.CreateEntity();
             world.AddComponent(health, new UIHeartsComponent(new Vector2(22, 18), player.Id, 2, 26, 8));
@@ -250,14 +247,6 @@ namespace ECS_Base.GameConfigs.Prototypes
 
             var modal = world.CreateEntity();
             world.AddComponent(modal, new UIModalStateComponent("ArenaRunOver", false, true));
-        }
-
-        private static void CreateBoundary(World world, int x, int y, int width, int height)
-        {
-            var wall = world.CreateEntity();
-            world.AddComponent(wall, new PositionComponent(x, y));
-            world.AddComponent(wall, new ColliderComponent(new Rectangle(0, 0, width, height), ColliderComponent.ColliderType.Static));
-            world.AddComponent(wall, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(53, 67, 84), new Vector2(width, height)));
         }
     }
 }

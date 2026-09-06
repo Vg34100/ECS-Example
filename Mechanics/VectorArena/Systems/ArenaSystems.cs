@@ -812,6 +812,35 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
+    public static class ArenaBoundaryHelper
+    {
+        public static void CreateBoundaries(World world, Rectangle arena)
+        {
+            RemoveBoundaries(world);
+            CreateBoundary(world, arena.Left - 16, arena.Top - 16, arena.Width + 32, 16);
+            CreateBoundary(world, arena.Left - 16, arena.Bottom, arena.Width + 32, 16);
+            CreateBoundary(world, arena.Left - 16, arena.Top, 16, arena.Height);
+            CreateBoundary(world, arena.Right, arena.Top, 16, arena.Height);
+        }
+
+        public static void RemoveBoundaries(World world)
+        {
+            foreach (var entity in world.Query<ArenaBoundaryWallComponent>().ToList())
+            {
+                world.RemoveEntity(entity);
+            }
+        }
+
+        private static void CreateBoundary(World world, int x, int y, int width, int height)
+        {
+            var wall = world.CreateEntity();
+            world.AddComponent(wall, new ArenaBoundaryWallComponent());
+            world.AddComponent(wall, new PositionComponent(x, y));
+            world.AddComponent(wall, new ColliderComponent(new Rectangle(0, 0, width, height), ColliderComponent.ColliderType.Static));
+            world.AddComponent(wall, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(53, 67, 84), new Vector2(width, height)));
+        }
+    }
+
     public class ArenaRunSystem
     {
         private readonly Random _random = new(42042);
@@ -1829,6 +1858,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world)
         {
+            Rectangle activeArena = _arena;
+            foreach (var cam in world.Query<SectorCameraComponent>()) { activeArena = world.GetComponent<SectorCameraComponent>(cam).SectorBounds; break; }
             foreach (var entity in world.Query<ArenaEnemyComponent, KnockbackComponent, PositionComponent, VelocityComponent>())
             {
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
@@ -1845,30 +1876,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 const float restitution = .82f;
                 bool bounced = false;
 
-                if (left <= _arena.Left + .5f && knockback.Velocity.X < 0f)
+                if (left <= activeArena.Left + .5f && knockback.Velocity.X < 0f)
                 {
-                    position.Value.X = _arena.Left - collider.X;
+                    position.Value.X = activeArena.Left - collider.X;
                     knockback.Velocity.X = MathF.Abs(knockback.Velocity.X) * restitution;
                     velocity.Value.X = knockback.Velocity.X;
                     bounced = true;
                 }
-                else if (right >= _arena.Right - .5f && knockback.Velocity.X > 0f)
+                else if (right >= activeArena.Right - .5f && knockback.Velocity.X > 0f)
                 {
-                    position.Value.X = _arena.Right - collider.Width - collider.X;
+                    position.Value.X = activeArena.Right - collider.Width - collider.X;
                     knockback.Velocity.X = -MathF.Abs(knockback.Velocity.X) * restitution;
                     velocity.Value.X = knockback.Velocity.X;
                     bounced = true;
                 }
-                if (top <= _arena.Top + .5f && knockback.Velocity.Y < 0f)
+                if (top <= activeArena.Top + .5f && knockback.Velocity.Y < 0f)
                 {
-                    position.Value.Y = _arena.Top - collider.Y;
+                    position.Value.Y = activeArena.Top - collider.Y;
                     knockback.Velocity.Y = MathF.Abs(knockback.Velocity.Y) * restitution;
                     velocity.Value.Y = knockback.Velocity.Y;
                     bounced = true;
                 }
-                else if (bottom >= _arena.Bottom - .5f && knockback.Velocity.Y > 0f)
+                else if (bottom >= activeArena.Bottom - .5f && knockback.Velocity.Y > 0f)
                 {
-                    position.Value.Y = _arena.Bottom - collider.Height - collider.Y;
+                    position.Value.Y = activeArena.Bottom - collider.Height - collider.Y;
                     knockback.Velocity.Y = -MathF.Abs(knockback.Velocity.Y) * restitution;
                     velocity.Value.Y = knockback.Velocity.Y;
                     bounced = true;

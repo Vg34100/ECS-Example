@@ -198,6 +198,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             ClearStoryBattlefield(world);
             ClearStoryDialogue(world);
             foreach (var entity in world.Query<SectorCameraComponent>().ToList()) world.RemoveEntity(entity);
+            ArenaBoundaryHelper.CreateBoundaries(world, new Rectangle(0, 0, 960, 540));
             foreach (var entity in world.Query<ArenaStoryComponent>())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
@@ -527,6 +528,15 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 4 => new Color(190, 77, 112),
                 _ => new Color(91, 129, 157)
             };
+            if (story.Mission == 1)
+            {
+                ArenaBoundaryHelper.RemoveBoundaries(world);
+            }
+            else
+            {
+                ArenaBoundaryHelper.CreateBoundaries(world, new Rectangle(0, 0, 960, 540));
+            }
+
             switch (story.Mission)
             {
                 case 0: // Wake: a restrained opening split around the relay ruins.
