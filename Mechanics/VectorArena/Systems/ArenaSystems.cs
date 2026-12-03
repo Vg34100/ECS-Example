@@ -1704,8 +1704,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         dash.ActiveTime = .17f + dash.DistanceLevel * .02f;
                         dash.Cooldown = dash.CooldownDuration;
                         dash.BufferedTime = 0f;
-                        world.AddComponent(entity, new InvulnerabilityComponent(.24f));
-                        if (world.TryGetComponent<StatsComponent>(entity, out var stats)) { stats.IsInvulnerable = true; world.AddComponent(entity, stats); }
+                        InvulnerabilitySystem.Grant(world, entity, .24f);
                     }
                     if (dash.IsDashing && dash.ActiveTime < .10f && input.Movement.LengthSquared() > .01f && Vector2.Dot(Vector2.Normalize(input.Movement), dash.Direction) < -.25f)
                         dash.ActiveTime = 0f;
@@ -2699,14 +2698,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(departure, new AreaEffectVisualComponent());
                         position.Value += aim.Direction * 112f;
                         world.AddComponent(entity, position);
-                        world.AddComponent(entity, new InvulnerabilityComponent(.18f));
+                        InvulnerabilitySystem.Grant(world, entity, .18f);
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.DashBurst && world.TryGetComponent<ArenaDashComponent>(entity, out var dashBurst))
                     {
                         dashBurst.Direction = aim.Direction;
                         dashBurst.ActiveTime = .34f;
                         world.AddComponent(entity, dashBurst);
-                        world.AddComponent(entity, new InvulnerabilityComponent(.38f));
+                        InvulnerabilitySystem.Grant(world, entity, .38f);
                         var burst = world.CreateEntity();
                         world.AddComponent(burst, new PositionComponent(center.X, center.Y));
                         world.AddComponent(burst, new AreaEffectVisualComponent());
@@ -2717,7 +2716,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         phaseDash.Direction = aim.Direction;
                         phaseDash.ActiveTime = .56f;
                         world.AddComponent(entity, phaseDash);
-                        world.AddComponent(entity, new InvulnerabilityComponent(.88f));
+                        InvulnerabilitySystem.Grant(world, entity, .88f);
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Overdrive)
                         world.AddComponent(entity, new TimedCombatModifierComponent(5f, .58f));

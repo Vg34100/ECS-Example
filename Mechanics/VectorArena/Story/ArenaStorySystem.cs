@@ -11,6 +11,7 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Progression.Components;
 using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Bosses;
@@ -118,7 +119,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                                 pos.Value = playerState.CheckpointPosition;
                                 world.AddComponent(playerEntity, pos);
                             }
-                            world.AddComponent(playerEntity, new InvulnerabilityComponent(2.5f));
+                            InvulnerabilitySystem.Grant(world, playerEntity, 2.5f);
                             foreach (var r in world.Query<ArenaRunComponent>())
                             {
                                 var runComp = world.GetComponent<ArenaRunComponent>(r);
