@@ -51,7 +51,7 @@ namespace ECS_Base.Mechanics.Platformer.Systems
                 }
 
                 // Calculate velocity based on position change
-                moving.Velocity = (position.Value - moving.PreviousPosition) / deltaTime;
+                if (deltaTime > 0f) moving.Velocity = (position.Value - moving.PreviousPosition) / deltaTime;
 
                 world.AddComponent(entity, moving);
                 world.AddComponent(entity, position);

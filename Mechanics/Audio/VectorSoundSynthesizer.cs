@@ -90,6 +90,30 @@ namespace ECS_Base.Mechanics.Audio
             return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
         }
 
+        /// <summary>Low body thump with a short click on top: the weight under a heavy hit.</summary>
+        public static SoundEffect CreateThunk(float duration = 0.13f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            var random = new Random(77);
+            double phase = 0.0;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float freq = Lerp(140f, 48f, MathF.Sqrt(t));
+                phase += 2.0 * Math.PI * freq / SampleRate;
+                float body = MathF.Sin((float)phase) * MathF.Pow(1f - t, 1.6f);
+                float click = i < SampleRate * 0.006f ? (float)(random.NextDouble() * 2.0 - 1.0) * (1f - i / (SampleRate * 0.006f)) * 0.55f : 0f;
+
+                short sample = (short)(Math.Clamp(body + click, -1f, 1f) * 30000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
+        }
+
         public static SoundEffect CreateDash(float duration = 0.16f)
         {
             int totalSamples = (int)(SampleRate * duration);

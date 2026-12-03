@@ -79,7 +79,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         }
 
                         CameraShakeSystem.TriggerShake(world, 0.45f);
-                        HitStopSystem.TriggerHitStop(0.06f);
+                        HitStop.Trigger(world, 0.06f);
 
                         world.AddComponent(entity, pound);
                     }

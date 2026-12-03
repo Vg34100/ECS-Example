@@ -78,7 +78,10 @@ namespace ECS_Base.Mechanics.Camera.Systems
 
             if (cameraEntity != null && world.TryGetComponent<CameraComponent>(cameraEntity, out var camera))
             {
-                return Matrix.CreateTranslation(-camera.Position.X, -camera.Position.Y, 0) *
+                Vector2 view = camera.Position;
+                if (world.TryGetComponent<CameraShakeComponent>(cameraEntity, out var shake))
+                    view += shake.Offset;
+                return Matrix.CreateTranslation(-view.X, -view.Y, 0) *
                        Matrix.CreateScale(camera.Zoom, camera.Zoom, 1.0f);
             }
 

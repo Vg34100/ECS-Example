@@ -5,42 +5,32 @@ using ECS_Base.Mechanics.Camera.Components;
 
 namespace ECS_Base.Mechanics.Camera.Systems
 {
-    public class CameraShakeSystem
+    /// <summary>
+    /// Turns trauma into a random per-frame offset. <see cref="CameraSystem.GetViewMatrix"/> adds the offset
+    /// to the view, so follow logic (which owns camera.Position) never sees it. Runs on real time so a
+    /// shake keeps moving during a hit stop.
+    /// </summary>
+    public class CameraShakeSystem : IRealtimeSystem
     {
         private readonly Random _random = new Random();
 
         public void Update(World world, float deltaTime)
         {
-            foreach (var entity in world.Query<CameraShakeComponent, CameraComponent>())
+            foreach (var entity in world.Query<CameraShakeComponent>())
             {
-                if (!world.TryGetComponent<CameraShakeComponent>(entity, out var shake) ||
-                    !world.TryGetComponent<CameraComponent>(entity, out var camera))
-                    continue;
-
+                var shake = world.GetComponent<CameraShakeComponent>(entity);
                 if (shake.Trauma > 0f)
                 {
-                    float shakeIntensity = shake.Trauma * shake.Trauma; // Quadratic trauma curve
+                    float intensity = shake.Trauma * shake.Trauma; // quadratic trauma curve
                     float angle = (float)(_random.NextDouble() * Math.PI * 2);
-
-                    shake.Offset = new Vector2(
-                        MathF.Cos(angle) * shake.MaxOffset * shakeIntensity,
-                        MathF.Sin(angle) * shake.MaxOffset * shakeIntensity
-                    );
-
+                    shake.Offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * shake.MaxOffset * intensity;
                     shake.Trauma = MathHelper.Clamp(shake.Trauma - shake.DecayRate * deltaTime, 0f, 1f);
-
-                    // Apply offset to camera position
-                    camera.Offset = shake.Offset;
-
                     world.AddComponent(entity, shake);
-                    world.AddComponent(entity, camera);
                 }
                 else if (shake.Offset != Vector2.Zero)
                 {
                     shake.Offset = Vector2.Zero;
-                    camera.Offset = Vector2.Zero;
                     world.AddComponent(entity, shake);
-                    world.AddComponent(entity, camera);
                 }
             }
         }
@@ -49,11 +39,9 @@ namespace ECS_Base.Mechanics.Camera.Systems
         {
             foreach (var entity in world.Query<CameraShakeComponent>())
             {
-                if (world.TryGetComponent<CameraShakeComponent>(entity, out var shake))
-                {
-                    shake.AddTrauma(traumaAmount);
-                    world.AddComponent(entity, shake);
-                }
+                var shake = world.GetComponent<CameraShakeComponent>(entity);
+                shake.AddTrauma(traumaAmount);
+                world.AddComponent(entity, shake);
             }
         }
     }

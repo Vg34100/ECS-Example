@@ -44,6 +44,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 enemy.IsResolved = true;
                 world.AddComponent(entity, enemy);
                 VectorAudioService.PlayExplosion();
+                ArenaImpactFeedback.EnemyKilled(world, world.HasComponent<ArenaBossComponent>(entity));
                 Vector2 center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                 if (!ArenaStorySystem.IsInStoryRun(world) && !world.HasComponent<ArenaNoExperienceDropComponent>(entity))
                 {

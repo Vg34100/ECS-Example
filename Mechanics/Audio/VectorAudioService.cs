@@ -25,6 +25,7 @@ namespace ECS_Base.Mechanics.Audio
         private static SoundEffect _uplinkComplete;
         private static SoundEffect _speechBlip;
         private static SoundEffect _warning;
+        private static SoundEffect _thunk;
         private static bool _initialized = false;
         private static double _lastUiPlayTime = 0.0;
 
@@ -44,6 +45,7 @@ namespace ECS_Base.Mechanics.Audio
                 _uplinkComplete = VectorSoundSynthesizer.CreateUplinkComplete();
                 _speechBlip = VectorSoundSynthesizer.CreateSpeechBlip();
                 _warning = VectorSoundSynthesizer.CreateWarning();
+                _thunk = VectorSoundSynthesizer.CreateThunk();
                 _initialized = true;
             }
             catch (Exception ex)
@@ -91,6 +93,7 @@ namespace ECS_Base.Mechanics.Audio
         public static void PlayUplinkPulse() => Play(_uplinkPulse, EffectiveSfxVolume * 0.35f, 0f, 0f);
         public static void PlayUplinkComplete() => Play(_uplinkComplete, EffectiveSfxVolume * 0.85f, 0f, 0f);
         public static void PlayUpgrade() => Play(_uiConfirm, EffectiveSfxVolume * 0.55f, 0.2f, 0f);
+        public static void PlayThunk(float volumeMod = 1f) => Play(_thunk, EffectiveSfxVolume * 0.9f * volumeMod, 0f, 0f);
         public static void PlayWarning() => Play(_warning, EffectiveSfxVolume * 0.75f, 0f, 0f);
 
         private static void Play(SoundEffect sfx, float volume, float pitch, float pan)

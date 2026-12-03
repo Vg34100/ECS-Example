@@ -44,6 +44,9 @@ namespace ECS_Base.Mechanics.Core
                 break;
             }
 
+            // Hit stop freezes game time; IRealtimeSystem systems still get the real delta.
+            float gameDelta = HitStop.Advance(world, deltaTime);
+
             foreach (var (system, updateMethod) in _updateSystems)
             {
                 if (isEditing && !(system is IEditorSystem) && !(system is IAlwaysUpdateSystem))
@@ -60,7 +63,7 @@ namespace ECS_Base.Mechanics.Core
                     }
                     else if (parameters.Length == 2)
                     {
-                        updateMethod.Invoke(system, new object[] { world, deltaTime });
+                        updateMethod.Invoke(system, new object[] { world, system is IRealtimeSystem ? deltaTime : gameDelta });
                     }
                 }
                 catch (Exception ex)

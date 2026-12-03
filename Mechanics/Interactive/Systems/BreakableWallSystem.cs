@@ -39,7 +39,7 @@ namespace ECS_Base.Mechanics.Interactive.Systems
                         {
                             wall.IsBroken = true;
                             CameraShakeSystem.TriggerShake(world, 0.40f);
-                            HitStopSystem.TriggerHitStop(0.05f);
+                            HitStop.Trigger(world, 0.05f);
                             world.AddComponent(wallEntity, wall);
 
                             // Remove static collider component

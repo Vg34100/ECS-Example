@@ -83,7 +83,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));
             systemManager.AddSystem(new ArenaAttachedHazardSystem());
             systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem,
-                (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) w.AddComponent(target, new ArenaHurtFeedbackComponent(direction)); }));
+                (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) ArenaImpactFeedback.PlayerHurt(w, target, direction); }));
             systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new ReturnToOwnerSystem());
             systemManager.AddSystem(new OrbitOwnerSystem());
@@ -111,6 +111,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaFeedbackSystem());
             systemManager.AddSystem(new SectorCameraSystem(new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
+            systemManager.AddSystem(new CameraShakeSystem());
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
             systemManager.AddSystem(new ArenaStoryOverlaySystem(game.GraphicsDevice));
@@ -121,6 +122,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             var camera = world.CreateEntity();
             world.AddComponent(camera, new CameraComponent(Vector2.Zero, 0.12f, Vector2.Zero, 1.5f, 1f));
             world.AddComponent(camera, new FixedCameraZoomComponent());
+            world.AddComponent(camera, new CameraShakeComponent(maxOffset: 14f, decayRate: 3.2f));
 
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());

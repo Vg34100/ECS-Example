@@ -72,7 +72,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (!phasing && _stats.ApplyDamage(world, player, projectile.Damage, entity) > 0f)
                     {
                         VectorAudioService.PlayHit();
-                        world.AddComponent(player, new ArenaHurtFeedbackComponent(projectile.Direction));
+                        ArenaImpactFeedback.PlayerHurt(world, player, projectile.Direction);
                         RecordDefeatThreat(world, entity, "HOSTILE SHOT", UIPreviewShape.Circle, new Color(235, 90, 105));
                     }
                     // A dash is a true phase: bullets remain in play and pass through the player rather than
@@ -95,7 +95,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (_stats.ApplyDamage(world, player, contactDamage, entity) > 0f)
                 {
                     VectorAudioService.PlayHit();
-                    world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                    ArenaImpactFeedback.PlayerHurt(world, player, nudge);
                     var definition = ArenaArchetypes.Enemy(enemy.Role);
                     RecordDefeatThreat(world, entity, enemy.Role.ToString().ToUpper(), ToPreviewShape(definition.Glyph), definition.Color);
                     if (enemy.Role == ArenaEnemyRole.Spikes || isBoss)
@@ -115,7 +115,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (_stats.ApplyDamage(world, player, 1f, ghostEntity) > 0f)
                 {
                     VectorAudioService.PlayHit();
-                    world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                    ArenaImpactFeedback.PlayerHurt(world, player, nudge);
                     RecordDefeatThreat(world, ghostEntity, "FALSE MIND ECHO", UIPreviewShape.Octagon, new Color(164, 92, 220));
                 }
                 ghost.ContactCooldown = .75f;
@@ -149,7 +149,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, creeperEntity).Center.ToVector2();
                 if (_stats.ApplyDamage(world, player, 1f, creeperEntity) > 0f)
                 {
-                    world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
+                    ArenaImpactFeedback.PlayerHurt(world, player, nudge);
                     RecordDefeatThreat(world, creeperEntity, "FALSE MIND CREEPER", UIPreviewShape.Circle, new Color(164, 92, 220));
                 }
                 creeper.ContactCooldown = .65f;

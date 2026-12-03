@@ -213,6 +213,33 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawGlyph(pos, visual);
             }
             _spriteBatch.End();
+            DrawHurtEdge(world);
+        }
+
+        /// <summary>Red screen edge while the player's hurt feedback runs. Reduced Flashing: a dim, steady edge.</summary>
+        private void DrawHurtEdge(World world)
+        {
+            foreach (var entity in world.Query<PlayerComponent, ArenaHurtFeedbackComponent>())
+            {
+                var hurt = world.GetComponent<ArenaHurtFeedbackComponent>(entity);
+                float life = MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
+                bool reduced = ArenaImpactFeedback.ReducedFlashing(world);
+                float strength = reduced ? .32f : life;
+                var viewport = _graphicsDevice.Viewport;
+                int depth = 34;
+                _spriteBatch.Begin(blendState: BlendState.AlphaBlend);
+                for (int band = 0; band < depth; band += 2)
+                {
+                    float falloff = 1f - band / (float)depth;
+                    var color = new Color(235, 40, 58) * (strength * falloff * falloff * .55f);
+                    _spriteBatch.Draw(_pixel, new Rectangle(band, band, viewport.Width - band * 2, 2), color);
+                    _spriteBatch.Draw(_pixel, new Rectangle(band, viewport.Height - band - 2, viewport.Width - band * 2, 2), color);
+                    _spriteBatch.Draw(_pixel, new Rectangle(band, band + 2, 2, viewport.Height - band * 2 - 4), color);
+                    _spriteBatch.Draw(_pixel, new Rectangle(viewport.Width - band - 2, band + 2, 2, viewport.Height - band * 2 - 4), color);
+                }
+                _spriteBatch.End();
+                return;
+            }
         }
 
         private void DrawTrail(ArenaTrailComponent trail)
