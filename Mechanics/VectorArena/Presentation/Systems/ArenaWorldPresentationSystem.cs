@@ -212,6 +212,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     visual.FillColor = Color.Lerp(visual.FillColor, new Color(245, 58, 72), .82f * punch);
                     visual.DisplaySize *= 1f + punch * .16f;
                 }
+                if (world.HasComponent<PlayerComponent>(entity) && world.TryGetComponent<InvulnerabilityComponent>(entity, out var invuln))
+                    visual.FillColor *= InvulnerableOpacity(world, invuln);
                 var pos = world.GetComponent<PositionComponent>(entity).Value + (visual.BaseSize - visual.DisplaySize) * .5f;
                 DrawGlyph(pos, visual);
             }
@@ -222,8 +224,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static readonly Color WindupGlow = new Color(255, 238, 196);
 
         /// <summary>
-        /// Ranged-attack telegraph: an aim line that grows and brightens toward the target while an
-        /// AttackWindupComponent runs, so the shot is readable before it leaves the barrel.
+        /// I-frames: the player blinks at 12 Hz (clocked by the timer itself, so it freezes with
+        /// hitstop and stops exactly when damage can land again). Reduced Flashing: a steady ghost.
+        /// </summary>
+        private static float InvulnerableOpacity(World world, InvulnerabilityComponent invuln)
+        {
+            if (HitStop.IsActive(world)) return 1f; // the impact freeze reads as one solid frame
+            if (ArenaImpactFeedback.ReducedFlashing(world)) return .5f;
+            return (int)(invuln.TimeRemaining * 24f) % 2 == 0 ? 1f : .28f;
+        }
+
+        /// <summary>
+        /// Ranged-attack telegraph (with the body glow): a small pip on the side facing the target
+        /// that swells and brightens while an AttackWindupComponent runs. Kept quiet on purpose.
         /// </summary>
         private void DrawAttackWindups(World world)
         {
@@ -234,9 +247,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead) continue;
                 Vector2 center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                 float p = windup.Progress;
-                float length = MathHelper.Lerp(28f, 96f, p);
-                var color = WindupGlow * MathHelper.Lerp(.25f, .85f, p);
-                DrawLine(center + windup.AimDirection * 14f, center + windup.AimDirection * length, color, MathHelper.Lerp(1f, 2.4f, p));
+                var color = WindupGlow * MathHelper.Lerp(.35f, .9f, p);
+                DrawSmoothCircle(center + windup.AimDirection * 17f, MathHelper.Lerp(1.5f, 3.5f, p), color);
             }
         }
 

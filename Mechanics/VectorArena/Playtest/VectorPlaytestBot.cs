@@ -14,11 +14,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
 {
     /// <summary>
     /// Plays Vector Arcade for footage and smoke tests (not balance: it reacts instantly and never panics).
-    /// Bots: "default" fires nonstop; "passive" fires in short bursts so enemies live long enough to show their tells.
+    /// Bots: "default" fires nonstop; "passive" fires in short bursts so enemies live long enough to show their tells;
+    /// "reckless" walks into enemies and never dodges, to film getting hit (hit feedback, i-frames).
     /// </summary>
     public sealed class VectorPlaytestBot : IPlaytestBot
     {
         private readonly bool _passive;
+        private readonly bool _reckless;
         private float _nextMenuAction;
         private int _homeClicks;
         private float _strafeSign = 1f;
@@ -27,7 +29,11 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private float _lastHealth = -1f;
         private string _lastState = "";
 
-        public VectorPlaytestBot(string name) { _passive = string.Equals(name, "passive", StringComparison.OrdinalIgnoreCase); }
+        public VectorPlaytestBot(string name)
+        {
+            _passive = string.Equals(name, "passive", StringComparison.OrdinalIgnoreCase);
+            _reckless = string.Equals(name, "reckless", StringComparison.OrdinalIgnoreCase);
+        }
 
         public void Step(World world, float time, float deltaTime, BotInput input)
         {
@@ -114,7 +120,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 else if (nearestDist > 320f) move -= away;
                 move += new Vector2(-away.Y, away.X) * _strafeSign * .8f;
             }
-            move += crowd * 2.2f + dodge;
+            if (_reckless) move = nearestDist < float.MaxValue && enemies > 0 ? nearest - self : Vector2.Zero;
+            else move += crowd * 2.2f + dodge;
 
             // Stay off the walls.
             Rectangle bounds = ArenaWorld.NavigationBounds(world);
