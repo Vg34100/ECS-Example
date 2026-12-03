@@ -148,7 +148,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 if (story.Mission == 1) UpdateDebrisRun(world, ref story, deltaTime);
                 if (story.Mission == 2 && !UpdateRelay(world, deltaTime, ref story)) { EndStoryAsFailed(world); continue; }
                 if (story.Mission == 3) UpdateForkEvents(world, ref story, deltaTime);
-                if (story.Mission == 4) UpdateWatcherEvents(world, ref story, deltaTime);
+                // Like the relay, fail via EndStoryAsFailed + continue so the stale local `story` copy
+                // is not written back over the failure state.
+                if (story.Mission == 4 && !UpdateWatcherEvents(world, ref story, deltaTime)) { EndStoryAsFailed(world); continue; }
                 if (story.Mission != 0)
                 {
                     story.SpawnTimer -= deltaTime;
@@ -359,7 +361,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 return story.FinaleCollapseStarted && livingCarriers == 0 && story.Remaining <= 0f;
             }
             if (story.Mission == 3) return PlayerReachedExit(world);
-            return story.Mission == 4 && story.FinaleCollapseStarted && (PlayerReachedExit(world) || story.FinaleCollapseRemaining <= 0f);
+            return story.Mission == 4 && story.FinaleCollapseStarted && PlayerReachedExit(world);
         }
 
         private static CampaignObjectiveComponent CreateObjective(ArenaStoryComponent story) => story.Mission switch
@@ -748,7 +750,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             }
         }
 
-        private static void UpdateWatcherEvents(World world, ref ArenaStoryComponent story, float deltaTime)
+        /// <summary>Returns false when the meltdown escape timer runs out (mission failed).</summary>
+        private static bool UpdateWatcherEvents(World world, ref ArenaStoryComponent story, float deltaTime)
         {
             // Check Shield Pylons (NodeKind == 3)
             int livingPylons = 0;
@@ -812,10 +815,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             {
                 story.FinaleCollapseRemaining -= deltaTime;
                 if (story.FinaleCollapseRemaining <= 0f && !PlayerReachedExit(world))
-                {
-                    EndStoryAsFailed(world);
-                }
+                    return false;
             }
+            return true;
         }
 
         private static void SpawnWatcher(World world)

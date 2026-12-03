@@ -69,6 +69,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** The Vector Arena profile uses `JsonSerializerOptions { IncludeFields = true }` for both writing and reading.
 - **Guardrail:** Never serialize a field-based component with the default JSON options.
 
+### Failing a story mission from inside a `ref` update was overwritten
+
+- **Symptom:** Letting the Mission 05 meltdown timer run out could count as a win.
+- **Cause:** `UpdateWatcherEvents` called `EndStoryAsFailed`, which writes the failure to the world copy of `ArenaStoryComponent`. The caller still held its older local `story` copy: `MissionComplete` also accepted the timeout, and the loop wrote the stale copy back over `Failed = true`.
+- **Fix:** Mission updates that can fail return `false`; the loop calls `EndStoryAsFailed` and `continue`s (the pattern the relay already used). Timeout is no longer a completion condition.
+- **Guardrail:** Never write component state from a helper while the caller holds a local copy it will `AddComponent` back. Return a result and let the owner of the copy decide.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.
