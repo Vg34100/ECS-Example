@@ -41,7 +41,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             game.CameraSystem = cameraSystem;
 
             var statsSystem = new StatsSystem();
-            systemManager.AddSystem(new ArenaMetaSystem());
+            systemManager.AddSystem(new ArenaMetaSystem(game.Exit));
             systemManager.AddSystem(new ArenaPauseSystem());
             systemManager.AddSystem(new UINavigationSystem());
             systemManager.AddSystem(new ArenaInputSystem(new Vector2(1280, 720)));

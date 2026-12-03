@@ -277,6 +277,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static int _printerTab = 0;
         private MouseState _previousMouse;
         private KeyboardState _previousKeyboard;
+        private readonly Action _requestExit;
+
+        /// <param name="requestExit">Called when the player picks EXIT on the home menu (e.g. Game.Exit).</param>
+        public ArenaMetaSystem(Action requestExit = null)
+        {
+            _requestExit = requestExit;
+        }
 
         public void Update(World world)
         {
@@ -377,6 +384,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         if (confirm && meta.MenuSelection == 1) { ArenaStorySystem.OpenPilot(world); PushMenuScreen(ref meta, 11); }
                         if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
                         if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
+                        if (confirm && meta.MenuSelection == 4) _requestExit?.Invoke();
                         if (confirm && meta.MenuSelection == 5)
                         {
                             meta.HomeOpen = false;
