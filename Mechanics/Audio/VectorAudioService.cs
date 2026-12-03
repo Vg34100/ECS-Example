@@ -23,8 +23,10 @@ namespace ECS_Base.Mechanics.Audio
         private static SoundEffect _uiConfirm;
         private static SoundEffect _uplinkPulse;
         private static SoundEffect _uplinkComplete;
+        private static SoundEffect _speechBlip;
         private static SoundEffect _warning;
         private static bool _initialized = false;
+        private static double _lastUiPlayTime = 0.0;
 
         public static void Initialize()
         {
@@ -40,6 +42,7 @@ namespace ECS_Base.Mechanics.Audio
                 _uiConfirm = VectorSoundSynthesizer.CreateUiBeep(true);
                 _uplinkPulse = VectorSoundSynthesizer.CreateUplinkPulse();
                 _uplinkComplete = VectorSoundSynthesizer.CreateUplinkComplete();
+                _speechBlip = VectorSoundSynthesizer.CreateSpeechBlip();
                 _warning = VectorSoundSynthesizer.CreateWarning();
                 _initialized = true;
             }
@@ -51,16 +54,44 @@ namespace ECS_Base.Mechanics.Audio
 
         private static float EffectiveSfxVolume => Muted ? 0f : Math.Clamp(MasterVolume * SfxVolume, 0f, 1f);
 
-        public static void PlayLaser(float pitch = 0f, float pan = 0f) => Play(_laser, EffectiveSfxVolume * 0.75f, pitch, pan);
-        public static void PlayExplosion(float volumeMod = 1f, float pitch = 0f) => Play(_explosion, EffectiveSfxVolume * volumeMod, pitch, 0f);
-        public static void PlayHit() => Play(_hit, EffectiveSfxVolume * 0.8f, 0f, 0f);
-        public static void PlayDash() => Play(_dash, EffectiveSfxVolume * 0.9f, 0f, 0f);
-        public static void PlayRadioChirp() => Play(_radioChirp, EffectiveSfxVolume * 0.85f, 0f, 0f);
-        public static void PlayUi(bool confirm = false) => Play(confirm ? _uiConfirm : _uiBeep, EffectiveSfxVolume * 0.7f, 0f, 0f);
-        public static void PlayUplinkPulse() => Play(_uplinkPulse, EffectiveSfxVolume * 0.65f, 0f, 0f);
-        public static void PlayUplinkComplete() => Play(_uplinkComplete, EffectiveSfxVolume * 1.0f, 0f, 0f);
-        public static void PlayUpgrade() => Play(_uiConfirm, EffectiveSfxVolume * 0.9f, 0.2f, 0f);
-        public static void PlayWarning() => Play(_warning, EffectiveSfxVolume * 0.85f, 0f, 0f);
+        public static void PlayLaser(float pitch = 0f, float pan = 0f)
+        {
+            float randomizedPitch = pitch != 0f ? pitch : ((float)Random.Shared.NextDouble() * 0.24f - 0.12f);
+            Play(_laser, EffectiveSfxVolume * 0.46f, randomizedPitch, pan);
+        }
+
+        public static void PlayExplosion(float volumeMod = 1f, float pitch = 0f) => Play(_explosion, EffectiveSfxVolume * volumeMod * 0.85f, pitch, 0f);
+        public static void PlayHit() => Play(_hit, EffectiveSfxVolume * 0.75f, 0f, 0f);
+        public static void PlayDash() => Play(_dash, EffectiveSfxVolume * 0.85f, 0f, 0f);
+        public static void PlayRadioChirp() => Play(_radioChirp, EffectiveSfxVolume * 0.75f, 0f, 0f);
+
+        public static void PlayDialogueChirp(char c)
+        {
+            if (char.IsWhiteSpace(c) || char.IsPunctuation(c)) return;
+            char lower = char.ToLowerInvariant(c);
+            float pitch = lower switch
+            {
+                'a' => -0.15f,
+                'e' => 0.05f,
+                'i' => 0.28f,
+                'o' => -0.32f,
+                'u' => -0.45f,
+                _ => ((lower % 9) - 4) * 0.08f
+            };
+            Play(_speechBlip, EffectiveSfxVolume * 0.40f, Math.Clamp(pitch, -0.9f, 0.9f), 0f);
+        }
+
+        public static void PlayUi(bool confirm = false)
+        {
+            Play(confirm ? _uiConfirm : _uiBeep, EffectiveSfxVolume * 0.45f, 0f, 0f);
+        }
+
+        public static void PlayConfirm() => Play(_uiConfirm, EffectiveSfxVolume * 0.75f, 0f, 0f);
+
+        public static void PlayUplinkPulse() => Play(_uplinkPulse, EffectiveSfxVolume * 0.35f, 0f, 0f);
+        public static void PlayUplinkComplete() => Play(_uplinkComplete, EffectiveSfxVolume * 0.85f, 0f, 0f);
+        public static void PlayUpgrade() => Play(_uiConfirm, EffectiveSfxVolume * 0.55f, 0.2f, 0f);
+        public static void PlayWarning() => Play(_warning, EffectiveSfxVolume * 0.75f, 0f, 0f);
 
         private static void Play(SoundEffect sfx, float volume, float pitch, float pan)
         {

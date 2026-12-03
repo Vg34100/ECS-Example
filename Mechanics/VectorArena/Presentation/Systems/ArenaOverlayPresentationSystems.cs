@@ -167,21 +167,45 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 world.AddComponent(entity, display);
             }
             bool hasBoss = false; float bossHealth = 0f, bossMax = 1f; string bossName = string.Empty;
+            bool bossInvulnerable = false;
             foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>())
             {
                 var stats = world.GetComponent<StatsComponent>(boss);
                 var kind = world.GetComponent<ArenaBossComponent>(boss).Kind;
                 hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth;
+                bossInvulnerable = stats.IsInvulnerable;
                 bossName = kind == ArenaBossKind.Eye ? "THE WATCHER" : kind == ArenaBossKind.Worm ? "THE DIVIDER" : "THE FALSE MIND";
                 if (world.TryGetComponent<BossPresentationComponent>(boss, out var presentation) && !string.IsNullOrWhiteSpace(presentation.Name)) bossName = presentation.Name;
                 break;
             }
+            bool isGameOver = run.IsGameOver && !storyRun;
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaBossBarComponent>())
-            { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = hasBoss ? bossHealth : 0; bar.MaxValue = hasBoss ? bossMax : 1; bar.Visible = hasBoss && !frontEndOpen && !upgradeOpen && !run.IsGameOver; world.AddComponent(entity, bar); }
+            {
+                var bar = world.GetComponent<UIProgressBarComponent>(entity);
+                bar.CurrentValue = hasBoss ? bossHealth : 0;
+                bar.MaxValue = hasBoss ? bossMax : 1;
+                bar.ForegroundColor = bossInvulnerable ? new Color(100, 220, 245) : new Color(236, 87, 109);
+                bar.BorderColor = bossInvulnerable ? new Color(180, 240, 255) : Color.Black;
+                bar.Visible = hasBoss && !frontEndOpen && !upgradeOpen && !isGameOver;
+                world.AddComponent(entity, bar);
+            }
             foreach (var entity in world.Query<UITextComponent, ArenaBossNameTextComponent>())
-            { var text = world.GetComponent<UITextComponent>(entity); text.Text = hasBoss && !frontEndOpen && !upgradeOpen && !run.IsGameOver ? bossName : string.Empty; world.AddComponent(entity, text); }
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                if (hasBoss && bossInvulnerable)
+                {
+                    text.Color = new Color(160, 230, 255);
+                    text.Text = $"{bossName} [INVULNERABLE]";
+                }
+                else
+                {
+                    text.Color = new Color(255, 232, 210);
+                    text.Text = hasBoss && !frontEndOpen && !upgradeOpen && !isGameOver ? bossName : string.Empty;
+                }
+                world.AddComponent(entity, text);
+            }
             foreach (var entity in world.Query<UIHeartsComponent>())
-            { var hearts = world.GetComponent<UIHeartsComponent>(entity); hearts.Visible = !frontEndOpen && !upgradeOpen && !run.IsGameOver; world.AddComponent(entity, hearts); }
+            { var hearts = world.GetComponent<UIHeartsComponent>(entity); hearts.Visible = !frontEndOpen && !upgradeOpen && !isGameOver; world.AddComponent(entity, hearts); }
         }
 
         private static UIPreviewShape WeaponShape(ArenaLoadoutWeapon weapon) => weapon switch

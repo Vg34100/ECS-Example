@@ -26,16 +26,31 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 center = request.Position;
                 if (source != null && world.TryGetComponent<PositionComponent>(source, out var sourcePosition))
                     center = ArenaEnemySystem.GetCenter(world, source, sourcePosition.Value);
+
+                Vector2 dashDir = request.Direction;
+                if (request.ActionId.StartsWith("eye-"))
+                {
+                    Vector2 targetPos = ArenaEnemySystem.TryGetPlayer(world, out _, out var pPos) ? pPos : center + request.Direction * 100f;
+                    dashDir = ArenaEnemySystem.GetSmartSteering(world, center, targetPos, request.Direction, 52f);
+                }
+
                 if (request.ActionId == "eye-tell")
                 {
                     ArenaBossFactory.SpawnTelegraph(world, center, 48f);
                     var warning = world.CreateEntity();
                     world.AddComponent(warning, new PositionComponent(center.X, center.Y));
-                    world.AddComponent(warning, new ArenaDashTelegraphComponent(request.Direction));
+                    world.AddComponent(warning, new ArenaDashTelegraphComponent(dashDir));
                     SetVelocity(world, source, Vector2.Zero);
                 }
-                else if (request.ActionId == "eye-dash") { SetVelocity(world, source, request.Direction * 330f); ArenaBossFactory.SpawnEyeMinions(world, center); }
-                else if (request.ActionId == "eye-recover") SetVelocity(world, source, request.Direction * 48f);
+                else if (request.ActionId == "eye-dash")
+                {
+                    SetVelocity(world, source, dashDir * 340f);
+                    ArenaBossFactory.SpawnEyeMinions(world, center);
+                }
+                else if (request.ActionId == "eye-recover")
+                {
+                    SetVelocity(world, source, dashDir * 35f);
+                }
                 else if (request.ActionId == "brain-telegraph") ArenaBossFactory.SpawnTelegraph(world, center, 55f);
                 else if (request.ActionId == "brain-teleport")
                 {

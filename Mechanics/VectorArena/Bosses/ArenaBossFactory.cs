@@ -88,10 +88,20 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
 
         public static void SpawnEyeMinions(World world, Vector2 center)
         {
-            for (int i = -1; i <= 1; i += 2)
+            int currentMinions = 0;
+            foreach (var e in world.Query<ArenaEnemyComponent, ArenaNoExperienceDropComponent, StatsComponent>())
             {
+                if (!world.GetComponent<StatsComponent>(e).IsDead) currentMinions++;
+            }
+            if (currentMinions >= 3) return;
+
+            int toSpawn = Math.Min(2, 3 - currentMinions);
+            int[] offsets = toSpawn == 1 ? new[] { 0 } : new[] { -1, 1 };
+            for (int k = 0; k < offsets.Length; k++)
+            {
+                int i = offsets[k];
                 var minion = world.CreateEntity();
-                Vector2 spawn = center + new Vector2(i * 22f, 16f);
+                Vector2 spawn = center + new Vector2(i * 24f, 18f);
                 world.AddComponent(minion, new PositionComponent(spawn.X - 6f, spawn.Y - 6f));
                 world.AddComponent(minion, new VelocityComponent());
                 world.AddComponent(minion, new ColliderComponent(new Rectangle(0, 0, 12, 12), ColliderComponent.ColliderType.Dynamic));
@@ -99,7 +109,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 world.AddComponent(minion, new EnemyComponent());
                 world.AddComponent(minion, new FactionComponent(Faction.Enemy));
                 world.AddComponent(minion, new DeathDespawnComponent(1f));
-                world.AddComponent(minion, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, 118f));
+                world.AddComponent(minion, new ArenaEnemyComponent(ArenaEnemyRole.Seeker, 118f));
                 world.AddComponent(minion, new ArenaNoExperienceDropComponent());
                 world.AddComponent(minion, new ArenaVisualComponent(new Vector2(12, 12), new Color(238, 103, 119), Color.Black, 2f, ArenaGlyphType.Triangle));
                 world.AddComponent(minion, new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, 2.1f));

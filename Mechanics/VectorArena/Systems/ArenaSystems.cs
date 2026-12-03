@@ -40,7 +40,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             var keyboard = Keyboard.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
             var mouse = Mouse.GetState();
@@ -102,16 +102,189 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
     }
 
+    public class ArenaPauseSystem
+    {
+        private static bool _isPaused;
+        private static int _pauseSelection;
+        private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
+        private MouseState _previousMouse;
+
+        public static bool IsPaused(World world) => _isPaused;
+        public static void SetPaused(bool paused) => _isPaused = paused;
+
+        public void Update(World world, float deltaTime)
+        {
+            var keyboard = Keyboard.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var mouse = Mouse.GetState();
+
+            bool canPause = !ArenaMetaSystem.IsHomeOpen(world) && !ArenaRunSystem.IsGameOver(world) && !ArenaProgressionSystem.IsUpgradeOpen(world);
+            if (!canPause)
+            {
+                _isPaused = false;
+                UpdatePauseUI(world, false, 0);
+                _previousKeyboard = keyboard;
+                _previousGamePad = gamePad;
+                _previousMouse = mouse;
+                return;
+            }
+
+            bool escPressed = (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||
+                              (gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released);
+
+            if (!_isPaused)
+            {
+                if (escPressed)
+                {
+                    _isPaused = true;
+                    _pauseSelection = 0;
+                    VectorAudioService.PlayUi();
+                }
+            }
+            else
+            {
+                if (escPressed)
+                {
+                    _isPaused = false;
+                    VectorAudioService.PlayUi();
+                }
+                else
+                {
+                    bool up = (keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) ||
+                              (keyboard.IsKeyDown(Keys.W) && _previousKeyboard.IsKeyUp(Keys.W)) ||
+                              (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released);
+                    bool down = (keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) ||
+                                (keyboard.IsKeyDown(Keys.S) && _previousKeyboard.IsKeyUp(Keys.S)) ||
+                                (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released);
+
+                    if (up) { _pauseSelection = (_pauseSelection + 2) % 3; VectorAudioService.PlayUi(); }
+                    if (down) { _pauseSelection = (_pauseSelection + 1) % 3; VectorAudioService.PlayUi(); }
+
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var rect = new Rectangle(486, 300 + i * 64, 308, 48);
+                        if (rect.Contains(mouse.Position))
+                        {
+                            if (_pauseSelection != i) _pauseSelection = i;
+                            if (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed)
+                            {
+                                ExecutePauseAction(world, i);
+                            }
+                        }
+                    }
+
+                    bool enterPressed = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) ||
+                                        (keyboard.IsKeyDown(Keys.Space) && _previousKeyboard.IsKeyUp(Keys.Space)) ||
+                                        (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released);
+                    if (enterPressed)
+                    {
+                        ExecutePauseAction(world, _pauseSelection);
+                    }
+                }
+            }
+
+            UpdatePauseUI(world, _isPaused, _pauseSelection);
+
+            if (_isPaused)
+            {
+                foreach (var inputEntity in world.Query<InputComponent>())
+                {
+                    var input = world.GetComponent<InputComponent>(inputEntity);
+                    input.Movement = Vector2.Zero;
+                    world.AddComponent(inputEntity, input);
+                }
+                foreach (var entity in world.Query<VelocityComponent>())
+                {
+                    var velocity = world.GetComponent<VelocityComponent>(entity);
+                    velocity.Value = Vector2.Zero;
+                    world.AddComponent(entity, velocity);
+                }
+            }
+
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
+            _previousMouse = mouse;
+        }
+
+        private static void ExecutePauseAction(World world, int selection)
+        {
+            VectorAudioService.PlayUi();
+            if (selection == 0)
+            {
+                _isPaused = false;
+            }
+            else if (selection == 1)
+            {
+                ArenaMetaSystem.OpenedSettingsFromPause = true;
+                foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+                {
+                    var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                    meta.HomeOpen = true;
+                    ArenaMetaSystem.PushMenuScreen(ref meta, 6);
+                    world.AddComponent(metaEntity, meta);
+                    break;
+                }
+                _isPaused = false;
+            }
+            else if (selection == 2)
+            {
+                _isPaused = false;
+                if (ArenaStorySystem.IsInStoryRun(world))
+                {
+                    ArenaStorySystem.ReturnToHome(world);
+                }
+                foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+                {
+                    var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                    meta.HomeOpen = true;
+                    meta.FrontEndScreen = 0;
+                    meta.MenuSelection = 0;
+                    world.AddComponent(metaEntity, meta);
+                }
+            }
+        }
+
+        private static void UpdatePauseUI(World world, bool paused, int selection)
+        {
+            foreach (var entity in world.Query<UISelectionMenuComponent, ArenaPauseMenuComponent>())
+            {
+                var menu = world.GetComponent<UISelectionMenuComponent>(entity);
+                menu.Visible = paused;
+                menu.SelectedIndex = selection;
+                menu.UsePauseLayout = true;
+                world.AddComponent(entity, menu);
+            }
+            foreach (var entity in world.Query<UIScreenComponent, ArenaPauseMenuComponent>())
+            {
+                var screen = world.GetComponent<UIScreenComponent>(entity);
+                screen.Visible = paused;
+                world.AddComponent(entity, screen);
+            }
+            foreach (var pauseEntity in world.Query<GameplayPauseComponent>())
+            {
+                world.AddComponent(pauseEntity, new GameplayPauseComponent(paused || ArenaProgressionSystem.IsUpgradeOpen(world)));
+            }
+        }
+    }
+
     public class ArenaMetaSystem
     {
         private static readonly string SavePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ECS-Base", "vector-arena-meta.json");
         private static int _storyRouteChoice = 0;
+        public static bool OpenedSettingsFromPause = false;
+        private static int _shopScrollOffset = 0;
+        private static int _printerTab = 0;
         private MouseState _previousMouse;
+        private KeyboardState _previousKeyboard;
 
         public void Update(World world)
         {
             var mouse = Mouse.GetState();
+            var keyboard = Keyboard.GetState();
             bool mouseClick = mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed;
+            int wheelDelta = mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue;
+            bool isStory = ArenaStorySystem.IsInStoryRun(world);
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>())
             {
                 var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
@@ -126,16 +299,57 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 7 : meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+
+                    if (meta.FrontEndScreen == 5)
+                    {
+                        int maxScroll = Math.Max(0, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length - 5);
+                        if (wheelDelta < 0) _shopScrollOffset = Math.Min(maxScroll, _shopScrollOffset + 1);
+                        else if (wheelDelta > 0) _shopScrollOffset = Math.Max(0, _shopScrollOffset - 1);
+                    }
+                    if (meta.FrontEndScreen == 16)
+                    {
+                        bool tabPressed = (keyboard.IsKeyDown(Keys.Tab) && _previousKeyboard.IsKeyUp(Keys.Tab)) ||
+                                          (keyboard.IsKeyDown(Keys.E) && _previousKeyboard.IsKeyUp(Keys.E));
+                        bool tabBack = (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q));
+                        if (tabPressed) { _printerTab = (_printerTab + 1) % 3; meta.MenuSelection = 0; VectorAudioService.PlayUi(); }
+                        if (tabBack) { _printerTab = (_printerTab + 2) % 3; meta.MenuSelection = 0; VectorAudioService.PlayUi(); }
+                    }
+
+                    int itemCount = meta.FrontEndScreen == 0 ? 6 :
+                        meta.FrontEndScreen == 1 ? (isStory ? 6 : 10) :
+                        meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
+                        meta.FrontEndScreen == 12 ? 1 :
+                        meta.FrontEndScreen == 13 ? 2 :
+                        meta.FrontEndScreen == 14 ? 1 :
+                        meta.FrontEndScreen == 15 ? 3 :
+                        meta.FrontEndScreen == 16 ? (_printerTab == 2 ? 4 : 5) :
+                        meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
+                        meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
+                        meta.FrontEndScreen == 6 ? 7 :
+                        meta.FrontEndScreen == 7 ? 3 :
+                        meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length :
+                        Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+
                     cursor.Count = itemCount;
-                    int pointerSelection = FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, new Point(mouse.X, mouse.Y));
-                    if (pointerSelection >= 0)
+                    int pointerSelection = FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, new Point(mouse.X, mouse.Y), isStory);
+                    if (pointerSelection >= 0 && pointerSelection != 999 && pointerSelection < 100)
                     {
                         meta.MenuSelection = pointerSelection;
                         cursor.Index = pointerSelection;
                     }
+                    else if (pointerSelection == 999)
+                    {
+                        meta.MenuSelection = 999;
+                    }
                     else
-                        meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command) : IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) : cursor.Index;
+                    {
+                        if (meta.MenuSelection == 999) meta.MenuSelection = 0;
+                        meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command, isStory) :
+                            IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) :
+                            meta.FrontEndScreen == 15 ? Math.Clamp(command.Down ? meta.MenuSelection + 1 : command.Up ? meta.MenuSelection - 1 : meta.MenuSelection, 0, 2) :
+                            meta.FrontEndScreen == 16 ? UIGridNavigation.Move(meta.MenuSelection, itemCount, 3, command) :
+                            cursor.Index;
+                    }
                     bool confirm = command.Confirm || (mouseClick && pointerSelection >= 0);
                     bool back = command.Cancel;
                     if (confirm || back)
@@ -144,7 +358,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     if (back)
                     {
+                        if (meta.FrontEndScreen == 6 && OpenedSettingsFromPause)
+                        {
+                            OpenedSettingsFromPause = false;
+                            PopMenuScreen(ref meta);
+                            meta.HomeOpen = false;
+                            ArenaPauseSystem.SetPaused(true);
+                            continue;
+                        }
                         if (meta.FrontEndScreen == 11) ArenaStorySystem.ReturnToHome(world);
+                        if (meta.FrontEndScreen == 1 && isStory) ArenaStorySystem.ReturnToHome(world);
+                        if (meta.FrontEndScreen == 14) ArenaStorySystem.ReturnToHome(world);
                         PopMenuScreen(ref meta);
                     }
                     else if (meta.FrontEndScreen == 0)
@@ -169,18 +393,31 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         if (meta.FrontEndScreen == 1)
                         {
-                            if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; PushMenuScreen(ref meta, 2); }
-                            if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; PushMenuScreen(ref meta, 2); }
-                            if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
-                            if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) PushMenuScreen(ref meta, 4);
-                            if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
-                            if (confirm && meta.MenuSelection == 9)
+                            if (isStory)
                             {
-                                ApplyToPlayer(world, meta);
-                                meta.HomeOpen = false;
-                                if (ArenaStorySystem.IsInStoryRun(world))
+                                if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; PushMenuScreen(ref meta, 2); }
+                                if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; PushMenuScreen(ref meta, 2); }
+                                if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
+                                if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 15);
+                                if (confirm && meta.MenuSelection == 4) PushMenuScreen(ref meta, 16);
+                                if (confirm && meta.MenuSelection == 5)
                                 {
+                                    ApplyToPlayer(world, meta);
+                                    meta.HomeOpen = false;
                                     ArenaStorySystem.BeginCurrentMission(world, _storyRouteChoice);
+                                }
+                            }
+                            else
+                            {
+                                if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; PushMenuScreen(ref meta, 2); }
+                                if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; PushMenuScreen(ref meta, 2); }
+                                if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
+                                if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) PushMenuScreen(ref meta, 4);
+                                if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
+                                if (confirm && meta.MenuSelection == 9)
+                                {
+                                    ApplyToPlayer(world, meta);
+                                    meta.HomeOpen = false;
                                 }
                             }
                         }
@@ -199,9 +436,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 5)
                         {
-                            int price = 8 + meta.MenuSelection * 4;
-                            if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) == 0 && meta.Currency >= price)
-                            { meta.Currency -= price; meta.UnlockedMetaMask |= 1 << meta.MenuSelection; Save(meta); }
+                            if (confirm && (meta.MenuSelection == 999 || pointerSelection == 999))
+                            {
+                                PopMenuScreen(ref meta);
+                            }
+                            else
+                            {
+                                int price = 8 + meta.MenuSelection * 4;
+                                if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) == 0 && meta.Currency >= price)
+                                { meta.Currency -= price; meta.UnlockedMetaMask |= 1 << meta.MenuSelection; Save(meta); }
+                            }
                         }
                         else if (meta.FrontEndScreen == 6 && confirm)
                         {
@@ -268,9 +512,128 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 meta.FrontEndScreen = 0; meta.MenuSelection = 0;
                             }
                         }
+                        else if (meta.FrontEndScreen == 14 && confirm)
+                        {
+                            int mission = 0;
+                            foreach (var s in world.Query<ArenaStoryComponent>()) { mission = world.GetComponent<ArenaStoryComponent>(s).Mission; break; }
+                            if (mission >= 5)
+                            {
+                                PushMenuScreen(ref meta, 12);
+                            }
+                            else
+                            {
+                                PushMenuScreen(ref meta, 1);
+                            }
+                        }
+                        else if (meta.FrontEndScreen == 15 && confirm)
+                        {
+                            if (meta.MenuSelection == 999 || pointerSelection == 999)
+                            {
+                                PopMenuScreen(ref meta);
+                            }
+                            else
+                            {
+                                foreach (var s in world.Query<ArenaStoryComponent>())
+                                {
+                                    var story = world.GetComponent<ArenaStoryComponent>(s);
+                                    if (meta.MenuSelection == 0 && story.SkillPoints >= 1 && story.ShipHullLevel < 3)
+                                    {
+                                        story.SkillPoints--; story.ShipHullLevel++; VectorAudioService.PlayUpgrade(); world.AddComponent(s, story);
+                                    }
+                                    else if (meta.MenuSelection == 1 && story.SkillPoints >= 1 && story.PrimaryFirmwareLevel < 3)
+                                    {
+                                        story.SkillPoints--; story.PrimaryFirmwareLevel++; VectorAudioService.PlayUpgrade(); world.AddComponent(s, story);
+                                    }
+                                    else if (meta.MenuSelection == 2 && story.SkillPoints >= 1 && story.AbilityFirmwareLevel < 3)
+                                    {
+                                        story.SkillPoints--; story.AbilityFirmwareLevel++; VectorAudioService.PlayUpgrade(); world.AddComponent(s, story);
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                        else if (meta.FrontEndScreen == 16)
+                        {
+                            if (pointerSelection >= 100 && pointerSelection <= 102 && mouseClick)
+                            {
+                                _printerTab = pointerSelection - 100;
+                                meta.MenuSelection = 0;
+                                VectorAudioService.PlayUi();
+                            }
+                            else if (confirm)
+                            {
+                                if (meta.MenuSelection == 999 || pointerSelection == 999)
+                                {
+                                    PopMenuScreen(ref meta);
+                                }
+                                else
+                                {
+                                    foreach (var s in world.Query<ArenaStoryComponent>())
+                                    {
+                                        var story = world.GetComponent<ArenaStoryComponent>(s);
+                                        if (_printerTab == 0)
+                                        {
+                                            var weapons = new[] { ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.SpreadShot, ArenaLoadoutWeapon.Piercer, ArenaLoadoutWeapon.MineLayer, ArenaLoadoutWeapon.RayGun };
+                                            int sel = Math.Clamp(meta.MenuSelection, 0, weapons.Length - 1);
+                                            bool unlocked = (story.UnlockedWeaponsMask & (1 << sel)) != 0 || sel == 0;
+                                            if (!unlocked && story.SkillPoints >= 1)
+                                            {
+                                                story.SkillPoints--; story.UnlockedWeaponsMask |= (1 << sel); VectorAudioService.PlayUpgrade();
+                                            }
+                                            else if (unlocked)
+                                            {
+                                                meta.PrimaryWeapon = weapons[sel]; VectorAudioService.PlayConfirm();
+                                            }
+                                        }
+                                        else if (_printerTab == 1)
+                                        {
+                                            var abilities = new[] { ArenaLoadoutAbility.Bomb, ArenaLoadoutAbility.DashBurst, ArenaLoadoutAbility.Repulse, ArenaLoadoutAbility.Freeze, ArenaLoadoutAbility.Decoy };
+                                            int sel = Math.Clamp(meta.MenuSelection, 0, abilities.Length - 1);
+                                            bool unlocked = (story.UnlockedAbilitiesMask & (1 << sel)) != 0 || sel == 0;
+                                            if (!unlocked && story.SkillPoints >= 1)
+                                            {
+                                                story.SkillPoints--; story.UnlockedAbilitiesMask |= (1 << sel); VectorAudioService.PlayUpgrade();
+                                            }
+                                            else if (unlocked)
+                                            {
+                                                meta.Ability = abilities[sel]; VectorAudioService.PlayConfirm();
+                                            }
+                                        }
+                                        else if (_printerTab == 2)
+                                        {
+                                            int sel = Math.Clamp(meta.MenuSelection, 0, 3);
+                                            bool unlocked = (story.UnlockedAttachmentsMask & (1 << sel)) != 0;
+                                            if (!unlocked && story.SkillPoints >= 1)
+                                            {
+                                                story.SkillPoints--; story.UnlockedAttachmentsMask |= (1 << sel); story.EquippedAttachment = sel + 1; VectorAudioService.PlayUpgrade();
+                                            }
+                                            else if (unlocked)
+                                            {
+                                                story.EquippedAttachment = sel + 1; VectorAudioService.PlayConfirm();
+                                            }
+                                        }
+                                        world.AddComponent(s, story);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 : meta.FrontEndScreen == 1 ? 10 : meta.FrontEndScreen == 11 ? StoryChoiceCount(world) : meta.FrontEndScreen == 12 ? 1 : meta.FrontEndScreen == 13 ? 2 : meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : meta.FrontEndScreen == 6 ? 7 : meta.FrontEndScreen == 7 ? 3 : meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                    cursor.Count = meta.FrontEndScreen == 0 ? 6 :
+                        meta.FrontEndScreen == 1 ? (isStory ? 6 : 10) :
+                        meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
+                        meta.FrontEndScreen == 12 ? 1 :
+                        meta.FrontEndScreen == 13 ? 2 :
+                        meta.FrontEndScreen == 14 ? 1 :
+                        meta.FrontEndScreen == 15 ? 3 :
+                        meta.FrontEndScreen == 16 ? (_printerTab == 2 ? 4 : 5) :
+                        meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
+                        meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
+                        meta.FrontEndScreen == 6 ? 7 :
+                        meta.FrontEndScreen == 7 ? 3 :
+                        meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length :
+                        Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world) && !meta.RunRewarded)
@@ -321,17 +684,36 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 1;
-                bool isStory = ArenaStorySystem.IsInStoryRun(world);
+                isStory = ArenaStorySystem.IsInStoryRun(world);
                 menu.Title = isStory ? "STORY LOADOUT // SELECT EQUIPMENT" : $"ARCADE LOADOUT // META CORE {meta.Currency}";
-                menu.Entries = new[] { meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString(), MetaLabel(meta, 0, "FIRE CIRCUIT"), MetaLabel(meta, 1, "HULL PLATING"), MetaLabel(meta, 2, "BOMB CELL"), MetaLabel(meta, 3, "RAY CAPACITOR"), MetaLabel(meta, 4, "DASH CORE"), "SHOP", isStory ? "LAUNCH MISSION" : "BEGIN ENDLESS RUN" };
-                menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Spend Meta Core on permanent upgrades.", isStory ? "Deploy into the authored sector mission." : "Launch this endless run." };
+                if (isStory)
+                {
+                    foreach (var s in world.Query<ArenaStoryComponent>())
+                    {
+                        var story = world.GetComponent<ArenaStoryComponent>(s);
+                        menu.StorySP = story.SkillPoints;
+                        menu.HullLevel = story.ShipHullLevel;
+                        menu.PrimaryLevel = story.PrimaryFirmwareLevel;
+                        menu.AbilityLevel = story.AbilityFirmwareLevel;
+                        break;
+                    }
+                    menu.Entries = new[] { meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString(), "FIRMWARE UPDATER", "UNIT PRINTER", "LAUNCH MISSION" };
+                    menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Upgrade Hull, Primary Weapon, and Ability units.", "Fabricate weapon, ability, and attachment modules.", "Deploy into the authored sector mission." };
+                    menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.None };
+                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(126, 225, 246), new Color(255, 214, 114), Color.White };
+                }
+                else
+                {
+                    menu.Entries = new[] { meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString(), MetaLabel(meta, 0, "FIRE CIRCUIT"), MetaLabel(meta, 1, "HULL PLATING"), MetaLabel(meta, 2, "BOMB CELL"), MetaLabel(meta, 3, "RAY CAPACITOR"), MetaLabel(meta, 4, "DASH CORE"), "SHOP", "BEGIN ENDLESS RUN" };
+                    menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Spend Meta Core on permanent upgrades.", "Launch this endless run." };
+                    menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None };
+                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White };
+                }
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.HorizontalLayout = false;
                 menu.GridColumns = 0;
                 menu.UseLoadoutLayout = true;
-                menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None };
-                menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White };
                 world.AddComponent(entity, menu);
             }
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaInventoryMenuComponent>())
@@ -339,12 +721,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen && meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 10;
+                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 10) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16));
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
                 menu.UseLoadoutLayout = false;
                 menu.UseShopLayout = false;
+                menu.UseResultsLayout = false;
+                menu.UseFirmwareLayout = false;
+                menu.UsePrinterLayout = false;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
                 if (meta.FrontEndScreen == 2)
@@ -378,6 +763,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (meta.FrontEndScreen == 5)
                 {
+                    menu.ScrollOffset = _shopScrollOffset;
                     menu.Title = $"META CORE {meta.Currency}";
                     menu.Entries = MetaNames(meta, false);
                     menu.Details = MetaDescriptions();
@@ -446,14 +832,87 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Circle, UIPreviewShape.Circle, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Octagon };
                     menu.EntryPreviewColors = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().Select(weapon => ArenaLoadouts.Weapon(weapon).Color).ToArray();
                 }
-                else
+                else if (meta.FrontEndScreen == 10)
                 {
                     menu.Title = "CODEX // ABILITIES";
-                    menu.Entries = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(ability => ArenaLoadouts.Ability(ability).Name).ToArray();
+                    var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(ability => ArenaLoadouts.Ability(ability).Name).ToArray();
+                    menu.Entries = abilities;
                     menu.Details = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(ability => ArenaLoadouts.Ability(ability).Description).ToArray();
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Hexagon, UIPreviewShape.Circle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Diamond };
                     menu.EntryPreviewColors = new[] { new Color(255, 142, 97), new Color(135, 218, 255), new Color(113, 169, 255), new Color(178, 121, 235), new Color(247, 230, 183), new Color(255, 173, 83), new Color(126, 229, 246) };
+                }
+                else if (meta.FrontEndScreen == 14)
+                {
+                    menu.UseResultsLayout = true;
+                    menu.Title = "MISSION COMPLETE";
+                    foreach (var s in world.Query<ArenaStoryComponent>())
+                    {
+                        var story = world.GetComponent<ArenaStoryComponent>(s);
+                        string[] names = { "SIGNAL WAKE", "DEBRIS RUN", "RELAY SIEGE", "THE FORK", "THE WATCHER" };
+                        int completed = Math.Clamp(story.LastCompletedMission, 0, names.Length - 1);
+                        menu.MissionDebriefName = $"MISSION {completed + 1:00} // {names[completed]}";
+                        menu.MissionDebriefTime = story.LastMissionTime;
+                        menu.MissionDebriefKills = story.LastMissionKills;
+                        menu.MissionDebriefShips = story.LastMissionShipsLeft;
+                        menu.MissionDebriefSP = story.LastMissionEarnedSP;
+                        break;
+                    }
+                    menu.Entries = new[] { "CONTINUE TO LOADOUT" };
+                    menu.Details = new[] { "Proceed to loadout and allocate upgrade points." };
+                }
+                else if (meta.FrontEndScreen == 15)
+                {
+                    menu.UseFirmwareLayout = true;
+                    menu.Title = "FIRMWARE UPDATER";
+                    foreach (var s in world.Query<ArenaStoryComponent>())
+                    {
+                        var story = world.GetComponent<ArenaStoryComponent>(s);
+                        menu.StorySP = story.SkillPoints;
+                        menu.HullLevel = story.ShipHullLevel;
+                        menu.PrimaryLevel = story.PrimaryFirmwareLevel;
+                        menu.AbilityLevel = story.AbilityFirmwareLevel;
+                        break;
+                    }
+                    menu.Entries = new[] { "SHIP HULL", "PRIMARY WEAPON", "ABILITY UNIT" };
+                    menu.Details = new[] { "Increase max hull and thrust speed.", "Increase primary weapon damage and fire rate.", "Reduce ability cooldown and increase burst potency." };
+                }
+                else if (meta.FrontEndScreen == 16)
+                {
+                    menu.UsePrinterLayout = true;
+                    menu.Title = "UNIT PRINTER";
+                    menu.PrinterTab = _printerTab;
+                    ArenaStoryComponent story = default;
+                    foreach (var s in world.Query<ArenaStoryComponent>()) { story = world.GetComponent<ArenaStoryComponent>(s); break; }
+                    menu.StorySP = story.SkillPoints;
+                    if (_printerTab == 0)
+                    {
+                        var weapons = new[] { ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.SpreadShot, ArenaLoadoutWeapon.Piercer, ArenaLoadoutWeapon.MineLayer, ArenaLoadoutWeapon.RayGun };
+                        menu.Entries = weapons.Select(w => ArenaLoadouts.Weapon(w).Name).ToArray();
+                        menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
+                        menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
+                        menu.EntryPreviewColors = weapons.Select(w => ArenaLoadouts.Weapon(w).Color).ToArray();
+                        menu.EntryCurrentRanks = weapons.Select((w, idx) => (story.UnlockedWeaponsMask & (1 << idx)) != 0 || idx == 0 ? 1 : 0).ToArray();
+                    }
+                    else if (_printerTab == 1)
+                    {
+                        var abilities = new[] { ArenaLoadoutAbility.Bomb, ArenaLoadoutAbility.DashBurst, ArenaLoadoutAbility.Repulse, ArenaLoadoutAbility.Freeze, ArenaLoadoutAbility.Decoy };
+                        menu.Entries = abilities.Select(a => ArenaLoadouts.Ability(a).Name).ToArray();
+                        menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
+                        menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
+                        menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
+                        menu.EntryCurrentRanks = abilities.Select((a, idx) => (story.UnlockedAbilitiesMask & (1 << idx)) != 0 || idx == 0 ? 1 : 0).ToArray();
+                    }
+                    else
+                    {
+                        string[] attNames = { "KINETIC THRUSTER", "SHIELD BUFFER", "MAGNET LENS", "REFLECTIVE COIL" };
+                        string[] attDetails = { "Boost base thrust speed by +25.", "Shorten dash recharge cooldown by 30%.", "Double energy and matter pickup attraction radius.", "Pulse an electric disruption field on dash." };
+                        menu.Entries = attNames;
+                        menu.Details = attDetails;
+                        menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Hexagon, UIPreviewShape.Circle, UIPreviewShape.Diamond };
+                        menu.EntryPreviewColors = new[] { new Color(130, 220, 255), new Color(115, 170, 255), new Color(255, 215, 115), new Color(180, 120, 240) };
+                        menu.EntryCurrentRanks = attNames.Select((a, idx) => (story.UnlockedAttachmentsMask & (1 << idx)) != 0 ? 1 : 0).ToArray();
+                    }
                 }
                 world.AddComponent(entity, menu);
             }
@@ -562,8 +1021,36 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return 0;
         }
 
-        private static int NavigateLoadout(int selected, UISelectionCommandComponent command)
+        private static int NavigateLoadout(int selected, UISelectionCommandComponent command, bool isStory = false)
         {
+            if (isStory)
+            {
+                if (command.Left)
+                {
+                    if (selected == 1) return 0;
+                    if (selected == 2) return 1;
+                    if (selected == 4) return 3;
+                }
+                if (command.Right)
+                {
+                    if (selected == 0) return 1;
+                    if (selected == 1) return 2;
+                    if (selected == 3) return 4;
+                }
+                if (command.Down)
+                {
+                    if (selected == 0 || selected == 1) return 3;
+                    if (selected == 2) return 4;
+                    if (selected == 3 || selected == 4) return 5;
+                }
+                if (command.Up)
+                {
+                    if (selected == 3) return 0;
+                    if (selected == 4) return 2;
+                    if (selected == 5) return 3;
+                }
+                return selected;
+            }
             if (command.Left)
             {
                 if (selected == 1) return 0; if (selected == 2) return 1;
@@ -598,7 +1085,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             CopyStackToMeta(ref meta, stack);
         }
 
-        private static void PushMenuScreen(ref ArenaMetaProgressionComponent meta, int nextScreen)
+        public static void PushMenuScreen(ref ArenaMetaProgressionComponent meta, int nextScreen)
         {
             var stack = StackFromMeta(meta);
             UIScreenStack.Push(ref stack, nextScreen);
@@ -606,7 +1093,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             meta.MenuSelection = 0;
         }
 
-        private static void PopMenuScreen(ref ArenaMetaProgressionComponent meta)
+        public static void PopMenuScreen(ref ArenaMetaProgressionComponent meta)
         {
             var stack = StackFromMeta(meta);
             UIScreenStack.Pop(ref stack);
@@ -616,7 +1103,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         // Serialization currently keeps menu history alongside VECTOR loadout state. These
         // adapters deliberately make that data a storage detail while shared UI owns the behavior.
-        private static UIScreenStackComponent StackFromMeta(ArenaMetaProgressionComponent meta)
+        public static UIScreenStackComponent StackFromMeta(ArenaMetaProgressionComponent meta)
         {
             var stack = new UIScreenStackComponent(meta.FrontEndScreen);
             stack.History = meta.MenuHistory;
@@ -624,14 +1111,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return stack;
         }
 
-        private static void CopyStackToMeta(ref ArenaMetaProgressionComponent meta, UIScreenStackComponent stack)
+        public static void CopyStackToMeta(ref ArenaMetaProgressionComponent meta, UIScreenStackComponent stack)
         {
             meta.FrontEndScreen = stack.Current;
             meta.MenuHistory = stack.History;
             meta.MenuHistoryCount = stack.Count;
         }
 
-        private static int FindPointerSelection(int screen, int selected, Point point)
+        private static int FindPointerSelection(int screen, int selected, Point point, bool isStory = false)
         {
             if (screen == 0)
             {
@@ -641,9 +1128,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (screen == 1)
             {
                 for (int i = 0; i < 3; i++) if (new Rectangle(207 + i * 298, 270, 270, 112).Contains(point)) return i;
-                if (new Rectangle(70, 418, 110, 78).Contains(point)) return 8;
-                for (int i = 0; i < 5; i++) if (new Rectangle(285 + i * 182, 418, 170, 78).Contains(point)) return i + 3;
-                return new Rectangle(430, 646, 420, 42).Contains(point) ? 9 : -1;
+                if (isStory)
+                {
+                    if (new Rectangle(250, 418, 370, 84).Contains(point)) return 3;
+                    if (new Rectangle(660, 418, 370, 84).Contains(point)) return 4;
+                    return new Rectangle(430, 646, 420, 42).Contains(point) ? 5 : -1;
+                }
+                else
+                {
+                    if (new Rectangle(70, 418, 110, 78).Contains(point)) return 8;
+                    for (int i = 0; i < 5; i++) if (new Rectangle(285 + i * 182, 418, 170, 78).Contains(point)) return i + 3;
+                    return new Rectangle(430, 646, 420, 42).Contains(point) ? 9 : -1;
+                }
             }
             if (screen == 11 || screen == 13)
             {
@@ -651,13 +1147,42 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (new Rectangle(264, 545, 364, 58).Contains(point)) return 0;
                 return new Rectangle(652, 545, 364, 58).Contains(point) ? 1 : -1;
             }
+            if (screen == 14)
+            {
+                return new Rectangle(470, 535, 340, 42).Contains(point) ? 0 : -1;
+            }
+            if (screen == 15)
+            {
+                if (new Rectangle(1280 - 200, 720 - 60, 140, 36).Contains(point)) return 999;
+                for (int i = 0; i < 3; i++)
+                    if (new Rectangle(80, 130 + i * 140, 1120, 120).Contains(point)) return i;
+                return -1;
+            }
+            if (screen == 16)
+            {
+                if (new Rectangle(1280 - 200, 720 - 60, 140, 36).Contains(point)) return 999;
+                for (int t = 0; t < 3; t++)
+                    if (new Rectangle(70 + t * 202, 84, 190, 34).Contains(point)) return 100 + t;
+                int count = _printerTab == 2 ? 4 : 5;
+                for (int i = 0; i < count; i++)
+                {
+                    int col = i % 3, row = i / 3;
+                    if (new Rectangle(70 + col * 177, 132 + row * 107, 165, 95).Contains(point)) return i;
+                }
+                if (new Rectangle(764, 487, 412, 44).Contains(point)) return selected;
+                return -1;
+            }
             if (screen == 5)
             {
+                if (new Rectangle(1280 - 220, 720 - 65, 170, 38).Contains(point)) return 999;
                 const int visibleRows = 5;
                 int count = Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
-                int first = Math.Clamp(selected - visibleRows / 2, 0, Math.Max(0, count - visibleRows));
                 for (int i = 0; i < visibleRows; i++)
-                    if (new Rectangle(70, 145 + i * 96, 675, 86).Contains(point)) return first + i;
+                {
+                    int idx = _shopScrollOffset + i;
+                    if (idx >= count) break;
+                    if (new Rectangle(70, 145 + i * 96, 675, 86).Contains(point)) return idx;
+                }
                 return -1;
             }
             if (IsGridScreen(screen))
@@ -667,7 +1192,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
         private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
-        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 ? 7 : screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? (_printerTab == 2 ? 4 : 5) : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 ? 7 : screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
 
         private static int StoryChoiceCount(World world)
         {
@@ -719,6 +1244,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(player, new LoadoutSlotsComponent(meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString()));
                 if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = (meta.EquippedMetaMask & 16) != 0 ? .42f : .65f; world.AddComponent(player, dash); }
                 if (world.TryGetComponent<TopDownMovementComponent>(player, out var movement)) { movement.MoveSpeed = (meta.EquippedMetaMask & 32) != 0 ? 185f : 155f; world.AddComponent(player, movement); }
+                if (world.TryGetComponent<ArenaExperienceComponent>(player, out var experience))
+                {
+                    experience.Required = 6;
+                    experience.Current = 0;
+                    experience.Level = 0;
+                    experience.Choosing = false;
+                    world.AddComponent(player, experience);
+                }
             }
         }
 
@@ -883,7 +1416,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             if (ArenaStorySystem.IsActive(world)) return;
             foreach (var debug in world.Query<ArenaDebugSandboxComponent>()) if (world.GetComponent<ArenaDebugSandboxComponent>(debug).Active) return;
             ResolvePendingSpawns(world, deltaTime);
@@ -992,17 +1525,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static Vector2 FindSafeSpawn(Rectangle arena, Vector2 playerPosition)
         {
             const float safeDistance = 160f;
-            const int interiorMargin = 62;
+            int marginX = Math.Min(62, arena.Width / 4);
+            int marginY = Math.Min(62, arena.Height / 4);
+            int minX = arena.Left + marginX;
+            int maxX = arena.Right - marginX;
+            int minY = arena.Top + marginY;
+            int maxY = arena.Bottom - marginY;
+            if (minX >= maxX) { minX = arena.Left; maxX = arena.Right; }
+            if (minY >= maxY) { minY = arena.Top; maxY = arena.Bottom; }
+            if (minX >= maxX) maxX = minX + 1;
+            if (minY >= maxY) maxY = minY + 1;
             Vector2 spawn = Vector2.Zero;
             for (int attempt = 0; attempt < 20; attempt++)
             {
-                spawn = new Vector2(Random.Shared.Next(arena.Left + interiorMargin, arena.Right - interiorMargin), Random.Shared.Next(arena.Top + interiorMargin, arena.Bottom - interiorMargin));
+                spawn = new Vector2(Random.Shared.Next(minX, maxX), Random.Shared.Next(minY, maxY));
                 if (Vector2.DistanceSquared(spawn, playerPosition) >= safeDistance * safeDistance) break;
             }
             return spawn;
         }
 
-        private static Entity SpawnEnemyAt(World world, ArenaEnemyRole role, Vector2 spawn)
+        internal static Entity SpawnEnemyAt(World world, ArenaEnemyRole role, Vector2 spawn)
         {
             var definition = ArenaArchetypes.Enemy(role);
             var enemy = world.CreateEntity();
@@ -1130,7 +1672,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var gamePad = GamePad.GetState(PlayerIndex.One);
             // Keep edge state current while a modal owns input. This prevents a held
             // gameplay button from becoming a fresh press as soon as the UI closes.
-            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world))
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world))
             {
                 _previousKeyboard = keyboard;
                 _previousGamePad = gamePad;
@@ -1304,21 +1846,85 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
     public class ArenaEnemySystem
     {
+        private static int _cachedWallHash = 0;
+        private static List<Vector2> _cachedCorners = new();
+        private static float[,] _cachedGraphDist = new float[0, 0];
+
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             if (ArenaRunSystem.IsGameOver(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerPosition)) return;
+
+            Rectangle activeArena = new Rectangle(0, 0, 960, 540);
+            foreach (var cam in world.Query<SectorCameraComponent>()) { activeArena = world.GetComponent<SectorCameraComponent>(cam).SectorBounds; break; }
+
+            // Collect all static obstacles in the world
+            var staticWalls = new List<Rectangle>();
+            foreach (var wEntity in world.Query<ColliderComponent, PositionComponent>())
+            {
+                var col = world.GetComponent<ColliderComponent>(wEntity);
+                if (col.Type != ColliderComponent.ColliderType.Static) continue;
+                var pos = world.GetComponent<PositionComponent>(wEntity).Value;
+                staticWalls.Add(new Rectangle((int)pos.X + col.Bounds.X, (int)pos.Y + col.Bounds.Y, col.Bounds.Width, col.Bounds.Height));
+            }
+
+            int wallHash = staticWalls.Count;
+            for (int i = 0; i < staticWalls.Count; i++)
+            {
+                var w = staticWalls[i];
+                wallHash = HashCode.Combine(wallHash, w.X, w.Y, w.Width, w.Height);
+            }
+            wallHash = HashCode.Combine(wallHash, activeArena.X, activeArena.Y, activeArena.Width, activeArena.Height);
+
+            if (wallHash != _cachedWallHash)
+            {
+                _cachedWallHash = wallHash;
+                _cachedCorners = BuildCorners(staticWalls, activeArena);
+                _cachedGraphDist = BuildVisibilityGraph(_cachedCorners, staticWalls);
+            }
+
             foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, VelocityComponent>())
             {
-                // Boss phase actions own their velocity. Normal archetype steering must not erase a dash next frame.
-                if (world.HasComponent<ArenaBossComponent>(entity)) continue;
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
                 var velocity = world.GetComponent<VelocityComponent>(entity);
                 Vector2 targetPosition = playerPosition;
                 if (world.HasComponent<ArenaStoryRelayTargetComponent>(entity) && ArenaAttachedHazardSystem.TryGetStoryRelayCenter(world, out var relayCenter))
                     targetPosition = relayCenter;
+
+                Vector2 enemyCenter = GetCenter(world, entity, position.Value);
+                float bodyRadius = 14f;
+                if (world.TryGetComponent<ColliderComponent>(entity, out var colComp))
+                    bodyRadius = MathF.Max(colComp.Bounds.Width, colComp.Bounds.Height) * 0.5f;
+
+                // Boss phase actions own their action timing, but contact cooldown and obstacle pathfinding must run.
+                if (world.HasComponent<ArenaBossComponent>(entity))
+                {
+                    if (enemy.ContactCooldown > 0f)
+                    {
+                        enemy.ContactCooldown = Math.Max(0f, enemy.ContactCooldown - deltaTime);
+                        world.AddComponent(entity, enemy);
+                    }
+
+                    // If dashing at high speed, apply wall avoidance so the boss slides along walls instead of halting.
+                    if (velocity.Value.LengthSquared() > 180f * 180f)
+                    {
+                        float currentSpeed = velocity.Value.Length();
+                        Vector2 avoidDir = ApplyWallAvoidance(enemyCenter, velocity.Value / currentSpeed, staticWalls, activeArena, bodyRadius, targetPosition);
+                        velocity.Value = avoidDir * currentSpeed;
+                        world.AddComponent(entity, velocity);
+                    }
+                    // If recovering or maneuvering (low non-zero speed), actively steer around obstacles using visibility graph.
+                    else if (velocity.Value.LengthSquared() > 0.01f)
+                    {
+                        Vector2 steer = GetVisibilityGraphSteering(enemyCenter, targetPosition, velocity.Value, staticWalls, activeArena, _cachedCorners, _cachedGraphDist, bodyRadius);
+                        velocity.Value = steer * 35f;
+                        world.AddComponent(entity, velocity);
+                    }
+                    continue;
+                }
+
                 if (world.HasComponent<ActionLockComponent>(entity))
                 {
                     velocity.Value = Vector2.Zero;
@@ -1331,11 +1937,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(entity, velocity);
                     continue;
                 }
+
+                enemy.ContactCooldown = Math.Max(0f, enemy.ContactCooldown - deltaTime);
+                enemy.ShotCooldown = Math.Max(0f, enemy.ShotCooldown - deltaTime);
+
+                // Chargers and leap archetypes
                 if (world.TryGetComponent<ArenaLeapChargeComponent>(entity, out var leap))
                 {
                     leap.Cooldown = Math.Max(0f, leap.Cooldown - deltaTime);
-                    Vector2 leapOffset = targetPosition - GetCenter(world, entity, position.Value);
+                    Vector2 leapOffset = targetPosition - enemyCenter;
                     float leapDistance = leapOffset.Length();
+                    bool hasLos = HasClearLineOfSight(enemyCenter, targetPosition, staticWalls);
+
                     if (leap.IsWindingUp)
                     {
                         leap.WindupRemaining -= deltaTime;
@@ -1348,20 +1961,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         leap.LeapRemaining -= deltaTime;
                         velocity.Value = leap.Direction * (enemy.Role == ArenaEnemyRole.Charger ? 355f : 300f);
                     }
-                    else if (leap.Cooldown <= 0f && leapDistance < (enemy.Role == ArenaEnemyRole.Charger ? 285f : 240f) && leapDistance > 38f)
+                    else if (leap.Cooldown <= 0f && hasLos && leapDistance < (enemy.Role == ArenaEnemyRole.Charger ? 285f : 240f) && leapDistance > 38f)
                     {
                         leap.Direction = leapDistance > .01f ? leapOffset / leapDistance : Vector2.UnitX;
                         leap.WindupRemaining = enemy.Role == ArenaEnemyRole.Charger ? .38f : .24f;
                         leap.Cooldown = enemy.Role == ArenaEnemyRole.Charger ? 2.0f : 2.7f;
                         velocity.Value = Vector2.Zero;
                     }
-                    else if (enemy.Role == ArenaEnemyRole.Charger)
-                        velocity.Value = leapDistance > .01f ? leapOffset / leapDistance * enemy.Speed : Vector2.Zero;
                     else
-                        velocity.Value = leapDistance > .01f ? leapOffset / leapDistance * enemy.Speed : Vector2.Zero;
-                    // Windup is the only time the body uses the warm tell color.  Always
-                    // restore its authored colour on recovery so a completed charge cannot
-                    // look permanently armed.
+                    {
+                        Vector2 steerDir = GetVisibilityGraphSteering(enemyCenter, targetPosition, velocity.Value, staticWalls, activeArena, _cachedCorners, _cachedGraphDist, bodyRadius);
+                        float moveSpeed = enemy.Speed;
+                        if (enemy.Role == ArenaEnemyRole.Charger && leapDistance < 210f && hasLos)
+                            moveSpeed *= 2.2f;
+                        velocity.Value = steerDir * moveSpeed;
+                    }
+
                     if (!leap.IsWindingUp && world.TryGetComponent<ArenaVisualComponent>(entity, out var recoveredVisual))
                     {
                         recoveredVisual.FillColor = enemy.Role == ArenaEnemyRole.Charger
@@ -1371,12 +1986,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     world.AddComponent(entity, leap);
                     world.AddComponent(entity, velocity);
+                    world.AddComponent(entity, enemy);
                     continue;
                 }
+
+                // Bombers
                 if (enemy.Role == ArenaEnemyRole.Bomber && world.TryGetComponent<ArenaBomberFuseComponent>(entity, out var fuse))
                 {
-                    float bomberDistance = Vector2.Distance(targetPosition, GetCenter(world, entity, position.Value));
-                    if (!fuse.Armed && bomberDistance < 92f) { fuse.Armed = true; fuse.Remaining = .78f; }
+                    float bomberDistance = Vector2.Distance(targetPosition, enemyCenter);
+                    bool hasLos = HasClearLineOfSight(enemyCenter, targetPosition, staticWalls);
+                    if (!fuse.Armed && bomberDistance < 92f && hasLos) { fuse.Armed = true; fuse.Remaining = .78f; }
                     if (fuse.Armed)
                     {
                         fuse.Remaining -= deltaTime;
@@ -1384,54 +2003,543 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         if (world.TryGetComponent<ArenaVisualComponent>(entity, out var visual)) { visual.FillColor = Color.Lerp(new Color(62, 105, 202), new Color(255, 100, 86), 1f - MathHelper.Clamp(fuse.Remaining / .78f, 0f, 1f)); world.AddComponent(entity, visual); }
                         if (fuse.Remaining <= 0f)
                         {
-                            Vector2 origin = GetCenter(world, entity, position.Value);
+                            Vector2 origin = enemyCenter;
                             for (int i = 0; i < 8; i++) SpawnProjectile(world, origin, new Vector2(MathF.Cos(i * MathF.Tau / 8f), MathF.Sin(i * MathF.Tau / 8f)), false, new Color(238, 72, 82), 1.2f, 145f, 0, 3f);
                             stats.Health = 0f; stats.IsDead = true; world.AddComponent(entity, stats);
                         }
                         world.AddComponent(entity, fuse);
                         world.AddComponent(entity, velocity);
+                        world.AddComponent(entity, enemy);
                         continue;
                     }
                     world.AddComponent(entity, fuse);
                 }
-                // Core chase archetypes are owned by the shared targeting movement system.
-                if (world.HasComponent<ChaseTargetComponent>(entity) || world.HasComponent<ChargeAtTargetComponent>(entity))
+
+                // Stationary roles
+                if (enemy.Role == ArenaEnemyRole.Turret || enemy.Role == ArenaEnemyRole.Walls ||
+                    (enemy.Role == ArenaEnemyRole.Spikes && !world.HasComponent<KnockbackComponent>(entity)))
                 {
-                    enemy.ContactCooldown = Math.Max(0f, enemy.ContactCooldown - deltaTime);
+                    velocity.Value = Vector2.Zero;
                     world.AddComponent(entity, enemy);
+                    world.AddComponent(entity, velocity);
                     continue;
                 }
-                Vector2 toPlayer = targetPosition - GetCenter(world, entity, position.Value);
-                float distance = toPlayer.Length();
-                Vector2 direction = distance > 0.01f ? toPlayer / distance : Vector2.Zero;
-                if (enemy.Role == ArenaEnemyRole.Orbiter && distance > 0.01f)
-                    direction = Vector2.Normalize(direction * 0.35f + new Vector2(-direction.Y, direction.X) * 0.9f);
-                enemy.ContactCooldown = Math.Max(0f, enemy.ContactCooldown - deltaTime);
-                enemy.ShotCooldown = Math.Max(0f, enemy.ShotCooldown - deltaTime);
-                float moveSpeed = enemy.Speed;
-                if (enemy.Role == ArenaEnemyRole.Charger && distance < 210f)
-                    moveSpeed *= 2.2f;
-                velocity.Value = direction * moveSpeed;
-                if (enemy.Role == ArenaEnemyRole.Turret)
-                    velocity.Value = Vector2.Zero;
-                // Spikes are stationary only until a player shot imparts knockback.  Leaving
-                // their velocity alone while the impulse exists makes Piercer shots visibly
-                // shove them through the arena instead of immediately cancelling that force.
-                if (enemy.Role == ArenaEnemyRole.Walls ||
-                    (enemy.Role == ArenaEnemyRole.Spikes && !world.HasComponent<KnockbackComponent>(entity)))
-                    velocity.Value = Vector2.Zero;
-                if (enemy.Role == ArenaEnemyRole.Rayer && enemy.ShotCooldown <= 0f)
+
+                // Shooter and Hunter range keeping (only if configured with a MaintainRangeComponent)
+                if ((enemy.Role == ArenaEnemyRole.Shooter || enemy.Role == ArenaEnemyRole.Hunter) && world.HasComponent<MaintainRangeComponent>(entity))
                 {
-                    var beam = world.CreateEntity();
-                    Vector2 beamOrigin = GetCenter(world, entity, position.Value);
-                    world.AddComponent(beam, new PositionComponent(beamOrigin.X, beamOrigin.Y));
-                    world.AddComponent(beam, new TelegraphedLineHazardComponent(direction, 1200f, 13f, 2f, Faction.Player));
-                    world.AddComponent(beam, new ArenaAttachedSourceComponent(entity.Id));
-                    enemy.ShotCooldown = 2.3f;
+                    bool hasLos = HasClearLineOfSight(enemyCenter, targetPosition, staticWalls);
+                    float dist = Vector2.Distance(enemyCenter, targetPosition);
+                    float preferredRange = enemy.PreferredRange > 10f ? enemy.PreferredRange : (enemy.Role == ArenaEnemyRole.Hunter ? 360f : 185f);
+                    float tolerance = enemy.Role == ArenaEnemyRole.Hunter ? 42f : 28f;
+
+                    Vector2 steerDir;
+                    if (!hasLos)
+                    {
+                        // Flank around obstacles to gain line of sight
+                        steerDir = GetVisibilityGraphSteering(enemyCenter, targetPosition, velocity.Value, staticWalls, activeArena, _cachedCorners, _cachedGraphDist, bodyRadius);
+                    }
+                    else if (dist > preferredRange + tolerance)
+                    {
+                        // Advance toward target
+                        steerDir = GetVisibilityGraphSteering(enemyCenter, targetPosition, velocity.Value, staticWalls, activeArena, _cachedCorners, _cachedGraphDist, bodyRadius);
+                    }
+                    else if (dist < preferredRange - tolerance)
+                    {
+                        // Back away while respecting walls
+                        Vector2 backDir = Vector2.Normalize(enemyCenter - targetPosition);
+                        steerDir = ApplyWallAvoidance(enemyCenter, backDir, staticWalls, activeArena, bodyRadius, targetPosition);
+                    }
+                    else
+                    {
+                        // Gentle strafe in combat range
+                        Vector2 toT = Vector2.Normalize(targetPosition - enemyCenter);
+                        Vector2 strafe = new Vector2(-toT.Y, toT.X) * 0.45f;
+                        steerDir = ApplyWallAvoidance(enemyCenter, strafe, staticWalls, activeArena, bodyRadius, targetPosition);
+                    }
+
+                    velocity.Value = steerDir * enemy.Speed;
+                    world.AddComponent(entity, enemy);
+                    world.AddComponent(entity, velocity);
+                    continue;
                 }
+
+                // Orbiter
+                if (enemy.Role == ArenaEnemyRole.Orbiter)
+                {
+                    bool hasLos = HasClearLineOfSight(enemyCenter, targetPosition, staticWalls);
+                    Vector2 steerDir;
+                    if (!hasLos)
+                    {
+                        steerDir = GetVisibilityGraphSteering(enemyCenter, targetPosition, velocity.Value, staticWalls, activeArena, _cachedCorners, _cachedGraphDist, bodyRadius);
+                    }
+                    else
+                    {
+                        Vector2 toT = targetPosition - enemyCenter;
+                        float dist = toT.Length();
+                        Vector2 norm = dist > 0.01f ? toT / dist : Vector2.UnitX;
+                        Vector2 tangent = new Vector2(-norm.Y, norm.X);
+                        float desiredDist = enemy.PreferredRange > 10f ? enemy.PreferredRange : 115f;
+                        float radialCorrection = MathHelper.Clamp((dist - desiredDist) / MathF.Max(1f, desiredDist), -0.55f, 0.55f);
+                        steerDir = Vector2.Normalize(tangent + norm * radialCorrection);
+                        steerDir = ApplyWallAvoidance(enemyCenter, steerDir, staticWalls, activeArena, bodyRadius, targetPosition);
+                    }
+                    velocity.Value = steerDir * enemy.Speed;
+                    world.AddComponent(entity, enemy);
+                    world.AddComponent(entity, velocity);
+                    continue;
+                }
+
+                // Rayer
+                if (enemy.Role == ArenaEnemyRole.Rayer)
+                {
+                    bool hasLos = HasClearLineOfSight(enemyCenter, targetPosition, staticWalls);
+                    Vector2 steerDir = GetVisibilityGraphSteering(enemyCenter, targetPosition, velocity.Value, staticWalls, activeArena, _cachedCorners, _cachedGraphDist, bodyRadius);
+                    velocity.Value = steerDir * enemy.Speed;
+
+                    if (enemy.ShotCooldown <= 0f && hasLos)
+                    {
+                        var beam = world.CreateEntity();
+                        Vector2 beamOrigin = enemyCenter;
+                        Vector2 toT = targetPosition - enemyCenter;
+                        Vector2 fireDir = toT.LengthSquared() > 0.01f ? Vector2.Normalize(toT) : Vector2.UnitX;
+                        world.AddComponent(beam, new PositionComponent(beamOrigin.X, beamOrigin.Y));
+                        world.AddComponent(beam, new TelegraphedLineHazardComponent(fireDir, 1200f, 13f, 2f, Faction.Player));
+                        world.AddComponent(beam, new ArenaAttachedSourceComponent(entity.Id));
+                        enemy.ShotCooldown = 2.3f;
+                    }
+                    world.AddComponent(entity, enemy);
+                    world.AddComponent(entity, velocity);
+                    continue;
+                }
+
+                // Core chasing and maneuvering archetypes (Chaser, Seeker, Splitter, Tank, Sprayer, Shielder, Warder)
+                Vector2 dir = GetVisibilityGraphSteering(enemyCenter, targetPosition, velocity.Value, staticWalls, activeArena, _cachedCorners, _cachedGraphDist, bodyRadius);
+                velocity.Value = dir * enemy.Speed;
                 world.AddComponent(entity, enemy);
                 world.AddComponent(entity, velocity);
             }
+        }
+
+        private static List<Vector2> BuildCorners(List<Rectangle> walls, Rectangle arena)
+        {
+            var corners = new List<Vector2>();
+            const float clearance = 54f;
+            const float safetyMargin = 6f;
+
+            for (int i = 0; i < walls.Count; i++)
+            {
+                var w = walls[i];
+
+                // Skip full-span perimeter boundary walls of the arena
+                if (w.Width >= arena.Width - 10 && (w.Top <= arena.Top + 4 || w.Bottom >= arena.Bottom - 4)) continue;
+                if (w.Height >= arena.Height - 10 && (w.Left <= arena.Left + 4 || w.Right >= arena.Right - 4)) continue;
+
+                Vector2[] candidates = new Vector2[4]
+                {
+                    new Vector2(w.Left - clearance, w.Top - clearance),
+                    new Vector2(w.Right + clearance, w.Top - clearance),
+                    new Vector2(w.Right + clearance, w.Bottom + clearance),
+                    new Vector2(w.Left - clearance, w.Bottom + clearance)
+                };
+
+                for (int c = 0; c < 4; c++)
+                {
+                    var p = candidates[c];
+
+                    // Must be within playable arena bounds
+                    if (p.X < arena.Left + 18f || p.X > arena.Right - 18f ||
+                        p.Y < arena.Top + 18f || p.Y > arena.Bottom - 18f)
+                        continue;
+
+                    // Must not be inside any static wall
+                    bool insideSolid = false;
+                    for (int j = 0; j < walls.Count; j++)
+                    {
+                        var other = walls[j];
+                        if (p.X >= other.Left - safetyMargin && p.X <= other.Right + safetyMargin &&
+                            p.Y >= other.Top - safetyMargin && p.Y <= other.Bottom + safetyMargin)
+                        {
+                            insideSolid = true;
+                            break;
+                        }
+                    }
+
+                    if (!insideSolid && !corners.Contains(p))
+                        corners.Add(p);
+                }
+            }
+
+            return corners;
+        }
+
+        private static float[,] BuildVisibilityGraph(List<Vector2> corners, List<Rectangle> walls)
+        {
+            int N = corners.Count;
+            float[,] dist = new float[N, N];
+
+            for (int i = 0; i < N; i++)
+            {
+                for (int j = 0; j < N; j++)
+                {
+                    dist[i, j] = (i == j) ? 0f : float.PositiveInfinity;
+                }
+            }
+
+            for (int i = 0; i < N; i++)
+            {
+                for (int j = i + 1; j < N; j++)
+                {
+                    if (HasClearLineOfSight(corners[i], corners[j], walls))
+                    {
+                        float d = Vector2.Distance(corners[i], corners[j]);
+                        dist[i, j] = d;
+                        dist[j, i] = d;
+                    }
+                }
+            }
+
+            // Floyd-Warshall all-pairs shortest paths
+            for (int k = 0; k < N; k++)
+            {
+                for (int i = 0; i < N; i++)
+                {
+                    float dik = dist[i, k];
+                    if (float.IsInfinity(dik)) continue;
+
+                    for (int j = 0; j < N; j++)
+                    {
+                        float dkj = dist[k, j];
+                        if (float.IsInfinity(dkj)) continue;
+
+                        if (dik + dkj < dist[i, j])
+                        {
+                            dist[i, j] = dik + dkj;
+                        }
+                    }
+                }
+            }
+
+            return dist;
+        }
+
+        private static Vector2 GetVisibilityGraphSteering(
+            Vector2 pos,
+            Vector2 target,
+            Vector2 currentVel,
+            List<Rectangle> walls,
+            Rectangle arena,
+            List<Vector2> corners,
+            float[,] graphDist,
+            float bodyRadius)
+        {
+            Vector2 toTarget = target - pos;
+            float distToTarget = toTarget.Length();
+            if (distToTarget < 0.001f) return Vector2.Zero;
+
+            Vector2 directDir = toTarget / distToTarget;
+
+            // 1. Direct line of sight to target: if unobstructed by walls, go directly to target!
+            if (HasClearLineOfSight(pos, target, walls))
+            {
+                return ApplyWallAvoidance(pos, directDir, walls, arena, bodyRadius, target);
+            }
+
+            if (corners.Count == 0 || graphDist.GetLength(0) != corners.Count)
+            {
+                return ApplyWallAvoidance(pos, directDir, walls, arena, bodyRadius, target);
+            }
+
+            int N = corners.Count;
+
+            // 2. Identify which corners are directly visible from Target
+            Span<bool> targetVisible = stackalloc bool[N];
+            int targetVisibleCount = 0;
+            for (int j = 0; j < N; j++)
+            {
+                targetVisible[j] = HasClearLineOfSight(corners[j], target, walls);
+                if (targetVisible[j]) targetVisibleCount++;
+            }
+
+            // 3. Evaluate visible corners from Enemy and pick the one with shortest total path to Target
+            Vector2 currentDir = currentVel.LengthSquared() > 1f ? Vector2.Normalize(currentVel) : directDir;
+            int bestCornerIndex = -1;
+            float bestTotalDist = float.MaxValue;
+
+            for (int i = 0; i < N; i++)
+            {
+                if (!HasClearLineOfSight(pos, corners[i], walls))
+                    continue;
+
+                float distToCornerI = Vector2.Distance(pos, corners[i]);
+                float bestDistIToTarget = float.MaxValue;
+
+                if (targetVisible[i])
+                {
+                    bestDistIToTarget = Vector2.Distance(corners[i], target);
+                }
+                else if (targetVisibleCount > 0)
+                {
+                    for (int j = 0; j < N; j++)
+                    {
+                        if (!targetVisible[j]) continue;
+                        float dGraph = graphDist[i, j];
+                        if (float.IsInfinity(dGraph)) continue;
+                        float dTotal = dGraph + Vector2.Distance(corners[j], target);
+                        if (dTotal < bestDistIToTarget)
+                            bestDistIToTarget = dTotal;
+                    }
+                }
+                else
+                {
+                    // Fallback if target is in a pocket with no direct corner LOS
+                    for (int j = 0; j < N; j++)
+                    {
+                        float dGraph = graphDist[i, j];
+                        if (float.IsInfinity(dGraph)) continue;
+                        float dTotal = dGraph + Vector2.Distance(corners[j], target);
+                        if (dTotal < bestDistIToTarget)
+                            bestDistIToTarget = dTotal;
+                    }
+                }
+
+                if (bestDistIToTarget < float.MaxValue)
+                {
+                    float totalPath = distToCornerI + bestDistIToTarget;
+
+                    // Hysteresis alignment bonus to prevent flip-flopping between symmetric corners
+                    Vector2 toCornerDir = (corners[i] - pos) / MathF.Max(0.001f, distToCornerI);
+                    float align = Vector2.Dot(currentDir, toCornerDir);
+                    totalPath -= align * 30f;
+
+                    if (totalPath < bestTotalDist)
+                    {
+                        bestTotalDist = totalPath;
+                        bestCornerIndex = i;
+                    }
+                }
+            }
+
+            Vector2 chosenDir = directDir;
+            if (bestCornerIndex >= 0)
+            {
+                Vector2 toCorner = corners[bestCornerIndex] - pos;
+                float d = toCorner.Length();
+                chosenDir = d > 0.001f ? toCorner / d : directDir;
+            }
+
+            return ApplyWallAvoidance(pos, chosenDir, walls, arena, bodyRadius, target);
+        }
+
+        internal static bool HasClearLineOfSight(Vector2 p0, Vector2 p1, List<Rectangle> walls)
+        {
+            float dx = p1.X - p0.X;
+            float dy = p1.Y - p0.Y;
+            if (dx * dx + dy * dy < 1f) return true;
+
+            for (int i = 0; i < walls.Count; i++)
+            {
+                var wall = walls[i];
+                if (LineIntersectsBox(p0, p1, wall, 0.5f, out _))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool LineIntersectsBox(Vector2 p0, Vector2 p1, Rectangle rect, float inflation, out float hitT)
+        {
+            hitT = 1f;
+            float minX = rect.Left - inflation;
+            float maxX = rect.Right + inflation;
+            float minY = rect.Top - inflation;
+            float maxY = rect.Bottom + inflation;
+
+            float dx = p1.X - p0.X;
+            float dy = p1.Y - p0.Y;
+
+            float tMin = 0f;
+            float tMax = 1f;
+
+            if (MathF.Abs(dx) < 1e-6f)
+            {
+                if (p0.X < minX || p0.X > maxX) return false;
+            }
+            else
+            {
+                float invDx = 1f / dx;
+                float t1 = (minX - p0.X) * invDx;
+                float t2 = (maxX - p0.X) * invDx;
+                if (t1 > t2) { float tmp = t1; t1 = t2; t2 = tmp; }
+                if (t1 > tMin) tMin = t1;
+                if (t2 < tMax) tMax = t2;
+                if (tMin > tMax) return false;
+            }
+
+            if (MathF.Abs(dy) < 1e-6f)
+            {
+                if (p0.Y < minY || p0.Y > maxY) return false;
+            }
+            else
+            {
+                float invDy = 1f / dy;
+                float t1 = (minY - p0.Y) * invDy;
+                float t2 = (maxY - p0.Y) * invDy;
+                if (t1 > t2) { float tmp = t1; t1 = t2; t2 = tmp; }
+                if (t1 > tMin) tMin = t1;
+                if (t2 < tMax) tMax = t2;
+                if (tMin > tMax) return false;
+            }
+
+            if (tMax < 0.01f || tMin > 0.99f) return false;
+
+            hitT = MathF.Max(0f, tMin);
+            return true;
+        }
+
+        private static Vector2 ApplyWallAvoidance(
+            Vector2 pos,
+            Vector2 dir,
+            List<Rectangle> walls,
+            Rectangle arena,
+            float bodyRadius,
+            Vector2 target)
+        {
+            if (dir.LengthSquared() < 0.001f) return dir;
+            Vector2 result = dir;
+
+            float touchDist = bodyRadius + 8f;
+            for (int i = 0; i < walls.Count; i++)
+            {
+                var wall = walls[i];
+                float nearX = MathHelper.Clamp(pos.X, wall.Left, wall.Right);
+                float nearY = MathHelper.Clamp(pos.Y, wall.Top, wall.Bottom);
+                Vector2 diff = pos - new Vector2(nearX, nearY);
+                float distSq = diff.LengthSquared();
+
+                if (distSq < touchDist * touchDist && distSq > 0.0001f)
+                {
+                    float dist = MathF.Sqrt(distSq);
+                    Vector2 normal = diff / dist;
+
+                    if (pos.X >= wall.Left && pos.X <= wall.Right && pos.Y >= wall.Top && pos.Y <= wall.Bottom)
+                    {
+                        float dLeft = pos.X - wall.Left;
+                        float dRight = wall.Right - pos.X;
+                        float dTop = pos.Y - wall.Top;
+                        float dBottom = wall.Bottom - pos.Y;
+                        float minD = MathF.Min(MathF.Min(dLeft, dRight), MathF.Min(dTop, dBottom));
+                        if (minD == dLeft) normal = -Vector2.UnitX;
+                        else if (minD == dRight) normal = Vector2.UnitX;
+                        else if (minD == dTop) normal = -Vector2.UnitY;
+                        else normal = Vector2.UnitY;
+                    }
+
+                    float dot = Vector2.Dot(result, normal);
+                    if (dot < 0f)
+                    {
+                        Vector2 tangent = result - normal * dot;
+                        if (tangent.LengthSquared() < 0.01f)
+                        {
+                            Vector2 wallTangent = new Vector2(-normal.Y, normal.X);
+                            Vector2 toT = target - pos;
+                            if (Vector2.Dot(wallTangent, toT) < 0f) wallTangent = -wallTangent;
+                            tangent = wallTangent;
+                        }
+                        else
+                        {
+                            tangent = Vector2.Normalize(tangent);
+                        }
+
+                        result = Vector2.Normalize(tangent + normal * 0.35f);
+                    }
+                }
+            }
+
+            float arenaMargin = bodyRadius + 6f;
+            if (pos.X < arena.Left + arenaMargin && result.X < 0f) result.X = 0.4f;
+            if (pos.X > arena.Right - arenaMargin && result.X > 0f) result.X = -0.4f;
+            if (pos.Y < arena.Top + arenaMargin && result.Y < 0f) result.Y = 0.4f;
+            if (pos.Y > arena.Bottom - arenaMargin && result.Y > 0f) result.Y = -0.4f;
+
+            if (result.LengthSquared() > 0.001f)
+                result.Normalize();
+
+            return result;
+        }
+
+        internal static bool TryGetPlayer(World world, out Entity player, out Vector2 position)
+        {
+            foreach (var entity in world.Query<PlayerComponent, PositionComponent>())
+            {
+                player = entity;
+                position = GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                return true;
+            }
+            player = null;
+            position = Vector2.Zero;
+            return false;
+        }
+
+        internal static Vector2 GetCenter(World world, Entity entity, Vector2 position)
+        {
+            if (world.TryGetComponent<ColliderComponent>(entity, out var collider))
+                return position + new Vector2(collider.Bounds.Width, collider.Bounds.Height) * 0.5f;
+            return position;
+        }
+
+        internal static Vector2 GetSmartSteering(World world, Vector2 fromPos, Vector2 targetPos, Vector2 currentVel, float bodyRadius)
+        {
+            Vector2 direct = targetPos - fromPos;
+            if (direct.LengthSquared() < 0.001f) return Vector2.UnitX;
+            Vector2 directDir = Vector2.Normalize(direct);
+
+            Rectangle activeArena = new Rectangle(0, 0, 960, 540);
+            foreach (var cam in world.Query<SectorCameraComponent>()) { activeArena = world.GetComponent<SectorCameraComponent>(cam).SectorBounds; break; }
+
+            var staticWalls = new List<Rectangle>();
+            foreach (var wEntity in world.Query<ColliderComponent, PositionComponent>())
+            {
+                var col = world.GetComponent<ColliderComponent>(wEntity);
+                if (col.Type != ColliderComponent.ColliderType.Static) continue;
+                var pos = world.GetComponent<PositionComponent>(wEntity).Value;
+                staticWalls.Add(new Rectangle((int)pos.X + col.Bounds.X, (int)pos.Y + col.Bounds.Y, col.Bounds.Width, col.Bounds.Height));
+            }
+
+            if (HasClearLineOfSight(fromPos, targetPos, staticWalls))
+            {
+                return ApplyWallAvoidance(fromPos, directDir, staticWalls, activeArena, bodyRadius, targetPos);
+            }
+
+            if (_cachedCorners.Count == 0 || _cachedGraphDist.GetLength(0) != _cachedCorners.Count)
+            {
+                _cachedCorners = BuildCorners(staticWalls, activeArena);
+                _cachedGraphDist = BuildVisibilityGraph(_cachedCorners, staticWalls);
+            }
+
+            return GetVisibilityGraphSteering(fromPos, targetPos, currentVel, staticWalls, activeArena, _cachedCorners, _cachedGraphDist, bodyRadius);
+        }
+
+        /// <summary>Creates an arena presentation for a generic projectile request and returns the created entity.</summary>
+        internal static Entity SpawnProjectile(World world, Vector2 center, Vector2 direction, bool playerOwned, Color color, float damage, float speed, int pierces, float lifetime = 2.4f)
+        {
+            if (direction.LengthSquared() < 0.001f) return null;
+            direction.Normalize();
+            var projectile = world.CreateEntity();
+            int size = playerOwned ? 6 : 10;
+            world.AddComponent(projectile, new PositionComponent(center.X - size / 2f, center.Y - size / 2f));
+            world.AddComponent(projectile, new VelocityComponent(direction.X * speed, direction.Y * speed));
+            world.AddComponent(projectile, new ColliderComponent(new Rectangle(0, 0, size, size), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(projectile, new ArenaProjectileComponent(playerOwned, damage, lifetime, pierces, direction));
+            if (playerOwned)
+                world.AddComponent(projectile, new ProjectileComponent((int)MathF.Ceiling(damage), lifetime, direction * speed, ProjectileComponent.ProjectileOwner.Player));
+            return projectile;
+        }
+
+        private static Vector2 Rotate(Vector2 vector, float angle)
+        {
+            float cos = MathF.Cos(angle); float sin = MathF.Sin(angle);
+            return new Vector2(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
+        }
     }
 
     /// <summary>Maintains a charging line hazard at its emitter's center rather than leaving it behind when the emitter moves.</summary>
@@ -1468,58 +2576,48 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world)
         {
             var remove = new List<Entity>();
+
+            var staticWalls = new List<Rectangle>();
+            foreach (var wEntity in world.Query<ColliderComponent, PositionComponent>())
+            {
+                var col = world.GetComponent<ColliderComponent>(wEntity);
+                if (col.Type != ColliderComponent.ColliderType.Static) continue;
+                var pos = world.GetComponent<PositionComponent>(wEntity).Value;
+                staticWalls.Add(new Rectangle((int)pos.X + col.Bounds.X, (int)pos.Y + col.Bounds.Y, col.Bounds.Width, col.Bounds.Height));
+            }
+
             // This adapter spawns a projectile for each request, so it must snapshot the live entity list first.
             foreach (var requestEntity in world.Query<ProjectileSpawnRequestComponent, PositionComponent>().ToList())
             {
                 var request = world.GetComponent<ProjectileSpawnRequestComponent>(requestEntity);
+                Vector2 spawnPos = world.GetComponent<PositionComponent>(requestEntity).Value;
+
+                // Do not fire blindly into a wall
+                if (request.OwnerFaction == Faction.Enemy && staticWalls.Count > 0)
+                {
+                    float maxCheckDist = 45f;
+                    if (ArenaEnemySystem.TryGetPlayer(world, out _, out var playerPos))
+                    {
+                        maxCheckDist = Vector2.Distance(spawnPos, playerPos) + 12f;
+                        if (ArenaAttachedHazardSystem.TryGetStoryRelayCenter(world, out var relayCenter))
+                        {
+                            float distToRelay = Vector2.Distance(spawnPos, relayCenter);
+                            if (distToRelay < maxCheckDist) maxCheckDist = distToRelay + 12f;
+                        }
+                    }
+
+                    if (!ArenaEnemySystem.HasClearLineOfSight(spawnPos, spawnPos + request.Direction * MathF.Max(30f, maxCheckDist), staticWalls))
+                    {
+                        remove.Add(requestEntity);
+                        continue;
+                    }
+                }
+
                 Color color = request.OwnerFaction == Faction.Enemy ? new Color(238, 72, 82) : Color.White;
-                ArenaEnemySystem.SpawnProjectile(world, world.GetComponent<PositionComponent>(requestEntity).Value, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, 3.6f);
+                ArenaEnemySystem.SpawnProjectile(world, spawnPos, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, 3.6f);
                 remove.Add(requestEntity);
             }
             foreach (var entity in remove) world.RemoveEntity(entity);
-        }
-    }
-
-        private static bool TryGetPlayer(World world, out Entity player, out Vector2 position)
-        {
-            foreach (var entity in world.Query<PlayerComponent, PositionComponent>())
-            {
-                player = entity;
-                position = GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                return true;
-            }
-            player = null;
-            position = Vector2.Zero;
-            return false;
-        }
-
-        internal static Vector2 GetCenter(World world, Entity entity, Vector2 position)
-        {
-            if (world.TryGetComponent<ColliderComponent>(entity, out var collider))
-                return position + new Vector2(collider.Bounds.Width, collider.Bounds.Height) * 0.5f;
-            return position;
-        }
-
-        /// <summary>Creates an arena presentation for a generic projectile request and returns the created entity.</summary>
-        internal static Entity SpawnProjectile(World world, Vector2 center, Vector2 direction, bool playerOwned, Color color, float damage, float speed, int pierces, float lifetime = 2.4f)
-        {
-            if (direction.LengthSquared() < 0.001f) return null;
-            direction.Normalize();
-            var projectile = world.CreateEntity();
-            int size = playerOwned ? 6 : 10;
-            world.AddComponent(projectile, new PositionComponent(center.X - size / 2f, center.Y - size / 2f));
-            world.AddComponent(projectile, new VelocityComponent(direction.X * speed, direction.Y * speed));
-            world.AddComponent(projectile, new ColliderComponent(new Rectangle(0, 0, size, size), ColliderComponent.ColliderType.Dynamic));
-            world.AddComponent(projectile, new ArenaProjectileComponent(playerOwned, damage, lifetime, pierces, direction));
-            if (playerOwned)
-                world.AddComponent(projectile, new ProjectileComponent((int)MathF.Ceiling(damage), lifetime, direction * speed, ProjectileComponent.ProjectileOwner.Player));
-            return projectile;
-        }
-
-        private static Vector2 Rotate(Vector2 vector, float angle)
-        {
-            float cos = MathF.Cos(angle); float sin = MathF.Sin(angle);
-            return new Vector2(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
         }
     }
 
@@ -1530,7 +2628,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             if (ArenaRunSystem.IsGameOver(world)) return;
             var mouse = Mouse.GetState();
             var gamePad = GamePad.GetState(PlayerIndex.One);
@@ -1811,13 +2909,57 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public ArenaRaySystem(StatsSystem stats) { _stats = stats; }
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             var removals = new List<Entity>();
             foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
             {
                 var ray = world.GetComponent<ArenaRayComponent>(entity);
+                if (!ray.HasHit)
+                {
+                    Vector2 rayStart = world.GetComponent<PositionComponent>(entity).Value;
+                    Vector2 rayDir = ray.Direction;
+                    if (rayDir.LengthSquared() > 0.001f) rayDir.Normalize();
+                    float range = ray.Range;
+                    float halfThick = 14f;
+                    if (world.TryGetComponent<LineDamageComponent>(entity, out var lineComp))
+                    {
+                        halfThick = lineComp.HalfWidth;
+                        lineComp.HasApplied = true;
+                        world.AddComponent(entity, lineComp);
+                    }
+
+                    foreach (var target in world.Query<FactionComponent, StatsComponent, PositionComponent>())
+                    {
+                        if (world.GetComponent<FactionComponent>(target).Value != Faction.Enemy) continue;
+                        var stats = world.GetComponent<StatsComponent>(target);
+                        if (stats.IsDead) continue;
+
+                        Vector2 enemyPos = world.GetComponent<PositionComponent>(target).Value;
+                        Vector2 center = ArenaEnemySystem.GetCenter(world, target, enemyPos);
+                        float bodyRadius = 12f;
+                        if (world.TryGetComponent<ColliderComponent>(target, out var col))
+                            bodyRadius = MathF.Max(col.Bounds.Width, col.Bounds.Height) * 0.5f;
+
+                        Vector2 toCenter = center - rayStart;
+                        float proj = Vector2.Dot(toCenter, rayDir);
+                        if (proj >= -bodyRadius && proj <= range + bodyRadius)
+                        {
+                            float clampedProj = Math.Clamp(proj, 0f, range);
+                            Vector2 closest = rayStart + rayDir * clampedProj;
+                            float distSq = (center - closest).LengthSquared();
+                            float hitRadius = bodyRadius + halfThick;
+                            if (distSq <= hitRadius * hitRadius)
+                            {
+                                float damage = ApplyShield(world, target, ray.Damage);
+                                _stats.ApplyDamage(world, target, damage, entity);
+                                VectorAudioService.PlayHit();
+                            }
+                        }
+                    }
+                    ray.HasHit = true;
+                }
+
                 ray.Lifetime -= deltaTime;
-                ray.HasHit = true;
                 if (ray.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, ray);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
@@ -1833,7 +2975,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             var removals = new List<Entity>();
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent>())
             {
@@ -1866,7 +3008,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             if (ArenaRunSystem.IsGameOver(world)) return;
 
             var remove = new HashSet<Entity>();
@@ -2111,7 +3253,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             if (ArenaRunSystem.IsGameOver(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerBounds)) return;
             var removals = new List<Entity>();
@@ -2159,16 +3301,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (enemy.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, entity))) continue;
                 Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, entity).Center.ToVector2();
                 float contactDamage = enemy.Role == ArenaEnemyRole.Tank ? 2f : 1f;
+                bool isBoss = world.HasComponent<ArenaBossComponent>(entity);
+                if (isBoss) contactDamage = 2f;
                 if (_stats.ApplyDamage(world, player, contactDamage, entity) > 0f)
                 {
                     VectorAudioService.PlayHit();
                     world.AddComponent(player, new ArenaHurtFeedbackComponent(nudge));
                     var definition = ArenaArchetypes.Enemy(enemy.Role);
                     RecordDefeatThreat(world, entity, enemy.Role.ToString().ToUpper(), ToPreviewShape(definition.Glyph), definition.Color);
-                    if (enemy.Role == ArenaEnemyRole.Spikes)
+                    if (enemy.Role == ArenaEnemyRole.Spikes || isBoss)
                     {
                         Vector2 direction = nudge.LengthSquared() > .001f ? Vector2.Normalize(nudge) : Vector2.UnitX;
-                        world.AddComponent(player, new KnockbackComponent(direction * 240f, 9f));
+                        world.AddComponent(player, new KnockbackComponent(direction * 180f, 8f));
                     }
                 }
                 enemy.ContactCooldown = 0.7f;
@@ -2336,7 +3480,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var pickup in world.Query<ArenaPickupComponent>().ToList()) world.RemoveEntity(pickup);
                 return;
             }
-            if (ArenaRunSystem.IsGameOver(world) || ArenaProgressionSystem.IsUpgradeOpen(world)) return;
+            if (ArenaRunSystem.IsGameOver(world) || ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerCenter)) return;
             var removals = new List<Entity>();
             foreach (var entity in world.Query<ArenaPickupComponent, PositionComponent>())
@@ -2613,7 +3757,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (ArenaStorySystem.IsInStoryRun(world))
             {
-                foreach (var pauseEntity in world.Query<GameplayPauseComponent>()) world.AddComponent(pauseEntity, new GameplayPauseComponent(false));
+                bool isStoryPaused = ArenaPauseSystem.IsPaused(world);
+                foreach (var pauseEntity in world.Query<GameplayPauseComponent>()) world.AddComponent(pauseEntity, new GameplayPauseComponent(isStoryPaused));
                 foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent, UIScreenComponent>())
                 {
                     var experience = world.GetComponent<ArenaExperienceComponent>(player); experience.Choosing = false; world.AddComponent(player, experience);
@@ -2626,8 +3771,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 return;
             }
             bool upgradeOpen = IsUpgradeOpen(world);
+            bool isPaused = upgradeOpen || ArenaPauseSystem.IsPaused(world);
             foreach (var pauseEntity in world.Query<GameplayPauseComponent>())
-                world.AddComponent(pauseEntity, new GameplayPauseComponent(upgradeOpen));
+                world.AddComponent(pauseEntity, new GameplayPauseComponent(isPaused));
             foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>())
             {
                 var experience = world.GetComponent<ArenaExperienceComponent>(player);

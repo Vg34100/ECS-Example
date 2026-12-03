@@ -568,6 +568,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaInventoryMenuComponent { }
     public struct ArenaUpgradeMenuComponent { }
     public struct ArenaEndRunMenuComponent { }
+    public struct ArenaPauseMenuComponent { }
     public struct ArenaHudTextComponent { }
     /// <summary>Separate high-priority score readout for an arena run.</summary>
     public struct ArenaScoreTextComponent { }

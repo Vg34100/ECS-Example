@@ -27,6 +27,23 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public bool FirstEventSent, HalfEventSent, FinaleCollapseStarted;
         public int Mission, Spawned, KillsAtStart;
         public float SpawnTimer, Remaining, Elapsed, FinaleCollapseRemaining, TitleCardRemaining;
+
+        // Story-exclusive upgrades & currency (kept strictly during the story campaign)
+        public int SkillPoints;
+        public int ShipHullLevel;        // 0..3: +2 HP per level (base = 6 HP / 3 hearts)
+        public int PrimaryFirmwareLevel; // 0..3: +damage, +fire rate
+        public int AbilityFirmwareLevel; // 0..3: -cooldown, +power
+        public int UnlockedWeaponsMask;  // Bitmask of printed weapons
+        public int UnlockedAbilitiesMask;// Bitmask of printed abilities
+        public int UnlockedAttachmentsMask; // Bitmask of printed attachments
+        public int EquippedAttachment;   // 0: None, 1: Kinetic Thruster, 2: Shield Buffer, 3: Magnet Lens
+
+        // Debrief / results from last completed mission
+        public int LastCompletedMission;
+        public float LastMissionTime;
+        public int LastMissionKills;
+        public int LastMissionShipsLeft;
+        public int LastMissionEarnedSP;
     }
     public struct ArenaStoryMenuComponent { }
     public struct ArenaStoryDialogueTextComponent { }
@@ -75,6 +92,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         public void Update(World world, float deltaTime)
         {
+            if (ArenaPauseSystem.IsPaused(world)) return;
             foreach (var entity in world.Query<ArenaStoryComponent>().ToList())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
@@ -136,7 +154,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     if (story.SpawnTimer <= 0f && story.Mission < 4)
                     {
                         SpawnForMission(world, story.Mission, story.Spawned++);
-                        story.SpawnTimer = story.Mission == 1 ? .95f : story.Mission == 2 ? 1.8f : 1.3f;
+                        story.SpawnTimer = story.Mission == 1 ? .95f : story.Mission == 2 ? (story.FinaleCollapseStarted ? 1.25f : 1.8f) : 1.3f;
                     }
                 }
                 UpdateObjective(world, entity, story);
@@ -147,7 +165,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 }
                 world.AddComponent(entity, story);
             }
-            UpdateStoryText(world);
+            UpdateStoryText(world, deltaTime);
         }
 
         public static bool IsActive(World world) => world.Query<ArenaStoryComponent>().Any(e => world.GetComponent<ArenaStoryComponent>(e).Active);
@@ -172,6 +190,17 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
                 story.Active = false; story.AwaitingBriefing = true; story.RouteChoice = false; story.InRun = true; story.Failed = false;
                 story.Mission = checkpoint; story.Spawned = 0; story.KillsAtStart = 0; story.SpawnTimer = 0f; story.Remaining = 0f;
+                if (checkpoint == 0)
+                {
+                    story.SkillPoints = 2;
+                    story.ShipHullLevel = 0;
+                    story.PrimaryFirmwareLevel = 0;
+                    story.AbilityFirmwareLevel = 0;
+                    story.UnlockedWeaponsMask = (1 << (int)ArenaLoadoutWeapon.SingleShot) | (1 << (int)ArenaLoadoutWeapon.SpreadShot);
+                    story.UnlockedAbilitiesMask = (1 << (int)ArenaLoadoutAbility.Bomb);
+                    story.UnlockedAttachmentsMask = 0;
+                    story.EquippedAttachment = 0;
+                }
                 world.AddComponent(entity, story);
             }
             ResetRunAndPlayer(world);
@@ -205,6 +234,17 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             ClearStoryDialogue(world);
             foreach (var entity in world.Query<SectorCameraComponent>().ToList()) world.RemoveEntity(entity);
             foreach (var p in world.Query<StoryPlayerStateComponent>().ToList()) world.RemoveComponent<StoryPlayerStateComponent>(p);
+            foreach (var p in world.Query<PlayerComponent>())
+            {
+                if (world.TryGetComponent<ArenaExperienceComponent>(p, out var experience))
+                {
+                    experience.Choosing = false;
+                    experience.Current = 0;
+                    experience.Level = 0;
+                    experience.Required = 6;
+                    world.AddComponent(p, experience);
+                }
+            }
             ArenaBoundaryHelper.CreateBoundaries(world, new Rectangle(0, 0, 960, 540));
             foreach (var entity in world.Query<ArenaStoryComponent>())
             {
@@ -229,7 +269,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 story.Active = true; story.AwaitingBriefing = false; story.Failed = false; story.Spawned = 0; story.SpawnTimer = .7f; story.Elapsed = 0f; story.FirstEventSent = false; story.HalfEventSent = false; story.FinaleCollapseStarted = false; story.FinaleCollapseRemaining = -1f; story.TitleCardRemaining = 2.6f;
                 if (story.Mission == 3) story.RouteChoice = routeChoice == 1;
                 story.KillsAtStart = GetRun(world).Kills;
-                story.Remaining = story.Mission == 2 ? 45f : 999f;
+                story.Remaining = story.Mission == 2 ? 85f : 999f;
+                foreach (var runEntity in world.Query<ArenaRunComponent>())
+                {
+                    var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                    run.IsGameOver = false;
+                    world.AddComponent(runEntity, run);
+                }
                 ClearMissionEnvironment(world);
                 ConfigureMissionLoadout(world, story);
                 BuildMissionArena(world, story);
@@ -429,6 +475,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             int threatsNeutralized = GetRun(world).Kills - story.KillsAtStart;
             float elapsed = story.Elapsed;
 
+            story.SkillPoints += earnedSP;
+            story.LastCompletedMission = completedMissionIndex;
+            story.LastMissionTime = elapsed;
+            story.LastMissionKills = threatsNeutralized;
+            story.LastMissionShipsLeft = remainingLives;
+            story.LastMissionEarnedSP = earnedSP;
+
             story.Mission++;
 
             foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
@@ -459,12 +512,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             foreach (var p in world.Query<StoryPlayerStateComponent>().ToList()) world.RemoveComponent<StoryPlayerStateComponent>(p);
             ArenaBoundaryHelper.CreateBoundaries(world, new Rectangle(0, 0, 960, 540));
 
-            // Return to briefing screen (Screen 11) or epilogue (Screen 12)
+            // Show Mission Debrief / Results Screen (Screen 14)
             foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
             {
                 var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
                 meta.HomeOpen = true;
-                meta.FrontEndScreen = story.Mission >= Names.Length ? 12 : 11;
+                meta.FrontEndScreen = 14;
                 meta.MenuSelection = 0;
                 world.AddComponent(metaEntity, meta);
             }
@@ -474,13 +527,22 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         private static void SpawnForMission(World world, int mission, int ordinal)
         {
-            int cap = mission == 0 ? 16 : mission == 1 ? 40 : mission == 2 ? 40 : 25;
-            if (ordinal >= cap) return;
+            bool isFinalHold = false;
+            foreach (var s in world.Query<ArenaStoryComponent>())
+            {
+                if (world.GetComponent<ArenaStoryComponent>(s).Mission == 2 && world.GetComponent<ArenaStoryComponent>(s).FinaleCollapseStarted)
+                {
+                    isFinalHold = true;
+                    break;
+                }
+            }
+            int cap = mission == 0 ? 16 : mission == 1 ? 40 : mission == 2 ? 60 : 25;
+            if (!isFinalHold && ordinal >= cap) return;
             ArenaEnemyRole role = mission switch
             {
                 0 => ordinal % 3 == 0 ? ArenaEnemyRole.Shooter : ArenaEnemyRole.Chaser,
                 1 => ordinal % 4 == 0 ? ArenaEnemyRole.Hunter : ArenaEnemyRole.Seeker,
-                2 => ordinal % 5 == 0 ? ArenaEnemyRole.Turret : ordinal % 3 == 0 ? ArenaEnemyRole.Shielder : ArenaEnemyRole.Shooter,
+                2 => isFinalHold ? (ordinal % 4 == 0 ? ArenaEnemyRole.Seeker : ordinal % 3 == 0 ? ArenaEnemyRole.Sprayer : ArenaEnemyRole.Chaser) : (ordinal % 5 == 0 ? ArenaEnemyRole.Turret : ordinal % 3 == 0 ? ArenaEnemyRole.Shielder : ArenaEnemyRole.Shooter),
                 _ => storyRoute(world) ? ordinal % 3 == 0 ? ArenaEnemyRole.Warder : ArenaEnemyRole.Shielder : ordinal % 3 == 0 ? ArenaEnemyRole.Charger : ArenaEnemyRole.Sprayer
             };
             Vector2 playerCenter = FindPlayerCenter(world);
@@ -712,6 +774,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     if (livingPylons == 0 && !story.FirstEventSent)
                     {
                         story.FirstEventSent = true;
+                        if (world.TryGetComponent<BossPresentationComponent>(boss, out var presentation))
+                        {
+                            presentation.Name = "THE WATCHER // CORE EXPOSED";
+                            world.AddComponent(boss, presentation);
+                        }
                         StartEventDialogue(world, "SHIELD PYLONS DESTROYED! THE WATCHER'S CORE IS EXPOSED! FIRE AT WILL!");
                         VectorAudioService.PlayExplosion(1.2f);
                     }
@@ -796,11 +863,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);
-                weapon.FireRateLevel = (meta.EquippedMetaMask & 1) != 0 ? 1 + meta.FireLevel : meta.FireLevel;
+                weapon.FireRateLevel = story.PrimaryFirmwareLevel;
                 weapon.SpreadLevel = 0;
-                weapon.ProjectileDamage = 2f;
-                weapon.AbilityInterval = (meta.EquippedMetaMask & 4) != 0 ? Math.Max(3f, 6f - meta.BombLevel * .55f) : Math.Max(3f, 8f - meta.BombLevel * .55f);
-                weapon.SecondaryInterval = (meta.EquippedMetaMask & 8) != 0 ? .85f : 1.2f;
+                weapon.ProjectileDamage = 2f + story.PrimaryFirmwareLevel * 0.4f;
+                weapon.AbilityInterval = Math.Max(2.5f, 7.5f - story.AbilityFirmwareLevel * 1.1f);
+                weapon.SecondaryInterval = 1.0f;
                 weapon.FireCooldown = 0f; weapon.SecondaryCooldown = 0f; weapon.AbilityCooldown = 0f;
                 world.AddComponent(player, weapon);
                 world.AddComponent(player, kit);
@@ -808,14 +875,26 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
                 if (world.TryGetComponent<TopDownMovementComponent>(player, out var movement))
                 {
-                    movement.MoveSpeed = (meta.EquippedMetaMask & 32) != 0 ? 185f : 155f;
+                    float speed = 155f + story.ShipHullLevel * 6f;
+                    if (story.EquippedAttachment == 1) speed += 25f;
+                    movement.MoveSpeed = speed;
                     world.AddComponent(player, movement);
                 }
 
                 if (world.TryGetComponent<ArenaDashComponent>(player, out var dash))
                 {
-                    dash.CooldownDuration = (meta.EquippedMetaMask & 16) != 0 ? .42f : .65f;
+                    dash.CooldownDuration = story.EquippedAttachment == 2 ? 0.45f : 0.65f;
                     world.AddComponent(player, dash);
+                }
+
+                if (world.TryGetComponent<StatsComponent>(player, out var stats))
+                {
+                    float maxHp = 6f + story.ShipHullLevel * 2f; // 3 hearts (6 HP) base, +1 heart per hull upgrade
+                    stats.MaxHealth = maxHp;
+                    stats.Health = maxHp;
+                    stats.IsDead = false;
+                    stats.IsInvulnerable = false;
+                    world.AddComponent(player, stats);
                 }
 
                 if (world.TryGetComponent<ArenaExperienceComponent>(player, out var experience))
@@ -1198,7 +1277,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 var position = world.GetComponent<PositionComponent>(player); position.Value = new Vector2(472, 262); world.AddComponent(player, position);
                 var velocity = world.GetComponent<VelocityComponent>(player); velocity.Value = Vector2.Zero; world.AddComponent(player, velocity);
                 var stats = world.GetComponent<StatsComponent>(player); stats.Health = stats.MaxHealth; stats.IsDead = false; stats.IsInvulnerable = false; world.AddComponent(player, stats);
-                if (world.TryGetComponent<ArenaExperienceComponent>(player, out var experience)) { experience.Choosing = false; experience.Current = 0; experience.Level = 0; experience.Required = 999999; world.AddComponent(player, experience); }
+                if (world.TryGetComponent<ArenaExperienceComponent>(player, out var experience)) { experience.Choosing = false; experience.Current = 0; experience.Level = 0; experience.Required = 6; world.AddComponent(player, experience); }
             }
         }
 
@@ -1256,7 +1335,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     carrier.SpawnCooldown = 2.5f;
                     Vector2 podCenter = world.GetComponent<PositionComponent>(carrierEntity).Value + new Vector2(28f, 28f);
                     ArenaEnemyRole role = (carrier.Index == 0) ? ArenaEnemyRole.Shooter : ArenaEnemyRole.Chaser;
-                    var spawned = ArenaRunSystem.SpawnEnemy(world, new Rectangle((int)podCenter.X - 50, (int)podCenter.Y - 50, 100, 100), role, relayPos);
+                    float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
+                    Vector2 spawnPos = podCenter + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 42f;
+                    var spawned = ArenaRunSystem.SpawnEnemyAt(world, role, spawnPos);
                     if (spawned != null) world.AddComponent(spawned, new ArenaStoryRelayTargetComponent());
                 }
                 world.AddComponent(carrierEntity, carrier);
@@ -1268,12 +1349,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 StartEventDialogue(world, "HOSTILE CARRIER PODS DETECTED IN SECTORS ALPHA & BETA! DESTROY BOTH PODS!");
             }
 
-            // Phase 3: When carriers are dead, start final 20s defense countdown
+            // Phase 3: When carriers are dead, start final 40s defense countdown
             if (livingCarriers == 0 && !story.FinaleCollapseStarted)
             {
                 story.FinaleCollapseStarted = true;
-                story.Remaining = 20f;
-                StartEventDialogue(world, "CARRIERS DESTROYED! FINAL SIGNAL UPLINK ACTIVE—HOLD THE RELAY FOR 20 SECONDS!");
+                story.Remaining = 40f;
+                StartEventDialogue(world, "CARRIERS DESTROYED! FINAL SIGNAL UPLINK ACTIVE—HOLD THE RELAY FOR 40 SECONDS!");
                 VectorAudioService.PlayExplosion();
             }
 
@@ -1326,13 +1407,52 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             }
         }
 
-        private static void UpdateStoryText(World world)
+        private static string _currentDialogueLine = string.Empty;
+        private static int _typewriterCharsRevealed = 0;
+        private static float _typewriterTimer = 0f;
+
+        private static void UpdateStoryText(World world, float deltaTime)
         {
             string line = string.Empty, speaker = string.Empty;
             foreach (var entity in world.Query<CampaignDialogueSequenceComponent>())
-            { var d = world.GetComponent<CampaignDialogueSequenceComponent>(entity); if (d.Active) { speaker = d.Speaker; line = d.Lines[d.LineIndex]; break; } }
+            {
+                var d = world.GetComponent<CampaignDialogueSequenceComponent>(entity);
+                if (d.Active && d.Lines != null && d.LineIndex < d.Lines.Length)
+                {
+                    speaker = d.Speaker;
+                    line = d.Lines[d.LineIndex];
+                    break;
+                }
+            }
+
+            if (line != _currentDialogueLine)
+            {
+                _currentDialogueLine = line;
+                _typewriterCharsRevealed = 0;
+                _typewriterTimer = 0f;
+            }
+
+            string displayedText = string.Empty;
+            if (!string.IsNullOrEmpty(_currentDialogueLine))
+            {
+                _typewriterTimer += deltaTime;
+                while (_typewriterTimer >= 0.028f && _typewriterCharsRevealed < _currentDialogueLine.Length)
+                {
+                    _typewriterTimer -= 0.028f;
+                    char nextChar = _currentDialogueLine[_typewriterCharsRevealed];
+                    _typewriterCharsRevealed++;
+                    VectorAudioService.PlayDialogueChirp(nextChar);
+                }
+                string partial = _currentDialogueLine.Substring(0, Math.Min(_typewriterCharsRevealed, _currentDialogueLine.Length));
+                displayedText = string.IsNullOrEmpty(speaker) ? partial : $"{speaker}\n{partial}";
+            }
+
             foreach (var textEntity in world.Query<UITextComponent, ArenaStoryDialogueTextComponent>())
-            { var text = world.GetComponent<UITextComponent>(textEntity); text.Text = string.IsNullOrEmpty(line) ? string.Empty : $"{speaker}\n{line}"; world.AddComponent(textEntity, text); }
+            {
+                var text = world.GetComponent<UITextComponent>(textEntity);
+                text.Text = displayedText;
+                world.AddComponent(textEntity, text);
+            }
             foreach (var textEntity in world.Query<UITextComponent, ArenaStoryTitleTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(textEntity);

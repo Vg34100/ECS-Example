@@ -42,6 +42,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 
             var statsSystem = new StatsSystem();
             systemManager.AddSystem(new ArenaMetaSystem());
+            systemManager.AddSystem(new ArenaPauseSystem());
             systemManager.AddSystem(new UINavigationSystem());
             systemManager.AddSystem(new ArenaInputSystem(new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaProgressionSystem());
@@ -50,8 +51,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new TargetSelectionSystem());
             systemManager.AddSystem(new TargetedAttackSystem());
             systemManager.AddSystem(new PatternAttackSystem());
-            systemManager.AddSystem(new ArenaEnemySystem());
             systemManager.AddSystem(new TargetMovementSystem());
+            systemManager.AddSystem(new ArenaEnemySystem());
             systemManager.AddSystem(new ArenaChargerTrailSystem());
             systemManager.AddSystem(new ArenaBrainSystem());
             systemManager.AddSystem(new FollowEntitySystem());
@@ -61,7 +62,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new OwnerAutoFireSystem());
             systemManager.AddSystem(new ExpireAfterSystem());
             systemManager.AddSystem(new ActionLockSystem());
-            systemManager.AddSystem(new ArenaEnemySystem.ArenaProjectileRequestSystem());
+            systemManager.AddSystem(new ArenaProjectileRequestSystem());
             systemManager.AddSystem(new ProtectionSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
             systemManager.AddSystem(new RadialImpulseSystem());
@@ -69,7 +70,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new TimedCombatModifierSystem());
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));
-            systemManager.AddSystem(new ArenaEnemySystem.ArenaAttachedHazardSystem());
+            systemManager.AddSystem(new ArenaAttachedHazardSystem());
             systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem));
             systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new ReturnToOwnerSystem());
@@ -232,7 +233,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(storyMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "PILOT EPISODE"));
             world.AddComponent(storyMenu, new ArenaStoryMenuComponent());
             var storyDialogue = world.CreateEntity();
-            world.AddComponent(storyDialogue, new UITextComponent(null, "", new Vector2(640, 141)) { Color = new Color(224, 239, 255), Scale = .82f, Alignment = TextAlignment.Center });
+            world.AddComponent(storyDialogue, new UITextComponent(null, "", new Vector2(640, 608)) { Color = new Color(224, 239, 255), Scale = .82f, Alignment = TextAlignment.Center });
             world.AddComponent(storyDialogue, new ArenaStoryDialogueTextComponent());
             var storyObjective = world.CreateEntity();
             world.AddComponent(storyObjective, new UITextComponent(null, "", new Vector2(640, 108)) { Color = new Color(185, 224, 241), Scale = .75f, Alignment = TextAlignment.Center });
@@ -243,6 +244,11 @@ namespace ECS_Base.GameConfigs.Prototypes
             var upgradeMenu = world.CreateEntity();
             world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "LEVEL UP"));
             world.AddComponent(upgradeMenu, new ArenaUpgradeMenuComponent());
+
+            var pauseMenu = world.CreateEntity();
+            world.AddComponent(pauseMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "PAUSE") { UsePauseLayout = true, Visible = false });
+            world.AddComponent(pauseMenu, new ArenaPauseMenuComponent());
+            world.AddComponent(pauseMenu, new UIScreenComponent("vector-arena-pause", false));
 
             var modal = world.CreateEntity();
             world.AddComponent(modal, new UIModalStateComponent("ArenaRunOver", false, true));

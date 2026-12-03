@@ -43,7 +43,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Systems
                     uplink.PulseTimer -= deltaTime;
                     if (uplink.PulseTimer <= 0f)
                     {
-                        uplink.PulseTimer = 0.42f;
+                        uplink.PulseTimer = 1.25f;
                         VectorAudioService.PlayUplinkPulse();
                     }
 

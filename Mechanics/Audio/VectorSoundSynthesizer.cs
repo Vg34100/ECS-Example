@@ -238,6 +238,28 @@ namespace ECS_Base.Mechanics.Audio
             return new SoundEffect(GenerateWarningPcm(duration), SampleRate, AudioChannels.Mono);
         }
 
+        public static SoundEffect CreateSpeechBlip(float baseFreq = 440f, float duration = 0.038f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phase = 0.0;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                phase += 2.0 * Math.PI * baseFreq / SampleRate;
+                // Soft sine + second harmonic for pleasant vocaloid tone
+                float val = (MathF.Sin((float)phase) * 0.72f) + (MathF.Sin((float)phase * 2f) * 0.28f);
+                float envelope = MathF.Sin(t * MathF.PI); // Smooth attack and release
+
+                short sample = (short)(val * envelope * 14000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+
+            return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
+        }
+
         private static float Lerp(float value1, float value2, float amount) => value1 + (value2 - value1) * amount;
     }
 }

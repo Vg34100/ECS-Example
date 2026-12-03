@@ -121,7 +121,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (!menu.Visible)
                     continue;
 
-                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout && !menu.UseStoryLayout)
+                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout && !menu.UseStoryLayout && !menu.UseFirmwareLayout && !menu.UsePrinterLayout && !menu.UsePauseLayout && !menu.UseResultsLayout)
                 {
                     DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
                     DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
@@ -130,6 +130,22 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (menu.UseHomeLayout)
                 {
                     DrawHomeLayout(spriteBatch, font, menu);
+                }
+                else if (menu.UsePauseLayout)
+                {
+                    DrawPauseLayout(spriteBatch, font, menu);
+                }
+                else if (menu.UseResultsLayout)
+                {
+                    DrawResultsLayout(spriteBatch, font, menu);
+                }
+                else if (menu.UseFirmwareLayout)
+                {
+                    DrawFirmwareLayout(spriteBatch, font, menu);
+                }
+                else if (menu.UsePrinterLayout)
+                {
+                    DrawPrinterLayout(spriteBatch, font, menu);
                 }
                 else if (menu.UseLoadoutLayout)
                 {
@@ -243,7 +259,11 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private void DrawLoadoutLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
-            string header = (menu.Title != null && menu.Title.StartsWith("STORY")) ? "STORY" : "ARCADE";
+            // Dimmed backdrop between UI and background
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(11, 10, 20, 232));
+
+            bool isStory = menu.Title != null && menu.Title.StartsWith("STORY");
+            string header = isStory ? "STORY LOADOUT" : "ARCADE LOADOUT";
             DrawText(spriteBatch, font, header, new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 34), new Color(225, 237, 255), 2.5f, TextAlignment.Center);
             Vector2 playerCenter = new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 178);
             DrawPreviewShape(spriteBatch, playerCenter, UIPreviewShape.RoundedSquare, Color.White, 3.1f);
@@ -258,24 +278,59 @@ namespace ECS_Base.Mechanics.UI.Systems
             }
 
             int metaY = slotY + 148;
-            int metaGap = 12;
-            int metaWidth = 170;
-            var shop = new Rectangle(menu.Bounds.X + 70, metaY, 110, 78);
-            bool shopSelected = menu.SelectedIndex == 8;
-            DrawPanel(spriteBatch, shop, shopSelected ? new Color(46, 66, 97, 250) : new Color(25, 28, 39, 232), shopSelected ? new Color(211, 235, 255) : new Color(90, 100, 116));
-            DrawText(spriteBatch, font, "SHOP", new Vector2(shop.Center.X, shop.Y + 18), Color.White, .85f, TextAlignment.Center);
-            DrawText(spriteBatch, font, "C", new Vector2(shop.Center.X, shop.Y + 42), new Color(246, 220, 146), 1.15f, TextAlignment.Center);
-            int metaStart = menu.Bounds.Center.X - (metaWidth * 5 + metaGap * 4) / 2 + 55;
-            for (int i = 0; i < 5; i++)
+            if (isStory)
             {
-                var card = new Rectangle(metaStart + i * (metaWidth + metaGap), metaY, metaWidth, 78);
-                DrawLoadoutCard(spriteBatch, font, menu, i + 3, card, .70f, .50f);
-            }
+                // Story Mode: Firmware Updater and Unit Printer buttons
+                int btnWidth = 370;
+                int btnHeight = 84;
+                int btnGap = 40;
+                int btnStart = menu.Bounds.Center.X - (btnWidth * 2 + btnGap) / 2;
 
-            var begin = new Rectangle(menu.Bounds.Center.X - 210, menu.Bounds.Bottom - 74, 420, 42);
-            bool beginSelected = menu.SelectedIndex == 9;
-            DrawText(spriteBatch, font, menu.Entries[9], new Vector2(begin.Center.X, begin.Y), beginSelected ? Color.White : new Color(200, 208, 223), beginSelected ? 1.15f : 1f, TextAlignment.Center);
-            if (beginSelected) spriteBatch.Draw(_pixel, new Rectangle(begin.X, begin.Bottom - 2, begin.Width, 2), new Color(137, 218, 255));
+                // Slot 3: Firmware Updater
+                var fwRect = new Rectangle(btnStart, metaY, btnWidth, btnHeight);
+                bool fwSelected = menu.SelectedIndex == 3;
+                DrawPanel(spriteBatch, fwRect, fwSelected ? new Color(42, 65, 96, 250) : new Color(24, 29, 42, 235), fwSelected ? new Color(137, 218, 255) : new Color(85, 96, 114));
+                DrawPreviewShape(spriteBatch, new Vector2(fwRect.X + 38, fwRect.Center.Y), UIPreviewShape.Hexagon, new Color(126, 225, 246), 1.6f);
+                DrawText(spriteBatch, font, "FIRMWARE UPDATER", new Vector2(fwRect.X + 72, fwRect.Y + 18), fwSelected ? Color.White : new Color(220, 232, 248), 1.05f);
+                DrawText(spriteBatch, font, $"HULL Lv.{menu.HullLevel}  WPN Lv.{menu.PrimaryLevel}  ABL Lv.{menu.AbilityLevel}  |  SP: {menu.StorySP}", new Vector2(fwRect.X + 72, fwRect.Y + 46), new Color(160, 185, 210), .68f);
+
+                // Slot 4: Unit Printer
+                var upRect = new Rectangle(btnStart + btnWidth + btnGap, metaY, btnWidth, btnHeight);
+                bool upSelected = menu.SelectedIndex == 4;
+                DrawPanel(spriteBatch, upRect, upSelected ? new Color(42, 65, 96, 250) : new Color(24, 29, 42, 235), upSelected ? new Color(137, 218, 255) : new Color(85, 96, 114));
+                DrawPreviewShape(spriteBatch, new Vector2(upRect.X + 38, upRect.Center.Y), UIPreviewShape.Diamond, new Color(255, 214, 114), 1.6f);
+                DrawText(spriteBatch, font, "UNIT PRINTER", new Vector2(upRect.X + 72, upRect.Y + 18), upSelected ? Color.White : new Color(220, 232, 248), 1.05f);
+                DrawText(spriteBatch, font, $"WEAPONS, ABILITIES & ATTACHMENTS  |  SP: {menu.StorySP}", new Vector2(upRect.X + 72, upRect.Y + 46), new Color(160, 185, 210), .68f);
+
+                // Slot 5: Launch Mission
+                var beginStory = new Rectangle(menu.Bounds.Center.X - 210, menu.Bounds.Bottom - 74, 420, 42);
+                bool launchSelected = menu.SelectedIndex == 5;
+                DrawText(spriteBatch, font, "LAUNCH MISSION", new Vector2(beginStory.Center.X, beginStory.Y), launchSelected ? Color.White : new Color(200, 208, 223), launchSelected ? 1.15f : 1f, TextAlignment.Center);
+                if (launchSelected) spriteBatch.Draw(_pixel, new Rectangle(beginStory.X, beginStory.Bottom - 2, beginStory.Width, 2), new Color(137, 218, 255));
+            }
+            else
+            {
+                // Arcade Mode: Meta slots, Shop button, Begin endless run
+                int metaGap = 12;
+                int metaWidth = 170;
+                var shop = new Rectangle(menu.Bounds.X + 70, metaY, 110, 78);
+                bool shopSelected = menu.SelectedIndex == 8;
+                DrawPanel(spriteBatch, shop, shopSelected ? new Color(46, 66, 97, 250) : new Color(25, 28, 39, 232), shopSelected ? new Color(211, 235, 255) : new Color(90, 100, 116));
+                DrawText(spriteBatch, font, "SHOP", new Vector2(shop.Center.X, shop.Y + 18), Color.White, .85f, TextAlignment.Center);
+                DrawText(spriteBatch, font, "C", new Vector2(shop.Center.X, shop.Y + 42), new Color(246, 220, 146), 1.15f, TextAlignment.Center);
+                int metaStart = menu.Bounds.Center.X - (metaWidth * 5 + metaGap * 4) / 2 + 55;
+                for (int i = 0; i < 5; i++)
+                {
+                    var card = new Rectangle(metaStart + i * (metaWidth + metaGap), metaY, metaWidth, 78);
+                    DrawLoadoutCard(spriteBatch, font, menu, i + 3, card, .70f, .50f);
+                }
+
+                var begin = new Rectangle(menu.Bounds.Center.X - 210, menu.Bounds.Bottom - 74, 420, 42);
+                bool beginSelected = menu.SelectedIndex == 9;
+                string label = menu.Entries != null && menu.Entries.Length > 9 ? menu.Entries[9] : "BEGIN ENDLESS RUN";
+                DrawText(spriteBatch, font, label, new Vector2(begin.Center.X, begin.Y), beginSelected ? Color.White : new Color(200, 208, 223), beginSelected ? 1.15f : 1f, TextAlignment.Center);
+                if (beginSelected) spriteBatch.Draw(_pixel, new Rectangle(begin.X, begin.Bottom - 2, begin.Width, 2), new Color(137, 218, 255));
+            }
         }
 
         private void DrawHomeLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
@@ -302,8 +357,12 @@ namespace ECS_Base.Mechanics.UI.Systems
             bool selected = menu.SelectedIndex == index;
             DrawPanel(spriteBatch, card, selected ? new Color(38, 56, 82, 245) : new Color(22, 26, 34, 230), selected ? new Color(206, 232, 255) : new Color(88, 94, 108));
             if (menu.EntryPreviewShapes != null && index < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[index] != UIPreviewShape.None)
-                DrawPreviewShape(spriteBatch, new Vector2(card.X + 22, card.Center.Y), menu.EntryPreviewShapes[index], menu.EntryPreviewColors != null && index < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[index] : Color.White);
-            DrawWrappedText(spriteBatch, font, menu.Entries[index], new Rectangle(card.X + 42, card.Y + 7, card.Width - 48, card.Height - 12), selected ? Color.White : new Color(214, 218, 226), titleScale);
+                DrawPreviewShape(spriteBatch, new Vector2(card.X + 26, card.Center.Y), menu.EntryPreviewShapes[index], menu.EntryPreviewColors != null && index < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[index] : Color.White);
+
+            // Vertically center text in card bounds
+            float textH = font.LineSpacing * titleScale;
+            int textY = card.Center.Y - (int)(textH * 0.5f);
+            DrawWrappedText(spriteBatch, font, menu.Entries[index], new Rectangle(card.X + 46, textY, card.Width - 52, card.Height), selected ? Color.White : new Color(214, 218, 226), titleScale);
         }
 
         private void DrawGridMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
@@ -588,10 +647,11 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 74, menu.Bounds.Y + 96), new Color(177, 191, 214), .75f);
             int rowHeight = 86;
             int visibleRows = Math.Min(5, menu.Entries.Length);
-            int first = Math.Clamp(menu.SelectedIndex - visibleRows / 2, 0, Math.Max(0, menu.Entries.Length - visibleRows));
+            int first = Math.Clamp(menu.ScrollOffset, 0, Math.Max(0, menu.Entries.Length - visibleRows));
             for (int local = 0; local < visibleRows; local++)
             {
                 int i = first + local;
+                if (i >= menu.Entries.Length) break;
                 var row = new Rectangle(menu.Bounds.X + 70, menu.Bounds.Y + 145 + local * (rowHeight + 10), 675, rowHeight);
                 bool selected = i == menu.SelectedIndex;
                 Color accent = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White;
@@ -632,7 +692,230 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawPreviewShape(spriteBatch, new Vector2(slot.Center.X, slot.Center.Y), menu.SidePreviewShapes[i], tint, 1.35f);
             }
             DrawWrappedText(spriteBatch, font, menu.SideDetails, new Rectangle(side.X + 24, side.Y + 302, side.Width - 48, 80), new Color(184, 195, 212), .78f);
-            DrawText(spriteBatch, font, "BACK RETURNS TO ARCADE", new Vector2(menu.Bounds.Right - 98, menu.Bounds.Bottom - 54), new Color(156, 174, 199), .65f, TextAlignment.Right);
+
+            // Real hoverable Back Button
+            var backBtn = new Rectangle(menu.Bounds.Right - 220, menu.Bounds.Bottom - 65, 170, 38);
+            bool backHovered = menu.SelectedIndex == 999;
+            DrawPanel(spriteBatch, backBtn, backHovered ? new Color(48, 70, 100, 250) : new Color(24, 28, 38, 240), backHovered ? new Color(137, 218, 255) : new Color(85, 96, 114));
+            DrawText(spriteBatch, font, "[ BACK ]", new Vector2(backBtn.Center.X, backBtn.Y + 9), backHovered ? Color.White : new Color(200, 212, 230), .85f, TextAlignment.Center);
+        }
+
+        private void DrawPauseLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(8, 10, 16, 215));
+            var box = new Rectangle(menu.Bounds.Center.X - 190, menu.Bounds.Center.Y - 170, 380, 340);
+            DrawPanel(spriteBatch, box, new Color(18, 22, 32, 250), new Color(110, 140, 180));
+            DrawText(spriteBatch, font, "SYSTEM PAUSED", new Vector2(box.Center.X, box.Y + 28), new Color(225, 238, 255), 1.5f, TextAlignment.Center);
+            DrawText(spriteBatch, font, "[ESC / B] RESUME", new Vector2(box.Center.X, box.Y + 68), new Color(140, 165, 195), .68f, TextAlignment.Center);
+
+            string[] options = { "RESUME", "SETTINGS", "MAIN MENU" };
+            int btnY = box.Y + 110;
+            int btnH = 48;
+            int btnGap = 16;
+            for (int i = 0; i < options.Length; i++)
+            {
+                var btnRect = new Rectangle(box.X + 36, btnY + i * (btnH + btnGap), box.Width - 72, btnH);
+                bool selected = i == menu.SelectedIndex;
+                DrawPanel(spriteBatch, btnRect, selected ? new Color(42, 65, 96, 250) : new Color(26, 31, 44, 240), selected ? new Color(137, 218, 255) : new Color(75, 88, 108));
+                DrawText(spriteBatch, font, options[i], new Vector2(btnRect.Center.X, btnRect.Y + 14), selected ? Color.White : new Color(205, 216, 232), .95f, TextAlignment.Center);
+            }
+        }
+
+        private void DrawResultsLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(10, 11, 20, 246));
+            var box = new Rectangle(menu.Bounds.Center.X - 320, menu.Bounds.Center.Y - 240, 640, 480);
+            DrawPanel(spriteBatch, box, new Color(17, 21, 31, 252), new Color(115, 165, 215));
+
+            DrawText(spriteBatch, font, "MISSION COMPLETE // DEBRIEF", new Vector2(box.Center.X, box.Y + 28), new Color(245, 225, 145), 1.65f, TextAlignment.Center);
+            DrawText(spriteBatch, font, menu.MissionDebriefName, new Vector2(box.Center.X, box.Y + 70), new Color(137, 218, 255), 1.05f, TextAlignment.Center);
+
+            int panelY = box.Y + 115;
+            int rowH = 42;
+            int minutes = (int)(menu.MissionDebriefTime / 60f);
+            int seconds = (int)(menu.MissionDebriefTime % 60f);
+
+            string[] labels = { "OPERATIONAL TIME", "THREATS NEUTRALIZED", "SHIPS REMAINING", "SKILL POINTS EARNED" };
+            string[] values = { $"{minutes:D2}:{seconds:D2}", $"{menu.MissionDebriefKills}", $"{menu.MissionDebriefShips} / 3", $"+{menu.MissionDebriefSP} SP" };
+            Color[] valColors = { Color.White, Color.White, menu.MissionDebriefShips >= 3 ? new Color(117, 240, 160) : Color.White, new Color(255, 215, 115) };
+
+            for (int i = 0; i < labels.Length; i++)
+            {
+                var rowRect = new Rectangle(box.X + 45, panelY + i * rowH, box.Width - 90, 36);
+                DrawPanel(spriteBatch, rowRect, new Color(24, 29, 42, 220), new Color(60, 72, 92));
+                DrawText(spriteBatch, font, labels[i], new Vector2(rowRect.X + 16, rowRect.Y + 8), new Color(180, 195, 215), .80f);
+                DrawText(spriteBatch, font, values[i], new Vector2(rowRect.Right - 16, rowRect.Y + 7), valColors[i], .95f, TextAlignment.Right);
+            }
+
+            // SP Bonus breakdown
+            var breakdownRect = new Rectangle(box.X + 45, panelY + 4 * rowH + 10, box.Width - 90, 68);
+            DrawPanel(spriteBatch, breakdownRect, new Color(18, 22, 33, 240), new Color(75, 95, 125));
+            string breakdown = "SP REWARD: BASE CLEARANCE (+1)" + (menu.MissionDebriefShips >= 3 ? " | FLEET INTACT (+1)" : "") + (menu.MissionDebriefTime < 150f ? " | SPEED VECTOR (+1)" : "");
+            DrawText(spriteBatch, font, breakdown, new Vector2(breakdownRect.Center.X, breakdownRect.Y + 24), new Color(160, 190, 220), .68f, TextAlignment.Center);
+
+            // Continue button
+            var continueBtn = new Rectangle(box.Center.X - 170, box.Bottom - 65, 340, 42);
+            bool selected = menu.SelectedIndex == 0;
+            DrawPanel(spriteBatch, continueBtn, selected ? new Color(45, 75, 115, 255) : new Color(26, 32, 46, 245), selected ? new Color(140, 225, 255) : new Color(85, 105, 130));
+            DrawText(spriteBatch, font, "CONTINUE TO LOADOUT", new Vector2(continueBtn.Center.X, continueBtn.Y + 11), selected ? Color.White : new Color(210, 225, 242), .95f, TextAlignment.Center);
+        }
+
+        private void DrawFirmwareLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(11, 10, 20, 246));
+
+            // Header
+            DrawText(spriteBatch, font, "FIRMWARE UPDATER", new Vector2(menu.Bounds.X + 80, menu.Bounds.Y + 45), new Color(225, 238, 255), 2.2f);
+            DrawText(spriteBatch, font, "CORE SUITE // HARDWARE UPGRADE PROTOCOL", new Vector2(menu.Bounds.X + 82, menu.Bounds.Y + 86), new Color(135, 160, 190), .75f);
+            DrawText(spriteBatch, font, $"STORY SP: {menu.StorySP}", new Vector2(menu.Bounds.Right - 95, menu.Bounds.Y + 54), new Color(255, 215, 115), 1.25f, TextAlignment.Right);
+
+            int cardX = menu.Bounds.X + 80;
+            int cardW = menu.Bounds.Width - 160;
+            int cardH = 120;
+            int cardGap = 20;
+            int startY = menu.Bounds.Y + 130;
+
+            string[] titles = { "SHIP // HULL INTEGRITY & DRIVE", "PRIMARY UNIT // WEAPONS FIRMWARE", "ABILITY UNIT // RECHARGE & OVERDRIVE" };
+            UIPreviewShape[] shapes = { UIPreviewShape.RoundedSquare, UIPreviewShape.Hexagon, UIPreviewShape.Diamond };
+            Color[] glyphColors = { Color.White, new Color(255, 214, 114), new Color(126, 225, 246) };
+            int[] levels = { menu.HullLevel, menu.PrimaryLevel, menu.AbilityLevel };
+
+            for (int i = 0; i < 3; i++)
+            {
+                var card = new Rectangle(cardX, startY + i * (cardH + cardGap), cardW, cardH);
+                bool selected = i == menu.SelectedIndex;
+                DrawPanel(spriteBatch, card, selected ? new Color(36, 54, 80, 250) : new Color(20, 24, 35, 240), selected ? new Color(137, 218, 255) : new Color(75, 86, 104));
+
+                // Blueprint icon box on left
+                var iconBox = new Rectangle(card.X + 22, card.Y + 16, 88, 88);
+                DrawPanel(spriteBatch, iconBox, new Color(14, 17, 26, 250), new Color(60, 72, 90));
+                DrawPreviewShape(spriteBatch, new Vector2(iconBox.Center.X, iconBox.Center.Y), shapes[i], glyphColors[i], 2.2f);
+
+                // Title and Level
+                int curLv = levels[i];
+                int nextLv = Math.Min(3, curLv + 1);
+                DrawText(spriteBatch, font, titles[i], new Vector2(card.X + 130, card.Y + 18), selected ? Color.White : new Color(220, 230, 245), 1.05f);
+                DrawText(spriteBatch, font, curLv >= 3 ? "LV. 3 [MAX]" : $"LV. {curLv}  >>  LV. {nextLv}", new Vector2(card.X + 130, card.Y + 46), curLv >= 3 ? new Color(126, 225, 246) : new Color(255, 215, 115), .80f);
+
+                // Pip segments
+                for (int p = 0; p < 3; p++)
+                {
+                    var pip = new Rectangle(card.X + 130 + p * 34, card.Y + 70, 28, 12);
+                    DrawPanel(spriteBatch, pip, p < curLv ? glyphColors[i] : new Color(42, 48, 62), p < curLv ? Color.White : new Color(80, 90, 105));
+                }
+
+                // Stat comparison string
+                string stats = i switch
+                {
+                    0 => $"HP: {6 + curLv * 2} >> {6 + nextLv * 2} (3 >> {3 + nextLv} HEARTS)   |   THRUST SPEED: {155 + curLv * 6} >> {155 + nextLv * 6}",
+                    1 => $"DAMAGE: +{curLv * 20}% >> +{nextLv * 20}%   |   FIRE CADENCE: +{curLv * 15}% >> +{nextLv * 15}%",
+                    _ => $"RECHARGE: -{curLv * 15}% >> -{nextLv * 15}%   |   BURST FORCE: +{curLv * 20}% >> +{nextLv * 20}%"
+                };
+                DrawText(spriteBatch, font, stats, new Vector2(card.X + 260, card.Y + 70), new Color(175, 195, 220), .72f);
+
+                // Upgrade button / prompt on right
+                var actionBtn = new Rectangle(card.Right - 190, card.Center.Y - 24, 165, 48);
+                bool canUpgrade = curLv < 3 && menu.StorySP >= 1;
+                Color btnBorder = curLv >= 3 ? new Color(65, 75, 90) : canUpgrade ? new Color(255, 215, 115) : new Color(100, 110, 125);
+                DrawPanel(spriteBatch, actionBtn, selected ? new Color(45, 70, 100, 255) : new Color(24, 30, 42, 240), btnBorder);
+                string btnText = curLv >= 3 ? "MAX LEVEL" : "[ENTER] UPGRADE (1 SP)";
+                DrawText(spriteBatch, font, btnText, new Vector2(actionBtn.Center.X, actionBtn.Y + 15), curLv >= 3 ? new Color(130, 145, 165) : canUpgrade ? new Color(255, 230, 150) : new Color(160, 170, 185), .72f, TextAlignment.Center);
+            }
+
+            // Hoverable Back button at bottom right
+            var backBtn = new Rectangle(menu.Bounds.Right - 200, menu.Bounds.Bottom - 60, 140, 36);
+            bool backHovered = menu.SelectedIndex == 999;
+            DrawPanel(spriteBatch, backBtn, backHovered ? new Color(45, 65, 95, 250) : new Color(22, 26, 36, 240), backHovered ? new Color(137, 218, 255) : new Color(85, 96, 114));
+            DrawText(spriteBatch, font, "[ BACK ]", new Vector2(backBtn.Center.X, backBtn.Y + 9), backHovered ? Color.White : new Color(200, 212, 230), .85f, TextAlignment.Center);
+        }
+
+        private void DrawPrinterLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(10, 10, 19, 246));
+
+            // Header
+            DrawText(spriteBatch, font, "UNIT PRINTER", new Vector2(menu.Bounds.X + 70, menu.Bounds.Y + 38), new Color(225, 238, 255), 2.2f);
+            DrawText(spriteBatch, font, $"STORY SP: {menu.StorySP}", new Vector2(menu.Bounds.Right - 85, menu.Bounds.Y + 46), new Color(255, 215, 115), 1.25f, TextAlignment.Right);
+
+            // Tabs along top
+            string[] tabNames = { "0: WEAPONS", "1: ABILITIES", "2: ATTACHMENTS" };
+            int tabW = 190;
+            int tabStartX = menu.Bounds.X + 70;
+            int tabY = menu.Bounds.Y + 84;
+            for (int t = 0; t < 3; t++)
+            {
+                var tabRect = new Rectangle(tabStartX + t * (tabW + 12), tabY, tabW, 34);
+                bool activeTab = t == menu.PrinterTab;
+                DrawPanel(spriteBatch, tabRect, activeTab ? new Color(38, 62, 92, 255) : new Color(18, 22, 32, 230), activeTab ? new Color(137, 218, 255) : new Color(65, 75, 90));
+                DrawText(spriteBatch, font, tabNames[t], new Vector2(tabRect.Center.X, tabRect.Y + 8), activeTab ? Color.White : new Color(165, 180, 200), .78f, TextAlignment.Center);
+            }
+            DrawText(spriteBatch, font, "[Q / E / TAB] SWITCH TAB", new Vector2(tabStartX + 3 * (tabW + 12) + 20, tabY + 8), new Color(140, 160, 185), .68f);
+
+            // Left Grid: Module Cards
+            int gridX = menu.Bounds.X + 70;
+            int gridY = tabY + 48;
+            int cardW = 165;
+            int cardH = 95;
+            int gridCols = 3;
+            int gap = 12;
+
+            int itemCount = menu.Entries != null ? menu.Entries.Length : 0;
+            for (int i = 0; i < itemCount; i++)
+            {
+                int col = i % gridCols;
+                int row = i / gridCols;
+                var card = new Rectangle(gridX + col * (cardW + gap), gridY + row * (cardH + gap), cardW, cardH);
+                bool selected = i == menu.SelectedIndex;
+                bool isUnlocked = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length && menu.EntryCurrentRanks[i] > 0;
+                DrawPanel(spriteBatch, card, selected ? new Color(42, 65, 98, 250) : new Color(22, 26, 38, 235), selected ? new Color(137, 218, 255) : new Color(75, 86, 104));
+
+                if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length)
+                    DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Y + 28), menu.EntryPreviewShapes[i], menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White, 1.4f);
+
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(card.Center.X, card.Y + 52), selected ? Color.White : new Color(215, 225, 240), .72f, TextAlignment.Center);
+                string status = isUnlocked ? "[PRINTED]" : "[1 SP]";
+                Color statusCol = isUnlocked ? new Color(126, 225, 246) : new Color(255, 215, 115);
+                DrawText(spriteBatch, font, status, new Vector2(card.Center.X, card.Y + 72), statusCol, .62f, TextAlignment.Center);
+            }
+
+            // Right side: Module Inspector Panel
+            var inspector = new Rectangle(menu.Bounds.Right - 540, gridY, 460, 420);
+            DrawPanel(spriteBatch, inspector, new Color(18, 22, 33, 245), new Color(85, 115, 150));
+
+            if (menu.SelectedIndex >= 0 && menu.SelectedIndex < itemCount)
+            {
+                int sel = menu.SelectedIndex;
+                bool isUnlocked = menu.EntryCurrentRanks != null && sel < menu.EntryCurrentRanks.Length && menu.EntryCurrentRanks[sel] > 0;
+
+                var previewBox = new Rectangle(inspector.X + 24, inspector.Y + 24, 80, 80);
+                DrawPanel(spriteBatch, previewBox, new Color(12, 15, 24, 250), new Color(70, 85, 105));
+                if (menu.EntryPreviewShapes != null && sel < menu.EntryPreviewShapes.Length)
+                    DrawPreviewShape(spriteBatch, new Vector2(previewBox.Center.X, previewBox.Center.Y), menu.EntryPreviewShapes[sel], menu.EntryPreviewColors != null && sel < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[sel] : Color.White, 2.2f);
+
+                DrawText(spriteBatch, font, menu.Entries[sel], new Vector2(inspector.X + 120, inspector.Y + 28), Color.White, 1.15f);
+                DrawText(spriteBatch, font, isUnlocked ? "STATUS: FABRICATED & READY" : "STATUS: SCHEMATIC UNLOCKED (1 SP TO PRINT)", new Vector2(inspector.X + 120, inspector.Y + 58), isUnlocked ? new Color(126, 225, 246) : new Color(255, 215, 115), .68f);
+
+                // Description
+                if (menu.Details != null && sel < menu.Details.Length)
+                    DrawWrappedText(spriteBatch, font, menu.Details[sel], new Rectangle(inspector.X + 24, inspector.Y + 125, inspector.Width - 48, 80), new Color(190, 205, 225), .72f);
+
+                DrawText(spriteBatch, font, "// MODULE SPECIFICATIONS //", new Vector2(inspector.X + 24, inspector.Y + 220), new Color(140, 165, 195), .68f);
+                DrawText(spriteBatch, font, "/ TIER 1  Standard Field Deployment Integration", new Vector2(inspector.X + 24, inspector.Y + 248), new Color(210, 225, 240), .68f);
+                DrawText(spriteBatch, font, "/ TIER 2  Synchronized with Ship Firmware Buffers", new Vector2(inspector.X + 24, inspector.Y + 274), new Color(180, 200, 220), .68f);
+
+                // Action Button
+                var printBtn = new Rectangle(inspector.X + 24, inspector.Bottom - 65, inspector.Width - 48, 44);
+                bool canPrint = !isUnlocked && menu.StorySP >= 1;
+                DrawPanel(spriteBatch, printBtn, new Color(38, 62, 94, 250), isUnlocked ? new Color(126, 225, 246) : canPrint ? new Color(255, 215, 115) : new Color(75, 85, 100));
+                string btnLabel = isUnlocked ? "[ENTER] EQUIP TO LOADOUT" : canPrint ? "[ENTER] PRINT MODULE (1 SP)" : "REQUIRES 1 SP";
+                DrawText(spriteBatch, font, btnLabel, new Vector2(printBtn.Center.X, printBtn.Y + 12), isUnlocked ? new Color(160, 235, 255) : canPrint ? new Color(255, 235, 140) : new Color(140, 150, 165), .85f, TextAlignment.Center);
+            }
+
+            // Hoverable Back button at bottom right
+            var backBtn = new Rectangle(menu.Bounds.Right - 200, menu.Bounds.Bottom - 60, 140, 36);
+            bool backHovered = menu.SelectedIndex == 999;
+            DrawPanel(spriteBatch, backBtn, backHovered ? new Color(45, 65, 95, 250) : new Color(22, 26, 36, 240), backHovered ? new Color(137, 218, 255) : new Color(85, 96, 114));
+            DrawText(spriteBatch, font, "[ BACK ]", new Vector2(backBtn.Center.X, backBtn.Y + 9), backHovered ? Color.White : new Color(200, 212, 230), .85f, TextAlignment.Center);
         }
 
         private void DrawPanel(SpriteBatch spriteBatch, Rectangle bounds, Color fill, Color border)

@@ -38,6 +38,21 @@ namespace ECS_Base.Mechanics.UI.Components
         public string SideDetails;
         public UIPreviewShape[] SidePreviewShapes;
         public Color[] SidePreviewColors;
+        public int ScrollOffset;
+        public bool UseFirmwareLayout;
+        public bool UsePrinterLayout;
+        public bool UsePauseLayout;
+        public bool UseResultsLayout;
+        public int PrinterTab;
+        public int StorySP;
+        public int HullLevel;
+        public int PrimaryLevel;
+        public int AbilityLevel;
+        public int MissionDebriefKills;
+        public float MissionDebriefTime;
+        public int MissionDebriefShips;
+        public int MissionDebriefSP;
+        public string MissionDebriefName;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -60,6 +75,21 @@ namespace ECS_Base.Mechanics.UI.Components
             UseRunCompleteLayout = false;
             UseStoryLayout = false;
             UseShopLayout = false;
+            UseFirmwareLayout = false;
+            UsePrinterLayout = false;
+            UsePauseLayout = false;
+            UseResultsLayout = false;
+            ScrollOffset = 0;
+            PrinterTab = 0;
+            StorySP = 0;
+            HullLevel = 0;
+            PrimaryLevel = 0;
+            AbilityLevel = 0;
+            MissionDebriefKills = 0;
+            MissionDebriefTime = 0f;
+            MissionDebriefShips = 3;
+            MissionDebriefSP = 0;
+            MissionDebriefName = string.Empty;
             GridColumns = 0;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();

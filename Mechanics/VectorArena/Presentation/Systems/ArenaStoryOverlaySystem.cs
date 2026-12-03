@@ -1,9 +1,11 @@
 using ECS_Base.Mechanics.Campaign.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.PlayerController.Components;
+using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Story;
+using ECS_Base.Mechanics.VectorArena.Story.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -47,7 +49,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             }
             if (active)
             {
-                var panel = new Rectangle(232, 132, 816, 60);
+                var panel = new Rectangle(232, 595, 816, 62);
                 _spriteBatch.Draw(_pixel, panel, new Color(11, 20, 31, 218));
                 _spriteBatch.Draw(_pixel, new Rectangle(panel.X, panel.Y, 5, panel.Height), new Color(126, 225, 246));
                 _spriteBatch.Draw(_pixel, new Rectangle(panel.X + 14, panel.Bottom - 3, panel.Width - 28, 1), new Color(108, 172, 198, 170));
@@ -65,6 +67,32 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 _spriteBatch.Draw(_pixel, new Rectangle(frame.X - 2, frame.Y - 2, frame.Width + 4, frame.Height + 4), new Color(5, 12, 19, 240));
                 _spriteBatch.Draw(_pixel, frame, new Color(21, 53, 61, 235));
                 _spriteBatch.Draw(_pixel, new Rectangle(frame.X + 2, frame.Y + 2, (int)((frame.Width - 4) * integrity), frame.Height - 4), integrity > .5f ? new Color(101, 226, 238) : new Color(255, 169, 105));
+            }
+            foreach (var storyEntity in world.Query<ArenaStoryComponent>())
+            {
+                var story = world.GetComponent<ArenaStoryComponent>(storyEntity);
+                if (story.Active && story.Mission == 4)
+                {
+                    int livingPylons = 0;
+                    foreach (var n in world.Query<ArenaStoryDestructibleNodeComponent, StatsComponent>())
+                    {
+                        if (world.GetComponent<ArenaStoryDestructibleNodeComponent>(n).NodeKind == 3 &&
+                            !world.GetComponent<StatsComponent>(n).IsDead &&
+                            world.GetComponent<StatsComponent>(n).Health > 0f)
+                            livingPylons++;
+                    }
+                    if (livingPylons > 0)
+                    {
+                        for (int p = 0; p < 2; p++)
+                        {
+                            int pipX = 580 + p * 80;
+                            bool pylonActive = p < livingPylons;
+                            Color pipColor = pylonActive ? new Color(117, 225, 244) : new Color(50, 65, 75);
+                            _spriteBatch.Draw(_pixel, new Rectangle(pipX - 22, 40, 44, 10), new Color(10, 16, 24, 220));
+                            _spriteBatch.Draw(_pixel, new Rectangle(pipX - 20, 42, 40, 6), pipColor);
+                        }
+                    }
+                }
             }
             _spriteBatch.End();
         }
