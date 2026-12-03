@@ -25,7 +25,9 @@ namespace ECS_Base.Mechanics.Combat.Components
         public float Damage;
         public float Speed;
         public Faction OwnerFaction;
-        public ProjectileSpawnRequestComponent(Vector2 direction, float damage, float speed, Faction ownerFaction)
-        { Direction = direction; Damage = damage; Speed = speed; OwnerFaction = ownerFaction; }
+        /// <summary>Seconds the projectile lives; 0 lets the prototype adapter pick its default.</summary>
+        public float Lifetime;
+        public ProjectileSpawnRequestComponent(Vector2 direction, float damage, float speed, Faction ownerFaction, float lifetime = 0f)
+        { Direction = direction; Damage = damage; Speed = speed; OwnerFaction = ownerFaction; Lifetime = lifetime; }
     }
 }

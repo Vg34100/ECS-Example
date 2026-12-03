@@ -40,8 +40,20 @@ namespace ECS_Base.Mechanics.AI.Components
         public float Speed;
         public float PreferredDistance;
         public float Tolerance;
-        public MaintainRangeComponent(float speed, float preferredDistance, float tolerance = 18f)
-        { Speed = speed; PreferredDistance = preferredDistance; Tolerance = tolerance; }
+        /// <summary>When inside the preferred band, circle sideways instead of standing still.</summary>
+        public bool StrafeInRange;
+        public MaintainRangeComponent(float speed, float preferredDistance, float tolerance = 18f, bool strafeInRange = false)
+        { Speed = speed; PreferredDistance = preferredDistance; Tolerance = tolerance; StrafeInRange = strafeInRange; }
+    }
+
+    /// <summary>
+    /// Replaces the SeekTarget target as the point that movement and leap/fuse/line attacks aim at
+    /// (e.g. "attack the objective, not the player"). Written each frame by whoever owns the rule.
+    /// </summary>
+    public struct MoveTargetOverrideComponent
+    {
+        public Vector2 Point;
+        public MoveTargetOverrideComponent(Vector2 point) { Point = point; }
     }
 
     /// <summary>Moves tangentially around a resolved target while lightly correcting inward/outward.</summary>

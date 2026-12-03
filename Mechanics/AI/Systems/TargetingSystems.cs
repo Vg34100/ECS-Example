@@ -5,6 +5,10 @@ using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Combat.Components;
 using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Collision;
+using ECS_Base.Mechanics.Navigation.Components;
+using ECS_Base.Mechanics.Navigation.Data;
+using ECS_Base.Mechanics.Navigation.Systems;
 
 namespace ECS_Base.Mechanics.AI.Systems
 {
@@ -34,66 +38,158 @@ namespace ECS_Base.Mechanics.AI.Systems
         }
     }
 
+    /// <summary>Resolves where a targeting entity is aiming: its override point, else its SeekTarget's center.</summary>
+    public static class TargetPoint
+    {
+        public static bool TryResolve(World world, Entity entity, out Vector2 point)
+        {
+            if (world.TryGetComponent<MoveTargetOverrideComponent>(entity, out var targetOverride))
+            {
+                point = targetOverride.Point;
+                return true;
+            }
+            if (world.TryGetComponent<SeekTargetComponent>(entity, out var seek) && seek.TargetId >= 0)
+                return EntityBounds.TryGetCenter(world, EntityLookup.Find(world, seek.TargetId), out point);
+            point = Vector2.Zero;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Turns chase / charge / keep-range / orbit intent into velocity. Entities with a
+    /// <see cref="NavigationAgentComponent"/> route around static walls via the world's
+    /// <see cref="NavigationField"/>; others move in a straight line.
+    /// </summary>
     public class TargetMovementSystem
     {
+        private readonly Func<World, bool> _isSuspended;
+
+        /// <param name="isSuspended">Extra prototype rule for when enemies hold still (menus, game over). GameplayPause is always respected.</param>
+        public TargetMovementSystem(Func<World, bool> isSuspended = null) { _isSuspended = isSuspended; }
+
         public void Update(World world)
         {
-            if (GameplayPause.IsActive(world)) return;
+            if (GameplayPause.IsActive(world) || (_isSuspended?.Invoke(world) ?? false)) return;
+            NavigationFieldSystem.TryGetField(world, out var field);
             foreach (var entity in world.Query<SeekTargetComponent, PositionComponent, VelocityComponent>())
             {
-                if (world.HasComponent<ActionLockComponent>(entity))
-                {
-                    var stopped = world.GetComponent<VelocityComponent>(entity); stopped.Value = Vector2.Zero; world.AddComponent(entity, stopped); continue;
-                }
-                if (world.TryGetComponent<StatsComponent>(entity, out var selfStats) && selfStats.IsDead)
+                if (world.HasComponent<ActionLockComponent>(entity) ||
+                    (world.TryGetComponent<StatsComponent>(entity, out var selfStats) && selfStats.IsDead))
                 {
                     var stopped = world.GetComponent<VelocityComponent>(entity);
                     stopped.Value = Vector2.Zero;
                     world.AddComponent(entity, stopped);
                     continue;
                 }
-                var seek = world.GetComponent<SeekTargetComponent>(entity);
-                Entity target = EntityLookup.Find(world, seek.TargetId);
-                if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
-                Vector2 offset = targetPosition.Value - world.GetComponent<PositionComponent>(entity).Value;
-                if (offset.LengthSquared() < .001f) continue;
-                Vector2 direction = Vector2.Normalize(offset);
-                if (world.TryGetComponent<SteeringCadenceComponent>(entity, out var cadence))
-                {
-                    // TargetMovementSystem is intentionally frame-step based in the shared
-                    // core.  A small fixed cadence keeps arena steering irregular without
-                    // changing its public system contract.
-                    cadence.Remaining -= 1f / 60f;
-                    if (cadence.Remaining <= 0f || cadence.HeldDirection.LengthSquared() < .001f)
-                    {
-                        cadence.HeldDirection = direction;
-                        cadence.Remaining = cadence.Interval;
-                    }
-                    direction = cadence.HeldDirection;
-                    world.AddComponent(entity, cadence);
-                }
-                var velocity = world.GetComponent<VelocityComponent>(entity);
-                if (world.TryGetComponent<ChaseTargetComponent>(entity, out var chase))
-                    velocity.Value = offset.Length() > chase.StopDistance ? direction * chase.Speed : Vector2.Zero;
-                else if (world.TryGetComponent<ChargeAtTargetComponent>(entity, out var charge))
-                    velocity.Value = direction * (offset.Length() <= charge.TriggerDistance ? charge.ChargeSpeed : charge.CruiseSpeed);
-                else if (world.TryGetComponent<MaintainRangeComponent>(entity, out var range))
-                {
-                    float distance = offset.Length();
-                    velocity.Value = distance > range.PreferredDistance + range.Tolerance ? direction * range.Speed :
-                        distance < range.PreferredDistance - range.Tolerance ? -direction * range.Speed : Vector2.Zero;
-                }
-                else if (world.TryGetComponent<OrbitTargetComponent>(entity, out var orbit))
-                {
-                    float distance = offset.Length();
-                    Vector2 tangent = new Vector2(-direction.Y, direction.X) * orbit.Direction;
-                    float correction = MathHelper.Clamp((distance - orbit.PreferredDistance) / Math.Max(1f, orbit.PreferredDistance), -.55f, .55f);
-                    velocity.Value = Vector2.Normalize(tangent + direction * correction) * orbit.Speed;
-                }
-                world.AddComponent(entity, velocity);
+
+                if (field != null && world.HasComponent<NavigationAgentComponent>(entity))
+                    MoveNavigated(world, entity, field);
+                else
+                    MoveDirect(world, entity);
             }
         }
 
+        private static void MoveNavigated(World world, Entity entity, NavigationField field)
+        {
+            if (!TargetPoint.TryResolve(world, entity, out Vector2 target)) return;
+            Vector2 self = EntityBounds.Center(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+            float radius = EntityBounds.Radius(world, entity);
+            var velocity = world.GetComponent<VelocityComponent>(entity);
+            Vector2 offset = target - self;
+            float distance = offset.Length();
+
+            if (world.TryGetComponent<ChaseTargetComponent>(entity, out var chase))
+            {
+                velocity.Value = distance > chase.StopDistance
+                    ? field.SteerToward(self, target, velocity.Value, radius) * chase.Speed
+                    : Vector2.Zero;
+            }
+            else if (world.TryGetComponent<ChargeAtTargetComponent>(entity, out var charge))
+            {
+                float speed = distance <= charge.TriggerDistance ? charge.ChargeSpeed : charge.CruiseSpeed;
+                velocity.Value = field.SteerToward(self, target, velocity.Value, radius) * speed;
+            }
+            else if (world.TryGetComponent<MaintainRangeComponent>(entity, out var range))
+            {
+                Vector2 direction;
+                if (!field.HasLineOfSight(self, target) || distance > range.PreferredDistance + range.Tolerance)
+                    direction = field.SteerToward(self, target, velocity.Value, radius);              // close in / flank for sight
+                else if (distance < range.PreferredDistance - range.Tolerance)
+                    direction = field.AvoidWalls(self, -SafeNormalize(offset), radius, target);       // back off
+                else if (range.StrafeInRange)
+                {
+                    Vector2 toTarget = SafeNormalize(offset);
+                    direction = field.AvoidWalls(self, new Vector2(-toTarget.Y, toTarget.X), radius, target);
+                }
+                else
+                    direction = Vector2.Zero;
+                velocity.Value = direction * range.Speed;
+            }
+            else if (world.TryGetComponent<OrbitTargetComponent>(entity, out var orbit))
+            {
+                Vector2 direction;
+                if (!field.HasLineOfSight(self, target))
+                    direction = field.SteerToward(self, target, velocity.Value, radius);
+                else
+                {
+                    Vector2 toTarget = SafeNormalize(offset);
+                    Vector2 tangent = new Vector2(-toTarget.Y, toTarget.X) * orbit.Direction;
+                    float correction = MathHelper.Clamp((distance - orbit.PreferredDistance) / Math.Max(1f, orbit.PreferredDistance), -.55f, .55f);
+                    direction = field.AvoidWalls(self, SafeNormalize(tangent + toTarget * correction), radius, target);
+                }
+                velocity.Value = direction * orbit.Speed;
+            }
+            else
+            {
+                return;
+            }
+            world.AddComponent(entity, velocity);
+        }
+
+        private static void MoveDirect(World world, Entity entity)
+        {
+            var seek = world.GetComponent<SeekTargetComponent>(entity);
+            Entity target = EntityLookup.Find(world, seek.TargetId);
+            if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) return;
+            Vector2 offset = targetPosition.Value - world.GetComponent<PositionComponent>(entity).Value;
+            if (offset.LengthSquared() < .001f) return;
+            Vector2 direction = Vector2.Normalize(offset);
+            if (world.TryGetComponent<SteeringCadenceComponent>(entity, out var cadence))
+            {
+                // TargetMovementSystem is intentionally frame-step based in the shared
+                // core.  A small fixed cadence keeps steering irregular without
+                // changing its public system contract.
+                cadence.Remaining -= 1f / 60f;
+                if (cadence.Remaining <= 0f || cadence.HeldDirection.LengthSquared() < .001f)
+                {
+                    cadence.HeldDirection = direction;
+                    cadence.Remaining = cadence.Interval;
+                }
+                direction = cadence.HeldDirection;
+                world.AddComponent(entity, cadence);
+            }
+            var velocity = world.GetComponent<VelocityComponent>(entity);
+            if (world.TryGetComponent<ChaseTargetComponent>(entity, out var chase))
+                velocity.Value = offset.Length() > chase.StopDistance ? direction * chase.Speed : Vector2.Zero;
+            else if (world.TryGetComponent<ChargeAtTargetComponent>(entity, out var charge))
+                velocity.Value = direction * (offset.Length() <= charge.TriggerDistance ? charge.ChargeSpeed : charge.CruiseSpeed);
+            else if (world.TryGetComponent<MaintainRangeComponent>(entity, out var range))
+            {
+                float distance = offset.Length();
+                velocity.Value = distance > range.PreferredDistance + range.Tolerance ? direction * range.Speed :
+                    distance < range.PreferredDistance - range.Tolerance ? -direction * range.Speed : Vector2.Zero;
+            }
+            else if (world.TryGetComponent<OrbitTargetComponent>(entity, out var orbit))
+            {
+                float distance = offset.Length();
+                Vector2 tangent = new Vector2(-direction.Y, direction.X) * orbit.Direction;
+                float correction = MathHelper.Clamp((distance - orbit.PreferredDistance) / Math.Max(1f, orbit.PreferredDistance), -.55f, .55f);
+                velocity.Value = Vector2.Normalize(tangent + direction * correction) * orbit.Speed;
+            }
+            world.AddComponent(entity, velocity);
+        }
+
+        private static Vector2 SafeNormalize(Vector2 v) => v.LengthSquared() > .0001f ? Vector2.Normalize(v) : Vector2.UnitX;
     }
 
     public class FollowEntitySystem
