@@ -66,19 +66,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     : new ArenaLoadoutComponent(ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.RayGun, ArenaLoadoutAbility.Bomb);
                 if (primaryHeld && aim.HasAim && weapon.FireCooldown <= 0f)
                 {
-                    var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                    var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                     weapon.FireCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
                         * (loadout.Primary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f);
                 }
                 if (secondaryHeld && aim.HasAim && weapon.SecondaryCooldown <= 0f)
                 {
-                    var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                    var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                     weapon.SecondaryCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
                         * (loadout.Secondary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f);
                 }
                 if (abilityPressed && weapon.AbilityCooldown <= 0f)
                 {
-                    var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                    var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                     var definition = ArenaLoadouts.Ability(loadout.Ability);
                     if (loadout.Ability == ArenaLoadoutAbility.Bomb)
                     {
@@ -160,7 +160,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         for (int missile = -3; missile <= 3; missile++)
                         {
-                            var shot = ArenaEnemySystem.SpawnProjectile(world, center, Rotate(aim.Direction, missile * .075f), true, new Color(255, 150, 105), 6f, 365f, 2, 3.6f);
+                            var shot = ArenaWorld.SpawnProjectile(world, center, Rotate(aim.Direction, missile * .075f), true, new Color(255, 150, 105), 6f, 365f, 2, 3.6f);
                             if (shot != null) world.AddComponent(shot, new ChainOnHitComponent(1, 86f, .45f, Faction.Enemy));
                         }
                     }
@@ -237,7 +237,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int i = 0; i < projectileCount; i++)
                 {
                     Vector2 shotDirection = Rotate(direction, (i - middle) * spread);
-                    var spawned = ArenaEnemySystem.SpawnProjectile(world, center, shotDirection, true, definition.Color, definition.Damage + upgrades.ProjectileDamage * .20f, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
+                    var spawned = ArenaWorld.SpawnProjectile(world, center, shotDirection, true, definition.Color, definition.Damage + upgrades.ProjectileDamage * .20f, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
                     if (spawned == null) continue;
                     if (weapon == ArenaLoadoutWeapon.Ricochet)
                     {

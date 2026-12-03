@@ -19,7 +19,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             Vector2 playerPosition = Vector2.Zero;
-            foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = ArenaEnemySystem.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value); break; }
+            foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = ArenaWorld.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value); break; }
             var remove = new List<Entity>();
             foreach (var brain in world.Query<ArenaBrainStateComponent, PositionComponent, StatsComponent>().ToList())
             {
@@ -45,7 +45,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(brain, new TimedDamageModifierComponent(0f, .22f));
                     if (world.TryGetComponent<ArenaVisualComponent>(brain, out var visual)) { visual.FillColor = new Color(164, 92, 220, 110); world.AddComponent(brain, visual); }
                     var position = world.GetComponent<PositionComponent>(brain);
-                    Vector2 center = ArenaEnemySystem.GetCenter(world, brain, position.Value);
+                    Vector2 center = ArenaWorld.GetCenter(world, brain, position.Value);
                     Vector2 toPlayer = playerPosition - center;
                     if (state.TeleportTellRemaining > 0f)
                     {
@@ -100,7 +100,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var creep = world.GetComponent<ArenaBrainCreeperComponent>(creeper);
                 Entity brain = EntityLookup.Find(world, creep.BrainId);
                 if (brain == null || !world.TryGetComponent<PositionComponent>(brain, out var brainPosition)) { remove.Add(creeper); continue; }
-                Vector2 brainCenter = ArenaEnemySystem.GetCenter(world, brain, brainPosition.Value);
+                Vector2 brainCenter = ArenaWorld.GetCenter(world, brain, brainPosition.Value);
                 var position = world.GetComponent<PositionComponent>(creeper);
                 creep.AttackTimer -= deltaTime;
                 creep.ContactCooldown = Math.Max(0f, creep.ContactCooldown - deltaTime);
@@ -135,7 +135,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ghostData.DashRemaining -= deltaTime;
                     position.Value += ghostData.DashDirection * 345f * deltaTime;
                 }
-                else position.Value = ArenaEnemySystem.GetCenter(world, brain, brainPosition.Value) + ghostData.Offset - new Vector2(46f, 46f);
+                else position.Value = ArenaWorld.GetCenter(world, brain, brainPosition.Value) + ghostData.Offset - new Vector2(46f, 46f);
                 world.AddComponent(ghost, position);
                 world.AddComponent(ghost, ghostData);
             }

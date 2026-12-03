@@ -26,6 +26,7 @@ using ECS_Base.Mechanics.AI.Systems;
 using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.Progression.Components;
 
+using ECS_Base.Mechanics.Navigation.Systems;
 namespace ECS_Base.GameConfigs.Prototypes
 {
     public class VectorArenaConfig : IGameConfig
@@ -48,11 +49,21 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaProgressionSystem());
             systemManager.AddSystem(new TopDownMovementSystem());
             systemManager.AddSystem(new ArenaDashSystem());
+            // Enemy AI: shared behaviour systems; Vector only supplies the bounds, the gate and the recipes (ArenaEnemyRecipes).
+            systemManager.AddSystem(new NavigationFieldSystem(ArenaWorld.NavigationBounds));
+            systemManager.AddSystem(new ArenaRelayTargetSystem());
             systemManager.AddSystem(new TargetSelectionSystem());
             systemManager.AddSystem(new TargetedAttackSystem());
             systemManager.AddSystem(new PatternAttackSystem());
-            systemManager.AddSystem(new TargetMovementSystem());
-            systemManager.AddSystem(new ArenaEnemySystem());
+            systemManager.AddSystem(new TargetMovementSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new LeapAttackSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new ProximityFuseSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new TimedLineAttackSystem(ArenaEnemyAi.IsSuspended,
+                (w, caster, beam) => w.AddComponent(beam, new ArenaAttachedSourceComponent(caster.Id))));
+            systemManager.AddSystem(new AnchoredSystem());
+            systemManager.AddSystem(new NavigationAssistSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new ArenaContactCooldownSystem());
+            systemManager.AddSystem(new ArenaEnemyTellSystem());
             systemManager.AddSystem(new ArenaChargerTrailSystem());
             systemManager.AddSystem(new ArenaBrainSystem());
             systemManager.AddSystem(new FollowEntitySystem());

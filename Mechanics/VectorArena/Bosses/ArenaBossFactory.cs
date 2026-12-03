@@ -1,5 +1,6 @@
 using System;
 using ECS_Base.Mechanics.AI.Components;
+using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
@@ -32,7 +33,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 138f));
-                if (i == 0) { world.AddComponent(segment, new SeekTargetComponent(Faction.Player)); world.AddComponent(segment, new ArenaLeapChargeComponent(.85f)); }
+                if (i == 0) ArenaEnemyRecipes.AddWormHead(world, segment, 138f, .85f);
                 else world.AddComponent(segment, new FollowEntityComponent(leaderId, 205f, 46f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent(138f));
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Hexagon));
@@ -110,6 +111,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 world.AddComponent(minion, new FactionComponent(Faction.Enemy));
                 world.AddComponent(minion, new DeathDespawnComponent(1f));
                 world.AddComponent(minion, new ArenaEnemyComponent(ArenaEnemyRole.Seeker, 118f));
+                ArenaEnemyRecipes.AddChase(world, minion, 118f);
                 world.AddComponent(minion, new ArenaNoExperienceDropComponent());
                 world.AddComponent(minion, new ArenaVisualComponent(new Vector2(12, 12), new Color(238, 103, 119), Color.Black, 2f, ArenaGlyphType.Triangle));
                 world.AddComponent(minion, new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin, 2.1f));

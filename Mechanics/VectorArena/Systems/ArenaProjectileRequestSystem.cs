@@ -9,6 +9,7 @@ using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Input.Components;
 using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Navigation.Systems;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
@@ -36,14 +37,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var remove = new List<Entity>();
 
-            var staticWalls = new List<Rectangle>();
-            foreach (var wEntity in world.Query<ColliderComponent, PositionComponent>())
-            {
-                var col = world.GetComponent<ColliderComponent>(wEntity);
-                if (col.Type != ColliderComponent.ColliderType.Static) continue;
-                var pos = world.GetComponent<PositionComponent>(wEntity).Value;
-                staticWalls.Add(new Rectangle((int)pos.X + col.Bounds.X, (int)pos.Y + col.Bounds.Y, col.Bounds.Width, col.Bounds.Height));
-            }
+            NavigationFieldSystem.TryGetField(world, out var field);
 
             // This adapter spawns a projectile for each request, so it must snapshot the live entity list first.
             foreach (var requestEntity in world.Query<ProjectileSpawnRequestComponent, PositionComponent>().ToList())
@@ -52,10 +46,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 spawnPos = world.GetComponent<PositionComponent>(requestEntity).Value;
 
                 // Do not fire blindly into a wall
-                if (request.OwnerFaction == Faction.Enemy && staticWalls.Count > 0)
+                if (request.OwnerFaction == Faction.Enemy && field != null && field.Walls.Count > 0)
                 {
                     float maxCheckDist = 45f;
-                    if (ArenaEnemySystem.TryGetPlayer(world, out _, out var playerPos))
+                    if (ArenaWorld.TryGetPlayer(world, out _, out var playerPos))
                     {
                         maxCheckDist = Vector2.Distance(spawnPos, playerPos) + 12f;
                         if (ArenaAttachedHazardSystem.TryGetStoryRelayCenter(world, out var relayCenter))
@@ -65,7 +59,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                     }
 
-                    if (!ArenaEnemySystem.HasClearLineOfSight(spawnPos, spawnPos + request.Direction * MathF.Max(30f, maxCheckDist), staticWalls))
+                    if (!field.HasLineOfSight(spawnPos, spawnPos + request.Direction * MathF.Max(30f, maxCheckDist)))
                     {
                         remove.Add(requestEntity);
                         continue;
@@ -73,7 +67,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
 
                 Color color = request.OwnerFaction == Faction.Enemy ? new Color(238, 72, 82) : Color.White;
-                ArenaEnemySystem.SpawnProjectile(world, spawnPos, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, 3.6f);
+                ArenaWorld.SpawnProjectile(world, spawnPos, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, request.Lifetime > 0f ? request.Lifetime : 3.6f);
                 remove.Add(requestEntity);
             }
             foreach (var entity in remove) world.RemoveEntity(entity);

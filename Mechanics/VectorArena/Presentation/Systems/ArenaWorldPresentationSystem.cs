@@ -132,7 +132,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     if (motion.Mode.HasFlag(ArenaVisualMotionMode.Pulse))
                         target *= 1f + MathF.Sin(motion.Phase * motion.PulseFrequency) * motion.PulseAmount;
-                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.ChargeAnticipation) && world.TryGetComponent<ArenaLeapChargeComponent>(entity, out var leap) && leap.IsWindingUp)
+                    if (motion.Mode.HasFlag(ArenaVisualMotionMode.ChargeAnticipation) && world.TryGetComponent<LeapAttackComponent>(entity, out var leap) && leap.IsWindingUp)
                     {
                         // A non-uniform ellipse is rotated into the exact locked leap vector,
                         // not merely one of the screen axes.
@@ -307,7 +307,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var attacker in world.Query<ArenaStoryRelayTargetComponent, PositionComponent, StatsComponent>())
                 {
                     if (world.GetComponent<StatsComponent>(attacker).IsDead) continue;
-                    Vector2 source = ArenaEnemySystem.GetCenter(world, attacker, world.GetComponent<PositionComponent>(attacker).Value);
+                    Vector2 source = ArenaWorld.GetCenter(world, attacker, world.GetComponent<PositionComponent>(attacker).Value);
                     DrawLine(source, relayCenter, new Color(ringColor.R, ringColor.G, ringColor.B, (byte)45), 1f);
                 }
             }
@@ -316,10 +316,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
                 var protection = world.GetComponent<NearbyAllyProtectionComponent>(provider);
-                Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
+                Vector2 origin = ArenaWorld.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
                 Entity target = EntityLookup.Find(world, protection.ProtectedEntityId);
                 if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
-                Vector2 protectedCenter = ArenaEnemySystem.GetCenter(world, target, targetPosition.Value);
+                Vector2 protectedCenter = ArenaWorld.GetCenter(world, target, targetPosition.Value);
                 DrawLine(origin, protectedCenter, new Color(102, 165, 255, 175), 2f);
                 DrawSmoothCircle(protectedCenter, 24f, new Color(34, 43, 52, 52));
                 DrawSmoothCircle(protectedCenter, 21f, new Color(5, 8, 12, 12));
@@ -328,7 +328,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
                 var protection = world.GetComponent<AreaAllyProtectionComponent>(provider);
-                Vector2 origin = ArenaEnemySystem.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
+                Vector2 origin = ArenaWorld.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
                 // Two antialiased circle masks give the Warder a defined vector rim rather
                 // than the fuzzy, low-contrast disc it previously read as.
                 DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(21, 51, 38, 54));
@@ -413,7 +413,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var shield = world.GetComponent<TimedDamageModifierComponent>(player);
                 if (shield.Multiplier > 0f) continue;
-                Vector2 center = ArenaEnemySystem.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value);
+                Vector2 center = ArenaWorld.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value);
                 float pulse = 1f + MathF.Sin(shield.Remaining * 10f) * .06f;
                 DrawSmoothCircle(center, 25f * pulse, new Color((byte)94, (byte)151, (byte)255, (byte)42));
                 DrawPolygon(Octagon(center, 27f * pulse), new Color((byte)158, (byte)205, (byte)255, (byte)215), 2f);
@@ -473,7 +473,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent, StatsComponent>())
             {
                 if (world.GetComponent<StatsComponent>(enemy).IsDead) continue;
-                Vector2 target = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
+                Vector2 target = ArenaWorld.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
                 if (target.X >= left && target.X <= right && target.Y >= top && target.Y <= bottom) continue;
                 Vector2 clamped = new Vector2(MathHelper.Clamp(target.X, left + 18f, right - 18f), MathHelper.Clamp(target.Y, top + 18f, bottom - 18f));
                 Vector2 direction = target - clamped;

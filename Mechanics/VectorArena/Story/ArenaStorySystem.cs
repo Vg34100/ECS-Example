@@ -21,6 +21,7 @@ using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.VectorArena.Data;
 using Microsoft.Xna.Framework;
 
+using ECS_Base.Mechanics.Navigation.Components;
 namespace ECS_Base.Mechanics.VectorArena.Story
 {
     public struct ArenaStoryComponent
@@ -840,6 +841,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             world.AddComponent(boss, new SeekTargetComponent(Faction.Player));
             world.AddComponent(boss, new DeathDespawnComponent(1f));
             world.AddComponent(boss, new ArenaBossComponent(ArenaBossKind.Eye));
+            world.AddComponent(boss, new NavigationAssistComponent());
             world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 58f));
             world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
             world.AddComponent(boss, new BossPresentationComponent("THE WATCHER // PHASE 01: SHIELDED"));

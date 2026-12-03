@@ -61,7 +61,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         if (stats.IsDead) continue;
 
                         Vector2 enemyPos = world.GetComponent<PositionComponent>(target).Value;
-                        Vector2 center = ArenaEnemySystem.GetCenter(world, target, enemyPos);
+                        Vector2 center = ArenaWorld.GetCenter(world, target, enemyPos);
                         float bodyRadius = 12f;
                         if (world.TryGetComponent<ColliderComponent>(target, out var col))
                             bodyRadius = MathF.Max(col.Bounds.Width, col.Bounds.Height) * 0.5f;

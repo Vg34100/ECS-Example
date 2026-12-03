@@ -12,6 +12,7 @@ using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
 using Microsoft.Xna.Framework;
 
+using ECS_Base.Mechanics.Navigation.Components;
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     /// <summary>Schedules boss encounters and owns only boss lifecycle state.</summary>
@@ -42,6 +43,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(boss, new DeathDespawnComponent(1f));
                 world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, definition.Speed));
                 world.AddComponent(boss, new ArenaBossComponent(kind));
+                world.AddComponent(boss, new NavigationAssistComponent());
                 world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
                 world.AddComponent(boss, new BossPresentationComponent(definition.Name));
                 world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));

@@ -4,6 +4,7 @@ using System.Linq;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Navigation.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Bosses;
 using Microsoft.Xna.Framework;
@@ -25,13 +26,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 { remove.Add(entity); continue; }
                 Vector2 center = request.Position;
                 if (source != null && world.TryGetComponent<PositionComponent>(source, out var sourcePosition))
-                    center = ArenaEnemySystem.GetCenter(world, source, sourcePosition.Value);
+                    center = ArenaWorld.GetCenter(world, source, sourcePosition.Value);
 
                 Vector2 dashDir = request.Direction;
                 if (request.ActionId.StartsWith("eye-"))
                 {
-                    Vector2 targetPos = ArenaEnemySystem.TryGetPlayer(world, out _, out var pPos) ? pPos : center + request.Direction * 100f;
-                    dashDir = ArenaEnemySystem.GetSmartSteering(world, center, targetPos, request.Direction, 52f);
+                    Vector2 targetPos = ArenaWorld.TryGetPlayer(world, out _, out var pPos) ? pPos : center + request.Direction * 100f;
+                    if (NavigationFieldSystem.TryGetField(world, out var field))
+                    {
+                        Vector2 routed = field.SteerToward(center, targetPos, request.Direction, 52f);
+                        if (routed != Vector2.Zero) dashDir = routed;
+                    }
                 }
 
                 if (request.ActionId == "eye-tell")
@@ -61,7 +66,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (request.ActionId == "brain-duplicates")
                 {
-                    if (source != null && world.TryGetComponent<PositionComponent>(source, out var brainPosition)) center = ArenaEnemySystem.GetCenter(world, source, brainPosition.Value);
+                    if (source != null && world.TryGetComponent<PositionComponent>(source, out var brainPosition)) center = ArenaWorld.GetCenter(world, source, brainPosition.Value);
                     ArenaBossFactory.SpawnBrainGhosts(world, source, center);
                 }
                 remove.Add(entity);

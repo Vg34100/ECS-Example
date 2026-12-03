@@ -42,7 +42,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Entity owner = EntityLookup.Find(world, freeze.OwnerId);
                 if (owner != null && world.TryGetComponent<PositionComponent>(owner, out var ownerPosition))
                 {
-                    Vector2 ownerCenter = ArenaEnemySystem.GetCenter(world, owner, ownerPosition.Value);
+                    Vector2 ownerCenter = ArenaWorld.GetCenter(world, owner, ownerPosition.Value);
                     world.AddComponent(field, new PositionComponent(ownerCenter.X, ownerCenter.Y));
                 }
                 if (freeze.Remaining <= 0f) removeEffects.Add(field); else world.AddComponent(field, freeze);
@@ -59,7 +59,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 center = world.GetComponent<PositionComponent>(field).Value;
                 foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
                 {
-                    Vector2 enemyCenter = ArenaEnemySystem.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
+                    Vector2 enemyCenter = ArenaWorld.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
                     if (Vector2.DistanceSquared(center, enemyCenter) <= freeze.Radius * freeze.Radius)
                     {
                         world.AddComponent(enemy, new ActionLockComponent(.14f));

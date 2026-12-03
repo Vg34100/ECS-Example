@@ -44,7 +44,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 enemy.IsResolved = true;
                 world.AddComponent(entity, enemy);
                 VectorAudioService.PlayExplosion();
-                Vector2 center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                Vector2 center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                 if (!ArenaStorySystem.IsInStoryRun(world) && !world.HasComponent<ArenaNoExperienceDropComponent>(entity))
                 {
                     int drops = world.HasComponent<ArenaBossComponent>(entity) ? 7 : 1;
@@ -133,6 +133,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(child, new FactionComponent(Faction.Enemy));
                 world.AddComponent(child, new DeathDespawnComponent(1f));
                 world.AddComponent(child, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, split.ChildSpeed));
+                ArenaEnemyRecipes.AddChase(world, child, split.ChildSpeed);
                 world.AddComponent(child, new ArenaVisualComponent(new Vector2(12, 12), new Color(213, 150, 239), Color.Black, 1f, ArenaGlyphType.Triangle));
             }
         }
@@ -145,8 +146,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var follow = world.GetComponent<FollowEntityComponent>(segment);
                 if (follow.LeaderId != destroyed.Id) continue;
                 world.RemoveComponent<FollowEntityComponent>(segment);
-                world.AddComponent(segment, new SeekTargetComponent(Faction.Player));
-                world.AddComponent(segment, new ArenaLeapChargeComponent(.9f));
+                ArenaEnemyRecipes.AddWormHead(world, segment, worm.HeadSpeed, .9f);
                 if (world.TryGetComponent<ArenaEnemyComponent>(segment, out var enemy))
                 {
                     enemy.Speed = worm.HeadSpeed;

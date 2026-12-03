@@ -74,26 +74,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaUpgradeRanksComponent() { Ranks = new int[Enum.GetValues(typeof(ArenaUpgradeKind)).Length]; }
     }
 
-    public struct ArenaBomberFuseComponent
-    {
-        public bool Armed;
-        public float Remaining;
-        public ArenaBomberFuseComponent() { Armed = false; Remaining = .8f; }
-    }
-
-    /// <summary>Committed directional leap: wind up, travel without retargeting, then recover.</summary>
-    public struct ArenaLeapChargeComponent
-    {
-        public float Cooldown;
-        public float WindupRemaining;
-        public float LeapRemaining;
-        public Vector2 Direction;
-        public ArenaLeapChargeComponent(float cooldown = 1.8f) { Cooldown = cooldown; WindupRemaining = 0f; LeapRemaining = 0f; Direction = Vector2.UnitX; }
-        public bool IsWindingUp => WindupRemaining > 0f;
-        public bool IsLeaping => LeapRemaining > 0f;
-    }
-
-
     public struct ArenaAimComponent
     {
         public Vector2 Direction;
@@ -157,7 +137,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaEnemyRole Role;
         public float Speed;
         public float ContactCooldown;
-        public float ShotCooldown;
         public float PreferredRange;
         public bool IsResolved;
 
@@ -166,7 +145,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             Role = role;
             Speed = speed;
             ContactCooldown = 0f;
-            ShotCooldown = role == ArenaEnemyRole.Shooter ? 1.15f : 0f;
             PreferredRange = preferredRange;
             IsResolved = false;
         }

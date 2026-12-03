@@ -40,7 +40,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Entity source = EntityLookup.Find(world, attached.SourceId);
                 if (source == null || !world.TryGetComponent<PositionComponent>(source, out var sourcePosition)) continue;
                 var position = world.GetComponent<PositionComponent>(hazard);
-                position.Value = ArenaEnemySystem.GetCenter(world, source, sourcePosition.Value);
+                position.Value = ArenaWorld.GetCenter(world, source, sourcePosition.Value);
                 world.AddComponent(hazard, position);
             }
         }

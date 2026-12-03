@@ -184,42 +184,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new SeekTargetComponent(Faction.Player));
             world.AddComponent(enemy, new DeathDespawnComponent(1f));
             world.AddComponent(enemy, new ArenaEnemyComponent(role, definition.Speed, definition.PreferredRange));
-            if (role == ArenaEnemyRole.Orbiter)
-                world.AddComponent(enemy, new OrbitTargetComponent(definition.Speed, definition.PreferredRange));
-            if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
-                world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
-            if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Splitter)
-                world.AddComponent(enemy, new SteeringCadenceComponent(role == ArenaEnemyRole.Chaser ? .16f : .12f, (float)Random.Shared.NextDouble() * .14f));
-            if (role == ArenaEnemyRole.Charger)
-            {
-                world.AddComponent(enemy, new ArenaLeapChargeComponent());
-                world.AddComponent(enemy, new ArenaDashComponent());
-                world.AddComponent(enemy, new ArenaTrailComponent(20));
-            }
-            if (role == ArenaEnemyRole.Sprayer)
-                world.AddComponent(enemy, new TimedTargetedFireComponent(1.35f, 260f, 1f, 110f, Faction.Player, 2, .20f));
-            if (role == ArenaEnemyRole.Shooter)
-            {
-                world.AddComponent(enemy, new MaintainRangeComponent(definition.Speed, definition.PreferredRange));
-                world.AddComponent(enemy, new TimedTargetedFireComponent(1.28f, 270f, 1f, 135f, Faction.Player));
-            }
-            if (role == ArenaEnemyRole.Hunter)
-            {
-                world.AddComponent(enemy, new MaintainRangeComponent(definition.Speed, definition.PreferredRange, 42f));
-                world.AddComponent(enemy, new TimedTargetedFireComponent(1.85f, 450f, 2f, 210f, Faction.Player));
-            }
-            if (role == ArenaEnemyRole.Turret)
-                world.AddComponent(enemy, new TimedTargetedFireComponent(.8f, 280f, 1f, 145f, Faction.Player));
-            if (role == ArenaEnemyRole.Walls)
-                world.AddComponent(enemy, new TimedRadialFireComponent(1.15f, 4, 1f, 105f, Faction.Enemy, size * .5f));
-            if (role == ArenaEnemyRole.Bomber)
-                world.AddComponent(enemy, new ArenaBomberFuseComponent());
-            if (role == ArenaEnemyRole.Shielder)
-                world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, 0f, Faction.Enemy));
-            if (role == ArenaEnemyRole.Warder)
-                world.AddComponent(enemy, new AreaAllyProtectionComponent(definition.PreferredRange, .28f, .68f, Faction.Enemy));
-            if (role == ArenaEnemyRole.Splitter)
-                world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
+            ArenaEnemyRecipes.AddBehaviour(world, enemy, role, definition);
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
             AddVisualMotion(world, enemy, role);
             return enemy;

@@ -73,7 +73,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<PlayerComponent, PositionComponent>())
             {
                 player = entity;
-                center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                 return true;
             }
             player = null;
