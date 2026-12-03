@@ -24,24 +24,46 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 if (world.HasComponent<ActionLockComponent>(entity))
                     continue;
                 var fire = world.GetComponent<TimedTargetedFireComponent>(entity);
+                bool hasWindup = world.TryGetComponent<AttackWindupComponent>(entity, out var windup);
                 fire.Cooldown -= deltaTime;
                 Entity target = null;
                 foreach (var candidate in world.GetEntities()) if (candidate.Id == world.GetComponent<SeekTargetComponent>(entity).TargetId) { target = candidate; break; }
-                if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition) || fire.Cooldown > 0f) { world.AddComponent(entity, fire); continue; }
                 Vector2 source = Center(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                Vector2 targetCenter = Center(world, target, targetPosition.Value);
-                Vector2 direction = targetCenter - source;
-                if (direction.LengthSquared() > fire.Range * fire.Range || direction.LengthSquared() < .001f) { world.AddComponent(entity, fire); continue; }
-                direction.Normalize();
-                for (int i = -fire.SpreadCount; i <= fire.SpreadCount; i++)
+                Vector2 direction = Vector2.Zero;
+                bool canAim = target != null && world.TryGetComponent<PositionComponent>(target, out var targetPosition)
+                    && (direction = Center(world, target, targetPosition.Value) - source).LengthSquared() <= fire.Range * fire.Range
+                    && direction.LengthSquared() >= .001f;
+                if (canAim) direction.Normalize();
+
+                bool shoot = false;
+                if (hasWindup && windup.Duration > 0f)
                 {
-                    float angle = i * fire.SpreadAngle;
-                    Vector2 shot = new Vector2(direction.X * MathF.Cos(angle) - direction.Y * MathF.Sin(angle), direction.X * MathF.Sin(angle) + direction.Y * MathF.Cos(angle));
-                    var request = world.CreateEntity();
-                    world.AddComponent(request, new PositionComponent(source.X, source.Y));
-                    world.AddComponent(request, new ProjectileSpawnRequestComponent(shot, fire.Damage, fire.Speed, Faction.Enemy));
+                    // The wind-up covers the last Duration seconds of the cooldown and tracks the target.
+                    // Losing the target cancels it; the next attempt starts a full wind-up again.
+                    if (!canAim) windup.Remaining = 0f;
+                    else if (windup.IsWindingUp)
+                    {
+                        windup.Remaining -= deltaTime;
+                        if (windup.Remaining <= 0f) { windup.Remaining = 0f; shoot = true; }
+                    }
+                    else if (fire.Cooldown <= windup.Duration) windup.Remaining = windup.Duration;
+                    if (canAim) windup.AimDirection = direction;
+                    world.AddComponent(entity, windup);
                 }
-                fire.Cooldown = fire.Interval;
+                else shoot = canAim && fire.Cooldown <= 0f;
+
+                if (shoot)
+                {
+                    for (int i = -fire.SpreadCount; i <= fire.SpreadCount; i++)
+                    {
+                        float angle = i * fire.SpreadAngle;
+                        Vector2 shot = new Vector2(direction.X * MathF.Cos(angle) - direction.Y * MathF.Sin(angle), direction.X * MathF.Sin(angle) + direction.Y * MathF.Cos(angle));
+                        var request = world.CreateEntity();
+                        world.AddComponent(request, new PositionComponent(source.X, source.Y));
+                        world.AddComponent(request, new ProjectileSpawnRequestComponent(shot, fire.Damage, fire.Speed, Faction.Enemy));
+                    }
+                    fire.Cooldown = fire.Interval;
+                }
                 world.AddComponent(entity, fire);
             }
         }

@@ -34,17 +34,20 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                     AddNavigation(world, enemy);
                     world.AddComponent(enemy, new MaintainRangeComponent(definition.Speed, definition.PreferredRange, 28f, strafeInRange: true));
                     world.AddComponent(enemy, new TimedTargetedFireComponent(1.28f, 270f, 1f, 135f, Faction.Player));
+                    world.AddComponent(enemy, new AttackWindupComponent(.42f));
                     break;
 
                 case ArenaEnemyRole.Hunter:
                     AddNavigation(world, enemy);
                     world.AddComponent(enemy, new MaintainRangeComponent(definition.Speed, definition.PreferredRange, 42f, strafeInRange: true));
                     world.AddComponent(enemy, new TimedTargetedFireComponent(1.85f, 450f, 2f, 210f, Faction.Player));
+                    world.AddComponent(enemy, new AttackWindupComponent(.55f));
                     break;
 
                 case ArenaEnemyRole.Sprayer:
                     AddChase(world, enemy, definition.Speed);
                     world.AddComponent(enemy, new TimedTargetedFireComponent(1.35f, 260f, 1f, 110f, Faction.Player, 2, .20f));
+                    world.AddComponent(enemy, new AttackWindupComponent(.42f));
                     break;
 
                 case ArenaEnemyRole.Orbiter:
@@ -72,6 +75,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 case ArenaEnemyRole.Turret:
                     world.AddComponent(enemy, new AnchoredComponent());
                     world.AddComponent(enemy, new TimedTargetedFireComponent(.8f, 280f, 1f, 145f, Faction.Player));
+                    world.AddComponent(enemy, new AttackWindupComponent(.35f));
                     break;
 
                 case ArenaEnemyRole.Walls:

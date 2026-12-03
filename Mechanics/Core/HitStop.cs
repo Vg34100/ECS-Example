@@ -48,16 +48,14 @@ namespace ECS_Base.Mechanics.Core
         /// <summary>Advances the stop by real time and returns the delta game systems should see.</summary>
         public static float Advance(World world, float deltaTime)
         {
-            foreach (var entity in world.Query<HitStopStateComponent>())
-            {
-                var state = world.GetComponent<HitStopStateComponent>(entity);
-                bool frozen = state.Remaining > 0f;
-                if (frozen) { state.Remaining = Math.Max(0f, state.Remaining - deltaTime); state.SinceLast = 0f; }
-                else state.SinceLast += deltaTime;
-                world.AddComponent(entity, state);
-                return frozen ? 0f : deltaTime;
-            }
-            return deltaTime;
+            // Create the state here, before any system runs: Trigger is often called inside a query loop,
+            // where creating an entity would break the enumeration.
+            var (entity, state) = GetOrCreate(world);
+            bool frozen = state.Remaining > 0f;
+            if (frozen) { state.Remaining = Math.Max(0f, state.Remaining - deltaTime); state.SinceLast = 0f; }
+            else state.SinceLast += deltaTime;
+            world.AddComponent(entity, state);
+            return frozen ? 0f : deltaTime;
         }
 
         private static (Entity, HitStopStateComponent) GetOrCreate(World world)

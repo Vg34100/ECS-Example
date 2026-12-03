@@ -194,12 +194,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawSmoothCircle(reticle, 4f, new Color(235, 240, 244, 210));
             }
             DrawFeedback(world);
+            DrawAttackWindups(world);
             DrawOffscreenEnemyMarkers(world);
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
                     continue;
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
+                if (world.TryGetComponent<AttackWindupComponent>(entity, out var windup) && windup.IsWindingUp)
+                    visual.FillColor = Color.Lerp(visual.FillColor, WindupGlow, .25f + .6f * windup.Progress);
                 if (world.TryGetComponent<DamageFlashComponent>(entity, out var flash) && flash.FlashOn)
                     visual.FillColor = flash.FlashColor;
                 if (world.HasComponent<PlayerComponent>(entity) && world.TryGetComponent<ArenaHurtFeedbackComponent>(entity, out var hurt))
@@ -214,6 +217,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             _spriteBatch.End();
             DrawHurtEdge(world);
+        }
+
+        private static readonly Color WindupGlow = new Color(255, 238, 196);
+
+        /// <summary>
+        /// Ranged-attack telegraph: an aim line that grows and brightens toward the target while an
+        /// AttackWindupComponent runs, so the shot is readable before it leaves the barrel.
+        /// </summary>
+        private void DrawAttackWindups(World world)
+        {
+            foreach (var entity in world.Query<AttackWindupComponent, PositionComponent>())
+            {
+                var windup = world.GetComponent<AttackWindupComponent>(entity);
+                if (!windup.IsWindingUp) continue;
+                if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead) continue;
+                Vector2 center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                float p = windup.Progress;
+                float length = MathHelper.Lerp(28f, 96f, p);
+                var color = WindupGlow * MathHelper.Lerp(.25f, .85f, p);
+                DrawLine(center + windup.AimDirection * 14f, center + windup.AimDirection * length, color, MathHelper.Lerp(1f, 2.4f, p));
+            }
         }
 
         /// <summary>Red screen edge while the player's hurt feedback runs. Reduced Flashing: a dim, steady edge.</summary>
