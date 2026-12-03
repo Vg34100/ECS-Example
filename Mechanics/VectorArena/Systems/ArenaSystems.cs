@@ -3526,7 +3526,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (experience.Current >= experience.Required && !experience.Choosing)
             {
                 experience.Choosing = true;
-                var choices = ArenaProgressionSystem.AvailableUpgrades(world, player, experience.Level);
+                var choices = ArenaProgressionSystem.AvailableUpgrades(world, player);
                 experience.First = choices[0];
                 experience.Second = choices[1];
                 experience.Third = choices[2];
@@ -3852,7 +3852,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
-        internal static ArenaUpgradeKind[] AvailableUpgrades(World world, Entity player, int level)
+        private static readonly Random UpgradeRandom = new Random();
+
+        /// <summary>
+        /// Three distinct random upgrade offers from the upgrades the player can still rank up.
+        /// Pads with ReinforcedHull (a heal) when fewer than three remain.
+        /// </summary>
+        internal static ArenaUpgradeKind[] AvailableUpgrades(World world, Entity player, Random random = null)
         {
             var available = new List<ArenaUpgradeKind>
             {
@@ -3865,9 +3871,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 available.Add(ArenaUpgradeKind.RayCapacitor);
             if (world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) && ranks.Ranks != null)
                 available = available.Where(upgrade => (int)upgrade >= ranks.Ranks.Length || ranks.Ranks[(int)upgrade] < UpgradeMaxRank(upgrade)).ToList();
-            if (available.Count == 0) available.Add(ArenaUpgradeKind.ReinforcedHull);
-            int start = (level * 3) % available.Count;
-            return new[] { available[start], available[(start + 3) % available.Count], available[(start + 6) % available.Count] };
+            random ??= UpgradeRandom;
+            // Fisher-Yates shuffle, then take the first three distinct upgrades.
+            for (int i = available.Count - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                (available[i], available[j]) = (available[j], available[i]);
+            }
+            var offers = available.Take(3).ToList();
+            while (offers.Count < 3) offers.Add(ArenaUpgradeKind.ReinforcedHull);
+            return offers.ToArray();
         }
 
         private static string Describe(ArenaUpgradeKind upgrade) => upgrade switch
