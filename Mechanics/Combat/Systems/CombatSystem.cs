@@ -195,14 +195,17 @@ namespace ECS_Base.Mechanics.Combat.Systems
         {
             if (_statsSystem != null)
             {
-                if (world.TryGetComponent<TimedDamageModifierComponent>(target, out var shield))
-                    damage *= shield.Multiplier;
+                // StatsSystem.ApplyDamage applies TimedDamageModifierComponent itself; scaling here too
+                // made protected targets take Multiplier^2 damage.
                 _statsSystem.ApplyDamage(world, target, damage);
                 return;
             }
 
             if (!world.TryGetComponent<StatsComponent>(target, out var stats))
                 return;
+
+            if (world.TryGetComponent<TimedDamageModifierComponent>(target, out var shield))
+                damage *= shield.Multiplier;
 
             stats.TakeDamage(damage);
             world.AddComponent(target, stats);

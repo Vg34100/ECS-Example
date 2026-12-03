@@ -2949,8 +2949,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             float hitRadius = bodyRadius + halfThick;
                             if (distSq <= hitRadius * hitRadius)
                             {
-                                float damage = ApplyShield(world, target, ray.Damage);
-                                _stats.ApplyDamage(world, target, damage, entity);
+                                // StatsSystem applies Shielder/Warder protection; don't pre-scale here.
+                                _stats.ApplyDamage(world, target, ray.Damage, entity);
                                 VectorAudioService.PlayHit();
                             }
                         }
@@ -2962,11 +2962,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (ray.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, ray);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
-        }
-
-        private static float ApplyShield(World world, Entity target, float damage)
-        {
-            return world.TryGetComponent<TimedDamageModifierComponent>(target, out var shield) ? damage * shield.Multiplier : damage;
         }
     }
 
