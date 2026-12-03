@@ -18,6 +18,7 @@ using ECS_Base.Mechanics.VectorArena.Bosses;
 using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.VectorArena.Story.Components;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.VectorArena.Data;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Story
@@ -193,7 +194,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 var story = world.GetComponent<ArenaStoryComponent>(entity);
                 story.Active = false; story.AwaitingBriefing = true; story.RouteChoice = false; story.InRun = true; story.Failed = false;
                 story.Mission = checkpoint; story.Spawned = 0; story.KillsAtStart = 0; story.SpawnTimer = 0f; story.Remaining = 0f;
-                if (checkpoint == 0)
+                if (checkpoint != 0 && VectorSaveService.Story != null && VectorSaveService.Story.HasStoryUpgrades)
+                {
+                    RestoreUpgrades(ref story);
+                }
+                else if (checkpoint == 0)
                 {
                     story.SkillPoints = 2;
                     story.ShipHullLevel = 0;
@@ -318,7 +323,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     }
                     if (world.TryGetComponent<StatsComponent>(player, out var stats))
                     {
-                        stats.MaxHealth = 10f + meta.HullLevel * 2f + ((meta.EquippedMetaMask & 2) != 0 ? 2f : 0f);
+                        // MaxHealth comes from ConfigureMissionLoadout (6 HP + 2 per Hull firmware level).
+                        // Arcade meta HullLevel used to overwrite it here.
                         stats.Health = stats.MaxHealth;
                         stats.IsDead = false;
                         world.AddComponent(player, stats);
@@ -479,6 +485,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             float elapsed = story.Elapsed;
 
             story.SkillPoints += earnedSP;
+            PersistUpgrades(story);
             story.LastCompletedMission = completedMissionIndex;
             story.LastMissionTime = elapsed;
             story.LastMissionKills = threatsNeutralized;
@@ -1362,6 +1369,36 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             }
 
             return alive;
+        }
+
+        /// <summary>Write the story-only upgrades (SP, firmware, printer unlocks) to vector_story.json.</summary>
+        public static void PersistUpgrades(ArenaStoryComponent story)
+        {
+            var save = VectorSaveService.Story;
+            if (save == null) return;
+            save.HasStoryUpgrades = true;
+            save.SkillPoints = story.SkillPoints;
+            save.ShipHullLevel = story.ShipHullLevel;
+            save.PrimaryFirmwareLevel = story.PrimaryFirmwareLevel;
+            save.AbilityFirmwareLevel = story.AbilityFirmwareLevel;
+            save.UnlockedWeaponsMask = story.UnlockedWeaponsMask;
+            save.UnlockedAbilitiesMask = story.UnlockedAbilitiesMask;
+            save.UnlockedAttachmentsMask = story.UnlockedAttachmentsMask;
+            save.EquippedAttachment = story.EquippedAttachment;
+            VectorSaveService.SaveStory();
+        }
+
+        private static void RestoreUpgrades(ref ArenaStoryComponent story)
+        {
+            var save = VectorSaveService.Story;
+            story.SkillPoints = save.SkillPoints;
+            story.ShipHullLevel = Math.Clamp(save.ShipHullLevel, 0, 3);
+            story.PrimaryFirmwareLevel = Math.Clamp(save.PrimaryFirmwareLevel, 0, 3);
+            story.AbilityFirmwareLevel = Math.Clamp(save.AbilityFirmwareLevel, 0, 3);
+            story.UnlockedWeaponsMask = save.UnlockedWeaponsMask;
+            story.UnlockedAbilitiesMask = save.UnlockedAbilitiesMask;
+            story.UnlockedAttachmentsMask = save.UnlockedAttachmentsMask;
+            story.EquippedAttachment = save.EquippedAttachment;
         }
 
         private static void EndStoryAsFailed(World world)

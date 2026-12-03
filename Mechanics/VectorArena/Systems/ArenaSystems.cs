@@ -556,6 +556,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                     {
                                         story.SkillPoints--; story.AbilityFirmwareLevel++; VectorAudioService.PlayUpgrade(); world.AddComponent(s, story);
                                     }
+                                    ArenaStorySystem.PersistUpgrades(story);
                                     break;
                                 }
                             }
@@ -621,6 +622,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                             }
                                         }
                                         world.AddComponent(s, story);
+                                        ArenaStorySystem.PersistUpgrades(story);
                                         break;
                                     }
                                 }
@@ -1364,7 +1366,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(SavePath));
                 File.WriteAllText(SavePath, JsonSerializer.Serialize(meta, new JsonSerializerOptions { IncludeFields = true }));
-                VectorSaveService.Story.SkillPoints = meta.CampaignSkillPoints;
+                // Story SkillPoints are owned by ArenaStorySystem.PersistUpgrades; the legacy
+                // meta.CampaignSkillPoints field is never set and used to zero them here.
                 VectorSaveService.Story.HullRanks = meta.CampaignHullRanks;
                 VectorSaveService.Story.CapacitorRanks = meta.CampaignCapacitorRanks;
                 VectorSaveService.Story.PhaseRanks = meta.CampaignPhaseRanks;

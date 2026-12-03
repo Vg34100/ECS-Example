@@ -13,6 +13,15 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public bool StoryPilotComplete { get; set; } = false;
         public int TotalDataPods { get; set; } = 0;
         public int SkillPoints { get; set; } = 0;
+        // Live story upgrades (ArenaStoryComponent). HasStoryUpgrades marks that they were saved.
+        public bool HasStoryUpgrades { get; set; } = false;
+        public int ShipHullLevel { get; set; } = 0;
+        public int PrimaryFirmwareLevel { get; set; } = 0;
+        public int AbilityFirmwareLevel { get; set; } = 0;
+        public int UnlockedWeaponsMask { get; set; } = 0;
+        public int UnlockedAbilitiesMask { get; set; } = 0;
+        public int UnlockedAttachmentsMask { get; set; } = 0;
+        public int EquippedAttachment { get; set; } = 0;
         public int HullRanks { get; set; } = 0;
         public int CapacitorRanks { get; set; } = 0;
         public int PhaseRanks { get; set; } = 0;
