@@ -38,6 +38,7 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Cause:** `World.Query` enumerates the live entity list. The projectile-request adapter spawned its projectile while iterating that list, interrupting the loop before the request was removed. The same request survived and spawned another projectile each update.
 - **Fix:** Any system that creates entities while processing a query snapshots it with `.ToList()` first. This now covers targeted fire, radial patterns, projectile request consumption, boss action requests, and boss spawning.
 - **Guardrail:** Never call `CreateEntity` or remove entities directly inside a live `World.Query` enumeration unless the query has first been materialized.
+- **Follow-up (2026-12):** six more loops still violated this and threw every time they fired: `ArenaWeaponSystem` (every player shot, which also skipped the ability key's previous-input update), `ArenaEnemySystem` (Bomber blast, Rayer beam), `ArenaBrainSystem`, and the shared `ContactDamageSystem`, `ExplosionSystem`, `ReturnToOwnerSystem`. `SystemManager` swallowed the errors, so nothing visibly failed. Covered by `VectorCleanupRegressionTests`.
 
 ### Post-process shaders require the Windows MonoGame pipeline
 

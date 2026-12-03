@@ -39,7 +39,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 playerCollider.Bounds.Height
             );
 
-            foreach (var entity in world.Query<ContactDamageComponent, PositionComponent, ColliderComponent>())
+            foreach (var entity in world.Query<ContactDamageComponent, PositionComponent, ColliderComponent>().ToList())
             {
                 if (entity == player)
                     continue;

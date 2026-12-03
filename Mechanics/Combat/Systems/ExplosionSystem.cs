@@ -1,3 +1,4 @@
+using System.Linq;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Rendering.Components;
@@ -12,7 +13,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            foreach (var entity in world.Query<ExplosionComponent, ShapeComponent>())
+            foreach (var entity in world.Query<ExplosionComponent, ShapeComponent>().ToList())
             {
                 if (!world.TryGetComponent<ExplosionComponent>(entity, out var explosion))
                     continue;

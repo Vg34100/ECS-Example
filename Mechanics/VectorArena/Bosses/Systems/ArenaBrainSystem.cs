@@ -21,7 +21,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Vector2 playerPosition = Vector2.Zero;
             foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = ArenaEnemySystem.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value); break; }
             var remove = new List<Entity>();
-            foreach (var brain in world.Query<ArenaBrainStateComponent, PositionComponent, StatsComponent>())
+            foreach (var brain in world.Query<ArenaBrainStateComponent, PositionComponent, StatsComponent>().ToList())
             {
                 var state = world.GetComponent<ArenaBrainStateComponent>(brain);
                 int alive = 0;

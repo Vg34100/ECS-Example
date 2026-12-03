@@ -1,3 +1,4 @@
+using System.Linq;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
@@ -11,7 +12,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            foreach (var entity in world.Query<ReturnToOwnerComponent, PositionComponent, VelocityComponent>())
+            foreach (var entity in world.Query<ReturnToOwnerComponent, PositionComponent, VelocityComponent>().ToList())
             {
                 var behavior = world.GetComponent<ReturnToOwnerComponent>(entity);
                 behavior.OutboundRemaining -= deltaTime;

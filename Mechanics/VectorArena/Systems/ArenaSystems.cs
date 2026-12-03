@@ -1884,7 +1884,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 _cachedGraphDist = BuildVisibilityGraph(_cachedCorners, staticWalls);
             }
 
-            foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, VelocityComponent>())
+            foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, VelocityComponent>().ToList())
             {
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
@@ -2646,7 +2646,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool abilityPressed = (keyboard.IsKeyDown(abilityKey) && _previousKeyboard.IsKeyUp(abilityKey)) ||
                 (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q)) ||
                 (gamePad.IsConnected && gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released);
-            foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>())
+            foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>().ToList())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(entity);
                 var aim = world.GetComponent<ArenaAimComponent>(entity);
