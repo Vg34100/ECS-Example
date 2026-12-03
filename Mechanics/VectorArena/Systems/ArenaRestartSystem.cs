@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input.Components;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Rendering.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Stats.Systems;
+using ECS_Base.Mechanics.PlayerController.Components;
+using ECS_Base.Mechanics.UI.Components;
+using ECS_Base.Mechanics.UI.Systems;
+using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Camera.Components;
+using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Combat.Components;
+using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Data;
+using ECS_Base.Mechanics.VectorArena.Bosses;
+using ECS_Base.Mechanics.VectorArena.Story;
+using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.AI.Components;
+using ECS_Base.Mechanics.Progression.Components;
+
+namespace ECS_Base.Mechanics.VectorArena.Systems
+{
+    public class ArenaRestartSystem
+    {
+        private readonly ECS_Base.Game1 _game;
+        private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
+        private MouseState _previousMouse;
+
+        public ArenaRestartSystem(ECS_Base.Game1 game)
+        {
+            _game = game;
+        }
+
+        public void Update(World world)
+        {
+            var keyboard = Keyboard.GetState();
+            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var mouse = Mouse.GetState();
+            if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world))
+            {
+                bool restart = (keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R)) ||
+                               (gamePad.IsConnected && gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released) ||
+                               (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && new Rectangle(288, 530, 704, 45).Contains(mouse.Position));
+                bool mainMenu = (keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M)) ||
+                                (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||
+                                (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && new Rectangle(288, 586, 704, 45).Contains(mouse.Position));
+                if (restart)
+                {
+                    bool sandbox = world.Query<ArenaDebugSandboxComponent>().Any(entity => world.GetComponent<ArenaDebugSandboxComponent>(entity).Active);
+                    if (sandbox) _game.RequestRestartIntoSandbox(); else _game.RequestRestartIntoGameplay();
+                }
+                else if (mainMenu) _game.RequestRestart();
+            }
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
+            _previousMouse = mouse;
+        }
+    }
+}
