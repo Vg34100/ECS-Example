@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -31,7 +32,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     public partial class ArenaMetaSystem
     {
-        private static readonly string SavePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ECS-Base", "vector-arena-meta.json");
+        private static string SavePath => ECS_Base.Mechanics.SaveLoad.SaveLocation.File("vector-arena-meta.json");
         private static int _storyRouteChoice = 0;
         public static bool OpenedSettingsFromPause = false;
         private static int _shopScrollOffset = 0;
@@ -48,8 +49,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world)
         {
-            var mouse = Mouse.GetState();
-            var keyboard = Keyboard.GetState();
+            var mouse = InputDevices.Mouse();
+            var keyboard = InputDevices.Keyboard();
             bool mouseClick = mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed;
             int wheelDelta = mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue;
             bool isStory = ArenaStorySystem.IsInStoryRun(world);

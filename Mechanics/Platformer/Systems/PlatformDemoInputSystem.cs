@@ -1,4 +1,5 @@
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Platformer.Components;
 using ECS_Base.Mechanics.Platformer.Systems;
@@ -23,7 +24,7 @@ namespace ECS_Base.Mechanics.Platformer.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboardState = Keyboard.GetState();
+            var keyboardState = InputDevices.Keyboard();
 
             foreach (var entity in world.Query<PlatformDemoPlayerComponent, VelocityComponent>())
             {

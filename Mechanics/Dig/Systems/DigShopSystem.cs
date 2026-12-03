@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
@@ -18,8 +19,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public void Update(World world)
         {
-            var keyboard = Keyboard.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var keyboard = InputDevices.Keyboard();
+            var gamePad = InputDevices.GamePad();
             bool interactPressed = (keyboard.IsKeyDown(Keys.F) && _previousKeyboard.IsKeyUp(Keys.F)) ||
                                   (gamePad.IsConnected && gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released);
             bool cancelPressed = (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||

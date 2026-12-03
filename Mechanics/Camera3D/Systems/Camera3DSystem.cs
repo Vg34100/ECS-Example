@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
 using ECS_Base.Mechanics.Collision3D.Components;
@@ -28,9 +29,9 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
-            var mouse = Mouse.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var keyboard = InputDevices.Keyboard();
+            var mouse = InputDevices.Mouse();
+            var gamePad = InputDevices.GamePad();
 
             // Toggle Mouse Pointer Lock with Escape / P Key
             bool togglePause = (keyboard.IsKeyDown(Keys.Escape) && !_prevKeyboard.IsKeyDown(Keys.Escape)) ||

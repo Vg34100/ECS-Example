@@ -1,4 +1,5 @@
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.UI.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -16,8 +17,8 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         public void Update(World world)
         {
-            var keyboard = Keyboard.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var keyboard = InputDevices.Keyboard();
+            var gamePad = InputDevices.GamePad();
             bool up = Pressed(keyboard, _previousKeyboard, Keys.Up) || Pressed(gamePad.DPad.Up, _previousGamePad.DPad.Up) || Pressed(gamePad.ThumbSticks.Left.Y > .6f, _previousGamePad.ThumbSticks.Left.Y > .6f);
             bool down = Pressed(keyboard, _previousKeyboard, Keys.Down) || Pressed(gamePad.DPad.Down, _previousGamePad.DPad.Down) || Pressed(gamePad.ThumbSticks.Left.Y < -.6f, _previousGamePad.ThumbSticks.Left.Y < -.6f);
             bool left = Pressed(keyboard, _previousKeyboard, Keys.Left) || Pressed(gamePad.DPad.Left, _previousGamePad.DPad.Left) || Pressed(gamePad.ThumbSticks.Left.X < -.6f, _previousGamePad.ThumbSticks.Left.X < -.6f);

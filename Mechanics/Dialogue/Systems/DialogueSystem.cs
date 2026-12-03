@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
@@ -13,7 +14,7 @@ namespace ECS_Base.Mechanics.Dialogue.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var currentKeyboard = Keyboard.GetState();
+            var currentKeyboard = InputDevices.Keyboard();
             bool interactPressed = (currentKeyboard.IsKeyDown(Keys.E) && !_previousKeyboard.IsKeyDown(Keys.E)) ||
                                   (currentKeyboard.IsKeyDown(Keys.F) && !_previousKeyboard.IsKeyDown(Keys.F)) ||
                                   (currentKeyboard.IsKeyDown(Keys.Enter) && !_previousKeyboard.IsKeyDown(Keys.Enter));

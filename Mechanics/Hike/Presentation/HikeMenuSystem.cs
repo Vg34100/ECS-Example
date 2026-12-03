@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -47,7 +48,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 return;
 
             _animTimer += deltaTime;
-            var keyboard = Keyboard.GetState();
+            var keyboard = InputDevices.Keyboard();
 
             bool upPressed = (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)) &&
                             !(_previousKeyboard.IsKeyDown(Keys.W) || _previousKeyboard.IsKeyDown(Keys.Up));

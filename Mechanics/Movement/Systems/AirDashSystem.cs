@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
@@ -14,7 +15,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
+            var keyboard = InputDevices.Keyboard();
             bool dashTriggered = (keyboard.IsKeyDown(Keys.LeftShift) && !_previousKeyboard.IsKeyDown(Keys.LeftShift)) ||
                                  (keyboard.IsKeyDown(Keys.J) && !_previousKeyboard.IsKeyDown(Keys.J));
 

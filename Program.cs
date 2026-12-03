@@ -20,9 +20,20 @@ File.AppendAllText(debugPath, $"Config created: {config.Name}\n");
 
 System.Console.WriteLine($"Starting with configuration: {config.Name}");
 
+var playtestOptions = ECS_Base.Mechanics.Playtest.PlaytestOptions.Parse(args);
+ECS_Base.Mechanics.Playtest.PlaytestSession playtest = null;
+if (playtestOptions.Autoplay)
+{
+    ECS_Base.Mechanics.Playtest.PlaytestSession.PrepareProcess(playtestOptions);
+    var bot = (config as ECS_Base.Mechanics.Playtest.IPlaytestable)?.CreatePlaytestBot(playtestOptions.Bot);
+    if (bot == null) System.Console.WriteLine($"[autoplay] {config.Name} has no bot; input stays idle.");
+    playtest = new ECS_Base.Mechanics.Playtest.PlaytestSession(playtestOptions, bot);
+    System.Console.WriteLine($"[autoplay] output: {playtestOptions.OutputDirectory}");
+}
+
 try
 {
-    using var game = new ECS_Base.Game1(config);
+    using var game = new ECS_Base.Game1(config, playtest);
     File.AppendAllText(debugPath, "Game instance created successfully\n");
     game.Run();
     File.AppendAllText(debugPath, "Game.Run() finished normally\n");

@@ -11,7 +11,7 @@ namespace ECS_Base.Mechanics.Input.Systems
 
         public void Update(World world)
         {
-            var keyboardState = Keyboard.GetState();
+            var keyboardState = InputDevices.Keyboard();
 
             foreach (var entity in world.Query<InputComponent>())
             {

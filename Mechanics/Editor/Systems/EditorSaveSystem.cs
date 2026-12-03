@@ -1,4 +1,5 @@
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Editor.Components;
 using ECS_Base.Mechanics.Level.Components;
 using ECS_Base.LevelData;
@@ -18,7 +19,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
+            var keyboard = InputDevices.Keyboard();
             bool ctrl = keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl);
             bool save = ctrl && keyboard.IsKeyDown(Keys.S) && !_previous.IsKeyDown(Keys.S);
 

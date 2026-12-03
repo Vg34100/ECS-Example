@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using System.Collections.Generic;
 using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
@@ -22,9 +23,9 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
-            var mouse = Mouse.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var keyboard = InputDevices.Keyboard();
+            var mouse = InputDevices.Mouse();
+            var gamePad = InputDevices.GamePad();
 
             // Camera Yaw for 3D direction
             float cameraYaw = 0f;

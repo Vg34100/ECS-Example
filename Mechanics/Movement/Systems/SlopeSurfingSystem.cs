@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
@@ -14,7 +15,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
+            var keyboard = InputDevices.Keyboard();
             bool crouchHeld = keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down);
             bool jumpJustPressed = keyboard.IsKeyDown(Keys.Space) && !_previousKeyboard.IsKeyDown(Keys.Space);
 

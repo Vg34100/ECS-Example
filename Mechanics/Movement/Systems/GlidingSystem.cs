@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
@@ -13,7 +14,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
+            var keyboard = InputDevices.Keyboard();
             bool jumpHeld = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up);
 
             foreach (var entity in world.Query<GlidingComponent, VelocityComponent>())

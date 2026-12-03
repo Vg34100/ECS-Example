@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -86,7 +87,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         public void Draw(World world)
         {
-            var keyboard = Keyboard.GetState();
+            var keyboard = InputDevices.Keyboard();
             bool escPressed = keyboard.IsKeyDown(Keys.Escape) && !_previousKeyboard.IsKeyDown(Keys.Escape);
 
             if (escPressed)

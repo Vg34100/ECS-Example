@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
@@ -16,8 +17,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public void Update(World world)
         {
-            var keyboard = Keyboard.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var keyboard = InputDevices.Keyboard();
+            var gamePad = InputDevices.GamePad();
             int gold = 0;
             int iron = 0;
             int depth = 0;

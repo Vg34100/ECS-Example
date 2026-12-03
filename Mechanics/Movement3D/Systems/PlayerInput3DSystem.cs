@@ -1,4 +1,5 @@
 using System.Linq;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Camera3D.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement3D.Components;
@@ -17,8 +18,8 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var keyboard = InputDevices.Keyboard();
+            var gamePad = InputDevices.GamePad();
 
             // Pause movement if Nest Menu is open
             foreach (var nestEntity in world.Query<MinionNestComponent>())

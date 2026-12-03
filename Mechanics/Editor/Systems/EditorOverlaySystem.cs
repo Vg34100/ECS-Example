@@ -1,4 +1,5 @@
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Editor.Components;
 using ECS_Base.Mechanics.Level.Components;
 using ECS_Base.LevelData;
@@ -169,7 +170,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
 
         private void DrawEraseCursor(World world, ECS_Base.LevelData.Level level)
         {
-            var mouse = Microsoft.Xna.Framework.Input.Mouse.GetState();
+            var mouse = ECS_Base.Mechanics.Input.InputDevices.Mouse();
             var worldPos = ScreenToWorld(world, new Vector2(mouse.X, mouse.Y));
             int col = (int)((worldPos.X - level.X) / 16);
             int row = (int)((worldPos.Y - level.Y) / 16);
@@ -224,7 +225,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
 
         private void DrawPreview(World world, EditorStateComponent state, ECS_Base.LevelData.Level level)
         {
-            var mouse = Microsoft.Xna.Framework.Input.Mouse.GetState();
+            var mouse = ECS_Base.Mechanics.Input.InputDevices.Mouse();
             var worldPos = ScreenToWorld(world, new Vector2(mouse.X, mouse.Y));
             int gridX = (int)((worldPos.X - level.X) / 16) * 16;
             int gridY = (int)((worldPos.Y - level.Y) / 16) * 16;

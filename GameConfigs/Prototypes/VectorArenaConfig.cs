@@ -29,9 +29,11 @@ using ECS_Base.Mechanics.Progression.Components;
 using ECS_Base.Mechanics.Navigation.Systems;
 namespace ECS_Base.GameConfigs.Prototypes
 {
-    public class VectorArenaConfig : IGameConfig
+    public class VectorArenaConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
     {
         public string Name => "Vector Arena";
+
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name) => new ECS_Base.Mechanics.VectorArena.Playtest.VectorPlaytestBot(name);
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

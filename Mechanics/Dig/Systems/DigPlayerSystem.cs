@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -35,9 +36,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (!DigWorldUtils.TryGetWorld(world, out var worldEntity, out var digWorld))
                 return;
 
-            var keyboard = Keyboard.GetState();
-            var mouse = Mouse.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var keyboard = InputDevices.Keyboard();
+            var mouse = InputDevices.Mouse();
+            var gamePad = InputDevices.GamePad();
             if (UIStateUtils.IsGameplayBlocked(world))
             {
                 _previousKeyboard = keyboard;

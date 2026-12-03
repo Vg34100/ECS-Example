@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -36,8 +37,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var keyboard = InputDevices.Keyboard();
+            var gamePad = InputDevices.GamePad();
             // Keep edge state current while a modal owns input. This prevents a held
             // gameplay button from becoming a fresh press as soon as the UI closes.
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world))

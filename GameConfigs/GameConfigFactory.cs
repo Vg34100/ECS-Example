@@ -81,7 +81,7 @@ namespace ECS_Base.GameConfigs
         {
             if (args.Length > 0)
             {
-                return args[0];
+                return args[0].StartsWith("--") ? null : args[0];
             }
             return null;
         }

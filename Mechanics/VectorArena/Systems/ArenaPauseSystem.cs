@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -42,9 +43,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
-            var mouse = Mouse.GetState();
+            var keyboard = InputDevices.Keyboard();
+            var gamePad = InputDevices.GamePad();
+            var mouse = InputDevices.Mouse();
 
             bool canPause = !ArenaMetaSystem.IsHomeOpen(world) && !ArenaRunSystem.IsGameOver(world) && !ArenaProgressionSystem.IsUpgradeOpen(world);
             if (!canPause)

@@ -1,5 +1,6 @@
 // Game1.cs - Enhanced with debug system integration
 using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
@@ -12,6 +13,7 @@ using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.Editor.Systems;
 using ECS_Base.GameConfigs;
 using System.Linq;
+using ECS_Base.Mechanics.Playtest;
 
 namespace ECS_Base
 {
@@ -31,6 +33,7 @@ namespace ECS_Base
         private System.Action<World> _afterRestart;
         private RenderTarget2D _presentationTarget;
         private Effect _presentationEffect;
+        private readonly PlaytestSession _playtest;
 
         // Public properties for systems that configs might need to set
         public CameraSystem CameraSystem { get; set; }
@@ -39,15 +42,32 @@ namespace ECS_Base
         public SpriteSystem SpriteSystem { get; set; }
         public GraphicsDeviceManager GraphicsDeviceManager => _graphics;
 
-        public Game1(IGameConfig config)
+        public Game1(IGameConfig config, PlaytestSession playtest = null)
         {
             _config = config;
+            _playtest = playtest;
             _graphics = new GraphicsDeviceManager(this);
             _graphics.PreferredBackBufferWidth = 1280;
             _graphics.PreferredBackBufferHeight = 720;
             Content.RootDirectory = "Content";
             IsMouseVisible = true;
             Window.Title = $"ECS-Base - {config.Name}";
+            if (_playtest != null)
+            {
+                // Autoplay steps a fixed 1/60 s per update; without --realtime it runs as fast as it can.
+                IsFixedTimeStep = _playtest.Options.Realtime;
+                _graphics.SynchronizeWithVerticalRetrace = _playtest.Options.Realtime;
+                InactiveSleepTime = System.TimeSpan.Zero;
+                Window.Title += " [autoplay]";
+            }
+        }
+
+        private bool _playtestStarted;
+
+        protected override void OnExiting(object sender, System.EventArgs args)
+        {
+            _playtest?.Dispose();
+            base.OnExiting(sender, args);
         }
 
         private void Restart()
@@ -96,6 +116,11 @@ namespace ECS_Base
             _config.Initialize(this, _world, _systemManager);
 
             base.Initialize();
+            if (_playtest != null && !_playtestStarted)
+            {
+                _playtestStarted = true;
+                _playtest.Start(this);
+            }
         }
 
         protected override void LoadContent()
@@ -103,7 +128,7 @@ namespace ECS_Base
             _spriteBatch = new SpriteBatch(GraphicsDevice);
             _font = Content.Load<SpriteFont>("Default");
             _presentationEffect = Content.Load<Effect>("Presentation");
-            _previousMouseWheel = Mouse.GetState().ScrollWheelValue;
+            _previousMouseWheel = InputDevices.Mouse().ScrollWheelValue;
 
             System.Console.WriteLine("=== LoadContent Started ===");
 
@@ -193,7 +218,7 @@ namespace ECS_Base
             }
 
             // Mouse wheel zoom for active camera
-            var mouse = Mouse.GetState();
+            var mouse = InputDevices.Mouse();
             int wheelDelta = mouse.ScrollWheelValue - _previousMouseWheel;
             // Prototypes composed for one fixed camera framing opt out of wheel zoom with this marker.
             bool fixedZoom = _world.Query<ECS_Base.Mechanics.Camera.Components.FixedCameraZoomComponent>().Any();
@@ -210,14 +235,15 @@ namespace ECS_Base
             }
             _previousMouseWheel = mouse.ScrollWheelValue;
 
-            float deltaTime = (float)gameTime.ElapsedGameTime.TotalSeconds;
+            float deltaTime = _playtest != null ? PlaytestSession.StepSeconds : (float)gameTime.ElapsedGameTime.TotalSeconds;
+            _playtest?.BeforeUpdate(_world);
             bool wasGameplayBlocked = UIStateUtils.IsGameplayBlocked(_world);
 
             // Update all systems through the system manager
             _systemManager.Update(_world, deltaTime);
 
-            var keyboard = Keyboard.GetState();
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var keyboard = InputDevices.Keyboard();
+            var gamePad = InputDevices.GamePad();
             bool gameplayBlocked = UIStateUtils.IsGameplayBlocked(_world);
 
             if (!wasGameplayBlocked && !gameplayBlocked)
@@ -243,6 +269,12 @@ namespace ECS_Base
             _previousKeyboardState = keyboard;
             _previousGamePadState = gamePad;
 
+            if (_playtest != null)
+            {
+                _playtest.AfterUpdate();
+                if (_playtest.IsFinished) Exit();
+            }
+
             base.Update(gameTime);
         }
 
@@ -253,6 +285,10 @@ namespace ECS_Base
             {
                 EnsurePresentationTarget();
                 GraphicsDevice.SetRenderTarget(_presentationTarget);
+            }
+            else if (_playtest?.FrameTarget != null)
+            {
+                GraphicsDevice.SetRenderTarget(_playtest.FrameTarget);
             }
 
             GraphicsDevice.Clear(Color.Black);
@@ -268,7 +304,7 @@ namespace ECS_Base
 
             if (usePresentationFilter)
             {
-                GraphicsDevice.SetRenderTarget(null);
+                GraphicsDevice.SetRenderTarget(_playtest?.FrameTarget);
                 GraphicsDevice.Clear(Color.Black);
                 _presentationEffect.Parameters["VignetteStrength"].SetValue(filter.VignetteStrength);
                 _presentationEffect.Parameters["ChromaticOffset"].SetValue(filter.ChromaticOffset);
@@ -277,6 +313,18 @@ namespace ECS_Base
                 _spriteBatch.Begin(samplerState: SamplerState.LinearClamp, effect: _presentationEffect);
                 _spriteBatch.Draw(_presentationTarget, GraphicsDevice.Viewport.Bounds, Color.White);
                 _spriteBatch.End();
+            }
+
+            if (_playtest?.FrameTarget != null)
+            {
+                GraphicsDevice.SetRenderTarget(null);
+                _playtest.AfterDraw();
+                if (_playtest.Options.ShowWindow)
+                {
+                    _spriteBatch.Begin();
+                    _spriteBatch.Draw(_playtest.FrameTarget, GraphicsDevice.Viewport.Bounds, Color.White);
+                    _spriteBatch.End();
+                }
             }
 
             base.Draw(gameTime);

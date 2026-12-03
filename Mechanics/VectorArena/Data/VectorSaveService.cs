@@ -36,13 +36,10 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 
     public static class VectorSaveService
     {
-        private static readonly string AppDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ECS-Base"
-        );
+        private static string AppDir => ECS_Base.Mechanics.SaveLoad.SaveLocation.Root;
 
-        private static readonly string SettingsPath = Path.Combine(AppDir, "vector_settings.json");
-        private static readonly string StoryPath = Path.Combine(AppDir, "vector_story.json");
+        private static string SettingsPath => Path.Combine(AppDir, "vector_settings.json");
+        private static string StoryPath => Path.Combine(AppDir, "vector_story.json");
 
         private static VectorSettingsData _currentSettings;
         private static VectorStorySaveData _currentStory;

@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
@@ -13,7 +14,7 @@ namespace ECS_Base.Mechanics.Interactive.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
+            var keyboard = InputDevices.Keyboard();
             bool restKeyPressed = (keyboard.IsKeyDown(Keys.E) && !_previousKeyboard.IsKeyDown(Keys.E));
 
             foreach (var campfireEntity in world.Query<CampfireComponent, PositionComponent>())

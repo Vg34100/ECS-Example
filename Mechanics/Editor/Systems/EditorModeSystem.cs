@@ -1,4 +1,5 @@
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Editor.Components;
 using Microsoft.Xna.Framework.Input;
 
@@ -13,7 +14,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = Keyboard.GetState();
+            var keyboard = InputDevices.Keyboard();
 
             foreach (var entity in world.Query<EditorStateComponent>())
             {

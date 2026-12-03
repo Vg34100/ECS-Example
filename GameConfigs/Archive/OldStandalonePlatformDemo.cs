@@ -1,4 +1,5 @@
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Movement.Systems;
 using ECS_Base.Mechanics.Rendering.Components;
@@ -187,12 +188,12 @@ namespace ECS_Base.Demos
 
         protected override void Update(GameTime gameTime)
         {
-            if (GamePad.GetState(PlayerIndex.One).Buttons.Back == ButtonState.Pressed ||
-                Keyboard.GetState().IsKeyDown(Keys.Escape))
+            if (InputDevices.GamePad().Buttons.Back == ButtonState.Pressed ||
+                InputDevices.Keyboard().IsKeyDown(Keys.Escape))
                 Exit();
 
             float deltaTime = (float)gameTime.ElapsedGameTime.TotalSeconds;
-            var keyboardState = Keyboard.GetState();
+            var keyboardState = InputDevices.Keyboard();
 
             // Player input
             if (_world.TryGetComponent<VelocityComponent>(_player, out var velocity))

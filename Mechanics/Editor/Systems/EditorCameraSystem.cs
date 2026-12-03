@@ -1,4 +1,5 @@
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Editor.Components;
 using ECS_Base.Mechanics.Camera.Components;
 using Microsoft.Xna.Framework;
@@ -26,7 +27,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
             if (cameraEntity == null || !world.TryGetComponent<CameraComponent>(cameraEntity, out var camera))
                 return;
 
-            var keyboard = Keyboard.GetState();
+            var keyboard = InputDevices.Keyboard();
             float speed = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift) ? 600f : 300f;
 
             Vector2 move = Vector2.Zero;

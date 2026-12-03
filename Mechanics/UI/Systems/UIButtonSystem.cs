@@ -1,4 +1,5 @@
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.UI.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -23,7 +24,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         public void Update(World world)
         {
-            var mouseState = Mouse.GetState();
+            var mouseState = InputDevices.Mouse();
             var mousePosition = new Point(mouseState.X, mouseState.Y);
 
             foreach (var entity in world.Query<UIButtonComponent>())

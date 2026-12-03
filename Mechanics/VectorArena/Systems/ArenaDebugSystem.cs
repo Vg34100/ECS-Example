@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Input;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -37,10 +38,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         public void Update(World world)
         {
-            var keyboard = Keyboard.GetState();
-            var mouse = Mouse.GetState();
+            var keyboard = InputDevices.Keyboard();
+            var mouse = InputDevices.Mouse();
             bool toggle = keyboard.IsKeyDown(Keys.F3) && _previousKeyboard.IsKeyUp(Keys.F3);
-            var gamePad = GamePad.GetState(PlayerIndex.One);
+            var gamePad = InputDevices.GamePad();
             ArenaDebugComponent debug = default;
             Entity state = null;
             foreach (var entity in world.Query<ArenaDebugComponent>()) { state = entity; debug = world.GetComponent<ArenaDebugComponent>(entity); break; }
