@@ -2658,12 +2658,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (primaryHeld && aim.HasAim && weapon.FireCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    weapon.FireCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f);
+                    weapon.FireCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
+                        * (loadout.Primary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f);
                 }
                 if (secondaryHeld && aim.HasAim && weapon.SecondaryCooldown <= 0f)
                 {
                     var center = ArenaEnemySystem.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    weapon.SecondaryCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f);
+                    weapon.SecondaryCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
+                        * (loadout.Secondary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f);
                 }
                 if (abilityPressed && weapon.AbilityCooldown <= 0f)
                 {
@@ -2759,7 +2761,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(drone, new OwnerAutoFireComponent(entity.Id, 8f, .45f, 240f, 2f, 340f, Faction.Enemy, Faction.Player, new Vector2(34f, -30f)));
                         world.AddComponent(drone, new ArenaVisualComponent(new Vector2(15, 15), new Color(135, 218, 255), Color.Black, 2f, ArenaGlyphType.Diamond));
                     }
-                    weapon.AbilityCooldown = definition.Cooldown;
+                    weapon.AbilityCooldown = definition.Cooldown * weapon.AbilityCooldownScale;
                 }
                 world.AddComponent(entity, weapon);
             }

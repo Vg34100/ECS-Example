@@ -124,6 +124,16 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float ProjectileSpeedBonus;
         public float AreaRadiusBonus;
 
+        /// <summary>Default SecondaryInterval: upgrades lower it, and Ray Gun cooldowns scale by Interval / Base.</summary>
+        public const float BaseSecondaryInterval = 1.2f;
+        /// <summary>Default AbilityInterval: upgrades lower it, and ability cooldowns scale by Interval / Base.</summary>
+        public const float BaseAbilityInterval = 8f;
+
+        /// <summary>Multiplier for ability cooldowns from capacitor upgrades (1 when unupgraded).</summary>
+        public float AbilityCooldownScale => AbilityInterval > 0f ? Math.Clamp(AbilityInterval / BaseAbilityInterval, .25f, 1.5f) : 1f;
+        /// <summary>Multiplier for Ray Gun cooldowns from Ray Capacitor upgrades (1 when unupgraded).</summary>
+        public float RayCooldownScale => SecondaryInterval > 0f ? Math.Clamp(SecondaryInterval / BaseSecondaryInterval, .25f, 1.5f) : 1f;
+
         public ArenaWeaponComponent()
         {
             FireCooldown = 0f;
@@ -132,8 +142,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             FireInterval = 0.22f;
             ProjectileSpeed = 330f;
             ProjectileDamage = 2f;
-            SecondaryInterval = 1.2f;
-            AbilityInterval = 8f;
+            SecondaryInterval = BaseSecondaryInterval;
+            AbilityInterval = BaseAbilityInterval;
             FireRateLevel = 0;
             SpreadLevel = 0;
             PierceLevel = 0;
