@@ -231,6 +231,10 @@ namespace ECS_Base
                                       (keyboard.IsKeyDown(Keys.Back) && _previousKeyboardState.IsKeyUp(Keys.Back));
                 if (restartPressed)
                 {
+                    // Record the held key first; returning without this made the next frame see a
+                    // fresh press and restart a second time.
+                    _previousKeyboardState = keyboard;
+                    _previousGamePadState = gamePad;
                     Restart();
                     return;
                 }
