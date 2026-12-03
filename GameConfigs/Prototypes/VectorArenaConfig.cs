@@ -71,7 +71,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));
             systemManager.AddSystem(new ArenaAttachedHazardSystem());
-            systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem));
+            systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem,
+                (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) w.AddComponent(target, new ArenaHurtFeedbackComponent(direction)); }));
             systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new ReturnToOwnerSystem());
             systemManager.AddSystem(new OrbitOwnerSystem());
@@ -83,7 +84,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new DamageFlashSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());
-            systemManager.AddSystem(new CombatSystem(statsSystem));
+            systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
             systemManager.AddSystem(new ArenaDeathSystem());
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
             systemManager.AddSystem(new ArenaStyleChainSystem());

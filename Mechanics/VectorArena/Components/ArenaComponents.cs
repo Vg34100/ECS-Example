@@ -719,12 +719,4 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     }
 
     /// <summary>Updates steering in short intervals so groups do not pivot in perfect lockstep.</summary>
-    public struct ArenaSteeringCadenceComponent
-    {
-        public float Remaining;
-        public float Interval;
-        public Vector2 HeldDirection;
-        public ArenaSteeringCadenceComponent(float interval, float initialOffset = 0f)
-        { Remaining = initialOffset; Interval = interval; HeldDirection = Vector2.Zero; }
-    }
 }

@@ -87,4 +87,14 @@ namespace ECS_Base.Mechanics.AI.Components
         public OrbitEntityComponent(int centerEntityId, float radius, float angularSpeed, float angle = 0f, Vector2? centerOffset = null, Vector2? localOffset = null)
         { CenterEntityId = centerEntityId; Radius = radius; AngularSpeed = angularSpeed; Angle = angle; CenterOffset = centerOffset ?? Vector2.Zero; LocalOffset = localOffset ?? Vector2.Zero; }
     }
+
+    /// <summary>Holds a steering direction for a fixed interval so seeking movement looks irregular rather than perfectly tracking.</summary>
+    public struct SteeringCadenceComponent
+    {
+        public float Remaining;
+        public float Interval;
+        public Vector2 HeldDirection;
+        public SteeringCadenceComponent(float interval, float initialOffset = 0f)
+        { Remaining = initialOffset; Interval = interval; HeldDirection = Vector2.Zero; }
+    }
 }

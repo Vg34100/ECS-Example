@@ -3,7 +3,6 @@ using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Stats.Components;
-using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.Combat.Components;
 using Microsoft.Xna.Framework;
 
@@ -59,7 +58,7 @@ namespace ECS_Base.Mechanics.AI.Systems
                 Vector2 offset = targetPosition.Value - world.GetComponent<PositionComponent>(entity).Value;
                 if (offset.LengthSquared() < .001f) continue;
                 Vector2 direction = Vector2.Normalize(offset);
-                if (world.TryGetComponent<ArenaSteeringCadenceComponent>(entity, out var cadence))
+                if (world.TryGetComponent<SteeringCadenceComponent>(entity, out var cadence))
                 {
                     // TargetMovementSystem is intentionally frame-step based in the shared
                     // core.  A small fixed cadence keeps arena steering irregular without

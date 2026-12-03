@@ -7,7 +7,6 @@ using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using Microsoft.Xna.Framework;
-using ECS_Base.Mechanics.VectorArena.Components;
 
 namespace ECS_Base.Mechanics.Combat.Systems
 {

@@ -189,7 +189,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Splitter or ArenaEnemyRole.Tank)
                 world.AddComponent(enemy, new ChaseTargetComponent(definition.Speed));
             if (role is ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker or ArenaEnemyRole.Splitter)
-                world.AddComponent(enemy, new ArenaSteeringCadenceComponent(role == ArenaEnemyRole.Chaser ? .16f : .12f, (float)Random.Shared.NextDouble() * .14f));
+                world.AddComponent(enemy, new SteeringCadenceComponent(role == ArenaEnemyRole.Chaser ? .16f : .12f, (float)Random.Shared.NextDouble() * .14f));
             if (role == ArenaEnemyRole.Charger)
             {
                 world.AddComponent(enemy, new ArenaLeapChargeComponent());

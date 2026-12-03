@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Combat.Components;
@@ -5,7 +6,6 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
-using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
 using Microsoft.Xna.Framework;
 
@@ -14,7 +14,15 @@ namespace ECS_Base.Mechanics.Combat.Systems
     public class TelegraphedHazardSystem
     {
         private readonly StatsSystem _stats;
-        public TelegraphedHazardSystem(StatsSystem stats) { _stats = stats; }
+        private readonly Action<World, Entity, Vector2> _onTargetDamaged;
+
+        /// <param name="onTargetDamaged">Optional prototype reaction when a hazard damages a target
+        /// (target, beam direction), e.g. hurt feedback.</param>
+        public TelegraphedHazardSystem(StatsSystem stats, Action<World, Entity, Vector2> onTargetDamaged = null)
+        {
+            _stats = stats;
+            _onTargetDamaged = onTargetDamaged;
+        }
         public void Update(World world, float deltaTime)
         {
             var remove = new List<Entity>();
@@ -32,8 +40,8 @@ namespace ECS_Base.Mechanics.Combat.Systems
                         float along = Vector2.Dot(offset, hazard.Direction);
                         if (along >= 0f && along <= hazard.Range && (offset - hazard.Direction * along).LengthSquared() <= hazard.HalfWidth * hazard.HalfWidth)
                         {
-                            if (_stats.ApplyDamage(world, target, hazard.Damage, entity) > 0f && world.HasComponent<PlayerComponent>(target))
-                                world.AddComponent(target, new ArenaHurtFeedbackComponent(hazard.Direction));
+                            if (_stats.ApplyDamage(world, target, hazard.Damage, entity) > 0f)
+                                _onTargetDamaged?.Invoke(world, target, hazard.Direction);
                         }
                     }
                     hazard.HasDamaged = true;

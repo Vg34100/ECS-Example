@@ -6,7 +6,6 @@ using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Movement.Components;
 using Microsoft.Xna.Framework;
-using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.AI.Components;
 using System.Collections.Generic;
 
@@ -18,10 +17,13 @@ namespace ECS_Base.Mechanics.Combat.Systems
     public class CombatSystem
     {
         private readonly StatsSystem _statsSystem;
+        private readonly IProjectileHitPolicy _hitPolicy;
 
-        public CombatSystem(StatsSystem statsSystem = null)
+        /// <param name="hitPolicy">Prototype rules for piercing and knockback; defaults to one-hit projectiles with fixed knockback.</param>
+        public CombatSystem(StatsSystem statsSystem = null, IProjectileHitPolicy hitPolicy = null)
         {
             _statsSystem = statsSystem;
+            _hitPolicy = hitPolicy ?? DefaultProjectileHitPolicy.Instance;
         }
 
         public void Update(World world, float deltaTime)
@@ -64,7 +66,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
 
                         if (projBounds.Intersects(enemyBounds))
                         {
-                            if (world.TryGetComponent<ArenaProjectileComponent>(projectileEntity, out var arenaProjectile) && arenaProjectile.HitEntityIds.Contains(enemyEntity.Id))
+                            if (_hitPolicy.ShouldSkipHit(world, projectileEntity, enemyEntity))
                                 continue;
                             // Deal damage
                             ApplyDamage(world, enemyEntity, projectile.Damage);
@@ -75,33 +77,11 @@ namespace ECS_Base.Mechanics.Combat.Systems
                             if (knockDir.LengthSquared() > 0.01f)
                             {
                                 knockDir.Normalize();
-                                // Arena enemies own their movement patterns.  The only
-                                // deliberately physics-reactive arena role is Spikes; applying
-                                // generic projectile knockback to every ArenaEnemy was pushing
-                                // bosses out of their authored behavior and even into walls.
-                                if (world.TryGetComponent<ArenaEnemyComponent>(enemyEntity, out var arenaEnemy))
-                                {
-                                    if (arenaEnemy.Role == ArenaEnemyRole.Spikes)
-                                        world.AddComponent(enemyEntity, new KnockbackComponent(knockDir * 620f, decay: 1.85f));
-                                }
-                                else
-                                {
-                                    world.AddComponent(enemyEntity, new KnockbackComponent(knockDir * 140f, decay: 10f));
-                                }
+                                _hitPolicy.ApplyKnockback(world, enemyEntity, knockDir);
                             }
 
-                            // Arena projectiles can retain a finite number of hits; ordinary shared projectiles retain legacy one-hit behavior.
-                            if (world.TryGetComponent<ArenaProjectileComponent>(projectileEntity, out arenaProjectile))
-                            {
-                                arenaProjectile.HitEntityIds.Add(enemyEntity.Id);
-                                if (arenaProjectile.RemainingPierces > 0)
-                                {
-                                    arenaProjectile.RemainingPierces--;
-                                    world.AddComponent(projectileEntity, arenaProjectile);
-                                }
-                                else if (!entitiesToRemove.Contains(projectileEntity)) entitiesToRemove.Add(projectileEntity);
-                            }
-                            else if (!entitiesToRemove.Contains(projectileEntity)) entitiesToRemove.Add(projectileEntity);
+                            if (_hitPolicy.ConsumeProjectile(world, projectileEntity, enemyEntity) && !entitiesToRemove.Contains(projectileEntity))
+                                entitiesToRemove.Add(projectileEntity);
 
                             if (world.TryGetComponent<StatsComponent>(enemyEntity, out var updatedStats))
                                 System.Console.WriteLine($"Hit enemy! Enemy health: {updatedStats.Health}");
