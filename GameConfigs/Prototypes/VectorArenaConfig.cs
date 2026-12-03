@@ -109,7 +109,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 
             var camera = world.CreateEntity();
             world.AddComponent(camera, new CameraComponent(Vector2.Zero, 0.12f, Vector2.Zero, 1.5f, 1f));
-            world.AddComponent(camera, new ArenaFixedCameraZoomComponent());
+            world.AddComponent(camera, new FixedCameraZoomComponent());
 
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());

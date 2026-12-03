@@ -41,6 +41,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _game = game;
         }
 
+        /// <summary>After a restart, skip the home screen and go straight into a run.</summary>
+        private static void OpenIntoGameplay(World world)
+        {
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
+                meta.HomeOpen = false;
+                world.AddComponent(entity, meta);
+            }
+        }
+
+        /// <summary>After a restart, skip the home screen and reopen the debug sandbox.</summary>
+        private static void OpenIntoSandbox(World world)
+        {
+            OpenIntoGameplay(world);
+            foreach (var entity in world.Query<ArenaDebugComponent, ArenaDebugSandboxComponent>())
+            {
+                var sandbox = world.GetComponent<ArenaDebugSandboxComponent>(entity);
+                sandbox.Active = true;
+                sandbox.MenuOpen = false;
+                world.AddComponent(entity, sandbox);
+            }
+        }
+
         public void Update(World world)
         {
             var keyboard = Keyboard.GetState();
@@ -57,7 +81,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (restart)
                 {
                     bool sandbox = world.Query<ArenaDebugSandboxComponent>().Any(entity => world.GetComponent<ArenaDebugSandboxComponent>(entity).Active);
-                    if (sandbox) _game.RequestRestartIntoSandbox(); else _game.RequestRestartIntoGameplay();
+                    _game.RequestRestart(sandbox ? OpenIntoSandbox : OpenIntoGameplay);
                 }
                 else if (mainMenu) _game.RequestRestart();
             }

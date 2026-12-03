@@ -529,9 +529,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     /// <summary>Marks spawned combat actors that should not produce an experience pickup.</summary>
     public struct ArenaNoExperienceDropComponent { }
 
-    /// <summary>VECTOR opts out of the global wheel zoom while retaining its authored camera framing.</summary>
-    public struct ArenaFixedCameraZoomComponent { }
-
     /// <summary>
     /// Reusable arcade score-chain state. Combat reports kills/damage; this component
     /// owns decay and the score multiplier without changing weapon or enemy behavior.

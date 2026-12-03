@@ -28,8 +28,7 @@ namespace ECS_Base
         private KeyboardState _previousKeyboardState;
         private GamePadState _previousGamePadState;
         private bool _restartRequested;
-        private bool _restartIntoGameplay;
-        private bool _restartIntoSandbox;
+        private System.Action<World> _afterRestart;
         private RenderTarget2D _presentationTarget;
         private Effect _presentationEffect;
 
@@ -71,51 +70,20 @@ namespace ECS_Base
             SpriteSystem = null;
             _uiSystem = null;
 
+            var afterRestart = _afterRestart;
+            _afterRestart = null;
             Initialize();
             LoadContent();
-            if (_restartIntoGameplay)
-            {
-                foreach (var entity in _world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaMetaProgressionComponent>())
-                {
-                    var meta = _world.GetComponent<ECS_Base.Mechanics.VectorArena.Components.ArenaMetaProgressionComponent>(entity);
-                    meta.HomeOpen = false;
-                    _world.AddComponent(entity, meta);
-                }
-                _restartIntoGameplay = false;
-            }
-            if (_restartIntoSandbox)
-            {
-                foreach (var entity in _world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaMetaProgressionComponent>())
-                {
-                    var meta = _world.GetComponent<ECS_Base.Mechanics.VectorArena.Components.ArenaMetaProgressionComponent>(entity);
-                    meta.HomeOpen = false;
-                    _world.AddComponent(entity, meta);
-                }
-                foreach (var entity in _world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaDebugComponent, ECS_Base.Mechanics.VectorArena.Components.ArenaDebugSandboxComponent>())
-                {
-                    var sandbox = _world.GetComponent<ECS_Base.Mechanics.VectorArena.Components.ArenaDebugSandboxComponent>(entity);
-                    sandbox.Active = true;
-                    sandbox.MenuOpen = false;
-                    _world.AddComponent(entity, sandbox);
-                }
-                _restartIntoSandbox = false;
-            }
+            afterRestart?.Invoke(_world);
         }
 
-        public void RequestRestart()
+        /// <summary>
+        /// Rebuild the world from the config at the start of the next update.
+        /// <paramref name="afterRestart"/> lets a prototype adjust the fresh world (e.g. skip its title screen).
+        /// </summary>
+        public void RequestRestart(System.Action<World> afterRestart = null)
         {
-            _restartRequested = true;
-        }
-
-        public void RequestRestartIntoGameplay()
-        {
-            _restartIntoGameplay = true;
-            _restartRequested = true;
-        }
-
-        public void RequestRestartIntoSandbox()
-        {
-            _restartIntoSandbox = true;
+            _afterRestart = afterRestart;
             _restartRequested = true;
         }
 
@@ -227,9 +195,8 @@ namespace ECS_Base
             // Mouse wheel zoom for active camera
             var mouse = Mouse.GetState();
             int wheelDelta = mouse.ScrollWheelValue - _previousMouseWheel;
-            // VECTOR is composed for one fixed camera framing. Other prototypes retain
-            // the shared wheel zoom unless they explicitly opt out with this marker.
-            bool fixedZoom = _world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaFixedCameraZoomComponent>().Any();
+            // Prototypes composed for one fixed camera framing opt out of wheel zoom with this marker.
+            bool fixedZoom = _world.Query<ECS_Base.Mechanics.Camera.Components.FixedCameraZoomComponent>().Any();
             if (wheelDelta != 0 && !fixedZoom)
             {
                 var cameraEntity = _world.GetEntities()
