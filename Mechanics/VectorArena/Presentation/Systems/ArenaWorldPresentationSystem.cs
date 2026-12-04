@@ -437,11 +437,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.GetComponent<StatsComponent>(provider).IsDead) continue;
                 var protection = world.GetComponent<AreaAllyProtectionComponent>(provider);
                 Vector2 origin = ArenaWorld.GetCenter(world, provider, world.GetComponent<PositionComponent>(provider).Value);
-                // Two antialiased circle masks give the Warder a defined vector rim rather
-                // than the fuzzy, low-contrast disc it previously read as.
-                DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(21, 51, 38, 54));
-                DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(3, 8, 6, 12));
-                DrawPolygon(Octagon(origin, protection.Radius), new Color(98, 191, 126, 70), 1f);
+                // Faint premultiplied fill + a clear rim: the field must never hide the enemies inside it.
+                var warderGreen = new Color(98, 191, 126);
+                DrawSmoothCircle(origin, protection.Radius, warderGreen * .07f);
+                DrawPolygon(Octagon(origin, protection.Radius), warderGreen * .55f, 1.5f);
             }
             DrawLinkedBeams(world);
             // Impact stains deliberately render before projectiles and actors, so deaths leave a little color in the arena.
