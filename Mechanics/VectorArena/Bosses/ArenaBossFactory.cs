@@ -43,14 +43,18 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
             }
         }
 
-        /// <summary>Places the real False Mind in a random cell and mirrors it with three ghosts.</summary>
-        public static void SpawnBrainGhosts(World world, Entity brain, Vector2 center)
+        /// <summary>Places the real False Mind in a random cell and mirrors it with ghosts (three by default; more cells
+        /// = a ring of them). Returns the ghosts. The body is 92x92, like the ghosts.</summary>
+        public static System.Collections.Generic.List<Entity> SpawnBrainGhosts(World world, Entity brain, Vector2 center, int cellCount = 4)
         {
-            Vector2[] cells =
-            {
-                new Vector2(-58f, -58f), new Vector2(58f, -58f),
-                new Vector2(-58f, 58f), new Vector2(58f, 58f)
-            };
+            var spawned = new System.Collections.Generic.List<Entity>();
+            Vector2[] cells = cellCount <= 4
+                ? new[]
+                {
+                    new Vector2(-58f, -58f), new Vector2(58f, -58f),
+                    new Vector2(-58f, 58f), new Vector2(58f, 58f)
+                }
+                : RingCells(cellCount, 30f * cellCount);
             int realIndex = Random.Shared.Next(cells.Length);
             if (world.TryGetComponent<PositionComponent>(brain, out var brainPosition))
             {
@@ -67,7 +71,43 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 92, 92), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(ghost, new ArenaBrainGhostComponent(brain.Id, offset, 2.5f));
                 world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(92, 92), new Color(164, 92, 220), Color.Black, 3f, ArenaGlyphType.Octagon));
+                spawned.Add(ghost);
             }
+            return spawned;
+        }
+
+        private static Vector2[] RingCells(int count, float radius)
+        {
+            var cells = new Vector2[count];
+            for (int i = 0; i < count; i++)
+            {
+                float angle = -MathF.PI / 2f + i * MathF.Tau / count;
+                cells[i] = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+            }
+            return cells;
+        }
+
+        public static readonly Color ChorusMagenta = new(236, 92, 214);
+
+        /// <summary>A Chorus fragment: a magenta shard that holds up the core's shield while it lives.</summary>
+        public static Entity SpawnChorusFragment(World world, Entity core, Vector2 center, int slot, int slots, float size, float health, bool splits, ArenaGlyphType glyph)
+        {
+            var fragment = world.CreateEntity();
+            world.AddComponent(fragment, new PositionComponent(center.X - size * .5f, center.Y - size * .5f));
+            world.AddComponent(fragment, new ColliderComponent(new Rectangle(0, 0, (int)size, (int)size), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(fragment, new StatsComponent(health, 1f, 0f, 1f));
+            world.AddComponent(fragment, new EnemyComponent());
+            world.AddComponent(fragment, new FactionComponent(Faction.Enemy));
+            world.AddComponent(fragment, new DeathDespawnComponent(1f));
+            world.AddComponent(fragment, new DamageFlashOnHitComponent(Color.White, .12f));
+            world.AddComponent(fragment, new ArenaEnemyComponent(ArenaEnemyRole.Seeker, 0f));
+            world.AddComponent(fragment, new ArenaNoExperienceDropComponent());
+            world.AddComponent(fragment, new ShieldLinkComponent(core.Id));
+            world.AddComponent(fragment, new ArenaChorusFragmentComponent(core.Id, slot, slots, splits));
+            world.AddComponent(fragment, new ArenaVisualComponent(new Vector2(size), ChorusMagenta, Color.Black, 2.5f, glyph));
+            world.AddComponent(fragment, new ArenaVisualMotionComponent(ArenaVisualMotionMode.ConstantSpin | ArenaVisualMotionMode.Pulse, 1.3f, pulseAmount: .08f, pulseFrequency: 3.1f));
+            SpawnTelegraph(world, center, size * .6f, .3f);
+            return fragment;
         }
 
         /// <summary>Creates the Brain's phase-one, orbiting minion ring.</summary>

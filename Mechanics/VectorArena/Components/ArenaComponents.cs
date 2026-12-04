@@ -27,7 +27,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         Plus
     }
 
-    public enum ArenaBossKind { Eye, Worm, Brain, King, Insect }
+    public enum ArenaBossKind { Eye, Worm, Brain, King, Insect, Chorus }
     public enum ArenaDeathEffectStyle { ShapeShatter, ImpactStar, ShockCollapse, PixelBurst, GhostStamp, Hybrid }
     public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, PiercingRounds, SwiftBolts, AbilityCapacitor, RayCapacitor, BlastRadius, DashDrive, ReinforcedHull,
         BouncingShots, LargerShots, LongerRange, CriticalShot, ExplosiveShots, SplittingShots, HomingShots, Knockback, Execution,

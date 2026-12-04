@@ -31,6 +31,21 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const string InsectSwoop = "insect-swoop";
         public const string MindConfuse = "mind-confuse";
         public const string WormBrood = "worm-brood";
+        // THE CHORUS (Act III final boss), handled by ArenaBossPatternActions + ArenaChorusSystem.
+        public const string ChorusRing = "chorus-ring";
+        public const string ChorusDash = "chorus-dash";
+        public const string ChorusSplit = "chorus-split";
+        public const string ChorusRelease = "chorus-release";
+        public const string ChorusChoir = "chorus-choir";
+        public const string ChorusBlinkTell = "chorus-blink-tell";
+        public const string ChorusBlink = "chorus-blink";
+        public const string ChorusWaveTell = "chorus-wave-tell";
+        public const string ChorusShockwave = "chorus-shockwave";
+        public const string ChorusRingPhase = "RING";
+        public const string ChorusSplitPhase = "SPLIT";
+        public const string ChorusChoirPhase = "CHOIR";
+        /// <summary>Health fractions where the Chorus moves to SPLIT and to CHOIR.</summary>
+        public const float ChorusSplitAt = .66f, ChorusChoirAt = .33f;
 
         /// <summary>
         /// The Watcher: tell, dash, tell, dash, tell, dash, recover. Steps coast: the eye-* actions launch the
@@ -119,6 +134,67 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             new BossPatternStep { Kind = BossStepKind.Hop, Duration = .42f, EndActionId = KingLand },
             new BossPatternStep { Kind = BossStepKind.Hold, Duration = .32f }
         };
+
+        /// <summary>
+        /// THE CHORUS: a white core in a slowly turning ring of magenta fragments; the core is shielded while any fragment
+        /// lives (LinkedShieldComponent). Three phases remix the earlier bosses, each entered at a health gate (the gate
+        /// interrupts the running step, and the phase's EnterActionId spawns its fragments):
+        /// RING (100-66%): six fragments; one at a time breaks off for a Watcher-style chain of three telegraphed dashes
+        /// while the core hovers and fires aimed volleys.
+        /// SPLIT (66-33%): four heavy fragments; one at a time is released to chase, and each splits into two small chasers
+        /// when destroyed (Divider-style). The core fires wide fans.
+        /// CHOIR (33-0%): no shield. False-Mind-style: telegraphed blink next to the player and three ghost cores, then
+        /// King-style shockwave rings with a gap (dash through or use the gap).
+        /// </summary>
+        public static BossPatternRecipe Chorus(bool hard)
+        {
+            var ring = new BossPatternPhase
+            {
+                Name = ChorusRingPhase,
+                Loops = int.MaxValue,
+                ExitBelowHealth = ChorusSplitAt,
+                InterruptBelowHealth = true,
+                EnterActionId = ChorusRing,
+                EnterMagnitude = hard ? 8 : 6,
+                Steps = new[]
+                {
+                    new BossPatternStep { Kind = BossStepKind.Hover, Distance = 300f, Speed = 55f, Duration = 2.0f, ShotCount = 3, ShotSpread = .5f, ShotSpeed = 185f, FireInterval = 1.0f },
+                    new BossPatternStep { Kind = BossStepKind.Hold, Duration = .5f, ActionId = ChorusDash, Magnitude = 3 },
+                    new BossPatternStep { Kind = BossStepKind.Hover, Distance = 300f, Speed = 55f, Duration = 2.6f, ShotCount = 1, ShotSpeed = 215f, FireInterval = .55f }
+                }
+            };
+            var split = new BossPatternPhase
+            {
+                Name = ChorusSplitPhase,
+                Loops = int.MaxValue,
+                ExitBelowHealth = ChorusChoirAt,
+                InterruptBelowHealth = true,
+                EnterActionId = ChorusSplit,
+                EnterMagnitude = hard ? 5 : 4,
+                Steps = new[]
+                {
+                    new BossPatternStep { Kind = BossStepKind.Hover, Distance = 260f, Speed = 70f, Duration = 1.6f },
+                    new BossPatternStep { Kind = BossStepKind.Hold, Duration = .6f, ActionId = ChorusRelease },
+                    new BossPatternStep { Kind = BossStepKind.Hover, Distance = 260f, Speed = 70f, Duration = 2.4f, ShotCount = 5, ShotSpread = 1.0f, ShotSpeed = 170f, FireInterval = 1.15f }
+                }
+            };
+            var choir = new BossPatternPhase
+            {
+                Name = ChorusChoirPhase,
+                Loops = int.MaxValue,
+                EnterActionId = ChorusChoir,
+                Steps = new[]
+                {
+                    new BossPatternStep { Kind = BossStepKind.Coast, Duration = .75f, ActionId = ChorusBlinkTell, EndActionId = ChorusBlink },
+                    new BossPatternStep { Kind = BossStepKind.Hover, Distance = 240f, Speed = 80f, Duration = 1.4f },
+                    new BossPatternStep { Kind = BossStepKind.Windup, Duration = .8f, ActionId = ChorusWaveTell, EndActionId = ChorusShockwave, Magnitude = 0f },
+                    new BossPatternStep { Kind = BossStepKind.Hover, Distance = 240f, Speed = 80f, Duration = 2.0f, ShotCount = 3, ShotSpread = .6f, ShotSpeed = 190f, FireInterval = .9f },
+                    new BossPatternStep { Kind = BossStepKind.Windup, Duration = .8f, ActionId = ChorusWaveTell, EndActionId = ChorusShockwave, Magnitude = 0f },
+                    new BossPatternStep { Kind = BossStepKind.Hover, Distance = 240f, Speed = 80f, Duration = 1.6f }
+                }
+            };
+            return new BossPatternRecipe { Name = hard ? "THE CHORUS // HARD" : "THE CHORUS", Phases = new[] { ring, split, choir }, LoopFrom = 2 };
+        }
 
         /// <summary>The Insect: (a) lane charges, (b) hover + Seeker spawns, (c) rapid fire while hovering and swooping.</summary>
         public static BossPatternRecipe Insect(bool hard)

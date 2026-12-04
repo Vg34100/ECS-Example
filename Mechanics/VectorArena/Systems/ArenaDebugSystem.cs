@@ -87,8 +87,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (index < roleCount + ArenaBossSystem.BossCount)
                         {
-                            int wave = ArenaBossSystem.WaveForBoss((ArenaBossKind)(index - roleCount));
-                            foreach (var runEntity in world.Query<ArenaRunComponent>()) { var run = world.GetComponent<ArenaRunComponent>(runEntity); run.Wave = wave; run.SpawnRemaining = 0; run.BossSpawnedWave = -1; world.AddComponent(runEntity, run); }
+                            ArenaBossSystem.Summon(world, new Rectangle(0, 0, 960, 540), (ArenaBossKind)(index - roleCount), ArenaHardMode.IsActive(world));
                         }
                     }
                     else if (sandboxState.Page == 2 && (left || right))

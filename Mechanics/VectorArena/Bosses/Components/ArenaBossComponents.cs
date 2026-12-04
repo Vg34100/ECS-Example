@@ -37,7 +37,38 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     {
         public bool Shielded;
         public Vector2 PendingDestination;
-        public ArenaBrainStateComponent(bool shielded) { Shielded = shielded; PendingDestination = Vector2.Zero; }
+        /// <summary>Cells of a clone split, body included (0 = the usual 4; Story's false-route ambush uses more).</summary>
+        public int GhostCells;
+        public ArenaBrainStateComponent(bool shielded, int ghostCells = 0) { Shielded = shielded; PendingDestination = Vector2.Zero; GhostCells = ghostCells; }
+    }
+
+    /// <summary>THE CHORUS core state the pattern runner does not own: its fragment ring and the telegraphed blink spot.</summary>
+    public struct ArenaChorusStateComponent
+    {
+        public float RingAngle;
+        public float RingSpeed;
+        public float RingRadius;
+        public Vector2 PendingDestination;
+        public bool Hard;
+        public ArenaChorusStateComponent(bool hard) { RingAngle = 0f; RingSpeed = .45f; RingRadius = 150f; PendingDestination = Vector2.Zero; Hard = hard; }
+    }
+
+    public enum ArenaChorusFragmentMode { Orbit, Tell, Dash, Return, Chase }
+
+    /// <summary>A Chorus fragment: holds up the core's shield (ShieldLinkComponent) and orbits it until sent out.</summary>
+    public struct ArenaChorusFragmentComponent
+    {
+        public int CoreId;
+        public int Slot, Slots;
+        public ArenaChorusFragmentMode Mode;
+        public float Timer;
+        public int DashesLeft;
+        public Vector2 Direction;
+        public float Speed;
+        /// <summary>SPLIT fragments break into two small chasers when destroyed.</summary>
+        public bool Splits;
+        public ArenaChorusFragmentComponent(int coreId, int slot, int slots, bool splits = false)
+        { CoreId = coreId; Slot = slot; Slots = slots; Mode = ArenaChorusFragmentMode.Orbit; Timer = 0f; DashesLeft = 0; Direction = Vector2.UnitX; Speed = 0f; Splits = splits; }
     }
 
     public struct ArenaBrainCreeperComponent

@@ -63,6 +63,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 SpawnDeathBurst(world, center, visual.FillColor, visual.Glyph, enemy.Role, entity.Id);
                 if (world.TryGetComponent<SplitOnDeathComponent>(entity, out var split))
                     SpawnSplitChildren(world, center, split);
+                if (world.TryGetComponent<ArenaChorusFragmentComponent>(entity, out var chorusFragment))
+                    ArenaChorusSystem.SplitFragment(world, chorusFragment, center);
                 if (world.TryGetComponent<ArenaWormSegmentComponent>(entity, out var worm))
                     SplitWormAtDestroyedSegment(world, entity, worm);
                 if (!selfDestructed) ArenaCombatSystem.IncrementKills(world);

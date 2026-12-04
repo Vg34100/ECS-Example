@@ -32,6 +32,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 ? ArenaBossArchetypes.Boss(boss.Kind).Color : new Color(255, 214, 120);
             float half = source != null && world.TryGetComponent<ColliderComponent>(source, out var collider)
                 ? Math.Max(collider.Bounds.Width, collider.Bounds.Height) * .5f : 40f;
+            Rectangle area = AreaOf(world, source);
             switch (request.ActionId)
             {
                 case ArenaBossRecipes.EyeTell:
@@ -52,10 +53,10 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                     SetVelocity(world, source, WatcherDashDirection(world, source, sourceCenter) * 35f);
                     return true;
                 case ArenaBossRecipes.MindTeleportTell:
-                    BeginBrainTeleportTell(world, source, 210f, 275f, request.Magnitude);
+                    BeginBrainTeleportTell(world, source, 210f, 275f, request.Magnitude, area);
                     return true;
                 case ArenaBossRecipes.MindCloneTell:
-                    BeginBrainTeleportTell(world, source, 185f, 245f, request.Magnitude);
+                    BeginBrainTeleportTell(world, source, 185f, 245f, request.Magnitude, area);
                     return true;
                 case ArenaBossRecipes.MindTeleport:
                     if (source != null && world.TryGetComponent<ArenaBrainStateComponent>(source, out var teleporting) && world.TryGetComponent<PositionComponent>(source, out var position))
@@ -67,7 +68,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 case ArenaBossRecipes.MindClones:
                     if (source != null && world.TryGetComponent<ArenaBrainStateComponent>(source, out var cloning))
                     {
-                        ArenaBossFactory.SpawnBrainGhosts(world, source, cloning.PendingDestination);
+                        ArenaBossFactory.SpawnBrainGhosts(world, source, cloning.PendingDestination, cloning.GhostCells);
                         cloning.PendingDestination = Vector2.Zero;
                         world.AddComponent(source, cloning);
                     }
@@ -88,15 +89,15 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                     VectorAudioService.PlayWarning();
                     return true;
                 case ArenaBossRecipes.KingShooters:
-                    SpawnMinions(world, ArenaEnemyRole.Shooter, (int)request.Magnitude, sourceCenter, 0f, true);
+                    SpawnMinions(world, ArenaEnemyRole.Shooter, (int)request.Magnitude, sourceCenter, 0f, true, area);
                     return true;
                 case ArenaBossRecipes.InsectLane:
                     // From where the body really is (Reposition may end short of the lane start).
-                    Telegraph(world, sourceCenter, new ArenaBossTelegraphComponent(ArenaBossTelegraphShape.Lane, request.Magnitude + .15f, half, color, request.Direction, Arena.Width - half * 2f - 16f));
+                    Telegraph(world, sourceCenter, new ArenaBossTelegraphComponent(ArenaBossTelegraphShape.Lane, request.Magnitude + .15f, half, color, request.Direction, area.Width - half * 2f - 16f));
                     VectorAudioService.PlayWarning();
                     return true;
                 case ArenaBossRecipes.InsectSeekers:
-                    SpawnMinions(world, ArenaEnemyRole.Seeker, (int)request.Magnitude, sourceCenter, half + 26f, false);
+                    SpawnMinions(world, ArenaEnemyRole.Seeker, (int)request.Magnitude, sourceCenter, half + 26f, false, area);
                     return true;
                 case ArenaBossRecipes.InsectSwoop:
                 {
@@ -111,8 +112,72 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 case ArenaBossRecipes.WormBrood:
                     SpawnBrood(world, Math.Max(2, (int)request.Magnitude));
                     return true;
+                case ArenaBossRecipes.ChorusRing:
+                    ArenaChorusSystem.SpawnRing(world, source, Math.Max(1, (int)request.Magnitude), splits: false);
+                    VectorAudioService.PlayWarning();
+                    return true;
+                case ArenaBossRecipes.ChorusSplit:
+                    ArenaChorusSystem.SpawnRing(world, source, Math.Max(1, (int)request.Magnitude), splits: true);
+                    VectorAudioService.PlayWarning();
+                    return true;
+                case ArenaBossRecipes.ChorusDash:
+                    ArenaChorusSystem.SendDashChain(world, source, Math.Max(1, (int)request.Magnitude));
+                    return true;
+                case ArenaBossRecipes.ChorusRelease:
+                    ArenaChorusSystem.ReleaseChaser(world, source);
+                    return true;
+                case ArenaBossRecipes.ChorusChoir:
+                    ArenaChorusSystem.EnterChoir(world, source);
+                    CameraShakeSystem.TriggerShake(world, .3f);
+                    VectorAudioService.PlayExplosion(1.4f);
+                    return true;
+                case ArenaBossRecipes.ChorusBlinkTell:
+                    BeginChorusBlinkTell(world, source, request.Magnitude, area);
+                    return true;
+                case ArenaBossRecipes.ChorusBlink:
+                    ArenaChorusSystem.Blink(world, source);
+                    return true;
+                case ArenaBossRecipes.ChorusWaveTell:
+                    Telegraph(world, sourceCenter, new ArenaBossTelegraphComponent(ArenaBossTelegraphShape.Landing, request.Magnitude, half + 22f, ArenaBossFactory.ChorusMagenta));
+                    VectorAudioService.PlayWarning();
+                    return true;
+                case ArenaBossRecipes.ChorusShockwave:
+                    ArenaChorusSystem.EmitShockwaves(world, source, sourceCenter, request.Magnitude > 0f ? (int)request.Magnitude : 0);
+                    CameraShakeSystem.TriggerShake(world, .2f);
+                    VectorAudioService.PlayThunk(.6f);
+                    return true;
             }
             return false;
+        }
+
+        /// <summary>Where a boss may act: its pattern runner's bounds (Story sectors), else the Arcade arena.</summary>
+        internal static Rectangle AreaOf(World world, Entity source) =>
+            source != null && world.TryGetComponent<BossPatternRunnerComponent>(source, out var runner) && runner.Bounds.Width > 0 && runner.Bounds.Height > 0
+                ? runner.Bounds : Arena;
+
+        /// <summary>Picks the Chorus blink spot near the player and telegraphs it (like the False Mind teleport).</summary>
+        private static void BeginChorusBlinkTell(World world, Entity core, float telegraphSeconds, Rectangle area)
+        {
+            if (core == null || !world.TryGetComponent<ArenaChorusStateComponent>(core, out var state)) return;
+            state.PendingDestination = PickSpotNear(world, 200f, 270f, area);
+            world.AddComponent(core, state);
+            ArenaBossFactory.SpawnTelegraph(world, state.PendingDestination, 64f, telegraphSeconds);
+        }
+
+        private static Vector2 PickSpotNear(World world, float minimumDistance, float maximumDistance, Rectangle area)
+        {
+            Vector2 playerPosition = ArenaWorld.TryGetPlayer(world, out _, out var player) ? player : area.Center.ToVector2();
+            Vector2 destination = playerPosition;
+            for (int attempt = 0; attempt < 12; attempt++)
+            {
+                float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
+                float distance = minimumDistance + (float)Random.Shared.NextDouble() * (maximumDistance - minimumDistance);
+                destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
+                destination.X = MathHelper.Clamp(destination.X, area.Left + 60f, area.Right - 60f);
+                destination.Y = MathHelper.Clamp(destination.Y, area.Top + 60f, area.Bottom - 60f);
+                if (Vector2.Distance(destination, playerPosition) >= minimumDistance * .75f) break;
+            }
+            return destination;
         }
 
         /// <summary>
@@ -141,20 +206,10 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
         }
 
         /// <summary>Picks a False Mind teleport spot near the player (12 tries to keep its distance) and telegraphs it.</summary>
-        private static void BeginBrainTeleportTell(World world, Entity brain, float minimumDistance, float maximumDistance, float telegraphSeconds)
+        private static void BeginBrainTeleportTell(World world, Entity brain, float minimumDistance, float maximumDistance, float telegraphSeconds, Rectangle area)
         {
             if (brain == null || !world.TryGetComponent<ArenaBrainStateComponent>(brain, out var state)) return;
-            Vector2 playerPosition = ArenaWorld.TryGetPlayer(world, out _, out var player) ? player : Vector2.Zero;
-            Vector2 destination = playerPosition;
-            for (int attempt = 0; attempt < 12; attempt++)
-            {
-                float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
-                float distance = minimumDistance + (float)Random.Shared.NextDouble() * (maximumDistance - minimumDistance);
-                destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
-                destination.X = MathHelper.Clamp(destination.X, 60f, 900f);
-                destination.Y = MathHelper.Clamp(destination.Y, 60f, 480f);
-                if (Vector2.Distance(destination, playerPosition) >= minimumDistance * .75f) break;
-            }
+            Vector2 destination = PickSpotNear(world, minimumDistance, maximumDistance, area);
             state.PendingDestination = destination;
             world.AddComponent(brain, state);
             ArenaBossFactory.SpawnTelegraph(world, destination, 64f, telegraphSeconds);
@@ -183,10 +238,11 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
         }
 
         /// <summary>Spawns boss minions (no XP drop). <paramref name="ringRadius"/> 0 places them at arena edges away from the player.</summary>
-        internal static void SpawnMinions(World world, ArenaEnemyRole role, int count, Vector2 center, float ringRadius, bool atEdges)
+        internal static void SpawnMinions(World world, ArenaEnemyRole role, int count, Vector2 center, float ringRadius, bool atEdges, Rectangle? bounds = null)
         {
+            Rectangle box = bounds ?? Arena;
             count = Math.Min(count, MinionCap - LiveMinions(world));
-            Vector2 player = ArenaWorld.TryGetPlayer(world, out _, out var p) ? p : new Vector2(Arena.Center.X, Arena.Center.Y);
+            Vector2 player = ArenaWorld.TryGetPlayer(world, out _, out var p) ? p : new Vector2(box.Center.X, box.Center.Y);
             float start = (float)Random.Shared.NextDouble() * MathF.Tau;
             for (int i = 0; i < count; i++)
             {
@@ -194,16 +250,16 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 if (atEdges)
                 {
                     // Corner-ish points on the side away from the player.
-                    float x = player.X < Arena.Center.X ? Arena.Right - 70 : Arena.Left + 70;
-                    float y = Arena.Top + 70 + (Arena.Height - 140) * (count == 1 ? .5f : i / (float)(count - 1));
+                    float x = player.X < box.Center.X ? box.Right - 70 : box.Left + 70;
+                    float y = box.Top + 70 + (box.Height - 140) * (count == 1 ? .5f : i / (float)(count - 1));
                     spawn = new Vector2(x, y);
                 }
                 else
                 {
                     float angle = start + i * MathF.Tau / Math.Max(1, count);
                     spawn = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * ringRadius;
-                    spawn.X = MathHelper.Clamp(spawn.X, Arena.Left + 24, Arena.Right - 24);
-                    spawn.Y = MathHelper.Clamp(spawn.Y, Arena.Top + 24, Arena.Bottom - 24);
+                    spawn.X = MathHelper.Clamp(spawn.X, box.Left + 24, box.Right - 24);
+                    spawn.Y = MathHelper.Clamp(spawn.Y, box.Top + 24, box.Bottom - 24);
                 }
                 var minion = ArenaRunSystem.SpawnEnemyAt(world, role, spawn);
                 world.AddComponent(minion, new ArenaNoExperienceDropComponent());
