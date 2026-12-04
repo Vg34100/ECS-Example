@@ -76,6 +76,7 @@ namespace ECS_Base.Mechanics.Playtest
 
         public void AfterUpdate()
         {
+            HideAfterLoopStart();
             Input.EndFrame();
             Time += StepSeconds;
         }
@@ -110,6 +111,60 @@ namespace ECS_Base.Mechanics.Playtest
         {
             try { SDL_HideWindow(handle); }
             catch (Exception ex) { Log($"could not hide window: {ex.Message}"); }
+            // MonoGame shows the window once more when its loop starts (after Initialize). On Windows, make our windows
+            // tool windows that never activate: no taskbar button, never brought to the front. Hidden again after the first update.
+            if (OperatingSystem.IsWindows()) StealthWindows();
         }
+
+        private bool _hiddenAfterShow;
+
+        /// <summary>Called after the first update: the loop has shown the window by now, hide it for good.</summary>
+        private void HideAfterLoopStart()
+        {
+            if (_hiddenAfterShow || Options.ShowWindow || !OperatingSystem.IsWindows()) return;
+            _hiddenAfterShow = true;
+            try { foreach (var hwnd in OwnWindows()) ShowWindow(hwnd, SW_HIDE); }
+            catch (Exception ex) { Log($"could not hide window: {ex.Message}"); }
+        }
+
+        private void StealthWindows()
+        {
+            try
+            {
+                foreach (var hwnd in OwnWindows())
+                {
+                    long style = GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64();
+                    style = (style | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) & ~WS_EX_APPWINDOW;
+                    SetWindowLongPtr(hwnd, GWL_EXSTYLE, new IntPtr(style));
+                    SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                }
+            }
+            catch (Exception ex) { Log($"could not make window a tool window: {ex.Message}"); }
+        }
+
+        private static System.Collections.Generic.List<IntPtr> OwnWindows()
+        {
+            var found = new System.Collections.Generic.List<IntPtr>();
+            uint pid = (uint)Environment.ProcessId;
+            EnumWindows((hwnd, _) =>
+            {
+                GetWindowThreadProcessId(hwnd, out uint owner);
+                if (owner == pid) found.Add(hwnd);
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        private const int GWL_EXSTYLE = -20, SW_HIDE = 0;
+        private const long WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000, WS_EX_APPWINDOW = 0x40000;
+        private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20;
+        private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
+        private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int command);
     }
 }

@@ -17,5 +17,14 @@ if "%ECS_FFMPEG%"=="" if exist "C:\Program Files\PySceneDetect\ffmpeg.exe" set E
 set OUT=%ECS_PLAYTEST_DIR%\%NAME%
 if not exist "%OUT%" mkdir "%OUT%"
 cd /d "%~dp0..\bin\Debug\net6.0"
-ECS-Base.exe %CONFIG% --record "%OUT%\%NAME%.mp4" --seconds %SECONDS% --bot %BOT% %5 %6 %7 %8 %9 > "%OUT%\stdout.txt" 2>&1
-echo playtest %NAME%: exit %ERRORLEVEL% -> %OUT%
+set EXTRA=%5 %6 %7 %8 %9
+set RUN=ECS-Base.exe %CONFIG% --record "%OUT%\%NAME%.mp4" --seconds %SECONDS% --bot %BOT% %EXTRA%
+rem Runs on a separate invisible desktop (no window, no taskbar button, no focus change) unless --show is given.
+echo %EXTRA% | findstr /c:"--show" >nul
+if %ERRORLEVEL%==0 (
+  %RUN% > "%OUT%\stdout.txt" 2>&1
+) else (
+  set STDOUT=%OUT%\stdout.txt
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-hidden.ps1" -WorkingDirectory "%CD%" -FromEnv
+)
+echo playtest %NAME%: exit %ERRORLEVEL%, output in %OUT%
