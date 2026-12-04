@@ -35,6 +35,8 @@ namespace ECS_Base
         private RenderTarget2D _sceneTarget;
         private Effect _presentationEffect;
         private readonly PlaytestSession _playtest;
+        /// <summary>Set when the prototype ships as its own game: no test-bed quit/restart keys.</summary>
+        private readonly IGameIdentity _identity;
 
         /// <summary>Every prototype is laid out for this frame; larger windows/fullscreen show it scaled and letterboxed.</summary>
         public const int VirtualWidth = 1280, VirtualHeight = 720;
@@ -65,7 +67,8 @@ namespace ECS_Base
             // Real mouse positions are window pixels; game code works in the 1280x720 frame.
             InputDevices.PointerTransform = MapPointerToVirtual;
             IsMouseVisible = true;
-            Window.Title = $"ECS-Base - {config.Name}";
+            _identity = config as IGameIdentity;
+            Window.Title = _identity?.Title ?? $"ECS-Base - {config.Name}";
             if (_playtest != null)
             {
                 // Autoplay steps a fixed 1/60 s per update; without --realtime it runs as fast as it can.
@@ -339,7 +342,18 @@ namespace ECS_Base
             var gamePad = InputDevices.GamePad();
             bool gameplayBlocked = UIStateUtils.IsGameplayBlocked(_world);
 
-            if (!wasGameplayBlocked && !gameplayBlocked)
+            // Test-bed keys (Esc/Start quit, Backspace/Back restart). A real game (IGameIdentity) quits from its own menu;
+            // there, restart is a dev-only tool.
+            bool testBedKeys = _identity == null;
+            if (!testBedKeys && DevMode.Enabled && !wasGameplayBlocked && !gameplayBlocked &&
+                keyboard.IsKeyDown(Keys.Back) && _previousKeyboardState.IsKeyUp(Keys.Back))
+            {
+                _previousKeyboardState = keyboard;
+                _previousGamePadState = gamePad;
+                Restart();
+                return;
+            }
+            if (testBedKeys && !wasGameplayBlocked && !gameplayBlocked)
             {
                 bool exitPressed = (gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePadState.Buttons.Start == ButtonState.Released) ||
                                    (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboardState.IsKeyUp(Keys.Escape));

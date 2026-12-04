@@ -16,6 +16,8 @@ var configName = GameConfigFactory.ParseConfigFromArgs(args);
 ECS_Base.Mechanics.Core.DevMode.ApplyArgs(args);
 ECS_Base.Mechanics.Rendering.RenderResolution.ForceOff = System.Array.IndexOf(args, "--classic-render") >= 0;
 var config = GameConfigFactory.GetConfig(configName);
+// A prototype that is its own game gets its own save folder (before autoplay copies the saves into its sandbox).
+if (config is IGameIdentity identity) ECS_Base.Mechanics.SaveLoad.SaveLocation.UseAppFolder(identity.SaveFolder, identity.LegacySaveFiles);
 
 File.AppendAllText(debugPath, $"Config name parsed: {configName}\n");
 File.AppendAllText(debugPath, $"Config created: {config.Name}\n");

@@ -32,9 +32,15 @@ using ECS_Base.Mechanics.Progression.Components;
 using ECS_Base.Mechanics.Navigation.Systems;
 namespace ECS_Base.GameConfigs.Prototypes
 {
-    public class VectorArenaConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
+    public class VectorArenaConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable
     {
         public string Name => "Vector Arena";
+
+        // VECTOR is its own game: window title, its own save folder (old ECS-Base saves are copied over once),
+        // and no test-bed Esc-quits / Backspace-restarts keys.
+        public string Title => "VECTOR";
+        public string SaveFolder => "VectorArena";
+        public string[] LegacySaveFiles => new[] { "vector-arena-meta.json", "vector_settings.json", "vector_story.json" };
 
         public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.VectorArena.Playtest.VectorPlaytestBot(name, scenario);
 
