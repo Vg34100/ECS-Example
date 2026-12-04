@@ -2,13 +2,11 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Components
 {
-    /// <summary>Content identity and shared runtime state for an arena boss.</summary>
+    /// <summary>Content identity of an arena boss.</summary>
     public struct ArenaBossComponent
     {
         public ArenaBossKind Kind;
-        public int Spawned;
-        public Vector2 DashDirection;
-        public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; Spawned = 0; DashDirection = Vector2.Zero; }
+        public ArenaBossComponent(ArenaBossKind kind) { Kind = kind; }
     }
 
     /// <summary>Marks an equal Divider segment; followers become independent heads when separated.</summary>
@@ -20,9 +18,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
 
     /// <summary>Hard Mode Divider summon: a small worm that is not part of the boss's health pool.</summary>
     public struct ArenaWormBroodComponent { }
-
-    /// <summary>Invisible health/progression owner for a Divider made entirely from equal body segments.</summary>
-    public struct ArenaWormControllerComponent { }
 
     /// <summary>Temporary untargetable but harmful duplicate used by the False Mind boss.</summary>
     public struct ArenaBrainGhostComponent
@@ -37,13 +32,12 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         { BrainId = brainId; Offset = offset; Remaining = remaining; ContactCooldown = 0f; DashRemaining = 0f; DashDirection = Vector2.Zero; }
     }
 
+    /// <summary>False Mind state the pattern runner does not own: the creeper shield and the telegraphed teleport spot.</summary>
     public struct ArenaBrainStateComponent
     {
-        public bool PhaseTwo;
-        public float TeleportTimer;
-        public float TeleportTellRemaining;
+        public bool Shielded;
         public Vector2 PendingDestination;
-        public ArenaBrainStateComponent(bool phaseTwo = false) { PhaseTwo = phaseTwo; TeleportTimer = 2.4f; TeleportTellRemaining = 0f; PendingDestination = Vector2.Zero; }
+        public ArenaBrainStateComponent(bool shielded) { Shielded = shielded; PendingDestination = Vector2.Zero; }
     }
 
     public struct ArenaBrainCreeperComponent

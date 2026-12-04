@@ -64,7 +64,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new TargetMovementSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new EscortAllySystem(ArenaEnemyAi.IsSuspended, ArenaEnemyAi.CanBeEscorted));
             systemManager.AddSystem(new LeapAttackSystem(ArenaEnemyAi.IsSuspended));
-            // Data-driven bosses (King, Insect): recipes in ArenaBossRecipes, actions handled by ArenaBossPatternActions.
+            // Data-driven bosses (all five): recipes in ArenaBossRecipes, actions handled by ArenaBossPatternActions.
             systemManager.AddSystem(new BossPatternSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new PeriodicBossActionSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ConfusionZoneSystem(ArenaEnemyAi.IsSuspended));
@@ -76,7 +76,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaContactCooldownSystem());
             systemManager.AddSystem(new ArenaEnemyTellSystem());
             systemManager.AddSystem(new ArenaChargerTrailSystem());
-            systemManager.AddSystem(new ArenaBrainSystem());
+            systemManager.AddSystem(new ArenaBrainSystem()); // False Mind shield, drift and minions
             systemManager.AddSystem(new FollowEntitySystem());
             systemManager.AddSystem(new OrbitEntitySystem());
             systemManager.AddSystem(new ArenaAbilityEffectSystem());
@@ -120,7 +120,6 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaRunSystem(arena));
             systemManager.AddSystem(new ArenaBossSystem(arena));
             systemManager.AddSystem(new ScaleWithHealthSystem());
-            systemManager.AddSystem(new BossPhaseSequenceSystem());
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
             systemManager.AddSystem(new CampaignDialogueSystem());
             systemManager.AddSystem(new UplinkSystem());

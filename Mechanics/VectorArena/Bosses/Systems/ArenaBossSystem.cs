@@ -7,6 +7,7 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
@@ -24,7 +25,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world)) return;
-            UpdateWormControllers(world);
+            // The Divider's bar is the summed health of its segments (Hard Mode brood segments are not pool members).
+            HealthPoolSystem.Aggregate(world);
             foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
@@ -46,24 +48,60 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>Spawns the encounter for <paramref name="kind"/>; Hard Mode picks the HARD MODE variant.</summary>
         public static void SpawnBoss(World world, Rectangle arena, ArenaBossKind kind, bool hard)
         {
-            if (kind == ArenaBossKind.King || kind == ArenaBossKind.Insect) { SpawnPatternBoss(world, arena, kind, hard); return; }
-            if (kind == ArenaBossKind.Eye && hard)
+            switch (kind)
             {
-                // HARD MODE: two Watchers, one shoots, one fires rays. Each has 70% health.
-                var shooter = SpawnClassicBoss(world, arena, kind, -150f, .7f);
-                world.AddComponent(shooter, new TimedTargetedFireComponent(1.5f, 520f, 1f, 175f, Faction.Player, 1, .16f));
-                world.AddComponent(shooter, new AttackWindupComponent(.45f));
-                var rayer = SpawnClassicBoss(world, arena, kind, 150f, .7f);
-                world.AddComponent(rayer, new TimedLineAttackComponent(3.1f, 1200f, 15f, 2f, Faction.Player));
-                // Offset the second Watcher's dash clock so the two chains interleave.
-                world.AddComponent(rayer, new BossPhaseComponent(0, 2.3f));
-                return;
+                case ArenaBossKind.Eye: SpawnWatchers(world, arena, hard); break;
+                case ArenaBossKind.Worm: SpawnDivider(world, arena, hard); break;
+                case ArenaBossKind.Brain: SpawnFalseMind(world, arena, hard); break;
+                default: SpawnPatternBoss(world, arena, kind, hard); break;
             }
-            var boss = SpawnClassicBoss(world, arena, kind, 0f, 1f);
-            if (hard && kind == ArenaBossKind.Worm)
-                world.AddComponent(boss, new PeriodicBossActionComponent(ArenaBossRecipes.WormBrood, 8.5f, 5f, 4f));
-            if (hard && kind == ArenaBossKind.Brain)
-                world.AddComponent(boss, new PeriodicBossActionComponent(ArenaBossRecipes.MindConfuse, 7f, 4.5f, 2f));
+        }
+
+        private static void SpawnWatchers(World world, Rectangle arena, bool hard)
+        {
+            if (!hard) { SpawnWatcher(world, arena, 0f, 1f, 1.4f); return; }
+            // HARD MODE: two Watchers, one shoots, one fires rays. Each has 70% health.
+            var shooter = SpawnWatcher(world, arena, -150f, .7f, 1.4f);
+            world.AddComponent(shooter, new TimedTargetedFireComponent(1.5f, 520f, 1f, 175f, Faction.Player, 1, .16f));
+            world.AddComponent(shooter, new AttackWindupComponent(.45f));
+            // The second Watcher starts its dash chain later so the two chains interleave.
+            var rayer = SpawnWatcher(world, arena, 150f, .7f, 2.3f);
+            world.AddComponent(rayer, new TimedLineAttackComponent(3.1f, 1200f, 15f, 2f, Faction.Player));
+        }
+
+        private static Entity SpawnWatcher(World world, Rectangle arena, float offsetX, float healthScale, float firstDashDelay)
+        {
+            var boss = CreateBossBody(world, arena, ArenaBossKind.Eye, ArenaBossArchetypes.Boss(ArenaBossKind.Eye), offsetX, healthScale);
+            world.AddComponent(boss, new NavigationAssistComponent());
+            world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f));
+            world.AddComponent(boss, new BossPatternRunnerComponent(ArenaBossRecipes.Watcher(), arena, firstDashDelay));
+            return boss;
+        }
+
+        private static void SpawnFalseMind(World world, Rectangle arena, bool hard)
+        {
+            var boss = CreateBossBody(world, arena, ArenaBossKind.Brain, ArenaBossArchetypes.Boss(ArenaBossKind.Brain), 0f, 1f);
+            world.AddComponent(boss, new NavigationAssistComponent());
+            world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .055f, pulseFrequency: 1.35f));
+            world.AddComponent(boss, new BossPatternRunnerComponent(ArenaBossRecipes.FalseMind(), arena));
+            world.AddComponent(boss, new ArenaBrainStateComponent(shielded: true));
+            ArenaBossFactory.SpawnBrainCreepers(world, boss, new Vector2(arena.Center.X, arena.Center.Y));
+            if (hard) world.AddComponent(boss, new PeriodicBossActionComponent(ArenaBossRecipes.MindConfuse, 7f, 4.5f, 2f));
+        }
+
+        /// <summary>An invisible controller owns the Divider's name, bar and defeat; its body is 30 equal segments.</summary>
+        private static void SpawnDivider(World world, Rectangle arena, bool hard)
+        {
+            var definition = ArenaBossArchetypes.Boss(ArenaBossKind.Worm);
+            var controller = world.CreateEntity();
+            world.AddComponent(controller, new PositionComponent(arena.Center.X - definition.Size.X / 2f, arena.Top + 36));
+            world.AddComponent(controller, new StatsComponent(definition.Health, 1f, 0f, 1f));
+            world.AddComponent(controller, new ArenaBossComponent(ArenaBossKind.Worm));
+            world.AddComponent(controller, new BossPresentationComponent(definition.Name));
+            world.AddComponent(controller, new DamageFlashOnHitComponent(Color.White, .12f));
+            world.AddComponent(controller, new HealthPoolComponent());
+            ArenaBossFactory.SpawnWormSegments(world, controller, new Vector2(arena.Center.X, arena.Center.Y));
+            if (hard) world.AddComponent(controller, new PeriodicBossActionComponent(ArenaBossRecipes.WormBrood, 8.5f, 5f, 4f));
         }
 
         private static void SpawnPatternBoss(World world, Rectangle arena, ArenaBossKind kind, bool hard)
@@ -103,85 +141,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return boss;
         }
 
-        private static Entity SpawnClassicBoss(World world, Rectangle _arena, ArenaBossKind kind, float offsetX, float healthScale)
-        {
-            {
-                var definition = ArenaBossArchetypes.Boss(kind);
-                var boss = world.CreateEntity();
-                Vector2 size = definition.Size;
-                world.AddComponent(boss, new PositionComponent(_arena.Center.X - size.X / 2f + offsetX, _arena.Top + 36));
-                world.AddComponent(boss, new VelocityComponent());
-                world.AddComponent(boss, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(boss, new StatsComponent(definition.Health * healthScale, 1f, 0f, 1f));
-                world.AddComponent(boss, new EnemyComponent());
-                world.AddComponent(boss, new FactionComponent(Faction.Enemy));
-                world.AddComponent(boss, new SeekTargetComponent(Faction.Player));
-                world.AddComponent(boss, new DeathDespawnComponent(1f));
-                world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, definition.Speed));
-                world.AddComponent(boss, new ArenaBossComponent(kind));
-                world.AddComponent(boss, new NavigationAssistComponent());
-                world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
-                world.AddComponent(boss, new BossPresentationComponent(definition.Name));
-                world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));
-                world.AddComponent(boss, new ArenaVisualComponent(size, definition.Color, Color.Black, 3f, ArenaGlyphType.Octagon));
-                if (kind == ArenaBossKind.Eye)
-                    world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f));
-                else if (kind == ArenaBossKind.Brain)
-                    world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .055f, pulseFrequency: 1.35f));
-                Vector2 arenaCenter = new Vector2(_arena.Center.X, _arena.Center.Y);
-                if (kind == ArenaBossKind.Worm)
-                {
-                    world.RemoveComponent<ColliderComponent>(boss);
-                    world.RemoveComponent<EnemyComponent>(boss);
-                    world.RemoveComponent<FactionComponent>(boss);
-                    world.RemoveComponent<SeekTargetComponent>(boss);
-                    world.RemoveComponent<DeathDespawnComponent>(boss);
-                    world.RemoveComponent<ArenaEnemyComponent>(boss);
-                    world.RemoveComponent<ArenaVisualComponent>(boss);
-                    world.RemoveComponent<VelocityComponent>(boss);
-                    world.AddComponent(boss, new ArenaWormControllerComponent());
-                    ArenaBossFactory.SpawnWormSegments(world, boss, arenaCenter);
-                }
-                if (kind == ArenaBossKind.Eye)
-                    world.AddComponent(boss, new BossPhaseSequenceComponent(
-                        new[] { "eye-tell", "eye-dash", "eye-tell", "eye-dash", "eye-tell", "eye-dash", "eye-recover" },
-                        new[] { .28f, .42f, .20f, .42f, .20f, .42f, 1.25f }));
-                else if (kind == ArenaBossKind.Brain)
-                {
-                    world.AddComponent(boss, new ArenaBrainStateComponent());
-                    ArenaBossFactory.SpawnBrainCreepers(world, boss, arenaCenter);
-                }
-                else if (kind != ArenaBossKind.Worm)
-                    world.AddComponent(boss, new ChaseTargetComponent(52f));
-                return boss;
-            }
-        }
-
         private static bool HasBoss(World world)
         {
             foreach (var e in world.Query<ArenaBossComponent>())
                 if (!world.TryGetComponent<StatsComponent>(e, out var stats) || !stats.IsDead) return true;
             return false;
-        }
-
-        private static void UpdateWormControllers(World world)
-        {
-            foreach (var controller in world.Query<ArenaWormControllerComponent, StatsComponent>())
-            {
-                float total = 0f, maximum = 0f;
-                foreach (var segment in world.Query<ArenaWormSegmentComponent, StatsComponent>())
-                {
-                    if (world.HasComponent<ArenaWormBroodComponent>(segment)) continue; // Hard Mode summons are not boss health
-                    var stats = world.GetComponent<StatsComponent>(segment);
-                    if (!stats.IsDead) total += Math.Max(0f, stats.Health);
-                    maximum += stats.MaxHealth;
-                }
-                var controllerStats = world.GetComponent<StatsComponent>(controller);
-                controllerStats.MaxHealth = Math.Max(1f, maximum);
-                controllerStats.Health = total;
-                controllerStats.IsDead = total <= 0f;
-                world.AddComponent(controller, controllerStats);
-            }
         }
     }
 }

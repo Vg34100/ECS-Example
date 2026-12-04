@@ -843,14 +843,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             world.AddComponent(boss, new ArenaBossComponent(ArenaBossKind.Eye));
             world.AddComponent(boss, new NavigationAssistComponent());
             world.AddComponent(boss, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 58f));
-            world.AddComponent(boss, new BossPhaseComponent(0, 1.4f));
             world.AddComponent(boss, new BossPresentationComponent("THE WATCHER // PHASE 01: SHIELDED"));
             world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));
             world.AddComponent(boss, new ArenaVisualComponent(new Vector2(104), new Color(220, 72, 92), Color.Black, 3f, ArenaGlyphType.Octagon));
             world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f));
-            world.AddComponent(boss, new BossPhaseSequenceComponent(
-                new[] { "eye-tell", "eye-dash", "eye-tell", "eye-dash", "eye-recover" },
-                rescueRoute ? new[] { .46f, .42f, .34f, .42f, 1.2f } : new[] { .24f, .46f, .18f, .46f, .82f }));
+            world.AddComponent(boss, new BossPatternRunnerComponent(rescueRoute
+                ? ArenaBossRecipes.WatcherChain("THE WATCHER // STORY", .46f, .42f, .34f, .42f, 1.2f)
+                : ArenaBossRecipes.WatcherChain("THE WATCHER // STORY", .24f, .46f, .18f, .46f, .82f), Rectangle.Empty, 1.4f));
         }
 
         private static void SpawnRelay(World world)

@@ -15,7 +15,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
     /// <summary>VECTOR-only construction recipes for boss-owned actors and telegraphs.</summary>
     public static class ArenaBossFactory
     {
-        /// <summary>Builds the Divider from equal, independently damageable linked segments.</summary>
+        /// <summary>Builds the Divider from equal, independently damageable linked segments (members of the controller's health pool).</summary>
         public static void SpawnWormSegments(World world, Entity controller, Vector2 center)
         {
             int leaderId = controller.Id;
@@ -36,6 +36,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 if (i == 0) ArenaEnemyRecipes.AddWormHead(world, segment, 138f, .85f);
                 else world.AddComponent(segment, new FollowEntityComponent(leaderId, 205f, 46f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent(138f));
+                world.AddComponent(segment, new HealthPoolMemberComponent(controller.Id));
                 world.AddComponent(segment, new ArenaVisualComponent(size, new Color(113, 205, 123), Color.Black, 2f, ArenaGlyphType.Hexagon));
                 world.AddComponent(segment, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Wave, bankAngle: .17f, pulseFrequency: 2.4f, phase: i * .48f));
                 leaderId = segment.Id;

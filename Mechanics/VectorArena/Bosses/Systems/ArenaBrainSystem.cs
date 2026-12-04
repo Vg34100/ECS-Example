@@ -9,17 +9,23 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Bosses;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Data;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
-    /// <summary>Owns the False Mind's creeper shield, telegraphs, and clone phase.</summary>
+    /// <summary>
+    /// The False Mind pieces its BossPatternRecipe cannot express: the creeper shield (damage immunity until every
+    /// creeper is dead, which requests the recipe's CLONES phase), the slow drift during the SHIELDED drift step,
+    /// and the creeper / ghost minions.
+    /// </summary>
     public class ArenaBrainSystem
     {
         public void Update(World world, float deltaTime)
         {
             Vector2 playerPosition = Vector2.Zero;
             foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = ArenaWorld.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value); break; }
+            bool suspended = GameplayPause.IsActive(world) || ArenaEnemyAi.IsSuspended(world);
             var remove = new List<Entity>();
             foreach (var brain in world.Query<ArenaBrainStateComponent, PositionComponent, StatsComponent>().ToList())
             {
@@ -31,64 +37,39 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (creep.BrainId != brain.Id) continue;
                     if (world.GetComponent<StatsComponent>(creeper).IsDead) remove.Add(creeper); else alive++;
                 }
-                if (!state.PhaseTwo && alive == 0)
-                {
-                    state.PhaseTwo = true;
-                    world.RemoveComponent<TimedDamageModifierComponent>(brain);
-                    world.RemoveComponent<BossPhaseSequenceComponent>(brain);
-                    world.AddComponent(brain, new ChaseTargetComponent(74f));
-                    state.TeleportTimer = 2.2f;
-                    state.TeleportTellRemaining = 0f;
-                }
-                if (!state.PhaseTwo)
+                if (state.Shielded && alive == 0) DropShield(world, brain, ref state);
+                if (state.Shielded)
                 {
                     world.AddComponent(brain, new TimedDamageModifierComponent(0f, .22f));
                     if (world.TryGetComponent<ArenaVisualComponent>(brain, out var visual)) { visual.FillColor = new Color(164, 92, 220, 110); world.AddComponent(brain, visual); }
-                    var position = world.GetComponent<PositionComponent>(brain);
-                    Vector2 center = ArenaWorld.GetCenter(world, brain, position.Value);
-                    Vector2 toPlayer = playerPosition - center;
-                    if (state.TeleportTellRemaining > 0f)
+                    if (!suspended && world.TryGetComponent<BossPatternRunnerComponent>(brain, out var runner) && runner.CurrentStep?.ActionId == ArenaBossRecipes.MindDrift)
                     {
-                        state.TeleportTellRemaining -= deltaTime;
-                        if (state.TeleportTellRemaining <= 0f)
-                        {
-                            position.Value = state.PendingDestination - new Vector2(46f, 46f);
-                            state.TeleportTimer = 4.0f + (float)Random.Shared.NextDouble() * .8f;
-                        }
-                    }
-                    else
-                    {
+                        var position = world.GetComponent<PositionComponent>(brain);
+                        Vector2 toPlayer = playerPosition - ArenaWorld.GetCenter(world, brain, position.Value);
                         if (toPlayer.LengthSquared() > 36f) position.Value += Vector2.Normalize(toPlayer) * 18f * deltaTime;
-                        state.TeleportTimer -= deltaTime;
-                        if (state.TeleportTimer <= 0f) BeginBrainTeleportTell(world, ref state, playerPosition, 210f, 275f);
-                    }
-                    world.AddComponent(brain, position);
-                }
-                else
-                {
-                    if (world.TryGetComponent<ArenaVisualComponent>(brain, out var visible)) { visible.FillColor = new Color(164, 92, 220); world.AddComponent(brain, visible); }
-                    if (state.TeleportTellRemaining > 0f)
-                    {
-                        state.TeleportTellRemaining -= deltaTime;
-                        if (world.TryGetComponent<VelocityComponent>(brain, out var frozenVelocity)) { frozenVelocity.Value = Vector2.Zero; world.AddComponent(brain, frozenVelocity); }
-                        if (state.TeleportTellRemaining <= 0f)
-                        {
-                            ArenaBossFactory.SpawnBrainGhosts(world, brain, state.PendingDestination);
-                            state.TeleportTimer = 3.1f + (float)Random.Shared.NextDouble() * .75f;
-                            state.PendingDestination = Vector2.Zero;
-                        }
-                    }
-                    else
-                    {
-                        state.TeleportTimer -= deltaTime;
-                        if (state.TeleportTimer <= 0f) BeginBrainTeleportTell(world, ref state, playerPosition, 185f, 245f);
+                        world.AddComponent(brain, position);
                     }
                 }
+                else if (world.TryGetComponent<ArenaVisualComponent>(brain, out var visible)) { visible.FillColor = new Color(164, 92, 220); world.AddComponent(brain, visible); }
                 world.AddComponent(brain, state);
             }
             UpdateCreepers(world, playerPosition, deltaTime, remove);
             UpdateGhosts(world, deltaTime);
             foreach (var entity in remove.Distinct()) if (world.GetEntities().Contains(entity)) world.RemoveEntity(entity);
+        }
+
+        /// <summary>Every creeper is dead: lose the immunity, start chasing, and cut straight to the CLONES phase.</summary>
+        private static void DropShield(World world, Entity brain, ref ArenaBrainStateComponent state)
+        {
+            state.Shielded = false;
+            world.RemoveComponent<TimedDamageModifierComponent>(brain);
+            world.AddComponent(brain, new ChaseTargetComponent(74f));
+            if (world.TryGetComponent<BossPatternRunnerComponent>(brain, out var runner))
+            {
+                runner.RequestedPhase = runner.Recipe.PhaseIndex(ArenaBossRecipes.MindClonesPhase);
+                runner.InterruptStep = true; // a telegraphed teleport is cancelled, not finished
+                world.AddComponent(brain, runner);
+            }
         }
 
         private static void UpdateCreepers(World world, Vector2 playerPosition, float deltaTime, List<Entity> remove)
@@ -139,23 +120,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(ghost, position);
                 world.AddComponent(ghost, ghostData);
             }
-        }
-
-        private static void BeginBrainTeleportTell(World world, ref ArenaBrainStateComponent state, Vector2 playerPosition, float minimumDistance, float maximumDistance)
-        {
-            Vector2 destination = playerPosition;
-            for (int attempt = 0; attempt < 12; attempt++)
-            {
-                float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
-                float distance = minimumDistance + (float)Random.Shared.NextDouble() * (maximumDistance - minimumDistance);
-                destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
-                destination.X = MathHelper.Clamp(destination.X, 60f, 900f);
-                destination.Y = MathHelper.Clamp(destination.Y, 60f, 480f);
-                if (Vector2.Distance(destination, playerPosition) >= minimumDistance * .75f) break;
-            }
-            state.PendingDestination = destination;
-            state.TeleportTellRemaining = .72f;
-            ArenaBossFactory.SpawnTelegraph(world, destination, 64f, .72f);
         }
     }
 }
