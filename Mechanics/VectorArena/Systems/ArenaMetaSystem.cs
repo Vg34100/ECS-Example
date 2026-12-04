@@ -38,6 +38,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public static bool OpenedSettingsFromPause = false;
         private static int _shopScrollOffset = 0;
         private static int _printerTab = 0;
+        /// <summary>First visible card row on the Unit Printer (the grid scrolls once a tab has more than four rows).</summary>
+        private static int _printerFirstRow = 0;
         private MouseState _previousMouse;
         private KeyboardState _previousKeyboard;
         private readonly Action _requestExit;
@@ -95,8 +97,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         bool tabPressed = (keyboard.IsKeyDown(Keys.Tab) && _previousKeyboard.IsKeyUp(Keys.Tab)) ||
                                           (keyboard.IsKeyDown(Keys.E) && _previousKeyboard.IsKeyUp(Keys.E));
                         bool tabBack = (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q));
-                        if (tabPressed) { _printerTab = (_printerTab + 1) % 3; meta.MenuSelection = 0; VectorAudioService.PlayUi(); }
-                        if (tabBack) { _printerTab = (_printerTab + 2) % 3; meta.MenuSelection = 0; VectorAudioService.PlayUi(); }
+                        if (tabPressed) { _printerTab = (_printerTab + 1) % 3; meta.MenuSelection = 0; _printerFirstRow = 0; VectorAudioService.PlayUi(); }
+                        if (tabBack) { _printerTab = (_printerTab + 2) % 3; meta.MenuSelection = 0; _printerFirstRow = 0; VectorAudioService.PlayUi(); }
+                        // Wheel: one row of cards at a time (the grid follows the selection).
+                        if (wheelDelta != 0 && meta.MenuSelection != 999)
+                            meta.MenuSelection = Math.Clamp(meta.MenuSelection + (wheelDelta < 0 ? 3 : -3), 0, Math.Max(0, PrinterCount() - 1));
                     }
 
                     int itemCount = meta.FrontEndScreen == 0 ? 6 :
@@ -309,6 +314,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             {
                                 _printerTab = pointerSelection - 100;
                                 meta.MenuSelection = 0;
+                                _printerFirstRow = 0;
                                 VectorAudioService.PlayUi();
                             }
                             else if (confirm)

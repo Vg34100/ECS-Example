@@ -17,6 +17,39 @@ namespace ECS_Base.Mechanics.UI.Systems
             return -1;
         }
 
+        // Unit printer: a 3-column card grid that scrolls by rows once a tab has more than PrinterVisibleRows rows.
+        public const int PrinterColumns = 3, PrinterVisibleRows = 4;
+
+        /// <summary>Card <paramref name="index"/> with <paramref name="firstRow"/> scrolled to the top (may lie outside the visible rows).</summary>
+        public static Rectangle PrinterCard(Rectangle bounds, int index, int firstRow) =>
+            new Rectangle(bounds.X + 70 + index % PrinterColumns * 177, bounds.Y + 132 + (index / PrinterColumns - firstRow) * 107, 165, 95);
+
+        public static bool PrinterCardVisible(int index, int firstRow)
+        {
+            int row = index / PrinterColumns - firstRow;
+            return index >= 0 && row >= 0 && row < PrinterVisibleRows;
+        }
+
+        /// <summary>The top row to show so <paramref name="selected"/> stays visible, moving as little as possible from <paramref name="firstRow"/>.</summary>
+        public static int PrinterFirstRow(int selected, int count, int firstRow)
+        {
+            int rows = (count + PrinterColumns - 1) / PrinterColumns;
+            int maxFirst = System.Math.Max(0, rows - PrinterVisibleRows);
+            firstRow = System.Math.Clamp(firstRow, 0, maxFirst);
+            if (selected < 0 || selected >= count) return firstRow;
+            int row = selected / PrinterColumns;
+            if (row < firstRow) firstRow = row;
+            else if (row >= firstRow + PrinterVisibleRows) firstRow = row - PrinterVisibleRows + 1;
+            return System.Math.Clamp(firstRow, 0, maxFirst);
+        }
+
+        public static int FindPrinterCard(Rectangle bounds, int count, int firstRow, Point point)
+        {
+            for (int i = 0; i < count; i++)
+                if (PrinterCardVisible(i, firstRow) && PrinterCard(bounds, i, firstRow).Contains(point)) return i;
+            return -1;
+        }
+
         // Key bindings table: one row per action, two slot cells per row, then a reset button.
         public const int BindingsTop = 118, BindingsRowHeight = 44;
 
