@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Collision;
 using ECS_Base.Mechanics.Combat.Components;
+using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
@@ -69,7 +71,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         public void Draw(World world)
         {
             if (_spriteBatch == null) return;
-            bool any = world.Query<ArenaBossTelegraphComponent>().Any() || world.Query<ConfusionZoneComponent>().Any() || world.Query<MovementConfusionComponent>().Any();
+            bool any = world.Query<ArenaBossTelegraphComponent>().Any() || world.Query<ConfusionZoneComponent>().Any() || world.Query<MovementConfusionComponent>().Any()
+                || world.Query<LinkedShieldComponent>().Any() || world.Query<ShockwaveRingComponent>().Any();
             if (!any) return;
             bool steady = ArenaImpactFeedback.ReducedFlashing(world);
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
@@ -100,6 +103,9 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                     }
                 }
             }
+
+            DrawLinkedShields(world, steady);
+            DrawShockwaves(world, steady);
 
             foreach (var entity in world.Query<ArenaBossTelegraphComponent, PositionComponent>())
             {
@@ -166,6 +172,54 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 }
             }
             _spriteBatch.End();
+        }
+
+        /// <summary>A shielded core: a faint bubble and a thin tether to every living link (fragment) holding it up.</summary>
+        private void DrawLinkedShields(World world, bool steady)
+        {
+            var magenta = new Color(236, 92, 214);
+            foreach (var owner in world.Query<LinkedShieldComponent, PositionComponent>())
+            {
+                var shield = world.GetComponent<LinkedShieldComponent>(owner);
+                if (!shield.Shielded || (world.TryGetComponent<StatsComponent>(owner, out var ownerStats) && ownerStats.IsDead)) continue;
+                Vector2 center = ArenaWorld.GetCenter(world, owner, world.GetComponent<PositionComponent>(owner).Value);
+                float radius = EntityBounds.Radius(world, owner) + 14f;
+                float shimmer = steady ? 0f : .04f * MathF.Sin(_time * 4.2f);
+                DrawDisc(center, radius, magenta * (.10f + shimmer));
+                DrawRing(center, radius, magenta * .75f, 2f, dashed: true, rotation: _time * .9f);
+                foreach (var link in world.Query<ShieldLinkComponent, PositionComponent>())
+                {
+                    if (world.GetComponent<ShieldLinkComponent>(link).OwnerId != owner.Id) continue;
+                    if (world.TryGetComponent<StatsComponent>(link, out var linkStats) && linkStats.IsDead) continue;
+                    Vector2 from = ArenaWorld.GetCenter(world, link, world.GetComponent<PositionComponent>(link).Value);
+                    Vector2 dir = center - from;
+                    if (dir.LengthSquared() < 1f) continue;
+                    DrawLine(from, center - Vector2.Normalize(dir) * radius, magenta * .32f, 1.5f);
+                }
+            }
+        }
+
+        /// <summary>Shockwave rings: a pale outline while waiting, then a bright rim with its safe gap left open.</summary>
+        private void DrawShockwaves(World world, bool steady)
+        {
+            var magenta = new Color(236, 92, 214);
+            foreach (var entity in world.Query<ShockwaveRingComponent, PositionComponent>())
+            {
+                var ring = world.GetComponent<ShockwaveRingComponent>(entity);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                if (!ring.IsExpanding) { DrawRing(center, ring.Radius + 6f, magenta * .35f, 1.5f, dashed: true, rotation: _time * 2f); continue; }
+                float fade = 1f - .55f * ring.Progress;
+                int segments = Math.Clamp((int)(ring.Radius * .35f), 24, 120);
+                for (int i = 0; i < segments; i++)
+                {
+                    float a0 = i * MathF.Tau / segments, a1 = (i + 1) * MathF.Tau / segments;
+                    if (ShockwaveRingSystem.InGap(ring, (a0 + a1) * .5f)) continue;
+                    Vector2 p0 = center + new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * ring.Radius;
+                    Vector2 p1 = center + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * ring.Radius;
+                    DrawLine(p0, p1, magenta * (.22f * fade), ring.Thickness);
+                    DrawLine(p0, p1, Color.Lerp(magenta, Color.White, .45f) * fade, 3f);
+                }
+            }
         }
 
         private void DrawDisc(Vector2 center, float radius, Color color)

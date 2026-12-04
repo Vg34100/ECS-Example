@@ -62,8 +62,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _arena = arena;
         }
 
+        private float _clock;
+
         public void Update(World world, float deltaTime)
         {
+            _clock += deltaTime;
             foreach (var entity in world.Query<ArenaVisualComponent>())
             {
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
@@ -485,6 +488,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Color ring = checkpoint.Reached ? new Color(117, 240, 160, 200) : new Color(110, 150, 175, 110);
                 DrawPolygon(Octagon(center, 18f), ring, checkpoint.Reached ? 2f : 1.2f);
             }
+
+            DrawStoryAct3(world);
 
             // Exit Beacons: glowing golden extraction portal
             foreach (var exitEntity in world.Query<ArenaStoryExitBeaconComponent, PositionComponent>())
@@ -1040,6 +1045,63 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             for (int i = 0; i < points.Length; i++)
                 scaled[i] = center + (points[i] - center) * scale;
             return scaled;
+        }
+
+        /// <summary>
+        /// Act III markers: route waypoints (FALSE SIGNAL; the lure flickers in the false voice's colour) and the closing
+        /// throne room (THE THRONE): the outside is dimmed, the live edge glows, the next edge flickers while it is telegraphed.
+        /// </summary>
+        private void DrawStoryAct3(World world)
+        {
+            foreach (var entity in world.Query<StoryWaypointComponent, PositionComponent>())
+            {
+                var waypoint = world.GetComponent<StoryWaypointComponent>(entity);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                Color color = waypoint.Color;
+                if (!waypoint.Genuine && (int)(_clock * 7f) % 5 == 0) color = Color.Lerp(color, new Color(236, 92, 214), .55f);
+                float alpha = waypoint.Reached ? .3f : .85f;
+                float bob = MathF.Sin(_clock * 3f) * 6f;
+                DrawPolygon(Octagon(center, 26f), color * alpha, 2f);
+                // A chevron pointing up the corridor.
+                Vector2 tip = center + new Vector2(0f, -46f + bob);
+                DrawLine(tip, tip + new Vector2(-16f, 16f), color * alpha, 3f);
+                DrawLine(tip, tip + new Vector2(16f, 16f), color * alpha, 3f);
+                if (!waypoint.Reached) DrawSmoothCircle(center, 10f, new Color(color.R, color.G, color.B, (byte)70));
+            }
+
+            foreach (var entity in world.Query<ShrinkingBoundsComponent>())
+            {
+                var bounds = world.GetComponent<ShrinkingBoundsComponent>(entity);
+                Rectangle area = bounds.Current;
+                var shade = new Color(6, 4, 10, 170);
+                const int far = 4000;
+                _spriteBatch.Draw(_pixel, new Rectangle(area.Left - far, area.Top - far, far * 2 + area.Width, far), shade);
+                _spriteBatch.Draw(_pixel, new Rectangle(area.Left - far, area.Bottom, far * 2 + area.Width, far), shade);
+                _spriteBatch.Draw(_pixel, new Rectangle(area.Left - far, area.Top, far, area.Height), shade);
+                _spriteBatch.Draw(_pixel, new Rectangle(area.Right, area.Top, far, area.Height), shade);
+                var gold = new Color(244, 196, 82);
+                DrawRectOutline(area, bounds.State == ShrinkingBoundsState.Closing ? new Color(255, 120, 96) : gold, 3f);
+                if (bounds.State == ShrinkingBoundsState.Warning)
+                {
+                    bool flick = (int)(_clock * 10f) % 2 == 0;
+                    var warn = new Color(255, 96, 96, flick ? 200 : 90);
+                    DrawRectOutline(bounds.Next, warn, 2f);
+                    // Hatch the strip that is about to close.
+                    var band = new Color(255, 80, 80, (int)(28 + 30 * bounds.StateProgress));
+                    _spriteBatch.Draw(_pixel, new Rectangle(area.Left, area.Top, area.Width, Math.Max(0, bounds.Next.Top - area.Top)), band);
+                    _spriteBatch.Draw(_pixel, new Rectangle(area.Left, bounds.Next.Bottom, area.Width, Math.Max(0, area.Bottom - bounds.Next.Bottom)), band);
+                    _spriteBatch.Draw(_pixel, new Rectangle(area.Left, bounds.Next.Top, Math.Max(0, bounds.Next.Left - area.Left), bounds.Next.Height), band);
+                    _spriteBatch.Draw(_pixel, new Rectangle(bounds.Next.Right, bounds.Next.Top, Math.Max(0, area.Right - bounds.Next.Right), bounds.Next.Height), band);
+                }
+            }
+        }
+
+        private void DrawRectOutline(Rectangle r, Color color, float thickness)
+        {
+            DrawLine(new Vector2(r.Left, r.Top), new Vector2(r.Right, r.Top), color, thickness);
+            DrawLine(new Vector2(r.Left, r.Bottom), new Vector2(r.Right, r.Bottom), color, thickness);
+            DrawLine(new Vector2(r.Left, r.Top), new Vector2(r.Left, r.Bottom), color, thickness);
+            DrawLine(new Vector2(r.Right, r.Top), new Vector2(r.Right, r.Bottom), color, thickness);
         }
 
         private static Vector2[] Octagon(Vector2 center, float radius)

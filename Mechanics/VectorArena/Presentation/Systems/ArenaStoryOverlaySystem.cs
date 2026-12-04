@@ -1,3 +1,4 @@
+using System.Linq;
 using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.Campaign.Components;
 using ECS_Base.Mechanics.Core;
@@ -62,14 +63,19 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 DrawPortrait(new Vector2(panel.X + 27, panel.Center.Y), voice, false);
                 if (ArenaStorySystem.CurrentMission(world)?.Boss != null) DrawPortrait(new Vector2(panel.Right - 27, panel.Center.Y), new Color(220, 72, 92), true);
             }
-            foreach (var relay in world.Query<ArenaStoryRelayComponent>())
+            // One integrity bar per relay (LAST RELAY has three side by side; a locked relay's bar turns gold).
+            var relays = world.Query<ArenaStoryRelayComponent>().ToList();
+            for (int r = 0; r < relays.Count; r++)
             {
+                var relay = relays[r];
                 float integrity = MathHelper.Clamp(world.GetComponent<ArenaStoryRelayComponent>(relay).Integrity / 100f, 0f, 1f);
-                var frame = new Rectangle(390, 82, 500, 14);
+                int width = (500 - (relays.Count - 1) * 12) / relays.Count;
+                var frame = new Rectangle(390 + r * (width + 12), 82, width, 14);
+                bool locked = world.TryGetComponent<ECS_Base.Mechanics.VectorArena.Story.Components.UplinkZoneComponent>(relay, out var relayZone) && relayZone.IsCaptured;
                 Anchor(frame.Center.ToVector2());
                 _spriteBatch.Draw(_pixel, new Rectangle(frame.X - 2, frame.Y - 2, frame.Width + 4, frame.Height + 4), new Color(5, 12, 19, 240));
                 _spriteBatch.Draw(_pixel, frame, new Color(21, 53, 61, 235));
-                _spriteBatch.Draw(_pixel, new Rectangle(frame.X + 2, frame.Y + 2, (int)((frame.Width - 4) * integrity), frame.Height - 4), integrity > .5f ? new Color(101, 226, 238) : new Color(255, 169, 105));
+                _spriteBatch.Draw(_pixel, new Rectangle(frame.X + 2, frame.Y + 2, (int)((frame.Width - 4) * integrity), frame.Height - 4), locked ? new Color(255, 225, 120) : integrity > .5f ? new Color(101, 226, 238) : new Color(255, 169, 105));
             }
             foreach (var storyEntity in world.Query<ArenaStoryComponent>())
             {

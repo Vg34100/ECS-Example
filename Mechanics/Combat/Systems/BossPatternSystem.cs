@@ -62,6 +62,14 @@ namespace ECS_Base.Mechanics.Combat.Systems
                     AdvancePhase(ref runner, world, entity);
                 }
             }
+            // A health gate that must not wait for the step to finish.
+            var gated = runner.CurrentPhase;
+            if (gated != null && gated.InterruptBelowHealth && gated.ExitBelowHealth > 0f && HealthFraction(world, entity) < gated.ExitBelowHealth)
+            {
+                if (runner.StepStarted && runner.CurrentStep?.Kind == BossStepKind.Windup && world.TryGetComponent<AttackWindupComponent>(entity, out var abandoned))
+                { abandoned.Remaining = 0f; world.AddComponent(entity, abandoned); }
+                AdvancePhase(ref runner, world, entity);
+            }
             // Guard against empty phases: skip forward at most once per phase.
             for (int guard = 0; guard <= runner.Recipe.Phases.Length && runner.CurrentStep == null; guard++)
                 AdvancePhase(ref runner, world, entity);
@@ -152,6 +160,9 @@ namespace ECS_Base.Mechanics.Combat.Systems
 
         private static void BeginStep(World world, Entity entity, ref BossPatternRunnerComponent runner, BossPatternStep step, Vector2 self, Vector2 target)
         {
+            var phase = runner.CurrentPhase;
+            if (runner.StepIndex == 0 && runner.Loop == 0 && phase != null && !string.IsNullOrEmpty(phase.EnterActionId))
+                Emit(world, entity, phase.EnterActionId, self, runner.AimDirection, phase.EnterMagnitude);
             runner.StepStarted = true;
             runner.StepTimer = step.Duration + (step.DurationJitter > 0f ? (float)Random.Shared.NextDouble() * step.DurationJitter : 0f);
             runner.StepOrigin = self;

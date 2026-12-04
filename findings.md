@@ -147,6 +147,19 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - **Note (2026-12-04):** `HealthPoolSystem` sums members still in the world, and `ArenaDeathSystem` removes dead segments, so the controller's `HealthPercentage` does not fall in step with damage. Story THE DIVIDER measures "half" against the health it had when it spawned. Any "boss at N%" rule for a pooled boss must do the same.
 
+### Arcade bosses in Story sectors acted inside the 960x540 Arcade arena
+
+- **Symptom:** (found while building Act III) a False Mind in a Story sector would telegraph and teleport into the top-left 960x540 of the map, Insect lane telegraphs were 960 px long whatever the sector, and boss minions were clamped to the Arcade arena.
+- **Cause:** `ArenaBossPatternActions` clamped teleports, minion rings, edge summons and lane lengths to a hard-coded `Arena = (0, 0, 960, 540)`.
+- **Fix:** Actions use the boss's `BossPatternRunnerComponent.Bounds` when set (`ArenaBossPatternActions.AreaOf`), else the Arcade arena. Story scripts spawn Arcade bosses with the sector area as bounds (`Act3Kit.SpawnBoss`); THE THRONE updates the King's bounds as the room closes.
+- **Guardrail:** Boss actions never assume the Arcade arena: take the area from the runner. A Story boss built with `Rectangle.Empty` bounds (the Act I Watcher) must only use steps that do not aim or clamp (Coast).
+
+### Story tests raced on the static save store
+
+- **Symptom:** Story tests failed at random (a route read back as 0, a boss missing) when several Story test classes existed.
+- **Cause:** `StoryProgress.Store` is static and each test class swaps it in its constructor; xUnit runs classes in parallel.
+- **Guardrail:** Every test class that swaps `StoryProgress.Store` (or `StoryProgress.Campaign`) is in `[Collection("StoryProgress")]`.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

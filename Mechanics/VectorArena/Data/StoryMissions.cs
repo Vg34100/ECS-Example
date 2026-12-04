@@ -160,17 +160,16 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             },
         };
 
-        /// <summary>Acts after the first, each in its own file (Data/StoryMissionsAct2.cs ...): one line per act.</summary>
-        private static readonly (StoryAct Act, StoryMission[] Missions)[] LaterActs =
-        {
-            (VectorStoryAct2.Act, VectorStoryAct2.Missions),
-        };
+        /// <summary>Joins act / mission arrays, ordered by act (stable: missions keep their order inside an act).</summary>
+        private static T[] InActOrder<T>(System.Func<T, int> act, params T[][] parts) =>
+            System.Linq.Enumerable.ToArray(System.Linq.Enumerable.OrderBy(System.Linq.Enumerable.SelectMany(parts, p => p), act));
 
         public static readonly StoryCampaign Campaign = new StoryCampaign
         {
             Title = "VECTOR",
-            Acts = Acts.Concat(LaterActs.Select(a => a.Act)).ToArray(),
-            Missions = Missions.Concat(LaterActs.SelectMany(a => a.Missions)).ToArray(),
+            // Later acts register here, one array each; missions are put in act order, so the order of the arrays does not matter.
+            Acts = InActOrder(a => a.Number, Acts, new[] { VectorStoryAct2.Act }, VectorStoryAct3.Acts),
+            Missions = InActOrder(m => m.Act, Missions, VectorStoryAct2.Missions, VectorStoryAct3.Missions),
             PlannedActs = 3,
             EndingTitle = "THE GRID IS LIT",
             EndingLine = "Every relay. Every sector.",

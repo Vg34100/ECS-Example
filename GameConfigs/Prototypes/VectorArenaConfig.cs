@@ -100,6 +100,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaEnemyTellSystem());
             systemManager.AddSystem(new ArenaChargerTrailSystem());
             systemManager.AddSystem(new ArenaBrainSystem()); // False Mind shield, drift and minions
+            systemManager.AddSystem(new ArenaChorusSystem()); // THE CHORUS fragment ring, dash chains, splits, blinks
+            systemManager.AddSystem(new LinkedShieldSystem()); // cores shielded while their links live (Chorus)
             systemManager.AddSystem(new FollowEntitySystem());
             systemManager.AddSystem(new OrbitEntitySystem());
             systemManager.AddSystem(new ArenaAbilityEffectSystem());
@@ -120,6 +122,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaAttachedHazardSystem());
             systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem,
                 (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) ArenaImpactFeedback.PlayerHurt(w, target, direction); }));
+            systemManager.AddSystem(new ShockwaveRingSystem(statsSystem, ArenaEnemyAi.IsSuspended,
+                (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) { VectorAudioService.PlayHit(); ArenaImpactFeedback.PlayerHurt(w, target, direction); } }));
             systemManager.AddSystem(new LinkedBeamSystem(statsSystem, ArenaEnemyAi.IsSuspended,
                 (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) ArenaImpactFeedback.PlayerHurt(w, target, direction); }));
             systemManager.AddSystem(new ArenaProjectileSystem());
@@ -129,7 +133,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new ArenaProjectileWallCleanupSystem(arena));
             systemManager.AddSystem(new CollisionSystem());
-            systemManager.AddSystem(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? null : ArenaWorld.NavigationBounds(world)));
+            // Story sectors are walled, so confinement is off there, except inside a closing arena (THE THRONE).
+            systemManager.AddSystem(new ShrinkingBoundsSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? ShrinkingBoundsSystem.Current(world) : ArenaWorld.NavigationBounds(world)));
             systemManager.AddSystem(new CollapsingFloorSystem(ArenaEnemyAi.IsSuspended, // Story COLLAPSE
                 (w, walker, safe) => ECS_Base.Mechanics.VectorArena.Story.Missions.CollapseMission.OnFell(w, walker, safe, statsSystem),
                 (w, walker) => w.TryGetComponent<ArenaDashComponent>(walker, out var dash) && dash.IsDashing));

@@ -38,12 +38,36 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         /// <summary>Arcade rotation: every 5th wave, Watcher, Divider, False Mind, King, Insect, then repeat.</summary>
-        public static ArenaBossKind BossForWave(int wave) => (ArenaBossKind)((Math.Max(5, wave) / 5 - 1) % BossCount);
+        public static ArenaBossKind BossForWave(int wave) => (ArenaBossKind)((Math.Max(5, wave) / 5 - 1) % ArcadeBossCount);
 
         /// <summary>The wave that schedules <paramref name="kind"/> first (sandbox uses it to summon a boss).</summary>
         public static int WaveForBoss(ArenaBossKind kind) => ((int)kind + 1) * 5;
 
+        /// <summary>Every boss (the sandbox lists them all).</summary>
         public static int BossCount => Enum.GetValues(typeof(ArenaBossKind)).Length;
+
+        /// <summary>Bosses in the Arcade wave rotation: the first five. THE CHORUS is Story's final boss and only
+        /// appears in Arcade through the sandbox or the dev warp.</summary>
+        public const int ArcadeBossCount = 5;
+
+        public static bool IsInArcadeRotation(ArenaBossKind kind) => (int)kind < ArcadeBossCount;
+
+        /// <summary>
+        /// Sandbox / dev warp: a rotation boss is scheduled by moving the run to its wave (the normal spawn path); any
+        /// other boss spawns right away and the current wave is marked as having had its boss.
+        /// </summary>
+        public static void Summon(World world, Rectangle arena, ArenaBossKind kind, bool hard)
+        {
+            foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
+            {
+                var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                run.SpawnRemaining = 0;
+                if (IsInArcadeRotation(kind)) { run.Wave = WaveForBoss(kind); run.BossSpawnedWave = -1; }
+                else run.BossSpawnedWave = run.Wave;
+                world.AddComponent(runEntity, run);
+            }
+            if (!IsInArcadeRotation(kind)) SpawnBoss(world, arena, kind, hard);
+        }
 
         /// <summary>Spawns the encounter for <paramref name="kind"/>; Hard Mode picks the HARD MODE variant.</summary>
         public static void SpawnBoss(World world, Rectangle arena, ArenaBossKind kind, bool hard)
@@ -53,6 +77,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaBossKind.Eye: SpawnWatchers(world, arena, hard); break;
                 case ArenaBossKind.Worm: SpawnDivider(world, arena, hard); break;
                 case ArenaBossKind.Brain: SpawnFalseMind(world, arena, hard); break;
+                case ArenaBossKind.Chorus: SpawnChorus(world, arena, hard); break;
                 default: SpawnPatternBoss(world, arena, kind, hard); break;
             }
         }
@@ -87,6 +112,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(boss, new ArenaBrainStateComponent(shielded: true));
             ArenaBossFactory.SpawnBrainCreepers(world, boss, new Vector2(arena.Center.X, arena.Center.Y));
             if (hard) world.AddComponent(boss, new PeriodicBossActionComponent(ArenaBossRecipes.MindConfuse, 7f, 4.5f, 2f));
+        }
+
+        /// <summary>THE CHORUS: a white core (shielded by its fragments) driven by ArenaBossRecipes.Chorus, starting mid-arena.</summary>
+        private static void SpawnChorus(World world, Rectangle arena, bool hard)
+        {
+            var definition = ArenaBossArchetypes.Boss(ArenaBossKind.Chorus);
+            var boss = CreateBossBody(world, arena, ArenaBossKind.Chorus, definition, 0f, 1f);
+            var position = world.GetComponent<PositionComponent>(boss);
+            position.Value = new Vector2(arena.Center.X, arena.Center.Y) - definition.Size / 2f;
+            world.AddComponent(boss, position);
+            world.AddComponent(boss, new AttackWindupComponent(.5f));
+            world.AddComponent(boss, new LinkedShieldComponent());
+            world.AddComponent(boss, new ArenaChorusStateComponent(hard));
+            world.AddComponent(boss, new BossPatternRunnerComponent(ArenaBossRecipes.Chorus(hard), arena, 1.4f));
+            world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .05f, pulseFrequency: 1.6f));
         }
 
         /// <summary>An invisible controller owns the Divider's name, bar and defeat; its body is 30 equal segments.</summary>

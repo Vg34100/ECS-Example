@@ -29,7 +29,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// "settings" never plays: it opens Settings, then Controls, and rebinds Dash to Space (in the sandboxed save) for footage.
     /// "tutorial" queues the Arcade first-run tutorial and plays through it (every other bot skips it with [TAB]).
     /// "tutorial" queues the Arcade first-run tutorial and plays through it (every other bot skips it with [TAB]).
-    /// Dev shortcut: "boss-&lt;kind&gt;" (eye, worm, brain, king, insect) jumps straight to that boss's wave;
+    /// Dev shortcut: "boss-&lt;kind&gt;" (eye, worm, brain, king, insect, chorus) jumps straight to that boss's wave
+    /// (THE CHORUS is not in the wave rotation: it is spawned on the spot);
     /// "hardboss-&lt;kind&gt;" does the same with Arcade Hard Mode on.
     /// Story: "story-&lt;n&gt;" unlocks (sandboxed save) and launches Story mission n (1-based) and plays it toward its
     /// objectives (shoots nodes, syncs pylons, waits out lasers, heads for the exit); "story-select" opens Story from the
@@ -142,10 +143,11 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 if (m.HardMode != _hardMode) { m.HardMode = _hardMode; world.AddComponent(meta, m); }
             }
             if (state != "playing") return;
-            foreach (var run in world.Query<ArenaRunComponent>())
+            ArenaBossSystem.Summon(world, ArenaWorld.NavigationBounds(world), _bossWarp.Value, _hardMode);
+            foreach (var run in world.Query<ArenaRunComponent>().ToList())
             {
                 var r = world.GetComponent<ArenaRunComponent>(run);
-                r.Wave = ArenaBossSystem.WaveForBoss(_bossWarp.Value); r.SpawnRemaining = 0; r.BossSpawnedWave = -1; r.Intermission = 5f;
+                r.Intermission = 5f;
                 world.AddComponent(run, r);
             }
             _warped = true;
@@ -411,6 +413,15 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             {
                 if (world.GetComponent<UplinkZoneComponent>(zone).IsCaptured) continue;
                 Vector2 c = world.GetComponent<PositionComponent>(zone).Value + new Vector2(12f);
+                float d = Vector2.Distance(c, self);
+                if (d < best) { best = d; goal = c; }
+            }
+            if (best < float.MaxValue) return true;
+            // Route markers (FALSE SIGNAL): the nearest one not reached yet.
+            foreach (var marker in world.Query<StoryWaypointComponent, PositionComponent>())
+            {
+                if (world.GetComponent<StoryWaypointComponent>(marker).Reached) continue;
+                Vector2 c = world.GetComponent<PositionComponent>(marker).Value;
                 float d = Vector2.Distance(c, self);
                 if (d < best) { best = d; goal = c; }
             }
