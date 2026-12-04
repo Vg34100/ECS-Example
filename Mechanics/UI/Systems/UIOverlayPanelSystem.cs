@@ -141,6 +141,11 @@ namespace ECS_Base.Mechanics.UI.Systems
                     DrawSettingsLayout(spriteBatch, font, menu);
                     continue;
                 }
+                if (menu.UseMissionSelectLayout)
+                {
+                    DrawMissionSelectLayout(spriteBatch, font, menu);
+                    continue;
+                }
 
                 // (Full-screen layouts draw their own frame; the level-up cards used to show this title faintly behind theirs.)
                 if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout && !menu.UseStoryLayout && !menu.UseFirmwareLayout && !menu.UsePrinterLayout && !menu.UsePauseLayout && !menu.UseResultsLayout && !menu.UseLargeCardLayout)
@@ -805,24 +810,44 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawText(spriteBatch, font, menu.Entries.Length > 7 ? menu.Entries[7] : "MAIN MENU", new Vector2(mainMenu.Center.X, mainMenu.Y + 9), new Color(237, 252, 255), 1.15f, TextAlignment.Center);
         }
 
+        /// <summary>
+        /// Briefing / card screen. SideTitle is the line under the logo. With EntryMaxRanks[0] = n it draws an n-node route
+        /// map (EntryCurrentRanks[0] = current node) and the briefing panel; without, a centred card (Title + Details[0]).
+        /// With several entries, the panel shows Details[SelectedIndex] (one description per choice).
+        /// </summary>
         private void DrawStoryLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
             spriteBatch.Draw(_pixel, menu.Bounds, new Color(11, 14, 25, 246));
             DrawText(spriteBatch, font, "VECTOR", new Vector2(menu.Bounds.Center.X, 72), new Color(215, 236, 255), 3.25f, TextAlignment.Center);
-            DrawText(spriteBatch, font, "PILOT EPISODE // TRANSMISSION 01", new Vector2(menu.Bounds.Center.X, 122), new Color(130, 192, 222), .78f, TextAlignment.Center);
+            if (!string.IsNullOrEmpty(menu.SideTitle))
+                DrawText(spriteBatch, font, menu.SideTitle, new Vector2(menu.Bounds.Center.X, 122), new Color(130, 192, 222), .78f, TextAlignment.Center);
+            int nodes = menu.EntryMaxRanks != null && menu.EntryMaxRanks.Length > 0 ? menu.EntryMaxRanks[0] : 0;
             var panel = new Rectangle(180, 174, 920, 330);
             DrawPanel(spriteBatch, panel, new Color(24, 37, 55, 248), new Color(119, 190, 219));
-            DrawText(spriteBatch, font, menu.Title, new Vector2(panel.X + 42, panel.Y + 38), new Color(255, 213, 116), 2.0f);
-            if (menu.Details != null && menu.Details.Length > 0)
-                DrawWrappedText(spriteBatch, font, menu.Details[0], new Rectangle(panel.X + 44, panel.Y + 96, 520, 145), new Color(218, 232, 245), 1.0f);
-            DrawPreviewShape(spriteBatch, new Vector2(panel.Right - 176, panel.Center.Y), UIPreviewShape.Diamond, new Color(135, 215, 244), 6.2f);
-            int mission = menu.EntryCurrentRanks != null && menu.EntryCurrentRanks.Length > 0 ? Math.Clamp(menu.EntryCurrentRanks[0], 0, 4) : 0;
-            int mapY = 515;
-            spriteBatch.Draw(_pixel, new Rectangle(355, mapY, 570, 2), new Color(67, 117, 143));
-            for (int node = 0; node < 5; node++)
+            int detail = menu.Entries.Length > 1 && menu.Details != null && menu.SelectedIndex >= 0 && menu.SelectedIndex < menu.Details.Length ? menu.SelectedIndex : 0;
+            string body = menu.Details != null && menu.Details.Length > detail ? menu.Details[detail] : string.Empty;
+            if (nodes > 0)
             {
-                Color nodeColor = node < mission ? new Color(105, 195, 208) : node == mission ? new Color(255, 216, 119) : new Color(57, 76, 96);
-                DrawPreviewShape(spriteBatch, new Vector2(355 + node * 142, mapY + 1), node == 4 ? UIPreviewShape.Octagon : UIPreviewShape.Diamond, nodeColor, node == mission ? 1.55f : 1.12f);
+                DrawText(spriteBatch, font, menu.Title, new Vector2(panel.X + 42, panel.Y + 38), new Color(255, 213, 116), 2.0f);
+                DrawWrappedText(spriteBatch, font, body, new Rectangle(panel.X + 44, panel.Y + 96, 520, 210), new Color(218, 232, 245), 1.0f);
+                DrawPreviewShape(spriteBatch, new Vector2(panel.Right - 176, panel.Center.Y), UIPreviewShape.Diamond, new Color(135, 215, 244), 6.2f);
+                int current = menu.EntryCurrentRanks != null && menu.EntryCurrentRanks.Length > 0 ? Math.Clamp(menu.EntryCurrentRanks[0], 0, nodes - 1) : 0;
+                int mapY = 515, mapLeft = 355, mapWidth = 570;
+                float step = nodes > 1 ? mapWidth / (float)(nodes - 1) : 0f;
+                spriteBatch.Draw(_pixel, new Rectangle(mapLeft, mapY, mapWidth, 2), new Color(67, 117, 143));
+                for (int node = 0; node < nodes; node++)
+                {
+                    Color nodeColor = node < current ? new Color(105, 195, 208) : node == current ? new Color(255, 216, 119) : new Color(57, 76, 96);
+                    var center = new Vector2(nodes > 1 ? mapLeft + node * step : mapLeft + mapWidth / 2f, mapY + 1);
+                    DrawPreviewShape(spriteBatch, center, node == nodes - 1 ? UIPreviewShape.Octagon : UIPreviewShape.Diamond, nodeColor, node == current ? 1.55f : 1.12f);
+                }
+            }
+            else
+            {
+                // Card: big centred title, then the body (credits use one line per \n).
+                DrawWrappedText(spriteBatch, font, menu.Title, new Rectangle(panel.X + 40, panel.Y + 40, panel.Width - 80, 110), new Color(255, 213, 116), 1.9f);
+                spriteBatch.Draw(_pixel, new Rectangle(panel.Center.X - 120, panel.Y + 150, 240, 1), new Color(119, 190, 219));
+                DrawWrappedText(spriteBatch, font, body, new Rectangle(panel.X + 60, panel.Y + 172, panel.Width - 120, panel.Height - 186), new Color(218, 232, 245), 1.0f);
             }
             bool routeChoice = menu.Entries.Length > 1;
             for (int i = 0; i < Math.Max(1, menu.Entries.Length); i++)
@@ -831,9 +856,75 @@ namespace ECS_Base.Mechanics.UI.Systems
                 bool hover = launch.Contains(UIScaling.MenuPointer(InputDevices.Mouse().Position));
                 bool selected = menu.SelectedIndex == i;
                 DrawPanel(spriteBatch, launch, hover || selected ? new Color(48, 100, 119) : new Color(31, 66, 83), hover || selected ? new Color(225, 252, 255) : new Color(137, 214, 237));
-                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(launch.Center.X, launch.Y + 13), Color.White, routeChoice ? 1.0f : 1.35f, TextAlignment.Center);
+                if (i < menu.Entries.Length)
+                    DrawText(spriteBatch, font, menu.Entries[i], new Vector2(launch.Center.X, launch.Y + 13), Color.White, routeChoice ? 1.0f : 1.35f, TextAlignment.Center);
             }
-            DrawText(spriteBatch, font, "ENTER / A TO DEPLOY     BACK TO RETURN", new Vector2(menu.Bounds.Center.X, 635), new Color(142, 171, 194), .68f, TextAlignment.Center);
+            DrawText(spriteBatch, font, routeChoice ? "LEFT / RIGHT TO CHOOSE     ENTER / A TO CONFIRM     BACK TO RETURN" : "ENTER / A TO CONTINUE     BACK TO RETURN",
+                new Vector2(menu.Bounds.Center.X, 635), new Color(142, 171, 194), .68f, TextAlignment.Center);
+        }
+
+        /// <summary>Sectioned list with completion ticks (see UISelectionMenuComponent.UseMissionSelectLayout).</summary>
+        private void DrawMissionSelectLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(11, 14, 25, 248));
+            DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 18), new Color(130, 192, 222), .78f, TextAlignment.Center);
+            if (!string.IsNullOrEmpty(menu.SideTitle))
+                DrawText(spriteBatch, font, menu.SideTitle, new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 46), new Color(255, 213, 116), 1.3f, TextAlignment.Center);
+            if (!string.IsNullOrEmpty(menu.StatusText))
+                DrawText(spriteBatch, font, menu.StatusText, new Vector2(menu.Bounds.Right - 40, menu.Bounds.Y + 22), new Color(255, 215, 115), .72f, TextAlignment.Right);
+            int count = menu.Entries?.Length ?? 0;
+            var sections = menu.SettingSections;
+            for (int i = 0; i < count; i++)
+            {
+                if (sections != null && i < sections.Length && !string.IsNullOrEmpty(sections[i]))
+                {
+                    var strip = UIMenuGeometry.SettingsSection(menu.Bounds, sections, i);
+                    DrawText(spriteBatch, font, sections[i], new Vector2(strip.X + 2, strip.Y + 6), SettingsMuted, .72f);
+                    float textWidth = UIFonts.Measure(font, sections[i], .75f).X;
+                    int lineX = strip.X + (int)textWidth + 14;
+                    spriteBatch.Draw(_pixel, new Rectangle(lineX, strip.Y + 13, strip.Right - lineX, 1), new Color(58, 68, 88));
+                }
+                var row = UIMenuGeometry.SettingsRow(menu.Bounds, sections, i);
+                bool selected = i == menu.SelectedIndex;
+                bool locked = menu.SettingDisabled != null && i < menu.SettingDisabled.Length && menu.SettingDisabled[i];
+                bool done = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length && menu.EntryCurrentRanks[i] > 0;
+                DrawPanel(spriteBatch, row, selected ? new Color(30, 38, 56, 240) : new Color(20, 24, 34, 220), selected ? (locked ? new Color(90, 96, 112) : new Color(110, 140, 180)) : new Color(44, 52, 68));
+                if (selected) spriteBatch.Draw(_pixel, new Rectangle(row.X, row.Y, 3, row.Height), locked ? new Color(90, 96, 112) : SettingsAccent);
+                // Tick box: filled tick when cleared, empty box otherwise.
+                var box = new Rectangle(row.X + 14, row.Center.Y - 8, 16, 16);
+                DrawPanel(spriteBatch, box, new Color(14, 18, 26), locked ? new Color(60, 66, 80) : new Color(110, 140, 180));
+                if (done) DrawTick(spriteBatch, box, new Color(117, 240, 160));
+                Color label = locked ? new Color(90, 98, 116) : selected ? Color.White : new Color(205, 216, 232);
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(row.X + 42, row.Y + 7), label, .85f);
+                string value = menu.SettingValueLabels != null && i < menu.SettingValueLabels.Length ? menu.SettingValueLabels[i] : string.Empty;
+                Color valueColor = locked ? new Color(90, 98, 116) : done ? new Color(170, 230, 200) : new Color(255, 215, 115);
+                DrawText(spriteBatch, font, value, new Vector2(row.Right - 18, row.Y + 7), valueColor, .78f, TextAlignment.Right);
+            }
+            if (menu.SelectedIndex >= 0 && menu.Details != null && menu.SelectedIndex < menu.Details.Length && count > 0)
+            {
+                var description = UIMenuGeometry.SettingsDescription(menu.Bounds, sections, count);
+                description = new Rectangle(description.X, description.Y, description.Width, 70);
+                DrawPanel(spriteBatch, description, new Color(18, 20, 30, 230), new Color(44, 52, 68));
+                DrawWrappedText(spriteBatch, font, menu.Details[menu.SelectedIndex], new Rectangle(description.X + 16, description.Y + 8, description.Width - 32, description.Height - 10), new Color(190, 202, 220), .72f);
+            }
+            if (!string.IsNullOrEmpty(menu.Footnote))
+                DrawText(spriteBatch, font, menu.Footnote, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 40), SettingsMuted, .72f, TextAlignment.Center);
+        }
+
+        private void DrawTick(SpriteBatch spriteBatch, Rectangle box, Color color)
+        {
+            // Two short strokes drawn as rotated pixels (the font has no check mark).
+            var a = new Vector2(box.X + 3, box.Y + 8);
+            var b = new Vector2(box.X + 7, box.Bottom - 3);
+            var c = new Vector2(box.Right - 2, box.Y + 3);
+            DrawSegment(spriteBatch, a, b, color, 2.5f);
+            DrawSegment(spriteBatch, b, c, color, 2.5f);
+        }
+
+        private void DrawSegment(SpriteBatch spriteBatch, Vector2 from, Vector2 to, Color color, float thickness)
+        {
+            Vector2 delta = to - from;
+            spriteBatch.Draw(_pixel, from, null, color, MathF.Atan2(delta.Y, delta.X), new Vector2(0f, .5f), new Vector2(delta.Length(), thickness), SpriteEffects.None, 0f);
         }
 
         private void DrawShopLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
@@ -932,8 +1023,10 @@ namespace ECS_Base.Mechanics.UI.Systems
             int seconds = (int)(menu.MissionDebriefTime % 60f);
 
             string[] labels = { "OPERATIONAL TIME", "THREATS NEUTRALIZED", "SHIPS REMAINING", "SKILL POINTS EARNED" };
-            string[] values = { $"{minutes:D2}:{seconds:D2}", $"{menu.MissionDebriefKills}", $"{menu.MissionDebriefShips} / 3", $"+{menu.MissionDebriefSP} SP" };
-            Color[] valColors = { Color.White, Color.White, menu.MissionDebriefShips >= 3 ? new Color(117, 240, 160) : Color.White, new Color(255, 215, 115) };
+            int startShips = menu.EntryMaxRanks != null && menu.EntryMaxRanks.Length > 0 && menu.EntryMaxRanks[0] > 0 ? menu.EntryMaxRanks[0] : 3;
+            string time = $"{minutes:D2}:{seconds:D2}" + (string.IsNullOrEmpty(menu.SideDetails) ? string.Empty : $"  ({menu.SideDetails})");
+            string[] values = { time, $"{menu.MissionDebriefKills}", $"{menu.MissionDebriefShips} / {startShips}", $"+{menu.MissionDebriefSP} SP" };
+            Color[] valColors = { Color.White, Color.White, menu.MissionDebriefShips >= startShips ? new Color(117, 240, 160) : Color.White, new Color(255, 215, 115) };
 
             for (int i = 0; i < labels.Length; i++)
             {
@@ -946,14 +1039,15 @@ namespace ECS_Base.Mechanics.UI.Systems
             // SP Bonus breakdown
             var breakdownRect = new Rectangle(box.X + 45, panelY + 4 * rowH + 10, box.Width - 90, 68);
             DrawPanel(spriteBatch, breakdownRect, new Color(18, 22, 33, 240), new Color(75, 95, 125));
-            string breakdown = "SP REWARD: BASE CLEARANCE (+1)" + (menu.MissionDebriefShips >= 3 ? " | FLEET INTACT (+1)" : "") + (menu.MissionDebriefTime < 150f ? " | SPEED VECTOR (+1)" : "");
+            string breakdown = !string.IsNullOrEmpty(menu.Footnote) ? menu.Footnote
+                : "SP REWARD: BASE CLEARANCE (+1)" + (menu.MissionDebriefShips >= startShips ? " | FLEET INTACT (+1)" : "") + (menu.MissionDebriefTime < 150f ? " | SPEED VECTOR (+1)" : "");
             DrawText(spriteBatch, font, breakdown, new Vector2(breakdownRect.Center.X, breakdownRect.Y + 24), new Color(160, 190, 220), .68f, TextAlignment.Center);
 
             // Continue button
             var continueBtn = new Rectangle(box.Center.X - 170, box.Bottom - 65, 340, 42);
             bool selected = menu.SelectedIndex == 0;
             DrawPanel(spriteBatch, continueBtn, selected ? new Color(45, 75, 115, 255) : new Color(26, 32, 46, 245), selected ? new Color(140, 225, 255) : new Color(85, 105, 130));
-            DrawText(spriteBatch, font, "CONTINUE TO LOADOUT", new Vector2(continueBtn.Center.X, continueBtn.Y + 11), selected ? Color.White : new Color(210, 225, 242), .95f, TextAlignment.Center);
+            DrawText(spriteBatch, font, menu.Entries != null && menu.Entries.Length > 0 ? menu.Entries[0] : "CONTINUE", new Vector2(continueBtn.Center.X, continueBtn.Y + 11), selected ? Color.White : new Color(210, 225, 242), .95f, TextAlignment.Center);
         }
 
         private void DrawFirmwareLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)

@@ -392,8 +392,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var laserEntity in world.Query<HazardLaserComponent>())
             {
                 var laser = world.GetComponent<HazardLaserComponent>(laserEntity);
-                if (!laser.IsActive) continue;
-                DrawLine(laser.Start, laser.End, new Color(255, 65, 85, 220), laser.Thickness);
+                float thickness = Math.Max(2f, laser.Thickness);
+                // Emitter posts at both ends stay visible so the player knows where a beam will be.
+                DrawLine(laser.Start - new Vector2(6, 0), laser.Start + new Vector2(6, 0), new Color(255, 90, 105, 200), 3f);
+                DrawLine(laser.End - new Vector2(6, 0), laser.End + new Vector2(6, 0), new Color(255, 90, 105, 200), 3f);
+                if (laser.IsActive)
+                {
+                    DrawLine(laser.Start, laser.End, new Color(255, 65, 85, 60), thickness * 3f);
+                    DrawLine(laser.Start, laser.End, new Color(255, 65, 85, 230), thickness);
+                }
+                else if (laser.IsWarning)
+                {
+                    // Telegraph: a thin flickering line before the beam turns on.
+                    bool flick = (int)(laser.CycleTimer * 16f) % 2 == 0;
+                    DrawLine(laser.Start, laser.End, new Color(255, 120, 130, flick ? 150 : 70), 1.5f);
+                }
+            }
+
+            // Story checkpoints: a small ring at the respawn point, dim until reached.
+            foreach (var checkpointEntity in world.Query<ECS_Base.Mechanics.Checkpoints.Components.CheckpointComponent>())
+            {
+                var checkpoint = world.GetComponent<ECS_Base.Mechanics.Checkpoints.Components.CheckpointComponent>(checkpointEntity);
+                Vector2 center = checkpoint.RespawnPoint + new Vector2(14f, 14f);
+                Color ring = checkpoint.Reached ? new Color(117, 240, 160, 200) : new Color(110, 150, 175, 110);
+                DrawPolygon(Octagon(center, 18f), ring, checkpoint.Reached ? 2f : 1.2f);
             }
 
             // Exit Beacons: glowing golden extraction portal

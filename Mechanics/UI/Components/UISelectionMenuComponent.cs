@@ -26,8 +26,14 @@ namespace ECS_Base.Mechanics.UI.Components
         public bool UseLargeCardLayout;
         /// <summary>Full-screen post-run scorecard, deliberately distinct from level-up cards.</summary>
         public bool UseRunCompleteLayout;
-        /// <summary>Full-screen authored mission briefing layout.</summary>
+        /// <summary>Full-screen authored mission briefing layout. With no EntryMaxRanks it draws as a plain card (title + Details[0]).</summary>
         public bool UseStoryLayout;
+        /// <summary>
+        /// Sectioned list with completion ticks (e.g. a mission select): Entries = rows, SettingSections = headings,
+        /// SettingDisabled = locked rows, SettingValueLabels = right-hand text, EntryCurrentRanks[i] = 1 draws a tick,
+        /// SideTitle = page title, StatusText = top-right note, Footnote = bottom hint. Geometry: UIMenuGeometry.Settings*.
+        /// </summary>
+        public bool UseMissionSelectLayout;
         /// <summary>Full-screen split shop with a scrolling purchase list and loadout recap.</summary>
         public bool UseShopLayout;
         public int GridColumns;
@@ -96,6 +102,7 @@ namespace ECS_Base.Mechanics.UI.Components
             UseLargeCardLayout = false;
             UseRunCompleteLayout = false;
             UseStoryLayout = false;
+            UseMissionSelectLayout = false;
             UseShopLayout = false;
             UseFirmwareLayout = false;
             UsePrinterLayout = false;

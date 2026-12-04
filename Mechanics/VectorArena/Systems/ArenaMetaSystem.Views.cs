@@ -228,20 +228,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     menu.UseResultsLayout = true;
                     menu.Title = "MISSION COMPLETE";
-                    foreach (var s in world.Query<ArenaStoryComponent>())
+                    if (ArenaStorySystem.TryGetStory(world, out _, out var story) && StoryProgress.Campaign.IsValidIndex(story.LastCompletedMission))
                     {
-                        var story = world.GetComponent<ArenaStoryComponent>(s);
-                        string[] names = { "SIGNAL WAKE", "DEBRIS RUN", "RELAY SIEGE", "THE FORK", "THE WATCHER" };
-                        int completed = Math.Clamp(story.LastCompletedMission, 0, names.Length - 1);
-                        menu.MissionDebriefName = $"MISSION {completed + 1:00} // {names[completed]}";
+                        var mission = StoryProgress.Campaign[story.LastCompletedMission];
+                        menu.MissionDebriefName = $"MISSION {StoryCampaign.Number(story.LastCompletedMission)} // {mission.Name}";
                         menu.MissionDebriefTime = story.LastMissionTime;
                         menu.MissionDebriefKills = story.LastMissionKills;
                         menu.MissionDebriefShips = story.LastMissionShipsLeft;
                         menu.MissionDebriefSP = story.LastMissionEarnedSP;
-                        break;
+                        menu.EntryMaxRanks = new[] { story.LastMissionStartShips };
+                        menu.Footnote = DebriefBreakdown(story, mission);
+                        menu.SideDetails = story.LastBestTime > 0f ? $"BEST {FormatTime(story.LastBestTime)}" : string.Empty;
                     }
-                    menu.Entries = new[] { "CONTINUE TO LOADOUT" };
-                    menu.Details = new[] { "Proceed to loadout and allocate upgrade points." };
+                    menu.Entries = new[] { "CONTINUE" };
+                    menu.Details = new[] { "Proceed to the next briefing." };
                 }
                 else if (meta.FrontEndScreen == 15)
                 {
@@ -270,8 +270,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (_printerTab == 0)
                     {
                         var weapons = StoryPrinterWeapons;
-                        menu.Entries = weapons.Select(w => ArenaLoadouts.Weapon(w).Name).ToArray();
-                        menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
+                        menu.Entries = weapons.Select(w => PrinterAvailable(w) ? ArenaLoadouts.Weapon(w).Name : "LOCKED").ToArray();
+                        menu.Details = weapons.Select(w => PrinterAvailable(w) ? ArenaLoadouts.Weapon(w).Description : PrinterRewardHint(StoryProgress.Campaign.RewardSource(w))).ToArray();
                         menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
                         menu.EntryPreviewColors = weapons.Select(w => ArenaLoadouts.Weapon(w).Color).ToArray();
                         menu.EntryCurrentRanks = weapons.Select((w, idx) => ModifierFlags.Has(story.UnlockedWeaponsMask, idx) || idx == 0 ? 1 : 0).ToArray();
@@ -279,62 +279,123 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     else if (_printerTab == 1)
                     {
                         var abilities = StoryPrinterAbilities;
-                        menu.Entries = abilities.Select(a => ArenaLoadouts.Ability(a).Name).ToArray();
-                        menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
+                        menu.Entries = abilities.Select(a => PrinterAvailable(a) ? ArenaLoadouts.Ability(a).Name : "LOCKED").ToArray();
+                        menu.Details = abilities.Select(a => PrinterAvailable(a) ? ArenaLoadouts.Ability(a).Description : PrinterRewardHint(StoryProgress.Campaign.RewardSource(a))).ToArray();
                         menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
                         menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
                         menu.EntryCurrentRanks = abilities.Select((a, idx) => ModifierFlags.Has(story.UnlockedAbilitiesMask, idx) || idx == 0 ? 1 : 0).ToArray();
                     }
                     else
                     {
-                        string[] attNames = { "KINETIC THRUSTER", "SHIELD BUFFER", "MAGNET LENS", "REFLECTIVE COIL" };
-                        string[] attDetails = { "Boost base thrust speed by +25.", "Shorten dash recharge cooldown by 30%.", "Double energy and matter pickup attraction radius.", "Pulse an electric disruption field on dash." };
-                        menu.Entries = attNames;
-                        menu.Details = attDetails;
-                        menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Hexagon, UIPreviewShape.Circle, UIPreviewShape.Diamond };
-                        menu.EntryPreviewColors = new[] { new Color(130, 220, 255), new Color(115, 170, 255), new Color(255, 215, 115), new Color(180, 120, 240) };
-                        menu.EntryCurrentRanks = attNames.Select((a, idx) => ModifierFlags.Has(story.UnlockedAttachmentsMask, idx) ? 1 : 0).ToArray();
+                        menu.Entries = StoryAttachments.Names.Select((name, idx) => StoryAttachments.IsEquipped(story, idx) ? "[ON] " + name : name).ToArray();
+                        menu.Details = StoryAttachments.Details;
+                        menu.EntryPreviewShapes = StoryAttachments.Shapes;
+                        menu.EntryPreviewColors = StoryAttachments.Colors;
+                        menu.EntryCurrentRanks = StoryAttachments.Names.Select((a, idx) => ModifierFlags.Has(story.UnlockedAttachmentsMask, idx) ? 1 : 0).ToArray();
                     }
                 }
                 world.AddComponent(entity, menu);
             }
         }
 
-        /// <summary>Story briefing, epilogue and failure cards.</summary>
+        /// <summary>Story mission select, briefing, cards (act intro / complete / to be continued / ending / credits) and failure.</summary>
         private static void SyncStoryMenu(World world)
         {
-            foreach (var entity in world.Query<UISelectionMenuComponent, ArenaStoryMenuComponent>())
+            foreach (var entity in world.Query<UISelectionMenuComponent, ArenaStoryMenuComponent>().ToList())
             {
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                int mission = 0;
-                bool rescueRoute = false;
-                foreach (var story in world.Query<ArenaStoryComponent>()) { var state = world.GetComponent<ArenaStoryComponent>(story); mission = state.Mission; rescueRoute = state.RouteChoice; break; }
-                string[] names = { "SIGNAL WAKE", "DEBRIS RUN", "RELAY SIEGE", "THE FORK", "THE WATCHER" };
-                string[] descriptions =
-                {
-                    "A dead relay is calling from inside the quiet grid. Clear the first responders and bring its signal online.",
-                    "The route collapses behind you. Keep moving through the debris corridor until the drive stabilizes.",
-                    "A relay core is exposed. Hold the field while hostile formations test its defenses.",
-                    "Two vectors open ahead: assault the source or protect the rescue route. Your choice shapes the final approach.",
-                    "The Watcher has found the signal. Break its lock and finish the first transmission."
-                };
-                mission = Math.Clamp(mission, 0, names.Length - 1);
-                bool epilogue = meta.FrontEndScreen == 12;
-                bool failed = meta.FrontEndScreen == 13;
-                menu.Visible = meta.HomeOpen && (meta.FrontEndScreen == 11 || epilogue || failed);
-                menu.Title = failed ? "TRANSMISSION LOST" : epilogue ? "TRANSMISSION COMPLETE" : $"MISSION {mission + 1:00} // {names[mission]}";
-                menu.Entries = failed ? new[] { "RETRY MISSION", "ABANDON PILOT" } : epilogue ? new[] { "RETURN TO HOME" } : mission == 3 ? new[] { "ASSAULT VECTOR", "RESCUE VECTOR" } : new[] { "LAUNCH MISSION" };
-                menu.Details = failed ? new[] { "The signal collapsed, but the relay still has your last position. Re-enter this mission with your kit.", "Leave this transmission and return to VECTOR's main menu." } : epilogue ? new[] { rescueRoute ? "The rescue vector held. The first relay has answered.\nNOVA: You kept more than a signal alive today.\nTRANSMISSION 02 INCOMING." : "The assault vector broke the lock. The first relay has answered.\nNOVA: The quiet grid knows your vector now.\nTRANSMISSION 02 INCOMING." } : mission == 3
-                    ? new[] { "Fast, hostile route: Chargers and Sprayers. Reach the Watcher sooner.", "Longer protective route: Warders and Shielders. The signal survives with you." }
-                    : mission == 4 ? new[] { rescueRoute ? "Rescue vector: a reinforced Watcher lock. Hold your ground and restore the signal." : "Assault vector: a lighter but faster Watcher. Read its dash and finish the break." } : new[] { descriptions[mission] };
+                int screen = meta.FrontEndScreen;
+                menu.Visible = meta.HomeOpen && (screen == 11 || screen == 13 || screen == ArenaStorySystem.MissionSelectScreen || screen == ArenaStorySystem.CardScreen);
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
+                menu.UseStoryLayout = false;
+                menu.UseMissionSelectLayout = false;
+                menu.Footnote = null;
+                menu.SideTitle = string.Empty;
+                menu.EntryMaxRanks = Array.Empty<int>();
+                menu.EntryCurrentRanks = Array.Empty<int>();
+                if (!menu.Visible) { world.AddComponent(entity, menu); continue; }
+
+                if (screen == ArenaStorySystem.MissionSelectScreen)
+                {
+                    FillMissionSelect(ref menu, world);
+                    world.AddComponent(entity, menu);
+                    continue;
+                }
+
                 menu.UseStoryLayout = true;
-                menu.EntryCurrentRanks = new[] { mission };
+                var campaign = StoryProgress.Campaign;
+                if (screen == ArenaStorySystem.CardScreen)
+                {
+                    ArenaStorySystem.TryGetCards(world, out var cards);
+                    var card = cards.Current;
+                    menu.Title = card?.Title ?? string.Empty;
+                    menu.Details = new[] { card?.Body ?? string.Empty };
+                    menu.SideTitle = card == null ? string.Empty : card.Kind switch
+                    {
+                        StoryCardKind.ActIntro => "INCOMING TRANSMISSION",
+                        StoryCardKind.ActComplete => "TRANSMISSION LOGGED",
+                        StoryCardKind.ToBeContinued => "END OF CURRENT TRANSMISSIONS",
+                        StoryCardKind.Ending => "FINAL TRANSMISSION",
+                        _ => campaign.Title
+                    };
+                    bool last = cards.Cards == null || cards.Index >= cards.Cards.Length - 1;
+                    menu.Entries = new[] { !last ? "CONTINUE" : cards.Next == StoryNext.Briefing ? "TO BRIEFING" : cards.Next == StoryNext.Home ? "RETURN HOME" : "MISSION SELECT" };
+                    world.AddComponent(entity, menu);
+                    continue;
+                }
+
+                ArenaStorySystem.TryGetStory(world, out _, out var story);
+                int index = campaign.IsValidIndex(story.Mission) ? story.Mission : 0;
+                if (campaign.Count == 0) { world.AddComponent(entity, menu); continue; }
+                var mission = campaign[index];
+                var act = campaign.Act(mission.Act);
+                int first = campaign.FirstIndexOfAct(mission.Act);
+                menu.SideTitle = $"{act?.Title ?? "ACT " + StoryCampaign.Roman(mission.Act)}  //  MISSION {StoryCampaign.Number(index)}";
+                menu.EntryMaxRanks = new[] { campaign.LastIndexOfAct(mission.Act) - first + 1 };
+                menu.EntryCurrentRanks = new[] { index - first };
+                if (screen == 13)
+                {
+                    menu.Title = "TRANSMISSION LOST";
+                    menu.Entries = new[] { "RETRY MISSION", "MISSION SELECT" };
+                    menu.Details = new[] { "The signal collapsed. Re-enter this mission from the start with your kit.", "Back to the mission select. Nothing you earned is lost." };
+                }
+                else
+                {
+                    menu.Title = $"MISSION {StoryCampaign.Number(index)} // {mission.Name}";
+                    if (mission.HasRoutes)
+                    {
+                        menu.Entries = mission.Routes.Select(r => r.Name).ToArray();
+                        menu.Details = mission.Routes.Select((r, i) => mission.BriefingFor(i) + "\n" + r.Detail).ToArray();
+                    }
+                    else
+                    {
+                        menu.Entries = new[] { story.Replay ? "REPLAY MISSION" : "CONTINUE TO LOADOUT" };
+                        menu.Details = new[] { mission.BriefingFor(story.Route) + (story.Replay ? "\nReplays keep your upgrades; only SP bonuses you have not earned yet pay out." : string.Empty) };
+                    }
+                }
                 world.AddComponent(entity, menu);
             }
+        }
+
+        private static bool PrinterAvailable(ArenaLoadoutWeapon weapon) => StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, weapon);
+        private static bool PrinterAvailable(ArenaLoadoutAbility ability) => StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, ability);
+        private static string PrinterRewardHint(StoryMission source) =>
+            source == null ? "Not available yet." : $"Blueprint recovered in MISSION {StoryCampaign.Number(StoryProgress.Campaign.IndexOf(source.Id))} // {source.Name}.";
+
+        /// <summary>"CLEAR +1  |  FLEET INTACT +1  |  PAR 01:40 (EARNED)": which SP bonuses this clear hit, and which were paid before.</summary>
+        private static string DebriefBreakdown(ArenaStoryComponent story, StoryMission mission)
+        {
+            string Part(int bit, string label)
+            {
+                bool hit = (story.LastBonusMask & bit) != 0;
+                bool paid = (story.LastPaidBefore & bit) != 0;
+                return paid ? $"{label} (EARNED)" : hit ? $"{label} +1" : $"{label} (MISSED)";
+            }
+            return string.Join("  |  ", Part(StoryProgress.BonusClear, "CLEAR"), Part(StoryProgress.BonusFleetIntact, "NO SHIP LOST"),
+                Part(StoryProgress.BonusPar, $"PAR {FormatTime(mission.ParSeconds)}"));
         }
 
         /// <summary>Save recovery warnings collected this session (shown on the home screen).</summary>
@@ -350,8 +411,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 0;
                 menu.Title = "VECTOR";
-                menu.Entries = new[] { "ARCADE MODE", "STORY MODE // PILOT", "CODEX", "SETTINGS", "EXIT", "SANDBOX" };
-                menu.Details = new[] { "Build a loadout and begin an endless run.", "", "Discover enemies, weapons, abilities, and upgrades.", "", "", "Open the card-grid sandbox to spawn and test every enemy or boss." };
+                menu.Entries = new[] { "ARCADE MODE", "STORY MODE", "CODEX", "SETTINGS", "EXIT", "SANDBOX" };
+                menu.Details = new[] { "Build a loadout and begin an endless run.", StorySummary(), "Discover enemies, weapons, abilities, and upgrades.", "", "", "Open the card-grid sandbox to spawn and test every enemy or boss." };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.UseHomeLayout = true;
@@ -359,6 +420,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Footnote = _saveNotice;
                 world.AddComponent(entity, menu);
             }
+        }
+
+        /// <summary>Home screen line under STORY MODE: progress, or COMPLETE.</summary>
+        private static string StorySummary()
+        {
+            var save = StoryProgress.Save;
+            var campaign = StoryProgress.Campaign;
+            if (save.CampaignComplete) return "COMPLETE";
+            int cleared = StoryProgress.CompletedCount(save, campaign);
+            if (cleared == 0) return "A dead network. One signal left.";
+            int act = campaign.IsValidIndex(StoryProgress.ResumeIndex(save, campaign)) ? campaign[StoryProgress.ResumeIndex(save, campaign)].Act : 1;
+            return $"ACT {StoryCampaign.Roman(act)}  //  {cleared}/{campaign.Count} MISSIONS CLEARED";
         }
 
         /// <summary>Arcade game-over text.</summary>

@@ -161,16 +161,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             else if (selection == 2)
             {
                 _isPaused = false;
-                if (ArenaStorySystem.IsInStoryRun(world))
-                {
-                    ArenaStorySystem.ReturnToHome(world);
-                }
-                foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+                // Quitting a Story mission goes back to the mission select, not all the way home.
+                bool story = ArenaStorySystem.IsInStoryRun(world);
+                if (story) ArenaStorySystem.LeaveMission(world);
+                foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>().ToList())
                 {
                     var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
                     meta.HomeOpen = true;
-                    meta.FrontEndScreen = 0;
-                    meta.MenuSelection = 0;
+                    if (story) ArenaMetaSystem.ShowStoryScreen(ref meta, ArenaStorySystem.MissionSelectScreen);
+                    else { meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
                     world.AddComponent(metaEntity, meta);
                 }
             }

@@ -165,6 +165,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (new Rectangle(264, 545, 364, 58).Contains(point)) return 0;
                 return new Rectangle(652, 545, 364, 58).Contains(point) ? 1 : -1;
             }
+            if (screen == ArenaStorySystem.MissionSelectScreen)
+            {
+                var bounds = new Rectangle(0, 0, 1280, 720);
+                if (MissionPageLeftArrow.Contains(point)) return 100;
+                if (MissionPageRightArrow.Contains(point)) return 101;
+                return UIMenuGeometry.FindSettingsRow(bounds, MissionSelectSections(), MissionSelectCount(), point);
+            }
+            if (screen == ArenaStorySystem.CardScreen)
+                return new Rectangle(342, 545, 596, 58).Contains(point) ? 0 : -1;
             if (screen == 14)
             {
                 return new Rectangle(470, 535, 340, 42).Contains(point) ? 0 : -1;
@@ -181,7 +190,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (new Rectangle(1280 - 200, 720 - 60, 140, 36).Contains(point)) return 999;
                 for (int t = 0; t < 3; t++)
                     if (new Rectangle(70 + t * 202, 84, 190, 34).Contains(point)) return 100 + t;
-                int count = _printerTab == 2 ? 4 : 5;
+                int count = PrinterCount();
                 for (int i = 0; i < count; i++)
                 {
                     int col = i % 3, row = i / 3;
@@ -210,15 +219,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return -1;
         }
 
+        /// <summary>Act page arrows either side of the act title (UIOverlayPanelSystem.DrawMissionSelectLayout draws the title at y 58).</summary>
+        internal static readonly Rectangle MissionPageLeftArrow = new Rectangle(300, 44, 120, 34), MissionPageRightArrow = new Rectangle(860, 44, 120, 34);
+
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
         private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
-        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? (_printerTab == 2 ? 4 : 5) : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == SettingsScreen ? SettingsEntryCount : screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : ArenaMetaModules.Count;
+        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? PrinterCount() : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == SettingsScreen ? SettingsEntryCount : screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : ArenaMetaModules.Count;
 
-        private static int StoryChoiceCount(World world)
-        {
-            foreach (var entity in world.Query<ArenaStoryComponent>()) return world.GetComponent<ArenaStoryComponent>(entity).Mission == 3 ? 2 : 1;
-            return 1;
-        }
 
         private static int FindGridPointer(Point point, int count, int columns)
         {

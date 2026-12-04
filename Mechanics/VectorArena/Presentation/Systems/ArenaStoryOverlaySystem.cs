@@ -55,14 +55,12 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 var panel = new Rectangle(232, 595, 816, 62);
                 Anchor(panel.Center.ToVector2());
                 _spriteBatch.Draw(_pixel, panel, new Color(11, 20, 31, 218));
-                _spriteBatch.Draw(_pixel, new Rectangle(panel.X, panel.Y, 5, panel.Height), new Color(126, 225, 246));
-                _spriteBatch.Draw(_pixel, new Rectangle(panel.X + 14, panel.Bottom - 3, panel.Width - 28, 1), new Color(108, 172, 198, 170));
-                DrawPortrait(new Vector2(panel.X + 27, panel.Center.Y), new Color(126, 225, 246), false);
-                foreach (var storyEntity in world.Query<ArenaStoryComponent>())
-                {
-                    var story = world.GetComponent<ArenaStoryComponent>(storyEntity);
-                    if (story.Active && story.Mission == 4) DrawPortrait(new Vector2(panel.Right - 27, panel.Center.Y), new Color(220, 72, 92), true);
-                }
+                // The frame takes the colour of whoever is speaking (NOVA cyan, THE CHORUS magenta, ECHO amber).
+                Color voice = ArenaStorySystem.CurrentSpeakerColor;
+                _spriteBatch.Draw(_pixel, new Rectangle(panel.X, panel.Y, 5, panel.Height), voice);
+                _spriteBatch.Draw(_pixel, new Rectangle(panel.X + 14, panel.Bottom - 3, panel.Width - 28, 1), new Color(voice.R, voice.G, voice.B, (byte)170));
+                DrawPortrait(new Vector2(panel.X + 27, panel.Center.Y), voice, false);
+                if (ArenaStorySystem.CurrentMission(world)?.Boss != null) DrawPortrait(new Vector2(panel.Right - 27, panel.Center.Y), new Color(220, 72, 92), true);
             }
             foreach (var relay in world.Query<ArenaStoryRelayComponent>())
             {
@@ -76,22 +74,22 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var storyEntity in world.Query<ArenaStoryComponent>())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(storyEntity);
-                if (story.Active && story.Mission == 4)
+                if (story.Active)
                 {
-                    int livingPylons = 0;
+                    // Boss shield pylons (node kind 3): one pip each.
+                    int livingPylons = 0, totalPylons = 0;
                     foreach (var n in world.Query<ArenaStoryDestructibleNodeComponent, StatsComponent>())
                     {
-                        if (world.GetComponent<ArenaStoryDestructibleNodeComponent>(n).NodeKind == 3 &&
-                            !world.GetComponent<StatsComponent>(n).IsDead &&
-                            world.GetComponent<StatsComponent>(n).Health > 0f)
-                            livingPylons++;
+                        if (world.GetComponent<ArenaStoryDestructibleNodeComponent>(n).NodeKind != 3) continue;
+                        totalPylons++;
+                        if (!world.GetComponent<StatsComponent>(n).IsDead && world.GetComponent<StatsComponent>(n).Health > 0f) livingPylons++;
                     }
                     if (livingPylons > 0)
                     {
                         Anchor(new Vector2(620, 45));
-                        for (int p = 0; p < 2; p++)
+                        for (int p = 0; p < totalPylons; p++)
                         {
-                            int pipX = 580 + p * 80;
+                            int pipX = 620 - (totalPylons - 1) * 40 + p * 80;
                             bool pylonActive = p < livingPylons;
                             Color pipColor = pylonActive ? new Color(117, 225, 244) : new Color(50, 65, 75);
                             _spriteBatch.Draw(_pixel, new Rectangle(pipX - 22, 40, 44, 10), new Color(10, 16, 24, 220));
