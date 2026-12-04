@@ -25,10 +25,20 @@
   False Mind = phase "SHIELDED" (Hold + teleport actions) left via `RequestedPhase` when creepers die, then phase "CLONES";
   Divider = controller with `PeriodicBossActionComponent`s (its body is segments, so it needs no runner).
 
+- **Persistent currency + equipped modifiers (2026-12-04).** New shared `Mechanics/Economy/`:
+  `CurrencyWalletComponent` / `CurrencyWallet` (can-afford, earn, spend that fails safely, `TryBuyRank` for capped ranks),
+  `ModifierSetComponent` / `ModifierFlags` (owned/equipped by catalog index; the int masks are only storage),
+  `Data/StatModifier` + `ModifierDefinition` (Add/Multiply/Set on a named stat) and `ModifierApplier.Resolve` (base value + active entries -> value).
+  Vector's meta modules are data: `VectorArena/Data/ArenaMetaModules.cs` (name, description, price, look, effect per module; stat ids in `ArenaMetaStats`).
+  `ApplyToPlayer`, the pickup magnet and the score multiplier resolve stats through it; the shop/inventory/run reward use the wallet and flags.
+  Story firmware (`TryBuyRank`) and printer unlocks (`ModifierFlags.TryPurchase`) use the same pieces. Save formats untouched
+  (`ArenaMetaProgressionComponent` keeps its fields; `ToSaveJson`/`ParseSaveJson`/`RestoreSaved` are the format boundary, covered by `MetaEconomyTests`).
+  Removed: the write-only `Progression.UnlockStateComponent` mirror.
+
 ## Next extraction slices
 
 1. Move Eye/Worm/Brain onto `BossPatternRecipe` (see mapping above) and delete `BossPhaseSequenceComponent`/`ArenaBrainSystem` state machines.
-2. Extract persistent-currency and equipped-modifier application systems. Keep save-file format and prices prototype-owned.
+2. ~~Extract persistent-currency and equipped-modifier application systems.~~ Done (see above). Left: Story firmware *effects* (`ArenaStorySystem` player setup) and round upgrades (`ArenaShotUpgrades`) could also resolve through `ModifierApplier`.
 3. Remove superseded Arena-only components/systems, add focused system tests, then run an interactive Vector Arena regression pass.
 
 ## Guardrails

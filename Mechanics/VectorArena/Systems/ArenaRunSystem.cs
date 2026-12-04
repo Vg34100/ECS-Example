@@ -77,7 +77,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float styleBonus = world.TryGetComponent<ArenaStyleChainComponent>(entity, out var chain) ? chain.BonusScore : 0f;
                 float scoreMultiplier = 1f;
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
-                    if ((world.GetComponent<ArenaMetaProgressionComponent>(metaEntity).EquippedMetaMask & 128) != 0) scoreMultiplier = 1.2f;
+                    scoreMultiplier = ArenaMetaModules.Resolve(world.GetComponent<ArenaMetaProgressionComponent>(metaEntity), ArenaMetaStats.ScoreMultiplier, 1f);
                 if (ArenaHardMode.IsActive(world)) scoreMultiplier *= ArenaHardMode.ScoreMultiplier;
                 run.Score = (int)(ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus) * scoreMultiplier);
                 world.AddComponent(entity, run);

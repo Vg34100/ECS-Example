@@ -26,6 +26,7 @@ using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Progression.Components;
+using ECS_Base.Mechanics.Economy.Systems;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
@@ -41,13 +42,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static bool IsStoryUnlocked(ArenaStoryComponent story, ArenaLoadoutWeapon weapon)
         {
             int index = Array.IndexOf(StoryPrinterWeapons, weapon);
-            return index == 0 || (index > 0 && (story.UnlockedWeaponsMask & (1 << index)) != 0);
+            return index == 0 || (index > 0 && ModifierFlags.Has(story.UnlockedWeaponsMask, index));
         }
 
         internal static bool IsStoryUnlocked(ArenaStoryComponent story, ArenaLoadoutAbility ability)
         {
             int index = Array.IndexOf(StoryPrinterAbilities, ability);
-            return index == 0 || (index > 0 && (story.UnlockedAbilitiesMask & (1 << index)) != 0);
+            return index == 0 || (index > 0 && ModifierFlags.Has(story.UnlockedAbilitiesMask, index));
         }
 
         private static bool TryGetStory(World world, out ArenaStoryComponent story)
@@ -57,28 +58,47 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
-        private static string[] MetaNames(ArenaMetaProgressionComponent meta, bool stateful)
+        /// <summary>Arcade end-of-run CORE reward: 2 + wave + kills/8 + peak style/10.</summary>
+        internal static int CalculateRunReward(World world)
         {
-            string[] names = { "FIRE CIRCUIT", "HULL PLATING", "BOMB CELL", "RAY CAPACITOR", "DASH CORE", "KINETIC DRIVE", "MAGNET LENS", "SCORE RELAY" };
-            return stateful ? names.Select((name, index) => MetaLabel(meta, index, name)).ToArray() : names;
+            int reward = 2;
+            foreach (var run in world.Query<ArenaRunComponent>())
+            {
+                reward += world.GetComponent<ArenaRunComponent>(run).Wave + world.GetComponent<ArenaRunComponent>(run).Kills / 8;
+                if (world.TryGetComponent<ArenaStyleChainComponent>(run, out var chain)) reward += chain.Peak / 10;
+            }
+            return reward;
         }
 
-        private static string[] MetaDescriptions() => new[]
+        private const int StoryFirmwareMaxRank = 3;
+        /// <summary>SP cost of one firmware rank or one printer unlock (weapon, ability or attachment).</summary>
+        private const int StorySkillPointPrice = 1;
+
+        /// <summary>Story firmware bay (screen 15): 0 = hull, 1 = primary, 2 = ability; 1 SP per rank, max rank 3.</summary>
+        internal static bool TryBuyStoryFirmware(ref ArenaStoryComponent story, int selection)
         {
-            "Faster primary weapon cadence.", "Increase maximum hull integrity.", "Improve bomb recharge and blast output.", "Shorten secondary weapon recovery.",
-            "Shorten dash recovery time.", "Increase base movement speed.", "Increase XP pickup magnet range.", "Increase score earned from every run."
-        };
+            return selection switch
+            {
+                0 => CurrencyWallet.TryBuyRank(ref story.SkillPoints, ref story.ShipHullLevel, StoryFirmwareMaxRank, StorySkillPointPrice),
+                1 => CurrencyWallet.TryBuyRank(ref story.SkillPoints, ref story.PrimaryFirmwareLevel, StoryFirmwareMaxRank, StorySkillPointPrice),
+                2 => CurrencyWallet.TryBuyRank(ref story.SkillPoints, ref story.AbilityFirmwareLevel, StoryFirmwareMaxRank, StorySkillPointPrice),
+                _ => false
+            };
+        }
 
-        private static UIPreviewShape[] MetaShapes() => new[]
-        { UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.Plus, UIPreviewShape.Pentagon, UIPreviewShape.RoundedSquare };
+        private static string[] MetaNames(ArenaMetaProgressionComponent meta, bool stateful) =>
+            ArenaMetaModules.All.Select((module, index) => stateful ? MetaLabel(meta, index, module.Name) : module.Name).ToArray();
 
-        private static Color[] MetaColors() => new[]
-        { new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), new Color(124, 228, 240), new Color(178, 121, 235), new Color(255, 215, 115) };
+        private static string[] MetaDescriptions() => ArenaMetaModules.All.Select(module => module.Description).ToArray();
+
+        private static UIPreviewShape[] MetaShapes() => ArenaMetaModules.All.Select(module => module.Shape).ToArray();
+
+        private static Color[] MetaColors() => ArenaMetaModules.All.Select(module => module.Color).ToArray();
 
         private static string MetaLabel(ArenaMetaProgressionComponent meta, int index, string name)
         {
-            bool unlocked = (meta.UnlockedMetaMask & (1 << index)) != 0;
-            bool equipped = (meta.EquippedMetaMask & (1 << index)) != 0;
+            bool unlocked = ArenaMetaModules.IsOwned(meta, index);
+            bool equipped = ArenaMetaModules.IsEquipped(meta, index);
             return unlocked ? (equipped ? "[EQUIPPED] " + name : "[OWNED] " + name) : "[LOCKED] " + name;
         }
 
