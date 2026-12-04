@@ -31,7 +31,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                 var velocity = world.GetComponent<VelocityComponent>(entity);
 
                 // Normalize diagonal movement to prevent faster speed
-                Vector2 movementDirection = input.Movement;
+                Vector2 movementDirection = MovementConfusion.Apply(world, entity, input.Movement);
                 if (movementDirection.LengthSquared() > 0)
                 {
                     movementDirection.Normalize();

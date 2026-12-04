@@ -12,9 +12,22 @@
   `Combat/` (`ProximityFuseComponent`, `TimedLineAttackComponent`), `Movement/AnchoredComponent`.
   Vector keeps only its gate (`ArenaEnemyAi.IsSuspended`), relay targeting, contact cooldown and colour tells.
 
+- **Data-driven boss phase recipes (2026-12-03).** `Combat/Components/BossPatternComponents.cs` + `Combat/Systems/BossPatternSystem.cs`:
+  a boss is a `BossPatternRecipe` = phases (`Loops`, optional `ExitBelowHealth`) of `BossPatternStep`s
+  (`Hold`, `Windup`, `Hop`, `Dash`, `Reposition`, `Hover`; aim `Keep`/`Target`/`LaneAcross`; optional fire overlay; `ActionId`/`EndActionId`
+  emitted as `BossActionRequestComponent` for the prototype to telegraph/spawn). `BossPatternRunnerComponent.RequestedPhase` lets a
+  prototype force a phase change (e.g. "all creepers dead"). Also generic: `PeriodicBossActionComponent`, `ScaleWithHealthComponent`
+  (collider shrinks with health), `Movement/ConfusionZoneComponent` + `MovementConfusionComponent` (reversed movement input).
+  Vector's King and Insect are pure recipes (`VectorArena/Data/ArenaBossRecipes.cs`); their action IDs are handled in
+  `VectorArena/Bosses/ArenaBossPatternActions.cs`.
+  How the older bosses map onto it (not migrated yet):
+  Watcher = one phase of `Windup(Target, "eye-tell") → Dash(Keep, 340, "eye-dash")` x3 then `Hold 1.25`;
+  False Mind = phase "SHIELDED" (Hold + teleport actions) left via `RequestedPhase` when creepers die, then phase "CLONES";
+  Divider = controller with `PeriodicBossActionComponent`s (its body is segments, so it needs no runner).
+
 ## Next extraction slices
 
-1. Keep reducing Eye/Worm/Brain phase recipes into data; their clocks and emitted spawn/telegraph actions now use generic phase/action components.
+1. Move Eye/Worm/Brain onto `BossPatternRecipe` (see mapping above) and delete `BossPhaseSequenceComponent`/`ArenaBrainSystem` state machines.
 2. Extract persistent-currency and equipped-modifier application systems. Keep save-file format and prices prototype-owned.
 3. Remove superseded Arena-only components/systems, add focused system tests, then run an interactive Vector Arena regression pass.
 
