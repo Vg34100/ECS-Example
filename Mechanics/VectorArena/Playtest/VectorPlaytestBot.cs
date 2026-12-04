@@ -16,6 +16,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// Plays Vector Arcade for footage and smoke tests (not balance: it reacts instantly and never panics).
     /// Bots: "default" fires nonstop; "passive" fires in short bursts so enemies live long enough to show their tells;
     /// "reckless" walks into enemies and never dodges, to film getting hit (hit feedback, i-frames).
+    /// Dev shortcut: "boss-&lt;kind&gt;" (eye, worm, brain, king, insect) jumps straight to that boss's wave;
+    /// "hardboss-&lt;kind&gt;" does the same with Arcade Hard Mode on.
     /// </summary>
     public sealed class VectorPlaytestBot : IPlaytestBot
     {
@@ -28,11 +30,38 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private float _nextReport;
         private float _lastHealth = -1f;
         private string _lastState = "";
+        private readonly ArenaBossKind? _bossWarp;
+        private readonly bool _hardMode;
+        private bool _warped;
 
         public VectorPlaytestBot(string name)
         {
             _passive = string.Equals(name, "passive", StringComparison.OrdinalIgnoreCase);
             _reckless = string.Equals(name, "reckless", StringComparison.OrdinalIgnoreCase);
+            string lower = (name ?? "").ToLowerInvariant();
+            _hardMode = lower.StartsWith("hardboss-");
+            int dash = lower.IndexOf("boss-", StringComparison.Ordinal);
+            if (dash >= 0 && Enum.TryParse(lower.Substring(dash + 5), true, out ArenaBossKind kind)) _bossWarp = kind;
+        }
+
+        /// <summary>Dev-only: turn on Hard Mode before the run, then put the run on the chosen boss's wave.</summary>
+        private void WarpToBoss(World world, string state, float time)
+        {
+            if (_bossWarp == null || _warped) return;
+            foreach (var meta in world.Query<ArenaMetaProgressionComponent>())
+            {
+                var m = world.GetComponent<ArenaMetaProgressionComponent>(meta);
+                if (m.HardMode != _hardMode) { m.HardMode = _hardMode; world.AddComponent(meta, m); }
+            }
+            if (state != "playing") return;
+            foreach (var run in world.Query<ArenaRunComponent>())
+            {
+                var r = world.GetComponent<ArenaRunComponent>(run);
+                r.Wave = ArenaBossSystem.WaveForBoss(_bossWarp.Value); r.SpawnRemaining = 0; r.BossSpawnedWave = -1; r.Intermission = 5f;
+                world.AddComponent(run, r);
+            }
+            _warped = true;
+            Log(world, time, $"warped to boss wave: {_bossWarp.Value}{(_hardMode ? " (hard)" : "")}");
         }
 
         public void Step(World world, float time, float deltaTime, BotInput input)
@@ -43,6 +72,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 : ArenaPauseSystem.IsPaused(world) ? "paused"
                 : "playing";
             if (state != _lastState) { Log(world, time, $"state: {state}"); _lastState = state; }
+            WarpToBoss(world, state, time);
 
             if (state != "playing")
             {
