@@ -27,6 +27,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 center = request.Position;
                 if (source != null && world.TryGetComponent<PositionComponent>(source, out var sourcePosition))
                     center = ArenaWorld.GetCenter(world, source, sourcePosition.Value);
+                if (ArenaBossPatternActions.TryHandle(world, request, source, center)) { remove.Add(entity); continue; }
 
                 Vector2 dashDir = request.Direction;
                 if (request.ActionId.StartsWith("eye-"))

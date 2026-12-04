@@ -89,6 +89,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask; meta.FiltersEnabled = saved.FiltersEnabled; meta.ReducedFlashing = saved.ReducedFlashing; meta.UiScale = saved.UiScale <= 0f ? 1f : saved.UiScale; meta.MenuHistory = saved.MenuHistory; meta.MenuHistoryCount = saved.MenuHistoryCount;
                 meta.StoryCheckpoint = Math.Clamp(saved.StoryCheckpoint, 0, 4); meta.StoryHighestMission = Math.Clamp(saved.StoryHighestMission, 0, 5); meta.StoryPilotComplete = saved.StoryPilotComplete;
                 meta.CampaignSkillPoints = saved.CampaignSkillPoints; meta.CampaignHullRanks = saved.CampaignHullRanks; meta.CampaignCapacitorRanks = saved.CampaignCapacitorRanks; meta.CampaignPhaseRanks = saved.CampaignPhaseRanks; meta.CampaignKineticRanks = saved.CampaignKineticRanks; meta.CampaignMagnetRanks = saved.CampaignMagnetRanks;
+                meta.HardMode = saved.HardMode;
                 meta.CampaignPrimaryWeapon = saved.CampaignPrimaryWeapon; meta.CampaignSecondaryWeapon = saved.CampaignSecondaryWeapon; meta.CampaignAbility = saved.CampaignAbility;
                 if (VectorSaveService.Story != null)
                 {

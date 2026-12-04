@@ -60,6 +60,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         continue;
                     var dash = world.GetComponent<ArenaDashComponent>(entity);
                     var input = world.GetComponent<InputComponent>(entity);
+                    input.Movement = MovementConfusion.Apply(world, entity, input.Movement); // local copy only; never written back
                     var aim = world.GetComponent<ArenaAimComponent>(entity);
                     var velocity = world.GetComponent<VelocityComponent>(entity);
                     dash.Cooldown = Math.Max(0f, dash.Cooldown - deltaTime);

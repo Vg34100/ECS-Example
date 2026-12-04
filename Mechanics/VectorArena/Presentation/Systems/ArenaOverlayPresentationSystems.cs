@@ -106,6 +106,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 ArenaStyleChainComponent chain = default;
                 foreach (var chainEntity in world.Query<ArenaStyleChainComponent>()) { chain = world.GetComponent<ArenaStyleChainComponent>(chainEntity); break; }
                 text.Text = $"WAVE {run.Wave:00}   //   {run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}";
+                if (ArenaHardMode.IsActive(world)) text.Text = "HARD MODE   //   " + text.Text;
                 world.AddComponent(entity, text);
             }
             ArenaStyleChainComponent currentChain = default;
@@ -168,14 +169,25 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             }
             bool hasBoss = false; float bossHealth = 0f, bossMax = 1f; string bossName = string.Empty;
             bool bossInvulnerable = false;
+            int liveBosses = 0; float totalHealth = 0f, totalMax = 0f;
+            foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>())
+            {
+                var bossStats = world.GetComponent<StatsComponent>(boss);
+                totalMax += bossStats.MaxHealth;
+                if (!bossStats.IsDead) { liveBosses++; totalHealth += Math.Max(0f, bossStats.Health); }
+            }
             foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>())
             {
                 var stats = world.GetComponent<StatsComponent>(boss);
                 var kind = world.GetComponent<ArenaBossComponent>(boss).Kind;
+                if (stats.IsDead && liveBosses > 0) continue;
                 hasBoss = !stats.IsDead; bossHealth = stats.Health; bossMax = stats.MaxHealth;
+                // Several bosses at once (Hard Mode Watchers) share one bar.
+                if (liveBosses > 1) { bossHealth = totalHealth; bossMax = Math.Max(1f, totalMax); }
                 bossInvulnerable = stats.IsInvulnerable;
-                bossName = kind == ArenaBossKind.Eye ? "THE WATCHER" : kind == ArenaBossKind.Worm ? "THE DIVIDER" : "THE FALSE MIND";
+                bossName = ArenaBossArchetypes.Boss(kind).Name;
                 if (world.TryGetComponent<BossPresentationComponent>(boss, out var presentation) && !string.IsNullOrWhiteSpace(presentation.Name)) bossName = presentation.Name;
+                if (liveBosses > 1) bossName += $" x{liveBosses}";
                 break;
             }
             bool isGameOver = run.IsGameOver && !storyRun;

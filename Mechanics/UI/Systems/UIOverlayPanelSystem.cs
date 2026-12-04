@@ -335,6 +335,19 @@ namespace ECS_Base.Mechanics.UI.Systems
                 string label = menu.Entries != null && menu.Entries.Length > 9 ? menu.Entries[9] : "BEGIN ENDLESS RUN";
                 DrawText(spriteBatch, font, label, new Vector2(begin.Center.X, begin.Y), beginSelected ? Color.White : new Color(200, 208, 223), beginSelected ? 1.15f : 1f, TextAlignment.Center);
                 if (beginSelected) spriteBatch.Draw(_pixel, new Rectangle(begin.X, begin.Bottom - 2, begin.Width, 2), new Color(137, 218, 255));
+
+                // Optional 11th entry: a toggle in the bottom-right corner (Vector: HARD MODE).
+                if (menu.Entries != null && menu.Entries.Length > 10)
+                {
+                    var toggle = new Rectangle(menu.Bounds.Right - 320, menu.Bounds.Bottom - 88, 260, 56);
+                    bool toggleSelected = menu.SelectedIndex == 10;
+                    bool on = menu.Entries[10].EndsWith("ON");
+                    Color accent = menu.EntryPreviewColors != null && menu.EntryPreviewColors.Length > 10 ? menu.EntryPreviewColors[10] : new Color(255, 96, 92);
+                    DrawPanel(spriteBatch, toggle, on ? new Color(84, 28, 34, 245) : toggleSelected ? new Color(46, 66, 97, 250) : new Color(25, 28, 39, 232), toggleSelected ? Color.White : on ? accent : new Color(90, 100, 116));
+                    DrawText(spriteBatch, font, menu.Entries[10], new Vector2(toggle.Center.X, toggle.Y + 8), on ? Color.White : new Color(200, 208, 223), .9f, TextAlignment.Center);
+                    if (menu.Details != null && menu.Details.Length > 10)
+                        DrawText(spriteBatch, font, menu.Details[10], new Vector2(toggle.Center.X, toggle.Y + 33), new Color(176, 186, 204), .5f, TextAlignment.Center);
+                }
             }
         }
 
@@ -602,7 +615,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             var board = new Rectangle(menu.Bounds.Center.X - 390, 42, 780, 636);
             DrawPanel(spriteBatch, board, new Color(19, 29, 43, 250), new Color(123, 181, 207));
             DrawText(spriteBatch, font, menu.Title, new Vector2(board.Center.X, 66), new Color(238, 91, 81), 3.45f, TextAlignment.Center);
-            DrawText(spriteBatch, font, "ENDLESS ARCADE // RESULTS", new Vector2(board.Center.X, 144), new Color(156, 192, 212), .72f, TextAlignment.Center);
+            DrawText(spriteBatch, font, string.IsNullOrEmpty(menu.Footnote) ? "ENDLESS ARCADE // RESULTS" : menu.Footnote, new Vector2(board.Center.X, 144), new Color(156, 192, 212), .72f, TextAlignment.Center);
             var best = new Rectangle(board.X + 38, 174, board.Width - 76, 60);
             DrawPanel(spriteBatch, best, new Color(39, 58, 77), new Color(145, 207, 226));
             DrawText(spriteBatch, font, "BEST RUN", new Vector2(best.X + 18, best.Y + 16), new Color(204, 235, 245), 1.05f);

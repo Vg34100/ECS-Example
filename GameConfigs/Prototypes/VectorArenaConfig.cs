@@ -61,6 +61,10 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new TargetMovementSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new EscortAllySystem(ArenaEnemyAi.IsSuspended, ArenaEnemyAi.CanBeEscorted));
             systemManager.AddSystem(new LeapAttackSystem(ArenaEnemyAi.IsSuspended));
+            // Data-driven bosses (King, Insect): recipes in ArenaBossRecipes, actions handled by ArenaBossPatternActions.
+            systemManager.AddSystem(new BossPatternSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new PeriodicBossActionSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new ConfusionZoneSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ProximityFuseSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new TimedLineAttackSystem(ArenaEnemyAi.IsSuspended,
                 (w, caster, beam) => w.AddComponent(beam, new ArenaAttachedSourceComponent(caster.Id))));
@@ -111,6 +115,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaPickupSystem());
             systemManager.AddSystem(new ArenaRunSystem(arena));
             systemManager.AddSystem(new ArenaBossSystem(arena));
+            systemManager.AddSystem(new ScaleWithHealthSystem());
             systemManager.AddSystem(new BossPhaseSequenceSystem());
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
             systemManager.AddSystem(new CampaignDialogueSystem());
@@ -122,6 +127,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new CameraShakeSystem());
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
+            systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
             systemManager.AddSystem(new ArenaStoryOverlaySystem(game.GraphicsDevice));
             systemManager.AddSystem(new ArenaHudSystem());

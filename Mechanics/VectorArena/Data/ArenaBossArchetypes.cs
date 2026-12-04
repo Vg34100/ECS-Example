@@ -10,8 +10,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public readonly float Health, Speed;
         public readonly string Name;
         public readonly Color Color;
-        public ArenaBossDefinition(Vector2 size, float health, float speed, string name, Color color)
-        { Size = size; Health = health; Speed = speed; Name = name; Color = color; }
+        public readonly ArenaGlyphType Glyph;
+        public ArenaBossDefinition(Vector2 size, float health, float speed, string name, Color color, ArenaGlyphType glyph = ArenaGlyphType.Octagon)
+        { Size = size; Health = health; Speed = speed; Name = name; Color = color; Glyph = glyph; }
     }
 
     public static class ArenaBossArchetypes
@@ -20,6 +21,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             ArenaBossKind.Eye => new(new Vector2(104, 104), 420f, 58f, "THE WATCHER", new Color(220, 72, 92)),
             ArenaBossKind.Worm => new(new Vector2(1, 1), 420f, 112f, "THE DIVIDER", new Color(113, 205, 123)),
+            ArenaBossKind.King => new(new Vector2(150, 150), 520f, 0f, "THE KING", new Color(244, 196, 82), ArenaGlyphType.Pentagon),
+            ArenaBossKind.Insect => new(new Vector2(78, 78), 460f, 0f, "THE INSECT", new Color(96, 214, 226), ArenaGlyphType.Diamond),
             _ => new(new Vector2(92, 92), 420f, 40f, "THE FALSE MIND", new Color(164, 92, 220))
         };
     }
