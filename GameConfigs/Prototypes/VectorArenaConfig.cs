@@ -30,11 +30,17 @@ using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.Progression.Components;
 
 using ECS_Base.Mechanics.Navigation.Systems;
+using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.Music;
+using ECS_Base.Mechanics.Audio.Systems;
 namespace ECS_Base.GameConfigs.Prototypes
 {
-    public class VectorArenaConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
+    public class VectorArenaConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable, IMusicShowcase
     {
         public string Name => "Vector Arena";
+
+        public System.Collections.Generic.IReadOnlyList<MusicTrack> MusicTracks => VectorMusicTracks.All;
+        public System.Collections.Generic.IReadOnlyList<MusicShowcaseRender> MusicShowcase => VectorMusicTracks.Showcase();
 
         public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.VectorArena.Playtest.VectorPlaytestBot(name, scenario);
 
@@ -131,6 +137,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new HazardGridSystem(statsSystem));
             systemManager.AddSystem(new ArenaStorySystem());
             systemManager.AddSystem(new ArenaFeedbackSystem());
+            // Procedural music: Vector picks the cue, the shared system plays it (tracks in VectorMusicTracks).
+            systemManager.AddSystem(new ArenaMusicSystem());
+            systemManager.AddSystem(new ProceduralMusicSystem(ArenaMusicSystem.Player, () => VectorAudioService.EffectiveMusicVolume));
             systemManager.AddSystem(new SectorCameraSystem(new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new CameraShakeSystem());

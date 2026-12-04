@@ -22,6 +22,20 @@ File.AppendAllText(debugPath, $"Config created: {config.Name}\n");
 
 System.Console.WriteLine($"Starting with configuration: {config.Name}");
 
+// --render-music <dir>: write the prototype's music to WAV files and exit (no window, no audio device).
+int renderMusicArg = System.Array.IndexOf(args, "--render-music");
+if (renderMusicArg >= 0)
+{
+    if (config is not ECS_Base.Mechanics.Audio.Music.IMusicShowcase showcase)
+    {
+        System.Console.Error.WriteLine($"{config.Name} has no music to render.");
+        return 1;
+    }
+    string outDir = renderMusicArg + 1 < args.Length ? args[renderMusicArg + 1] : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "music-showcase");
+    ECS_Base.Mechanics.Audio.Music.MusicShowcase.RenderAll(showcase, Path.GetFullPath(outDir));
+    return 0;
+}
+
 var playtestOptions = ECS_Base.Mechanics.Playtest.PlaytestOptions.Parse(args);
 ECS_Base.Mechanics.Playtest.PlaytestSession playtest = null;
 if (playtestOptions.Autoplay)
@@ -46,3 +60,4 @@ catch (Exception ex)
     System.Console.Error.WriteLine($"FATAL CRASH: {ex}");
     throw;
 }
+return 0;

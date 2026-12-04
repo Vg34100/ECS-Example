@@ -22,7 +22,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         // Audio
         public float MasterVolume { get; set; } = 0.85f;
         public float SfxVolume { get; set; } = 0.90f;
-        /// <summary>No longer shown: the game has no music. Kept so older settings files still round-trip.</summary>
+        /// <summary>Settings > Audio > Music Volume (procedural soundtrack, see VectorMusicTracks).</summary>
         public float MusicVolume { get; set; } = 0.70f;
         public bool Muted { get; set; } = false;
 

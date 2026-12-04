@@ -80,8 +80,14 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - **Symptom:** UI Scale, the CRT values and Music Volume changed nothing; Post Process OFF was forgotten on restart; the Unit Printer tab cycled every frame while Tab/E/Q was held.
 - **Cause:** `UiScale` was saved but never read; `ApplySettings` hardcoded the filter numbers and only ran when a setting changed (not on load); there is no music; `ArenaMetaSystem._previousKeyboard` was never updated. Gameplay systems also OR-ed the "configurable" key with hardcoded WASD/Space/E/Q/Shift, so a rebind could never remove a key.
-- **Fix:** `UIScaling` (HUD scales about its screen edge, menus shrink about the centre, pointer hit-tests go through `UIScaling.MenuPointer`); CRT sliders feed `PresentationFilterComponent`; settings apply on load; Music Volume removed from the menu (field kept). Keyboard/mouse gameplay input reads `VectorControls.Map` (`Mechanics/Input/InputBindings.cs`) only.
+- **Fix:** `UIScaling` (HUD scales about its screen edge, menus shrink about the centre, pointer hit-tests go through `UIScaling.MenuPointer`); CRT sliders feed `PresentationFilterComponent`; settings apply on load; Music Volume removed from the menu (field kept). **2026-12-04:** procedural music exists now (`Mechanics/Audio/Music`, tracks in `VectorArena/Data/VectorMusicTracks.cs`) and the MUSIC VOLUME row is back, using the same field. Keyboard/mouse gameplay input reads `VectorControls.Map` (`Mechanics/Input/InputBindings.cs`) only.
 - **Guardrail:** Any menu hit-test maps the mouse with `UIScaling.MenuPointer` first. Gameplay keys go through `VectorControls.Map`, never `Keys.X` literals. Every new setting must be applied on load, not only on change.
+
+### Procedural music: seamless loops, one feeding thread
+
+- **Decision (2026-12-04):** Music is synthesized at startup on worker threads into one-loop stem buffers and streamed through a single `DynamicSoundEffectInstance`.
+- **Why:** Notes and delay tails that ring past the loop end are written circularly onto its start, so the loop is periodic by construction (no click at the seam; `MusicShowcase.SeamJump` measures it). The mixer only runs from `ProceduralMusicPlayer.Update` on the game thread (no `BufferNeeded` handler), with ~230 ms queued, so a slow frame doesn't starve it.
+- **Guardrail:** Don't render music on the game thread, and don't add notes with random/unseeded noise (tests pin deterministic rendering). Music stays under the effects through `VectorAudioService.MusicBus`. Listen with `ECS-Base.exe vector --render-music <dir>` (writes WAVs, no window).
 
 ### A fresh checkout crashed at startup without Presentation.xnb
 
