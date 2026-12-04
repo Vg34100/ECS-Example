@@ -52,6 +52,16 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 velocity.Value = Vector2.Zero;
                 return;
             }
+            if (runner.InterruptStep)
+            {
+                runner.InterruptStep = false;
+                if (runner.RequestedPhase >= 0)
+                {
+                    if (runner.StepStarted && runner.CurrentStep?.Kind == BossStepKind.Windup && world.TryGetComponent<AttackWindupComponent>(entity, out var cancelled))
+                    { cancelled.Remaining = 0f; world.AddComponent(entity, cancelled); }
+                    AdvancePhase(ref runner, world, entity);
+                }
+            }
             // Guard against empty phases: skip forward at most once per phase.
             for (int guard = 0; guard <= runner.Recipe.Phases.Length && runner.CurrentStep == null; guard++)
                 AdvancePhase(ref runner, world, entity);
@@ -114,6 +124,8 @@ namespace ECS_Base.Mechanics.Combat.Systems
                     }
                     break;
                 }
+                case BossStepKind.Coast:
+                    break;
             }
 
             if (step.ShotCount > 0 && step.FireInterval > 0f)
@@ -141,7 +153,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
         private static void BeginStep(World world, Entity entity, ref BossPatternRunnerComponent runner, BossPatternStep step, Vector2 self, Vector2 target)
         {
             runner.StepStarted = true;
-            runner.StepTimer = step.Duration;
+            runner.StepTimer = step.Duration + (step.DurationJitter > 0f ? (float)Random.Shared.NextDouble() * step.DurationJitter : 0f);
             runner.StepOrigin = self;
             runner.FireTimer = 0f;
             Vector2 half = HalfSize(world, entity);
@@ -168,13 +180,13 @@ namespace ECS_Base.Mechanics.Combat.Systems
             }
             if (step.Kind == BossStepKind.Windup && world.TryGetComponent<AttackWindupComponent>(entity, out var windup))
             {
-                windup.Duration = step.Duration;
-                windup.Remaining = step.Duration;
+                windup.Duration = runner.StepTimer;
+                windup.Remaining = runner.StepTimer;
                 windup.AimDirection = runner.AimDirection;
                 world.AddComponent(entity, windup);
             }
             if (!string.IsNullOrEmpty(step.ActionId))
-                Emit(world, entity, step.ActionId, runner.AimPoint == Vector2.Zero ? self : runner.AimPoint, runner.AimDirection, step.Magnitude > 0f ? step.Magnitude : step.Duration);
+                Emit(world, entity, step.ActionId, runner.AimPoint == Vector2.Zero ? self : runner.AimPoint, runner.AimDirection, step.Magnitude > 0f ? step.Magnitude : runner.StepTimer);
             if (step.ShotCount > 0 && step.FireInterval <= 0f)
                 FireVolley(world, step, self, target, runner.AimDirection);
         }

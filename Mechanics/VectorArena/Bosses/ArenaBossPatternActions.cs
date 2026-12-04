@@ -7,6 +7,7 @@ using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Navigation.Systems;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
@@ -16,8 +17,8 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.VectorArena.Bosses
 {
     /// <summary>
-    /// Vector adapter for the action IDs in <see cref="ArenaBossRecipes"/> (King, Insect and the Hard Mode
-    /// extras): turns content-neutral boss action requests into telegraphs, minions and hazards.
+    /// Vector adapter for the action IDs in <see cref="ArenaBossRecipes"/> (Watcher, False Mind, King, Insect and
+    /// the Hard Mode extras): turns content-neutral boss action requests into telegraphs, velocities, minions and hazards.
     /// </summary>
     public static class ArenaBossPatternActions
     {
@@ -33,6 +34,46 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 ? Math.Max(collider.Bounds.Width, collider.Bounds.Height) * .5f : 40f;
             switch (request.ActionId)
             {
+                case ArenaBossRecipes.EyeTell:
+                {
+                    Vector2 dashDir = WatcherDashDirection(world, source, sourceCenter);
+                    ArenaBossFactory.SpawnTelegraph(world, sourceCenter, 48f);
+                    var warning = world.CreateEntity();
+                    world.AddComponent(warning, new PositionComponent(sourceCenter.X, sourceCenter.Y));
+                    world.AddComponent(warning, new ArenaDashTelegraphComponent(dashDir));
+                    SetVelocity(world, source, Vector2.Zero);
+                    return true;
+                }
+                case ArenaBossRecipes.EyeDash:
+                    SetVelocity(world, source, WatcherDashDirection(world, source, sourceCenter) * 340f);
+                    ArenaBossFactory.SpawnEyeMinions(world, sourceCenter);
+                    return true;
+                case ArenaBossRecipes.EyeRecover:
+                    SetVelocity(world, source, WatcherDashDirection(world, source, sourceCenter) * 35f);
+                    return true;
+                case ArenaBossRecipes.MindTeleportTell:
+                    BeginBrainTeleportTell(world, source, 210f, 275f, request.Magnitude);
+                    return true;
+                case ArenaBossRecipes.MindCloneTell:
+                    BeginBrainTeleportTell(world, source, 185f, 245f, request.Magnitude);
+                    return true;
+                case ArenaBossRecipes.MindTeleport:
+                    if (source != null && world.TryGetComponent<ArenaBrainStateComponent>(source, out var teleporting) && world.TryGetComponent<PositionComponent>(source, out var position))
+                    {
+                        position.Value = teleporting.PendingDestination - new Vector2(46f, 46f);
+                        world.AddComponent(source, position);
+                    }
+                    return true;
+                case ArenaBossRecipes.MindClones:
+                    if (source != null && world.TryGetComponent<ArenaBrainStateComponent>(source, out var cloning))
+                    {
+                        ArenaBossFactory.SpawnBrainGhosts(world, source, cloning.PendingDestination);
+                        cloning.PendingDestination = Vector2.Zero;
+                        world.AddComponent(source, cloning);
+                    }
+                    return true;
+                case ArenaBossRecipes.MindDrift:
+                    return true; // marks the drift step; ArenaBrainSystem moves the body while it runs
                 case ArenaBossRecipes.KingHopTell:
                     // Marks the exact landing footprint for the wind-up and the hop itself.
                     Telegraph(world, request.Position, new ArenaBossTelegraphComponent(ArenaBossTelegraphShape.Landing, request.Magnitude + .42f, half, color));
@@ -72,6 +113,58 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                     return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Where a Watcher dash goes: from its top-left toward its target's top-left (as the old phase clock aimed),
+        /// then routed around walls by the navigation field from the body's center.
+        /// </summary>
+        private static Vector2 WatcherDashDirection(World world, Entity source, Vector2 center)
+        {
+            Vector2 direction = Vector2.UnitX;
+            if (source != null && world.TryGetComponent<SeekTargetComponent>(source, out var seek) && world.TryGetComponent<PositionComponent>(source, out var self))
+            {
+                var target = EntityLookup.Find(world, seek.TargetId);
+                if (target != null && world.TryGetComponent<PositionComponent>(target, out var targetPosition))
+                {
+                    direction = targetPosition.Value - self.Value;
+                    if (direction.LengthSquared() > .001f) direction.Normalize(); else direction = Vector2.UnitX;
+                }
+            }
+            Vector2 targetPos = ArenaWorld.TryGetPlayer(world, out _, out var player) ? player : center + direction * 100f;
+            if (NavigationFieldSystem.TryGetField(world, out var field))
+            {
+                Vector2 routed = field.SteerToward(center, targetPos, direction, 52f);
+                if (routed != Vector2.Zero) direction = routed;
+            }
+            return direction;
+        }
+
+        /// <summary>Picks a False Mind teleport spot near the player (12 tries to keep its distance) and telegraphs it.</summary>
+        private static void BeginBrainTeleportTell(World world, Entity brain, float minimumDistance, float maximumDistance, float telegraphSeconds)
+        {
+            if (brain == null || !world.TryGetComponent<ArenaBrainStateComponent>(brain, out var state)) return;
+            Vector2 playerPosition = ArenaWorld.TryGetPlayer(world, out _, out var player) ? player : Vector2.Zero;
+            Vector2 destination = playerPosition;
+            for (int attempt = 0; attempt < 12; attempt++)
+            {
+                float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
+                float distance = minimumDistance + (float)Random.Shared.NextDouble() * (maximumDistance - minimumDistance);
+                destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
+                destination.X = MathHelper.Clamp(destination.X, 60f, 900f);
+                destination.Y = MathHelper.Clamp(destination.Y, 60f, 480f);
+                if (Vector2.Distance(destination, playerPosition) >= minimumDistance * .75f) break;
+            }
+            state.PendingDestination = destination;
+            world.AddComponent(brain, state);
+            ArenaBossFactory.SpawnTelegraph(world, destination, 64f, telegraphSeconds);
+        }
+
+        private static void SetVelocity(World world, Entity entity, Vector2 value)
+        {
+            if (entity == null || !world.TryGetComponent<VelocityComponent>(entity, out var velocity)) return;
+            velocity.Value = value;
+            world.AddComponent(entity, velocity);
         }
 
         private static void Telegraph(World world, Vector2 position, ArenaBossTelegraphComponent telegraph)

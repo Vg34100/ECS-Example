@@ -18,12 +18,29 @@
   emitted as `BossActionRequestComponent` for the prototype to telegraph/spawn). `BossPatternRunnerComponent.RequestedPhase` lets a
   prototype force a phase change (e.g. "all creepers dead"). Also generic: `PeriodicBossActionComponent`, `ScaleWithHealthComponent`
   (collider shrinks with health), `Movement/ConfusionZoneComponent` + `MovementConfusionComponent` (reversed movement input).
-  Vector's King and Insect are pure recipes (`VectorArena/Data/ArenaBossRecipes.cs`); their action IDs are handled in
+  All five Vector bosses run on it (`VectorArena/Data/ArenaBossRecipes.cs`); their action IDs are handled in
   `VectorArena/Bosses/ArenaBossPatternActions.cs`.
-  How the older bosses map onto it (not migrated yet):
-  Watcher = one phase of `Windup(Target, "eye-tell") → Dash(Keep, 340, "eye-dash")` x3 then `Hold 1.25`;
-  False Mind = phase "SHIELDED" (Hold + teleport actions) left via `RequestedPhase` when creepers die, then phase "CLONES";
-  Divider = controller with `PeriodicBossActionComponent`s (its body is segments, so it needs no runner).
+- **Watcher / Divider / False Mind moved onto the boss format (2026-12-04).** `BossPhaseSequenceComponent`, `BossPhaseComponent`,
+  `BossPhaseSequenceSystem`, `ArenaWormControllerComponent` and the per-boss state machines in `ArenaBossSystem`/`ArenaBrainSystem` are gone.
+  Shared additions (all generic):
+  - `BossStepKind.Coast`: the runner leaves velocity alone (an action handler launched the body, or a chase component drives it).
+  - `BossPatternStep.DurationJitter`: random extra seconds each time a step starts.
+  - `BossPatternRunnerComponent.InterruptStep` (+ `RequestedPhase`): switch phase on the next update instead of at the step boundary;
+    the abandoned step's `EndActionId` is not emitted. `BossPatternRecipe.PhaseIndex(name)` finds a phase.
+  - `Stats/HealthPoolComponent` + `HealthPoolMemberComponent(ownerId)` + `HealthPoolSystem`: the owner's health is the sum of its parts.
+  Mapping:
+  - Watcher = one phase of Coast steps `eye-tell .28 / eye-dash .42` x3 + `eye-recover 1.25` (`WatcherChain` also builds the Story
+    variants). The eye-* handlers set the velocity once (nav-routed dash at 340, recover drift at 35) and it persists, bent along walls by
+    `NavigationAssist`, exactly as before. Not `Windup`/`Dash` steps: Windup would drive the Hard shooter Watcher's own `AttackWindupComponent`,
+    and Dash rewrites velocity every frame and stops at the bounds, which changes the wall-slide path. Hard: second Watcher = runner delay 2.3 s.
+  - False Mind = phase SHIELDED (`mind-teleport-tell` .72 then `mind-teleport`, `mind-drift` 4.0 + 0.8 jitter, looping) and CLONES
+    (chase 2.2 s, then forever: Hold .72 `mind-clone-tell` / `mind-clones`, chase 3.1 + .75). `ArenaBrainSystem` keeps the Vector-only bits:
+    the creeper shield (damage immunity; all creepers dead => `RequestedPhase = CLONES` + `InterruptStep`, `ChaseTargetComponent(74)`),
+    the 18 px/s position drift during the `mind-drift` step, and creeper/ghost movement.
+  - Divider = controller with `HealthPoolComponent`; segments are pool members (Hard brood is not). Hard brood stays a `PeriodicBossActionComponent`.
+  Known differences: timelines start one frame (16 ms) later because the runner sits earlier in the pipeline than the old clock (same spacing);
+  the Watcher/False Mind clocks now pause behind the pause and level-up screens like every other enemy (the old clock kept running and
+  could fire dashes/teleports behind the menu). Characterization tests: `ECS-Base.Tests/BossMigrationTests.cs`.
 
 - **Persistent currency + equipped modifiers (2026-12-04).** New shared `Mechanics/Economy/`:
   `CurrencyWalletComponent` / `CurrencyWallet` (can-afford, earn, spend that fails safely, `TryBuyRank` for capped ranks),
@@ -37,7 +54,7 @@
 
 ## Next extraction slices
 
-1. Move Eye/Worm/Brain onto `BossPatternRecipe` (see mapping above) and delete `BossPhaseSequenceComponent`/`ArenaBrainSystem` state machines.
+1. ~~Move Eye/Worm/Brain onto `BossPatternRecipe`~~ (done 2026-12-04, see above).
 2. ~~Extract persistent-currency and equipped-modifier application systems.~~ Done (see above). Left: Story firmware *effects* (`ArenaStorySystem` player setup) and round upgrades (`ArenaShotUpgrades`) could also resolve through `ModifierApplier`.
 3. Remove superseded Arena-only components/systems, add focused system tests, then run an interactive Vector Arena regression pass.
 
