@@ -18,6 +18,7 @@ using ECS_Base.Mechanics.Campaign.Systems;
 using ECS_Base.Mechanics.Campaign.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
+using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Presentation.Systems;
 using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.VectorArena.Story.Systems;
@@ -39,12 +40,14 @@ namespace ECS_Base.GameConfigs.Prototypes
         {
             var arena = new Rectangle(0, 0, 960, 540);
             var cameraSystem = new CameraSystem(new Vector2(
-                game.GraphicsDeviceManager.PreferredBackBufferWidth,
-                game.GraphicsDeviceManager.PreferredBackBufferHeight));
+                Game1.VirtualWidth, Game1.VirtualHeight)); // the back buffer can be any size (fullscreen, resized)
             game.CameraSystem = cameraSystem;
 
             var statsSystem = new StatsSystem();
-            systemManager.AddSystem(new ArenaMetaSystem(game.Exit));
+            // Display: resizable window, F11 / Alt+Enter fullscreen (persisted), Settings > Display.
+            game.EnableDisplayOptions();
+            game.FullscreenToggled = fullscreen => { VectorSaveService.Settings.Fullscreen = fullscreen; VectorSaveService.SaveSettings(); };
+            systemManager.AddSystem(new ArenaMetaSystem(game.Exit, game.SetFullscreen));
             systemManager.AddSystem(new ArenaPauseSystem());
             systemManager.AddSystem(new UINavigationSystem());
             systemManager.AddSystem(new ArenaInputSystem(new Vector2(1280, 720)));

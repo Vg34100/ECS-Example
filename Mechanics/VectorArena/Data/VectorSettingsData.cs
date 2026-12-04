@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework.Input;
 
 namespace ECS_Base.Mechanics.VectorArena.Data
 {
+    /// <summary>Legacy single-key bindings (never editable in game). Kept so old files load; superseded by <see cref="VectorSettingsData.Bindings"/>.</summary>
     public class VectorControlBindings
     {
         public Keys MoveUp { get; set; } = Keys.W;
@@ -21,6 +22,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         // Audio
         public float MasterVolume { get; set; } = 0.85f;
         public float SfxVolume { get; set; } = 0.90f;
+        /// <summary>No longer shown: the game has no music. Kept so older settings files still round-trip.</summary>
         public float MusicVolume { get; set; } = 0.70f;
         public bool Muted { get; set; } = false;
 
@@ -31,8 +33,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public float CrtCurvature { get; set; } = 0.012f;
         public float ChromaticOffset { get; set; } = 0.75f;
         public float VignetteStrength { get; set; } = 0.18f;
+        public bool Fullscreen { get; set; } = false;
 
         // Controls
+        /// <summary>Legacy, unused: see <see cref="Bindings"/>.</summary>
         public VectorControlBindings KeyBindings { get; set; } = new VectorControlBindings();
+        /// <summary>Rebindable actions (<see cref="VectorControls"/>): action name to two slots ("Key:W", "Mouse:Left", "" = none). Null = defaults.</summary>
+        public System.Collections.Generic.Dictionary<string, string[]> Bindings { get; set; }
     }
 }

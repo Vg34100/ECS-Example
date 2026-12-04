@@ -32,24 +32,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     public class ArenaDashSystem
     {
-        private KeyboardState _previousKeyboard;
+        private InputSnapshot _previousInput;
         private GamePadState _previousGamePad;
 
         public void Update(World world, float deltaTime)
         {
-            var keyboard = InputDevices.Keyboard();
+            var inputNow = InputSnapshot.Capture();
             var gamePad = InputDevices.GamePad();
             // Keep edge state current while a modal owns input. This prevents a held
             // gameplay button from becoming a fresh press as soon as the UI closes.
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world))
             {
-                _previousKeyboard = keyboard;
+                _previousInput = inputNow;
                 _previousGamePad = gamePad;
                 return;
             }
-            var dashKey = VectorSaveService.Settings?.KeyBindings?.Dash ?? Keys.LeftShift;
-            bool dashPressed = (keyboard.IsKeyDown(dashKey) && _previousKeyboard.IsKeyUp(dashKey)) ||
-                               (keyboard.IsKeyDown(Keys.LeftShift) && _previousKeyboard.IsKeyUp(Keys.LeftShift)) ||
+            bool dashPressed = VectorControls.Map.WasPressed(VectorControls.Dash, inputNow, _previousInput) ||
                                (gamePad.IsConnected && gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released);
             if (!ArenaRunSystem.IsGameOver(world))
             {
@@ -87,7 +85,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(entity, velocity);
                 }
             }
-            _previousKeyboard = keyboard;
+            _previousInput = inputNow;
             _previousGamePad = gamePad;
         }
 

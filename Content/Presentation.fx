@@ -40,7 +40,9 @@ float4 MainPS(VertexShaderOutput input) : COLOR
     float red = tex2D(SpriteTextureSampler, uv + fringe).r;
     float blue = tex2D(SpriteTextureSampler, uv - fringe).b;
     float vignette = saturate(1.0 - dot(centered, centered) * VignetteStrength);
-    return float4(red, source.g, blue, source.a) * input.Color * vignette;
+    // Curvature pulls the corners in from outside the frame: show black there, not smeared edge pixels.
+    float2 inside = step(0.0, uv) * step(uv, 1.0);
+    return float4(red, source.g, blue, source.a) * input.Color * (vignette * inside.x * inside.y);
 }
 
 technique SpriteDrawing

@@ -34,8 +34,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (!TryGetStats(world, hearts.TargetEntityId, out var stats))
                     continue;
 
+                if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, UIScaling.HudMatrix(hearts.Position));
                 DrawHearts(spriteBatch, hearts, stats);
             }
+            if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, Matrix.Identity);
         }
 
         private void DrawHearts(SpriteBatch spriteBatch, UIHeartsComponent hearts, StatsComponent stats)

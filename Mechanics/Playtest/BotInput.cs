@@ -18,9 +18,34 @@ namespace ECS_Base.Mechanics.Playtest
         public bool LeftButton;
         public bool RightButton;
 
+        private readonly HashSet<InputMouseButton> _heldButtons = new HashSet<InputMouseButton>();
+
         public void Hold(Keys key, bool down) { if (down) _held.Add(key); else _held.Remove(key); }
         public bool IsHeld(Keys key) => _held.Contains(key);
-        public void ReleaseAll() { _held.Clear(); LeftButton = RightButton = false; }
+        public void ReleaseAll() { _held.Clear(); _heldButtons.Clear(); LeftButton = RightButton = false; }
+
+        /// <summary>Holds whatever a rebindable action is bound to (key or mouse button), so bots follow custom bindings.</summary>
+        public void Hold(InputBinding binding, bool down)
+        {
+            if (binding.Device == InputBindingDevice.Key) Hold(binding.Key, down);
+            else if (binding.Device == InputBindingDevice.Mouse) { if (down) _heldButtons.Add(binding.Button); else _heldButtons.Remove(binding.Button); }
+        }
+
+        /// <summary>
+        /// Holds one binding of the action: a key if it has one (a held mouse button released as a menu opens would
+        /// click whatever the cursor is over), else its mouse button.
+        /// </summary>
+        public void Hold(InputBindingMap map, string action, bool down)
+        {
+            InputBinding chosen = InputBinding.None;
+            for (int slot = 0; slot < InputBindingMap.SlotsPerAction; slot++)
+            {
+                var binding = map.Get(action, slot);
+                if (binding.Device == InputBindingDevice.Key) { chosen = binding; break; }
+                if (chosen.IsNone) chosen = binding;
+            }
+            if (!chosen.IsNone) Hold(chosen, down);
+        }
 
         /// <summary>Presses a key for one frame (the next update sees it down, the one after sees it up).</summary>
         public void Tap(Keys key) => _tapped.Add(key);
@@ -38,10 +63,11 @@ namespace ECS_Base.Mechanics.Playtest
         public KeyboardState Keyboard() => new KeyboardState(_held.Concat(_tapped).Distinct().ToArray());
 
         public MouseState Mouse() => new MouseState((int)MousePosition.X, (int)MousePosition.Y, 0,
-            LeftButton || _clickFrames > 0 ? ButtonState.Pressed : ButtonState.Released,
-            ButtonState.Released,
-            RightButton ? ButtonState.Pressed : ButtonState.Released,
-            ButtonState.Released, ButtonState.Released);
+            LeftButton || _clickFrames > 0 || _heldButtons.Contains(InputMouseButton.Left) ? ButtonState.Pressed : ButtonState.Released,
+            _heldButtons.Contains(InputMouseButton.Middle) ? ButtonState.Pressed : ButtonState.Released,
+            RightButton || _heldButtons.Contains(InputMouseButton.Right) ? ButtonState.Pressed : ButtonState.Released,
+            _heldButtons.Contains(InputMouseButton.XButton1) ? ButtonState.Pressed : ButtonState.Released,
+            _heldButtons.Contains(InputMouseButton.XButton2) ? ButtonState.Pressed : ButtonState.Released);
 
         public GamePadState GamePad() => GamePadState.Default; // disconnected: mouse owns aim
     }

@@ -198,6 +198,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             DrawFeedback(world);
             DrawAttackWindups(world);
             DrawOffscreenEnemyMarkers(world);
+            bool reducedFlashing = ArenaImpactFeedback.ReducedFlashing(world);
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
@@ -205,8 +206,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
                 if (world.TryGetComponent<AttackWindupComponent>(entity, out var windup) && windup.IsWindingUp)
                     visual.FillColor = Color.Lerp(visual.FillColor, WindupGlow, .25f + .6f * windup.Progress);
-                if (world.TryGetComponent<DamageFlashComponent>(entity, out var flash) && flash.FlashOn)
-                    visual.FillColor = flash.FlashColor;
+                if (world.TryGetComponent<DamageFlashComponent>(entity, out var flash))
+                {
+                    // Hit flash strobes white; Reduced Flashing: a steady partial tint for the same duration.
+                    if (reducedFlashing) { if (flash.TimeRemaining > 0f) visual.FillColor = Color.Lerp(visual.FillColor, flash.FlashColor, .3f); }
+                    else if (flash.FlashOn) visual.FillColor = flash.FlashColor;
+                }
                 if (world.HasComponent<PlayerComponent>(entity) && world.TryGetComponent<ArenaHurtFeedbackComponent>(entity, out var hurt))
                 {
                     float progress = 1f - MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
@@ -365,6 +370,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private void DrawFeedback(World world)
         {
+            // Reduced Flashing dims the bright, short-lived bursts (kill rings, shards, muzzle flashes).
+            float burst = ArenaImpactFeedback.ReducedFlashing(world) ? .4f : 1f;
             // Uplink Zones: broadcast rings with live capture progress fill
             foreach (var uplinkEntity in world.Query<UplinkZoneComponent, PositionComponent>())
             {
@@ -472,7 +479,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var ring = world.GetComponent<ArenaDeathRingComponent>(entity);
                 float fade = MathHelper.Clamp(ring.Lifetime / ring.InitialLifetime, 0f, 1f);
-                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, ring.Radius), new Color(ring.Color.R, ring.Color.G, ring.Color.B, (byte)(fade * 255f)), 2.5f);
+                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, ring.Radius), new Color(ring.Color.R, ring.Color.G, ring.Color.B, (byte)(fade * 255f)) * burst, 2.5f);
             }
             foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
             {
@@ -563,7 +570,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var shard = world.GetComponent<ArenaShardComponent>(entity);
                 float fade = MathHelper.Clamp(shard.Lifetime / shard.InitialLifetime, 0f, 1f);
-                Color color = new Color(shard.Color.R, shard.Color.G, shard.Color.B, (byte)(fade * 220f));
+                Color color = new Color(shard.Color.R, shard.Color.G, shard.Color.B, (byte)(fade * 220f)) * burst;
                 Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
                 DrawLine(position - shard.Direction * shard.Length * (1f - fade), position + shard.Direction * shard.Length * fade, color, shard.Length >= 10f ? 3.5f : 1.5f);
             }
@@ -572,7 +579,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var flash = world.GetComponent<ArenaMuzzleFlashComponent>(entity);
                 float fade = MathHelper.Clamp(flash.Lifetime / flash.InitialLifetime, 0f, 1f);
                 Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
-                DrawLine(position - flash.Direction * 3f, position + flash.Direction * (8f + fade * 5f), new Color((byte)255, (byte)255, (byte)255, (byte)(fade * 230f)), 2f);
+                DrawLine(position - flash.Direction * 3f, position + flash.Direction * (8f + fade * 5f), new Color((byte)255, (byte)255, (byte)255, (byte)(fade * 230f)) * burst, 2f);
             }
         }
 

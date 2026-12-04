@@ -56,16 +56,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     continue;
                 }
                 Vector2 movement = Vector2.Zero;
-                var bindings = VectorSaveService.Settings?.KeyBindings;
-                var moveLeft = bindings?.MoveLeft ?? Keys.A;
-                var moveRight = bindings?.MoveRight ?? Keys.D;
-                var moveUp = bindings?.MoveUp ?? Keys.W;
-                var moveDown = bindings?.MoveDown ?? Keys.S;
-
-                if (keyboard.IsKeyDown(moveLeft) || keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) movement.X -= 1f;
-                if (keyboard.IsKeyDown(moveRight) || keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) movement.X += 1f;
-                if (keyboard.IsKeyDown(moveUp) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)) movement.Y -= 1f;
-                if (keyboard.IsKeyDown(moveDown) || keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down)) movement.Y += 1f;
+                // Rebindable (Settings > Controls); the gamepad below stays fixed.
+                var bindings = VectorControls.Map;
+                if (bindings.IsDown(VectorControls.MoveLeft, keyboard, mouse)) movement.X -= 1f;
+                if (bindings.IsDown(VectorControls.MoveRight, keyboard, mouse)) movement.X += 1f;
+                if (bindings.IsDown(VectorControls.MoveUp, keyboard, mouse)) movement.Y -= 1f;
+                if (bindings.IsDown(VectorControls.MoveDown, keyboard, mouse)) movement.Y += 1f;
                 if (gamePad.IsConnected && gamePad.ThumbSticks.Left.LengthSquared() > 0.04f)
                     movement = new Vector2(gamePad.ThumbSticks.Left.X, -gamePad.ThumbSticks.Left.Y);
                 input.Movement = movement;

@@ -32,31 +32,32 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     public class ArenaWeaponSystem
     {
-        private KeyboardState _previousKeyboard;
+        private InputSnapshot _previousInput;
         private GamePadState _previousGamePad;
 
         public void Update(World world, float deltaTime)
         {
-            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
-            if (ArenaRunSystem.IsGameOver(world)) return;
+            if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world) || ArenaRunSystem.IsGameOver(world))
+            {
+                // Keep edge state current while a menu owns input, so a held button isn't a fresh press when it closes.
+                _previousInput = InputSnapshot.Capture();
+                _previousGamePad = InputDevices.GamePad();
+                return;
+            }
             var mouse = InputDevices.Mouse();
             var gamePad = InputDevices.GamePad();
             var keyboard = InputDevices.Keyboard();
-            // Keyboard: Configurable primary, secondary, ability. Mouse/controller remain available too.
-            var bindings = VectorSaveService.Settings?.KeyBindings;
-            var primaryKey = bindings?.FirePrimary ?? Keys.Space;
-            var secondaryKey = bindings?.FireSecondary ?? Keys.E;
-            var abilityKey = bindings?.Ability ?? Keys.Q;
-
-            bool primaryHeld = mouse.LeftButton == ButtonState.Pressed || keyboard.IsKeyDown(primaryKey) || keyboard.IsKeyDown(Keys.Space) || (gamePad.IsConnected && gamePad.Triggers.Right > 0.20f);
-            bool secondaryHeld = mouse.RightButton == ButtonState.Pressed || keyboard.IsKeyDown(secondaryKey) || keyboard.IsKeyDown(Keys.E) || (gamePad.IsConnected && gamePad.Triggers.Left > 0.20f);
+            // Keyboard/mouse: rebindable actions (Settings > Controls). The controller layout is fixed.
+            var bindings = VectorControls.Map;
+            var input = new InputSnapshot(keyboard, mouse);
+            bool primaryHeld = bindings.IsDown(VectorControls.Fire, input) || (gamePad.IsConnected && gamePad.Triggers.Right > 0.20f);
+            bool secondaryHeld = bindings.IsDown(VectorControls.Secondary, input) || (gamePad.IsConnected && gamePad.Triggers.Left > 0.20f);
             // Weapons are distinct commitments: holding both cannot become a free DPS stack.
             if (primaryHeld) secondaryHeld = false;
-            bool abilityPressed = (keyboard.IsKeyDown(abilityKey) && _previousKeyboard.IsKeyUp(abilityKey)) ||
-                (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q)) ||
+            bool abilityPressed = bindings.WasPressed(VectorControls.Ability, input, _previousInput) ||
                 (gamePad.IsConnected && gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released);
             Tick(world, deltaTime, primaryHeld, secondaryHeld, abilityPressed);
-            _previousKeyboard = keyboard;
+            _previousInput = input;
             _previousGamePad = gamePad;
         }
 

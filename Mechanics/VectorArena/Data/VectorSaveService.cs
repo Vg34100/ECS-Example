@@ -63,11 +63,18 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             }
         }
 
+        /// <summary>Settings JSON format (pure, no file access: tests use these).</summary>
+        public static string SerializeSettings(VectorSettingsData settings) =>
+            JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+
+        public static VectorSettingsData DeserializeSettings(string json) =>
+            JsonSerializer.Deserialize<VectorSettingsData>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
         public static void LoadSettings()
         {
             try
             {
-                _currentSettings = SafeSaveFile.TryRead(SettingsPath, json => JsonSerializer.Deserialize<VectorSettingsData>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }), out var loaded)
+                _currentSettings = SafeSaveFile.TryRead(SettingsPath, DeserializeSettings, out var loaded) && loaded != null
                     ? loaded : new VectorSettingsData();
             }
             catch
@@ -80,6 +87,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             VectorAudioService.SfxVolume = _currentSettings.SfxVolume;
             VectorAudioService.MusicVolume = _currentSettings.MusicVolume;
             VectorAudioService.Muted = _currentSettings.Muted;
+            VectorControls.LoadFrom(_currentSettings);
         }
 
         public static void SaveSettings()
@@ -88,8 +96,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 if (_currentSettings == null) _currentSettings = new VectorSettingsData();
                 Directory.CreateDirectory(AppDir);
-                string json = JsonSerializer.Serialize(_currentSettings, new JsonSerializerOptions { WriteIndented = true });
-                SafeSaveFile.Write(SettingsPath, json);
+                VectorControls.SaveTo(_currentSettings);
+                SafeSaveFile.Write(SettingsPath, SerializeSettings(_currentSettings));
             }
             catch (Exception ex)
             {

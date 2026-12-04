@@ -8,6 +8,7 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Level.Systems;
 using ECS_Base.Mechanics.Collision.Systems;
 using ECS_Base.Mechanics.Rendering.Systems;
+using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.Editor.Systems;
@@ -31,9 +32,19 @@ namespace ECS_Base
         private GamePadState _previousGamePadState;
         private bool _restartRequested;
         private System.Action<World> _afterRestart;
-        private RenderTarget2D _presentationTarget;
+        private RenderTarget2D _sceneTarget;
         private Effect _presentationEffect;
         private readonly PlaytestSession _playtest;
+
+        /// <summary>Every prototype is laid out for this frame; larger windows/fullscreen show it scaled and letterboxed.</summary>
+        public const int VirtualWidth = 1280, VirtualHeight = 720;
+        private bool _displayOptionsEnabled;
+        private bool _isFullscreen;
+        private bool _applyingDisplayChange;
+
+        /// <summary>Called when the player toggles fullscreen with F11 / Alt+Enter (so a prototype can persist it).</summary>
+        public System.Action<bool> FullscreenToggled { get; set; }
+        public bool IsFullscreen => _isFullscreen;
 
         // Public properties for systems that configs might need to set
         public CameraSystem CameraSystem { get; set; }
@@ -47,9 +58,12 @@ namespace ECS_Base
             _config = config;
             _playtest = playtest;
             _graphics = new GraphicsDeviceManager(this);
-            _graphics.PreferredBackBufferWidth = 1280;
-            _graphics.PreferredBackBufferHeight = 720;
+            _graphics.PreferredBackBufferWidth = VirtualWidth;
+            _graphics.PreferredBackBufferHeight = VirtualHeight;
             Content.RootDirectory = "Content";
+            Window.ClientSizeChanged += OnClientSizeChanged;
+            // Real mouse positions are window pixels; game code works in the 1280x720 frame.
+            InputDevices.PointerTransform = MapPointerToVirtual;
             IsMouseVisible = true;
             Window.Title = $"ECS-Base - {config.Name}";
             if (_playtest != null)
@@ -63,6 +77,72 @@ namespace ECS_Base
         }
 
         private bool _playtestStarted;
+
+        /// <summary>
+        /// Opt-in for prototypes: resizable window plus F11 / Alt+Enter fullscreen. Ignored during autoplay,
+        /// which always renders the fixed 1280x720 frame into a hidden window.
+        /// </summary>
+        public void EnableDisplayOptions()
+        {
+            if (_playtest != null) return;
+            _displayOptionsEnabled = true;
+            Window.AllowUserResizing = true;
+        }
+
+        /// <summary>Borderless fullscreen at the desktop resolution, or back to a 1280x720 window. No-op in autoplay.</summary>
+        public void SetFullscreen(bool fullscreen)
+        {
+            if (_playtest != null || fullscreen == _isFullscreen) return;
+            _isFullscreen = fullscreen;
+            if (fullscreen)
+            {
+                var mode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                _graphics.HardwareModeSwitch = false; // desktop ("borderless") fullscreen, no mode change
+                _graphics.PreferredBackBufferWidth = mode.Width;
+                _graphics.PreferredBackBufferHeight = mode.Height;
+                _graphics.IsFullScreen = true;
+            }
+            else
+            {
+                _graphics.IsFullScreen = false;
+                _graphics.PreferredBackBufferWidth = VirtualWidth;
+                _graphics.PreferredBackBufferHeight = VirtualHeight;
+            }
+            _applyingDisplayChange = true;
+            try { _graphics.ApplyChanges(); }
+            finally { _applyingDisplayChange = false; }
+        }
+
+        private void OnClientSizeChanged(object sender, System.EventArgs args)
+        {
+            if (_applyingDisplayChange || _isFullscreen || _playtest != null) return;
+            var bounds = Window.ClientBounds;
+            if (bounds.Width <= 0 || bounds.Height <= 0) return; // minimised
+            if (bounds.Width == _graphics.PreferredBackBufferWidth && bounds.Height == _graphics.PreferredBackBufferHeight) return;
+            _graphics.PreferredBackBufferWidth = bounds.Width;
+            _graphics.PreferredBackBufferHeight = bounds.Height;
+            _applyingDisplayChange = true;
+            try { _graphics.ApplyChanges(); }
+            finally { _applyingDisplayChange = false; }
+        }
+
+        private Letterbox OutputLetterbox()
+        {
+            var pp = GraphicsDevice.PresentationParameters;
+            return Letterbox.Fit(pp.BackBufferWidth, pp.BackBufferHeight, VirtualWidth, VirtualHeight);
+        }
+
+        /// <summary>Window pixel -> 1280x720 game pixel (window may be resized, fullscreen, or not match the back buffer yet).</summary>
+        private Point MapPointerToVirtual(Point window)
+        {
+            if (GraphicsDevice == null) return window;
+            var pp = GraphicsDevice.PresentationParameters;
+            var client = Window.ClientBounds;
+            float sx = client.Width > 0 ? pp.BackBufferWidth / (float)client.Width : 1f;
+            float sy = client.Height > 0 ? pp.BackBufferHeight / (float)client.Height : 1f;
+            var mapped = OutputLetterbox().ToVirtual(new Vector2(window.X * sx, window.Y * sy));
+            return new Point((int)System.MathF.Floor(mapped.X), (int)System.MathF.Floor(mapped.Y));
+        }
 
         protected override void OnExiting(object sender, System.EventArgs args)
         {
@@ -127,7 +207,13 @@ namespace ECS_Base
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
             _font = Content.Load<SpriteFont>("Default");
-            _presentationEffect = Content.Load<Effect>("Presentation");
+            // Presentation.fx is not in Content.mgcb (it only compiles with the Windows toolchain), so a fresh checkout
+            // has no Presentation.xnb: run without the CRT filter instead of crashing.
+            try { _presentationEffect ??= Content.Load<Effect>("Presentation"); }
+            catch (Microsoft.Xna.Framework.Content.ContentLoadException ex)
+            {
+                System.Console.WriteLine($"[presentation] CRT filter disabled: {ex.Message}");
+            }
             _previousMouseWheel = InputDevices.Mouse().ScrollWheelValue;
 
             System.Console.WriteLine("=== LoadContent Started ===");
@@ -266,6 +352,18 @@ namespace ECS_Base
                 }
             }
 
+            if (_displayOptionsEnabled)
+            {
+                bool alt = keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt);
+                bool toggle = (keyboard.IsKeyDown(Keys.F11) && _previousKeyboardState.IsKeyUp(Keys.F11)) ||
+                              (alt && keyboard.IsKeyDown(Keys.Enter) && _previousKeyboardState.IsKeyUp(Keys.Enter));
+                if (toggle)
+                {
+                    SetFullscreen(!_isFullscreen);
+                    FullscreenToggled?.Invoke(_isFullscreen);
+                }
+            }
+
             _previousKeyboardState = keyboard;
             _previousGamePadState = gamePad;
 
@@ -280,15 +378,22 @@ namespace ECS_Base
 
         protected override void Draw(GameTime gameTime)
         {
-            bool usePresentationFilter = TryGetPresentationFilter(out var filter);
-            if (usePresentationFilter)
+            bool usePresentationFilter = TryGetPresentationFilter(out var filter) && _presentationEffect != null;
+            var pp = GraphicsDevice.PresentationParameters;
+            bool backBufferIsVirtual = pp.BackBufferWidth == VirtualWidth && pp.BackBufferHeight == VirtualHeight;
+            // Final image goes to the autoplay frame (always 1280x720) or the back buffer.
+            RenderTarget2D output = _playtest?.FrameTarget;
+            // The world draws into a 1280x720 scene target when it needs a post pass: the CRT filter,
+            // or scaling into a back buffer of another size (resized window, fullscreen).
+            bool viaScene = usePresentationFilter || (output == null && !backBufferIsVirtual);
+            if (viaScene)
             {
-                EnsurePresentationTarget();
-                GraphicsDevice.SetRenderTarget(_presentationTarget);
+                EnsureSceneTarget();
+                GraphicsDevice.SetRenderTarget(_sceneTarget);
             }
-            else if (_playtest?.FrameTarget != null)
+            else if (output != null)
             {
-                GraphicsDevice.SetRenderTarget(_playtest.FrameTarget);
+                GraphicsDevice.SetRenderTarget(output);
             }
 
             GraphicsDevice.Clear(Color.Black);
@@ -302,16 +407,22 @@ namespace ECS_Base
             // Draw all systems through the system manager
             _systemManager.Draw(_world);
 
-            if (usePresentationFilter)
+            if (viaScene)
             {
-                GraphicsDevice.SetRenderTarget(_playtest?.FrameTarget);
+                GraphicsDevice.SetRenderTarget(output);
                 GraphicsDevice.Clear(Color.Black);
-                _presentationEffect.Parameters["VignetteStrength"].SetValue(filter.VignetteStrength);
-                _presentationEffect.Parameters["ChromaticOffset"].SetValue(filter.ChromaticOffset);
-                _presentationEffect.Parameters["Curvature"].SetValue(filter.Curvature);
-                _presentationEffect.Parameters["ScreenSize"].SetValue(new Vector2(_presentationTarget.Width, _presentationTarget.Height));
-                _spriteBatch.Begin(samplerState: SamplerState.LinearClamp, effect: _presentationEffect);
-                _spriteBatch.Draw(_presentationTarget, GraphicsDevice.Viewport.Bounds, Color.White);
+                Rectangle destination = output != null ? output.Bounds : OutputLetterbox().Destination;
+                if (usePresentationFilter)
+                {
+                    _presentationEffect.Parameters["VignetteStrength"].SetValue(filter.VignetteStrength);
+                    _presentationEffect.Parameters["ChromaticOffset"].SetValue(filter.ChromaticOffset);
+                    _presentationEffect.Parameters["Curvature"].SetValue(filter.Curvature);
+                    // Fringe is measured in scene pixels, so the look is the same at any output size.
+                    _presentationEffect.Parameters["ScreenSize"].SetValue(new Vector2(_sceneTarget.Width, _sceneTarget.Height));
+                    _spriteBatch.Begin(samplerState: SamplerState.LinearClamp, effect: _presentationEffect);
+                }
+                else _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
+                _spriteBatch.Draw(_sceneTarget, destination, Color.White);
                 _spriteBatch.End();
             }
 
@@ -321,8 +432,9 @@ namespace ECS_Base
                 _playtest.AfterDraw();
                 if (_playtest.Options.ShowWindow)
                 {
-                    _spriteBatch.Begin();
-                    _spriteBatch.Draw(_playtest.FrameTarget, GraphicsDevice.Viewport.Bounds, Color.White);
+                    GraphicsDevice.Clear(Color.Black);
+                    _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
+                    _spriteBatch.Draw(_playtest.FrameTarget, OutputLetterbox().Destination, Color.White);
                     _spriteBatch.End();
                 }
             }
@@ -332,7 +444,7 @@ namespace ECS_Base
 
         protected override void UnloadContent()
         {
-            _presentationTarget?.Dispose();
+            _sceneTarget?.Dispose();
             base.UnloadContent();
         }
 
@@ -347,14 +459,11 @@ namespace ECS_Base
             return false;
         }
 
-        private void EnsurePresentationTarget()
+        private void EnsureSceneTarget()
         {
-            int width = GraphicsDevice.PresentationParameters.BackBufferWidth;
-            int height = GraphicsDevice.PresentationParameters.BackBufferHeight;
-            if (_presentationTarget != null && _presentationTarget.Width == width && _presentationTarget.Height == height)
-                return;
-            _presentationTarget?.Dispose();
-            _presentationTarget = new RenderTarget2D(GraphicsDevice, width, height);
+            if (_sceneTarget != null && !_sceneTarget.IsDisposed) return;
+            // Depth so 3D prototypes still work when a resized window routes them through the scene target.
+            _sceneTarget = new RenderTarget2D(GraphicsDevice, VirtualWidth, VirtualHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
         }
     }
 }

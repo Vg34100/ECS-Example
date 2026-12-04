@@ -76,6 +76,24 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** Mission updates that can fail return `false`; the loop calls `EndStoryAsFailed` and `continue`s (the pattern the relay already used). Timeout is no longer a completion condition.
 - **Guardrail:** Never write component state from a helper while the caller holds a local copy it will `AddComponent` back. Return a result and let the owner of the copy decide.
 
+### Settings that did nothing, and gameplay keys that could not be rebound
+
+- **Symptom:** UI Scale, the CRT values and Music Volume changed nothing; Post Process OFF was forgotten on restart; the Unit Printer tab cycled every frame while Tab/E/Q was held.
+- **Cause:** `UiScale` was saved but never read; `ApplySettings` hardcoded the filter numbers and only ran when a setting changed (not on load); there is no music; `ArenaMetaSystem._previousKeyboard` was never updated. Gameplay systems also OR-ed the "configurable" key with hardcoded WASD/Space/E/Q/Shift, so a rebind could never remove a key.
+- **Fix:** `UIScaling` (HUD scales about its screen edge, menus shrink about the centre, pointer hit-tests go through `UIScaling.MenuPointer`); CRT sliders feed `PresentationFilterComponent`; settings apply on load; Music Volume removed from the menu (field kept). Keyboard/mouse gameplay input reads `VectorControls.Map` (`Mechanics/Input/InputBindings.cs`) only.
+- **Guardrail:** Any menu hit-test maps the mouse with `UIScaling.MenuPointer` first. Gameplay keys go through `VectorControls.Map`, never `Keys.X` literals. Every new setting must be applied on load, not only on change.
+
+### A fresh checkout crashed at startup without Presentation.xnb
+
+- **Symptom:** `ContentLoadException: Presentation.xnb` on launch in a new clone/worktree; old checkouts worked from a stale `bin/` file.
+- **Cause:** `Presentation.fx` is commented out of `Content.mgcb` (it only compiles with the Windows toolchain, and Linux builds/tests build content), so nothing produces the `.xnb`.
+- **Fix:** `Game1` runs without the CRT filter if the effect is missing. To get the filter, compile it on Windows: `dotnet mgcb /platform:DesktopGL /profile:Reach /outputDir:<tmp> /importer:EffectImporter /processor:EffectProcessor /build:Content\Presentation.fx` and copy the `.xnb` into `bin/Debug/net6.0/Content/`.
+- **Guardrail:** Don't re-enable the shader in `Content.mgcb` without a Linux-safe path; validate shader edits with the Windows `mgcb` command above.
+
+### The game is a fixed 1280x720 frame
+
+- **Decision:** `Game1` renders every prototype into a 1280x720 frame and, when the back buffer differs (resized window, borderless fullscreen), draws it letterboxed. `InputDevices.PointerTransform` maps real mouse pixels back into that frame; bot input is already in frame pixels. Configs must size cameras from `Game1.VirtualWidth/VirtualHeight`, not `PreferredBackBufferWidth` (which is the desktop size in fullscreen).
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

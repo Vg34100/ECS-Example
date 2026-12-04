@@ -108,7 +108,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 10) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16));
+                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 10) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen);
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
@@ -117,6 +117,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseResultsLayout = false;
                 menu.UseFirmwareLayout = false;
                 menu.UsePrinterLayout = false;
+                menu.UseBindingsLayout = false;
+                menu.StatusText = string.Empty;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
                 if (meta.FrontEndScreen == 2)
@@ -174,31 +176,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.SidePreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability) };
                     menu.SidePreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability) };
                 }
-                else if (meta.FrontEndScreen == 6)
+                else if (meta.FrontEndScreen == SettingsScreen)
                 {
-                    menu.Title = "SETTINGS";
-                    var settings = VectorSaveService.Settings;
-                    menu.Entries = new[]
-                    {
-                        $"POST PROCESS // {(meta.FiltersEnabled ? "ON" : "OFF")}",
-                        $"REDUCED FLASHING // {(meta.ReducedFlashing ? "ON" : "OFF")}",
-                        $"UI SCALE // {meta.UiScale:0.0}x",
-                        $"MASTER VOLUME // {(settings.Muted ? "MUTED" : $"{(int)Math.Round(settings.MasterVolume * 100)}%")}",
-                        $"SFX VOLUME // {(int)Math.Round(settings.SfxVolume * 100)}%",
-                        $"MUSIC VOLUME // {(int)Math.Round(settings.MusicVolume * 100)}%",
-                        $"MUTE AUDIO // {(settings.Muted ? "ON" : "OFF")}"
-                    };
-                    menu.Details = new[]
-                    {
-                        "Toggle VECTOR's vignette and chromatic presentation filter.",
-                        "Reduce high-intensity flashes and camera feedback.",
-                        "Cycle the menu and HUD scale.",
-                        "Adjust overall master audio output level.",
-                        "Adjust procedural weapon and impact sound effects volume.",
-                        "Adjust background synth ambience and drone volume.",
-                        "Mute or unmute all sound playback."
-                    };
-                    menu.GridColumns = 0;
+                    FillSettingsMenu(ref menu, meta);
+                }
+                else if (meta.FrontEndScreen == ControlsScreen)
+                {
+                    FillControlsMenu(ref menu);
                 }
                 else if (meta.FrontEndScreen == 7)
                 {

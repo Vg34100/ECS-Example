@@ -63,7 +63,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     int roleCount = Enum.GetValues(typeof(ArenaEnemyRole)).Length;
                     int count = sandboxState.Page == 0 ? 3 : sandboxState.Page == 1 ? roleCount + ArenaBossSystem.BossCount : sandboxState.Page == 2 ? Enum.GetValues(typeof(ArenaUpgradeKind)).Length : sandboxState.Page == 3 ? 3 : sandboxState.Page == 4 || sandboxState.Page == 5 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : Enum.GetValues(typeof(ArenaLoadoutAbility)).Length;
                     int step = sandboxState.Page == 1 ? 4 : 1;
-                    int mouseSelection = FindDebugPointerSelection(sandboxState, count, new Point(mouse.X, mouse.Y));
+                    int mouseSelection = FindDebugPointerSelection(sandboxState, count, UIScaling.MenuPointer(new Point(mouse.X, mouse.Y)));
                     if (mouseSelection >= 0) sandboxState.Selection = mouseSelection;
                     if ((keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) || (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + step) % count;
                     if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + count - step) % count;
