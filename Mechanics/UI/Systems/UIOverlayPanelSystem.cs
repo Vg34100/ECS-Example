@@ -44,7 +44,67 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawLoadoutDisplays(world, spriteBatch, defaultFont);
             DrawToolPalettes(world, spriteBatch, defaultFont);
             DrawContextPrompts(world, spriteBatch, defaultFont);
+            DrawTutorialPrompts(world, spriteBatch, defaultFont);
             DrawSelectionMenus(world, spriteBatch, defaultFont);
+        }
+
+        /// <summary>Coaching panel: title (with a tick when done), wrapped body, step pips, skip hint and a progress line.</summary>
+        private void DrawTutorialPrompts(World world, SpriteBatch spriteBatch, SpriteFont font)
+        {
+            bool scaled = false;
+            foreach (var entity in world.Query<UITutorialPromptComponent>())
+            {
+                var prompt = world.GetComponent<UITutorialPromptComponent>(entity);
+                if (!prompt.Visible) continue;
+                var b = prompt.Bounds;
+                if (UIScaling.IsActive) { UIScaling.Restart(spriteBatch, UIScaling.HudMatrix(b.Center.ToVector2())); scaled = true; }
+                Color edge = prompt.Done ? prompt.DoneColor : prompt.Accent;
+                DrawPanel(spriteBatch, b, new Color(14, 17, 26, 220), edge * .65f);
+                spriteBatch.Draw(_pixel, new Rectangle(b.X, b.Y, 3, b.Height), edge);
+
+                // Title, with a drawn tick in front of it once the step is complete.
+                string title = prompt.Title ?? string.Empty;
+                Vector2 titleSize = font != null ? UIFonts.Measure(font, title, 1f) : Vector2.Zero;
+                DrawText(spriteBatch, font, title, new Vector2(b.Center.X, b.Y + 9), prompt.Done ? prompt.DoneColor : Color.White, 1f, TextAlignment.Center);
+                if (prompt.Done)
+                {
+                    var tick = new Vector2(b.Center.X - titleSize.X / 2f - 24f, b.Y + 9 + titleSize.Y * .5f);
+                    DrawLine(spriteBatch, tick + new Vector2(0f, 0f), tick + new Vector2(6f, 6f), prompt.DoneColor, 3f);
+                    DrawLine(spriteBatch, tick + new Vector2(5f, 6f), tick + new Vector2(16f, -7f), prompt.DoneColor, 3f);
+                }
+
+                DrawWrappedText(spriteBatch, font, prompt.Body, new Rectangle(b.X + 20, b.Y + 40, b.Width - 40, b.Height - 62), new Color(205, 216, 232), .8f);
+
+                // Step pips (bottom centre): done / current / to do.
+                if (prompt.StepCount > 0)
+                {
+                    const int pipWidth = 16, pipGap = 6;
+                    int total = prompt.StepCount * pipWidth + (prompt.StepCount - 1) * pipGap;
+                    int x = b.Center.X - total / 2;
+                    int y = b.Bottom - 15;
+                    for (int i = 0; i < prompt.StepCount; i++, x += pipWidth + pipGap)
+                    {
+                        bool past = prompt.Step < 0 || i < prompt.Step || (i == prompt.Step && prompt.Done);
+                        Color pip = past ? prompt.DoneColor : i == prompt.Step ? prompt.Accent : new Color(58, 68, 88);
+                        spriteBatch.Draw(_pixel, new Rectangle(x, y, pipWidth, 4), pip);
+                    }
+                }
+                if (!string.IsNullOrEmpty(prompt.Hint))
+                    DrawText(spriteBatch, font, prompt.Hint, new Vector2(b.Right - 12, b.Bottom - 22), new Color(140, 165, 195), .68f, TextAlignment.Right);
+
+                // Step progress along the bottom edge.
+                float progress = MathHelper.Clamp(prompt.Progress, 0f, 1f);
+                if (progress > 0f) spriteBatch.Draw(_pixel, new Rectangle(b.X, b.Bottom - 2, (int)(b.Width * progress), 2), edge);
+            }
+            if (scaled) UIScaling.Restart(spriteBatch, Matrix.Identity);
+        }
+
+        private void DrawLine(SpriteBatch spriteBatch, Vector2 start, Vector2 end, Color color, float thickness)
+        {
+            Vector2 delta = end - start;
+            float length = delta.Length();
+            if (length <= .01f) return;
+            spriteBatch.Draw(_pixel, start, null, color, MathF.Atan2(delta.Y, delta.X), new Vector2(0f, .5f), new Vector2(length, thickness), SpriteEffects.None, 0f);
         }
 
         private void DrawLoadoutDisplays(World world, SpriteBatch spriteBatch, SpriteFont font)

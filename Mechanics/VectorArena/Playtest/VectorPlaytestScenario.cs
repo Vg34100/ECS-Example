@@ -18,6 +18,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// upgrade round upgrades, Kind@rank
     /// hp      max and current health (keeps the bot alive for longer footage)
     /// wave    jump the run to this wave (boss waves come from the wave number)
+    /// tutorial  queue the Arcade first-run tutorial (bots other than "tutorial" then skip it with [TAB])
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -32,6 +33,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _applied;
 
         public bool IsEmpty { get; private set; } = true;
+        /// <summary>The run starts with the first-run tutorial (as on a fresh save).</summary>
+        public bool QueueTutorial { get; private set; }
 
         public static VectorPlaytestScenario Parse(string text)
         {
@@ -63,6 +66,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         break;
                     case "hp": scenario._health = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "wave": scenario._wave = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "tutorial": scenario.QueueTutorial = true; break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
             }

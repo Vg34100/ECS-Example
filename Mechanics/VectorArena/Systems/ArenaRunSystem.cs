@@ -43,6 +43,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             if (ArenaStorySystem.IsActive(world)) return;
+            // The first-run tutorial spawns its own dummies; waves (and the run clock) wait for it.
+            if (ECS_Base.Mechanics.Tutorial.Systems.TutorialSequenceSystem.IsRunning(world)) return;
             foreach (var debug in world.Query<ArenaDebugSandboxComponent>()) if (world.GetComponent<ArenaDebugSandboxComponent>(debug).Active) return;
             ResolvePendingSpawns(world, _arena, deltaTime);
             // Spawning enemies adds entities, so snapshot the run state before mutating the World's live entity list.
