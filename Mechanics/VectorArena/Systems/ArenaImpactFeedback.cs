@@ -16,7 +16,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public const float KillStop = .04f, KillStopGap = .16f, KillTrauma = .34f;
         public const float BossKillStop = .14f, BossKillTrauma = .8f;
         // Player hit: longer freeze, harder shake, red screen edge (drawn by ArenaVisualSystem from the hurt component).
-        public const float HurtStop = .09f, HurtTrauma = .62f;
+        public const float HurtStop = .09f, HurtTrauma = .45f;
 
         public static void PlayerHurt(World world, Entity player, Vector2 direction)
         {

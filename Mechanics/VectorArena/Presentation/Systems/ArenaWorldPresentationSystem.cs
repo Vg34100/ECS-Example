@@ -209,7 +209,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     float progress = 1f - MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
                     float punch = MathF.Sin(progress * MathF.PI);
-                    visual.FillColor = Color.Lerp(visual.FillColor, new Color(245, 58, 72), .82f * punch);
+                    visual.FillColor = Color.Lerp(visual.FillColor, new Color(245, 58, 72), .6f * punch);
                     visual.DisplaySize *= 1f + punch * .16f;
                 }
                 if (world.HasComponent<PlayerComponent>(entity) && world.TryGetComponent<InvulnerabilityComponent>(entity, out var invuln))
@@ -224,14 +224,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static readonly Color WindupGlow = new Color(255, 238, 196);
 
         /// <summary>
-        /// I-frames: the player blinks at 12 Hz (clocked by the timer itself, so it freezes with
+        /// I-frames: the player pulses at 6 Hz between full and half opacity (clocked by the timer itself, so it freezes with
         /// hitstop and stops exactly when damage can land again). Reduced Flashing: a steady ghost.
         /// </summary>
         private static float InvulnerableOpacity(World world, InvulnerabilityComponent invuln)
         {
             if (HitStop.IsActive(world)) return 1f; // the impact freeze reads as one solid frame
             if (ArenaImpactFeedback.ReducedFlashing(world)) return .5f;
-            return (int)(invuln.TimeRemaining * 24f) % 2 == 0 ? 1f : .28f;
+            return (int)(invuln.TimeRemaining * 12f) % 2 == 0 ? 1f : .55f;
         }
 
         /// <summary>
@@ -267,7 +267,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int band = 0; band < depth; band += 2)
                 {
                     float falloff = 1f - band / (float)depth;
-                    var color = new Color(235, 40, 58) * (strength * falloff * falloff * .55f);
+                    var color = new Color(235, 40, 58) * (strength * falloff * falloff * .3f);
                     _spriteBatch.Draw(_pixel, new Rectangle(band, band, viewport.Width - band * 2, 2), color);
                     _spriteBatch.Draw(_pixel, new Rectangle(band, viewport.Height - band - 2, viewport.Width - band * 2, 2), color);
                     _spriteBatch.Draw(_pixel, new Rectangle(band, band + 2, 2, viewport.Height - band * 2 - 4), color);
