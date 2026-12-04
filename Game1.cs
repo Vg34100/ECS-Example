@@ -76,6 +76,9 @@ namespace ECS_Base
                 _graphics.SynchronizeWithVerticalRetrace = _playtest.Options.Realtime;
                 InactiveSleepTime = System.TimeSpan.Zero;
                 Window.Title += " [autoplay]";
+                // The SDL window is shown once by MonoGame before Initialize can hide it: park it far off-screen
+                // first so that moment never flashes on the user's monitor (--show brings it back on-screen).
+                if (!_playtest.Options.ShowWindow) Window.Position = new Point(-32000, -32000);
             }
         }
 
