@@ -103,12 +103,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                         button.Bounds.Y + (button.Bounds.Height - textSize.Y) / 2f
                     );
 
-                    spriteBatch.DrawString(
-                        font,
-                        button.Text,
-                        textPosition,
-                        button.TextColor
-                    );
+                    UIFonts.DrawString(spriteBatch, font, button.Text, textPosition, button.TextColor, 1f);
                 }
             }
         }

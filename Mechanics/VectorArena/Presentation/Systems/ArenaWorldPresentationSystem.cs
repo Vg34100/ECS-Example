@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.Rendering;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -309,17 +310,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float life = MathHelper.Clamp(hurt.Lifetime / hurt.InitialLifetime, 0f, 1f);
                 bool reduced = ArenaImpactFeedback.ReducedFlashing(world);
                 float strength = reduced ? .32f : life;
-                var viewport = _graphicsDevice.Viewport;
+                var viewport = RenderResolution.VirtualViewport(_graphicsDevice);
                 int depth = 34;
-                _spriteBatch.Begin(blendState: BlendState.AlphaBlend);
+                _spriteBatch.Begin(blendState: BlendState.AlphaBlend, transformMatrix: RenderResolution.Matrix);
                 for (int band = 0; band < depth; band += 2)
                 {
                     float falloff = 1f - band / (float)depth;
                     var color = new Color(235, 40, 58) * (strength * falloff * falloff * .3f);
-                    _spriteBatch.Draw(_pixel, new Rectangle(band, band, viewport.Width - band * 2, 2), color);
-                    _spriteBatch.Draw(_pixel, new Rectangle(band, viewport.Height - band - 2, viewport.Width - band * 2, 2), color);
-                    _spriteBatch.Draw(_pixel, new Rectangle(band, band + 2, 2, viewport.Height - band * 2 - 4), color);
-                    _spriteBatch.Draw(_pixel, new Rectangle(viewport.Width - band - 2, band + 2, 2, viewport.Height - band * 2 - 4), color);
+                    _spriteBatch.Draw(_pixel, new Rectangle(band, band, viewport.X - band * 2, 2), color);
+                    _spriteBatch.Draw(_pixel, new Rectangle(band, viewport.Y - band - 2, viewport.X - band * 2, 2), color);
+                    _spriteBatch.Draw(_pixel, new Rectangle(band, band + 2, 2, viewport.Y - band * 2 - 4), color);
+                    _spriteBatch.Draw(_pixel, new Rectangle(viewport.X - band - 2, band + 2, 2, viewport.Y - band * 2 - 4), color);
                 }
                 _spriteBatch.End();
                 return;
@@ -589,7 +590,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool hasCamera = false;
             foreach (var entity in world.Query<CameraComponent>()) { camera = world.GetComponent<CameraComponent>(entity); hasCamera = true; break; }
             if (!hasCamera) return;
-            Vector2 visible = new Vector2(_graphicsDevice.Viewport.Width, _graphicsDevice.Viewport.Height) / camera.Zoom;
+            var view = RenderResolution.VirtualViewport(_graphicsDevice);
+            Vector2 visible = new Vector2(view.X, view.Y) / camera.Zoom;
             float left = camera.Position.X, top = camera.Position.Y;
             float right = left + visible.X, bottom = top + visible.Y;
             foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent, StatsComponent>())

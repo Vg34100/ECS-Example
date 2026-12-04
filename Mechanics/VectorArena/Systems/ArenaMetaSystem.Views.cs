@@ -120,6 +120,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseFirmwareLayout = false;
                 menu.UsePrinterLayout = false;
                 menu.UseBindingsLayout = false;
+                menu.UseSettingsLayout = false;
                 menu.StatusText = string.Empty;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();

@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.UI.Components;
 using Microsoft.Xna.Framework.Graphics;
@@ -46,7 +47,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         public void Draw(World world)
         {
-            _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            _spriteBatch.Begin(samplerState: RenderResolution.UiSampler, transformMatrix: RenderResolution.Matrix);
 
             ApplyDefaultFont(world);
             _segmentedBarSystem.Draw(world, _spriteBatch);

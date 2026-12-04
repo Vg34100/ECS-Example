@@ -207,6 +207,8 @@ namespace ECS_Base
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
             _font = Content.Load<SpriteFont>("Default");
+            try { UIFonts.HighResolution ??= Content.Load<SpriteFont>("DefaultHi"); }
+            catch (Microsoft.Xna.Framework.Content.ContentLoadException) { UIFonts.HighResolution = null; }
             // Presentation.fx is not in Content.mgcb (it only compiles with the Windows toolchain), so a fresh checkout
             // has no Presentation.xnb: run without the CRT filter instead of crashing.
             try { _presentationEffect ??= Content.Load<Effect>("Presentation"); }
@@ -385,10 +387,17 @@ namespace ECS_Base
             RenderTarget2D output = _playtest?.FrameTarget;
             // The world draws into a 1280x720 scene target when it needs a post pass: the CRT filter,
             // or scaling into a back buffer of another size (resized window, fullscreen).
-            bool viaScene = usePresentationFilter || (output == null && !backBufferIsVirtual);
+            bool outputIsVirtual = output == null || (output.Width == VirtualWidth && output.Height == VirtualHeight);
+            bool viaScene = usePresentationFilter || (output == null && !backBufferIsVirtual) || !outputIsVirtual;
+            // Native resolution (opt-in): the scene target matches the letterboxed output, and draw code scales
+            // its 1280x720 layout up through RenderResolution.Matrix instead of the finished image being stretched.
+            // (Autoplay --size records a bigger frame the same way.)
+            Rectangle letterbox = output != null ? Letterbox.Fit(output.Width, output.Height, VirtualWidth, VirtualHeight).Destination : OutputLetterbox().Destination;
+            bool native = viaScene && RenderResolution.Enabled && !RenderResolution.ForceOff && letterbox.Width > 0 && letterbox.Height > 0;
             if (viaScene)
             {
-                EnsureSceneTarget();
+                if (native) EnsureSceneTarget(letterbox.Width, letterbox.Height);
+                else EnsureSceneTarget(VirtualWidth, VirtualHeight);
                 GraphicsDevice.SetRenderTarget(_sceneTarget);
             }
             else if (output != null)
@@ -398,6 +407,7 @@ namespace ECS_Base
 
             GraphicsDevice.Clear(Color.Black);
 
+            RenderResolution.BeginFrame(native ? letterbox.Width / (float)VirtualWidth : 1f);
             // Update camera matrix for sprite system
             if (SpriteSystem != null && CameraSystem != null)
             {
@@ -405,20 +415,22 @@ namespace ECS_Base
             }
 
             // Draw all systems through the system manager
-            _systemManager.Draw(_world);
+            try { _systemManager.Draw(_world); }
+            finally { RenderResolution.EndFrame(); }
 
             if (viaScene)
             {
                 GraphicsDevice.SetRenderTarget(output);
                 GraphicsDevice.Clear(Color.Black);
-                Rectangle destination = output != null ? output.Bounds : OutputLetterbox().Destination;
+                Rectangle destination = letterbox;
                 if (usePresentationFilter)
                 {
                     _presentationEffect.Parameters["VignetteStrength"].SetValue(filter.VignetteStrength);
                     _presentationEffect.Parameters["ChromaticOffset"].SetValue(filter.ChromaticOffset);
                     _presentationEffect.Parameters["Curvature"].SetValue(filter.Curvature);
                     // Fringe is measured in scene pixels, so the look is the same at any output size.
-                    _presentationEffect.Parameters["ScreenSize"].SetValue(new Vector2(_sceneTarget.Width, _sceneTarget.Height));
+                    // (Virtual pixels: with native resolution the scene target is bigger but the fringe must not shrink.)
+                    _presentationEffect.Parameters["ScreenSize"].SetValue(new Vector2(VirtualWidth, VirtualHeight));
                     _spriteBatch.Begin(samplerState: SamplerState.LinearClamp, effect: _presentationEffect);
                 }
                 else _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
@@ -459,11 +471,12 @@ namespace ECS_Base
             return false;
         }
 
-        private void EnsureSceneTarget()
+        private void EnsureSceneTarget(int width, int height)
         {
-            if (_sceneTarget != null && !_sceneTarget.IsDisposed) return;
+            if (_sceneTarget != null && !_sceneTarget.IsDisposed && _sceneTarget.Width == width && _sceneTarget.Height == height) return;
+            _sceneTarget?.Dispose();
             // Depth so 3D prototypes still work when a resized window routes them through the scene target.
-            _sceneTarget = new RenderTarget2D(GraphicsDevice, VirtualWidth, VirtualHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            _sceneTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
         }
     }
 }

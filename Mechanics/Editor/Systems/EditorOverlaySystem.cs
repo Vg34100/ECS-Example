@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Editor.Components;
@@ -66,7 +67,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
             }
             _spriteBatch.End();
 
-            _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: RenderResolution.Matrix);
             bool paletteOpen = false;
             foreach (var entity in world.Query<EditorUIStateComponent>())
             {
@@ -143,10 +144,10 @@ namespace ECS_Base.Mechanics.Editor.Systems
             if (cameraEntity != null && world.TryGetComponent<Mechanics.Camera.Components.CameraComponent>(cameraEntity, out var camera))
             {
                 return Matrix.CreateTranslation(-camera.Position.X, -camera.Position.Y, 0) *
-                       Matrix.CreateScale(camera.Zoom, camera.Zoom, 1.0f);
+                       Matrix.CreateScale(camera.Zoom, camera.Zoom, 1.0f) * RenderResolution.Matrix;
             }
 
-            return Matrix.Identity;
+            return RenderResolution.Matrix;
         }
 
         private static bool IsHoveringUI(World world)

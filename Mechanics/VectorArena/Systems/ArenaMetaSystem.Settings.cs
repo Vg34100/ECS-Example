@@ -16,10 +16,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public const int SettingsScreen = 6, ControlsScreen = 17;
 
-        // Settings rows (screen 6).
-        private const int SetDisplay = 0, SetFilters = 1, SetCurvature = 2, SetChromatic = 3, SetVignette = 4,
-            SetReducedFlashing = 5, SetUiScale = 6, SetMaster = 7, SetSfx = 8, SetMute = 9, SetControls = 10;
+        // Settings rows (screen 6), in screen order. Sections start at the rows named in SettingsSections.
+        public const int SetDisplay = 0, SetUiScale = 1, SetFilters = 2, SetCurvature = 3, SetChromatic = 4, SetVignette = 5,
+            SetReducedFlashing = 6, SetMaster = 7, SetSfx = 8, SetMute = 9, SetControls = 10;
         public const int SettingsEntryCount = 11;
+        public static readonly string[] SettingsSections =
+            { "DISPLAY", null, "CRT FILTER", null, null, null, "ACCESSIBILITY", "AUDIO", null, null, "INPUT" };
+        public static readonly Rectangle SettingsBounds = new Rectangle(0, 0, 1280, 720);
 
         // CRT slider ranges: the shader parameter at 100%. 10 steps each.
         public const float CurvatureMax = .03f, ChromaticMax = 2f, VignetteMax = .4f;
@@ -90,8 +93,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Save(meta);
         }
 
-        /// <summary>Screen 6 input. Up/Down move, Left/Right adjust, Confirm cycles or opens Controls.</summary>
-        private void UpdateSettingsScreen(World world, ref ArenaMetaProgressionComponent meta, UISelectionCommandComponent command, bool confirm)
+        private static bool IsSlider(int row) => row == SetCurvature || row == SetChromatic || row == SetVignette || row == SetMaster || row == SetSfx;
+
+        /// <summary>Slider position 0..10 of a settings row.</summary>
+        private static int SliderStep(int row)
+        {
+            var settings = VectorSaveService.Settings;
+            float fraction = row switch
+            {
+                SetCurvature => settings.CrtCurvature / CurvatureMax,
+                SetChromatic => settings.ChromaticOffset / ChromaticMax,
+                SetVignette => settings.VignetteStrength / VignetteMax,
+                SetMaster => settings.MasterVolume,
+                SetSfx => settings.SfxVolume,
+                _ => 0f
+            };
+            return (int)MathF.Round(Math.Clamp(fraction, 0f, 1f) * 10f);
+        }
+
+        /// <summary>Screen 6 input. Up/Down move, Left/Right adjust, Confirm cycles or opens Controls.
+        /// A click on a slider bar sets that value; a click on a choice arrow steps that way.</summary>
+        private void UpdateSettingsScreen(World world, ref ArenaMetaProgressionComponent meta, UISelectionCommandComponent command, bool confirm, Point? click)
         {
             int row = Math.Clamp(meta.MenuSelection, 0, SettingsEntryCount - 1);
             if (confirm && row == SetControls)
@@ -99,6 +121,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 _controlsStatus = string.Empty;
                 PushMenuScreen(ref meta, ControlsScreen);
                 return;
+            }
+            if (confirm && click.HasValue)
+            {
+                var line = UIMenuGeometry.SettingsRow(SettingsBounds, SettingsSections, row);
+                if (IsSlider(row) && UIMenuGeometry.SettingsControl(line).Contains(click.Value))
+                {
+                    int target = UIMenuGeometry.SettingsSliderStep(UIMenuGeometry.SettingsSliderTrack(line), click.Value);
+                    int change = target - SliderStep(row);
+                    if (change != 0) ChangeSetting(world, ref meta, row, change, wrap: false);
+                    return;
+                }
+                if (UIMenuGeometry.SettingsArrow(line, -1).Contains(click.Value)) { ChangeSetting(world, ref meta, row, -1, wrap: true); return; }
             }
             if (confirm) ChangeSetting(world, ref meta, row, 1, wrap: true);
             else if (command.Left || command.Right)
@@ -197,7 +231,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static int FindSettingsPointer(int screen, Point point)
         {
             var bounds = new Rectangle(0, 0, 1280, 720);
-            if (screen == SettingsScreen) return UIMenuGeometry.FindListRow(bounds, SettingsEntryCount, point);
+            if (screen == SettingsScreen) return UIMenuGeometry.FindSettingsRow(SettingsBounds, SettingsSections, SettingsEntryCount, point);
             return UIMenuGeometry.FindBinding(bounds, VectorControls.Map.Actions.Count, InputBindingMap.SlotsPerAction, point);
         }
 
@@ -205,33 +239,64 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static void FillSettingsMenu(ref UISelectionMenuComponent menu, ArenaMetaProgressionComponent meta)
         {
             var settings = VectorSaveService.Settings;
+            bool filters = meta.FiltersEnabled;
+            string OnOff(bool on) => on ? "ON" : "OFF";
             menu.Title = "SETTINGS";
+            menu.Bounds = SettingsBounds;
+            menu.UseSettingsLayout = true;
+            menu.SettingSections = SettingsSections;
             menu.Entries = new[]
             {
-                $"DISPLAY // {(settings.Fullscreen ? "FULLSCREEN" : "WINDOWED")}",
-                $"POST PROCESS // {(meta.FiltersEnabled ? "ON" : "OFF")}",
-                $"CRT CURVATURE // {Percent(settings.CrtCurvature, CurvatureMax)}{(meta.FiltersEnabled ? "" : " (POST PROCESS OFF)")}",
-                $"CHROMATIC FRINGE // {Percent(settings.ChromaticOffset, ChromaticMax)}{(meta.FiltersEnabled ? "" : " (POST PROCESS OFF)")}",
-                $"VIGNETTE // {Percent(settings.VignetteStrength, VignetteMax)}{(meta.FiltersEnabled ? "" : " (POST PROCESS OFF)")}",
-                $"REDUCED FLASHING // {(meta.ReducedFlashing ? "ON" : "OFF")}",
-                $"UI SCALE // {UIScaling.Clamp(meta.UiScale):0.0}x",
-                $"MASTER VOLUME // {(settings.Muted ? "MUTED" : $"{(int)Math.Round(settings.MasterVolume * 100)}%")}",
-                $"SFX VOLUME // {(int)Math.Round(settings.SfxVolume * 100)}%",
-                $"MUTE AUDIO // {(settings.Muted ? "ON" : "OFF")}",
-                "CONTROLS >"
+                "DISPLAY MODE", "UI SCALE",
+                "POST PROCESS", "CRT CURVATURE", "CHROMATIC FRINGE", "VIGNETTE",
+                "REDUCED FLASHING",
+                "MASTER VOLUME", "SFX VOLUME", "MUTE AUDIO",
+                "CONTROLS"
+            };
+            menu.SettingKinds = new[]
+            {
+                UISettingKind.Choice, UISettingKind.Choice,
+                UISettingKind.Toggle, UISettingKind.Slider, UISettingKind.Slider, UISettingKind.Slider,
+                UISettingKind.Toggle,
+                UISettingKind.Slider, UISettingKind.Slider, UISettingKind.Toggle,
+                UISettingKind.Link
+            };
+            menu.SettingValues = new[]
+            {
+                settings.Fullscreen ? 1f : 0f, 0f,
+                filters ? 1f : 0f, SliderStep(SetCurvature) / 10f, SliderStep(SetChromatic) / 10f, SliderStep(SetVignette) / 10f,
+                meta.ReducedFlashing ? 1f : 0f,
+                SliderStep(SetMaster) / 10f, SliderStep(SetSfx) / 10f, settings.Muted ? 1f : 0f,
+                0f
+            };
+            menu.SettingValueLabels = new[]
+            {
+                settings.Fullscreen ? "FULLSCREEN" : "WINDOWED", $"{UIScaling.Clamp(meta.UiScale):0.0}x",
+                OnOff(filters), Percent(settings.CrtCurvature, CurvatureMax), Percent(settings.ChromaticOffset, ChromaticMax), Percent(settings.VignetteStrength, VignetteMax),
+                OnOff(meta.ReducedFlashing),
+                settings.Muted ? "MUTED" : $"{(int)Math.Round(settings.MasterVolume * 100)}%", $"{(int)Math.Round(settings.SfxVolume * 100)}%", OnOff(settings.Muted),
+                "REBIND  >"
+            };
+            menu.SettingDisabled = new[]
+            {
+                false, false,
+                false, !filters, !filters, !filters,
+                false,
+                settings.Muted, settings.Muted, false,
+                false
             };
             menu.Details = new[]
             {
-                "Borderless fullscreen at your desktop resolution, letterboxed. F11 or Alt+Enter also toggles. The window can be resized.",
-                "Toggle VECTOR's CRT presentation filter (curvature, chromatic fringe, vignette).",
-                "Screen bulge toward the corners. LEFT/RIGHT to adjust, ENTER to cycle.",
-                "Red/blue colour fringe toward the screen edges. LEFT/RIGHT to adjust, ENTER to cycle.",
-                "Darkening toward the screen corners. LEFT/RIGHT to adjust, ENTER to cycle.",
+                "Borderless fullscreen at your desktop resolution. F11 or Alt+Enter also toggle it, and the window can be resized.",
+                "Size of the HUD, 0.8x to 1.3x. Below 1.0x the menus shrink too (useful with strong curvature or TV overscan).",
+                "VECTOR's CRT screen filter: curvature, colour fringe and vignette.",
+                filters ? "How much the screen bulges toward the corners." : "How much the screen bulges toward the corners. Turn POST PROCESS on to see it.",
+                filters ? "Red/blue colour fringe toward the screen edges." : "Red/blue colour fringe toward the screen edges. Turn POST PROCESS on to see it.",
+                filters ? "Darkening toward the screen corners." : "Darkening toward the screen corners. Turn POST PROCESS on to see it.",
                 "Tones down hit flashes, i-frame blinking, kill bursts, muzzle flashes and camera shake.",
-                "HUD scale 0.8x-1.3x. Below 1.0x menus shrink too (useful with strong curvature or TV overscan).",
-                "Adjust overall master audio output level.",
-                "Adjust procedural weapon and impact sound effects volume.",
-                "Mute or unmute all sound playback.",
+                "Overall volume.",
+                "Volume of weapons, impacts and menu sounds.",
+                "Silence all sound.",
                 "Rebind keyboard and mouse controls. The gamepad layout is fixed."
             };
             menu.GridColumns = 0;

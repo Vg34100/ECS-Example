@@ -136,8 +136,14 @@ namespace ECS_Base.Mechanics.UI.Systems
                     DrawBindingsLayout(spriteBatch, font, menu);
                     continue;
                 }
+                if (menu.UseSettingsLayout)
+                {
+                    DrawSettingsLayout(spriteBatch, font, menu);
+                    continue;
+                }
 
-                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout && !menu.UseStoryLayout && !menu.UseFirmwareLayout && !menu.UsePrinterLayout && !menu.UsePauseLayout && !menu.UseResultsLayout)
+                // (Full-screen layouts draw their own frame; the level-up cards used to show this title faintly behind theirs.)
+                if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout && !menu.UseStoryLayout && !menu.UseFirmwareLayout && !menu.UsePrinterLayout && !menu.UsePauseLayout && !menu.UseResultsLayout && !menu.UseLargeCardLayout)
                 {
                     DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
                     DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 14, menu.Bounds.Y + 10), Color.White, 1.0f);
@@ -267,6 +273,100 @@ namespace ECS_Base.Mechanics.UI.Systems
                 ? "PRESS A KEY OR MOUSE BUTTON     [ESC] CANCEL"
                 : "[ENTER / CLICK] REBIND     [DEL] CLEAR     [ESC] BACK";
             DrawText(spriteBatch, font, help, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 46), new Color(140, 165, 195), .72f, TextAlignment.Center);
+        }
+
+        private static readonly Color SettingsAccent = new Color(137, 218, 255);
+        private static readonly Color SettingsMuted = new Color(140, 165, 195);
+
+        /// <summary>Settings panel: section headings, rows with sliders / toggles / choices, a description box and key hints.</summary>
+        private void DrawSettingsLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(14, 12, 23, 246));
+            DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 30), new Color(225, 238, 255), 1.5f, TextAlignment.Center);
+            int count = menu.Entries?.Length ?? 0;
+            var sections = menu.SettingSections;
+            for (int i = 0; i < count; i++)
+            {
+                if (sections != null && i < sections.Length && !string.IsNullOrEmpty(sections[i]))
+                {
+                    var strip = UIMenuGeometry.SettingsSection(menu.Bounds, sections, i);
+                    DrawText(spriteBatch, font, sections[i], new Vector2(strip.X + 2, strip.Y + 6), SettingsMuted, .72f);
+                    float textWidth = UIFonts.Measure(font, sections[i], .75f).X;
+                    int lineX = strip.X + (int)textWidth + 14;
+                    spriteBatch.Draw(_pixel, new Rectangle(lineX, strip.Y + 13, strip.Right - lineX, 1), new Color(58, 68, 88));
+                }
+
+                var row = UIMenuGeometry.SettingsRow(menu.Bounds, sections, i);
+                bool selected = i == menu.SelectedIndex;
+                bool disabled = menu.SettingDisabled != null && i < menu.SettingDisabled.Length && menu.SettingDisabled[i];
+                DrawPanel(spriteBatch, row, selected ? new Color(30, 38, 56, 240) : new Color(20, 24, 34, 220), selected ? new Color(110, 140, 180) : new Color(44, 52, 68));
+                if (selected) spriteBatch.Draw(_pixel, new Rectangle(row.X, row.Y, 3, row.Height), SettingsAccent);
+                Color label = disabled ? new Color(105, 114, 132) : selected ? Color.White : new Color(205, 216, 232);
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(row.X + 18, row.Y + 7), label, .85f);
+
+                var kind = menu.SettingKinds != null && i < menu.SettingKinds.Length ? menu.SettingKinds[i] : UISettingKind.Link;
+                float value = menu.SettingValues != null && i < menu.SettingValues.Length ? menu.SettingValues[i] : 0f;
+                string valueText = menu.SettingValueLabels != null && i < menu.SettingValueLabels.Length ? menu.SettingValueLabels[i] : string.Empty;
+                DrawSettingControl(spriteBatch, font, row, kind, value, valueText, selected, disabled);
+            }
+
+            if (menu.SelectedIndex >= 0 && menu.Details != null && menu.SelectedIndex < menu.Details.Length && count > 0)
+            {
+                var box = UIMenuGeometry.SettingsDescription(menu.Bounds, sections, count);
+                DrawPanel(spriteBatch, box, new Color(18, 20, 30, 230), new Color(44, 52, 68));
+                DrawWrappedText(spriteBatch, font, menu.Details[menu.SelectedIndex], new Rectangle(box.X + 16, box.Y + 6, box.Width - 32, box.Height - 8), new Color(190, 202, 220), .72f);
+            }
+            if (!string.IsNullOrEmpty(menu.StatusText))
+                DrawText(spriteBatch, font, menu.StatusText, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 70), new Color(255, 214, 120), .75f, TextAlignment.Center);
+            DrawText(spriteBatch, font, "[UP/DOWN] SELECT     [LEFT/RIGHT] ADJUST     [ENTER / CLICK] CHANGE     [ESC] BACK",
+                new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 40), SettingsMuted, .72f, TextAlignment.Center);
+        }
+
+        private void DrawSettingControl(SpriteBatch spriteBatch, SpriteFont font, Rectangle row, UISettingKind kind, float value, string valueText, bool selected, bool disabled)
+        {
+            var control = UIMenuGeometry.SettingsControl(row);
+            Color accent = disabled ? new Color(80, 92, 112) : SettingsAccent;
+            Color text = disabled ? new Color(105, 114, 132) : selected ? Color.White : new Color(205, 216, 232);
+            switch (kind)
+            {
+                case UISettingKind.Slider:
+                {
+                    var track = UIMenuGeometry.SettingsSliderTrack(row);
+                    int filled = (int)MathF.Round(Math.Clamp(value, 0f, 1f) * 10f);
+                    const int gap = 3;
+                    float segment = (track.Width - gap * 9) / 10f;
+                    for (int s = 0; s < 10; s++)
+                    {
+                        var cell = new Rectangle(track.X + (int)MathF.Round(s * (segment + gap)), track.Y, (int)MathF.Round(segment), track.Height);
+                        spriteBatch.Draw(_pixel, cell, s < filled ? accent * (selected ? 1f : .8f) : new Color(38, 46, 62));
+                    }
+                    DrawText(spriteBatch, font, valueText, new Vector2(control.Right, row.Y + 7), text, .85f, TextAlignment.Right);
+                    break;
+                }
+                case UISettingKind.Toggle:
+                {
+                    bool on = value >= .5f;
+                    var pill = new Rectangle(control.Right - 46, control.Center.Y - 9, 46, 18);
+                    DrawPanel(spriteBatch, pill, on ? accent * .55f : new Color(32, 38, 52), on ? accent : new Color(84, 96, 118));
+                    var knob = on ? new Rectangle(pill.Right - 16, pill.Y + 3, 13, 12) : new Rectangle(pill.X + 3, pill.Y + 3, 13, 12);
+                    spriteBatch.Draw(_pixel, knob, on ? Color.White : new Color(130, 142, 162));
+                    DrawText(spriteBatch, font, valueText, new Vector2(pill.X - 12, row.Y + 7), on ? text : new Color(150, 160, 178), .85f, TextAlignment.Right);
+                    break;
+                }
+                case UISettingKind.Choice:
+                {
+                    var left = UIMenuGeometry.SettingsArrow(row, -1);
+                    var right = UIMenuGeometry.SettingsArrow(row, 1);
+                    Color arrow = selected ? accent : new Color(84, 96, 118);
+                    DrawText(spriteBatch, font, "<", new Vector2(left.Center.X, row.Y + 7), arrow, .85f, TextAlignment.Center);
+                    DrawText(spriteBatch, font, ">", new Vector2(right.Center.X, row.Y + 7), arrow, .85f, TextAlignment.Center);
+                    DrawText(spriteBatch, font, valueText, new Vector2((left.Right + right.X) / 2f, row.Y + 7), text, .85f, TextAlignment.Center);
+                    break;
+                }
+                default:
+                    DrawText(spriteBatch, font, string.IsNullOrEmpty(valueText) ? "OPEN  >" : valueText, new Vector2(control.Right, row.Y + 7), selected ? accent : text, .85f, TextAlignment.Right);
+                    break;
+            }
         }
 
         private void DrawUpgradeTable(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
@@ -493,8 +593,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private static Texture2D CreateTrianglePreviewMask(GraphicsDevice graphicsDevice)
         {
-            const int size = 64, samples = 4;
-            var texture = new Texture2D(graphicsDevice, size, size);
+            const int size = 256, samples = 3; // big: card icons are drawn up to ~350 px on a 1440p screen
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
             {
@@ -515,14 +614,13 @@ namespace ECS_Base.Mechanics.UI.Systems
                 byte alpha = (byte)(covered * 255 / (samples * samples));
                 pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
             }
-            texture.SetData(pixels);
-            return texture;
+            // Mipmapped: drawn from ~28 px (HUD) to a few hundred (cards, native resolution).
+            return Rendering.RenderResolution.CreateMipmappedTexture(graphicsDevice, size, pixels);
         }
 
         private static Texture2D CreatePreviewMask(GraphicsDevice graphicsDevice, UIPreviewShape shape)
         {
-            const int size = 64, samples = 4;
-            var texture = new Texture2D(graphicsDevice, size, size);
+            const int size = 256, samples = 3; // big: card icons are drawn up to ~350 px on a 1440p screen
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
             {
@@ -536,8 +634,8 @@ namespace ECS_Base.Mechanics.UI.Systems
                 byte alpha = (byte)(covered * 255 / (samples * samples));
                 pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
             }
-            texture.SetData(pixels);
-            return texture;
+            // Mipmapped: drawn from ~28 px (HUD) to a few hundred (cards, native resolution).
+            return Rendering.RenderResolution.CreateMipmappedTexture(graphicsDevice, size, pixels);
         }
 
         private static bool IsInsidePreviewShape(Vector2 point, UIPreviewShape shape)
@@ -1042,17 +1140,19 @@ namespace ECS_Base.Mechanics.UI.Systems
             scale = Math.Max(.68f, (float)Math.Round(scale * 8f) / 8f);
             if (alignment != TextAlignment.Left)
             {
-                Vector2 size = font.MeasureString(text) * scale;
+                Vector2 size = UIFonts.Measure(font, text, scale);
                 if (alignment == TextAlignment.Center)
                     position.X -= size.X / 2f;
                 else if (alignment == TextAlignment.Right)
                     position.X -= size.X;
             }
 
-            position.X = (float)Math.Round(position.X);
-            position.Y = (float)Math.Round(position.Y);
-            spriteBatch.DrawString(font, text, position + new Vector2(1f, 1f), new Color((byte)0, (byte)0, (byte)0, (byte)color.A), 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
-            spriteBatch.DrawString(font, text, position, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+            // Snap to whole output pixels (not virtual ones) so native-resolution text is not blurred by half pixels.
+            float snap = Rendering.RenderResolution.Scale;
+            position.X = (float)Math.Round(position.X * snap) / snap;
+            position.Y = (float)Math.Round(position.Y * snap) / snap;
+            UIFonts.DrawString(spriteBatch, font, text, position + new Vector2(1f, 1f), new Color((byte)0, (byte)0, (byte)0, (byte)color.A), scale);
+            UIFonts.DrawString(spriteBatch, font, text, position, color, scale);
         }
 
         private static void DrawWrappedText(SpriteBatch spriteBatch, SpriteFont font, string text, Rectangle bounds, Color color, float scale)

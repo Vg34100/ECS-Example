@@ -38,14 +38,17 @@ namespace ECS_Base.Mechanics.UI.Systems
                     }
                 }
 
+                // Sharper font when the text is drawn big (native resolution); origin is in font pixels, so rescale it.
+                var (drawFont, drawScale) = UIFonts.Pick(text.Font, text.Scale);
+                Vector2 origin = drawScale > 0f ? text.Origin * (text.Scale / drawScale) : text.Origin;
                 spriteBatch.DrawString(
-                    text.Font,
+                    drawFont,
                     text.Text,
                     position,
                     text.Color,
                     text.Rotation,
-                    text.Origin,
-                    text.Scale,
+                    origin,
+                    drawScale,
                     SpriteEffects.None,
                     text.LayerDepth
                 );

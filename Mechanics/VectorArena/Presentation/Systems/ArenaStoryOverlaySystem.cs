@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.Campaign.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.PlayerController.Components;
@@ -30,7 +31,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<CampaignDialogueSequenceComponent>())
                 if (world.GetComponent<CampaignDialogueSequenceComponent>(entity).Active) { active = true; break; }
             if (!ArenaStorySystem.IsActive(world)) return;
-            _spriteBatch.Begin();
+            _spriteBatch.Begin(transformMatrix: RenderResolution.Matrix);
             foreach (var storyEntity in world.Query<ArenaStoryComponent>())
             {
                 var story = world.GetComponent<ArenaStoryComponent>(storyEntity);
@@ -107,7 +108,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         {
             if (!UIScaling.IsActive) return;
             _spriteBatch.End();
-            _spriteBatch.Begin(transformMatrix: UIScaling.HudMatrix(reference));
+            _spriteBatch.Begin(transformMatrix: UIScaling.HudMatrix(reference) * RenderResolution.Matrix);
         }
 
         private void DrawKitGlyph(Vector2 center, Color color, int glyph, float alpha)

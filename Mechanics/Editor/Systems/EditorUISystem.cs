@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Editor.Components;
@@ -211,7 +212,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
 
             var layout = BuildLayout();
 
-            _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: RenderResolution.Matrix);
 
             DrawButton(layout.DrawButton, "Draw", state.Tool == EditorTool.TilePaint || state.Tool == EditorTool.EntityPlace);
             DrawButton(layout.EraseButton, "Erase", state.Tool == EditorTool.TileErase);

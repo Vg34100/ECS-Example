@@ -241,7 +241,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         else if (meta.FrontEndScreen == SettingsScreen)
                         {
                             // Music Volume is gone from the menu (there is no music); its saved field stays for old files.
-                            UpdateSettingsScreen(world, ref meta, command, confirm);
+                            UpdateSettingsScreen(world, ref meta, command, confirm, mouseClick && pointerSelection >= 0 ? menuPointer : (Point?)null);
                         }
                         else if (meta.FrontEndScreen == ControlsScreen)
                         {

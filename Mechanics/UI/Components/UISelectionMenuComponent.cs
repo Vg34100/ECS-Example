@@ -64,6 +64,17 @@ namespace ECS_Base.Mechanics.UI.Components
         public int BindingCaptureIndex;
         /// <summary>One-line feedback under a layout (e.g. what a rebind swapped).</summary>
         public string StatusText;
+        /// <summary>
+        /// Settings panel: Entries are row labels, Details the description of each row. Per row: widget kind, value
+        /// (0..1 for sliders, 0/1 for toggles), value text, disabled (greyed out), and an optional section heading
+        /// drawn above it. Geometry in <see cref="Systems.UIMenuGeometry"/>.
+        /// </summary>
+        public bool UseSettingsLayout;
+        public UISettingKind[] SettingKinds;
+        public float[] SettingValues;
+        public string[] SettingValueLabels;
+        public bool[] SettingDisabled;
+        public string[] SettingSections;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -106,6 +117,12 @@ namespace ECS_Base.Mechanics.UI.Components
             BindingSlotWarnings = System.Array.Empty<bool>();
             BindingCaptureIndex = -1;
             StatusText = string.Empty;
+            UseSettingsLayout = false;
+            SettingKinds = System.Array.Empty<UISettingKind>();
+            SettingValues = System.Array.Empty<float>();
+            SettingValueLabels = System.Array.Empty<string>();
+            SettingDisabled = System.Array.Empty<bool>();
+            SettingSections = System.Array.Empty<string>();
             GridColumns = 0;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();

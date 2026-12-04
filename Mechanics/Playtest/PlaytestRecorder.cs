@@ -33,7 +33,8 @@ namespace ECS_Base.Mechanics.Playtest
             foreach (var arg in new[] {
                 "-y", "-hide_banner", "-loglevel", "error",
                 "-f", "rawvideo", "-pix_fmt", "rgba", "-s", $"{width}x{height}", "-r", fps.ToString(), "-i", "-",
-                "-vf", "scale=960:-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+                // Normal 1280x720 runs are shrunk to keep files small; a bigger --size frame is kept as is (sharpness checks).
+                "-vf", width > 1280 ? "null" : "scale=960:-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", width > 1280 ? "16" : "23", "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart", outputPath })
                 info.ArgumentList.Add(arg);
             _ffmpeg = Process.Start(info) ?? throw new InvalidOperationException("ffmpeg did not start");

@@ -4,6 +4,7 @@ using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using System.Linq;
 using System;
+using ECS_Base.Mechanics.Rendering;
 
 namespace ECS_Base.Mechanics.Camera.Systems
 {
@@ -81,11 +82,12 @@ namespace ECS_Base.Mechanics.Camera.Systems
                 Vector2 view = camera.Position;
                 if (world.TryGetComponent<CameraShakeComponent>(cameraEntity, out var shake))
                     view += shake.Offset;
+                // RenderResolution.Matrix is the identity outside Draw (see RenderResolution).
                 return Matrix.CreateTranslation(-view.X, -view.Y, 0) *
-                       Matrix.CreateScale(camera.Zoom, camera.Zoom, 1.0f);
+                       Matrix.CreateScale(camera.Zoom, camera.Zoom, 1.0f) * RenderResolution.Matrix;
             }
 
-            return Matrix.Identity;
+            return RenderResolution.Matrix;
         }
     }
 }

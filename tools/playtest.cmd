@@ -17,5 +17,5 @@ if "%ECS_FFMPEG%"=="" if exist "C:\Program Files\PySceneDetect\ffmpeg.exe" set E
 set OUT=%ECS_PLAYTEST_DIR%\%NAME%
 if not exist "%OUT%" mkdir "%OUT%"
 cd /d "%~dp0..\bin\Debug\net6.0"
-ECS-Base.exe %CONFIG% --record "%OUT%\%NAME%.mp4" --seconds %SECONDS% --bot %BOT% %5 %6 %7 > "%OUT%\stdout.txt" 2>&1
+ECS-Base.exe %CONFIG% --record "%OUT%\%NAME%.mp4" --seconds %SECONDS% --bot %BOT% %5 %6 %7 %8 %9 > "%OUT%\stdout.txt" 2>&1
 echo playtest %NAME%: exit %ERRORLEVEL% -> %OUT%

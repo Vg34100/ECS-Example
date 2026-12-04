@@ -14,6 +14,7 @@ for (int i = 0; i < args.Length; i++)
 // Parse command line arguments to determine which configuration to use
 var configName = GameConfigFactory.ParseConfigFromArgs(args);
 ECS_Base.Mechanics.Core.DevMode.ApplyArgs(args);
+ECS_Base.Mechanics.Rendering.RenderResolution.ForceOff = System.Array.IndexOf(args, "--classic-render") >= 0;
 var config = GameConfigFactory.GetConfig(configName);
 
 File.AppendAllText(debugPath, $"Config name parsed: {configName}\n");

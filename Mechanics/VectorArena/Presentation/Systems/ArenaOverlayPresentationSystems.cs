@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.Rendering;
 using System;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
@@ -36,8 +37,9 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             if (!home && !upgrade && !gameOver) return;
             _demoTime += 1f / 60f;
             Color fill = home ? new Color(19, 14, 28, 194) : new Color(14, 12, 21, 242);
-            _spriteBatch.Begin();
-            _spriteBatch.Draw(_pixel, new Rectangle(0, 0, _graphicsDevice.Viewport.Width, _graphicsDevice.Viewport.Height), fill);
+            _spriteBatch.Begin(transformMatrix: RenderResolution.Matrix);
+            var view = RenderResolution.VirtualViewport(_graphicsDevice);
+            _spriteBatch.Draw(_pixel, new Rectangle(0, 0, view.X, view.Y), fill);
             if (home) DrawHomeDemo();
             _spriteBatch.End();
         }

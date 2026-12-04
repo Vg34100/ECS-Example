@@ -83,7 +83,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             // Home SETTINGS row, CONTROLS row, DASH primary slot, then Space (already FIRE's alternate: shows the swap).
             var bounds = new Rectangle(0, 0, 1280, 720);
             if (_tourStep == 0 && time > 1f) { ClickMenu(input, 640, 430); _tourStep++; Console.WriteLine("[bot] open settings"); }
-            else if (_tourStep == 1 && time > 4f) { var row = UIMenuGeometry.ListRow(bounds, ArenaMetaSystem.SettingsEntryCount - 1).Center; ClickMenu(input, row.X, row.Y); _tourStep++; Console.WriteLine("[bot] open controls"); }
+            else if (_tourStep == 1 && time > 4f) { var row = UIMenuGeometry.SettingsRow(bounds, ArenaMetaSystem.SettingsSections, ArenaMetaSystem.SetControls).Center; ClickMenu(input, row.X, row.Y); _tourStep++; Console.WriteLine("[bot] open controls"); }
             else if (_tourStep == 2 && time > 7f)
             {
                 int dashRow = VectorControls.Map.Actions.ToList().IndexOf(VectorControls.Dash);
@@ -93,14 +93,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             else if (_tourStep == 3 && time > 9.5f) { input.Tap(Keys.Space); _tourStep++; Console.WriteLine("[bot] press space"); }
             // Back to Settings, UI SCALE down to 0.8x (menus shrink), then reopen Controls by clicking through the scale.
             else if (_tourStep == 4 && time > 11f) { input.Tap(Keys.Escape); _tourStep++; }
-            else if (_tourStep == 5 && time > 12f) { var row = UIMenuGeometry.ListRow(bounds, 6).Center; ClickMenu(input, row.X, row.Y); _tourStep++; }
+            else if (_tourStep == 5 && time > 12f) { var row = UIMenuGeometry.SettingsRow(bounds, ArenaMetaSystem.SettingsSections, ArenaMetaSystem.SetUiScale).Center; ClickMenu(input, row.X, row.Y); _tourStep++; }
             else if (_tourStep == 6 && time > 12.5f) { input.MousePosition = new Vector2(5, 715); _tourStep++; }
             else if (_tourStep >= 7 && _tourStep <= 9 && time > 12.5f + (_tourStep - 6) * .5f) { input.Tap(Keys.Left); _tourStep++; }
-            else if (_tourStep == 10 && time > 16f) { var row = UIMenuGeometry.ListRow(bounds, ArenaMetaSystem.SettingsEntryCount - 1).Center; ClickMenu(input, row.X, row.Y); _tourStep++; Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}, open controls"); }
+            else if (_tourStep == 10 && time > 16f) { var row = UIMenuGeometry.SettingsRow(bounds, ArenaMetaSystem.SettingsSections, ArenaMetaSystem.SetControls).Center; ClickMenu(input, row.X, row.Y); _tourStep++; Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}, open controls"); }
             // Then UI SCALE up to 1.3x and start an arcade run to film the HUD.
             // Keyboard only here: a hovering cursor would pick a new row every time the menu rescales.
             else if (_tourStep == 11 && time > 19f) { input.Tap(Keys.Escape); input.MousePosition = new Vector2(5, 715); _tourStep++; }
-            else if (_tourStep >= 12 && _tourStep <= 17 && time > 19.2f + (_tourStep - 11) * .25f) { input.Tap(Keys.Down); _tourStep++; }
+            else if (_tourStep >= 12 && _tourStep <= 17 && time > 19.2f + (_tourStep - 11) * .25f) { if (_tourStep - 12 < ArenaMetaSystem.SetUiScale) input.Tap(Keys.Down); _tourStep++; }
             else if (_tourStep >= 18 && _tourStep <= 22 && time > 21f + (_tourStep - 17) * .3f) { input.Tap(Keys.Right); _tourStep++; }
             else if (_tourStep == 23 && time > 23f) { input.Tap(Keys.Escape); _tourStep++; Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}"); }
             else if (_tourStep == 24 && time > 23.8f) { ClickMenu(input, 640, 262); _tourStep++; }

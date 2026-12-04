@@ -65,8 +65,10 @@ namespace ECS_Base.Mechanics.Playtest
             if (Options.RecordPath != null)
             {
                 var pp = game.GraphicsDevice.PresentationParameters;
-                _frame = new RenderTarget2D(game.GraphicsDevice, pp.BackBufferWidth, pp.BackBufferHeight);
-                _recorder = new PlaytestRecorder(Options.FfmpegPath, Options.RecordPath, pp.BackBufferWidth, pp.BackBufferHeight, Options.RecordFps);
+                int width = Options.FrameWidth > 0 ? Options.FrameWidth : pp.BackBufferWidth;
+                int height = Options.FrameHeight > 0 ? Options.FrameHeight : pp.BackBufferHeight;
+                _frame = new RenderTarget2D(game.GraphicsDevice, width, height);
+                _recorder = new PlaytestRecorder(Options.FfmpegPath, Options.RecordPath, width, height, Options.RecordFps);
             }
         }
 

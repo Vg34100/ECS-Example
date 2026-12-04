@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Camera.Systems;
@@ -8,6 +9,7 @@ using ECS_Base.Mechanics.Input.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Movement.Systems;
 using ECS_Base.Mechanics.PlayerController.Components;
+using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Rendering.Systems;
 using ECS_Base.Mechanics.Stats.Components;
@@ -38,6 +40,9 @@ namespace ECS_Base.GameConfigs.Prototypes
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {
+            // Draw at the screen's real resolution (crisp text/icons fullscreen) with smooth-sampled UI.
+            RenderResolution.Enabled = true;
+            RenderResolution.UiSampler = RenderResolution.ForceOff ? SamplerState.PointClamp : SamplerState.LinearClamp;
             var arena = new Rectangle(0, 0, 960, 540);
             var cameraSystem = new CameraSystem(new Vector2(
                 Game1.VirtualWidth, Game1.VirtualHeight)); // the back buffer can be any size (fullscreen, resized)

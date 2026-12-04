@@ -38,7 +38,7 @@ namespace ECS_Base.Mechanics.Rendering.Systems
                 }
             }
 
-            _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+            _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: RenderResolution.Matrix);
 
             // Layer 1: Distant Deep Blue Mountain Peaks (0.15x parallax)
             DrawVectorMountainPeaks(camPos, scrollFactor: 0.15f, color: new Color(22, 32, 54), peakHeight: 280, peakSpacing: 220);
@@ -51,8 +51,9 @@ namespace ECS_Base.Mechanics.Rendering.Systems
 
         private void DrawVectorMountainPeaks(Vector2 camPos, float scrollFactor, Color color, int peakHeight, int peakSpacing)
         {
-            int viewWidth = _graphicsDevice.Viewport.Width > 0 ? _graphicsDevice.Viewport.Width : 1280;
-            int viewHeight = _graphicsDevice.Viewport.Height > 0 ? _graphicsDevice.Viewport.Height : 720;
+            var view = RenderResolution.VirtualViewport(_graphicsDevice);
+            int viewWidth = view.X > 0 ? view.X : 1280;
+            int viewHeight = view.Y > 0 ? view.Y : 720;
 
             float offsetX = -(camPos.X * scrollFactor) % peakSpacing;
             if (offsetX > 0) offsetX -= peakSpacing;

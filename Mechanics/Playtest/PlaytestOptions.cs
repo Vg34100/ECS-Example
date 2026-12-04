@@ -22,6 +22,8 @@ namespace ECS_Base.Mechanics.Playtest
         public bool ShowWindow;
         public bool Realtime;
         public int RecordFps = 30;
+        /// <summary>Recorded frame size (--size 2560x1440). Default: the 1280x720 back buffer.</summary>
+        public int FrameWidth, FrameHeight;
 
         public static PlaytestOptions Parse(string[] args)
         {
@@ -42,6 +44,13 @@ namespace ECS_Base.Mechanics.Playtest
                     case "--fps": o.RecordFps = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--show": o.ShowWindow = true; break;
                     case "--realtime": o.Realtime = true; break;
+                    case "--size":
+                    {
+                        string[] size = Next().ToLowerInvariant().Split('x');
+                        o.FrameWidth = int.Parse(size[0], CultureInfo.InvariantCulture);
+                        o.FrameHeight = int.Parse(size[1], CultureInfo.InvariantCulture);
+                        break;
+                    }
                 }
             }
             if (o.RecordPath != null) o.RecordPath = Path.GetFullPath(o.RecordPath);

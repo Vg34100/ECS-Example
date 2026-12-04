@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.Rendering;
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -71,7 +72,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         public static void Restart(SpriteBatch spriteBatch, Matrix transform)
         {
             spriteBatch.End();
-            spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: transform);
+            spriteBatch.Begin(samplerState: RenderResolution.UiSampler, transformMatrix: transform * RenderResolution.Matrix);
         }
     }
 }

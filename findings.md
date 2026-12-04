@@ -95,6 +95,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - **Decision:** `Game1` renders every prototype into a 1280x720 frame and, when the back buffer differs (resized window, borderless fullscreen), draws it letterboxed. `InputDevices.PointerTransform` maps real mouse pixels back into that frame; bot input is already in frame pixels. Configs must size cameras from `Game1.VirtualWidth/VirtualHeight`, not `PreferredBackBufferWidth` (which is the desktop size in fullscreen).
 
+### Text and icons were blurry / pixelated in fullscreen
+
+- **Symptom:** On a big screen, menu text was soft and icons (e.g. the Crossfire/Dash Shot plus) showed stair-stepped pixels.
+- **Cause:** Everything was drawn into the 1280x720 frame and that image was stretched to the screen. On top of that, UI masks (64px) were point-sampled, and the font texture was DXT-compressed.
+- **Fix:** `Rendering/RenderResolution` (Vector opts in): the scene target is the letterboxed output size and draw code scales its 1280x720 layout with `RenderResolution.Matrix`. `UIFonts` switches to `DefaultHi` (24pt) when text is drawn big; fonts are uncompressed; icon masks are 256px, mipmapped and linearly sampled. The CRT fringe uses virtual pixels so it looks the same.
+- **Guardrail:** every `SpriteBatch.Begin` in the draw path includes `RenderResolution.Matrix` (or goes through `CameraSystem.GetViewMatrix`), and draw code uses `RenderResolution.VirtualViewport`, not `Viewport.Width/Height`. A Begin without it draws a quarter-size image in the top-left corner at 1440p. Check with `tools\playtest.cmd x 30 default vector --size 2560x1440`.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.
