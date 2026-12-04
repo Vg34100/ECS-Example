@@ -5,9 +5,15 @@ namespace ECS_Base.Mechanics.Combat.Components
     public struct TimedDamageModifierComponent
     {
         public float Multiplier, Remaining;
-        public TimedDamageModifierComponent(float multiplier, float remaining) { Multiplier = multiplier; Remaining = remaining; }
+        /// <summary>Entity that grants this modifier, or -1. The modifier ends at once when that entity dies or is removed.</summary>
+        public int ProviderId;
+        public TimedDamageModifierComponent(float multiplier, float remaining, int providerId = -1) { Multiplier = multiplier; Remaining = remaining; ProviderId = providerId; }
     }
 
+    /// <summary>
+    /// Applies <see cref="Multiplier"/> to one ally. If the provider also has an EscortAllyComponent, the protected
+    /// ally is the escort's ward; otherwise it is the nearest ally that is not itself a protector.
+    /// </summary>
     public struct NearbyAllyProtectionComponent
     {
         public float Range, Duration, Multiplier;

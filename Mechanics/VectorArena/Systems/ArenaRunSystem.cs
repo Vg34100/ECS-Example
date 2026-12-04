@@ -44,7 +44,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             if (ArenaStorySystem.IsActive(world)) return;
             foreach (var debug in world.Query<ArenaDebugSandboxComponent>()) if (world.GetComponent<ArenaDebugSandboxComponent>(debug).Active) return;
-            ResolvePendingSpawns(world, deltaTime);
+            ResolvePendingSpawns(world, _arena, deltaTime);
             // Spawning enemies adds entities, so snapshot the run state before mutating the World's live entity list.
             foreach (var entity in world.Query<ArenaRunComponent>().ToList())
             {
@@ -111,7 +111,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return count;
         }
 
-        private static void ResolvePendingSpawns(World world, float deltaTime)
+        private static void ResolvePendingSpawns(World world, Rectangle arena, float deltaTime)
         {
             var resolve = new List<Entity>();
             foreach (var entity in world.Query<ArenaPendingSpawnComponent>())
@@ -123,18 +123,48 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in resolve)
             {
                 var pending = world.GetComponent<ArenaPendingSpawnComponent>(entity);
-                SpawnEnemyAt(world, pending.Role, pending.Position);
+                if (pending.Role == ArenaEnemyRole.Sweeper) SpawnSweeperPair(world, pending.Position, SweeperPartnerEnd(arena, pending.Position));
+                else SpawnEnemyAt(world, pending.Role, pending.Position);
                 world.RemoveEntity(entity);
             }
         }
 
         internal static Entity SpawnEnemy(World world, Rectangle arena, ArenaEnemyRole role, Vector2 playerPosition)
         {
+            if (role == ArenaEnemyRole.Sweeper)
+            {
+                Entity first = null;
+                foreach (Vector2 end in PickSweeperLanes(arena, playerPosition, CountSweeperEnds(world)))
+                {
+                    var spawned = SpawnSweeperPair(world, end, SweeperPartnerEnd(arena, end));
+                    first ??= spawned;
+                }
+                if (first != null) return first;
+                role = ArenaEnemyRole.Turret; // lanes full: never stack more than MaxSweeperEnds
+            }
             return SpawnEnemyAt(world, role, FindSafeSpawn(arena, playerPosition));
         }
 
         private static void ScheduleEnemySpawn(World world, Rectangle arena, ArenaEnemyRole role, Vector2 playerPosition)
         {
+            if (role == ArenaEnemyRole.Sweeper)
+            {
+                var lanes = PickSweeperLanes(arena, playerPosition, CountSweeperEnds(world));
+                foreach (Vector2 end in lanes)
+                {
+                    var pendingPair = world.CreateEntity();
+                    world.AddComponent(pendingPair, new ArenaPendingSpawnComponent(ArenaEnemyRole.Sweeper, end));
+                    world.AddComponent(pendingPair, new PositionComponent(end.X, end.Y));
+                    foreach (Vector2 marker in new[] { end, SweeperPartnerEnd(arena, end) })
+                    {
+                        var endTelegraph = world.CreateEntity();
+                        world.AddComponent(endTelegraph, new PositionComponent(marker.X, marker.Y));
+                        world.AddComponent(endTelegraph, new ArenaSpawnTelegraphComponent(.62f, ArenaArchetypes.Enemy(role).Size.Length() * .55f));
+                    }
+                }
+                if (lanes.Count > 0) return;
+                role = ArenaEnemyRole.Turret;
+            }
             Vector2 spawn = FindSafeSpawn(arena, playerPosition);
             var pending = world.CreateEntity();
             world.AddComponent(pending, new ArenaPendingSpawnComponent(role, spawn));
@@ -167,6 +197,65 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (Vector2.DistanceSquared(spawn, playerPosition) >= safeDistance * safeDistance) break;
             }
             return spawn;
+        }
+
+        // ---- Sweeper: stationary pairs on opposite edges joined by a constant beam ----
+        internal const int MaxSweeperEnds = 4;
+        private const float SweeperInset = 20f;
+
+        /// <summary>Spawns both ends of a lane and links the beam. Returns the end that owns the beam.</summary>
+        internal static Entity SpawnSweeperPair(World world, Vector2 a, Vector2 b)
+        {
+            var first = SpawnEnemyAt(world, ArenaEnemyRole.Sweeper, a);
+            var second = SpawnEnemyAt(world, ArenaEnemyRole.Sweeper, b);
+            ArenaEnemyRecipes.LinkSweeperPair(world, first, second);
+            return first;
+        }
+
+        /// <summary>Lane starts sit on the top edge (vertical beam) or the left edge (horizontal beam); the partner mirrors across.</summary>
+        internal static Vector2 SweeperPartnerEnd(Rectangle arena, Vector2 end) =>
+            MathF.Abs(end.Y - (arena.Top + SweeperInset)) < 1f
+                ? new Vector2(end.X, arena.Bottom - SweeperInset)
+                : new Vector2(arena.Right - SweeperInset, end.Y);
+
+        /// <summary>
+        /// One vertical lane, one horizontal lane, or both (a cross), kept clear of the player's current row/column.
+        /// Empty when there is no room left under <see cref="MaxSweeperEnds"/>.
+        /// </summary>
+        internal static List<Vector2> PickSweeperLanes(Rectangle arena, Vector2 playerPosition, int existingEnds)
+        {
+            var lanes = new List<Vector2>();
+            int freePairs = Math.Max(0, (MaxSweeperEnds - existingEnds) / 2);
+            if (freePairs == 0) return lanes;
+            double roll = Random.Shared.NextDouble();
+            bool vertical = roll < .4 || (roll >= .8 && freePairs >= 2);
+            bool horizontal = (roll >= .4 && roll < .8) || (roll >= .8 && freePairs >= 2);
+            if (!vertical && !horizontal) vertical = true;
+            if (vertical) lanes.Add(new Vector2(PickLaneCoordinate(arena.Left + 120, arena.Right - 120, playerPosition.X, 110f), arena.Top + SweeperInset));
+            if (horizontal) lanes.Add(new Vector2(arena.Left + SweeperInset, PickLaneCoordinate(arena.Top + 90, arena.Bottom - 90, playerPosition.Y, 90f)));
+            return lanes;
+        }
+
+        private static float PickLaneCoordinate(int min, int max, float avoid, float clearance)
+        {
+            if (min >= max) return (min + max) * .5f;
+            float value = min;
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                value = Random.Shared.Next(min, max);
+                if (MathF.Abs(value - avoid) >= clearance) break;
+            }
+            return value;
+        }
+
+        private static int CountSweeperEnds(World world)
+        {
+            int ends = 0;
+            foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>())
+                if (world.GetComponent<ArenaEnemyComponent>(entity).Role == ArenaEnemyRole.Sweeper && !world.GetComponent<StatsComponent>(entity).IsDead) ends++;
+            foreach (var pending in world.Query<ArenaPendingSpawnComponent>())
+                if (world.GetComponent<ArenaPendingSpawnComponent>(pending).Role == ArenaEnemyRole.Sweeper) ends += 2;
+            return ends;
         }
 
         internal static Entity SpawnEnemyAt(World world, ArenaEnemyRole role, Vector2 spawn)
@@ -210,6 +299,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaEnemyRole.Warder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.Pulse, bankAngle: .14f, pulseAmount: .10f, pulseFrequency: 1.5f),
                 ArenaEnemyRole.Shielder => new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank | ArenaVisualMotionMode.Pulse, bankAngle: .16f, pulseAmount: .09f, pulseFrequency: 1.9f),
                 ArenaEnemyRole.Splitter => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .11f, pulseFrequency: 2.1f),
+                ArenaEnemyRole.Sweeper => new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .05f, pulseFrequency: 1.1f),
                 _ => new ArenaVisualMotionComponent(ArenaVisualMotionMode.None)
             };
             if (motion.Mode != ArenaVisualMotionMode.None) world.AddComponent(enemy, motion);

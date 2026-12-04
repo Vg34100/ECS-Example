@@ -6,7 +6,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
 {
     public enum ArenaEnemyRole
     {
-        Chaser, Shooter, Tank, Seeker, Hunter, Splitter, Sprayer, Turret, Charger, Bomber, Walls, Shielder, Rayer, Orbiter, Warder, Spikes
+        Chaser, Shooter, Tank, Seeker, Hunter, Splitter, Sprayer, Turret, Charger, Bomber, Walls, Shielder, Rayer, Orbiter, Warder, Spikes, Sweeper
     }
 
     public enum ArenaEnergyType
