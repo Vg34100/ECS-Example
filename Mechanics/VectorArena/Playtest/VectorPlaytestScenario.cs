@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Systems;
+
+namespace ECS_Base.Mechanics.VectorArena.Playtest
+{
+    /// <summary>
+    /// Sets up an autoplay run for footage, the way the Sandbox would (--scenario).
+    /// Syntax (no spaces; avoids characters cmd.exe splits on):
+    ///   spawn:Sweeper+Shielder/every:6/primary:BurstShot/secondary:Splitter/ability:Bomb/upgrade:HomingShots@3+CriticalShot/hp:40/wave:5
+    /// spawn   roles spawned when the run starts (and again every N seconds with every:N)
+    /// primary, secondary, ability   loadout, by enum name
+    /// upgrade round upgrades, Kind@rank
+    /// hp      max and current health (keeps the bot alive for longer footage)
+    /// wave    jump the run to this wave (boss waves come from the wave number)
+    /// Names are case-insensitive. Unknown names are logged and skipped.
+    /// </summary>
+    public sealed class VectorPlaytestScenario
+    {
+        private readonly List<ArenaEnemyRole> _spawns = new List<ArenaEnemyRole>();
+        private readonly List<(ArenaUpgradeKind kind, int rank)> _upgrades = new List<(ArenaUpgradeKind, int)>();
+        private readonly List<string> _problems = new List<string>();
+        private ArenaLoadoutWeapon? _primary, _secondary;
+        private ArenaLoadoutAbility? _ability;
+        private float _every, _nextSpawn;
+        private int _health, _wave;
+        private bool _applied;
+
+        public bool IsEmpty { get; private set; } = true;
+
+        public static VectorPlaytestScenario Parse(string text)
+        {
+            var scenario = new VectorPlaytestScenario();
+            if (string.IsNullOrWhiteSpace(text)) return scenario;
+            scenario.IsEmpty = false;
+            foreach (string part in text.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                int colon = part.IndexOf(':');
+                string key = colon < 0 ? part : part.Substring(0, colon);
+                string value = colon < 0 ? "" : part.Substring(colon + 1);
+                switch (key.ToLowerInvariant())
+                {
+                    case "spawn":
+                        foreach (string role in value.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                            if (TryEnum(role, out ArenaEnemyRole r)) scenario._spawns.Add(r); else scenario._problems.Add($"unknown enemy {role}");
+                        break;
+                    case "every": scenario._every = float.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "primary": if (TryEnum(value, out ArenaLoadoutWeapon p)) scenario._primary = p; else scenario._problems.Add($"unknown weapon {value}"); break;
+                    case "secondary": if (TryEnum(value, out ArenaLoadoutWeapon s)) scenario._secondary = s; else scenario._problems.Add($"unknown weapon {value}"); break;
+                    case "ability": if (TryEnum(value, out ArenaLoadoutAbility a)) scenario._ability = a; else scenario._problems.Add($"unknown ability {value}"); break;
+                    case "upgrade":
+                        foreach (string entry in value.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            string[] bits = entry.Split('@');
+                            int rank = bits.Length > 1 ? int.Parse(bits[1], CultureInfo.InvariantCulture) : 1;
+                            if (TryEnum(bits[0], out ArenaUpgradeKind kind)) scenario._upgrades.Add((kind, rank)); else scenario._problems.Add($"unknown upgrade {bits[0]}");
+                        }
+                        break;
+                    case "hp": scenario._health = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "wave": scenario._wave = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    default: scenario._problems.Add($"unknown scenario key {key}"); break;
+                }
+            }
+            return scenario;
+        }
+
+        /// <summary>Called every playing frame; returns log lines.</summary>
+        public IEnumerable<string> Step(World world, Entity player, Vector2 playerCenter, float time)
+        {
+            if (IsEmpty) yield break;
+            if (!_applied)
+            {
+                _applied = true;
+                foreach (var problem in _problems) yield return "scenario: " + problem;
+                if (_primary.HasValue || _secondary.HasValue || _ability.HasValue)
+                {
+                    var loadout = world.GetComponent<ArenaLoadoutComponent>(player);
+                    if (_primary.HasValue) loadout.Primary = _primary.Value;
+                    if (_secondary.HasValue) loadout.Secondary = _secondary.Value;
+                    if (_ability.HasValue) loadout.Ability = _ability.Value;
+                    world.AddComponent(player, loadout);
+                }
+                foreach (var (kind, rank) in _upgrades)
+                    for (int i = 0; i < rank; i++) ArenaProgressionSystem.ChangeUpgradeRank(world, player, kind, 1);
+                if (_health > 0 && world.TryGetComponent<StatsComponent>(player, out var stats))
+                {
+                    stats.MaxHealth = _health; stats.Health = _health;
+                    world.AddComponent(player, stats);
+                }
+                if (_wave > 0)
+                    foreach (var runEntity in world.Query<ArenaRunComponent>())
+                    {
+                        var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                        run.Wave = _wave; run.SpawnRemaining = 0; run.BossSpawnedWave = -1;
+                        world.AddComponent(runEntity, run);
+                    }
+                yield return "scenario applied";
+                _nextSpawn = time;
+            }
+            if (_spawns.Count > 0 && time >= _nextSpawn)
+            {
+                foreach (var role in _spawns)
+                    ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), role, playerCenter);
+                yield return $"scenario spawned {string.Join("+", _spawns)}";
+                _nextSpawn = _every > 0f ? time + _every : float.MaxValue;
+            }
+        }
+
+        private static bool TryEnum<T>(string name, out T value) where T : struct => Enum.TryParse(name, true, out value);
+    }
+}

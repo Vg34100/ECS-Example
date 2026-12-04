@@ -16,6 +16,7 @@ namespace ECS_Base.Mechanics.Playtest
         public string RecordPath;
         public float Seconds = 30f;
         public string Bot = "default";
+        public string Scenario = "";
         public string OutputDirectory;
         public string FfmpegPath;
         public bool ShowWindow;
@@ -35,6 +36,7 @@ namespace ECS_Base.Mechanics.Playtest
                     case "--record": o.RecordPath = Next(); o.Autoplay = true; break;
                     case "--seconds": o.Seconds = float.Parse(Next(), CultureInfo.InvariantCulture); break;
                     case "--bot": o.Bot = Next(); break;
+                    case "--scenario": o.Scenario = Next(); break;
                     case "--out": o.OutputDirectory = Next(); break;
                     case "--ffmpeg": o.FfmpegPath = Next(); break;
                     case "--fps": o.RecordFps = int.Parse(Next(), CultureInfo.InvariantCulture); break;

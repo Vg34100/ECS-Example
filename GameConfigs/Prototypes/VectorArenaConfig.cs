@@ -33,7 +33,7 @@ namespace ECS_Base.GameConfigs.Prototypes
     {
         public string Name => "Vector Arena";
 
-        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name) => new ECS_Base.Mechanics.VectorArena.Playtest.VectorPlaytestBot(name);
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.VectorArena.Playtest.VectorPlaytestBot(name, scenario);
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

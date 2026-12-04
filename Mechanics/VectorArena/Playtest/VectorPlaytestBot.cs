@@ -29,8 +29,11 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private float _lastHealth = -1f;
         private string _lastState = "";
 
-        public VectorPlaytestBot(string name)
+        private readonly VectorPlaytestScenario _scenario;
+
+        public VectorPlaytestBot(string name, string scenario = "")
         {
+            _scenario = VectorPlaytestScenario.Parse(scenario);
             _passive = string.Equals(name, "passive", StringComparison.OrdinalIgnoreCase);
             _reckless = string.Equals(name, "reckless", StringComparison.OrdinalIgnoreCase);
         }
@@ -73,6 +76,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
 
             if (!TryGetPlayer(world, out var player, out Vector2 self)) { input.ReleaseAll(); return; }
+            foreach (var line in _scenario.Step(world, player, self, time)) Log(world, time, line);
             Fight(world, time, input, player, self);
         }
 

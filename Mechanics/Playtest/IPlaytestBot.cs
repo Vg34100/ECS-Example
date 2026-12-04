@@ -9,9 +9,12 @@ namespace ECS_Base.Mechanics.Playtest
         void Step(World world, float time, float deltaTime, BotInput input);
     }
 
-    /// <summary>Implemented by game configs that ship a bot. <paramref name="name"/> comes from --bot.</summary>
+    /// <summary>
+    /// Implemented by game configs that ship a bot. <paramref name="name"/> comes from --bot;
+    /// <paramref name="scenario"/> from --scenario (prototype-defined setup, e.g. what to spawn; empty = none).
+    /// </summary>
     public interface IPlaytestable
     {
-        IPlaytestBot CreatePlaytestBot(string name);
+        IPlaytestBot CreatePlaytestBot(string name, string scenario);
     }
 }

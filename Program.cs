@@ -26,7 +26,7 @@ ECS_Base.Mechanics.Playtest.PlaytestSession playtest = null;
 if (playtestOptions.Autoplay)
 {
     ECS_Base.Mechanics.Playtest.PlaytestSession.PrepareProcess(playtestOptions);
-    var bot = (config as ECS_Base.Mechanics.Playtest.IPlaytestable)?.CreatePlaytestBot(playtestOptions.Bot);
+    var bot = (config as ECS_Base.Mechanics.Playtest.IPlaytestable)?.CreatePlaytestBot(playtestOptions.Bot, playtestOptions.Scenario);
     if (bot == null) System.Console.WriteLine($"[autoplay] {config.Name} has no bot; input stays idle.");
     playtest = new ECS_Base.Mechanics.Playtest.PlaytestSession(playtestOptions, bot);
     System.Console.WriteLine($"[autoplay] output: {playtestOptions.OutputDirectory}");

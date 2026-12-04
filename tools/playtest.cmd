@@ -1,7 +1,7 @@
 @echo off
 rem Unattended playtest: the game plays itself in a hidden window, muted, with sandboxed saves,
 rem and records its own frames. Your keyboard and mouse stay yours.
-rem   tools\playtest.cmd <name> [seconds=30] [bot=default|passive] [config=vector] [extra flags, e.g. --show]
+rem   tools\playtest.cmd <name> [seconds=30] [bot=default|passive|reckless] [config=vector] [extra flags, e.g. --show or --scenario spawn:Sweeper+Shielder/every:6/primary:BurstShot]
 rem Output: %ECS_PLAYTEST_DIR%\<name>\<name>.mp4 + playtest-log.txt + stdout.txt  (default dir A:\tmp\ecs-playtest)
 setlocal
 set NAME=%~1
