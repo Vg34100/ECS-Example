@@ -150,6 +150,7 @@ namespace ECS_Base
         protected override void OnExiting(object sender, System.EventArgs args)
         {
             _playtest?.Dispose();
+            ECS_Base.Mechanics.Audio.Music.ProceduralMusicPlayer.DisposeAll();
             base.OnExiting(sender, args);
         }
 

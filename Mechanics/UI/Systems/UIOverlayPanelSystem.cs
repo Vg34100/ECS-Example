@@ -350,10 +350,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (sections != null && i < sections.Length && !string.IsNullOrEmpty(sections[i]))
                 {
                     var strip = UIMenuGeometry.SettingsSection(menu.Bounds, sections, i);
-                    DrawText(spriteBatch, font, sections[i], new Vector2(strip.X + 2, strip.Y + 6), SettingsMuted, .72f);
+                    DrawText(spriteBatch, font, sections[i], new Vector2(strip.X + 2, strip.Y + 5), SettingsMuted, .72f);
                     float textWidth = UIFonts.Measure(font, sections[i], .75f).X;
                     int lineX = strip.X + (int)textWidth + 14;
-                    spriteBatch.Draw(_pixel, new Rectangle(lineX, strip.Y + 13, strip.Right - lineX, 1), new Color(58, 68, 88));
+                    spriteBatch.Draw(_pixel, new Rectangle(lineX, strip.Y + 12, strip.Right - lineX, 1), new Color(58, 68, 88));
                 }
 
                 var row = UIMenuGeometry.SettingsRow(menu.Bounds, sections, i);
@@ -362,7 +362,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawPanel(spriteBatch, row, selected ? new Color(30, 38, 56, 240) : new Color(20, 24, 34, 220), selected ? new Color(110, 140, 180) : new Color(44, 52, 68));
                 if (selected) spriteBatch.Draw(_pixel, new Rectangle(row.X, row.Y, 3, row.Height), SettingsAccent);
                 Color label = disabled ? new Color(105, 114, 132) : selected ? Color.White : new Color(205, 216, 232);
-                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(row.X + 18, row.Y + 7), label, .85f);
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(row.X + 18, row.Y + 5), label, .85f);
 
                 var kind = menu.SettingKinds != null && i < menu.SettingKinds.Length ? menu.SettingKinds[i] : UISettingKind.Link;
                 float value = menu.SettingValues != null && i < menu.SettingValues.Length ? menu.SettingValues[i] : 0f;
@@ -400,17 +400,17 @@ namespace ECS_Base.Mechanics.UI.Systems
                         var cell = new Rectangle(track.X + (int)MathF.Round(s * (segment + gap)), track.Y, (int)MathF.Round(segment), track.Height);
                         spriteBatch.Draw(_pixel, cell, s < filled ? accent * (selected ? 1f : .8f) : new Color(38, 46, 62));
                     }
-                    DrawText(spriteBatch, font, valueText, new Vector2(control.Right, row.Y + 7), text, .85f, TextAlignment.Right);
+                    DrawText(spriteBatch, font, valueText, new Vector2(control.Right, row.Y + 5), text, .85f, TextAlignment.Right);
                     break;
                 }
                 case UISettingKind.Toggle:
                 {
                     bool on = value >= .5f;
-                    var pill = new Rectangle(control.Right - 46, control.Center.Y - 9, 46, 18);
+                    var pill = new Rectangle(control.Right - 44, control.Center.Y - 8, 44, 16);
                     DrawPanel(spriteBatch, pill, on ? accent * .55f : new Color(32, 38, 52), on ? accent : new Color(84, 96, 118));
-                    var knob = on ? new Rectangle(pill.Right - 16, pill.Y + 3, 13, 12) : new Rectangle(pill.X + 3, pill.Y + 3, 13, 12);
+                    var knob = on ? new Rectangle(pill.Right - 15, pill.Y + 3, 12, 10) : new Rectangle(pill.X + 3, pill.Y + 3, 12, 10);
                     spriteBatch.Draw(_pixel, knob, on ? Color.White : new Color(130, 142, 162));
-                    DrawText(spriteBatch, font, valueText, new Vector2(pill.X - 12, row.Y + 7), on ? text : new Color(150, 160, 178), .85f, TextAlignment.Right);
+                    DrawText(spriteBatch, font, valueText, new Vector2(pill.X - 12, row.Y + 5), on ? text : new Color(150, 160, 178), .85f, TextAlignment.Right);
                     break;
                 }
                 case UISettingKind.Choice:
@@ -418,13 +418,13 @@ namespace ECS_Base.Mechanics.UI.Systems
                     var left = UIMenuGeometry.SettingsArrow(row, -1);
                     var right = UIMenuGeometry.SettingsArrow(row, 1);
                     Color arrow = selected ? accent : new Color(84, 96, 118);
-                    DrawText(spriteBatch, font, "<", new Vector2(left.Center.X, row.Y + 7), arrow, .85f, TextAlignment.Center);
-                    DrawText(spriteBatch, font, ">", new Vector2(right.Center.X, row.Y + 7), arrow, .85f, TextAlignment.Center);
-                    DrawText(spriteBatch, font, valueText, new Vector2((left.Right + right.X) / 2f, row.Y + 7), text, .85f, TextAlignment.Center);
+                    DrawText(spriteBatch, font, "<", new Vector2(left.Center.X, row.Y + 5), arrow, .85f, TextAlignment.Center);
+                    DrawText(spriteBatch, font, ">", new Vector2(right.Center.X, row.Y + 5), arrow, .85f, TextAlignment.Center);
+                    DrawText(spriteBatch, font, valueText, new Vector2((left.Right + right.X) / 2f, row.Y + 5), text, .85f, TextAlignment.Center);
                     break;
                 }
                 default:
-                    DrawText(spriteBatch, font, string.IsNullOrEmpty(valueText) ? "OPEN  >" : valueText, new Vector2(control.Right, row.Y + 7), selected ? accent : text, .85f, TextAlignment.Right);
+                    DrawText(spriteBatch, font, string.IsNullOrEmpty(valueText) ? "OPEN  >" : valueText, new Vector2(control.Right, row.Y + 5), selected ? accent : text, .85f, TextAlignment.Right);
                     break;
             }
         }

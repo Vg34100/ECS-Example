@@ -13,6 +13,8 @@ namespace ECS_Base.Mechanics.Audio
         public static float SfxVolume { get; set; } = 0.90f;
         public static float MusicVolume { get; set; } = 0.70f;
         public static bool Muted { get; set; } = false;
+        /// <summary>Music sits under the effects: the music bus is scaled by this before Master x Music.</summary>
+        public const float MusicBus = .6f;
 
         private static SoundEffect _laser;
         private static SoundEffect _explosion;
@@ -53,6 +55,9 @@ namespace ECS_Base.Mechanics.Audio
                 System.Diagnostics.Debug.WriteLine($"[VectorAudioService] Init failed: {ex.Message}");
             }
         }
+
+        /// <summary>Volume for the music stream: Master x Music x <see cref="MusicBus"/>, 0 when muted.</summary>
+        public static float EffectiveMusicVolume => Muted ? 0f : Math.Clamp(MasterVolume * MusicVolume * MusicBus, 0f, 1f);
 
         private static float EffectiveSfxVolume => Muted ? 0f : Math.Clamp(MasterVolume * SfxVolume, 0f, 1f);
 
