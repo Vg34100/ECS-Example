@@ -1,3 +1,4 @@
+using System.Linq;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Story.Missions;
 using Microsoft.Xna.Framework;
@@ -159,11 +160,17 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             },
         };
 
+        /// <summary>Acts after the first, each in its own file (Data/StoryMissionsAct2.cs ...): one line per act.</summary>
+        private static readonly (StoryAct Act, StoryMission[] Missions)[] LaterActs =
+        {
+            (VectorStoryAct2.Act, VectorStoryAct2.Missions),
+        };
+
         public static readonly StoryCampaign Campaign = new StoryCampaign
         {
             Title = "VECTOR",
-            Acts = Acts,
-            Missions = Missions,
+            Acts = Acts.Concat(LaterActs.Select(a => a.Act)).ToArray(),
+            Missions = Missions.Concat(LaterActs.SelectMany(a => a.Missions)).ToArray(),
             PlannedActs = 3,
             EndingTitle = "THE GRID IS LIT",
             EndingLine = "Every relay. Every sector.",

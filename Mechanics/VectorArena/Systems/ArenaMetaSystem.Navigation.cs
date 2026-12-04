@@ -190,12 +190,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (new Rectangle(1280 - 200, 720 - 60, 140, 36).Contains(point)) return 999;
                 for (int t = 0; t < 3; t++)
                     if (new Rectangle(70 + t * 202, 84, 190, 34).Contains(point)) return 100 + t;
-                int count = PrinterCount();
-                for (int i = 0; i < count; i++)
-                {
-                    int col = i % 3, row = i / 3;
-                    if (new Rectangle(70 + col * 177, 132 + row * 107, 165, 95).Contains(point)) return i;
-                }
+                int card = UIMenuGeometry.FindPrinterCard(new Rectangle(0, 0, 1280, 720), PrinterCount(), _printerFirstRow, point);
+                if (card >= 0) return card;
                 if (new Rectangle(764, 487, 412, 44).Contains(point)) return selected;
                 return -1;
             }

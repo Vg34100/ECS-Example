@@ -6,6 +6,7 @@ using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Collision;
+using ECS_Base.Mechanics.CollapsingFloor.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Combat.Systems;
@@ -183,6 +184,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
             _spriteBatch.Draw(_pixel, activeArena, new Color(34, 24, 42));
+            DrawCollapsingFloor(world);
             foreach (var entity in world.Query<ArenaTrailComponent>())
             {
                 var trail = world.GetComponent<ArenaTrailComponent>(entity);
@@ -225,8 +227,74 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var pos = world.GetComponent<PositionComponent>(entity).Value + (visual.BaseSize - visual.DisplaySize) * .5f;
                 DrawGlyph(pos, visual);
             }
+            DrawHealthBars(world);
             _spriteBatch.End();
             DrawHurtEdge(world);
+        }
+
+        /// <summary>
+        /// Story COLLAPSE floor: solid sections are a faint grid (the stable core a little brighter), warning sections flash
+        /// amber faster as they near the fall (steady with Reduced Flashing) and show a cross, fallen sections are a void.
+        /// </summary>
+        private void DrawCollapsingFloor(World world)
+        {
+            float clock = 0f;
+            bool any = false;
+            foreach (var e in world.Query<CollapsingFloorClockComponent>()) { clock = world.GetComponent<CollapsingFloorClockComponent>(e).Elapsed; any = true; break; }
+            if (!any) return;
+            bool reduced = ArenaImpactFeedback.ReducedFlashing(world);
+            foreach (var e in world.Query<CollapsingFloorTileComponent>())
+            {
+                var tile = world.GetComponent<CollapsingFloorTileComponent>(e);
+                var r = tile.Bounds;
+                switch (tile.State)
+                {
+                    case FloorTileState.Fallen:
+                        _spriteBatch.Draw(_pixel, r, new Color(5, 3, 9));
+                        DrawRectOutline(new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6), new Color(48, 30, 58), 2);
+                        break;
+                    case FloorTileState.Warning:
+                    {
+                        float p = tile.WarningProgress(clock);
+                        float on = reduced ? .7f : (MathF.Sin(clock * (7f + 18f * p)) > 0f ? 1f : .35f);
+                        var amber = new Color(255, 140, 60);
+                        _spriteBatch.Draw(_pixel, r, amber * ((.10f + .22f * p) * on));
+                        DrawRectOutline(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), amber * (.55f + .45f * on), 3);
+                        DrawLine(new Vector2(r.Left + 18, r.Top + 18), new Vector2(r.Right - 18, r.Bottom - 18), amber * (.35f * on), 2f);
+                        DrawLine(new Vector2(r.Right - 18, r.Top + 18), new Vector2(r.Left + 18, r.Bottom - 18), amber * (.35f * on), 2f);
+                        break;
+                    }
+                    default:
+                        DrawRectOutline(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), tile.Falls ? new Color(62, 48, 80) : new Color(96, 120, 160), 1);
+                        break;
+                }
+            }
+        }
+
+        private void DrawRectOutline(Rectangle r, Color color, int thickness)
+        {
+            _spriteBatch.Draw(_pixel, new Rectangle(r.X, r.Y, r.Width, thickness), color);
+            _spriteBatch.Draw(_pixel, new Rectangle(r.X, r.Bottom - thickness, r.Width, thickness), color);
+            _spriteBatch.Draw(_pixel, new Rectangle(r.X, r.Y, thickness, r.Height), color);
+            _spriteBatch.Draw(_pixel, new Rectangle(r.Right - thickness, r.Y, thickness, r.Height), color);
+        }
+
+        /// <summary>Small health bars over entities that ask for one (Story COURIER).</summary>
+        private void DrawHealthBars(World world)
+        {
+            foreach (var e in world.Query<ArenaHealthBarComponent, StatsComponent, PositionComponent>())
+            {
+                var stats = world.GetComponent<StatsComponent>(e);
+                if (stats.IsDead) continue;
+                Vector2 position = world.GetComponent<PositionComponent>(e).Value;
+                Vector2 size = world.TryGetComponent<ArenaVisualComponent>(e, out var visual) ? visual.BaseSize : new Vector2(28f);
+                float fraction = stats.MaxHealth > 0f ? MathHelper.Clamp(stats.Health / stats.MaxHealth, 0f, 1f) : 0f;
+                const int width = 68, height = 7;
+                var back = new Rectangle((int)(position.X + size.X / 2f - width / 2f), (int)(position.Y - 16f), width, height);
+                _spriteBatch.Draw(_pixel, new Rectangle(back.X - 1, back.Y - 1, back.Width + 2, back.Height + 2), new Color(0, 0, 0, 210));
+                Color fill = fraction > .5f ? new Color(110, 230, 245) : fraction > .25f ? new Color(255, 200, 90) : new Color(245, 80, 90);
+                _spriteBatch.Draw(_pixel, new Rectangle(back.X, back.Y, (int)(width * fraction), height), fill);
+            }
         }
 
         private static readonly Color WindupGlow = new Color(255, 238, 196);

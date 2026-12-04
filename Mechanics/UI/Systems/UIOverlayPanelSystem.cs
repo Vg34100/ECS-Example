@@ -1285,20 +1285,19 @@ namespace ECS_Base.Mechanics.UI.Systems
             }
             DrawText(spriteBatch, font, "[Q / E / TAB] SWITCH TAB", new Vector2(tabStartX + 3 * (tabW + 12) + 20, tabY + 8), new Color(140, 160, 185), .68f);
 
-            // Left Grid: Module Cards
-            int gridX = menu.Bounds.X + 70;
+            // Left Grid: Module Cards (scrolls by rows: ScrollOffset is the first visible row)
             int gridY = tabY + 48;
-            int cardW = 165;
-            int cardH = 95;
-            int gridCols = 3;
-            int gap = 12;
-
             int itemCount = menu.Entries != null ? menu.Entries.Length : 0;
+            int firstRow = UIMenuGeometry.PrinterFirstRow(menu.SelectedIndex, itemCount, menu.ScrollOffset);
+            int totalRows = (itemCount + UIMenuGeometry.PrinterColumns - 1) / UIMenuGeometry.PrinterColumns;
+            if (firstRow > 0)
+                DrawText(spriteBatch, font, "/\\  MORE", new Vector2(menu.Bounds.X + 70 + 265, gridY - 14), new Color(140, 160, 185), .68f, TextAlignment.Center);
+            if (firstRow + UIMenuGeometry.PrinterVisibleRows < totalRows)
+                DrawText(spriteBatch, font, "\\/  MORE", new Vector2(menu.Bounds.X + 70 + 265, gridY + UIMenuGeometry.PrinterVisibleRows * 107 + 2), new Color(140, 160, 185), .68f, TextAlignment.Center);
             for (int i = 0; i < itemCount; i++)
             {
-                int col = i % gridCols;
-                int row = i / gridCols;
-                var card = new Rectangle(gridX + col * (cardW + gap), gridY + row * (cardH + gap), cardW, cardH);
+                if (!UIMenuGeometry.PrinterCardVisible(i, firstRow)) continue;
+                var card = UIMenuGeometry.PrinterCard(menu.Bounds, i, firstRow);
                 bool selected = i == menu.SelectedIndex;
                 bool isUnlocked = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length && menu.EntryCurrentRanks[i] > 0;
                 DrawPanel(spriteBatch, card, selected ? new Color(42, 65, 98, 250) : new Color(22, 26, 38, 235), selected ? new Color(137, 218, 255) : new Color(75, 86, 104));

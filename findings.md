@@ -136,6 +136,17 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** The loop snapshots the query (`.ToList()`).
 - **Guardrail:** Same as "Spawn requests must snapshot before creating entities": menu handlers create entities too.
 
+### Story tests raced on the static save store
+
+- **Symptom:** Story tests (mission select, routes) failed at random once a second Story test class existed.
+- **Cause:** `StoryProgress.Store` is static; xUnit runs test classes in parallel, so `StoryAct2Tests` swapped the store while `StoryStructureTests` was using it.
+- **Fix:** Both classes are in `[Collection("StorySaveStore")]` (not run in parallel with each other).
+- **Guardrail:** Any new test class that sets `StoryProgress.Store` or `StoryProgress.Campaign` joins that collection.
+
+### The Divider's health pool shrinks as it loses segments
+
+- **Note (2026-12-04):** `HealthPoolSystem` sums members still in the world, and `ArenaDeathSystem` removes dead segments, so the controller's `HealthPercentage` does not fall in step with damage. Story THE DIVIDER measures "half" against the health it had when it spawned. Any "boss at N%" rule for a pooled boss must do the same.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

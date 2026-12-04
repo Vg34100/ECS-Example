@@ -98,6 +98,18 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 case ArenaBossRecipes.InsectSeekers:
                     SpawnMinions(world, ArenaEnemyRole.Seeker, (int)request.Magnitude, sourceCenter, half + 26f, false);
                     return true;
+                case ArenaBossRecipes.EchoRay:
+                {
+                    // The beam line telegraphs along the locked aim for the whole wind-up, then fires; pinned to ECHO.
+                    var beam = world.CreateEntity();
+                    world.AddComponent(beam, new PositionComponent(sourceCenter.X, sourceCenter.Y));
+                    world.AddComponent(beam, new TelegraphedLineHazardComponent(request.Direction, 1150f, 11f, 1f, Faction.Player,
+                        chargeTime: Math.Max(.3f, request.Magnitude), activeTime: .25f));
+                    if (source != null) world.AddComponent(beam, new ArenaAttachedSourceComponent(source.Id));
+                    VectorAudioService.PlayWarning();
+                    return true;
+                }
+                case ArenaBossRecipes.EchoDashTell:
                 case ArenaBossRecipes.InsectSwoop:
                 {
                     var warning = world.CreateEntity();

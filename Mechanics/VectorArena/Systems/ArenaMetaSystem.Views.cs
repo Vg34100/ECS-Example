@@ -293,6 +293,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.EntryPreviewColors = StoryAttachments.Colors;
                         menu.EntryCurrentRanks = StoryAttachments.Names.Select((a, idx) => ModifierFlags.Has(story.UnlockedAttachmentsMask, idx) ? 1 : 0).ToArray();
                     }
+                    _printerFirstRow = UIMenuGeometry.PrinterFirstRow(meta.MenuSelection, menu.Entries.Length, _printerFirstRow);
+                    menu.ScrollOffset = _printerFirstRow;
                 }
                 world.AddComponent(entity, menu);
             }

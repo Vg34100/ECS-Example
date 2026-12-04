@@ -31,6 +31,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const string InsectSwoop = "insect-swoop";
         public const string MindConfuse = "mind-confuse";
         public const string WormBrood = "worm-brood";
+        public const string EchoDashTell = "echo-dash-tell";
+        public const string EchoRay = "echo-ray";
+        public const string EchoDuelPhase = "DUEL", EchoFrenzyPhase = "FRENZY";
 
         /// <summary>
         /// The Watcher: tell, dash, tell, dash, tell, dash, recover. Steps coast: the eye-* actions launch the
@@ -159,5 +162,43 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             };
             return new BossPatternRecipe { Name = hard ? "THE INSECT // HARD" : "THE INSECT", Phases = new[] { charges, brood, strafe } };
         }
-    }
+    
+        /// <summary>
+        /// ECHO (Story M08), a rival VECTOR unit flying the player's arsenal in a loop: strafe, SPREAD SHOT (wind-up, 5-shot fan),
+        /// telegraphed dash, PIERCER (wind-up, three fast shots), RAY GUN (the beam line shows for the whole wind-up, then fires).
+        /// Every attack has a tell. DUEL runs until 50% health, then FRENZY: the same loop with ~25% shorter tells and strafes.
+        /// The Story mission adds the Seekers at 50%.
+        /// </summary>
+        public static BossPatternRecipe Echo() => new BossPatternRecipe
+        {
+            Name = "ECHO // UNIT 01",
+            Phases = new[] { EchoLoop(EchoDuelPhase, 1f, .5f), EchoLoop(EchoFrenzyPhase, .75f, 0f) },
+            LoopFrom = 1
+        };
+
+        private static BossPatternPhase EchoLoop(string name, float tempo, float exitBelowHealth) => new BossPatternPhase
+        {
+            Name = name,
+            Loops = int.MaxValue,
+            ExitBelowHealth = exitBelowHealth,
+            Steps = new[]
+            {
+                new BossPatternStep { Kind = BossStepKind.Hover, Distance = 300f, Speed = 175f, Duration = 1.3f * tempo },
+                // SPREAD SHOT
+                new BossPatternStep { Kind = BossStepKind.Windup, Aim = BossAimMode.Target, Duration = .55f * tempo },
+                new BossPatternStep { Kind = BossStepKind.Hold, Duration = .3f, ShotCount = 5, ShotSpread = .8f, ShotSpeed = 230f, TrackTarget = false },
+                // Dash: arrow telegraph along the locked aim, then a short burst
+                new BossPatternStep { Kind = BossStepKind.Windup, Aim = BossAimMode.Target, Duration = .45f * tempo, ActionId = EchoDashTell },
+                new BossPatternStep { Kind = BossStepKind.Dash, Speed = 520f, Duration = .38f },
+                new BossPatternStep { Kind = BossStepKind.Hover, Distance = 260f, Speed = 175f, Duration = 1f * tempo },
+                // PIERCER
+                new BossPatternStep { Kind = BossStepKind.Windup, Aim = BossAimMode.Target, Duration = .5f * tempo },
+                new BossPatternStep { Kind = BossStepKind.Hold, Duration = .62f, ShotCount = 1, ShotSpeed = 380f, FireInterval = .2f },
+                new BossPatternStep { Kind = BossStepKind.Hover, Distance = 320f, Speed = 175f, Duration = 1.1f * tempo },
+                // RAY GUN
+                new BossPatternStep { Kind = BossStepKind.Windup, Aim = BossAimMode.Target, Duration = .9f * tempo, ActionId = EchoRay },
+                new BossPatternStep { Kind = BossStepKind.Hold, Duration = .35f },
+            }
+        };
+}
 }

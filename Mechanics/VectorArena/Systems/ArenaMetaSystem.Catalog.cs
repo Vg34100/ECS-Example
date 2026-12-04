@@ -34,9 +34,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     public partial class ArenaMetaSystem
     {
         /// <summary>Weapons the Story unit printer can make, in printer order (bit i of UnlockedWeaponsMask). The first is free.</summary>
-        internal static readonly ArenaLoadoutWeapon[] StoryPrinterWeapons = { ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.SpreadShot, ArenaLoadoutWeapon.Piercer, ArenaLoadoutWeapon.MineLayer, ArenaLoadoutWeapon.RayGun };
+        /// <remarks>The index is the save bit: ONLY append. Acts II-III rewards: Ricochet, Pulse, Lance, Arc Gun (see StoryMission.RewardWeapons).</remarks>
+        internal static readonly ArenaLoadoutWeapon[] StoryPrinterWeapons =
+        {
+            ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.SpreadShot, ArenaLoadoutWeapon.Piercer, ArenaLoadoutWeapon.MineLayer, ArenaLoadoutWeapon.RayGun,
+            ArenaLoadoutWeapon.Ricochet, ArenaLoadoutWeapon.Pulse, ArenaLoadoutWeapon.Lance, ArenaLoadoutWeapon.ArcGun,
+        };
         /// <summary>Abilities the Story unit printer can make, in printer order (bit i of UnlockedAbilitiesMask). The first is free.</summary>
-        internal static readonly ArenaLoadoutAbility[] StoryPrinterAbilities = { ArenaLoadoutAbility.Bomb, ArenaLoadoutAbility.DashBurst, ArenaLoadoutAbility.Repulse, ArenaLoadoutAbility.Freeze, ArenaLoadoutAbility.Decoy };
+        /// <remarks>The index is the save bit: ONLY append. Acts II-III rewards: Blink, Overdrive, Time Slow, Drone.</remarks>
+        internal static readonly ArenaLoadoutAbility[] StoryPrinterAbilities =
+        {
+            ArenaLoadoutAbility.Bomb, ArenaLoadoutAbility.DashBurst, ArenaLoadoutAbility.Repulse, ArenaLoadoutAbility.Freeze, ArenaLoadoutAbility.Decoy,
+            ArenaLoadoutAbility.Blink, ArenaLoadoutAbility.Overdrive, ArenaLoadoutAbility.TimeSlow, ArenaLoadoutAbility.Drone,
+        };
 
         /// <summary>In Story, only printed weapons can be equipped. Arcade has everything.</summary>
         internal static bool IsStoryUnlocked(ArenaStoryComponent story, ArenaLoadoutWeapon weapon)

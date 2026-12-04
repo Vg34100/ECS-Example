@@ -16,6 +16,9 @@ using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.VectorArena.Story.Components;
 using System.Linq;
 using ECS_Base.Mechanics.Tutorial.Systems;
+using ECS_Base.Mechanics.CollapsingFloor.Components;
+using ECS_Base.Mechanics.CollapsingFloor.Systems;
+using ECS_Base.Mechanics.Escort.Components;
 
 namespace ECS_Base.Mechanics.VectorArena.Playtest
 {
@@ -377,10 +380,20 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         {
             goal = Vector2.Zero; shoot = false;
             float best = float.MaxValue;
+            // COURIER: stay just ahead of the courier so it keeps moving.
+            foreach (var courier in world.Query<ArenaStoryCourierComponent, EscortPayloadComponent, PositionComponent>())
+            {
+                var payload = world.GetComponent<EscortPayloadComponent>(courier);
+                Vector2 c = ArenaWorld.GetCenter(world, courier, world.GetComponent<PositionComponent>(courier).Value);
+                Vector2 next = payload.NextWaypoint < payload.Path.Length ? payload.Path[payload.NextWaypoint] : c;
+                Vector2 ahead = next - c;
+                goal = c + (ahead.LengthSquared() > 1f ? Vector2.Normalize(ahead) * 90f : Vector2.Zero);
+                return true;
+            }
             foreach (var node in world.Query<ArenaStoryDestructibleNodeComponent, PositionComponent, StatsComponent>())
             {
                 var stats = world.GetComponent<StatsComponent>(node);
-                if (stats.IsDead || stats.Health <= 0f) continue;
+                if (stats.IsDead || stats.Health <= 0f || stats.IsInvulnerable) continue; // locked anchors wait their turn
                 Vector2 c = ArenaWorld.GetCenter(world, node, world.GetComponent<PositionComponent>(node).Value);
                 float d = Vector2.Distance(c, self);
                 if (d < best) { best = d; goal = c; shoot = true; }
@@ -437,6 +450,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 float t = ab.LengthSquared() > .01f ? MathHelper.Clamp(Vector2.Dot(self - laser.Start, ab) / ab.LengthSquared(), 0f, 1f) : 0f;
                 Vector2 away = self - (laser.Start + ab * t);
                 if (away.Length() < 70f && away.LengthSquared() > .01f) move = Vector2.Normalize(away);
+            }
+            // COLLAPSE: get off flashing or fallen floor first.
+            var tiles = world.Query<CollapsingFloorTileComponent>().Select(e => world.GetComponent<CollapsingFloorTileComponent>(e)).ToList();
+            if (tiles.Count > 0 && CollapsingFloorSystem.StateUnder(tiles, self) != FloorTileState.Solid)
+            {
+                Vector2 safe = CollapsingFloorSystem.SafePoint(tiles, self) - self;
+                if (safe.LengthSquared() > 1f) move = Vector2.Normalize(safe);
             }
             // Nearest enemy (to shoot when the goal is not a target).
             Vector2 nearest = Vector2.Zero; float nearestDist = float.MaxValue;
