@@ -79,6 +79,13 @@ namespace ECS_Base.Mechanics.Combat.Components
         public BossPatternStep[] Steps { get; init; } = System.Array.Empty<BossPatternStep>();
         /// <summary>Leave this phase (at the next step boundary) once health fraction drops below this. 0 = never.</summary>
         public float ExitBelowHealth { get; init; }
+        /// <summary>With <see cref="ExitBelowHealth"/>: leave the moment health drops below it, abandoning the running step
+        /// (its EndActionId is not emitted). For bosses whose next phase must start right at a health gate.</summary>
+        public bool InterruptBelowHealth { get; init; }
+        /// <summary>Emitted once every time the phase is entered, before its first step starts (spawn this phase's
+        /// minions, change the look). Position = body center, Direction = aim, Magnitude = <see cref="EnterMagnitude"/>.</summary>
+        public string EnterActionId { get; init; }
+        public float EnterMagnitude { get; init; }
     }
 
     /// <summary>A boss as data: phases run in order; the recipe loops back to <see cref="LoopFrom"/> after the last one.</summary>
