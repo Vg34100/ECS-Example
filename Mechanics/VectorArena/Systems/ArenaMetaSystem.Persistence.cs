@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.SaveLoad;
 using ECS_Base.Mechanics.Input.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Rendering.Components;
@@ -83,8 +84,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 VectorAudioService.SfxVolume = VectorSaveService.Settings.SfxVolume;
                 VectorAudioService.MusicVolume = VectorSaveService.Settings.MusicVolume;
                 VectorAudioService.Muted = VectorSaveService.Settings.Muted;
-                if (!File.Exists(SavePath)) return;
-                var saved = JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(File.ReadAllText(SavePath), new JsonSerializerOptions { IncludeFields = true });
+                if (!SafeSaveFile.TryRead(SavePath, json => JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(json, new JsonSerializerOptions { IncludeFields = true }), out var saved)) return;
                 meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
                 meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask; meta.FiltersEnabled = saved.FiltersEnabled; meta.ReducedFlashing = saved.ReducedFlashing; meta.UiScale = saved.UiScale <= 0f ? 1f : saved.UiScale; meta.MenuHistory = saved.MenuHistory; meta.MenuHistoryCount = saved.MenuHistoryCount;
                 meta.StoryCheckpoint = Math.Clamp(saved.StoryCheckpoint, 0, 4); meta.StoryHighestMission = Math.Clamp(saved.StoryHighestMission, 0, 5); meta.StoryPilotComplete = saved.StoryPilotComplete;
@@ -106,8 +106,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(SavePath));
-                File.WriteAllText(SavePath, JsonSerializer.Serialize(meta, new JsonSerializerOptions { IncludeFields = true }));
+                SafeSaveFile.Write(SavePath, JsonSerializer.Serialize(meta, new JsonSerializerOptions { IncludeFields = true }));
                 // Story SkillPoints are owned by ArenaStorySystem.PersistUpgrades; the legacy
                 // meta.CampaignSkillPoints field is never set and used to zero them here.
                 VectorSaveService.Story.HullRanks = meta.CampaignHullRanks;

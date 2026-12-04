@@ -193,11 +193,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 2)
                         {
-                            if (confirm) { if (meta.InventorySlot == 0) meta.PrimaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; else meta.SecondaryWeapon = (ArenaLoadoutWeapon)meta.MenuSelection; ApplyToPlayer(world, meta); PopMenuScreen(ref meta); }
+                            var picked = (ArenaLoadoutWeapon)meta.MenuSelection;
+                            if (confirm && isStory && TryGetStory(world, out var lockStory) && !IsStoryUnlocked(lockStory, picked)) VectorAudioService.PlayWarning();
+                            else if (confirm) { if (meta.InventorySlot == 0) meta.PrimaryWeapon = picked; else meta.SecondaryWeapon = picked; ApplyToPlayer(world, meta); PopMenuScreen(ref meta); }
                         }
                         else if (meta.FrontEndScreen == 3)
                         {
-                            if (confirm) { meta.Ability = (ArenaLoadoutAbility)meta.MenuSelection; ApplyToPlayer(world, meta); PopMenuScreen(ref meta); }
+                            var picked = (ArenaLoadoutAbility)meta.MenuSelection;
+                            if (confirm && isStory && TryGetStory(world, out var lockStory) && !IsStoryUnlocked(lockStory, picked)) VectorAudioService.PlayWarning();
+                            else if (confirm) { meta.Ability = picked; ApplyToPlayer(world, meta); PopMenuScreen(ref meta); }
                         }
                         else if (meta.FrontEndScreen == 4)
                         {
@@ -344,7 +348,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                         var story = world.GetComponent<ArenaStoryComponent>(s);
                                         if (_printerTab == 0)
                                         {
-                                            var weapons = new[] { ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.SpreadShot, ArenaLoadoutWeapon.Piercer, ArenaLoadoutWeapon.MineLayer, ArenaLoadoutWeapon.RayGun };
+                                            var weapons = StoryPrinterWeapons;
                                             int sel = Math.Clamp(meta.MenuSelection, 0, weapons.Length - 1);
                                             bool unlocked = (story.UnlockedWeaponsMask & (1 << sel)) != 0 || sel == 0;
                                             if (!unlocked && story.SkillPoints >= 1)
@@ -358,7 +362,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                         }
                                         else if (_printerTab == 1)
                                         {
-                                            var abilities = new[] { ArenaLoadoutAbility.Bomb, ArenaLoadoutAbility.DashBurst, ArenaLoadoutAbility.Repulse, ArenaLoadoutAbility.Freeze, ArenaLoadoutAbility.Decoy };
+                                            var abilities = StoryPrinterAbilities;
                                             int sel = Math.Clamp(meta.MenuSelection, 0, abilities.Length - 1);
                                             bool unlocked = (story.UnlockedAbilitiesMask & (1 << sel)) != 0 || sel == 0;
                                             if (!unlocked && story.SkillPoints >= 1)

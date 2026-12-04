@@ -49,7 +49,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(projectile, new ColliderComponent(new Rectangle(0, 0, size, size), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(projectile, new ArenaProjectileComponent(playerOwned, damage, lifetime, pierces, direction));
             if (playerOwned)
-                world.AddComponent(projectile, new ProjectileComponent((int)MathF.Ceiling(damage), lifetime, direction * speed, ProjectileComponent.ProjectileOwner.Player));
+                world.AddComponent(projectile, new ProjectileComponent(damage, lifetime, direction * speed, ProjectileComponent.ProjectileOwner.Player));
             return projectile;
         }
     }

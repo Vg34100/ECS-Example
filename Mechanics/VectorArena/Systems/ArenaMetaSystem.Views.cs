@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.SaveLoad;
 using ECS_Base.Mechanics.Input.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Rendering.Components;
@@ -122,8 +123,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     menu.Title = meta.InventorySlot == 0 ? "PRIMARY WEAPON INVENTORY" : "SECONDARY WEAPON INVENTORY";
                     var weapons = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().ToArray();
-                    menu.Entries = weapons.Select(weapon => ArenaLoadouts.Weapon(weapon).Name).ToArray();
-                    menu.Details = weapons.Select(weapon => ArenaLoadouts.Weapon(weapon).Description).ToArray();
+                    ArenaStoryComponent lockStory = default;
+                    bool storyLocks = ArenaStorySystem.IsInStoryRun(world) && TryGetStory(world, out lockStory);
+                    menu.Entries = weapons.Select(weapon => storyLocks && !IsStoryUnlocked(lockStory, weapon) ? "LOCKED" : ArenaLoadouts.Weapon(weapon).Name).ToArray();
+                    menu.Details = weapons.Select(weapon => storyLocks && !IsStoryUnlocked(lockStory, weapon)
+                        ? (Array.IndexOf(StoryPrinterWeapons, weapon) < 0 ? "Not available in Story." : "Print it at the Unit Printer first.")
+                        : ArenaLoadouts.Weapon(weapon).Description).ToArray();
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
                     menu.EntryPreviewColors = weapons.Select(weapon => ArenaLoadouts.Weapon(weapon).Color).ToArray();
@@ -132,8 +137,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     menu.Title = "ABILITY INVENTORY";
                     var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().ToArray();
-                    menu.Entries = abilities.Select(ability => ArenaLoadouts.Ability(ability).Name).ToArray();
-                    menu.Details = abilities.Select(ability => ArenaLoadouts.Ability(ability).Description).ToArray();
+                    ArenaStoryComponent lockStory = default;
+                    bool storyLocks = ArenaStorySystem.IsInStoryRun(world) && TryGetStory(world, out lockStory);
+                    menu.Entries = abilities.Select(ability => storyLocks && !IsStoryUnlocked(lockStory, ability) ? "LOCKED" : ArenaLoadouts.Ability(ability).Name).ToArray();
+                    menu.Details = abilities.Select(ability => storyLocks && !IsStoryUnlocked(lockStory, ability)
+                        ? (Array.IndexOf(StoryPrinterAbilities, ability) < 0 ? "Not available in Story." : "Print it at the Unit Printer first.")
+                        : ArenaLoadouts.Ability(ability).Description).ToArray();
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
                     menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
@@ -273,7 +282,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.StorySP = story.SkillPoints;
                     if (_printerTab == 0)
                     {
-                        var weapons = new[] { ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.SpreadShot, ArenaLoadoutWeapon.Piercer, ArenaLoadoutWeapon.MineLayer, ArenaLoadoutWeapon.RayGun };
+                        var weapons = StoryPrinterWeapons;
                         menu.Entries = weapons.Select(w => ArenaLoadouts.Weapon(w).Name).ToArray();
                         menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
                         menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
@@ -282,7 +291,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else if (_printerTab == 1)
                     {
-                        var abilities = new[] { ArenaLoadoutAbility.Bomb, ArenaLoadoutAbility.DashBurst, ArenaLoadoutAbility.Repulse, ArenaLoadoutAbility.Freeze, ArenaLoadoutAbility.Decoy };
+                        var abilities = StoryPrinterAbilities;
                         menu.Entries = abilities.Select(a => ArenaLoadouts.Ability(a).Name).ToArray();
                         menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
                         menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
@@ -341,6 +350,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
+        /// <summary>Save recovery warnings collected this session (shown on the home screen).</summary>
+        private static string _saveNotice;
+
         /// <summary>Home menu entries.</summary>
         private static void SyncMainMenu(World world)
         {
@@ -356,6 +368,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.UseHomeLayout = true;
+                foreach (var notice in SafeSaveFile.TakeNotices()) _saveNotice = string.IsNullOrEmpty(_saveNotice) ? notice : _saveNotice + " " + notice;
+                menu.Footnote = _saveNotice;
                 world.AddComponent(entity, menu);
             }
         }

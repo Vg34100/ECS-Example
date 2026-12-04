@@ -14,13 +14,13 @@ namespace ECS_Base.Mechanics.Combat.Components
             Enemy
         }
 
-        public int Damage;
+        public float Damage;
         public float Lifetime; // How long before auto-destroy (seconds)
         public float TimeAlive;
         public Vector2 InitialVelocity; // Store initial velocity to detect collisions
         public ProjectileOwner Owner; // Who shot this projectile
 
-        public ProjectileComponent(int damage = 1, float lifetime = 3.0f, Vector2 initialVelocity = default,
+        public ProjectileComponent(float damage = 1f, float lifetime = 3.0f, Vector2 initialVelocity = default,
                                   ProjectileOwner owner = ProjectileOwner.Player)
         {
             Damage = damage;

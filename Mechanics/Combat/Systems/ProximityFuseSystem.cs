@@ -63,6 +63,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                             stats.Health = 0f;
                             stats.IsDead = true;
                             world.AddComponent(entity, stats);
+                            world.AddComponent(entity, new SelfDestructedComponent());
                         }
                     }
                 }

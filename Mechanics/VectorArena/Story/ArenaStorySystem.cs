@@ -871,7 +871,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 break;
             }
 
-            var kit = new ArenaLoadoutComponent(meta.PrimaryWeapon, meta.SecondaryWeapon, meta.Ability);
+            // Gear picked in Arcade isn't printed in Story: fall back to the free printer items.
+            var primary = ArenaMetaSystem.IsStoryUnlocked(story, meta.PrimaryWeapon) ? meta.PrimaryWeapon : ArenaMetaSystem.StoryPrinterWeapons[0];
+            var secondary = ArenaMetaSystem.IsStoryUnlocked(story, meta.SecondaryWeapon) ? meta.SecondaryWeapon : ArenaMetaSystem.StoryPrinterWeapons[0];
+            var ability = ArenaMetaSystem.IsStoryUnlocked(story, meta.Ability) ? meta.Ability : ArenaMetaSystem.StoryPrinterAbilities[0];
+            var kit = new ArenaLoadoutComponent(primary, secondary, ability);
             foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);

@@ -32,6 +32,31 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// <summary>Display names, descriptions, preview shapes and colors for meta upgrades, weapons and abilities.</summary>
     public partial class ArenaMetaSystem
     {
+        /// <summary>Weapons the Story unit printer can make, in printer order (bit i of UnlockedWeaponsMask). The first is free.</summary>
+        internal static readonly ArenaLoadoutWeapon[] StoryPrinterWeapons = { ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.SpreadShot, ArenaLoadoutWeapon.Piercer, ArenaLoadoutWeapon.MineLayer, ArenaLoadoutWeapon.RayGun };
+        /// <summary>Abilities the Story unit printer can make, in printer order (bit i of UnlockedAbilitiesMask). The first is free.</summary>
+        internal static readonly ArenaLoadoutAbility[] StoryPrinterAbilities = { ArenaLoadoutAbility.Bomb, ArenaLoadoutAbility.DashBurst, ArenaLoadoutAbility.Repulse, ArenaLoadoutAbility.Freeze, ArenaLoadoutAbility.Decoy };
+
+        /// <summary>In Story, only printed weapons can be equipped. Arcade has everything.</summary>
+        internal static bool IsStoryUnlocked(ArenaStoryComponent story, ArenaLoadoutWeapon weapon)
+        {
+            int index = Array.IndexOf(StoryPrinterWeapons, weapon);
+            return index == 0 || (index > 0 && (story.UnlockedWeaponsMask & (1 << index)) != 0);
+        }
+
+        internal static bool IsStoryUnlocked(ArenaStoryComponent story, ArenaLoadoutAbility ability)
+        {
+            int index = Array.IndexOf(StoryPrinterAbilities, ability);
+            return index == 0 || (index > 0 && (story.UnlockedAbilitiesMask & (1 << index)) != 0);
+        }
+
+        private static bool TryGetStory(World world, out ArenaStoryComponent story)
+        {
+            foreach (var entity in world.Query<ArenaStoryComponent>()) { story = world.GetComponent<ArenaStoryComponent>(entity); return true; }
+            story = default;
+            return false;
+        }
+
         private static string[] MetaNames(ArenaMetaProgressionComponent meta, bool stateful)
         {
             string[] names = { "FIRE CIRCUIT", "HULL PLATING", "BOMB CELL", "RAY CAPACITOR", "DASH CORE", "KINETIC DRIVE", "MAGNET LENS", "SCORE RELAY" };
