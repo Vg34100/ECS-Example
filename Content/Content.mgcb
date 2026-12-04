@@ -20,12 +20,26 @@
 /processorParam:TextureFormat=Color
 /build:Default.spritefont
 
-#begin DefaultHi.spritefont
+#begin Default24.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Color
-/build:DefaultHi.spritefont
+/build:Default24.spritefont
+
+#begin Default40.spritefont
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/processorParam:PremultiplyAlpha=True
+/processorParam:TextureFormat=Color
+/build:Default40.spritefont
+
+#begin Default64.spritefont
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/processorParam:PremultiplyAlpha=True
+/processorParam:TextureFormat=Color
+/build:Default64.spritefont
 
 #begin monochrome_tilemap_packed.png
 /importer:TextureImporter

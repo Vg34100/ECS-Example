@@ -99,8 +99,15 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - **Symptom:** On a big screen, menu text was soft and icons (e.g. the Crossfire/Dash Shot plus) showed stair-stepped pixels.
 - **Cause:** Everything was drawn into the 1280x720 frame and that image was stretched to the screen. On top of that, UI masks (64px) were point-sampled, and the font texture was DXT-compressed.
-- **Fix:** `Rendering/RenderResolution` (Vector opts in): the scene target is the letterboxed output size and draw code scales its 1280x720 layout with `RenderResolution.Matrix`. `UIFonts` switches to `DefaultHi` (24pt) when text is drawn big; fonts are uncompressed; icon masks are 256px, mipmapped and linearly sampled. The CRT fringe uses virtual pixels so it looks the same.
+- **Fix:** `Rendering/RenderResolution` (Vector opts in): the scene target is the letterboxed output size and draw code scales its 1280x720 layout with `RenderResolution.Matrix`. `UIFonts` picks the closest of four sizes of the font (14/24/40/64pt) for how big text really is on screen; fonts are uncompressed and built from a bundled TTF (see below); icon masks are 256px, mipmapped and linearly sampled. The CRT fringe uses virtual pixels so it looks the same.
 - **Guardrail:** every `SpriteBatch.Begin` in the draw path includes `RenderResolution.Matrix` (or goes through `CameraSystem.GetViewMatrix`), and draw code uses `RenderResolution.VirtualViewport`, not `Viewport.Width/Height`. A Begin without it draws a quarter-size image in the top-left corner at 1440p. Check with `tools\playtest.cmd x 30 default vector --size 2560x1440`.
+
+### Letter spacing was wrong ("VE CTOR", "AR CADE", "CODE X")
+
+- **Symptom:** Some letters touched and others had gaps, at every size.
+- **Cause:** The spritefonts asked for the system font "Arial" with `Style` Bold. MonoGame's font processor produced bad per-glyph spacing that way. Turning `UseKerning` off was worse (spaces became zero width).
+- **Fix:** The fonts are built from a bundled file, `Content/Fonts/LiberationSans-Bold.ttf` (same metrics as Arial, so layouts did not move), with `Style` Regular and kerning on.
+- **Guardrail:** New spritefonts point `FontName` at a .ttf in `Content/Fonts/`, never a system name plus a synthetic style.
 
 ## Repository hygiene
 

@@ -207,8 +207,13 @@ namespace ECS_Base
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
             _font = Content.Load<SpriteFont>("Default");
-            try { UIFonts.HighResolution ??= Content.Load<SpriteFont>("DefaultHi"); }
-            catch (Microsoft.Xna.Framework.Content.ContentLoadException) { UIFonts.HighResolution = null; }
+            var largerFonts = new System.Collections.Generic.List<SpriteFont>();
+            foreach (int size in new[] { 24, 40, 64 })
+            {
+                try { largerFonts.Add(Content.Load<SpriteFont>($"Default{size}")); }
+                catch (Microsoft.Xna.Framework.Content.ContentLoadException) { }
+            }
+            UIFonts.SetLargerSizes(largerFonts);
             // Presentation.fx is not in Content.mgcb (it only compiles with the Windows toolchain), so a fresh checkout
             // has no Presentation.xnb: run without the CRT filter instead of crashing.
             try { _presentationEffect ??= Content.Load<Effect>("Presentation"); }
