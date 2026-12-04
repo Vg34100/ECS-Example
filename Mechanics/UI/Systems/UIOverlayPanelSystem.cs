@@ -18,6 +18,8 @@ namespace ECS_Base.Mechanics.UI.Systems
         private readonly Texture2D _pentagonPreviewMask;
         private readonly Texture2D _hexagonPreviewMask;
         private readonly Texture2D _plusPreviewMask;
+        /// <summary>Masks for the later shapes (TripleDot and up), keyed by shape.</summary>
+        private readonly System.Collections.Generic.Dictionary<UIPreviewShape, Texture2D> _extraPreviewMasks = new();
         private readonly UIIconSystem _iconSystem;
 
         public UIOverlayPanelSystem(GraphicsDevice graphicsDevice, UIIconSystem iconSystem)
@@ -32,6 +34,8 @@ namespace ECS_Base.Mechanics.UI.Systems
             _pentagonPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Pentagon);
             _hexagonPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Hexagon);
             _plusPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Plus);
+            foreach (var extra in new[] { UIPreviewShape.TripleDot, UIPreviewShape.Bullseye, UIPreviewShape.Ring, UIPreviewShape.Star, UIPreviewShape.Burst })
+                _extraPreviewMasks[extra] = CreatePreviewMask(graphicsDevice, extra);
         }
 
         public void Draw(World world, SpriteBatch spriteBatch, SpriteFont defaultFont)
@@ -407,7 +411,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                         UIPreviewShape.Pentagon => _pentagonPreviewMask,
                         UIPreviewShape.Hexagon => _hexagonPreviewMask,
                         UIPreviewShape.Plus => _plusPreviewMask,
-                        _ => _octagonPreviewMask
+                        _ => _extraPreviewMasks.TryGetValue(shape, out var extraMask) ? extraMask : _octagonPreviewMask
                     };
                     spriteBatch.Draw(mask, new Rectangle((int)(at.X - 14 * size), (int)(at.Y - 14 * size), (int)(28 * size), (int)(28 * size)), tint);
                 }
@@ -472,6 +476,25 @@ namespace ECS_Base.Mechanics.UI.Systems
             if (shape == UIPreviewShape.Diamond) return IsRoundedPolygon(point, new[] { new Vector2(0f, -.69f), new Vector2(.69f, 0f), new Vector2(0f, .69f), new Vector2(-.69f, 0f) }, .12f);
             if (shape == UIPreviewShape.Pentagon) return IsRoundedRegularPolygon(point, 5, -MathF.PI / 2f);
             if (shape == UIPreviewShape.Hexagon) return IsRoundedRegularPolygon(point, 6, MathF.PI / 6f);
+            if (shape == UIPreviewShape.TripleDot)
+                return (point - new Vector2(-.58f, 0f)).LengthSquared() <= .25f * .25f || point.LengthSquared() <= .25f * .25f || (point - new Vector2(.58f, 0f)).LengthSquared() <= .25f * .25f;
+            if (shape == UIPreviewShape.Ring || shape == UIPreviewShape.Bullseye)
+            {
+                float length = point.Length();
+                return (length <= .82f && length >= .56f) || (shape == UIPreviewShape.Bullseye && length <= .32f);
+            }
+            if (shape == UIPreviewShape.Star)
+                return MathF.Pow(MathF.Abs(point.X), .55f) + MathF.Pow(MathF.Abs(point.Y), .55f) <= MathF.Pow(.86f, .55f);
+            if (shape == UIPreviewShape.Burst)
+            {
+                if (point.LengthSquared() <= .4f * .4f) return true;
+                for (int i = 0; i < 6; i++)
+                {
+                    Vector2 dot = new Vector2(MathF.Cos(i * MathF.Tau / 6f), MathF.Sin(i * MathF.Tau / 6f)) * .7f;
+                    if ((point - dot).LengthSquared() <= .13f * .13f) return true;
+                }
+                return false;
+            }
             return IsRoundedPolygon(point, RegularPolygon(8, MathF.PI / 8f, .68f), .105f);
         }
 

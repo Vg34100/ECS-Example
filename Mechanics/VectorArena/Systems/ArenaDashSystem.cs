@@ -53,7 +53,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                (gamePad.IsConnected && gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released);
             if (!ArenaRunSystem.IsGameOver(world))
             {
-                foreach (var entity in world.Query<ArenaDashComponent>())
+                foreach (var entity in world.Query<ArenaDashComponent>().ToList())
                 {
                     if (!world.HasComponent<InputComponent>(entity) || !world.HasComponent<ArenaAimComponent>(entity) ||
                         !world.HasComponent<VelocityComponent>(entity) || !world.HasComponent<PositionComponent>(entity))
@@ -74,6 +74,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         dash.Cooldown = dash.CooldownDuration;
                         dash.BufferedTime = 0f;
                         InvulnerabilitySystem.Grant(world, entity, .24f);
+                        ArenaShotUpgrades.FireDashShot(world, entity, ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value), dash.Direction);
                     }
                     if (dash.IsDashing && dash.ActiveTime < .10f && input.Movement.LengthSquared() > .01f && Vector2.Dot(Vector2.Normalize(input.Movement), dash.Direction) < -.25f)
                         dash.ActiveTime = 0f;

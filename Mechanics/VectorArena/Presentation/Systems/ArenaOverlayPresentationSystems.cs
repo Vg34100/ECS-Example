@@ -214,6 +214,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             ArenaLoadoutWeapon.Piercer => UIPreviewShape.Triangle,
             ArenaLoadoutWeapon.MineLayer => UIPreviewShape.Octagon,
             ArenaLoadoutWeapon.Boomerang => UIPreviewShape.Pentagon,
+            ArenaLoadoutWeapon.BurstShot => UIPreviewShape.TripleDot,
+            ArenaLoadoutWeapon.Splitter => UIPreviewShape.Bullseye,
             _ => UIPreviewShape.Diamond
         };
         private static UIPreviewShape AbilityShape(ArenaLoadoutAbility ability) => ability switch

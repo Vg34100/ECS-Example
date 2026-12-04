@@ -29,7 +29,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
 
     public enum ArenaBossKind { Eye, Worm, Brain }
     public enum ArenaDeathEffectStyle { ShapeShatter, ImpactStar, ShockCollapse, PixelBurst, GhostStamp, Hybrid }
-    public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, PiercingRounds, SwiftBolts, AbilityCapacitor, RayCapacitor, BlastRadius, DashDrive, ReinforcedHull }
+    public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, PiercingRounds, SwiftBolts, AbilityCapacitor, RayCapacitor, BlastRadius, DashDrive, ReinforcedHull,
+        BouncingShots, LargerShots, LongerRange, CriticalShot, ExplosiveShots, SplittingShots, HomingShots, Knockback, Execution,
+        Momentum, LastShot, CloseQuarters, Crossfire, Aftershock, DashShot, PerfectReload }
 
     [Flags]
     public enum ArenaVisualMotionMode
@@ -43,7 +45,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         Wave = 32,
         FaceTarget = 64
     }
-    public enum ArenaLoadoutWeapon { SingleShot, SpreadShot, RayGun, Piercer, Pulse, Ricochet, MineLayer, ArcGun, Lance, Boomerang, OrbitShot }
+    public enum ArenaLoadoutWeapon { SingleShot, SpreadShot, RayGun, Piercer, Pulse, Ricochet, MineLayer, ArcGun, Lance, Boomerang, OrbitShot, BurstShot, Splitter }
     public enum ArenaLoadoutAbility { Bomb, Freeze, Shield, BlackHole, Blink, DashBurst, PhaseDash, Overdrive, Repulse, Decoy, TimeSlow, Drone, MissileBarrage }
     public enum ArenaMetaUpgrade { FireCircuit, HullPlating, BombCell, RayCapacitor, DashCore, KineticDrive, MagnetLens, ScoreRelay }
 

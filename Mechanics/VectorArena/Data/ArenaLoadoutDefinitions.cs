@@ -38,8 +38,15 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             ArenaLoadoutWeapon.Lance => new("LANCE", "A long, narrow piercing beam with deliberate cadence.", 1.35f, 8f, 0f, .22f, 1, 0f, 0, new Color(245, 232, 175), true),
             ArenaLoadoutWeapon.Boomerang => new("BOOMERANG", "A heavy curved shot that returns through targets.", .82f, 4f, 285f, 2.6f, 1, 0f, 3, new Color(150, 239, 190)),
             ArenaLoadoutWeapon.OrbitShot => new("ORBIT SHOT", "A compact pair of close defensive orbiters.", .95f, 3f, 195f, 3.1f, 2, .28f, 2, new Color(198, 158, 246)),
+            // Cooldown is the pause after a full 3-round burst; the rounds inside a burst are BurstGap apart.
+            ArenaLoadoutWeapon.BurstShot => new("BURST SHOT", "Each trigger pull fires three quick rounds, then a short pause.", .50f, 1.6f, 400f, 2.4f, 1, 0f, 0, new Color(255, 214, 120)),
+            ArenaLoadoutWeapon.Splitter => new("SPLITTER", "A heavy round that bursts into three shards on impact or at the end of its range.", .58f, 2.6f, 320f, 1.05f, 1, 0f, 0, new Color(132, 236, 168)),
             _ => Weapon(ArenaLoadoutWeapon.SingleShot)
         };
+
+        /// <summary>Rounds per Burst Shot trigger pull, and the gap between them.</summary>
+        public const int BurstCount = 3;
+        public const float BurstGap = .07f;
 
         public static ArenaAbilityDefinition Ability(ArenaLoadoutAbility ability) => ability switch
         {

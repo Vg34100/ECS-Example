@@ -146,7 +146,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 ArenaUpgradeKind.RapidFire, ArenaUpgradeKind.PowerShot, ArenaUpgradeKind.SpreadShot,
                 ArenaUpgradeKind.PiercingRounds, ArenaUpgradeKind.SwiftBolts, ArenaUpgradeKind.AbilityCapacitor,
-                ArenaUpgradeKind.BlastRadius, ArenaUpgradeKind.DashDrive, ArenaUpgradeKind.ReinforcedHull
+                ArenaUpgradeKind.BlastRadius, ArenaUpgradeKind.DashDrive, ArenaUpgradeKind.ReinforcedHull,
+                ArenaUpgradeKind.BouncingShots, ArenaUpgradeKind.LargerShots, ArenaUpgradeKind.LongerRange, ArenaUpgradeKind.CriticalShot,
+                ArenaUpgradeKind.ExplosiveShots, ArenaUpgradeKind.SplittingShots, ArenaUpgradeKind.HomingShots, ArenaUpgradeKind.Knockback,
+                ArenaUpgradeKind.Execution, ArenaUpgradeKind.Momentum, ArenaUpgradeKind.LastShot, ArenaUpgradeKind.CloseQuarters,
+                ArenaUpgradeKind.Crossfire, ArenaUpgradeKind.Aftershock, ArenaUpgradeKind.DashShot, ArenaUpgradeKind.PerfectReload
             };
             if (world.TryGetComponent<ArenaLoadoutComponent>(player, out var loadout) &&
                 (loadout.Primary == ArenaLoadoutWeapon.RayGun || loadout.Secondary == ArenaLoadoutWeapon.RayGun))
@@ -154,16 +158,33 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) && ranks.Ranks != null)
                 available = available.Where(upgrade => (int)upgrade >= ranks.Ranks.Length || ranks.Ranks[(int)upgrade] < UpgradeMaxRank(upgrade)).ToList();
             random ??= UpgradeRandom;
-            // Fisher-Yates shuffle, then take the first three distinct upgrades.
-            for (int i = available.Count - 1; i > 0; i--)
+            // Weighted draw without replacement: rare one-level upgrades show up less often than normal ones.
+            var offers = new List<ArenaUpgradeKind>();
+            while (offers.Count < 3 && available.Count > 0)
             {
-                int j = random.Next(i + 1);
-                (available[i], available[j]) = (available[j], available[i]);
+                double total = available.Sum(UpgradeWeight);
+                double roll = random.NextDouble() * total;
+                int pick = available.Count - 1;
+                for (int i = 0; i < available.Count; i++)
+                {
+                    roll -= UpgradeWeight(available[i]);
+                    if (roll < 0) { pick = i; break; }
+                }
+                offers.Add(available[pick]);
+                available.RemoveAt(pick);
             }
-            var offers = available.Take(3).ToList();
             while (offers.Count < 3) offers.Add(ArenaUpgradeKind.ReinforcedHull);
             return offers.ToArray();
         }
+
+        /// <summary>Relative chance of a card in a level-up draw (normal upgrades weigh 1).</summary>
+        public const double RareUpgradeWeight = .3;
+
+        /// <summary>Rare upgrades are the single-rank rule-changers; they are offered at <see cref="RareUpgradeWeight"/>.</summary>
+        internal static bool IsRareUpgrade(ArenaUpgradeKind upgrade) => upgrade is ArenaUpgradeKind.Momentum or ArenaUpgradeKind.LastShot or
+            ArenaUpgradeKind.CloseQuarters or ArenaUpgradeKind.Crossfire or ArenaUpgradeKind.Aftershock or ArenaUpgradeKind.DashShot or ArenaUpgradeKind.PerfectReload;
+
+        internal static double UpgradeWeight(ArenaUpgradeKind upgrade) => IsRareUpgrade(upgrade) ? RareUpgradeWeight : 1.0;
 
         private static string Describe(ArenaUpgradeKind upgrade) => upgrade switch
         {
@@ -176,7 +197,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.AbilityCapacitor => "ABILITY CAPACITOR  // ability recharges faster",
             ArenaUpgradeKind.BlastRadius => "BLAST RADIUS  // pulse and bomb area +20",
             ArenaUpgradeKind.DashDrive => "DASH DRIVE  // recharge faster and travel farther",
-            _ => "REINFORCED HULL  // restore 2 health"
+            ArenaUpgradeKind.ReinforcedHull => "REINFORCED HULL  // restore 2 health",
+            _ => UpgradeName(upgrade) + "  // " + UpgradeDescription(upgrade)
         };
 
         internal static string UpgradeName(ArenaUpgradeKind upgrade) => upgrade switch
@@ -190,6 +212,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.AbilityCapacitor => "ABILITY CAPACITOR",
             ArenaUpgradeKind.BlastRadius => "BLAST RADIUS",
             ArenaUpgradeKind.DashDrive => "DASH DRIVE",
+            ArenaUpgradeKind.BouncingShots => "BOUNCING SHOTS",
+            ArenaUpgradeKind.LargerShots => "LARGER SHOTS",
+            ArenaUpgradeKind.LongerRange => "LONGER RANGE",
+            ArenaUpgradeKind.CriticalShot => "CRITICAL SHOT",
+            ArenaUpgradeKind.ExplosiveShots => "EXPLOSIVE SHOTS",
+            ArenaUpgradeKind.SplittingShots => "SPLITTING SHOTS",
+            ArenaUpgradeKind.HomingShots => "HOMING SHOTS",
+            ArenaUpgradeKind.Knockback => "KNOCKBACK",
+            ArenaUpgradeKind.Execution => "EXECUTION",
+            ArenaUpgradeKind.Momentum => "MOMENTUM",
+            ArenaUpgradeKind.LastShot => "LAST SHOT",
+            ArenaUpgradeKind.CloseQuarters => "CLOSE QUARTERS",
+            ArenaUpgradeKind.Crossfire => "CROSSFIRE",
+            ArenaUpgradeKind.Aftershock => "AFTERSHOCK",
+            ArenaUpgradeKind.DashShot => "DASH SHOT",
+            ArenaUpgradeKind.PerfectReload => "PERFECT RELOAD",
             _ => "REINFORCED HULL"
         };
 
@@ -204,6 +242,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.RayCapacitor => "Shorten secondary ray recharge.",
             ArenaUpgradeKind.BlastRadius => "Increase bomb and pulse radius by 20.",
             ArenaUpgradeKind.DashDrive => "Shorten recharge and extend dash distance.",
+            ArenaUpgradeKind.BouncingShots => "Shots rebound off walls. +1 bounce per level.",
+            ArenaUpgradeKind.LargerShots => "Bigger shots with a bigger hitbox.",
+            ArenaUpgradeKind.LongerRange => "Shots fly 20% farther per level.",
+            ArenaUpgradeKind.CriticalShot => "10/17/25% chance for a hit to deal double damage.",
+            ArenaUpgradeKind.ExplosiveShots => "Enemies your shots kill explode. Bigger blast per level.",
+            ArenaUpgradeKind.SplittingShots => "Shots burst into weaker shards when they hit.",
+            ArenaUpgradeKind.HomingShots => "Shots curve toward enemies ahead. Tracks harder per level.",
+            ArenaUpgradeKind.Knockback => "Shots shove enemies back. Bosses and turrets hold firm.",
+            ArenaUpgradeKind.Execution => "+60% damage to enemies below 15/25/35% health.",
+            ArenaUpgradeKind.Momentum => "RARE: shots gain damage the farther they travel (up to +80%).",
+            ArenaUpgradeKind.LastShot => "RARE: every 8th shot is a final round dealing 3x damage.",
+            ArenaUpgradeKind.CloseQuarters => "RARE: up to 2x damage at point-blank range.",
+            ArenaUpgradeKind.Crossfire => "RARE: every 5th shot also fires backward.",
+            ArenaUpgradeKind.Aftershock => "RARE: using your ability makes your next shot deal 2.5x damage.",
+            ArenaUpgradeKind.DashShot => "RARE: dashing throws a ring of bolts outward.",
+            ArenaUpgradeKind.PerfectReload => "RARE: your first shot after a short pause deals 2x damage.",
             _ => "Restore two points of hull integrity."
         };
 
@@ -218,6 +272,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.RayCapacitor => UIPreviewShape.Diamond,
             ArenaUpgradeKind.BlastRadius => UIPreviewShape.Circle,
             ArenaUpgradeKind.DashDrive => UIPreviewShape.Plus,
+            ArenaUpgradeKind.BouncingShots => UIPreviewShape.Diamond,
+            ArenaUpgradeKind.LargerShots => UIPreviewShape.Ring,
+            ArenaUpgradeKind.LongerRange => UIPreviewShape.Pentagon,
+            ArenaUpgradeKind.CriticalShot => UIPreviewShape.Star,
+            ArenaUpgradeKind.ExplosiveShots => UIPreviewShape.Burst,
+            ArenaUpgradeKind.SplittingShots => UIPreviewShape.TripleDot,
+            ArenaUpgradeKind.HomingShots => UIPreviewShape.Bullseye,
+            ArenaUpgradeKind.Knockback => UIPreviewShape.Hexagon,
+            ArenaUpgradeKind.Execution => UIPreviewShape.RoundedSquare,
+            ArenaUpgradeKind.Momentum => UIPreviewShape.Triangle,
+            ArenaUpgradeKind.LastShot => UIPreviewShape.Octagon,
+            ArenaUpgradeKind.CloseQuarters => UIPreviewShape.Burst,
+            ArenaUpgradeKind.Crossfire => UIPreviewShape.Plus,
+            ArenaUpgradeKind.Aftershock => UIPreviewShape.Ring,
+            ArenaUpgradeKind.DashShot => UIPreviewShape.Star,
+            ArenaUpgradeKind.PerfectReload => UIPreviewShape.Circle,
             _ => UIPreviewShape.RoundedSquare
         };
 
@@ -232,14 +302,28 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.RayCapacitor => new Color(247, 230, 183),
             ArenaUpgradeKind.BlastRadius => new Color(255, 142, 97),
             ArenaUpgradeKind.DashDrive => new Color(124, 228, 240),
+            ArenaUpgradeKind.BouncingShots => new Color(255, 177, 98),
+            ArenaUpgradeKind.LargerShots => new Color(236, 240, 250),
+            ArenaUpgradeKind.LongerRange => new Color(146, 218, 246),
+            ArenaUpgradeKind.CriticalShot => new Color(255, 232, 120),
+            ArenaUpgradeKind.ExplosiveShots => new Color(255, 120, 90),
+            ArenaUpgradeKind.SplittingShots => new Color(132, 236, 168),
+            ArenaUpgradeKind.HomingShots => new Color(198, 158, 246),
+            ArenaUpgradeKind.Knockback => new Color(160, 200, 255),
+            ArenaUpgradeKind.Execution => new Color(235, 90, 105),
+            // Rare upgrades share a warm gold family so the card reads as special.
+            ArenaUpgradeKind.Momentum or ArenaUpgradeKind.LastShot or ArenaUpgradeKind.CloseQuarters or ArenaUpgradeKind.Crossfire or
+                ArenaUpgradeKind.Aftershock or ArenaUpgradeKind.DashShot or ArenaUpgradeKind.PerfectReload => new Color(255, 204, 92),
             _ => new Color(192, 255, 203)
         };
 
         internal static int UpgradeMaxRank(ArenaUpgradeKind upgrade) => upgrade switch
         {
-            ArenaUpgradeKind.RapidFire or ArenaUpgradeKind.PowerShot or ArenaUpgradeKind.ReinforcedHull => 4,
+            ArenaUpgradeKind.RapidFire or ArenaUpgradeKind.PowerShot or ArenaUpgradeKind.ReinforcedHull or ArenaUpgradeKind.LargerShots => 4,
             ArenaUpgradeKind.SpreadShot or ArenaUpgradeKind.PiercingRounds or ArenaUpgradeKind.SwiftBolts or
-                ArenaUpgradeKind.AbilityCapacitor or ArenaUpgradeKind.RayCapacitor or ArenaUpgradeKind.BlastRadius or ArenaUpgradeKind.DashDrive => 3,
+                ArenaUpgradeKind.AbilityCapacitor or ArenaUpgradeKind.RayCapacitor or ArenaUpgradeKind.BlastRadius or ArenaUpgradeKind.DashDrive or
+                ArenaUpgradeKind.BouncingShots or ArenaUpgradeKind.LongerRange or ArenaUpgradeKind.CriticalShot or ArenaUpgradeKind.ExplosiveShots or
+                ArenaUpgradeKind.SplittingShots or ArenaUpgradeKind.HomingShots or ArenaUpgradeKind.Knockback or ArenaUpgradeKind.Execution => 3,
             _ => 1
         };
 
@@ -268,6 +352,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ranks.Ranks[index]++;
             world.AddComponent(player, ranks);
             var weapon = world.GetComponent<ArenaWeaponComponent>(player);
+            // Projectile-modifier upgrades (BouncingShots and later) have no case here: ArenaShotUpgrades reads their rank at fire time.
             switch (upgrade)
             {
                 case ArenaUpgradeKind.RapidFire: weapon.FireRateLevel++; break;

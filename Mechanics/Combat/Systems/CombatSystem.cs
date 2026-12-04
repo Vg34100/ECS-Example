@@ -7,6 +7,7 @@ using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.Movement.Components;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.AI.Components;
+using System;
 using System.Collections.Generic;
 
 namespace ECS_Base.Mechanics.Combat.Systems
@@ -18,17 +19,32 @@ namespace ECS_Base.Mechanics.Combat.Systems
     {
         private readonly StatsSystem _statsSystem;
         private readonly IProjectileHitPolicy _hitPolicy;
+        private readonly Random _random;
+
+        private readonly struct PendingHit
+        {
+            public readonly Entity Projectile, Target;
+            public readonly Vector2 Direction;
+            public readonly float Damage;
+            public readonly bool Killed;
+            public PendingHit(Entity projectile, Entity target, Vector2 direction, float damage, bool killed)
+            { Projectile = projectile; Target = target; Direction = direction; Damage = damage; Killed = killed; }
+        }
 
         /// <param name="hitPolicy">Prototype rules for piercing and knockback; defaults to one-hit projectiles with fixed knockback.</param>
-        public CombatSystem(StatsSystem statsSystem = null, IProjectileHitPolicy hitPolicy = null)
+        /// <param name="random">Rolls for <see cref="CriticalHitComponent"/>; defaults to <see cref="Random.Shared"/>.</param>
+        public CombatSystem(StatsSystem statsSystem = null, IProjectileHitPolicy hitPolicy = null, Random random = null)
         {
             _statsSystem = statsSystem;
             _hitPolicy = hitPolicy ?? DefaultProjectileHitPolicy.Instance;
+            _random = random ?? Random.Shared;
         }
 
         public void Update(World world, float deltaTime)
         {
             var entitiesToRemove = new List<Entity>();
+            // Modifier effects create entities; resolve them after the live-entity loops below.
+            var pendingHits = new List<PendingHit>();
 
             // Check projectile collisions
             foreach (var projectileEntity in world.GetEntities())
@@ -68,9 +84,10 @@ namespace ECS_Base.Mechanics.Combat.Systems
                         {
                             if (_hitPolicy.ShouldSkipHit(world, projectileEntity, enemyEntity))
                                 continue;
-                            // Deal damage
-                            ApplyDamage(world, enemyEntity, projectile.Damage);
-                            ResolveChainOnHit(world, projectileEntity, enemyEntity, projectile.Damage);
+                            // Deal damage (opt-in crit / execution / travel modifiers first)
+                            float damage = ProjectileHitModifiers.ModifyDamage(world, projectileEntity, enemyEntity, projectile.Damage, _random);
+                            ApplyDamage(world, enemyEntity, damage);
+                            ResolveChainOnHit(world, projectileEntity, enemyEntity, damage);
 
                             // Knockback enemy
                             var knockDir = projectile.InitialVelocity;
@@ -79,6 +96,8 @@ namespace ECS_Base.Mechanics.Combat.Systems
                                 knockDir.Normalize();
                                 _hitPolicy.ApplyKnockback(world, enemyEntity, knockDir);
                             }
+                            bool killed = world.TryGetComponent<StatsComponent>(enemyEntity, out var afterHit) && (afterHit.IsDead || afterHit.Health <= 0f);
+                            pendingHits.Add(new PendingHit(projectileEntity, enemyEntity, knockDir, damage, killed));
 
                             if (_hitPolicy.ConsumeProjectile(world, projectileEntity, enemyEntity) && !entitiesToRemove.Contains(projectileEntity))
                                 entitiesToRemove.Add(projectileEntity);
@@ -142,6 +161,10 @@ namespace ECS_Base.Mechanics.Combat.Systems
                     }
                 }
             }
+
+            foreach (var hit in pendingHits)
+                ProjectileHitModifiers.ResolveAfterHit(world, hit.Projectile, hit.Target, hit.Direction, hit.Damage, hit.Killed,
+                    _hitPolicy.AllowsModifierKnockback(world, hit.Target));
 
             // Remove dead entities (enemies and player)
             foreach (var entity in world.GetEntities())
