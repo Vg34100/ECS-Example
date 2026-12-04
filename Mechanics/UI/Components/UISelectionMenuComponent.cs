@@ -2,7 +2,9 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.UI.Components
 {
-    public enum UIPreviewShape { None, RoundedSquare, Triangle, Diamond, Octagon, Circle, Pentagon, Hexagon, Plus, TripleDot, Bullseye, Ring, Star, Burst }
+    public enum UIPreviewShape { None, RoundedSquare, Triangle, Diamond, Octagon, Circle, Pentagon, Hexagon, Plus, TripleDot, Bullseye, Ring, Star, Burst,
+        // Glyphs for rank icons (UIPreviewIcon): appended so stored values of the older shapes keep their meaning.
+        Capsule, Chevron, Slash, Bar, Arc, Fork, Hook, ThinRing }
     public struct UISelectionMenuComponent
     {
         public Rectangle Bounds;
@@ -13,6 +15,8 @@ namespace ECS_Base.Mechanics.UI.Components
         public UIIconType[] EntryIcons;
         public UIPreviewShape[] EntryPreviewShapes;
         public Color[] EntryPreviewColors;
+        /// <summary>Optional rank-aware icons; where one is set it replaces the entry's preview shape.</summary>
+        public UIPreviewIcon[] EntryPreviewIcons;
         public int SelectedIndex;
         public bool Visible;
         public bool ShowControls;
@@ -86,6 +90,7 @@ namespace ECS_Base.Mechanics.UI.Components
             EntryIcons = System.Array.Empty<UIIconType>();
             EntryPreviewShapes = System.Array.Empty<UIPreviewShape>();
             EntryPreviewColors = System.Array.Empty<Color>();
+            EntryPreviewIcons = System.Array.Empty<UIPreviewIcon>();
             SelectedIndex = 0;
             Visible = false;
             ShowControls = true;

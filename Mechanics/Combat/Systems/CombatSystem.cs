@@ -9,6 +9,7 @@ using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.AI.Components;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ECS_Base.Mechanics.Combat.Systems
 {
@@ -26,9 +27,9 @@ namespace ECS_Base.Mechanics.Combat.Systems
             public readonly Entity Projectile, Target;
             public readonly Vector2 Direction;
             public readonly float Damage;
-            public readonly bool Killed;
-            public PendingHit(Entity projectile, Entity target, Vector2 direction, float damage, bool killed)
-            { Projectile = projectile; Target = target; Direction = direction; Damage = damage; Killed = killed; }
+            public readonly bool Killed, Critical;
+            public PendingHit(Entity projectile, Entity target, Vector2 direction, float damage, bool killed, bool critical)
+            { Projectile = projectile; Target = target; Direction = direction; Damage = damage; Killed = killed; Critical = critical; }
         }
 
         /// <param name="hitPolicy">Prototype rules for piercing and knockback; defaults to one-hit projectiles with fixed knockback.</param>
@@ -42,6 +43,10 @@ namespace ECS_Base.Mechanics.Combat.Systems
 
         public void Update(World world, float deltaTime)
         {
+            // Hit events live for one frame: drop last frame's before producing new ones.
+            foreach (var stale in world.Query<ProjectileHitEventComponent>().ToList())
+                world.RemoveEntity(stale);
+
             var entitiesToRemove = new List<Entity>();
             // Modifier effects create entities; resolve them after the live-entity loops below.
             var pendingHits = new List<PendingHit>();
@@ -85,7 +90,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                             if (_hitPolicy.ShouldSkipHit(world, projectileEntity, enemyEntity))
                                 continue;
                             // Deal damage (opt-in crit / execution / travel modifiers first)
-                            float damage = ProjectileHitModifiers.ModifyDamage(world, projectileEntity, enemyEntity, projectile.Damage, _random);
+                            float damage = ProjectileHitModifiers.ModifyDamage(world, projectileEntity, enemyEntity, projectile.Damage, _random, out bool critical);
                             ApplyDamage(world, enemyEntity, damage);
                             ResolveChainOnHit(world, projectileEntity, enemyEntity, damage);
 
@@ -97,7 +102,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                                 _hitPolicy.ApplyKnockback(world, enemyEntity, knockDir);
                             }
                             bool killed = world.TryGetComponent<StatsComponent>(enemyEntity, out var afterHit) && (afterHit.IsDead || afterHit.Health <= 0f);
-                            pendingHits.Add(new PendingHit(projectileEntity, enemyEntity, knockDir, damage, killed));
+                            pendingHits.Add(new PendingHit(projectileEntity, enemyEntity, knockDir, damage, killed, critical));
 
                             if (_hitPolicy.ConsumeProjectile(world, projectileEntity, enemyEntity) && !entitiesToRemove.Contains(projectileEntity))
                                 entitiesToRemove.Add(projectileEntity);
@@ -162,6 +167,12 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 }
             }
 
+            foreach (var hit in pendingHits)
+            {
+                var hitEvent = world.CreateEntity();
+                world.AddComponent(hitEvent, new ProjectileHitEventComponent(ProjectileHitModifiers.Center(world, hit.Target), hit.Direction,
+                    hit.Target.Id, hit.Damage, hit.Critical, hit.Killed));
+            }
             foreach (var hit in pendingHits)
                 ProjectileHitModifiers.ResolveAfterHit(world, hit.Projectile, hit.Target, hit.Direction, hit.Damage, hit.Killed,
                     _hitPolicy.AllowsModifierKnockback(world, hit.Target));

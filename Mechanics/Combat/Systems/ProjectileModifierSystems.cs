@@ -18,8 +18,13 @@ namespace ECS_Base.Mechanics.Combat.Systems
     public static class ProjectileHitModifiers
     {
         /// <summary>Damage after crit, execution and travel-distance modifiers.</summary>
-        public static float ModifyDamage(World world, Entity projectile, Entity target, float damage, Random random)
+        public static float ModifyDamage(World world, Entity projectile, Entity target, float damage, Random random) =>
+            ModifyDamage(world, projectile, target, damage, random, out _);
+
+        /// <summary>Damage after crit, execution and travel-distance modifiers; <paramref name="critical"/> says whether the crit rolled.</summary>
+        public static float ModifyDamage(World world, Entity projectile, Entity target, float damage, Random random, out bool critical)
         {
+            critical = false;
             if (world.TryGetComponent<TravelDamageComponent>(projectile, out var travel))
                 damage *= travel.Multiplier;
             if (world.TryGetComponent<ExecuteBonusComponent>(projectile, out var execute) &&
@@ -28,7 +33,10 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 damage *= execute.Multiplier;
             if (world.TryGetComponent<CriticalHitComponent>(projectile, out var crit) && crit.Chance > 0f &&
                 (random ?? Random.Shared).NextDouble() < crit.Chance)
+            {
                 damage *= crit.Multiplier;
+                critical = true;
+            }
             return damage;
         }
 

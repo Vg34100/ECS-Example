@@ -90,6 +90,35 @@ namespace ECS_Base.Mechanics.Audio
             return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
         }
 
+        /// <summary>
+        /// Critical-hit ping: a bright two-partial bell (fundamental plus a detuned fifth-ish overtone) with a hard click
+        /// attack and fast decay. Higher and cleaner than <see cref="CreateHit"/>'s square chirp.
+        /// </summary>
+        public static byte[] GenerateCritPingPcm(float duration = 0.11f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phaseA = 0.0, phaseB = 0.0;
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                // Slight upward glide on the attack makes it read as "sharp" rather than a plain beep.
+                float freq = Lerp(2350f, 2650f, MathF.Min(1f, t * 6f));
+                phaseA += 2.0 * Math.PI * freq / SampleRate;
+                phaseB += 2.0 * Math.PI * freq * 1.51 / SampleRate;
+                float attack = MathF.Min(1f, i / (SampleRate * 0.0015f));
+                float body = (MathF.Sin((float)phaseA) * .65f + MathF.Sin((float)phaseB) * .3f) * MathF.Pow(1f - t, 2.4f);
+                float click = i < SampleRate * 0.003f ? (MathF.Sin((float)phaseA * 2f) * .4f) : 0f;
+                short sample = (short)(Math.Clamp((body + click) * attack, -1f, 1f) * 24000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+            return buffer;
+        }
+
+        public static SoundEffect CreateCritPing(float duration = 0.11f) =>
+            new SoundEffect(GenerateCritPingPcm(duration), SampleRate, AudioChannels.Mono);
+
         /// <summary>Low body thump with a short click on top: the weight under a heavy hit.</summary>
         public static SoundEffect CreateThunk(float duration = 0.13f)
         {

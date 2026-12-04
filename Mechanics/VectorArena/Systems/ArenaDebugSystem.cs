@@ -123,6 +123,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseUpgradeTableLayout = false;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
+                menu.EntryPreviewIcons = Array.Empty<UIPreviewIcon>();
                 menu.EntryCurrentRanks = Array.Empty<int>();
                 menu.EntryMaxRanks = Array.Empty<int>();
                 if (sandboxState.Page == 0)
@@ -155,6 +156,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewShapes = upgrades.Select(ArenaProgressionSystem.UpgradePreview).ToArray();
                     menu.EntryPreviewColors = upgrades.Select(ArenaProgressionSystem.UpgradeColor).ToArray();
                     menu.EntryCurrentRanks = upgrades.Select(upgrade => UpgradeRank(world, player, upgrade)).ToArray();
+                    menu.EntryPreviewIcons = upgrades.Select(upgrade => ArenaUpgradeIcons.Icon(upgrade, UpgradeRank(world, player, upgrade))).ToArray();
                     menu.EntryMaxRanks = upgrades.Select(ArenaProgressionSystem.UpgradeMaxRank).ToArray();
                     menu.UseUpgradeTableLayout = true;
                     menu.ShowControls = false;

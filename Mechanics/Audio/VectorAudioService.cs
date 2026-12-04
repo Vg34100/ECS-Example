@@ -26,6 +26,7 @@ namespace ECS_Base.Mechanics.Audio
         private static SoundEffect _speechBlip;
         private static SoundEffect _warning;
         private static SoundEffect _thunk;
+        private static SoundEffect _crit;
         private static bool _initialized = false;
         private static double _lastUiPlayTime = 0.0;
 
@@ -46,6 +47,7 @@ namespace ECS_Base.Mechanics.Audio
                 _speechBlip = VectorSoundSynthesizer.CreateSpeechBlip();
                 _warning = VectorSoundSynthesizer.CreateWarning();
                 _thunk = VectorSoundSynthesizer.CreateThunk();
+                _crit = VectorSoundSynthesizer.CreateCritPing();
                 _initialized = true;
             }
             catch (Exception ex)
@@ -63,6 +65,8 @@ namespace ECS_Base.Mechanics.Audio
         }
 
         public static void PlayExplosion(float volumeMod = 1f, float pitch = 0f) => Play(_explosion, EffectiveSfxVolume * volumeMod * 0.85f, pitch, 0f);
+        /// <summary>Critical hit: a higher, sharper ping than <see cref="PlayHit"/>.</summary>
+        public static void PlayCrit() => Play(_crit, EffectiveSfxVolume * 0.6f, (float)Random.Shared.NextDouble() * 0.08f, 0f);
         public static void PlayHit() => Play(_hit, EffectiveSfxVolume * 0.75f, 0f, 0f);
         public static void PlayDash() => Play(_dash, EffectiveSfxVolume * 0.85f, 0f, 0f);
         public static void PlayRadioChirp() => Play(_radioChirp, EffectiveSfxVolume * 0.75f, 0f, 0f);

@@ -434,6 +434,16 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         { Radius = radius; Growth = growth; Color = color; Lifetime = lifetime; InitialLifetime = lifetime; }
     }
 
+    /// <summary>Short four-point spark drawn where a critical hit landed (see ArenaCritFeedbackSystem).</summary>
+    public struct ArenaCritSparkComponent
+    {
+        public Vector2 Direction;
+        public float Lifetime;
+        public float InitialLifetime;
+        public ArenaCritSparkComponent(Vector2 direction, float lifetime = .18f)
+        { Direction = direction; Lifetime = lifetime; InitialLifetime = lifetime; }
+    }
+
     public struct ArenaHurtFeedbackComponent
     {
         public Vector2 NudgeDirection;

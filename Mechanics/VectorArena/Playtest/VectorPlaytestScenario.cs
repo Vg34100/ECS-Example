@@ -18,6 +18,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// upgrade round upgrades, Kind@rank
     /// hp      max and current health (keeps the bot alive for longer footage)
     /// wave    jump the run to this wave (boss waves come from the wave number)
+    /// levelup open a level-up card every N seconds (fills the XP bar; for filming the upgrade cards)
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -27,7 +28,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private readonly List<string> _problems = new List<string>();
         private ArenaLoadoutWeapon? _primary, _secondary;
         private ArenaLoadoutAbility? _ability;
-        private float _every, _nextSpawn;
+        private float _every, _nextSpawn, _levelUpEvery, _nextLevelUp;
         private int _health, _wave;
         private bool _applied;
 
@@ -62,6 +63,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         }
                         break;
                     case "hp": scenario._health = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "levelup": scenario._levelUpEvery = float.Parse(value, CultureInfo.InvariantCulture); break;
                     case "wave": scenario._wave = int.Parse(value, CultureInfo.InvariantCulture); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
@@ -101,6 +103,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     }
                 yield return "scenario applied";
                 _nextSpawn = time;
+                _nextLevelUp = time + _levelUpEvery;
+            }
+            if (_levelUpEvery > 0f && time >= _nextLevelUp && world.TryGetComponent<ArenaExperienceComponent>(player, out var experience) && !experience.Choosing)
+            {
+                for (int i = Math.Max(0, experience.Required - experience.Current); i > 0; i--) ArenaPickupSystem.AddExperience(world, player);
+                _nextLevelUp = time + _levelUpEvery;
+                yield return "scenario level-up";
             }
             if (_spawns.Count > 0 && time >= _nextSpawn)
             {

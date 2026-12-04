@@ -118,6 +118,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.EntryPreviewShapes = new[] { UpgradePreview(experience.First), UpgradePreview(experience.Second), UpgradePreview(experience.Third) };
                 menu.EntryPreviewColors = new[] { UpgradeColor(experience.First), UpgradeColor(experience.Second), UpgradeColor(experience.Third) };
                 menu.EntryCurrentRanks = new[] { UpgradeRank(world, player, experience.First), UpgradeRank(world, player, experience.Second), UpgradeRank(world, player, experience.Third) };
+                // Card icons show the rank the card would give.
+                menu.EntryPreviewIcons = new[] { experience.First, experience.Second, experience.Third }
+                    .Select(upgrade => ArenaUpgradeIcons.Icon(upgrade, ArenaUpgradeIcons.OfferedRank(upgrade, UpgradeRank(world, player, upgrade)))).ToArray();
                 menu.EntryMaxRanks = new[] { UpgradeMaxRank(experience.First), UpgradeMaxRank(experience.Second), UpgradeMaxRank(experience.Third) };
                 menu.HorizontalLayout = true;
                 menu.UseLargeCardLayout = true;
