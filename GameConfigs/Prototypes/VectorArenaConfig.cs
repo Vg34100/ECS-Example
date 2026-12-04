@@ -104,6 +104,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new ArenaProjectileWallCleanupSystem(arena));
             systemManager.AddSystem(new CollisionSystem());
+            systemManager.AddSystem(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? null : ArenaWorld.NavigationBounds(world)));
             systemManager.AddSystem(new ArenaSpikeRicochetSystem(arena));
             systemManager.AddSystem(new ArenaTrailSystem());
             systemManager.AddSystem(statsSystem);
@@ -167,6 +168,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new PositionComponent(472, 262));
             world.AddComponent(player, new VelocityComponent());
             world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 28, 28), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(player, new ConfineToBoundsComponent());
             world.AddComponent(player, new TopDownMovementComponent(155f));
             world.AddComponent(player, new AccelerationMovementComponent(1500f, 2050f));
             world.AddComponent(player, new InputComponent());
