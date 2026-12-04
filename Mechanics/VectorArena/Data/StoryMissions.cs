@@ -159,11 +159,16 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             },
         };
 
+        /// <summary>Joins act / mission arrays, ordered by act (stable: missions keep their order inside an act).</summary>
+        private static T[] InActOrder<T>(System.Func<T, int> act, params T[][] parts) =>
+            System.Linq.Enumerable.ToArray(System.Linq.Enumerable.OrderBy(System.Linq.Enumerable.SelectMany(parts, p => p), act));
+
         public static readonly StoryCampaign Campaign = new StoryCampaign
         {
             Title = "VECTOR",
-            Acts = Acts,
-            Missions = Missions,
+            // Later acts register here, one array each; missions are put in act order, so the order of the arrays does not matter.
+            Acts = InActOrder(a => a.Number, Acts, VectorStoryAct3.Acts),
+            Missions = InActOrder(m => m.Act, Missions, VectorStoryAct3.Missions),
             PlannedActs = 3,
             EndingTitle = "THE GRID IS LIT",
             EndingLine = "Every relay. Every sector.",

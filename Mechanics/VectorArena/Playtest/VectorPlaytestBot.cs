@@ -404,6 +404,15 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 if (d < best) { best = d; goal = c; }
             }
             if (best < float.MaxValue) return true;
+            // Route markers (FALSE SIGNAL): the nearest one not reached yet.
+            foreach (var marker in world.Query<StoryWaypointComponent, PositionComponent>())
+            {
+                if (world.GetComponent<StoryWaypointComponent>(marker).Reached) continue;
+                Vector2 c = world.GetComponent<PositionComponent>(marker).Value;
+                float d = Vector2.Distance(c, self);
+                if (d < best) { best = d; goal = c; }
+            }
+            if (best < float.MaxValue) return true;
             foreach (var exit in world.Query<ArenaStoryExitBeaconComponent, PositionComponent>())
             {
                 goal = world.GetComponent<PositionComponent>(exit).Value + new Vector2(24f);
