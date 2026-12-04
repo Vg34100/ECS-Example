@@ -196,6 +196,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 return -1;
             }
+            if (screen == SettingsScreen || screen == ControlsScreen)
+                return FindSettingsPointer(screen, point);
             if (IsGridScreen(screen))
                 return FindGridPointer(point, MenuItemCount(screen), GridColumns(screen));
             return -1;
@@ -203,7 +205,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
         private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
-        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? (_printerTab == 2 ? 4 : 5) : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == 6 ? 7 : screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? (_printerTab == 2 ? 4 : 5) : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == SettingsScreen ? SettingsEntryCount : screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
 
         private static int StoryChoiceCount(World world)
         {

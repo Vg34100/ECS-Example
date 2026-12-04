@@ -58,8 +58,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 return;
             }
 
-            bool escPressed = (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||
-                              (gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released);
+            // Pause is rebindable (Settings > Controls); Escape always closes the pause menu, Start is fixed.
+            bool pauseBinding = VectorControls.Map.WasPressed(VectorControls.Pause, new InputSnapshot(keyboard, mouse), new InputSnapshot(_previousKeyboard, _previousMouse));
+            bool startPressed = gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released;
+            bool escPressed = pauseBinding || startPressed ||
+                              (_isPaused && keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape));
 
             if (!_isPaused)
             {
@@ -92,7 +95,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     for (int i = 0; i < 3; i++)
                     {
                         var rect = new Rectangle(486, 300 + i * 64, 308, 48);
-                        if (rect.Contains(mouse.Position))
+                        if (rect.Contains(UIScaling.MenuPointer(mouse.Position)))
                         {
                             if (_pauseSelection != i) _pauseSelection = i;
                             if (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed)

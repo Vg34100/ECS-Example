@@ -8,6 +8,7 @@ using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.VectorArena.Story.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ECS_Base.Mechanics.UI.Systems;
 
 namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 {
@@ -36,6 +37,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 if (story.TitleCardRemaining <= 0f) continue;
                 float alpha = MathHelper.Clamp(story.TitleCardRemaining / .4f, 0f, 1f);
                 var title = new Rectangle(365, 186, 550, 132);
+                Anchor(title.Center.ToVector2());
                 _spriteBatch.Draw(_pixel, title, new Color((byte)10, (byte)16, (byte)27, (byte)(220f * alpha)));
                 _spriteBatch.Draw(_pixel, new Rectangle(title.X, title.Bottom - 2, title.Width, 2), new Color((byte)255, (byte)214, (byte)114, (byte)(220f * alpha)));
                 foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>())
@@ -50,6 +52,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             if (active)
             {
                 var panel = new Rectangle(232, 595, 816, 62);
+                Anchor(panel.Center.ToVector2());
                 _spriteBatch.Draw(_pixel, panel, new Color(11, 20, 31, 218));
                 _spriteBatch.Draw(_pixel, new Rectangle(panel.X, panel.Y, 5, panel.Height), new Color(126, 225, 246));
                 _spriteBatch.Draw(_pixel, new Rectangle(panel.X + 14, panel.Bottom - 3, panel.Width - 28, 1), new Color(108, 172, 198, 170));
@@ -64,6 +67,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             {
                 float integrity = MathHelper.Clamp(world.GetComponent<ArenaStoryRelayComponent>(relay).Integrity / 100f, 0f, 1f);
                 var frame = new Rectangle(390, 82, 500, 14);
+                Anchor(frame.Center.ToVector2());
                 _spriteBatch.Draw(_pixel, new Rectangle(frame.X - 2, frame.Y - 2, frame.Width + 4, frame.Height + 4), new Color(5, 12, 19, 240));
                 _spriteBatch.Draw(_pixel, frame, new Color(21, 53, 61, 235));
                 _spriteBatch.Draw(_pixel, new Rectangle(frame.X + 2, frame.Y + 2, (int)((frame.Width - 4) * integrity), frame.Height - 4), integrity > .5f ? new Color(101, 226, 238) : new Color(255, 169, 105));
@@ -83,6 +87,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                     }
                     if (livingPylons > 0)
                     {
+                        Anchor(new Vector2(620, 45));
                         for (int p = 0; p < 2; p++)
                         {
                             int pipX = 580 + p * 80;
@@ -95,6 +100,14 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 }
             }
             _spriteBatch.End();
+        }
+
+        /// <summary>UI scale: draw the next HUD group scaled about its screen edge (same rule as the shared HUD).</summary>
+        private void Anchor(Vector2 reference)
+        {
+            if (!UIScaling.IsActive) return;
+            _spriteBatch.End();
+            _spriteBatch.Begin(transformMatrix: UIScaling.HudMatrix(reference));
         }
 
         private void DrawKitGlyph(Vector2 center, Color color, int glyph, float alpha)

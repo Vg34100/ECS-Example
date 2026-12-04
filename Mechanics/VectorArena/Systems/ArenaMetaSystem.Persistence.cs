@@ -33,15 +33,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// <summary>Settings application, applying meta upgrades to the player, and meta save/load.</summary>
     public partial class ArenaMetaSystem
     {
+        /// <summary>Pushes display settings into the world: CRT filter strengths (Presentation.fx) and UI scale.</summary>
         private static void ApplySettings(World world, ArenaMetaProgressionComponent meta)
         {
+            var settings = VectorSaveService.Settings;
             foreach (var entity in world.Query<PresentationFilterComponent>())
             {
                 var filter = world.GetComponent<PresentationFilterComponent>(entity);
                 if (!meta.FiltersEnabled) { filter.VignetteStrength = 0f; filter.ChromaticOffset = 0f; filter.Curvature = 0f; }
-                else { filter.VignetteStrength = .18f; filter.ChromaticOffset = .75f; filter.Curvature = .012f; }
+                else
+                {
+                    filter.VignetteStrength = Math.Clamp(settings.VignetteStrength, 0f, VignetteMax);
+                    filter.ChromaticOffset = Math.Clamp(settings.ChromaticOffset, 0f, ChromaticMax);
+                    filter.Curvature = Math.Clamp(settings.CrtCurvature, 0f, CurvatureMax);
+                }
                 world.AddComponent(entity, filter);
             }
+            UIScaling.Scale = meta.UiScale;
         }
 
         private static void ApplyToPlayer(World world, ArenaMetaProgressionComponent meta)

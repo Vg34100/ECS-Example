@@ -22,7 +22,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             world.AddComponent(player, new ArenaHurtFeedbackComponent(direction));
             HitStop.Trigger(world, HurtStop);
-            CameraShakeSystem.TriggerShake(world, HurtTrauma);
+            Shake(world, HurtTrauma);
             VectorAudioService.PlayThunk();
         }
 
@@ -31,13 +31,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (isBoss)
             {
                 HitStop.Trigger(world, BossKillStop);
-                CameraShakeSystem.TriggerShake(world, BossKillTrauma);
+                Shake(world, BossKillTrauma);
                 VectorAudioService.PlayThunk();
                 return;
             }
             HitStop.Trigger(world, KillStop, KillStopGap);
-            CameraShakeSystem.TriggerShake(world, KillTrauma);
+            Shake(world, KillTrauma);
         }
+
+        /// <summary>Reduced Flashing also calms the camera: shakes land at a third of their strength.</summary>
+        public const float ReducedShakeScale = .35f;
+
+        public static void Shake(World world, float trauma) =>
+            CameraShakeSystem.TriggerShake(world, ReducedFlashing(world) ? trauma * ReducedShakeScale : trauma);
 
         public static bool ReducedFlashing(World world)
         {

@@ -9,18 +9,25 @@ using ECS_Base.Mechanics.Playtest;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
+using ECS_Base.Mechanics.VectorArena.Data;
+using ECS_Base.Mechanics.UI.Systems;
+using System.Linq;
 
 namespace ECS_Base.Mechanics.VectorArena.Playtest
 {
     /// <summary>
     /// Plays Vector Arcade for footage and smoke tests (not balance: it reacts instantly and never panics).
     /// Bots: "default" fires nonstop; "passive" fires in short bursts so enemies live long enough to show their tells;
-    /// "reckless" walks into enemies and never dodges, to film getting hit (hit feedback, i-frames).
+    /// "reckless" walks into enemies and never dodges, to film getting hit (hit feedback, i-frames);
+    /// "settings" never plays: it opens Settings, then Controls, and rebinds Dash to Space (in the sandboxed save) for footage.
+    /// Gameplay input goes through the player's bindings (<see cref="VectorControls"/>), and menu clicks through the UI scale.
     /// </summary>
     public sealed class VectorPlaytestBot : IPlaytestBot
     {
         private readonly bool _passive;
         private readonly bool _reckless;
+        private readonly bool _settingsTour;
+        private int _tourStep;
         private float _nextMenuAction;
         private int _homeClicks;
         private float _strafeSign = 1f;
@@ -33,6 +40,39 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         {
             _passive = string.Equals(name, "passive", StringComparison.OrdinalIgnoreCase);
             _reckless = string.Equals(name, "reckless", StringComparison.OrdinalIgnoreCase);
+            _settingsTour = string.Equals(name, "settings", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Menu layouts are 1280x720 but may be drawn scaled (UI SCALE below 1.0).</summary>
+        private static void ClickMenu(BotInput input, float x, float y) => input.Click(UIScaling.MenuToScreen(new Vector2(x, y)));
+
+        private void SettingsTour(float time, BotInput input)
+        {
+            // Home SETTINGS row, CONTROLS row, DASH primary slot, then Space (already FIRE's alternate: shows the swap).
+            var bounds = new Rectangle(0, 0, 1280, 720);
+            if (_tourStep == 0 && time > 1f) { ClickMenu(input, 640, 430); _tourStep++; Console.WriteLine("[bot] open settings"); }
+            else if (_tourStep == 1 && time > 4f) { var row = UIMenuGeometry.ListRow(bounds, ArenaMetaSystem.SettingsEntryCount - 1).Center; ClickMenu(input, row.X, row.Y); _tourStep++; Console.WriteLine("[bot] open controls"); }
+            else if (_tourStep == 2 && time > 7f)
+            {
+                int dashRow = VectorControls.Map.Actions.ToList().IndexOf(VectorControls.Dash);
+                var slot = UIMenuGeometry.BindingSlot(bounds, dashRow, 0).Center;
+                ClickMenu(input, slot.X, slot.Y); _tourStep++; Console.WriteLine("[bot] rebind dash");
+            }
+            else if (_tourStep == 3 && time > 9.5f) { input.Tap(Keys.Space); _tourStep++; Console.WriteLine("[bot] press space"); }
+            // Back to Settings, UI SCALE down to 0.8x (menus shrink), then reopen Controls by clicking through the scale.
+            else if (_tourStep == 4 && time > 11f) { input.Tap(Keys.Escape); _tourStep++; }
+            else if (_tourStep == 5 && time > 12f) { var row = UIMenuGeometry.ListRow(bounds, 6).Center; ClickMenu(input, row.X, row.Y); _tourStep++; }
+            else if (_tourStep == 6 && time > 12.5f) { input.MousePosition = new Vector2(5, 715); _tourStep++; }
+            else if (_tourStep >= 7 && _tourStep <= 9 && time > 12.5f + (_tourStep - 6) * .5f) { input.Tap(Keys.Left); _tourStep++; }
+            else if (_tourStep == 10 && time > 16f) { var row = UIMenuGeometry.ListRow(bounds, ArenaMetaSystem.SettingsEntryCount - 1).Center; ClickMenu(input, row.X, row.Y); _tourStep++; Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}, open controls"); }
+            // Then UI SCALE up to 1.3x and start an arcade run to film the HUD.
+            // Keyboard only here: a hovering cursor would pick a new row every time the menu rescales.
+            else if (_tourStep == 11 && time > 19f) { input.Tap(Keys.Escape); input.MousePosition = new Vector2(5, 715); _tourStep++; }
+            else if (_tourStep >= 12 && _tourStep <= 17 && time > 19.2f + (_tourStep - 11) * .25f) { input.Tap(Keys.Down); _tourStep++; }
+            else if (_tourStep >= 18 && _tourStep <= 22 && time > 21f + (_tourStep - 17) * .3f) { input.Tap(Keys.Right); _tourStep++; }
+            else if (_tourStep == 23 && time > 23f) { input.Tap(Keys.Escape); _tourStep++; Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}"); }
+            else if (_tourStep == 24 && time > 23.8f) { ClickMenu(input, 640, 262); _tourStep++; }
+            else if (_tourStep == 25 && time > 25f) { ClickMenu(input, 640, 652); _tourStep++; Console.WriteLine("[bot] launch"); }
         }
 
         public void Step(World world, float time, float deltaTime, BotInput input)
@@ -44,6 +84,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 : "playing";
             if (state != _lastState) { Log(world, time, $"state: {state}"); _lastState = state; }
 
+            if (_settingsTour) { SettingsTour(time, input); return; }
+
             if (state != "playing")
             {
                 input.ReleaseAll();
@@ -52,7 +94,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 {
                     case "home":
                         // Title: ARCADE, then LAUNCH (window pixels at 1280x720).
-                        input.Click(_homeClicks++ % 2 == 0 ? new Vector2(640, 262) : new Vector2(640, 652));
+                        if (_homeClicks++ % 2 == 0) ClickMenu(input, 640, 262); else ClickMenu(input, 640, 652);
                         _nextMenuAction = time + 1.6f;
                         break;
                     case "upgrade":
@@ -65,7 +107,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         break;
                     default:
                         input.Tap(Keys.Enter);
-                        input.Click(new Vector2(640, 546));
+                        ClickMenu(input, 640, 546);
                         _nextMenuAction = time + 1.5f;
                         break;
                 }
@@ -131,14 +173,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             if (self.Y < bounds.Top + margin) move.Y += 1.5f;
             if (self.Y > bounds.Bottom - margin) move.Y -= 1.5f;
 
-            input.Hold(Keys.A, move.X < -.3f);
-            input.Hold(Keys.D, move.X > .3f);
-            input.Hold(Keys.W, move.Y < -.3f);
-            input.Hold(Keys.S, move.Y > .3f);
+            // Press whatever the (possibly customised) bindings say, not hardcoded WASD/Space.
+            var controls = VectorControls.Map;
+            input.Hold(controls, VectorControls.MoveLeft, move.X < -.3f);
+            input.Hold(controls, VectorControls.MoveRight, move.X > .3f);
+            input.Hold(controls, VectorControls.MoveUp, move.Y < -.3f);
+            input.Hold(controls, VectorControls.MoveDown, move.Y > .3f);
 
             if (enemies > 0) input.MousePosition = WorldToScreen(world, nearest);
             bool fire = enemies > 0 && (!_passive || time % 3f < 1.1f);
-            input.Hold(Keys.Space, fire);
+            input.Hold(controls, VectorControls.Fire, fire);
 
             if (time >= _nextReport)
             {

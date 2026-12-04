@@ -75,10 +75,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 bool restart = (keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R)) ||
                                (gamePad.IsConnected && gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released) ||
-                               (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && new Rectangle(288, 530, 704, 45).Contains(mouse.Position));
+                               (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && new Rectangle(288, 530, 704, 45).Contains(UIScaling.MenuPointer(mouse.Position)));
                 bool mainMenu = (keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M)) ||
                                 (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||
-                                (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && new Rectangle(288, 586, 704, 45).Contains(mouse.Position));
+                                (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && new Rectangle(288, 586, 704, 45).Contains(UIScaling.MenuPointer(mouse.Position)));
                 if (restart)
                 {
                     bool sandbox = world.Query<ArenaDebugSandboxComponent>().Any(entity => world.GetComponent<ArenaDebugSandboxComponent>(entity).Active);

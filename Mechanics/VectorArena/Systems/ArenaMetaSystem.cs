@@ -40,11 +40,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private MouseState _previousMouse;
         private KeyboardState _previousKeyboard;
         private readonly Action _requestExit;
+        private readonly Action<bool> _setFullscreen;
 
         /// <param name="requestExit">Called when the player picks EXIT on the home menu (e.g. Game.Exit).</param>
-        public ArenaMetaSystem(Action requestExit = null)
+        /// <param name="setFullscreen">Applies the Display setting (e.g. Game1.SetFullscreen).</param>
+        public ArenaMetaSystem(Action requestExit = null, Action<bool> setFullscreen = null)
         {
             _requestExit = requestExit;
+            _setFullscreen = setFullscreen;
         }
 
         public void Update(World world)
@@ -52,6 +55,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var mouse = InputDevices.Mouse();
             var keyboard = InputDevices.Keyboard();
             bool mouseClick = mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed;
+            if (_ignoreNextLeftRelease && mouse.LeftButton == ButtonState.Released) { mouseClick = false; _ignoreNextLeftRelease = false; }
+            var snapshot = new InputSnapshot(keyboard, mouse);
+            // Menus may be drawn scaled (UI SCALE below 1.0): hit-test in menu layout pixels.
+            var menuPointer = UIScaling.MenuPointer(new Point(mouse.X, mouse.Y));
             int wheelDelta = mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue;
             bool isStory = ArenaStorySystem.IsInStoryRun(world);
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>())
@@ -62,12 +69,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Load(ref meta);
                     EnsureMenuHistory(ref meta);
                     ApplyToPlayer(world, meta);
+                    ApplySettings(world, meta);
+                    _setFullscreen?.Invoke(VectorSaveService.Settings.Fullscreen);
                     meta.Applied = true;
                 }
                 if (meta.HomeOpen)
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
+                    // While a Controls slot waits for a key, that key must not also navigate, confirm or go back.
+                    bool capturing = false;
+                    if (meta.FrontEndScreen == ControlsScreen) capturing = UpdateBindingCapture(snapshot);
+                    else _captureSlot = -1;
+                    if (capturing) { command = default; mouseClick = false; }
 
                     if (meta.FrontEndScreen == 5)
                     {
@@ -94,13 +108,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.FrontEndScreen == 16 ? (_printerTab == 2 ? 4 : 5) :
                         meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
                         meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
-                        meta.FrontEndScreen == 6 ? 7 :
+                        meta.FrontEndScreen == SettingsScreen ? SettingsEntryCount :
+                        meta.FrontEndScreen == ControlsScreen ? ControlsEntryCount :
                         meta.FrontEndScreen == 7 ? 3 :
                         meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length :
                         Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
 
                     cursor.Count = itemCount;
-                    int pointerSelection = FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, new Point(mouse.X, mouse.Y), isStory);
+                    int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory);
                     if (pointerSelection >= 0 && pointerSelection != 999 && pointerSelection < 100)
                     {
                         meta.MenuSelection = pointerSelection;
@@ -117,6 +132,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) :
                             meta.FrontEndScreen == 15 ? Math.Clamp(command.Down ? meta.MenuSelection + 1 : command.Up ? meta.MenuSelection - 1 : meta.MenuSelection, 0, 2) :
                             meta.FrontEndScreen == 16 ? UIGridNavigation.Move(meta.MenuSelection, itemCount, 3, command) :
+                            meta.FrontEndScreen == SettingsScreen ? NavigateList(meta.MenuSelection, itemCount, command) :
+                            meta.FrontEndScreen == ControlsScreen ? UIGridNavigation.Move(meta.MenuSelection, itemCount, InputBindingMap.SlotsPerAction, command) :
                             cursor.Index;
                     }
                     bool confirm = command.Confirm || (mouseClick && pointerSelection >= 0);
@@ -221,47 +238,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 { meta.Currency -= price; meta.UnlockedMetaMask |= 1 << meta.MenuSelection; Save(meta); }
                             }
                         }
-                        else if (meta.FrontEndScreen == 6 && confirm)
+                        else if (meta.FrontEndScreen == SettingsScreen)
                         {
-                            var settings = VectorSaveService.Settings;
-                            if (meta.MenuSelection == 0)
-                            {
-                                meta.FiltersEnabled = !meta.FiltersEnabled;
-                                settings.FiltersEnabled = meta.FiltersEnabled;
-                            }
-                            else if (meta.MenuSelection == 1)
-                            {
-                                meta.ReducedFlashing = !meta.ReducedFlashing;
-                                settings.ReducedFlashing = meta.ReducedFlashing;
-                            }
-                            else if (meta.MenuSelection == 2)
-                            {
-                                meta.UiScale = meta.UiScale >= 1.25f ? .9f : meta.UiScale + .1f;
-                                settings.UiScale = meta.UiScale;
-                            }
-                            else if (meta.MenuSelection == 3)
-                            {
-                                settings.MasterVolume = settings.MasterVolume >= 1.0f ? 0.0f : MathF.Round(settings.MasterVolume + 0.1f, 1);
-                                VectorAudioService.MasterVolume = settings.MasterVolume;
-                            }
-                            else if (meta.MenuSelection == 4)
-                            {
-                                settings.SfxVolume = settings.SfxVolume >= 1.0f ? 0.0f : MathF.Round(settings.SfxVolume + 0.1f, 1);
-                                VectorAudioService.SfxVolume = settings.SfxVolume;
-                            }
-                            else if (meta.MenuSelection == 5)
-                            {
-                                settings.MusicVolume = settings.MusicVolume >= 1.0f ? 0.0f : MathF.Round(settings.MusicVolume + 0.1f, 1);
-                                VectorAudioService.MusicVolume = settings.MusicVolume;
-                            }
-                            else if (meta.MenuSelection == 6)
-                            {
-                                settings.Muted = !settings.Muted;
-                                VectorAudioService.Muted = settings.Muted;
-                            }
-                            VectorSaveService.SaveSettings();
-                            ApplySettings(world, meta);
-                            Save(meta);
+                            // Music Volume is gone from the menu (there is no music); its saved field stays for old files.
+                            UpdateSettingsScreen(world, ref meta, command, confirm);
+                        }
+                        else if (meta.FrontEndScreen == ControlsScreen)
+                        {
+                            if (!capturing) UpdateControlsScreen(ref meta, confirm, snapshot);
                         }
                         else if (meta.FrontEndScreen == 7 && confirm)
                         {
@@ -406,7 +390,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.FrontEndScreen == 16 ? (_printerTab == 2 ? 4 : 5) :
                         meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
                         meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
-                        meta.FrontEndScreen == 6 ? 7 :
+                        meta.FrontEndScreen == SettingsScreen ? SettingsEntryCount :
+                        meta.FrontEndScreen == ControlsScreen ? ControlsEntryCount :
                         meta.FrontEndScreen == 7 ? 3 :
                         meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length :
                         Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
@@ -449,6 +434,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             SyncEndRunText(world);
             SyncEndRunMenu(world);
             _previousMouse = mouse;
+            _previousKeyboard = keyboard;
+            _previousSnapshot = snapshot;
         }
 
         public static bool IsHomeOpen(World world)
