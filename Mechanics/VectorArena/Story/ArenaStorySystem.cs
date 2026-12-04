@@ -64,23 +64,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
     /// <summary>Marks siege hostiles that navigate to the relay instead of merely chasing the player.</summary>
     public struct ArenaStoryRelayTargetComponent { }
     public struct ArenaStoryExitBeaconComponent { public float Radius; public ArenaStoryExitBeaconComponent(float radius = 65f) { Radius = radius > 0f ? radius : 65f; } }
-    public struct ArenaStoryGateComponent { public float CloseAt; public bool Closed; public ArenaStoryGateComponent(float closeAt) { CloseAt = closeAt; Closed = false; } }
     public struct ArenaStoryPylonComponent { public int Beat; public bool Lit; public ArenaStoryPylonComponent(int beat) { Beat = beat; Lit = false; } }
-    /// <summary>Reusable authored mover: debris translates between two positions and changes the open lane.</summary>
-    public struct ArenaStoryMovingDebrisComponent
-    {
-        public Vector2 Start, End;
-        public float Period, Phase;
-        public ArenaStoryMovingDebrisComponent(Vector2 start, Vector2 end, float period, float phase = 0f) { Start = start; End = end; Period = period; Phase = phase; }
-    }
-    /// <summary>Non-blocking cyan guide lights that make the current safe vector explicit.</summary>
-    public struct ArenaStorySafeRouteComponent
-    {
-        public Vector2 Start, End;
-        public float Period, Phase;
-        public ArenaStorySafeRouteComponent(Vector2 start, Vector2 end, float period, float phase = 0f) { Start = start; End = end; Period = period; Phase = phase; }
-    }
-
     /// <summary>VECTOR content layer over reusable campaign state: five short authored pilot missions.</summary>
     public class ArenaStorySystem
     {
@@ -146,7 +130,6 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 story.Elapsed += deltaTime;
                 story.TitleCardRemaining = Math.Max(0f, story.TitleCardRemaining - deltaTime);
                 story.Remaining -= deltaTime;
-                UpdateMovingDebris(world, story.Elapsed);
                 if (story.Mission == 0) UpdateSignalWake(world, ref story, deltaTime);
                 if (story.Mission == 1) UpdateDebrisRun(world, ref story, deltaTime);
                 if (story.Mission == 2 && !UpdateRelay(world, deltaTime, ref story)) { EndStoryAsFailed(world); continue; }
@@ -1158,59 +1141,6 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             world.AddComponent(pylon, new UplinkZoneComponent(beat == 0 ? "ALPHA" : beat == 1 ? "BETA" : "GAMMA", radius: 90f, chargeRate: 20f, decayRate: 4.5f));
             world.AddComponent(pylon, new ArenaVisualComponent(new Vector2(30f), new Color(38, 66, 86), Color.Black, 2f, ArenaGlyphType.Diamond));
             world.AddComponent(pylon, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .14f, pulseFrequency: 2.0f));
-        }
-
-        private static void AddStoryGate(World world, Rectangle bounds, float closeAt)
-        {
-            var gate = world.CreateEntity();
-            world.AddComponent(gate, new ArenaStoryObstacleComponent());
-            world.AddComponent(gate, new ArenaStoryGateComponent(closeAt));
-            world.AddComponent(gate, new PositionComponent(bounds.X, bounds.Y));
-            world.AddComponent(gate, new ArenaVisualComponent(new Vector2(bounds.Width, bounds.Height), new Color(119, 132, 153), Color.Black, 2f, ArenaGlyphType.Square));
-        }
-
-        private static void AddMovingDebris(World world, Rectangle bounds, Vector2 start, Vector2 end, float period, float phase)
-        {
-            var debris = world.CreateEntity();
-            world.AddComponent(debris, new ArenaStoryObstacleComponent());
-            world.AddComponent(debris, new ArenaStoryMovingDebrisComponent(start, end, period, phase));
-            world.AddComponent(debris, new PositionComponent(start.X, start.Y));
-            world.AddComponent(debris, new ColliderComponent(new Rectangle(0, 0, bounds.Width, bounds.Height), ColliderComponent.ColliderType.Static));
-            world.AddComponent(debris, new ArenaVisualComponent(new Vector2(bounds.Width, bounds.Height), new Color(130, 149, 174), Color.Black, 2.5f, ArenaGlyphType.Square));
-        }
-
-        private static void AddSafeRouteGuide(World world, Vector2 start, Vector2 end, float period, float phase)
-        {
-            var guide = world.CreateEntity();
-            world.AddComponent(guide, new ArenaStoryObstacleComponent());
-            world.AddComponent(guide, new ArenaStorySafeRouteComponent(start, end, period, phase));
-            world.AddComponent(guide, new PositionComponent(start.X, start.Y));
-            world.AddComponent(guide, new ArenaVisualComponent(new Vector2(18f), new Color(116, 232, 244), Color.Black, 2f, ArenaGlyphType.Diamond));
-            world.AddComponent(guide, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .17f, pulseFrequency: 2.5f));
-        }
-
-        private static void UpdateMovingDebris(World world, float elapsed)
-        {
-            foreach (var entity in world.Query<ArenaStoryMovingDebrisComponent, PositionComponent>().ToList())
-            {
-                var mover = world.GetComponent<ArenaStoryMovingDebrisComponent>(entity);
-                float t = .5f - .5f * MathF.Cos((elapsed / Math.Max(.1f, mover.Period) + mover.Phase) * MathHelper.TwoPi);
-                var position = world.GetComponent<PositionComponent>(entity);
-                position.Value = Vector2.Lerp(mover.Start, mover.End, t);
-                world.AddComponent(entity, position);
-            }
-        }
-
-        private static void UpdateSafeRouteGuides(World world, float elapsed)
-        {
-            foreach (var entity in world.Query<ArenaStorySafeRouteComponent, PositionComponent>().ToList())
-            {
-                var guide = world.GetComponent<ArenaStorySafeRouteComponent>(entity);
-                float t = .5f - .5f * MathF.Cos((elapsed / Math.Max(.1f, guide.Period) + guide.Phase) * MathHelper.TwoPi);
-                var position = world.GetComponent<PositionComponent>(entity);
-                position.Value = Vector2.Lerp(guide.Start, guide.End, t);
-                world.AddComponent(entity, position);
-            }
         }
 
         private static void AddStoryExit(World world, Vector2 center)

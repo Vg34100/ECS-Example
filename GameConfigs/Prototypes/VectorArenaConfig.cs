@@ -180,7 +180,6 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new InvulnerabilityOnHitComponent(0.65f));
             world.AddComponent(player, new ArenaAimComponent(Vector2.UnitX));
             world.AddComponent(player, new ArenaWeaponComponent());
-            world.AddComponent(player, new ArenaEvolutionComponent());
             world.AddComponent(player, new ArenaExperienceComponent());
             world.AddComponent(player, new ArenaUpgradeRanksComponent());
             world.AddComponent(player, new ExperienceComponent(6));

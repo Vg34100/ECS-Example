@@ -186,21 +186,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         internal static double UpgradeWeight(ArenaUpgradeKind upgrade) => IsRareUpgrade(upgrade) ? RareUpgradeWeight : 1.0;
 
-        private static string Describe(ArenaUpgradeKind upgrade) => upgrade switch
-        {
-            ArenaUpgradeKind.RapidFire => "RAPID FIRE  // faster primary shots",
-            ArenaUpgradeKind.PowerShot => "POWER SHOT  // +1 primary damage",
-            ArenaUpgradeKind.SpreadShot => "SPLIT SHOT  // add two side rounds",
-            ArenaUpgradeKind.RayCapacitor => "RAY CAPACITOR  // ray recharges faster",
-            ArenaUpgradeKind.PiercingRounds => "PIERCING ROUNDS  // shots pass through +1 target",
-            ArenaUpgradeKind.SwiftBolts => "SWIFT BOLTS  // projectile speed +45",
-            ArenaUpgradeKind.AbilityCapacitor => "ABILITY CAPACITOR  // ability recharges faster",
-            ArenaUpgradeKind.BlastRadius => "BLAST RADIUS  // pulse and bomb area +20",
-            ArenaUpgradeKind.DashDrive => "DASH DRIVE  // recharge faster and travel farther",
-            ArenaUpgradeKind.ReinforcedHull => "REINFORCED HULL  // restore 2 health",
-            _ => UpgradeName(upgrade) + "  // " + UpgradeDescription(upgrade)
-        };
-
         internal static string UpgradeName(ArenaUpgradeKind upgrade) => upgrade switch
         {
             ArenaUpgradeKind.RapidFire => "RAPID FIRE",

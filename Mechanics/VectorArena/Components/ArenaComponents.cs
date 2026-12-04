@@ -231,26 +231,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         }
     }
 
-    public struct ArenaEvolutionComponent
-    {
-        public int ChaserEnergy;
-        public int ShooterEnergy;
-        public int TankEnergy;
-        public int ChaserLevel;
-        public int ShooterLevel;
-        public int TankLevel;
-
-        public ArenaEvolutionComponent()
-        {
-            ChaserEnergy = 0;
-            ShooterEnergy = 0;
-            TankEnergy = 0;
-            ChaserLevel = 0;
-            ShooterLevel = 0;
-            TankLevel = 0;
-        }
-    }
-
     public struct ArenaDashComponent
     {
         public float Cooldown;
@@ -620,17 +600,6 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             MenuHistory = new int[8]; MenuHistoryCount = 0;
             HardMode = false;
         }
-    }
-
-    public struct ArenaStoryResultsComponent
-    {
-        public string SectorName;
-        public float TimeElapsed;
-        public int ThreatsDestroyed;
-        public int SkillPointsEarned;
-        public int NextMissionIndex;
-        public ArenaStoryResultsComponent(string name, float time, int threats, int sp, int next)
-        { SectorName = name; TimeElapsed = time; ThreatsDestroyed = threats; SkillPointsEarned = sp; NextMissionIndex = next; }
     }
 
     public struct ArenaLoadoutComponent
