@@ -28,6 +28,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (!bar.Visible)
                     continue;
 
+                if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, UIScaling.HudMatrix(bar.Bounds.Center.ToVector2()));
                 // Draw background
                 spriteBatch.Draw(
                     _pixelTexture,
@@ -54,6 +55,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                     DrawBorder(spriteBatch, bar.Bounds, bar.BorderColor, bar.BorderThickness);
                 }
             }
+            if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, Matrix.Identity);
         }
 
         private Rectangle CalculateFillRectangle(UIProgressBarComponent bar)

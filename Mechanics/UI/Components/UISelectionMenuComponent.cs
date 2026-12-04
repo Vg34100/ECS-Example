@@ -55,6 +55,15 @@ namespace ECS_Base.Mechanics.UI.Components
         public int MissionDebriefShips;
         public int MissionDebriefSP;
         public string MissionDebriefName;
+        /// <summary>Key bindings table: Entries are action names, BindingSlots holds two labels per action.</summary>
+        public bool UseBindingsLayout;
+        public string[] BindingSlots;
+        /// <summary>Per slot: draw as a problem (unbound action or duplicate binding).</summary>
+        public bool[] BindingSlotWarnings;
+        /// <summary>Slot waiting for a key press, or -1.</summary>
+        public int BindingCaptureIndex;
+        /// <summary>One-line feedback under a layout (e.g. what a rebind swapped).</summary>
+        public string StatusText;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -92,6 +101,11 @@ namespace ECS_Base.Mechanics.UI.Components
             MissionDebriefShips = 3;
             MissionDebriefSP = 0;
             MissionDebriefName = string.Empty;
+            UseBindingsLayout = false;
+            BindingSlots = System.Array.Empty<string>();
+            BindingSlotWarnings = System.Array.Empty<bool>();
+            BindingCaptureIndex = -1;
+            StatusText = string.Empty;
             GridColumns = 0;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();

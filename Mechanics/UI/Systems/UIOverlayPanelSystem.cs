@@ -49,11 +49,13 @@ namespace ECS_Base.Mechanics.UI.Systems
             {
                 var display = world.GetComponent<UILoadoutDisplayComponent>(entity);
                 if (!display.Visible) continue;
+                if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, UIScaling.HudMatrix(display.Bounds.Center.ToVector2()));
                 DrawPanel(spriteBatch, display.Bounds, new Color(16, 19, 28, 232), display.Accent);
                 DrawPreviewShape(spriteBatch, new Vector2(display.Bounds.X + 27, display.Bounds.Center.Y), display.Shape, display.Accent, 1.15f);
                 DrawText(spriteBatch, font, display.Hint, new Vector2(display.Bounds.X + 52, display.Bounds.Y + 7), new Color(169, 182, 205), .52f);
                 DrawWrappedText(spriteBatch, font, display.Label, new Rectangle(display.Bounds.X + 52, display.Bounds.Y + 22, display.Bounds.Width - 60, 27), Color.White, .68f);
             }
+            if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, Matrix.Identity);
         }
 
         private void DrawResourceDisplays(World world, SpriteBatch spriteBatch, SpriteFont font)
@@ -122,6 +124,15 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (!menu.Visible)
                     continue;
 
+                // Menus are laid out edge to edge, so the UI scale can only shrink them (about the centre).
+                if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, UIScaling.MenuMatrix());
+
+                if (menu.UseBindingsLayout)
+                {
+                    DrawBindingsLayout(spriteBatch, font, menu);
+                    continue;
+                }
+
                 if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout && !menu.UseStoryLayout && !menu.UseFirmwareLayout && !menu.UsePrinterLayout && !menu.UsePauseLayout && !menu.UseResultsLayout)
                 {
                     DrawPanel(spriteBatch, menu.Bounds, new Color(14, 16, 22, 238), new Color(118, 126, 142));
@@ -182,10 +193,9 @@ namespace ECS_Base.Mechanics.UI.Systems
                 }
                 else
                 {
-                    int lineY = menu.Bounds.Y + 38;
                     for (int i = 0; i < menu.Entries.Length; i++)
                     {
-                        var row = new Rectangle(menu.Bounds.X + 12, lineY + (i * 26), menu.Bounds.Width - 24, 22);
+                        var row = UIMenuGeometry.ListRow(menu.Bounds, i);
                         bool selected = i == menu.SelectedIndex;
                         if (selected)
                             spriteBatch.Draw(_pixel, row, new Color(42, 58, 84, 200));
@@ -201,9 +211,58 @@ namespace ECS_Base.Mechanics.UI.Systems
                     }
                 }
 
+                if (!string.IsNullOrEmpty(menu.StatusText))
+                    DrawText(spriteBatch, font, menu.StatusText, new Vector2(menu.Bounds.X + 22, menu.Bounds.Bottom - 104), new Color(255, 214, 120), 0.85f);
+
                 if (menu.ShowControls)
                     DrawText(spriteBatch, font, "[F/X] Select   [Esc/B] Close", new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 20), new Color(184, 190, 202), 0.85f);
             }
+            if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, Matrix.Identity);
+        }
+
+        private void DrawBindingsLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(14, 12, 23, 246));
+            DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 34), new Color(225, 238, 255), 1.5f, TextAlignment.Center);
+            int rows = menu.Entries?.Length ?? 0;
+            const int slotsPerRow = 2;
+            if (rows > 0)
+            {
+                var header = UIMenuGeometry.BindingRow(menu.Bounds, 0);
+                DrawText(spriteBatch, font, "ACTION", new Vector2(header.X + 18, header.Y - 26), new Color(140, 165, 195), .72f);
+                DrawText(spriteBatch, font, "PRIMARY", new Vector2(UIMenuGeometry.BindingSlot(menu.Bounds, 0, 0).Center.X, header.Y - 26), new Color(140, 165, 195), .72f, TextAlignment.Center);
+                DrawText(spriteBatch, font, "ALTERNATE", new Vector2(UIMenuGeometry.BindingSlot(menu.Bounds, 0, 1).Center.X, header.Y - 26), new Color(140, 165, 195), .72f, TextAlignment.Center);
+            }
+            for (int row = 0; row < rows; row++)
+            {
+                var line = UIMenuGeometry.BindingRow(menu.Bounds, row);
+                bool rowSelected = menu.SelectedIndex / slotsPerRow == row && menu.SelectedIndex < rows * slotsPerRow;
+                DrawPanel(spriteBatch, line, rowSelected ? new Color(30, 38, 56, 240) : new Color(20, 24, 34, 220), rowSelected ? new Color(110, 140, 180) : new Color(48, 56, 72));
+                DrawText(spriteBatch, font, menu.Entries[row], new Vector2(line.X + 18, line.Y + 10), rowSelected ? Color.White : new Color(205, 216, 232), .85f);
+                for (int slot = 0; slot < slotsPerRow; slot++)
+                {
+                    int index = row * slotsPerRow + slot;
+                    var cell = UIMenuGeometry.BindingSlot(menu.Bounds, row, slot);
+                    bool selected = index == menu.SelectedIndex;
+                    bool capturing = index == menu.BindingCaptureIndex;
+                    bool warning = menu.BindingSlotWarnings != null && index < menu.BindingSlotWarnings.Length && menu.BindingSlotWarnings[index];
+                    Color border = capturing ? new Color(255, 214, 120) : warning ? new Color(240, 96, 110) : selected ? new Color(137, 218, 255) : new Color(75, 88, 108);
+                    DrawPanel(spriteBatch, cell, capturing ? new Color(70, 56, 24, 250) : selected ? new Color(42, 65, 96, 250) : new Color(26, 31, 44, 240), border);
+                    string label = capturing ? "PRESS A KEY..." : menu.BindingSlots != null && index < menu.BindingSlots.Length ? menu.BindingSlots[index] : "-";
+                    Color textColor = capturing ? new Color(255, 232, 170) : warning ? new Color(255, 150, 158) : selected ? Color.White : new Color(205, 216, 232);
+                    DrawText(spriteBatch, font, label, new Vector2(cell.Center.X, cell.Y + 8), textColor, .85f, TextAlignment.Center);
+                }
+            }
+            var reset = UIMenuGeometry.BindingReset(menu.Bounds, rows);
+            bool resetSelected = menu.SelectedIndex == rows * slotsPerRow;
+            DrawPanel(spriteBatch, reset, resetSelected ? new Color(42, 65, 96, 250) : new Color(26, 31, 44, 240), resetSelected ? new Color(137, 218, 255) : new Color(75, 88, 108));
+            DrawText(spriteBatch, font, "RESET TO DEFAULTS", new Vector2(reset.Center.X, reset.Y + 11), resetSelected ? Color.White : new Color(205, 216, 232), .85f, TextAlignment.Center);
+            if (!string.IsNullOrEmpty(menu.StatusText))
+                DrawText(spriteBatch, font, menu.StatusText, new Vector2(menu.Bounds.Center.X, reset.Bottom + 20), new Color(255, 214, 120), .8f, TextAlignment.Center);
+            string help = menu.BindingCaptureIndex >= 0
+                ? "PRESS A KEY OR MOUSE BUTTON     [ESC] CANCEL"
+                : "[ENTER / CLICK] REBIND     [DEL] CLEAR     [ESC] BACK";
+            DrawText(spriteBatch, font, help, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 46), new Color(140, 165, 195), .72f, TextAlignment.Center);
         }
 
         private void DrawUpgradeTable(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
@@ -603,11 +662,11 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawPreviewShape(spriteBatch, new Vector2(defeat.Center.X, defeat.Y + 83), shape, color, 2.8f);
             DrawText(spriteBatch, font, menu.SideTitle, new Vector2(defeat.Center.X, defeat.Bottom - 38), new Color(231, 236, 246), .72f, TextAlignment.Center);
             var newRun = new Rectangle(board.X + 38, 530, board.Width - 76, 45);
-            bool newRunHover = newRun.Contains(InputDevices.Mouse().Position);
+            bool newRunHover = newRun.Contains(UIScaling.MenuPointer(InputDevices.Mouse().Position));
             DrawPanel(spriteBatch, newRun, newRunHover ? new Color(184, 59, 63) : new Color(139, 45, 51), newRunHover ? new Color(255, 232, 193) : new Color(255, 150, 135));
             DrawText(spriteBatch, font, menu.Entries.Length > 6 ? menu.Entries[6] : "NEW RUN", new Vector2(newRun.Center.X, newRun.Y + 9), new Color(255, 245, 237), 1.15f, TextAlignment.Center);
             var mainMenu = new Rectangle(board.X + 38, 586, board.Width - 76, 45);
-            bool mainMenuHover = mainMenu.Contains(InputDevices.Mouse().Position);
+            bool mainMenuHover = mainMenu.Contains(UIScaling.MenuPointer(InputDevices.Mouse().Position));
             DrawPanel(spriteBatch, mainMenu, mainMenuHover ? new Color(51, 101, 121) : new Color(40, 74, 91), mainMenuHover ? new Color(212, 251, 255) : new Color(140, 216, 234));
             DrawText(spriteBatch, font, menu.Entries.Length > 7 ? menu.Entries[7] : "MAIN MENU", new Vector2(mainMenu.Center.X, mainMenu.Y + 9), new Color(237, 252, 255), 1.15f, TextAlignment.Center);
         }
@@ -635,7 +694,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             for (int i = 0; i < Math.Max(1, menu.Entries.Length); i++)
             {
                 var launch = routeChoice ? new Rectangle(264 + i * 388, 545, 364, 58) : new Rectangle(342, 545, 596, 58);
-                bool hover = launch.Contains(InputDevices.Mouse().Position);
+                bool hover = launch.Contains(UIScaling.MenuPointer(InputDevices.Mouse().Position));
                 bool selected = menu.SelectedIndex == i;
                 DrawPanel(spriteBatch, launch, hover || selected ? new Color(48, 100, 119) : new Color(31, 66, 83), hover || selected ? new Color(225, 252, 255) : new Color(137, 214, 237));
                 DrawText(spriteBatch, font, menu.Entries[i], new Vector2(launch.Center.X, launch.Y + 13), Color.White, routeChoice ? 1.0f : 1.35f, TextAlignment.Center);

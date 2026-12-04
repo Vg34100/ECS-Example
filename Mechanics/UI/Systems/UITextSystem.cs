@@ -20,6 +20,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (text.Font == null || string.IsNullOrEmpty(text.Text))
                     continue;
 
+                if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, UIScaling.HudMatrix(text.Position));
                 Vector2 position = text.Position;
 
                 // Apply alignment
@@ -49,6 +50,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                     text.LayerDepth
                 );
             }
+            if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, Matrix.Identity);
         }
     }
 }
