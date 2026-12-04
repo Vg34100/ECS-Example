@@ -34,6 +34,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
+        /// <summary>Knockback upgrades push regular enemies only: bosses and anchored turrets keep their authored movement.</summary>
+        public bool AllowsModifierKnockback(World world, Entity target)
+        {
+            return !world.HasComponent<ArenaBossComponent>(target) && !world.HasComponent<AnchoredComponent>(target);
+        }
+
         public bool ConsumeProjectile(World world, Entity projectile, Entity target)
         {
             // Arena projectiles can retain a finite number of hits; other projectiles are one-hit.

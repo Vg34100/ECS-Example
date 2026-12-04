@@ -87,6 +87,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem,
                 (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) ArenaImpactFeedback.PlayerHurt(w, target, direction); }));
             systemManager.AddSystem(new ArenaProjectileSystem());
+            systemManager.AddSystem(new HomingSystem());
             systemManager.AddSystem(new ReturnToOwnerSystem());
             systemManager.AddSystem(new OrbitOwnerSystem());
             systemManager.AddSystem(new KnockbackSystem());
@@ -97,8 +98,10 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new DamageFlashSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());
+            systemManager.AddSystem(new ProjectileTravelSystem());
             systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
             systemManager.AddSystem(new ArenaDeathSystem());
+            systemManager.AddSystem(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
             systemManager.AddSystem(new ArenaStyleChainSystem());
             systemManager.AddSystem(new ArenaPickupSystem());

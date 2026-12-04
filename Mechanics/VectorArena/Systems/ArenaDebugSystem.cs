@@ -269,6 +269,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaLoadoutWeapon.SingleShot or ArenaLoadoutWeapon.SpreadShot => UIPreviewShape.Circle,
             ArenaLoadoutWeapon.RayGun => UIPreviewShape.Diamond,
             ArenaLoadoutWeapon.Piercer => UIPreviewShape.Triangle,
+            ArenaLoadoutWeapon.BurstShot => UIPreviewShape.TripleDot,
+            ArenaLoadoutWeapon.Splitter => UIPreviewShape.Bullseye,
             _ => UIPreviewShape.Octagon
         };
 

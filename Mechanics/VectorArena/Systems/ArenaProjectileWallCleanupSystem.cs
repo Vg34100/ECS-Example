@@ -130,6 +130,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             world.AddComponent(entity, bounce);
 
                         world.AddComponent(entity, velocity);
+
+                        // Keep the shared projectile's travel direction current so knockback/splits follow the rebound.
+
+                        if (world.TryGetComponent<ProjectileComponent>(entity, out var shared)) { shared.InitialVelocity = velocity.Value; world.AddComponent(entity, shared); }
                         world.AddComponent(entity, posComp);
                         world.AddComponent(entity, projectile);
                         VectorAudioService.PlayHit();
@@ -195,6 +199,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 world.AddComponent(entity, bounce);
 
                             world.AddComponent(entity, velocity);
+
+                            // Keep the shared projectile's travel direction current so knockback/splits follow the rebound.
+
+                            if (world.TryGetComponent<ProjectileComponent>(entity, out var shared)) { shared.InitialVelocity = velocity.Value; world.AddComponent(entity, shared); }
                             world.AddComponent(entity, posComp);
                             world.AddComponent(entity, projectile);
                             VectorAudioService.PlayHit();

@@ -55,6 +55,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool abilityPressed = (keyboard.IsKeyDown(abilityKey) && _previousKeyboard.IsKeyUp(abilityKey)) ||
                 (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q)) ||
                 (gamePad.IsConnected && gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released);
+            Tick(world, deltaTime, primaryHeld, secondaryHeld, abilityPressed);
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
+        }
+
+        /// <summary>Weapon, burst and ability logic for one step, given already-resolved trigger state (tests drive this directly).</summary>
+        internal void Tick(World world, float deltaTime, bool primaryHeld, bool secondaryHeld, bool abilityPressed)
+        {
             foreach (var entity in world.Query<ArenaWeaponComponent, ArenaAimComponent, PositionComponent>().ToList())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(entity);
@@ -65,16 +73,35 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var loadout = world.TryGetComponent<ArenaLoadoutComponent>(entity, out var equipped)
                     ? equipped
                     : new ArenaLoadoutComponent(ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.RayGun, ArenaLoadoutAbility.Bomb);
-                if (primaryHeld && aim.HasAim && weapon.FireCooldown <= 0f)
+                ArenaShotUpgrades.Tick(world, entity, deltaTime);
+                // A Burst Shot trigger pull finishes its burst even if the trigger is released mid-burst.
+                var shotState = ArenaShotUpgrades.State(world, entity);
+                bool primaryBursting = loadout.Primary == ArenaLoadoutWeapon.BurstShot && shotState.PrimaryBurstRemaining > 0;
+                bool secondaryBursting = loadout.Secondary == ArenaLoadoutWeapon.BurstShot && shotState.SecondaryBurstRemaining > 0;
+                if ((primaryHeld || primaryBursting) && aim.HasAim && weapon.FireCooldown <= 0f)
                 {
                     var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    weapon.FireCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
+                    float cooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon);
+                    if (loadout.Primary == ArenaLoadoutWeapon.BurstShot)
+                    {
+                        shotState = ArenaShotUpgrades.State(world, entity);
+                        cooldown = ArenaShotUpgrades.AdvanceBurst(ref shotState.PrimaryBurstRemaining, cooldown);
+                        world.AddComponent(entity, shotState);
+                    }
+                    weapon.FireCooldown = cooldown * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
                         * (loadout.Primary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f);
                 }
-                if (secondaryHeld && aim.HasAim && weapon.SecondaryCooldown <= 0f)
+                if ((secondaryHeld || secondaryBursting) && !primaryBursting && aim.HasAim && weapon.SecondaryCooldown <= 0f)
                 {
                     var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
-                    weapon.SecondaryCooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon) * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
+                    float cooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon);
+                    if (loadout.Secondary == ArenaLoadoutWeapon.BurstShot)
+                    {
+                        shotState = ArenaShotUpgrades.State(world, entity);
+                        cooldown = ArenaShotUpgrades.AdvanceBurst(ref shotState.SecondaryBurstRemaining, cooldown);
+                        world.AddComponent(entity, shotState);
+                    }
+                    weapon.SecondaryCooldown = cooldown * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
                         * (loadout.Secondary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f);
                 }
                 if (abilityPressed && weapon.AbilityCooldown <= 0f)
@@ -172,11 +199,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(drone, new ArenaVisualComponent(new Vector2(15, 15), new Color(135, 218, 255), Color.Black, 2f, ArenaGlyphType.Diamond));
                     }
                     weapon.AbilityCooldown = definition.Cooldown * weapon.AbilityCooldownScale;
+                    ArenaShotUpgrades.OnAbilityUsed(world, entity);
                 }
                 world.AddComponent(entity, weapon);
             }
-            _previousKeyboard = keyboard;
-            _previousGamePad = gamePad;
         }
 
         private static Vector2 Rotate(Vector2 vector, float angle)
@@ -207,18 +233,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             VectorAudioService.PlayLaser();
             var definition = ArenaLoadouts.Weapon(weapon);
+            var discharge = ArenaShotUpgrades.BeginDischarge(world, owner);
+            float bonus = discharge.DamageMultiplier;
             if (weapon == ArenaLoadoutWeapon.Pulse)
             {
                 var pulse = world.CreateEntity();
                 world.AddComponent(pulse, new PositionComponent(center.X, center.Y));
                 world.AddComponent(pulse, new AreaEffectVisualComponent());
-                world.AddComponent(pulse, new AreaDamageComponent(104f + upgrades.AreaRadiusBonus, definition.Damage + upgrades.ProjectileDamage * .35f, Faction.Enemy, 0f, .42f));
+                world.AddComponent(pulse, new AreaDamageComponent(104f + upgrades.AreaRadiusBonus, (definition.Damage + upgrades.ProjectileDamage * .35f) * bonus, Faction.Enemy, 0f, .42f));
             }
             else if (weapon == ArenaLoadoutWeapon.MineLayer)
             {
                 var mine = world.CreateEntity();
                 world.AddComponent(mine, new PositionComponent(center.X + direction.X * 38f, center.Y + direction.Y * 38f));
-                world.AddComponent(mine, new TimedProximityChargeComponent(.45f, 4f, 58f + upgrades.AreaRadiusBonus * .35f, definition.Damage + upgrades.ProjectileDamage * .35f, Faction.Enemy));
+                world.AddComponent(mine, new TimedProximityChargeComponent(.45f, 4f, 58f + upgrades.AreaRadiusBonus * .35f, (definition.Damage + upgrades.ProjectileDamage * .35f) * bonus, Faction.Enemy));
                 world.AddComponent(mine, new ArenaVisualComponent(new Vector2(18, 18), definition.Color, Color.Black, 2f, ArenaGlyphType.Octagon));
             }
             else if (definition.IsRay)
@@ -227,8 +255,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(ray, new PositionComponent(center.X, center.Y));
                 float range = weapon == ArenaLoadoutWeapon.Lance ? 620f : 355f;
                 float thickness = weapon == ArenaLoadoutWeapon.Lance ? 8f : 24f;
-                world.AddComponent(ray, new ArenaRayComponent(direction, range, definition.Damage + upgrades.ProjectileDamage * .45f, definition.Lifetime));
-                world.AddComponent(ray, new LineDamageComponent(direction, range, thickness, definition.Damage + upgrades.ProjectileDamage * .45f, Faction.Enemy));
+                float rayDamage = (definition.Damage + upgrades.ProjectileDamage * .45f) * bonus;
+                world.AddComponent(ray, new ArenaRayComponent(direction, range, rayDamage, definition.Lifetime));
+                world.AddComponent(ray, new LineDamageComponent(direction, range, thickness, rayDamage, Faction.Enemy));
             }
             else
             {
@@ -238,8 +267,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int i = 0; i < projectileCount; i++)
                 {
                     Vector2 shotDirection = Rotate(direction, (i - middle) * spread);
-                    var spawned = ArenaWorld.SpawnProjectile(world, center, shotDirection, true, definition.Color, definition.Damage + upgrades.ProjectileDamage * .20f, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
+                    var spawned = ArenaWorld.SpawnProjectile(world, center, shotDirection, true, definition.Color, (definition.Damage + upgrades.ProjectileDamage * .20f) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
                     if (spawned == null) continue;
+                    ArenaShotUpgrades.ApplyToProjectile(world, owner, spawned, weapon, discharge.Empowered);
                     if (weapon == ArenaLoadoutWeapon.Ricochet)
                     {
                         world.AddComponent(spawned, new BoundsBounceComponent(3));
@@ -254,6 +284,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     if (weapon == ArenaLoadoutWeapon.ArcGun)
                         world.AddComponent(spawned, new ChainOnHitComponent(2, 112f, .62f, Faction.Enemy));
+                }
+                if (discharge.Crossfire)
+                {
+                    // Crossfire: one plain-trajectory round straight back, carrying the same modifiers.
+                    var back = ArenaWorld.SpawnProjectile(world, center, -direction, true, definition.Color, (definition.Damage + upgrades.ProjectileDamage * .20f) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
+                    ArenaShotUpgrades.ApplyToProjectile(world, owner, back, weapon, discharge.Empowered);
                 }
             }
             if (world.TryGetComponent<ArenaVisualComponent>(owner, out var visual)) { visual.RecoilTimer = .10f; world.AddComponent(owner, visual); }

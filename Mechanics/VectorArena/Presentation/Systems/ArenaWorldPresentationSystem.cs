@@ -411,6 +411,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(projectile.IsPlayerOwned ? 3f : 5f);
                 float radius = projectile.IsPlayerOwned ? 3.5f : 5.5f;
+                // Larger Shots / empowered rounds / split shards resize the hitbox: draw what actually collides.
+                if (projectile.IsPlayerOwned && world.TryGetComponent<ColliderComponent>(entity, out var shotCollider) && shotCollider.Bounds.Width != 6)
+                {
+                    center = world.GetComponent<PositionComponent>(entity).Value + new Vector2(shotCollider.Bounds.Width * .5f);
+                    radius = 3.5f * shotCollider.Bounds.Width / 6f;
+                }
                 Color fill = projectile.IsPlayerOwned ? new Color(240, 244, 238) : new Color(238, 72, 82);
                 // Deliberately drawn as a larger vector disc with an offset ink shadow, not a pixel tile.
                 DrawSmoothCircle(center + new Vector2(1.5f, 2f), radius + 1f, new Color(12, 10, 16, 210));
