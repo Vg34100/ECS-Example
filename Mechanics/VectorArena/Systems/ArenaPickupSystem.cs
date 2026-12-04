@@ -51,7 +51,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
                 {
                     var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
-                    if ((meta.EquippedMetaMask & 64) != 0) pickup.MagnetRange = 145f;
+                    pickup.MagnetRange = ArenaMetaModules.Resolve(meta, ArenaMetaStats.MagnetRange, pickup.MagnetRange);
                     if (meta.CampaignMagnetRanks > 0) pickup.MagnetRange = Math.Max(pickup.MagnetRange, 88f + meta.CampaignMagnetRanks * 35f);
                 }
                 if (distance < pickup.MagnetRange && distance > 1f)

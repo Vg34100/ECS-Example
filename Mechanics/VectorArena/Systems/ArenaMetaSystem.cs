@@ -28,6 +28,8 @@ using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Progression.Components;
 
+using ECS_Base.Mechanics.Economy.Systems;
+
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     public partial class ArenaMetaSystem
@@ -85,7 +87,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
                     if (meta.FrontEndScreen == 5)
                     {
-                        int maxScroll = Math.Max(0, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length - 5);
+                        int maxScroll = Math.Max(0, ArenaMetaModules.Count - 5);
                         if (wheelDelta < 0) _shopScrollOffset = Math.Min(maxScroll, _shopScrollOffset + 1);
                         else if (wheelDelta > 0) _shopScrollOffset = Math.Max(0, _shopScrollOffset - 1);
                     }
@@ -112,7 +114,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.FrontEndScreen == ControlsScreen ? ControlsEntryCount :
                         meta.FrontEndScreen == 7 ? 3 :
                         meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length :
-                        Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                        ArenaMetaModules.Count;
 
                     cursor.Count = itemCount;
                     int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory);
@@ -223,7 +225,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 4)
                         {
-                            if (confirm) { ToggleMetaModule(ref meta, meta.MenuSelection); ApplyToPlayer(world, meta); }
+                            if (confirm) { ArenaMetaModules.ToggleEquipped(ref meta, meta.MenuSelection); ApplyToPlayer(world, meta); }
                         }
                         else if (meta.FrontEndScreen == 5)
                         {
@@ -233,7 +235,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             }
                             else
                             {
-                                if (confirm && TryBuyMetaModule(ref meta, meta.MenuSelection)) Save(meta);
+                                if (confirm && ArenaMetaModules.TryBuy(ref meta, meta.MenuSelection)) Save(meta);
                             }
                         }
                         else if (meta.FrontEndScreen == SettingsScreen)
@@ -321,10 +323,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                         {
                                             var weapons = StoryPrinterWeapons;
                                             int sel = Math.Clamp(meta.MenuSelection, 0, weapons.Length - 1);
-                                            bool unlocked = (story.UnlockedWeaponsMask & (1 << sel)) != 0 || sel == 0;
-                                            if (!unlocked && story.SkillPoints >= 1)
+                                            bool unlocked = ModifierFlags.Has(story.UnlockedWeaponsMask, sel) || sel == 0;
+                                            if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedWeaponsMask, ref story.SkillPoints, sel, StorySkillPointPrice))
                                             {
-                                                story.SkillPoints--; story.UnlockedWeaponsMask |= (1 << sel); VectorAudioService.PlayUpgrade();
+                                                VectorAudioService.PlayUpgrade();
                                             }
                                             else if (unlocked)
                                             {
@@ -335,10 +337,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                         {
                                             var abilities = StoryPrinterAbilities;
                                             int sel = Math.Clamp(meta.MenuSelection, 0, abilities.Length - 1);
-                                            bool unlocked = (story.UnlockedAbilitiesMask & (1 << sel)) != 0 || sel == 0;
-                                            if (!unlocked && story.SkillPoints >= 1)
+                                            bool unlocked = ModifierFlags.Has(story.UnlockedAbilitiesMask, sel) || sel == 0;
+                                            if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedAbilitiesMask, ref story.SkillPoints, sel, StorySkillPointPrice))
                                             {
-                                                story.SkillPoints--; story.UnlockedAbilitiesMask |= (1 << sel); VectorAudioService.PlayUpgrade();
+                                                VectorAudioService.PlayUpgrade();
                                             }
                                             else if (unlocked)
                                             {
@@ -348,10 +350,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                         else if (_printerTab == 2)
                                         {
                                             int sel = Math.Clamp(meta.MenuSelection, 0, 3);
-                                            bool unlocked = (story.UnlockedAttachmentsMask & (1 << sel)) != 0;
-                                            if (!unlocked && story.SkillPoints >= 1)
+                                            bool unlocked = ModifierFlags.Has(story.UnlockedAttachmentsMask, sel);
+                                            if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedAttachmentsMask, ref story.SkillPoints, sel, StorySkillPointPrice))
                                             {
-                                                story.SkillPoints--; story.UnlockedAttachmentsMask |= (1 << sel); story.EquippedAttachment = sel + 1; VectorAudioService.PlayUpgrade();
+                                                story.EquippedAttachment = sel + 1; VectorAudioService.PlayUpgrade();
                                             }
                                             else if (unlocked)
                                             {
@@ -381,13 +383,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.FrontEndScreen == ControlsScreen ? ControlsEntryCount :
                         meta.FrontEndScreen == 7 ? 3 :
                         meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length :
-                        Enum.GetValues(typeof(ArenaMetaUpgrade)).Length;
+                        ArenaMetaModules.Count;
                     world.AddComponent(entity, cursor);
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world) && !meta.RunRewarded)
                 {
                     int reward = CalculateRunReward(world);
-                    meta.Currency += reward;
+                    CurrencyWallet.Earn(ref meta.Currency, reward);
                     meta.LastRunReward = reward;
                     foreach (var runEntity in world.Query<ArenaRunComponent>())
                     {
@@ -402,7 +404,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 world.AddComponent(entity, meta);
                 world.AddComponent(entity, StackFromMeta(meta));
-                world.AddComponent(entity, new UnlockStateComponent(meta.UnlockedMetaMask, meta.EquippedMetaMask));
                 var screen = world.GetComponent<UIScreenComponent>(entity);
                 screen.Visible = meta.HomeOpen;
                 world.AddComponent(entity, screen);

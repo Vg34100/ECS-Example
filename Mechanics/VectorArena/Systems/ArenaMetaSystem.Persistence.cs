@@ -57,20 +57,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);
-                weapon.FireRateLevel = (meta.EquippedMetaMask & 1) != 0 ? 1 + meta.FireLevel : meta.FireLevel;
+                weapon.FireRateLevel = (int)ArenaMetaModules.Resolve(meta, ArenaMetaStats.FireRateLevel, meta.FireLevel);
                 weapon.SpreadLevel = 0;
                 weapon.ProjectileDamage = 2f;
-                weapon.AbilityInterval = (meta.EquippedMetaMask & 4) != 0 ? Math.Max(3f, 6f - meta.BombLevel * .55f) : Math.Max(3f, 8f - meta.BombLevel * .55f);
-                weapon.SecondaryInterval = (meta.EquippedMetaMask & 8) != 0 ? .85f : 1.2f;
+                weapon.AbilityInterval = Math.Max(3f, ArenaMetaModules.Resolve(meta, ArenaMetaStats.AbilityInterval, 8f) - meta.BombLevel * .55f);
+                weapon.SecondaryInterval = ArenaMetaModules.Resolve(meta, ArenaMetaStats.SecondaryInterval, 1.2f);
                 var stats = world.GetComponent<StatsComponent>(player);
-                stats.MaxHealth = 10f + meta.HullLevel * 2f + ((meta.EquippedMetaMask & 2) != 0 ? 2f : 0f);
+                stats.MaxHealth = ArenaMetaModules.Resolve(meta, ArenaMetaStats.MaxHealth, 10f + meta.HullLevel * 2f);
                 stats.Health = stats.MaxHealth;
                 world.AddComponent(player, weapon);
                 world.AddComponent(player, stats);
                 world.AddComponent(player, new ArenaLoadoutComponent(meta.PrimaryWeapon, meta.SecondaryWeapon, meta.Ability));
                 world.AddComponent(player, new LoadoutSlotsComponent(meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString()));
-                if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = (meta.EquippedMetaMask & 16) != 0 ? .42f : .65f; world.AddComponent(player, dash); }
-                if (world.TryGetComponent<TopDownMovementComponent>(player, out var movement)) { movement.MoveSpeed = (meta.EquippedMetaMask & 32) != 0 ? 185f : 155f; world.AddComponent(player, movement); }
+                if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = ArenaMetaModules.Resolve(meta, ArenaMetaStats.DashCooldown, .65f); world.AddComponent(player, dash); }
+                if (world.TryGetComponent<TopDownMovementComponent>(player, out var movement)) { movement.MoveSpeed = ArenaMetaModules.Resolve(meta, ArenaMetaStats.MoveSpeed, 155f); world.AddComponent(player, movement); }
                 if (world.TryGetComponent<ArenaExperienceComponent>(player, out var experience))
                 {
                     experience.Required = 6;

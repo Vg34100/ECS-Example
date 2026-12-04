@@ -28,6 +28,8 @@ using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Progression.Components;
 
+using ECS_Base.Mechanics.Economy.Systems;
+
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     /// <summary>Copies meta/story/run state into the front-end menu components each frame.</summary>
@@ -168,9 +170,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.UseShopLayout = true;
                     menu.EntryPreviewShapes = MetaShapes();
                     menu.EntryPreviewColors = MetaColors();
-                    menu.EntryCosts = Enumerable.Range(0, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).Select(MetaModulePrice).ToArray();
-                    menu.EntryCurrentRanks = Enumerable.Range(0, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).Select(i => (meta.UnlockedMetaMask & (1 << i)) != 0 ? 1 : 0).ToArray();
-                    menu.EntryMaxRanks = Enumerable.Repeat(1, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).ToArray();
+                    menu.EntryCosts = ArenaMetaModules.All.Select(module => module.Price).ToArray();
+                    menu.EntryCurrentRanks = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ArenaMetaModules.IsOwned(meta, i) ? 1 : 0).ToArray();
+                    menu.EntryMaxRanks = Enumerable.Repeat(1, ArenaMetaModules.Count).ToArray();
                     menu.SideTitle = "CURRENT LOADOUT";
                     menu.SideDetails = $"CORE  {meta.Currency}\n\nSELECT A MODULE TO PURCHASE";
                     menu.SidePreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability) };
@@ -271,7 +273,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
                         menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
                         menu.EntryPreviewColors = weapons.Select(w => ArenaLoadouts.Weapon(w).Color).ToArray();
-                        menu.EntryCurrentRanks = weapons.Select((w, idx) => (story.UnlockedWeaponsMask & (1 << idx)) != 0 || idx == 0 ? 1 : 0).ToArray();
+                        menu.EntryCurrentRanks = weapons.Select((w, idx) => ModifierFlags.Has(story.UnlockedWeaponsMask, idx) || idx == 0 ? 1 : 0).ToArray();
                     }
                     else if (_printerTab == 1)
                     {
@@ -280,7 +282,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
                         menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
                         menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
-                        menu.EntryCurrentRanks = abilities.Select((a, idx) => (story.UnlockedAbilitiesMask & (1 << idx)) != 0 || idx == 0 ? 1 : 0).ToArray();
+                        menu.EntryCurrentRanks = abilities.Select((a, idx) => ModifierFlags.Has(story.UnlockedAbilitiesMask, idx) || idx == 0 ? 1 : 0).ToArray();
                     }
                     else
                     {
@@ -290,7 +292,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.Details = attDetails;
                         menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Hexagon, UIPreviewShape.Circle, UIPreviewShape.Diamond };
                         menu.EntryPreviewColors = new[] { new Color(130, 220, 255), new Color(115, 170, 255), new Color(255, 215, 115), new Color(180, 120, 240) };
-                        menu.EntryCurrentRanks = attNames.Select((a, idx) => (story.UnlockedAttachmentsMask & (1 << idx)) != 0 ? 1 : 0).ToArray();
+                        menu.EntryCurrentRanks = attNames.Select((a, idx) => ModifierFlags.Has(story.UnlockedAttachmentsMask, idx) ? 1 : 0).ToArray();
                     }
                 }
                 world.AddComponent(entity, menu);

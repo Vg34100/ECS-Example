@@ -19,6 +19,7 @@ using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.VectorArena.Story.Components;
 using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.VectorArena.Data;
+using ECS_Base.Mechanics.Economy.Systems;
 using Microsoft.Xna.Framework;
 
 using ECS_Base.Mechanics.Navigation.Components;
@@ -485,7 +486,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             int threatsNeutralized = GetRun(world).Kills - story.KillsAtStart;
             float elapsed = story.Elapsed;
 
-            story.SkillPoints += earnedSP;
+            CurrencyWallet.Earn(ref story.SkillPoints, earnedSP);
             PersistUpgrades(story);
             story.LastCompletedMission = completedMissionIndex;
             story.LastMissionTime = elapsed;
@@ -501,7 +502,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 meta.StoryHighestMission = Math.Max(meta.StoryHighestMission, story.Mission);
                 meta.StoryCheckpoint = story.Mission >= Names.Length ? 0 : story.Mission;
                 if (story.Mission >= Names.Length) meta.StoryPilotComplete = true;
-                meta.Currency += earnedSP * 10;
+                CurrencyWallet.Earn(ref meta.Currency, earnedSP * 10);
                 ArenaMetaSystem.SaveProgress(meta);
                 world.AddComponent(metaEntity, meta);
             }
