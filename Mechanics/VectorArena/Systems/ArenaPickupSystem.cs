@@ -81,7 +81,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
-        private static void AddExperience(World world, Entity player)
+        internal static void AddExperience(World world, Entity player)
         {
             if (!world.TryGetComponent<ArenaExperienceComponent>(player, out var experience)) return;
             experience.Current++;

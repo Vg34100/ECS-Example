@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
@@ -24,6 +25,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             HitStop.Trigger(world, HurtStop);
             Shake(world, HurtTrauma);
             VectorAudioService.PlayThunk();
+        }
+
+        // Critical hit: a smaller, rate-limited freeze and a light shake nudge on top of the normal hit.
+        public const float CritStop = .03f, CritStopGap = .2f, CritTrauma = .14f;
+        /// <summary>Gold-white, distinct from the white player shots and the red/pink enemy palette.</summary>
+        public static readonly Color CritColor = new Color(255, 226, 120);
+
+        /// <summary>Spark at the hit point plus the crit freeze, nudge and ping. The spark is a marker entity the presentation draws.</summary>
+        public static Entity CriticalHit(World world, Vector2 position, Vector2 direction, bool playSound = true)
+        {
+            var spark = world.CreateEntity();
+            world.AddComponent(spark, new PositionComponent(position.X, position.Y));
+            world.AddComponent(spark, new ArenaCritSparkComponent(direction));
+            HitStop.Trigger(world, CritStop, CritStopGap);
+            Shake(world, CritTrauma);
+            if (playSound) VectorAudioService.PlayCrit();
+            return spark;
         }
 
         public static void EnemyKilled(World world, bool isBoss)

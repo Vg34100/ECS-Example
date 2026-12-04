@@ -1,0 +1,72 @@
+using System;
+using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.UI.Components;
+using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Systems;
+
+namespace ECS_Base.Mechanics.VectorArena.Data
+{
+    /// <summary>
+    /// Rank-aware icons for the round upgrades (temp-explain.md "round upgrades"): the glyph count, size or fill shows the level.
+    /// Level-up cards show the rank the card would give; the sandbox table shows the current rank.
+    /// </summary>
+    public static class ArenaUpgradeIcons
+    {
+        /// <summary>Icon for <paramref name="upgrade"/> at <paramref name="rank"/>, clamped to 1..max rank.</summary>
+        public static UIPreviewIcon Icon(ArenaUpgradeKind upgrade, int rank)
+        {
+            int r = Math.Clamp(rank, 1, ArenaProgressionSystem.UpgradeMaxRank(upgrade));
+            return upgrade switch
+            {
+                // "Faster shots": rounded vertical rectangles, one per level.
+                ArenaUpgradeKind.RapidFire => Row(UIPreviewShape.Capsule, r),
+                // "Stronger shots": squares, one per level.
+                ArenaUpgradeKind.PowerShot => Row(UIPreviewShape.RoundedSquare, r),
+                // "Extra bullet": circles, one per level.
+                ArenaUpgradeKind.SpreadShot => Row(UIPreviewShape.Circle, r),
+                // Piercing: arrows stacked vertically.
+                ArenaUpgradeKind.PiercingRounds => new UIPreviewIcon(UIPreviewShape.Chevron, r, UIIconLayout.Column),
+                // Projectile speed: right-pointing bolts.
+                ArenaUpgradeKind.SwiftBolts => new UIPreviewIcon(UIPreviewShape.Triangle, r, UIIconLayout.Row, rotation: MathHelper.PiOver2),
+                // Recharge upgrades: an incomplete ring that closes with each level (the doc's "incomplete circular segments").
+                ArenaUpgradeKind.AbilityCapacitor => new UIPreviewIcon(UIPreviewShape.Arc, r, UIIconLayout.Radial, slots: 4),
+                ArenaUpgradeKind.RayCapacitor => new UIPreviewIcon(UIPreviewShape.Arc, r, UIIconLayout.Radial, leadShape: UIPreviewShape.Diamond, slots: 4),
+                // Blast radius: a core with one more ring per level.
+                ArenaUpgradeKind.BlastRadius => new UIPreviewIcon(UIPreviewShape.ThinRing, r, UIIconLayout.Concentric, leadShape: UIPreviewShape.Circle),
+                // Dash: chevrons pointing right (>>).
+                ArenaUpgradeKind.DashDrive => new UIPreviewIcon(UIPreviewShape.Chevron, r, UIIconLayout.Row, rotation: MathHelper.PiOver2),
+                // Bouncing: angled lines.
+                ArenaUpgradeKind.BouncingShots => Row(UIPreviewShape.Slash, r),
+                // Larger shots: progressively larger hollow circles.
+                ArenaUpgradeKind.LargerShots => new UIPreviewIcon(UIPreviewShape.ThinRing, r, UIIconLayout.Growing),
+                // Longer range: horizontal bars of increasing length.
+                ArenaUpgradeKind.LongerRange => new UIPreviewIcon(UIPreviewShape.Bar, r, UIIconLayout.Bars),
+                // Critical: four-point stars.
+                ArenaUpgradeKind.CriticalShot => Row(UIPreviewShape.Star, r),
+                // Explosive: a circle surrounded by more tiny dots each level (4/6/8).
+                ArenaUpgradeKind.ExplosiveShots => new UIPreviewIcon(UIPreviewShape.Circle, 2 + 2 * r, UIIconLayout.Orbit, leadShape: UIPreviewShape.Circle),
+                // Splitting: a dot that branches, one more branch per level (• < <).
+                ArenaUpgradeKind.SplittingShots => new UIPreviewIcon(UIPreviewShape.Fork, r, UIIconLayout.Row, leadShape: UIPreviewShape.Circle),
+                // Homing: a circle with curved lines.
+                ArenaUpgradeKind.HomingShots => new UIPreviewIcon(UIPreviewShape.Hook, r, UIIconLayout.Row, leadShape: UIPreviewShape.Circle),
+                // Knockback: a square followed by increasingly long lines.
+                ArenaUpgradeKind.Knockback => new UIPreviewIcon(UIPreviewShape.Bar, r, UIIconLayout.Bars, leadShape: UIPreviewShape.RoundedSquare),
+                // Execution: a partially filled square; the fill tracks the 15/25/35% threshold (doubled so it reads at a glance).
+                ArenaUpgradeKind.Execution => new UIPreviewIcon(UIPreviewShape.RoundedSquare, 1, UIIconLayout.Single, .9f, fill: ExecutionFill(r)),
+                // Reinforced Hull (a heal, can stack 4 times): plus signs.
+                ArenaUpgradeKind.ReinforcedHull => Row(UIPreviewShape.Plus, r),
+                // Rare one-rank upgrades keep their single glyph.
+                _ => UIPreviewIcon.Single(ArenaProgressionSystem.UpgradePreview(upgrade))
+            };
+        }
+
+        /// <summary>Execution's thresholds (15/25/35%) doubled into the icon's fill fraction.</summary>
+        public static float ExecutionFill(int rank) => rank switch { <= 1 => .3f, 2 => .5f, _ => .7f };
+
+        /// <summary>What a level-up card offers: the next rank (capped at max).</summary>
+        public static int OfferedRank(ArenaUpgradeKind upgrade, int currentRank) =>
+            Math.Clamp(currentRank + 1, 1, ArenaProgressionSystem.UpgradeMaxRank(upgrade));
+
+        private static UIPreviewIcon Row(UIPreviewShape shape, int count) => new UIPreviewIcon(shape, count, UIIconLayout.Row);
+    }
+}

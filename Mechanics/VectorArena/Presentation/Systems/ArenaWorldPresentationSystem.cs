@@ -575,6 +575,28 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
                 DrawLine(position - shard.Direction * shard.Length * (1f - fade), position + shard.Direction * shard.Length * fade, color, shard.Length >= 10f ? 3.5f : 1.5f);
             }
+            // Critical hits: a quick four-point star in the crit colour. Thin, small and gone in under 0.2 s, so it never
+            // hides the enemy silhouette; Reduced Flashing dims and shrinks it.
+            foreach (var entity in world.Query<ArenaCritSparkComponent, PositionComponent>())
+            {
+                var spark = world.GetComponent<ArenaCritSparkComponent>(entity);
+                float life = MathHelper.Clamp(spark.Lifetime / spark.InitialLifetime, 0f, 1f);
+                float pop = MathF.Sin((1f - life) * MathF.PI * .5f); // grows fast, then fades
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                // Reaches past a kill's death fragments (~20 px) so a crit that kills still reads as a crit.
+                float reach = (14f + 20f * pop) * (burst < 1f ? .75f : 1f);
+                float width = 3.6f * (.55f + .45f * life);
+                float alpha = MathF.Sqrt(life) * burst;
+                Color gold = ArenaImpactFeedback.CritColor * alpha;
+                Color core = Color.White * alpha;
+                // Turned a little so the star doesn't line up with the arena's axis-aligned walls.
+                float angle = spark.Direction.LengthSquared() > .0001f ? MathF.Atan2(spark.Direction.Y, spark.Direction.X) : 0f;
+                Vector2 a = new Vector2(MathF.Cos(angle), MathF.Sin(angle)), b = new Vector2(-a.Y, a.X);
+                DrawCritRay(center, a, reach, width, gold);
+                DrawCritRay(center, b, reach * .8f, width, gold);
+                DrawCritRay(center, a, reach * .45f, width * .45f, core);
+                DrawCritRay(center, b, reach * .36f, width * .45f, core);
+            }
             foreach (var entity in world.Query<ArenaMuzzleFlashComponent, PositionComponent>())
             {
                 var flash = world.GetComponent<ArenaMuzzleFlashComponent>(entity);
@@ -582,6 +604,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 position = world.GetComponent<PositionComponent>(entity).Value;
                 DrawLine(position - flash.Direction * 3f, position + flash.Direction * (8f + fade * 5f), new Color((byte)255, (byte)255, (byte)255, (byte)(fade * 230f)) * burst, 2f);
             }
+        }
+
+        /// <summary>One axis of a four-point star: a thin diamond along <paramref name="axis"/>.</summary>
+        private void DrawCritRay(Vector2 center, Vector2 axis, float reach, float halfWidth, Color color)
+        {
+            if (color.A == 0) return;
+            // The smooth (anti-aliased) diamond glyph stretched into a ray; its ink reaches ~0.81 of the half-size.
+            float ink = _diamondMask.Width * .5f * .81f;
+            _spriteBatch.Draw(_diamondMask, center, null, color, MathF.Atan2(axis.Y, axis.X), new Vector2(_diamondMask.Width * .5f),
+                new Vector2(reach / ink, halfWidth / ink), SpriteEffects.None, 0f);
         }
 
         private void DrawOffscreenEnemyMarkers(World world)

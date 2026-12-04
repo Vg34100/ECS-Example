@@ -34,7 +34,9 @@ namespace ECS_Base.Mechanics.UI.Systems
             _pentagonPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Pentagon);
             _hexagonPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Hexagon);
             _plusPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Plus);
-            foreach (var extra in new[] { UIPreviewShape.TripleDot, UIPreviewShape.Bullseye, UIPreviewShape.Ring, UIPreviewShape.Star, UIPreviewShape.Burst })
+            foreach (var extra in new[] { UIPreviewShape.TripleDot, UIPreviewShape.Bullseye, UIPreviewShape.Ring, UIPreviewShape.Star, UIPreviewShape.Burst,
+                UIPreviewShape.Capsule, UIPreviewShape.Chevron, UIPreviewShape.Slash, UIPreviewShape.Bar, UIPreviewShape.Arc, UIPreviewShape.Fork,
+                UIPreviewShape.Hook, UIPreviewShape.ThinRing, UIPreviewShape.RoundedSquare })
                 _extraPreviewMasks[extra] = CreatePreviewMask(graphicsDevice, extra);
         }
 
@@ -449,8 +451,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 var row = new Rectangle(menu.Bounds.X + 12, menu.Bounds.Y + headerHeight + local * rowHeight, menu.Bounds.Width - 24, rowHeight - 5);
                 bool selected = i == menu.SelectedIndex;
                 DrawPanel(spriteBatch, row, selected ? new Color(39, 58, 86, 245) : new Color(21, 25, 34, 230), selected ? new Color(206, 232, 255) : new Color(76, 84, 98));
-                if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length)
-                    DrawPreviewShape(spriteBatch, new Vector2(row.X + 27, row.Center.Y), menu.EntryPreviewShapes[i], menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White);
+                DrawEntryPreview(spriteBatch, menu, i, new Vector2(row.X + 27, row.Center.Y), menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White, 1.25f);
 
                 DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(nameX, row.Y + 9, 145, row.Height - 12), selected ? Color.White : new Color(220, 225, 233), .70f);
                 if (menu.Details != null && i < menu.Details.Length)
@@ -651,6 +652,62 @@ namespace ECS_Base.Mechanics.UI.Systems
             draw(center + new Vector2(2, 3), shadow); draw(center, color);
         }
 
+        /// <summary>
+        /// Draws a rank-aware icon centred on <paramref name="center"/> in the same box <see cref="DrawPreviewShape"/> uses
+        /// (28 px x <paramref name="size"/>), with the same ink shadow.
+        /// </summary>
+        private void DrawPreviewIcon(SpriteBatch spriteBatch, Vector2 center, UIPreviewIcon icon, Color color, float size = 1f)
+        {
+            var glyphs = UIPreviewIconLayout.Glyphs(icon);
+            float half = 14f * size;
+            var shadow = new Color(8, 7, 13, 210);
+            foreach (var glyph in glyphs) DrawIconGlyph(spriteBatch, center + new Vector2(2, 3), glyph, shadow, half, false);
+            foreach (var glyph in glyphs) DrawIconGlyph(spriteBatch, center, glyph, color, half, true);
+        }
+
+        private void DrawIconGlyph(SpriteBatch spriteBatch, Vector2 center, UIPreviewGlyph glyph, Color color, float half, bool showFill)
+        {
+            Texture2D mask = MaskFor(glyph.Shape);
+            int maskSize = mask.Width;
+            Vector2 position = center + glyph.Offset * half;
+            Vector2 scale = glyph.Size * half / maskSize;
+            var origin = new Vector2(maskSize / 2f);
+            bool partial = showFill && glyph.Fill > 0f && glyph.Fill < 1f;
+            if (!partial)
+            {
+                spriteBatch.Draw(mask, position, null, color, glyph.Rotation, origin, scale, SpriteEffects.None, 0f);
+                return;
+            }
+            // Partial fill: the whole glyph dim, then its bottom part bright.
+            spriteBatch.Draw(mask, position, null, color * .28f, glyph.Rotation, origin, scale, SpriteEffects.None, 0f);
+            int top = (int)(maskSize * (1f - glyph.Fill));
+            var source = new Rectangle(0, top, maskSize, maskSize - top);
+            spriteBatch.Draw(mask, position, source, color, glyph.Rotation, new Vector2(origin.X, origin.Y - top), scale, SpriteEffects.None, 0f);
+        }
+
+        private Texture2D MaskFor(UIPreviewShape shape) => shape switch
+        {
+            UIPreviewShape.Triangle => _trianglePreviewMask,
+            UIPreviewShape.Diamond => _diamondPreviewMask,
+            UIPreviewShape.Circle => _circlePreviewMask,
+            UIPreviewShape.Pentagon => _pentagonPreviewMask,
+            UIPreviewShape.Hexagon => _hexagonPreviewMask,
+            UIPreviewShape.Plus => _plusPreviewMask,
+            _ => _extraPreviewMasks.TryGetValue(shape, out var extraMask) ? extraMask : _octagonPreviewMask
+        };
+
+        /// <summary>An entry's rank icon when the menu supplies one, otherwise its plain preview shape.</summary>
+        private void DrawEntryPreview(SpriteBatch spriteBatch, UISelectionMenuComponent menu, int index, Vector2 center, Color color, float size, UIPreviewShape fallback = UIPreviewShape.None)
+        {
+            if (menu.EntryPreviewIcons != null && index < menu.EntryPreviewIcons.Length && menu.EntryPreviewIcons[index].IsSet)
+            {
+                DrawPreviewIcon(spriteBatch, center, menu.EntryPreviewIcons[index], color, size);
+                return;
+            }
+            UIPreviewShape shape = menu.EntryPreviewShapes != null && index < menu.EntryPreviewShapes.Length ? menu.EntryPreviewShapes[index] : fallback;
+            if (shape != UIPreviewShape.None) DrawPreviewShape(spriteBatch, center, shape, color, size);
+        }
+
         private static Texture2D CreateTrianglePreviewMask(GraphicsDevice graphicsDevice)
         {
             const int size = 256, samples = 3; // big: card icons are drawn up to ~350 px on a 1440p screen
@@ -712,6 +769,34 @@ namespace ECS_Base.Mechanics.UI.Systems
             {
                 float length = point.Length();
                 return (length <= .82f && length >= .56f) || (shape == UIPreviewShape.Bullseye && length <= .32f);
+            }
+            if (shape == UIPreviewShape.RoundedSquare) return IsRoundedPolygon(point, new[] { new Vector2(-.62f, -.62f), new Vector2(.62f, -.62f), new Vector2(.62f, .62f), new Vector2(-.62f, .62f) }, .14f);
+            if (shape == UIPreviewShape.Capsule) return DistanceToSegment(point, new Vector2(0f, -.56f), new Vector2(0f, .56f)) <= .3f;
+            if (shape == UIPreviewShape.Chevron)
+                return DistanceToSegment(point, new Vector2(-.6f, .26f), new Vector2(0f, -.3f)) <= .17f || DistanceToSegment(point, new Vector2(0f, -.3f), new Vector2(.6f, .26f)) <= .17f;
+            if (shape == UIPreviewShape.Slash) return DistanceToSegment(point, new Vector2(-.3f, .62f), new Vector2(.3f, -.62f)) <= .15f;
+            // Full-width bar: drawn stretched (UIPreviewGlyph.Size), so it is a plain rectangle that scales without distortion.
+            if (shape == UIPreviewShape.Bar) return MathF.Abs(point.Y) <= .9f && MathF.Abs(point.X) <= .97f;
+            if (shape == UIPreviewShape.Arc)
+            {
+                // One quarter of a ring (top-right), with a small gap at each end so rotated copies read as segments.
+                float length = point.Length();
+                float angle = MathF.Atan2(point.Y, point.X);
+                return length >= .56f && length <= .86f && angle >= -MathF.PI / 2f + .2f && angle <= -.2f;
+            }
+            if (shape == UIPreviewShape.Fork)
+                return DistanceToSegment(point, new Vector2(-.55f, 0f), new Vector2(.55f, -.55f)) <= .14f || DistanceToSegment(point, new Vector2(-.55f, 0f), new Vector2(.55f, .55f)) <= .14f;
+            if (shape == UIPreviewShape.Hook)
+            {
+                // A ")" curve: part of a big circle left of the glyph.
+                Vector2 c = new Vector2(-1.17f, 0f);
+                float angle = MathF.Atan2(point.Y - c.Y, point.X - c.X);
+                return MathF.Abs(angle) <= .66f && MathF.Abs(Vector2.Distance(point, c) - 1.3f) <= .14f;
+            }
+            if (shape == UIPreviewShape.ThinRing)
+            {
+                float length = point.Length();
+                return length >= .76f && length <= .92f;
             }
             if (shape == UIPreviewShape.Star)
                 return MathF.Pow(MathF.Abs(point.X), .55f) + MathF.Pow(MathF.Abs(point.Y), .55f) <= MathF.Pow(.86f, .55f);
@@ -807,8 +892,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 bool selected = menu.SelectedIndex == i;
                 DrawPanel(spriteBatch, card, selected ? new Color(42, 61, 90, 250) : new Color(23, 26, 37, 244), selected ? new Color(210, 238, 255) : new Color(83, 91, 109));
                 Color color = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White;
-                UIPreviewShape shape = menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length ? menu.EntryPreviewShapes[i] : UIPreviewShape.RoundedSquare;
-                DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Y + 105), shape, color, 4.8f);
+                DrawEntryPreview(spriteBatch, menu, i, new Vector2(card.Center.X, card.Y + 105), color, 4.8f, UIPreviewShape.RoundedSquare);
                 DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 18, card.Y + 185, card.Width - 36, 65), selected ? Color.White : new Color(219, 224, 233), 1.1f);
                 if (menu.Details != null && i < menu.Details.Length)
                     DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 28, card.Y + 272, card.Width - 56, 105), selected ? new Color(225, 233, 245) : new Color(177, 185, 199), .78f);

@@ -130,6 +130,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ProjectileTravelSystem());
             systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
             systemManager.AddSystem(new ArenaDeathSystem());
+            systemManager.AddSystem(new ArenaCritFeedbackSystem());
             systemManager.AddSystem(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
             systemManager.AddSystem(new ArenaStyleChainSystem());
