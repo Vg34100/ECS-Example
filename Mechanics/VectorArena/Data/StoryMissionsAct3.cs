@@ -110,7 +110,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Objective = "SILENCE THE CHORUS",
                 Script = new ChorusMission(), Boss = ArenaBossKind.Chorus,
                 Sector = new Rectangle(0, 0, 1800, 1200), PlayerSpawn = new Vector2(886, 1010),
-                Accent = new Color(236, 92, 214), ParSeconds = 240f,
+                // Walls stay a dim violet: magenta belongs to the Chorus fragments.
+                Accent = new Color(96, 70, 128), ParSeconds = 240f,
                 Opening = new[] { Chorus("you came all this way to be quiet with us."), Nova("Not quiet. Loud. Show them, VECTOR.") },
                 Triggers = new[]
                 {
