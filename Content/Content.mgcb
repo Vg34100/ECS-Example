@@ -32,9 +32,6 @@
 /processorParam:TextureFormat=Color
 /build:monochrome_tilemap_packed.png
 
-# #begin Presentation.fx
-# /importer:EffectImporter
-# /processor:EffectProcessor
-# /build:Presentation.fx
+# Presentation.fx is built from Shaders.mgcb (Windows only).
 
 

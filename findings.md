@@ -88,7 +88,8 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Symptom:** `ContentLoadException: Presentation.xnb` on launch in a new clone/worktree; old checkouts worked from a stale `bin/` file.
 - **Cause:** `Presentation.fx` is commented out of `Content.mgcb` (it only compiles with the Windows toolchain, and Linux builds/tests build content), so nothing produces the `.xnb`.
 - **Fix:** `Game1` runs without the CRT filter if the effect is missing. To get the filter, compile it on Windows: `dotnet mgcb /platform:DesktopGL /profile:Reach /outputDir:<tmp> /importer:EffectImporter /processor:EffectProcessor /build:Content\Presentation.fx` and copy the `.xnb` into `bin/Debug/net6.0/Content/`.
-- **Guardrail:** Don't re-enable the shader in `Content.mgcb` without a Linux-safe path; validate shader edits with the Windows `mgcb` command above.
+- **Fix (2026-12-04, proper):** the effect now lives in `Content/Shaders.mgcb`, referenced from the csproj only when `$(OS)` is `Windows_NT` (`EnableMGCBItems=false`, both .mgcb files listed explicitly). Every Windows build compiles `Presentation.xnb` from source; Linux/WSL builds and tests skip it.
+- **Guardrail:** never put effects in `Content.mgcb` (Linux builds it). New shaders go in `Shaders.mgcb`. A new .mgcb file must be listed in the csproj (globbing is off).
 
 ### The game is a fixed 1280x720 frame
 

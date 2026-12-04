@@ -29,6 +29,15 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ECS-Base.Tests" />
   </ItemGroup>
+  <!-- Content: list .mgcb files explicitly so the shader one can be Windows-only
+       (effects need the Windows toolchain; WSL/Linux builds and tests skip it). -->
+  <PropertyGroup>
+    <EnableMGCBItems>false</EnableMGCBItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <MonoGameContentReference Include="Content\Content.mgcb" />
+    <MonoGameContentReference Include="Content\Shaders.mgcb" Condition="'$(OS)' == 'Windows_NT'" />
+  </ItemGroup>
   <Target Name="RestoreDotnetTools" BeforeTargets="Restore">
     <Message Text="Restoring dotnet tools" Importance="High" />
     <Exec Command="dotnet tool restore" />

@@ -1,0 +1,20 @@
+
+#----------------------------- Global Properties ----------------------------#
+# Effects only compile with the Windows MonoGame toolchain, so this file is
+# built on Windows only (see ECS-Base.csproj). Its output lands in Content/
+# next to Content.mgcb's. Linux builds (WSL tests) skip it; Game1 then runs
+# without the CRT filter.
+
+/outputDir:bin/$(Platform)
+/intermediateDir:obj/$(Platform)
+/platform:DesktopGL
+/config:
+/profile:Reach
+/compress:False
+
+#---------------------------------- Content ---------------------------------#
+
+#begin Presentation.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:Presentation.fx
