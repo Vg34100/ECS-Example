@@ -160,6 +160,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Cause:** `StoryProgress.Store` is static and each test class swaps it in its constructor; xUnit runs classes in parallel.
 - **Guardrail:** Every test class that swaps `StoryProgress.Store` (or `StoryProgress.Campaign`) is in `[Collection("StoryProgress")]`.
 
+### False Mind creepers drifted off their orbit after being shot
+
+- **Symptom:** In the False Mind's first (shielded) wave, the 20 creepers moved unpredictably: once shot they slid off to one side of their ring, lunged sideways or overshot, and kept dragging off-centre for the rest of the fight; on top of that about ten of them lunged per second at random, homing, with no tell.
+- **Cause:** Creepers carried a `VelocityComponent` but nothing ever reset it (their orbit wrote the position directly). Creepers are not `ArenaEnemyComponent`s, so `ArenaProjectileHitPolicy` fell back to the shared default knockback (140 px/s, decay 10) on every hit; `KnockbackSystem` adds the decaying knockback into velocity each frame, so one hit left a permanent ~400-840 px/s velocity that `CollisionSystem` integrated every frame while the orbit lerp pulled back (logged: `vel=(419, 8.7)` forever after one hit). Each further hit stacked more. Their lunges were per-creeper random timers that homed on the player.
+- **Fix:** Creepers are kinematic: no `VelocityComponent` (and `ArenaBrainSystem` drops any `KnockbackComponent`). They hold evenly spaced slots on an ellipse turning at a constant rate, return to their slot at a capped 300 px/s (after a teleport or a lunge), are snapped onto their slot on the first frame, and freeze while the game is paused/suspended. Lunges are scheduled by the body: every .55 s the ready creeper nearest the player (within 300 px) winds up .4 s (`AttackWindupComponent` glow + lane telegraph, direction locked), then dashes straight. Covered by `FalseMindTests`.
+- **Guardrail:** An entity whose system writes its position directly must not carry a `VelocityComponent` (or must zero it every frame): the shared knockback/integration path will otherwise move it. Minion attacks get a wind-up and a locked direction, never random timers that home.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

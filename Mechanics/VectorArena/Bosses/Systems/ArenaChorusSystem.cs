@@ -180,7 +180,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (destination == Vector2.Zero) return;
             state.PendingDestination = Vector2.Zero;
             world.AddComponent(core, state);
-            foreach (var ghost in ArenaBossFactory.SpawnBrainGhosts(world, core, destination, state.Hard ? 6 : 4))
+            foreach (var ghost in ArenaBossFactory.SpawnBrainGhosts(world, core, destination, state.Hard ? 6 : 4, ArenaBossPatternActions.AreaOf(world, core)))
             {
                 var visual = world.GetComponent<ArenaVisualComponent>(ghost);
                 visual.FillColor = new Color(250, 214, 246);

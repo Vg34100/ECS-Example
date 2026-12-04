@@ -53,10 +53,10 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                     SetVelocity(world, source, WatcherDashDirection(world, source, sourceCenter) * 35f);
                     return true;
                 case ArenaBossRecipes.MindTeleportTell:
-                    BeginBrainTeleportTell(world, source, 210f, 275f, request.Magnitude, area);
+                    BeginBrainTeleportTell(world, source, 210f, 275f, request.Magnitude, area, color, clones: false);
                     return true;
                 case ArenaBossRecipes.MindCloneTell:
-                    BeginBrainTeleportTell(world, source, 185f, 245f, request.Magnitude, area);
+                    BeginBrainTeleportTell(world, source, 185f, 245f, request.Magnitude, area, color, clones: true);
                     return true;
                 case ArenaBossRecipes.MindTeleport:
                     if (source != null && world.TryGetComponent<ArenaBrainStateComponent>(source, out var teleporting) && world.TryGetComponent<PositionComponent>(source, out var position))
@@ -68,7 +68,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 case ArenaBossRecipes.MindClones:
                     if (source != null && world.TryGetComponent<ArenaBrainStateComponent>(source, out var cloning))
                     {
-                        ArenaBossFactory.SpawnBrainGhosts(world, source, cloning.PendingDestination, cloning.GhostCells);
+                        ArenaBossFactory.SpawnBrainGhosts(world, source, cloning.PendingDestination, cloning.GhostCells, area);
                         cloning.PendingDestination = Vector2.Zero;
                         world.AddComponent(source, cloning);
                     }
@@ -173,7 +173,9 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
             if (core == null || !world.TryGetComponent<ArenaChorusStateComponent>(core, out var state)) return;
             state.PendingDestination = PickSpotNear(world, 200f, 270f, area);
             world.AddComponent(core, state);
-            ArenaBossFactory.SpawnTelegraph(world, state.PendingDestination, 64f, telegraphSeconds);
+            // Same telegraph on every cell the core and its ghost cores will appear on (see ArenaChorusSystem.Blink).
+            ArenaBossFactory.TelegraphBrainCells(world, ArenaBossFactory.BrainCloneCells(state.PendingDestination, state.Hard ? 6 : 4, area),
+                telegraphSeconds, ArenaBossFactory.ChorusMagenta);
         }
 
         private static Vector2 PickSpotNear(World world, float minimumDistance, float maximumDistance, Rectangle area)
@@ -217,14 +219,21 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
             return direction;
         }
 
-        /// <summary>Picks a False Mind teleport spot near the player (12 tries to keep its distance) and telegraphs it.</summary>
-        private static void BeginBrainTeleportTell(World world, Entity brain, float minimumDistance, float maximumDistance, float telegraphSeconds, Rectangle area)
+        /// <summary>
+        /// Picks a False Mind teleport spot near the player (12 tries to keep its distance) and telegraphs every spot a
+        /// body will appear on: the one destination for a teleport, every cell for a clone split (the real body and
+        /// each ghost get the same marker, so none can be told apart). The body itself glows through the wind-up
+        /// (the tell steps are Windup steps and the body has an AttackWindupComponent).
+        /// </summary>
+        private static void BeginBrainTeleportTell(World world, Entity brain, float minimumDistance, float maximumDistance, float telegraphSeconds, Rectangle area, Color color, bool clones)
         {
             if (brain == null || !world.TryGetComponent<ArenaBrainStateComponent>(brain, out var state)) return;
             Vector2 destination = PickSpotNear(world, minimumDistance, maximumDistance, area);
             state.PendingDestination = destination;
             world.AddComponent(brain, state);
-            ArenaBossFactory.SpawnTelegraph(world, destination, 64f, telegraphSeconds);
+            Vector2[] cells = clones ? ArenaBossFactory.BrainCloneCells(destination, state.GhostCells, area) : new[] { destination };
+            ArenaBossFactory.TelegraphBrainCells(world, cells, telegraphSeconds, color);
+            VectorAudioService.PlayWarning();
         }
 
         private static void SetVelocity(World world, Entity entity, Vector2 value)

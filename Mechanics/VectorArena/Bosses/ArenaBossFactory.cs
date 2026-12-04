@@ -8,6 +8,7 @@ using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Systems;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Bosses
@@ -43,22 +44,74 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
             }
         }
 
-        /// <summary>Places the real False Mind in a random cell and mirrors it with ghosts (three by default; more cells
-        /// = a ring of them). Returns the ghosts. The body is 92x92, like the ghosts.</summary>
-        public static System.Collections.Generic.List<Entity> SpawnBrainGhosts(World world, Entity brain, Vector2 center, int cellCount = 4)
+        /// <summary>Half the size of a False Mind body or ghost (92x92).</summary>
+        public const float BrainHalf = 46f;
+        /// <summary>Radius of the destination telegraph: a ring just around one 92x92 body.</summary>
+        public const float BrainTelegraphRadius = 52f;
+        /// <summary>Ghost lunge: wind-up, then a locked straight dash.</summary>
+        public const float GhostLungeWindup = .35f, GhostLungeTime = .46f, GhostLungeSpeed = 345f;
+
+        /// <summary>
+        /// Where the bodies of a clone split appear (centers): a 2x2 block for up to four cells, else a ring, each kept
+        /// inside <paramref name="bounds"/> when given. The telegraph and the split both use this, so every destination
+        /// is marked before anything appears there.
+        /// </summary>
+        public static Vector2[] BrainCloneCells(Vector2 center, int cellCount, Rectangle? bounds = null)
         {
-            var spawned = new System.Collections.Generic.List<Entity>();
-            Vector2[] cells = cellCount <= 4
+            Vector2[] offsets = cellCount <= 4
                 ? new[]
                 {
                     new Vector2(-58f, -58f), new Vector2(58f, -58f),
                     new Vector2(-58f, 58f), new Vector2(58f, 58f)
                 }
                 : RingCells(cellCount, 30f * cellCount);
+            var cells = new Vector2[offsets.Length];
+            if (bounds is Rectangle area)
+            {
+                // Shift the whole layout inside first (keeps the cells apart); per-cell clamping is only the fallback.
+                float extentX = 0f, extentY = 0f;
+                foreach (var offset in offsets) { extentX = Math.Max(extentX, Math.Abs(offset.X)); extentY = Math.Max(extentY, Math.Abs(offset.Y)); }
+                float marginX = extentX + BrainHalf + 4f, marginY = extentY + BrainHalf + 4f;
+                if (area.Width > marginX * 2f) center.X = MathHelper.Clamp(center.X, area.Left + marginX, area.Right - marginX);
+                if (area.Height > marginY * 2f) center.Y = MathHelper.Clamp(center.Y, area.Top + marginY, area.Bottom - marginY);
+            }
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                Vector2 cell = center + offsets[i];
+                if (bounds is Rectangle box && box.Width > BrainHalf * 2f + 8f && box.Height > BrainHalf * 2f + 8f)
+                {
+                    cell.X = MathHelper.Clamp(cell.X, box.Left + BrainHalf + 4f, box.Right - BrainHalf - 4f);
+                    cell.Y = MathHelper.Clamp(cell.Y, box.Top + BrainHalf + 4f, box.Bottom - BrainHalf - 4f);
+                }
+                cells[i] = cell;
+            }
+            return cells;
+        }
+
+        /// <summary>
+        /// Marks every spot a False Mind body is about to appear on with the same boss landing telegraph, so the real
+        /// one cannot be told from the fakes and each threat can be read before it exists.
+        /// </summary>
+        public static void TelegraphBrainCells(World world, Vector2[] cells, float lifetime, Color color)
+        {
+            foreach (var cell in cells)
+            {
+                var telegraph = world.CreateEntity();
+                world.AddComponent(telegraph, new PositionComponent(cell.X, cell.Y));
+                world.AddComponent(telegraph, new ArenaBossTelegraphComponent(ArenaBossTelegraphShape.Landing, lifetime, BrainTelegraphRadius, color));
+            }
+        }
+
+        /// <summary>Places the real False Mind in a random cell and mirrors it with ghosts (three by default; more cells
+        /// = a ring of them). Returns the ghosts. The body is 92x92, like the ghosts.</summary>
+        public static System.Collections.Generic.List<Entity> SpawnBrainGhosts(World world, Entity brain, Vector2 center, int cellCount = 4, Rectangle? bounds = null)
+        {
+            var spawned = new System.Collections.Generic.List<Entity>();
+            Vector2[] cells = BrainCloneCells(center, cellCount, bounds);
             int realIndex = Random.Shared.Next(cells.Length);
             if (world.TryGetComponent<PositionComponent>(brain, out var brainPosition))
             {
-                brainPosition.Value = center + cells[realIndex] - new Vector2(46f, 46f);
+                brainPosition.Value = cells[realIndex] - new Vector2(BrainHalf, BrainHalf);
                 world.AddComponent(brain, brainPosition);
             }
             for (int i = 0; i < cells.Length; i++)
@@ -66,10 +119,11 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 if (i == realIndex) continue;
                 var ghost = world.CreateEntity();
                 Vector2 offset = cells[i] - cells[realIndex];
-                Vector2 ghostPosition = center + cells[i] - new Vector2(46f, 46f);
+                Vector2 ghostPosition = cells[i] - new Vector2(BrainHalf, BrainHalf);
                 world.AddComponent(ghost, new PositionComponent(ghostPosition.X, ghostPosition.Y));
                 world.AddComponent(ghost, new ColliderComponent(new Rectangle(0, 0, 92, 92), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(ghost, new ArenaBrainGhostComponent(brain.Id, offset, 2.5f));
+                world.AddComponent(ghost, new AttackWindupComponent(GhostLungeWindup));
                 world.AddComponent(ghost, new ArenaVisualComponent(new Vector2(92, 92), new Color(164, 92, 220), Color.Black, 3f, ArenaGlyphType.Octagon));
                 spawned.Add(ghost);
             }
@@ -117,8 +171,9 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
             {
                 var creeper = world.CreateEntity();
                 float angle = i * MathF.Tau / 20f;
-                world.AddComponent(creeper, new PositionComponent(center.X + MathF.Cos(angle) * 118f - 9f, center.Y + MathF.Sin(angle) * 118f - 9f));
-                world.AddComponent(creeper, new VelocityComponent());
+                world.AddComponent(creeper, new PositionComponent(center.X + MathF.Cos(angle) * 118f - 9f, center.Y + MathF.Sin(angle) * 84f - 9f));
+                // No VelocityComponent on purpose: creepers are kinematic (see ArenaBrainCreeperComponent).
+                world.AddComponent(creeper, new AttackWindupComponent(ArenaBrainSystem.CreeperWindup));
                 world.AddComponent(creeper, new ColliderComponent(new Rectangle(0, 0, 18, 18), ColliderComponent.ColliderType.Dynamic));
                 world.AddComponent(creeper, new StatsComponent(5f, 1f, 0f, 1f));
                 world.AddComponent(creeper, new EnemyComponent());

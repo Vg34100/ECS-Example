@@ -71,8 +71,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>
         /// The False Mind. SHIELDED (until ArenaBrainSystem sees every creeper dead and requests CLONES), starting at once:
         /// telegraph a teleport near the player, blink there, drift toward the player for 4-4.8 s.
-        /// CLONES: chase (ChaseTargetComponent) for 2.2 s, then forever: freeze on a .72 s telegraph and split into
-        /// the body plus three ghosts, chase 3.1-3.85 s.
+        /// CLONES: chase (ChaseTargetComponent) for 2.2 s, then forever: freeze on a .72 s wind-up (every cell the body
+        /// and its ghosts will appear on is marked) and split into the body plus three ghosts, chase 3.1-3.85 s.
         /// </summary>
         public static BossPatternRecipe FalseMind()
         {
@@ -82,8 +82,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Loops = int.MaxValue,
                 Steps = new[]
                 {
-                    // Coasts: the body is not moving here, and the drift is a position nudge (see ArenaBrainSystem).
-                    new BossPatternStep { Kind = BossStepKind.Coast, Duration = .72f, ActionId = MindTeleportTell, EndActionId = MindTeleport },
+                    // The tell is a Windup (the body glows, facing the player) while the destination is marked; the drift is
+                    // a Coast because it is a position nudge (see ArenaBrainSystem).
+                    new BossPatternStep { Kind = BossStepKind.Windup, Aim = BossAimMode.Target, Duration = .72f, ActionId = MindTeleportTell, EndActionId = MindTeleport },
                     new BossPatternStep { Kind = BossStepKind.Coast, Duration = 4.0f, DurationJitter = .8f, ActionId = MindDrift }
                 }
             };
@@ -93,7 +94,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Steps = new[]
                 {
                     new BossPatternStep { Kind = BossStepKind.Coast, Duration = 2.2f },
-                    new BossPatternStep { Kind = BossStepKind.Hold, Duration = .72f, ActionId = MindCloneTell, EndActionId = MindClones }
+                    new BossPatternStep { Kind = BossStepKind.Windup, Aim = BossAimMode.Target, Duration = .72f, ActionId = MindCloneTell, EndActionId = MindClones }
                 }
             };
             var clones = new BossPatternPhase
@@ -102,7 +103,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Steps = new[]
                 {
                     new BossPatternStep { Kind = BossStepKind.Coast, Duration = 3.1f, DurationJitter = .75f },
-                    new BossPatternStep { Kind = BossStepKind.Hold, Duration = .72f, ActionId = MindCloneTell, EndActionId = MindClones }
+                    new BossPatternStep { Kind = BossStepKind.Windup, Aim = BossAimMode.Target, Duration = .72f, ActionId = MindCloneTell, EndActionId = MindClones }
                 }
             };
             return new BossPatternRecipe { Name = "THE FALSE MIND", Phases = new[] { shielded, clonesOpening, clones }, LoopFrom = 2 };

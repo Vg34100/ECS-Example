@@ -109,8 +109,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(boss, new NavigationAssistComponent());
             world.AddComponent(boss, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .055f, pulseFrequency: 1.35f));
             world.AddComponent(boss, new BossPatternRunnerComponent(ArenaBossRecipes.FalseMind(), arena));
+            world.AddComponent(boss, new AttackWindupComponent(.72f)); // driven by the recipe's Windup tells
             world.AddComponent(boss, new ArenaBrainStateComponent(shielded: true));
-            ArenaBossFactory.SpawnBrainCreepers(world, boss, new Vector2(arena.Center.X, arena.Center.Y));
+            // Around the body, not the arena: they hold their orbit slots from the first frame.
+            ArenaBossFactory.SpawnBrainCreepers(world, boss, ArenaWorld.GetCenter(world, boss, world.GetComponent<PositionComponent>(boss).Value));
             if (hard) world.AddComponent(boss, new PeriodicBossActionComponent(ArenaBossRecipes.MindConfuse, 7f, 4.5f, 2f));
         }
 

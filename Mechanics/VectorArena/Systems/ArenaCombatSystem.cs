@@ -122,8 +122,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(ghostEntity, ghost);
             }
             // Mirrors are intentionally not damageable enemies.  A player shot reveals a
-            // wrong choice by provoking one committed lunge, rather than silently passing
-            // through and making the feint inconsequential.
+            // wrong choice by provoking one committed, telegraphed lunge (ArenaBrainSystem.StartGhostLunge),
+            // rather than silently passing through and making the feint inconsequential.
+            var lunges = new List<Entity>();
             foreach (var projectileEntity in world.Query<ArenaProjectileComponent, PositionComponent, ColliderComponent>())
             {
                 var projectile = world.GetComponent<ArenaProjectileComponent>(projectileEntity);
@@ -132,16 +133,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var ghostEntity in world.Query<ArenaBrainGhostComponent, PositionComponent, ColliderComponent>())
                 {
                     if (!projectileBounds.Intersects(Bounds(world, ghostEntity))) continue;
-                    var ghost = world.GetComponent<ArenaBrainGhostComponent>(ghostEntity);
-                    Vector2 origin = Bounds(world, ghostEntity).Center.ToVector2();
-                    Vector2 direction = playerBounds.Center.ToVector2() - origin;
-                    ghost.DashDirection = direction.LengthSquared() > .001f ? Vector2.Normalize(direction) : Vector2.UnitX;
-                    ghost.DashRemaining = .46f;
-                    world.AddComponent(ghostEntity, ghost);
+                    lunges.Add(ghostEntity);
                     removals.Add(projectileEntity);
                     break;
                 }
             }
+            // StartGhostLunge creates a telegraph entity: never inside the live queries above.
+            foreach (var ghostEntity in lunges.Distinct())
+                ArenaBrainSystem.StartGhostLunge(world, ghostEntity, playerBounds.Center.ToVector2());
             foreach (var creeperEntity in world.Query<ArenaBrainCreeperComponent, PositionComponent, ColliderComponent>())
             {
                 var creeper = world.GetComponent<ArenaBrainCreeperComponent>(creeperEntity);
