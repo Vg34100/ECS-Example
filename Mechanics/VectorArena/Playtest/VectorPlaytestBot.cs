@@ -12,6 +12,7 @@ using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.UI.Systems;
 using System.Linq;
+using ECS_Base.Mechanics.Tutorial.Systems;
 
 namespace ECS_Base.Mechanics.VectorArena.Playtest
 {
@@ -20,6 +21,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// Bots: "default" fires nonstop; "passive" fires in short bursts so enemies live long enough to show their tells;
     /// "reckless" walks into enemies and never dodges, to film getting hit (hit feedback, i-frames);
     /// "settings" never plays: it opens Settings, then Controls, and rebinds Dash to Space (in the sandboxed save) for footage.
+    /// "tutorial" queues the Arcade first-run tutorial and plays through it (every other bot skips it with [TAB]).
+    /// "tutorial" queues the Arcade first-run tutorial and plays through it (every other bot skips it with [TAB]).
     /// Dev shortcut: "boss-&lt;kind&gt;" (eye, worm, brain, king, insect) jumps straight to that boss's wave;
     /// "hardboss-&lt;kind&gt;" does the same with Arcade Hard Mode on.
     /// Gameplay input goes through the player's bindings (<see cref="VectorControls"/>), and menu clicks through the UI scale.
@@ -29,6 +32,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private readonly bool _passive;
         private readonly bool _reckless;
         private readonly bool _settingsTour;
+        private readonly bool _tutorial;
+        private bool _tutorialQueued;
+        private string _tutorialStep;
+        private float _tutorialStepStart;
+        private float _nextSkip;
+        private bool _pressToggle;
         private int _tourStep;
         private float _nextMenuAction;
         private int _homeClicks;
@@ -53,6 +62,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             int dash = lower.IndexOf("boss-", StringComparison.Ordinal);
             if (dash >= 0 && Enum.TryParse(lower.Substring(dash + 5), true, out ArenaBossKind kind)) _bossWarp = kind;
             _settingsTour = string.Equals(name, "settings", StringComparison.OrdinalIgnoreCase);
+            _tutorial = string.Equals(name, "tutorial", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Dev-only: turn on Hard Mode before the run, then put the run on the chosen boss's wave.</summary>
@@ -116,6 +126,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 : "playing";
             if (state != _lastState) { Log(world, time, $"state: {state}"); _lastState = state; }
             WarpToBoss(world, state, time);
+            if ((_tutorial || _scenario.QueueTutorial) && !_tutorialQueued) { ArenaTutorial.RequestReplay(); _tutorialQueued = true; Log(world, time, "tutorial queued"); }
+
+            // The sandboxed saves may or may not have seen the tutorial: only the "tutorial" bot plays it, the rest skip.
+            if (state == "playing" && !_tutorial && TutorialSequenceSystem.IsRunning(world))
+            {
+                if (time >= _nextSkip) { input.Tap(Keys.Tab); _nextSkip = time + .5f; Log(world, time, "skip tutorial"); }
+                return;
+            }
 
             if (_settingsTour) { SettingsTour(time, input); return; }
 
@@ -149,7 +167,49 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
 
             if (!TryGetPlayer(world, out var player, out Vector2 self)) { input.ReleaseAll(); return; }
             foreach (var line in _scenario.Step(world, player, self, time)) Log(world, time, line);
+            if (_tutorial && TutorialSequenceSystem.IsRunning(world)) { PlayTutorial(world, time, input, player, self); return; }
             Fight(world, time, input, player, self);
+        }
+
+        /// <summary>Does what each tutorial step asks, after a short pause so the prompt is readable in the footage.</summary>
+        private void PlayTutorial(World world, float time, BotInput input, Entity player, Vector2 self)
+        {
+            string step = TutorialSequenceSystem.CurrentStepId(world);
+            if (step != _tutorialStep) { _tutorialStep = step; _tutorialStepStart = time; Log(world, time, $"tutorial step: {step}"); }
+            float onStep = time - _tutorialStepStart;
+            var controls = VectorControls.Map;
+            _pressToggle = !_pressToggle;
+            switch (step)
+            {
+                case ArenaTutorial.Move:
+                    // Loops around the arena centre.
+                    float angle = time * 1.7f;
+                    input.Hold(controls, VectorControls.MoveRight, onStep > .6f && MathF.Cos(angle) > .3f);
+                    input.Hold(controls, VectorControls.MoveLeft, onStep > .6f && MathF.Cos(angle) < -.3f);
+                    input.Hold(controls, VectorControls.MoveDown, onStep > .6f && MathF.Sin(angle) > .3f);
+                    input.Hold(controls, VectorControls.MoveUp, onStep > .6f && MathF.Sin(angle) < -.3f);
+                    break;
+                case ArenaTutorial.Secondary:
+                    Fight(world, time, input, player, self);
+                    input.Hold(controls, VectorControls.Fire, false);
+                    input.Hold(controls, VectorControls.Secondary, onStep > 1.2f);
+                    break;
+                case ArenaTutorial.Dash:
+                    Fight(world, time, input, player, self);
+                    input.Hold(controls, VectorControls.Fire, false);
+                    if (onStep > 1.6f) input.Hold(controls, VectorControls.MoveRight, true);
+                    input.Hold(controls, VectorControls.Dash, onStep > 1.6f && _pressToggle);
+                    break;
+                case ArenaTutorial.Ability:
+                    Fight(world, time, input, player, self);
+                    input.Hold(controls, VectorControls.Fire, false);
+                    input.Hold(controls, VectorControls.Ability, onStep > 1.8f && _pressToggle);
+                    break;
+                default: // fire, good luck
+                    Fight(world, time, input, player, self);
+                    if (onStep < .8f) input.Hold(controls, VectorControls.Fire, false);
+                    break;
+            }
         }
 
         private void Fight(World world, float time, BotInput input, Entity player, Vector2 self)

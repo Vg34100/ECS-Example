@@ -122,6 +122,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
             systemManager.AddSystem(new ArenaStyleChainSystem());
             systemManager.AddSystem(new ArenaPickupSystem());
+            // First-run Arcade tutorial (shared Tutorial mechanic, Vector steps). Before ArenaRunSystem: waves wait for it.
+            systemManager.AddSystem(new ArenaTutorialSystem(arena));
             systemManager.AddSystem(new ArenaRunSystem(arena));
             systemManager.AddSystem(new ArenaBossSystem(arena));
             systemManager.AddSystem(new ScaleWithHealthSystem());

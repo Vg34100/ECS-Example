@@ -40,5 +40,10 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public VectorControlBindings KeyBindings { get; set; } = new VectorControlBindings();
         /// <summary>Rebindable actions (<see cref="VectorControls"/>): action name to two slots ("Key:W", "Mouse:Left", "" = none). Null = defaults.</summary>
         public System.Collections.Generic.Dictionary<string, string[]> Bindings { get; set; }
+
+        // Tutorial
+        /// <summary>The Arcade controls tutorial was finished or skipped. Missing in older files = false
+        /// (then <c>ArenaTutorial.ShouldAutoStart</c> still only shows it to players who never scored).</summary>
+        public bool ArcadeTutorialDone { get; set; } = false;
     }
 }
