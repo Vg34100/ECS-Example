@@ -8,7 +8,7 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - **Symptom:** A controller player could not reliably direct bullets with the right stick.
 - **Cause:** When the stick returned to neutral, mouse aim immediately became the active aim source, creating a hidden competing input device.
-- **Fix:** A connected controller exclusively owns aim. The right stick updates aim when deflected using a stick-scale threshold (not the mouse's world-distance threshold) and otherwise preserves its last direction. Right trigger is primary fire; A/X is dash.
+- **Fix:** A connected controller exclusively owns aim. The right stick updates aim when deflected using a stick-scale threshold (not the mouse's world-distance threshold) and otherwise preserves its last direction. Right trigger is primary fire; LB is dash (was A/X in an older version).
 - **Guardrail:** Never merge a connected controller's aim with a live mouse fallback in the same frame.
 
 ### Dead enemies could still damage the player
