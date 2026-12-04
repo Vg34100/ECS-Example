@@ -57,7 +57,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new TargetSelectionSystem());
             systemManager.AddSystem(new TargetedAttackSystem());
             systemManager.AddSystem(new PatternAttackSystem());
+            systemManager.AddSystem(new OrbitDecaySystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new TargetMovementSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new EscortAllySystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new LeapAttackSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ProximityFuseSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new TimedLineAttackSystem(ArenaEnemyAi.IsSuspended,
@@ -85,6 +87,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));
             systemManager.AddSystem(new ArenaAttachedHazardSystem());
             systemManager.AddSystem(new TelegraphedHazardSystem(statsSystem,
+                (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) ArenaImpactFeedback.PlayerHurt(w, target, direction); }));
+            systemManager.AddSystem(new LinkedBeamSystem(statsSystem, ArenaEnemyAi.IsSuspended,
                 (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) ArenaImpactFeedback.PlayerHurt(w, target, direction); }));
             systemManager.AddSystem(new ArenaProjectileSystem());
             systemManager.AddSystem(new ReturnToOwnerSystem());

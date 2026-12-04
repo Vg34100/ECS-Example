@@ -36,6 +36,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             ArenaEnemyRole.Orbiter => new(new Vector2(24, 24), new Color(73, 214, 174), 74f, 3f, 115f, ArenaGlyphType.Pentagon),
             ArenaEnemyRole.Warder => new(new Vector2(31, 31), new Color(68, 168, 126), 34f, 7f, 135f, ArenaGlyphType.Pentagon),
             ArenaEnemyRole.Spikes => new(new Vector2(25, 25), new Color(55, 59, 72), 0f, 14f, 0f, ArenaGlyphType.Square),
+            ArenaEnemyRole.Sweeper => new(new Vector2(26, 26), new Color(22, 19, 30), 0f, 6f, 0f, ArenaGlyphType.Diamond),
             ArenaEnemyRole.Tank => new(new Vector2(33, 33), new Color(183, 132, 99), 27f, 15f, 0f, ArenaGlyphType.Octagon),
             _ => new(new Vector2(24, 24), new Color(225, 92, 109), 62f, 2f, 0f, ArenaGlyphType.Triangle)
         };

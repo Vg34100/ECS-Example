@@ -25,9 +25,25 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 case ArenaEnemyRole.Seeker:
                 case ArenaEnemyRole.Splitter:
                 case ArenaEnemyRole.Tank:
-                case ArenaEnemyRole.Shielder:
-                case ArenaEnemyRole.Warder:
                     AddChase(world, enemy, definition.Speed);
+                    break;
+
+                case ArenaEnemyRole.Shielder:
+                    // Guards one fighter from behind (relative to the player); the shield follows the escort's ward.
+                    AddNavigation(world, enemy);
+                    world.AddComponent(enemy, new EscortAllyComponent(Faction.Enemy, ShielderEscortSpeed, ShielderEscortDistance, SupportFallbackDistance));
+                    break;
+
+                case ArenaEnemyRole.Warder:
+                    // Trails the nearest cluster of fighters so its field covers them.
+                    AddNavigation(world, enemy);
+                    world.AddComponent(enemy, new EscortAllyComponent(Faction.Enemy, WarderEscortSpeed, WarderEscortDistance, SupportFallbackDistance,
+                        EscortMode.Group, WarderGroupRadius));
+                    break;
+
+                case ArenaEnemyRole.Sweeper:
+                    // Its beam needs a partner, so the pair is linked by LinkSweeperPair after both ends exist.
+                    world.AddComponent(enemy, new AnchoredComponent());
                     break;
 
                 case ArenaEnemyRole.Shooter:
@@ -53,6 +69,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 case ArenaEnemyRole.Orbiter:
                     AddNavigation(world, enemy);
                     world.AddComponent(enemy, new OrbitTargetComponent(definition.Speed, definition.PreferredRange));
+                    world.AddComponent(enemy, new OrbitDecayComponent(OrbiterDecayRate, OrbiterMinRadius));
                     break;
 
                 case ArenaEnemyRole.Charger:
@@ -92,9 +109,24 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             if (role == ArenaEnemyRole.Shielder)
                 world.AddComponent(enemy, new NearbyAllyProtectionComponent(definition.PreferredRange, .28f, 0f, Faction.Enemy));
             if (role == ArenaEnemyRole.Warder)
-                world.AddComponent(enemy, new AreaAllyProtectionComponent(definition.PreferredRange, .28f, .68f, Faction.Enemy));
+                world.AddComponent(enemy, new AreaAllyProtectionComponent(definition.PreferredRange, .28f, WarderDamageMultiplier, Faction.Enemy));
             if (role == ArenaEnemyRole.Splitter)
                 world.AddComponent(enemy, new SplitOnDeathComponent(3, new Vector2(12, 12), 2f, 92f));
+        }
+
+        /// <summary>Enemies inside a Warder's field take this fraction of damage (0.5 = half damage).</summary>
+        public const float WarderDamageMultiplier = .5f;
+        public const float ShielderEscortSpeed = 92f, ShielderEscortDistance = 54f;
+        public const float WarderEscortSpeed = 76f, WarderEscortDistance = 70f, WarderGroupRadius = 170f;
+        /// <summary>Support units with nothing left to guard keep this far from the player.</summary>
+        public const float SupportFallbackDistance = 230f;
+        public const float OrbiterDecayRate = 4f, OrbiterMinRadius = 52f;
+        public const float SweeperBeamHalfWidth = 5f, SweeperBeamDamage = 1f, SweeperBeamWarmup = 1.6f;
+
+        /// <summary>Sweeper ends: a constant beam from <paramref name="a"/> to <paramref name="b"/> that fades in before it hurts.</summary>
+        public static void LinkSweeperPair(World world, Entity a, Entity b)
+        {
+            world.AddComponent(a, new LinkedBeamComponent(b.Id, SweeperBeamHalfWidth, SweeperBeamDamage, Faction.Player, SweeperBeamWarmup));
         }
 
         /// <summary>Hunts the nearest player-side target, routing around walls.</summary>

@@ -4,8 +4,10 @@ using System.Linq;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Camera.Components;
+using ECS_Base.Mechanics.Collision;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Combat.Components;
+using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
@@ -222,6 +224,47 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         private static readonly Color WindupGlow = new Color(255, 238, 196);
+        private static readonly Color BeamCore = new Color(255, 116, 138);
+        private static readonly Color SweeperRim = new Color(196, 202, 222);
+
+        /// <summary>
+        /// Sweeper lanes. Warm-up: a thin line that brightens (and, near the end, blinks unless Reduced Flashing is on),
+        /// so the lane is readable well before it hurts. Live: a solid glowing beam. Drawn under the actors.
+        /// </summary>
+        private void DrawLinkedBeams(World world)
+        {
+            bool steady = ArenaImpactFeedback.ReducedFlashing(world);
+            foreach (var emitter in world.Query<LinkedBeamComponent>())
+            {
+                if (!LinkedBeamSystem.TryGetEnds(world, emitter, out Vector2 a, out Vector2 b)) continue;
+                var beam = world.GetComponent<LinkedBeamComponent>(emitter);
+                if (beam.IsLive)
+                {
+                    DrawLine(a, b, BeamCore * .32f, beam.HalfWidth * 2f + 5f);
+                    DrawLine(a, b, BeamCore * .92f, beam.HalfWidth * 2f - 3f);
+                    DrawLine(a, b, new Color(255, 236, 240, 235), 1.2f);
+                    continue;
+                }
+                float p = beam.WarmupProgress;
+                float alpha = MathHelper.Lerp(.18f, .75f, p);
+                if (!steady && p > .6f && (int)(beam.Elapsed * 10f) % 2 == 0) alpha *= .45f;
+                DrawLine(a, b, BeamCore * alpha, MathHelper.Lerp(1f, 2f, p));
+                // Brackets at both ends close in as the lane arms.
+                float bracket = MathHelper.Lerp(30f, 17f, p);
+                DrawPolygon(Octagon(a, bracket), BeamCore * alpha, 1.2f);
+                DrawPolygon(Octagon(b, bracket), BeamCore * alpha, 1.2f);
+            }
+            // Sweepers are near-black diamonds; a pale rim keeps them visible on the dark floor.
+            foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, ArenaVisualComponent>())
+            {
+                if (world.GetComponent<ArenaEnemyComponent>(entity).Role != ArenaEnemyRole.Sweeper) continue;
+                if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead) continue;
+                var visual = world.GetComponent<ArenaVisualComponent>(entity);
+                Vector2 center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                float r = visual.DisplaySize.X * .5f + 2.5f;
+                DrawPolygon(new[] { center + new Vector2(0f, -r), center + new Vector2(r, 0f), center + new Vector2(0f, r), center + new Vector2(-r, 0f) }, SweeperRim, 1.5f);
+            }
+        }
 
         /// <summary>
         /// I-frames: the player pulses at 6 Hz between full and half opacity (clocked by the timer itself, so it freezes with
@@ -383,9 +426,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Entity target = EntityLookup.Find(world, protection.ProtectedEntityId);
                 if (target == null || !world.TryGetComponent<PositionComponent>(target, out var targetPosition)) continue;
                 Vector2 protectedCenter = ArenaWorld.GetCenter(world, target, targetPosition.Value);
+                // Shield bubble sized to the ward, so big and small enemies read as equally covered.
+                float bubble = EntityBounds.Radius(world, target) + 9f;
                 DrawLine(origin, protectedCenter, new Color(102, 165, 255, 175), 2f);
-                DrawSmoothCircle(protectedCenter, 24f, new Color(34, 43, 52, 52));
-                DrawSmoothCircle(protectedCenter, 21f, new Color(5, 8, 12, 12));
+                DrawSmoothCircle(protectedCenter, bubble, new Color(60, 110, 200, 46));
+                DrawPolygon(Octagon(protectedCenter, bubble), new Color(132, 182, 255, 165), 1.5f);
             }
             foreach (var provider in world.Query<AreaAllyProtectionComponent, PositionComponent, StatsComponent>())
             {
@@ -396,7 +441,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 // than the fuzzy, low-contrast disc it previously read as.
                 DrawSmoothCircle(origin, protection.Radius + 1.5f, new Color(21, 51, 38, 54));
                 DrawSmoothCircle(origin, Math.Max(1f, protection.Radius - 1.5f), new Color(3, 8, 6, 12));
+                DrawPolygon(Octagon(origin, protection.Radius), new Color(98, 191, 126, 70), 1f);
             }
+            DrawLinkedBeams(world);
             // Impact stains deliberately render before projectiles and actors, so deaths leave a little color in the arena.
             foreach (var entity in world.Query<ArenaSplatterComponent, PositionComponent>())
             {

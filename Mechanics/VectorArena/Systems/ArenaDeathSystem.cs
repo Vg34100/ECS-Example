@@ -136,9 +136,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(child, new EnemyComponent());
                 world.AddComponent(child, new FactionComponent(Faction.Enemy));
                 world.AddComponent(child, new DeathDespawnComponent(1f));
-                world.AddComponent(child, new ArenaEnemyComponent(ArenaEnemyRole.Hunter, split.ChildSpeed));
+                // Children are small Seekers: same role, colour and glyph, just tiny and fragile.
+                world.AddComponent(child, new ArenaEnemyComponent(ArenaEnemyRole.Seeker, split.ChildSpeed));
                 ArenaEnemyRecipes.AddChase(world, child, split.ChildSpeed);
-                world.AddComponent(child, new ArenaVisualComponent(new Vector2(12, 12), new Color(213, 150, 239), Color.Black, 1f, ArenaGlyphType.Triangle));
+                world.AddComponent(child, new ArenaVisualComponent(split.ChildSize, ArenaArchetypes.Enemy(ArenaEnemyRole.Seeker).Color, Color.Black, 1f, ArenaGlyphType.Triangle));
+                world.AddComponent(child, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .18f));
             }
         }
 
