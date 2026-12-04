@@ -428,7 +428,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// M09 COLLAPSE: a 12x8 grid of floor sections falls away in waves from the edges (each wave flashes 3.5 s first).
     /// Falling costs 1 HP and puts you back on the nearest solid section. Destroy the three anchor nodes in order (only the
     /// lowest one is exposed), working inward, while Tanks press and Turrets hold the core. Radio ids: collapse-warning,
-    /// edges, anchor-1, anchor-2.
+    /// edges, anchor-1, anchor-2, fell.
     /// </summary>
     public sealed class CollapseMission : StoryMissionScript
     {
@@ -502,7 +502,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             }
             InvulnerabilitySystem.Grant(world, walker, FallInvulnerability);
             VectorAudioService.PlayHit();
-            StoryRadio.Say(world, new[] { StoryLine.Nova("You dropped. Back on solid floor.", 2f) });
+            // Said once per attempt (not called from inside the Story loop, so writing the story back here is safe).
+            if (ArenaStorySystem.TryGetStory(world, out var storyEntity, out var story) && StoryRadio.Fire(world, ref story, "fell"))
+                world.AddComponent(storyEntity, story);
         }
 
         private static List<CollapsingFloorTileComponent> Tiles(World world) =>
@@ -601,7 +603,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// </summary>
     public sealed class DividerMission : StoryMissionScript
     {
-        public const int CorridorTop = 140, CorridorBottom = 580;
+        public const int CorridorTop = 110, CorridorBottom = 610;
         public const float SpawnDelay = 2.5f;
         public static readonly Vector2 ExitPoint = new(4290, 360);
         /// <summary>Alcove x positions in the top and bottom walls (180 px wide pockets).</summary>
@@ -614,8 +616,10 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             var wall = c.Accent;
             var sector = c.Mission.Sector;
             StoryKit.AddOuterWalls(world, sector, wall);
-            AddBand(world, sector, 24, CorridorTop, TopAlcoves, wall);
-            AddBand(world, sector, CorridorBottom, sector.Bottom - 24, BottomAlcoves, wall);
+            // Darker, cooler bands than the Divider's green so its silhouette always reads against the walls.
+            var band = new Color(46, 54, 80);
+            AddBand(world, sector, 24, CorridorTop, TopAlcoves, band);
+            AddBand(world, sector, CorridorBottom, sector.Bottom - 24, BottomAlcoves, band);
             // Gate 1 and its generator.
             StoryKit.AddBlastGate(world, new Rectangle(1600, CorridorTop, 40, CorridorBottom - CorridorTop), 1, new Color(255, 130, 90));
             StoryKit.AddNode(world, new Vector2(1530, 200), nodeKind: 0, index: 1, maxHealth: 50f, new Color(255, 110, 90));

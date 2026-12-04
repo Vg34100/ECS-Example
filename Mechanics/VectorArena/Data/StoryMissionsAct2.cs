@@ -110,6 +110,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                     new StoryTrigger { Id = "edges", Lines = new[] { Chorus("you broke the seal a little. we can feel the edges now.") } },
                     new StoryTrigger { Id = "anchor-1", Lines = new[] { Nova("Anchor down. The next one is exposed.") } },
                     new StoryTrigger { Id = "anchor-2", Lines = new[] { Nova("One anchor left. It's in the core.") } },
+                    new StoryTrigger { Id = "fell", Lines = new[] { Nova("You dropped. I pulled you back onto solid floor.") } },
                 },
                 Debrief = new[]
                 {
@@ -124,7 +125,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Objective = "DESTROY THE DIVIDER",
                 Script = new DividerMission(), Boss = ArenaBossKind.Worm,
                 Sector = new Rectangle(0, 0, 4400, 720), PlayerSpawn = new Vector2(760, 346),
-                Accent = new Color(90, 160, 100), ParSeconds = 180f,
+                Accent = new Color(96, 110, 150), ParSeconds = 180f,
                 RewardWeapons = new[] { ArenaLoadoutWeapon.Lance },
                 Opening = new[] { Nova("The Divider guards the way down. It splits; don't let the pieces surround you.") },
                 Triggers = new[]
@@ -137,8 +138,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 },
                 Checkpoints = new[]
                 {
-                    new StoryCheckpoint { Area = new Rectangle(1640, 140, 160, 440), Respawn = new Vector2(1700, 346) },
-                    new StoryCheckpoint { Area = new Rectangle(3040, 140, 160, 440), Respawn = new Vector2(3100, 346) },
+                    new StoryCheckpoint { Area = new Rectangle(1640, 110, 160, 500), Respawn = new Vector2(1700, 346) },
+                    new StoryCheckpoint { Area = new Rectangle(3040, 110, 160, 500), Respawn = new Vector2(3100, 346) },
                 },
                 Debrief = new[]
                 {
