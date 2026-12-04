@@ -11,7 +11,7 @@ using ECS_Base.Mechanics.VectorArena.Story;
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     /// <summary>
-    /// Story front-end flow: mission select (17), briefing (11), loadout (1), debrief (14), cards (18), failure (13).
+    /// Story front-end flow: mission select (20), briefing (11), loadout (1), debrief (14), cards (21), failure (13).
     /// The menu stack is always rebuilt as HOME > MISSION SELECT > screen, so BACK leads somewhere sensible and the stack never grows.
     /// </summary>
     public partial class ArenaMetaSystem

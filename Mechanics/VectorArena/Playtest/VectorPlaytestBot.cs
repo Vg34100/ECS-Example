@@ -106,11 +106,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             else if (_storyStep >= 1 && _storyStep <= 4 && time > 3f + (_storyStep - 1) * 1.2f) { input.MousePosition = new Vector2(5, 715); input.Tap(Keys.Down); _storyStep++; }
             else if (_storyStep == 5 && time > 9f) { input.Tap(Keys.Right); _storyStep++; Log(world, time, "story-select: act II page"); }
             else if (_storyStep == 6 && time > 11.5f) { input.Tap(Keys.Left); _storyStep++; }
-            else if (_storyStep >= 7 && _storyStep <= 8 && time > 13f + (_storyStep - 7) * .8f) { input.Tap(Keys.Up); _storyStep++; }
-            else if (_storyStep == 9 && time > 15.5f) { input.Tap(Keys.Up); _storyStep++; }
-            else if (_storyStep == 10 && time > 16.5f) { input.Tap(Keys.Enter); _storyStep++; Log(world, time, "story-select: mission 1 (act intro card)"); }
+            else if (_storyStep >= 7 && _storyStep <= 9 && time > 13f + (_storyStep - 7) * .8f) { input.Tap(Keys.Up); _storyStep++; }
+            else if (_storyStep == 10 && time > 16.5f)
+            {
+                // Click the first row (select + confirm): mission 1 opens with the act intro card.
+                var row = UIMenuGeometry.SettingsRow(new Rectangle(0, 0, 1280, 720), ArenaMetaSystem.MissionSelectSections(), 0).Center;
+                ClickMenu(input, row.X, row.Y);
+                _storyStep++; Log(world, time, "story-select: mission 1 (act intro card)");
+            }
             else if (_storyStep == 11 && time > 19.5f) { input.Tap(Keys.Enter); _storyStep++; Log(world, time, "story-select: briefing"); }
-            else if (_storyStep == 12 && time > 22.5f) { input.Tap(Keys.Enter); _storyStep++; Log(world, time, "story-select: loadout"); }
+            else if (_storyStep == 12 && time > 22.5f) { input.Tap(Keys.Enter); input.MousePosition = new Vector2(5, 715); _storyStep++; Log(world, time, "story-select: loadout"); }
             else if (_storyStep == 13 && time > 24.5f) { ClickMenu(input, 640, 667); _storyStep++; Log(world, time, "story-select: launch"); }
         }
 

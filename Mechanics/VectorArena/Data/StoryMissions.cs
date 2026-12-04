@@ -58,7 +58,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 {
                     new StoryTrigger { Id = "gate-1", Area = new Rectangle(1100, 0, 350, 720), Lines = new[] { Nova("Shoot the generator node. Gates don't open politely.") } },
                     new StoryTrigger { Id = "gate-1-open", Lines = new[] { Nova("Gate open. Keep moving.") } },
-                    new StoryTrigger { Id = "lasers", Area = new Rectangle(1800, 0, 250, 720), Lines = new[] { Nova("Security lasers ahead. Wait for the blink, then go.") } },
+                    new StoryTrigger { Id = "lasers", Area = new Rectangle(1700, 0, 300, 720), Lines = new[] { Nova("Security lasers ahead. Wait for the blink, then go.") } },
                     new StoryTrigger { Id = "gate-2-open", Lines = new[] { Nova("Second gate down. Beacon ahead.") } },
                 },
                 Checkpoints = new[]

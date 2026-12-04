@@ -313,6 +313,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseStoryLayout = false;
                 menu.UseMissionSelectLayout = false;
                 menu.Footnote = null;
+                menu.StatusText = string.Empty;
                 menu.SideTitle = string.Empty;
                 menu.EntryMaxRanks = Array.Empty<int>();
                 menu.EntryCurrentRanks = Array.Empty<int>();

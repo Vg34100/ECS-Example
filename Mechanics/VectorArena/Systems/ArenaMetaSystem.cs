@@ -62,7 +62,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var menuPointer = UIScaling.MenuPointer(new Point(mouse.X, mouse.Y));
             int wheelDelta = mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue;
             bool isStory = ArenaStorySystem.IsInStoryRun(world);
-            foreach (var entity in world.Query<ArenaMetaProgressionComponent>())
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList()) // snapshot: launching a mission creates entities
             {
                 var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
                 if (!meta.Applied)
@@ -167,12 +167,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else if (meta.FrontEndScreen == 0)
                     {
+                        // else-if: an entry can change MenuSelection (STORY puts the cursor on a mission), which
+                        // must not fall through into the next entry (it used to reach EXIT).
                         if (confirm && meta.MenuSelection == 0) PushMenuScreen(ref meta, 1);
-                        if (confirm && meta.MenuSelection == 1) { ArenaStorySystem.OpenStory(world); GoToMissionSelect(world, ref meta); }
-                        if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
-                        if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
-                        if (confirm && meta.MenuSelection == 4) _requestExit?.Invoke();
-                        if (confirm && meta.MenuSelection == 5)
+                        else if (confirm && meta.MenuSelection == 1) { ArenaStorySystem.OpenStory(world); GoToMissionSelect(world, ref meta); }
+                        else if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
+                        else if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
+                        else if (confirm && meta.MenuSelection == 4) _requestExit?.Invoke();
+                        else if (confirm && meta.MenuSelection == 5)
                         {
                             meta.HomeOpen = false;
                             foreach (var debugEntity in world.Query<ArenaDebugComponent, ArenaDebugSandboxComponent>())

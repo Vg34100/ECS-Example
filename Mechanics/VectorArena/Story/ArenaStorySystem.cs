@@ -80,7 +80,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
     public struct ArenaStoryExitBeaconComponent { public float Radius; public ArenaStoryExitBeaconComponent(float radius = 65f) { Radius = radius > 0f ? radius : 65f; } }
     public struct ArenaStoryPylonComponent { public int Beat; public bool Lit; public ArenaStoryPylonComponent(int beat) { Beat = beat; Lit = false; } }
 
-    /// <summary>Full-screen Story cards waiting to be shown (front-end screen 18), then where to go.</summary>
+    /// <summary>Full-screen Story cards waiting to be shown (front-end screen 21), then where to go.</summary>
     public struct StoryCardsComponent
     {
         public StoryCard[] Cards;
@@ -98,7 +98,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
     public class ArenaStorySystem
     {
         /// <summary>Front-end screens owned by the Story.</summary>
-        public const int BriefingScreen = 11, FailedScreen = 13, DebriefScreen = 14, MissionSelectScreen = 17, CardScreen = 18;
+        public const int BriefingScreen = 11, FailedScreen = 13, DebriefScreen = 14, MissionSelectScreen = 20, CardScreen = 21;
 
         private static StoryCampaign Campaign => StoryProgress.Campaign;
 
@@ -482,7 +482,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             return flow;
         }
 
-        /// <summary>Stores cards for screen 18.</summary>
+        /// <summary>Stores cards for screen 21.</summary>
         public static void QueueCards(World world, StoryFlow flow)
         {
             if (!TryGetStory(world, out var entity, out _)) return;

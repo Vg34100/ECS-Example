@@ -820,7 +820,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             spriteBatch.Draw(_pixel, menu.Bounds, new Color(11, 14, 25, 246));
             DrawText(spriteBatch, font, "VECTOR", new Vector2(menu.Bounds.Center.X, 72), new Color(215, 236, 255), 3.25f, TextAlignment.Center);
             if (!string.IsNullOrEmpty(menu.SideTitle))
-                DrawText(spriteBatch, font, menu.SideTitle, new Vector2(menu.Bounds.Center.X, 122), new Color(130, 192, 222), .78f, TextAlignment.Center);
+                DrawText(spriteBatch, font, menu.SideTitle, new Vector2(menu.Bounds.Center.X, 138), new Color(130, 192, 222), .78f, TextAlignment.Center);
             int nodes = menu.EntryMaxRanks != null && menu.EntryMaxRanks.Length > 0 ? menu.EntryMaxRanks[0] : 0;
             var panel = new Rectangle(180, 174, 920, 330);
             DrawPanel(spriteBatch, panel, new Color(24, 37, 55, 248), new Color(119, 190, 219));
