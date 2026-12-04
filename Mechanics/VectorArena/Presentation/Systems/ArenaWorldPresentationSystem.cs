@@ -240,8 +240,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var beam = world.GetComponent<LinkedBeamComponent>(emitter);
                 if (beam.IsLive)
                 {
-                    DrawLine(a, b, BeamCore * .32f, beam.HalfWidth * 2f + 5f);
-                    DrawLine(a, b, BeamCore * .92f, beam.HalfWidth * 2f - 3f);
+                    DrawLine(a, b, BeamCore * .22f, beam.HalfWidth * 2f + 3f);
+                    DrawLine(a, b, BeamCore * .9f, beam.HalfWidth * 2f - 4f);
                     DrawLine(a, b, new Color(255, 236, 240, 235), 1.2f);
                     continue;
                 }

@@ -59,7 +59,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new PatternAttackSystem());
             systemManager.AddSystem(new OrbitDecaySystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new TargetMovementSystem(ArenaEnemyAi.IsSuspended));
-            systemManager.AddSystem(new EscortAllySystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new EscortAllySystem(ArenaEnemyAi.IsSuspended, ArenaEnemyAi.CanBeEscorted));
             systemManager.AddSystem(new LeapAttackSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ProximityFuseSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new TimedLineAttackSystem(ArenaEnemyAi.IsSuspended,

@@ -22,9 +22,12 @@ namespace ECS_Base.Mechanics.AI.Systems
         private const float SlowRadius = 48f;
         private const float FallbackTolerance = 24f;
         private readonly Func<World, bool> _isSuspended;
+        private readonly Func<World, Entity, bool> _canGuard;
 
         /// <param name="isSuspended">Extra prototype rule for when enemies hold still. GameplayPause is always respected.</param>
-        public EscortAllySystem(Func<World, bool> isSuspended = null) { _isSuspended = isSuspended; }
+        /// <param name="canGuard">Optional prototype rule for which allies are worth guarding (e.g. not hazards or bosses).</param>
+        public EscortAllySystem(Func<World, bool> isSuspended = null, Func<World, Entity, bool> canGuard = null)
+        { _isSuspended = isSuspended; _canGuard = canGuard; }
 
         public void Update(World world)
         {
@@ -44,7 +47,7 @@ namespace ECS_Base.Mechanics.AI.Systems
                 var escort = world.GetComponent<EscortAllyComponent>(entity);
                 Vector2 self = EntityBounds.Center(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                 Entity ward = EntityLookup.Find(world, escort.AllyId);
-                if (!IsEligibleWard(world, entity, ward, escort.AllyFaction))
+                if (!IsWard(world, entity, ward, escort.AllyFaction))
                     ward = FindNearestWard(world, entity, self, escort.AllyFaction);
                 int wardId = ward?.Id ?? -1;
                 if (wardId != escort.AllyId) { escort.AllyId = wardId; world.AddComponent(entity, escort); }
@@ -91,27 +94,30 @@ namespace ECS_Base.Mechanics.AI.Systems
             world.HasComponent<PositionComponent>(candidate) &&
             !world.HasComponent<EscortAllyComponent>(candidate);
 
-        private static Entity FindNearestWard(World world, Entity escort, Vector2 self, Faction allyFaction)
+        private bool IsWard(World world, Entity escort, Entity candidate, Faction allyFaction) =>
+            IsEligibleWard(world, escort, candidate, allyFaction) && (_canGuard?.Invoke(world, candidate) ?? true);
+
+        private Entity FindNearestWard(World world, Entity escort, Vector2 self, Faction allyFaction)
         {
             Entity best = null;
             float bestDistance = float.MaxValue;
             foreach (var candidate in world.Query<FactionComponent, StatsComponent, PositionComponent>())
             {
-                if (!IsEligibleWard(world, escort, candidate, allyFaction)) continue;
+                if (!IsWard(world, escort, candidate, allyFaction)) continue;
                 float distance = Vector2.DistanceSquared(self, CenterOf(world, candidate));
                 if (distance < bestDistance) { bestDistance = distance; best = candidate; }
             }
             return best;
         }
 
-        private static Vector2 GroupCentre(World world, Entity escort, Entity ward, EscortAllyComponent data)
+        private Vector2 GroupCentre(World world, Entity escort, Entity ward, EscortAllyComponent data)
         {
             Vector2 wardCenter = CenterOf(world, ward);
             Vector2 sum = Vector2.Zero;
             int count = 0;
             foreach (var candidate in world.Query<FactionComponent, StatsComponent, PositionComponent>())
             {
-                if (!IsEligibleWard(world, escort, candidate, data.AllyFaction)) continue;
+                if (!IsWard(world, escort, candidate, data.AllyFaction)) continue;
                 Vector2 center = CenterOf(world, candidate);
                 if (Vector2.DistanceSquared(center, wardCenter) > data.GroupRadius * data.GroupRadius) continue;
                 sum += center;

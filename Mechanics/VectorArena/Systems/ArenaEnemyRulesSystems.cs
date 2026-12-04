@@ -18,6 +18,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public static bool IsSuspended(World world) =>
             ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) ||
             ArenaPauseSystem.IsPaused(world) || ArenaRunSystem.IsGameOver(world);
+
+        /// <summary>Shielders/Warders guard fighters, not edge hazards (Spikes, Sweepers) or bosses.</summary>
+        public static bool CanBeEscorted(World world, Entity ally) =>
+            !world.HasComponent<ArenaBossComponent>(ally) &&
+            !(world.TryGetComponent<ArenaEnemyComponent>(ally, out var enemy) && (enemy.Role == ArenaEnemyRole.Spikes || enemy.Role == ArenaEnemyRole.Sweeper));
     }
 
     /// <summary>Story relay siege: marked attackers aim at the relay instead of the player while it stands.</summary>
