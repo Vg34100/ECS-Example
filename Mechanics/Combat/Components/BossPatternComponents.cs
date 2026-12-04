@@ -16,7 +16,12 @@ namespace ECS_Base.Mechanics.Combat.Components
         /// <summary>Fly to the aim point at Speed; ends early on arrival.</summary>
         Reposition,
         /// <summary>Keep Distance from the target while circling it at Speed.</summary>
-        Hover
+        Hover,
+        /// <summary>
+        /// Leave velocity alone: whatever the prototype's action handler or other movement systems set
+        /// (a launched dash that keeps its momentum, a chase component) carries on. Timing and actions only.
+        /// </summary>
+        Coast
     }
 
     /// <summary>How a step picks its aim point / direction when it starts.</summary>
@@ -39,6 +44,8 @@ namespace ECS_Base.Mechanics.Combat.Components
         public BossStepKind Kind { get; init; }
         public BossAimMode Aim { get; init; }
         public float Duration { get; init; } = 1f;
+        /// <summary>Random extra time in [0, DurationJitter) added each time the step starts.</summary>
+        public float DurationJitter { get; init; }
         public float Speed { get; init; }
         /// <summary>Hop/aim clamp (max travel) or Hover keep-away distance.</summary>
         public float Distance { get; init; }
@@ -81,6 +88,9 @@ namespace ECS_Base.Mechanics.Combat.Components
         public BossPatternPhase[] Phases { get; init; } = System.Array.Empty<BossPatternPhase>();
         /// <summary>Phase index the recipe wraps to after the last phase (lets an intro phase run once).</summary>
         public int LoopFrom { get; init; }
+
+        /// <summary>Index of the first phase called <paramref name="name"/>, or -1.</summary>
+        public int PhaseIndex(string name) => System.Array.FindIndex(Phases, phase => phase.Name == name);
     }
 
     /// <summary>Runtime state for an entity executing a <see cref="BossPatternRecipe"/>.</summary>
@@ -97,6 +107,9 @@ namespace ECS_Base.Mechanics.Combat.Components
         public bool StepStarted;
         /// <summary>A prototype system may set this (&gt;= 0) to force a phase change at the next step boundary.</summary>
         public int RequestedPhase;
+        /// <summary>With <see cref="RequestedPhase"/>: abandon the current step on the next update instead of
+        /// letting it finish (its EndActionId is not emitted). For "the shield just broke" style switches.</summary>
+        public bool InterruptStep;
         /// <summary>Total phases entered, for presentation and tests.</summary>
         public int PhasesEntered;
         public Vector2 AimPoint;
@@ -108,7 +121,7 @@ namespace ECS_Base.Mechanics.Combat.Components
         public BossPatternRunnerComponent(BossPatternRecipe recipe, Rectangle bounds, float delay = 0f)
         {
             Recipe = recipe; Bounds = bounds; PhaseIndex = 0; StepIndex = 0; Loop = 0; StepTimer = 0f; FireTimer = 0f;
-            StepStarted = false; RequestedPhase = -1; PhasesEntered = 1; AimPoint = Vector2.Zero; AimDirection = Vector2.UnitX;
+            StepStarted = false; RequestedPhase = -1; InterruptStep = false; PhasesEntered = 1; AimPoint = Vector2.Zero; AimDirection = Vector2.UnitX;
             StepOrigin = Vector2.Zero; Delay = delay;
         }
 
