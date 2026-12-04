@@ -19,6 +19,9 @@ namespace ECS_Base.Mechanics.Combat.Systems
 
         /// <summary>True when the projectile is used up by this hit and should be removed.</summary>
         bool ConsumeProjectile(World world, Entity projectile, Entity target);
+
+        /// <summary>False to make a target ignore <c>HitKnockbackComponent</c> pushes (e.g. bosses with authored movement).</summary>
+        bool AllowsModifierKnockback(World world, Entity target) => true;
     }
 
     /// <summary>Legacy shared behaviour: fixed knockback, every projectile is used up on its first hit.</summary>
