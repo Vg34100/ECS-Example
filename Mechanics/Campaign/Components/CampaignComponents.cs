@@ -40,7 +40,4 @@ namespace ECS_Base.Mechanics.Campaign.Components
         public CampaignDialogueSequenceComponent(string speaker, string[] lines, float[] durations)
         { Speaker = speaker; Lines = lines; Durations = durations; LineIndex = 0; Remaining = durations != null && durations.Length > 0 ? durations[0] : 0f; Active = lines != null && lines.Length > 0; }
     }
-
-    /// <summary>Presentation marker for a currently active campaign dialogue sequence.</summary>
-    public struct CampaignDialogueDisplayComponent { }
 }
