@@ -223,8 +223,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 4)
                         {
-                            if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) != 0) meta.EquippedMetaMask ^= 1 << meta.MenuSelection;
-                            if (confirm) ApplyToPlayer(world, meta);
+                            if (confirm) { ToggleMetaModule(ref meta, meta.MenuSelection); ApplyToPlayer(world, meta); }
                         }
                         else if (meta.FrontEndScreen == 5)
                         {
@@ -234,9 +233,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             }
                             else
                             {
-                                int price = 8 + meta.MenuSelection * 4;
-                                if (confirm && (meta.UnlockedMetaMask & (1 << meta.MenuSelection)) == 0 && meta.Currency >= price)
-                                { meta.Currency -= price; meta.UnlockedMetaMask |= 1 << meta.MenuSelection; Save(meta); }
+                                if (confirm && TryBuyMetaModule(ref meta, meta.MenuSelection)) Save(meta);
                             }
                         }
                         else if (meta.FrontEndScreen == SettingsScreen)
@@ -295,18 +292,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 foreach (var s in world.Query<ArenaStoryComponent>())
                                 {
                                     var story = world.GetComponent<ArenaStoryComponent>(s);
-                                    if (meta.MenuSelection == 0 && story.SkillPoints >= 1 && story.ShipHullLevel < 3)
-                                    {
-                                        story.SkillPoints--; story.ShipHullLevel++; VectorAudioService.PlayUpgrade(); world.AddComponent(s, story);
-                                    }
-                                    else if (meta.MenuSelection == 1 && story.SkillPoints >= 1 && story.PrimaryFirmwareLevel < 3)
-                                    {
-                                        story.SkillPoints--; story.PrimaryFirmwareLevel++; VectorAudioService.PlayUpgrade(); world.AddComponent(s, story);
-                                    }
-                                    else if (meta.MenuSelection == 2 && story.SkillPoints >= 1 && story.AbilityFirmwareLevel < 3)
-                                    {
-                                        story.SkillPoints--; story.AbilityFirmwareLevel++; VectorAudioService.PlayUpgrade(); world.AddComponent(s, story);
-                                    }
+                                    if (TryBuyStoryFirmware(ref story, meta.MenuSelection)) { VectorAudioService.PlayUpgrade(); world.AddComponent(s, story); }
                                     ArenaStorySystem.PersistUpgrades(story);
                                     break;
                                 }
@@ -400,12 +386,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world) && !meta.RunRewarded)
                 {
-                    int reward = 2;
-                    foreach (var run in world.Query<ArenaRunComponent>())
-                    {
-                        reward += world.GetComponent<ArenaRunComponent>(run).Wave + world.GetComponent<ArenaRunComponent>(run).Kills / 8;
-                        if (world.TryGetComponent<ArenaStyleChainComponent>(run, out var chain)) reward += chain.Peak / 10;
-                    }
+                    int reward = CalculateRunReward(world);
                     meta.Currency += reward;
                     meta.LastRunReward = reward;
                     foreach (var runEntity in world.Query<ArenaRunComponent>())

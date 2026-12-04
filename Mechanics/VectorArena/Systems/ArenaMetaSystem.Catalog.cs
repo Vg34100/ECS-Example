@@ -57,6 +57,46 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
+        internal static int MetaModulePrice(int index) => 8 + index * 4;
+
+        /// <summary>Shop (screen 5): unlocks a module if it is still locked and affordable.</summary>
+        internal static bool TryBuyMetaModule(ref ArenaMetaProgressionComponent meta, int index)
+        {
+            int price = MetaModulePrice(index);
+            if ((meta.UnlockedMetaMask & (1 << index)) != 0 || meta.Currency < price) return false;
+            meta.Currency -= price; meta.UnlockedMetaMask |= 1 << index;
+            return true;
+        }
+
+        /// <summary>Meta inventory (screen 4): equips/unequips an owned module.</summary>
+        internal static bool ToggleMetaModule(ref ArenaMetaProgressionComponent meta, int index)
+        {
+            if ((meta.UnlockedMetaMask & (1 << index)) == 0) return false;
+            meta.EquippedMetaMask ^= 1 << index;
+            return true;
+        }
+
+        /// <summary>Arcade end-of-run CORE reward: 2 + wave + kills/8 + peak style/10.</summary>
+        internal static int CalculateRunReward(World world)
+        {
+            int reward = 2;
+            foreach (var run in world.Query<ArenaRunComponent>())
+            {
+                reward += world.GetComponent<ArenaRunComponent>(run).Wave + world.GetComponent<ArenaRunComponent>(run).Kills / 8;
+                if (world.TryGetComponent<ArenaStyleChainComponent>(run, out var chain)) reward += chain.Peak / 10;
+            }
+            return reward;
+        }
+
+        /// <summary>Story firmware bay (screen 15): 0 = hull, 1 = primary, 2 = ability; 1 SP per rank, max rank 3.</summary>
+        internal static bool TryBuyStoryFirmware(ref ArenaStoryComponent story, int selection)
+        {
+            if (selection == 0 && story.SkillPoints >= 1 && story.ShipHullLevel < 3) { story.SkillPoints--; story.ShipHullLevel++; return true; }
+            if (selection == 1 && story.SkillPoints >= 1 && story.PrimaryFirmwareLevel < 3) { story.SkillPoints--; story.PrimaryFirmwareLevel++; return true; }
+            if (selection == 2 && story.SkillPoints >= 1 && story.AbilityFirmwareLevel < 3) { story.SkillPoints--; story.AbilityFirmwareLevel++; return true; }
+            return false;
+        }
+
         private static string[] MetaNames(ArenaMetaProgressionComponent meta, bool stateful)
         {
             string[] names = { "FIRE CIRCUIT", "HULL PLATING", "BOMB CELL", "RAY CAPACITOR", "DASH CORE", "KINETIC DRIVE", "MAGNET LENS", "SCORE RELAY" };

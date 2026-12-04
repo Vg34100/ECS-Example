@@ -52,7 +52,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             UIScaling.Scale = meta.UiScale;
         }
 
-        private static void ApplyToPlayer(World world, ArenaMetaProgressionComponent meta)
+        internal static void ApplyToPlayer(World world, ArenaMetaProgressionComponent meta)
         {
             foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>())
             {
@@ -83,6 +83,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
 
+        /// <summary>The vector-arena-meta.json format: the whole component, fields included. Do not change its shape.</summary>
+        internal static string ToSaveJson(ArenaMetaProgressionComponent meta) => JsonSerializer.Serialize(meta, SaveJsonOptions);
+
+        internal static ArenaMetaProgressionComponent ParseSaveJson(string json) => JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(json, SaveJsonOptions);
+
+        private static readonly JsonSerializerOptions SaveJsonOptions = new JsonSerializerOptions { IncludeFields = true };
+
+        /// <summary>Copies the persisted fields of a loaded save onto the live component (session fields stay as they are).</summary>
+        internal static void RestoreSaved(ref ArenaMetaProgressionComponent meta, ArenaMetaProgressionComponent saved)
+        {
+            meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
+            meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask; meta.FiltersEnabled = saved.FiltersEnabled; meta.ReducedFlashing = saved.ReducedFlashing; meta.UiScale = saved.UiScale <= 0f ? 1f : saved.UiScale; meta.MenuHistory = saved.MenuHistory; meta.MenuHistoryCount = saved.MenuHistoryCount;
+            meta.StoryCheckpoint = Math.Clamp(saved.StoryCheckpoint, 0, 4); meta.StoryHighestMission = Math.Clamp(saved.StoryHighestMission, 0, 5); meta.StoryPilotComplete = saved.StoryPilotComplete;
+            meta.CampaignSkillPoints = saved.CampaignSkillPoints; meta.CampaignHullRanks = saved.CampaignHullRanks; meta.CampaignCapacitorRanks = saved.CampaignCapacitorRanks; meta.CampaignPhaseRanks = saved.CampaignPhaseRanks; meta.CampaignKineticRanks = saved.CampaignKineticRanks; meta.CampaignMagnetRanks = saved.CampaignMagnetRanks;
+            meta.HardMode = saved.HardMode;
+            meta.CampaignPrimaryWeapon = saved.CampaignPrimaryWeapon; meta.CampaignSecondaryWeapon = saved.CampaignSecondaryWeapon; meta.CampaignAbility = saved.CampaignAbility;
+        }
+
         private static void Load(ref ArenaMetaProgressionComponent meta)
         {
             try
@@ -92,13 +110,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 VectorAudioService.SfxVolume = VectorSaveService.Settings.SfxVolume;
                 VectorAudioService.MusicVolume = VectorSaveService.Settings.MusicVolume;
                 VectorAudioService.Muted = VectorSaveService.Settings.Muted;
-                if (!SafeSaveFile.TryRead(SavePath, json => JsonSerializer.Deserialize<ArenaMetaProgressionComponent>(json, new JsonSerializerOptions { IncludeFields = true }), out var saved)) return;
-                meta.Currency = saved.Currency; meta.FireLevel = saved.FireLevel; meta.HullLevel = saved.HullLevel; meta.BombLevel = saved.BombLevel;
-                meta.PrimaryWeapon = saved.PrimaryWeapon; meta.SecondaryWeapon = saved.SecondaryWeapon; meta.Ability = saved.Ability; meta.UnlockedMetaMask = saved.UnlockedMetaMask == 0 ? 1 : saved.UnlockedMetaMask; meta.EquippedMetaMask = saved.EquippedMetaMask; meta.FiltersEnabled = saved.FiltersEnabled; meta.ReducedFlashing = saved.ReducedFlashing; meta.UiScale = saved.UiScale <= 0f ? 1f : saved.UiScale; meta.MenuHistory = saved.MenuHistory; meta.MenuHistoryCount = saved.MenuHistoryCount;
-                meta.StoryCheckpoint = Math.Clamp(saved.StoryCheckpoint, 0, 4); meta.StoryHighestMission = Math.Clamp(saved.StoryHighestMission, 0, 5); meta.StoryPilotComplete = saved.StoryPilotComplete;
-                meta.CampaignSkillPoints = saved.CampaignSkillPoints; meta.CampaignHullRanks = saved.CampaignHullRanks; meta.CampaignCapacitorRanks = saved.CampaignCapacitorRanks; meta.CampaignPhaseRanks = saved.CampaignPhaseRanks; meta.CampaignKineticRanks = saved.CampaignKineticRanks; meta.CampaignMagnetRanks = saved.CampaignMagnetRanks;
-                meta.HardMode = saved.HardMode;
-                meta.CampaignPrimaryWeapon = saved.CampaignPrimaryWeapon; meta.CampaignSecondaryWeapon = saved.CampaignSecondaryWeapon; meta.CampaignAbility = saved.CampaignAbility;
+                if (!SafeSaveFile.TryRead(SavePath, ParseSaveJson, out var saved)) return;
+                RestoreSaved(ref meta, saved);
                 if (VectorSaveService.Story != null)
                 {
                     if (meta.CampaignSkillPoints == 0 && VectorSaveService.Story.SkillPoints > 0) meta.CampaignSkillPoints = VectorSaveService.Story.SkillPoints;
@@ -115,7 +128,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             try
             {
-                SafeSaveFile.Write(SavePath, JsonSerializer.Serialize(meta, new JsonSerializerOptions { IncludeFields = true }));
+                SafeSaveFile.Write(SavePath, ToSaveJson(meta));
                 // Story SkillPoints are owned by ArenaStorySystem.PersistUpgrades; the legacy
                 // meta.CampaignSkillPoints field is never set and used to zero them here.
                 VectorSaveService.Story.HullRanks = meta.CampaignHullRanks;

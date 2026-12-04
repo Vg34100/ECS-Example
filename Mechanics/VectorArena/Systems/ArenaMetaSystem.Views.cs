@@ -168,7 +168,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.UseShopLayout = true;
                     menu.EntryPreviewShapes = MetaShapes();
                     menu.EntryPreviewColors = MetaColors();
-                    menu.EntryCosts = Enumerable.Range(0, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).Select(i => 8 + i * 4).ToArray();
+                    menu.EntryCosts = Enumerable.Range(0, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).Select(MetaModulePrice).ToArray();
                     menu.EntryCurrentRanks = Enumerable.Range(0, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).Select(i => (meta.UnlockedMetaMask & (1 << i)) != 0 ? 1 : 0).ToArray();
                     menu.EntryMaxRanks = Enumerable.Repeat(1, Enum.GetValues(typeof(ArenaMetaUpgrade)).Length).ToArray();
                     menu.SideTitle = "CURRENT LOADOUT";
