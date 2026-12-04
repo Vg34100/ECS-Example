@@ -56,7 +56,7 @@
 
 1. ~~Move Eye/Worm/Brain onto `BossPatternRecipe`~~ (done 2026-12-04, see above).
 2. ~~Extract persistent-currency and equipped-modifier application systems.~~ Done (see above). Left: Story firmware *effects* (`ArenaStorySystem` player setup) and round upgrades (`ArenaShotUpgrades`) could also resolve through `ModifierApplier`.
-3. Remove superseded Arena-only components/systems, add focused system tests, then run an interactive Vector Arena regression pass.
+3. ~~Remove superseded Arena-only components/systems~~ (done 2026-12-04: energy evolution, Story trench leftovers, unused helpers). Still wanted: an interactive (human) Vector regression pass; autoplay regression runs of every boss + settings were clean.
 
 ## Guardrails
 
