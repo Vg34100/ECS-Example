@@ -351,6 +351,8 @@ namespace ECS_Base.Mechanics.UI.Systems
                 bool selected = menu.SelectedIndex == 5;
                 DrawText(spriteBatch, font, menu.Entries[5], new Vector2(menu.Bounds.Right - 46, menu.Bounds.Bottom - 48), selected ? Color.White : new Color(162, 181, 204), selected ? 1.05f : .85f, TextAlignment.Right);
             }
+            if (!string.IsNullOrEmpty(menu.Footnote))
+                DrawWrappedText(spriteBatch, font, menu.Footnote, new Rectangle(menu.Bounds.X + 46, menu.Bounds.Bottom - 92, menu.Bounds.Width / 2, 70), new Color(255, 196, 110), .62f);
         }
 
         private void DrawLoadoutCard(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, int index, Rectangle card, float titleScale, float detailScale)

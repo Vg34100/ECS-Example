@@ -36,6 +36,8 @@ namespace ECS_Base.Mechanics.UI.Components
         public int[] EntryCosts;
         public string SideTitle;
         public string SideDetails;
+        /// <summary>Optional warning line (home layout draws it bottom-left), e.g. a recovered save.</summary>
+        public string Footnote;
         public UIPreviewShape[] SidePreviewShapes;
         public Color[] SidePreviewColors;
         public int ScrollOffset;
@@ -96,6 +98,7 @@ namespace ECS_Base.Mechanics.UI.Components
             EntryCosts = System.Array.Empty<int>();
             SideTitle = string.Empty;
             SideDetails = string.Empty;
+            Footnote = string.Empty;
             SidePreviewShapes = System.Array.Empty<UIPreviewShape>();
             SidePreviewColors = System.Array.Empty<Color>();
         }

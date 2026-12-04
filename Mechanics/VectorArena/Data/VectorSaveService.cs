@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Collections.Generic;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.SaveLoad;
 
 namespace ECS_Base.Mechanics.VectorArena.Data
 {
@@ -36,7 +37,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 
     public static class VectorSaveService
     {
-        private static string AppDir => ECS_Base.Mechanics.SaveLoad.SaveLocation.Root;
+        private static string AppDir => SaveLocation.Root;
 
         private static string SettingsPath => Path.Combine(AppDir, "vector_settings.json");
         private static string StoryPath => Path.Combine(AppDir, "vector_story.json");
@@ -66,15 +67,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             try
             {
-                if (File.Exists(SettingsPath))
-                {
-                    string json = File.ReadAllText(SettingsPath);
-                    _currentSettings = JsonSerializer.Deserialize<VectorSettingsData>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new VectorSettingsData();
-                }
-                else
-                {
-                    _currentSettings = new VectorSettingsData();
-                }
+                _currentSettings = SafeSaveFile.TryRead(SettingsPath, json => JsonSerializer.Deserialize<VectorSettingsData>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }), out var loaded)
+                    ? loaded : new VectorSettingsData();
             }
             catch
             {
@@ -95,7 +89,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 if (_currentSettings == null) _currentSettings = new VectorSettingsData();
                 Directory.CreateDirectory(AppDir);
                 string json = JsonSerializer.Serialize(_currentSettings, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(SettingsPath, json);
+                SafeSaveFile.Write(SettingsPath, json);
             }
             catch (Exception ex)
             {
@@ -107,15 +101,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             try
             {
-                if (File.Exists(StoryPath))
-                {
-                    string json = File.ReadAllText(StoryPath);
-                    _currentStory = JsonSerializer.Deserialize<VectorStorySaveData>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new VectorStorySaveData();
-                }
-                else
-                {
-                    _currentStory = new VectorStorySaveData();
-                }
+                _currentStory = SafeSaveFile.TryRead(StoryPath, json => JsonSerializer.Deserialize<VectorStorySaveData>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }), out var loaded)
+                    ? loaded : new VectorStorySaveData();
             }
             catch
             {
@@ -130,7 +117,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 if (_currentStory == null) _currentStory = new VectorStorySaveData();
                 Directory.CreateDirectory(AppDir);
                 string json = JsonSerializer.Serialize(_currentStory, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(StoryPath, json);
+                SafeSaveFile.Write(StoryPath, json);
             }
             catch (Exception ex)
             {

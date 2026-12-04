@@ -40,7 +40,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var keyboard = InputDevices.Keyboard();
             var mouse = InputDevices.Mouse();
-            bool toggle = keyboard.IsKeyDown(Keys.F3) && _previousKeyboard.IsKeyUp(Keys.F3);
+            bool toggle = DevMode.Enabled && keyboard.IsKeyDown(Keys.F3) && _previousKeyboard.IsKeyUp(Keys.F3);
             var gamePad = InputDevices.GamePad();
             ArenaDebugComponent debug = default;
             Entity state = null;
