@@ -27,7 +27,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         Plus
     }
 
-    public enum ArenaBossKind { Eye, Worm, Brain }
+    public enum ArenaBossKind { Eye, Worm, Brain, King, Insect }
     public enum ArenaDeathEffectStyle { ShapeShatter, ImpactStar, ShockCollapse, PixelBurst, GhostStamp, Hybrid }
     public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, PiercingRounds, SwiftBolts, AbilityCapacitor, RayCapacitor, BlastRadius, DashDrive, ReinforcedHull }
 
@@ -601,6 +601,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         /// <summary>Navigation stack for VECTOR's nested front-end screens.</summary>
         public int[] MenuHistory;
         public int MenuHistoryCount;
+        /// <summary>Arcade Hard Mode toggle (loadout screen). Saved with the other loadout fields.</summary>
+        public bool HardMode;
 
         public ArenaMetaProgressionComponent()
         {
@@ -614,6 +616,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             CampaignSkillPoints = 0; CampaignHullRanks = 0; CampaignCapacitorRanks = 0; CampaignPhaseRanks = 0; CampaignKineticRanks = 0; CampaignMagnetRanks = 0;
             CampaignPrimaryWeapon = ArenaLoadoutWeapon.SingleShot; CampaignSecondaryWeapon = ArenaLoadoutWeapon.RayGun; CampaignAbility = ArenaLoadoutAbility.Shield;
             MenuHistory = new int[8]; MenuHistoryCount = 0;
+            HardMode = false;
         }
     }
 

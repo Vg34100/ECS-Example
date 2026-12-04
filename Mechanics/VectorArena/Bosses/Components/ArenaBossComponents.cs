@@ -18,6 +18,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaWormSegmentComponent(float headSpeed = 58f) { HeadSpeed = headSpeed; }
     }
 
+    /// <summary>Hard Mode Divider summon: a small worm that is not part of the boss's health pool.</summary>
+    public struct ArenaWormBroodComponent { }
+
     /// <summary>Invisible health/progression owner for a Divider made entirely from equal body segments.</summary>
     public struct ArenaWormControllerComponent { }
 
@@ -52,5 +55,27 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float ContactCooldown;
         public ArenaBrainCreeperComponent(int brainId, float angle)
         { BrainId = brainId; Angle = angle; AttackTimer = .8f + (float)System.Random.Shared.NextDouble() * .9f; ChargeRemaining = 0f; ContactCooldown = 0f; }
+    }
+}
+
+namespace ECS_Base.Mechanics.VectorArena.Components
+{
+    public enum ArenaBossTelegraphShape { Landing, Lane, Fan, Shockwave }
+
+    /// <summary>Vector-only boss telegraph visual (landing spot, charge lane, volley fan, landing ring).</summary>
+    public struct ArenaBossTelegraphComponent
+    {
+        public ArenaBossTelegraphShape Shape;
+        public float Lifetime;
+        public float InitialLifetime;
+        public float Radius;
+        public Vector2 Direction;
+        public float Length;
+        public int Count;
+        public float Spread;
+        public Color Color;
+        public ArenaBossTelegraphComponent(ArenaBossTelegraphShape shape, float lifetime, float radius, Color color, Vector2 direction = default, float length = 0f, int count = 0, float spread = 0f)
+        { Shape = shape; Lifetime = lifetime; InitialLifetime = lifetime; Radius = radius; Color = color; Direction = direction; Length = length; Count = count; Spread = spread; }
+        public float Progress => InitialLifetime > 0f ? 1f - MathHelper.Clamp(Lifetime / InitialLifetime, 0f, 1f) : 1f;
     }
 }

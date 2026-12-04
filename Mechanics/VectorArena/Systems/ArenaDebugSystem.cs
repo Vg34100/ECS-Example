@@ -61,7 +61,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (sandboxState.MenuOpen)
                 {
                     int roleCount = Enum.GetValues(typeof(ArenaEnemyRole)).Length;
-                    int count = sandboxState.Page == 0 ? 3 : sandboxState.Page == 1 ? roleCount + 3 : sandboxState.Page == 2 ? Enum.GetValues(typeof(ArenaUpgradeKind)).Length : sandboxState.Page == 3 ? 3 : sandboxState.Page == 4 || sandboxState.Page == 5 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : Enum.GetValues(typeof(ArenaLoadoutAbility)).Length;
+                    int count = sandboxState.Page == 0 ? 3 : sandboxState.Page == 1 ? roleCount + ArenaBossSystem.BossCount : sandboxState.Page == 2 ? Enum.GetValues(typeof(ArenaUpgradeKind)).Length : sandboxState.Page == 3 ? 3 : sandboxState.Page == 4 || sandboxState.Page == 5 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : Enum.GetValues(typeof(ArenaLoadoutAbility)).Length;
                     int step = sandboxState.Page == 1 ? 4 : 1;
                     int mouseSelection = FindDebugPointerSelection(sandboxState, count, new Point(mouse.X, mouse.Y));
                     if (mouseSelection >= 0) sandboxState.Selection = mouseSelection;
@@ -85,10 +85,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = world.GetComponent<PositionComponent>(player).Value; break; }
                             ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), (ArenaEnemyRole)index, playerPosition);
                         }
-                        else if (index < roleCount + 3)
+                        else if (index < roleCount + ArenaBossSystem.BossCount)
                         {
-                            int bossIndex = index - roleCount;
-                            int wave = bossIndex == 0 ? 5 : bossIndex == 1 ? 10 : 15;
+                            int wave = ArenaBossSystem.WaveForBoss((ArenaBossKind)(index - roleCount));
                             foreach (var runEntity in world.Query<ArenaRunComponent>()) { var run = world.GetComponent<ArenaRunComponent>(runEntity); run.Wave = wave; run.SpawnRemaining = 0; run.BossSpawnedWave = -1; world.AddComponent(runEntity, run); }
                         }
                     }
@@ -136,11 +135,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     menu.Title = "SANDBOX // ENEMIES + BOSSES // DELETE BACK";
                     string[] all = Enum.GetNames(typeof(ArenaEnemyRole));
-                    menu.Entries = all.Concat(new[] { "THE WATCHER", "THE DIVIDER", "THE FALSE MIND" }).ToArray();
-                    menu.EntryPreviewShapes = new UIPreviewShape[all.Length + 3];
-                    menu.EntryPreviewColors = new Color[all.Length + 3];
+                    int bossCount = ArenaBossSystem.BossCount;
+                    menu.Entries = all.Concat(Enumerable.Range(0, bossCount).Select(i => ArenaBossArchetypes.Boss((ArenaBossKind)i).Name)).ToArray();
+                    menu.EntryPreviewShapes = new UIPreviewShape[all.Length + bossCount];
+                    menu.EntryPreviewColors = new Color[all.Length + bossCount];
                     for (int i = 0; i < all.Length; i++) { var definition = ArenaArchetypes.Enemy((ArenaEnemyRole)i); menu.EntryPreviewShapes[i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[i] = definition.Color; }
-                    for (int i = 0; i < 3; i++) { var definition = ArenaBossArchetypes.Boss((ArenaBossKind)i); menu.EntryPreviewShapes[all.Length + i] = UIPreviewShape.Octagon; menu.EntryPreviewColors[all.Length + i] = definition.Color; }
+                    for (int i = 0; i < bossCount; i++) { var definition = ArenaBossArchetypes.Boss((ArenaBossKind)i); menu.EntryPreviewShapes[all.Length + i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[all.Length + i] = definition.Color; }
                     menu.Details = new[] { "Arrow keys / D-pad move the grid. ENTER / A spawns the selected card." };
                     menu.GridColumns = 4;
                 }

@@ -67,12 +67,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (selected == 1) return 0; if (selected == 2) return 1;
                 if (selected >= 4 && selected <= 7) return selected - 1;
                 if (selected == 3) return 8;
+                if (selected == 10) return 9;
             }
             if (command.Right)
             {
                 if (selected == 0) return 1; if (selected == 1) return 2;
                 if (selected >= 3 && selected <= 6) return selected + 1;
                 if (selected == 8) return 3;
+                if (selected == 9) return 10;
             }
             if (command.Down)
             {
@@ -85,6 +87,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (selected >= 6 && selected <= 7) return 2;
                 if (selected == 8) return 0;
                 if (selected == 9) return 5;
+                if (selected == 10) return 7;
             }
             return selected;
         }
@@ -129,6 +132,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             meta.MenuHistoryCount = stack.Count;
         }
 
+        /// <summary>Arcade loadout: Hard Mode toggle, bottom right (drawn by UIOverlayPanelSystem.DrawLoadoutLayout).</summary>
+        private static readonly Rectangle HardModeToggleRect = new Rectangle(960, 632, 260, 56);
+
         private static int FindPointerSelection(int screen, int selected, Point point, bool isStory = false)
         {
             if (screen == 0)
@@ -149,6 +155,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     if (new Rectangle(70, 418, 110, 78).Contains(point)) return 8;
                     for (int i = 0; i < 5; i++) if (new Rectangle(285 + i * 182, 418, 170, 78).Contains(point)) return i + 3;
+                    if (HardModeToggleRect.Contains(point)) return 10;
                     return new Rectangle(430, 646, 420, 42).Contains(point) ? 9 : -1;
                 }
             }

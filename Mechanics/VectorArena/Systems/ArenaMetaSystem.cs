@@ -85,7 +85,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
 
                     int itemCount = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? 6 : 10) :
+                        meta.FrontEndScreen == 1 ? (isStory ? 6 : 11) :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 12 ? 1 :
                         meta.FrontEndScreen == 13 ? 2 :
@@ -189,6 +189,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                     ApplyToPlayer(world, meta);
                                     meta.HomeOpen = false;
                                 }
+                                if (confirm && meta.MenuSelection == 10) { meta.HardMode = !meta.HardMode; Save(meta); }
                             }
                         }
                         else if (meta.FrontEndScreen == 2)
@@ -397,7 +398,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     cursor.Index = meta.MenuSelection;
                     cursor.Count = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? 6 : 10) :
+                        meta.FrontEndScreen == 1 ? (isStory ? 6 : 11) :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 12 ? 1 :
                         meta.FrontEndScreen == 13 ? 2 :

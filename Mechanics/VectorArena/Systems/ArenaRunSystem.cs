@@ -59,6 +59,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         run.Wave++;
                         run.SpawnRemaining = 4 + run.Wave * 2;
+                        if (ArenaHardMode.IsActive(world)) run.SpawnRemaining = (int)MathF.Ceiling(run.SpawnRemaining * ArenaHardMode.WaveSizeMultiplier);
                         run.SpawnTimer = 0f;
                         run.Intermission = 1.25f;
                     }
@@ -77,6 +78,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float scoreMultiplier = 1f;
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
                     if ((world.GetComponent<ArenaMetaProgressionComponent>(metaEntity).EquippedMetaMask & 128) != 0) scoreMultiplier = 1.2f;
+                if (ArenaHardMode.IsActive(world)) scoreMultiplier *= ArenaHardMode.ScoreMultiplier;
                 run.Score = (int)(ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus) * scoreMultiplier);
                 world.AddComponent(entity, run);
             }
