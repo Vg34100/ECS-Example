@@ -32,6 +32,9 @@ using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.Progression.Components;
 
 using ECS_Base.Mechanics.Navigation.Systems;
+using ECS_Base.Mechanics.CollapsingFloor.Systems;
+using ECS_Base.Mechanics.Escort.Systems;
+using ECS_Base.Mechanics.Lighting.Systems;
 using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.Audio.Music;
 using ECS_Base.Mechanics.Audio.Systems;
@@ -76,6 +79,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             // Enemy AI: shared behaviour systems; Vector only supplies the bounds, the gate and the recipes (ArenaEnemyRecipes).
             systemManager.AddSystem(new NavigationFieldSystem(ArenaWorld.NavigationBounds));
             systemManager.AddSystem(new ArenaRelayTargetSystem());
+            systemManager.AddSystem(new EscortPayloadSystem(ArenaEnemyAi.IsSuspended)); // Story COURIER
             systemManager.AddSystem(new TargetSelectionSystem());
             systemManager.AddSystem(new TargetedAttackSystem());
             systemManager.AddSystem(new PatternAttackSystem());
@@ -126,6 +130,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaProjectileWallCleanupSystem(arena));
             systemManager.AddSystem(new CollisionSystem());
             systemManager.AddSystem(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? null : ArenaWorld.NavigationBounds(world)));
+            systemManager.AddSystem(new CollapsingFloorSystem(ArenaEnemyAi.IsSuspended, // Story COLLAPSE
+                (w, walker, safe) => ECS_Base.Mechanics.VectorArena.Story.Missions.CollapseMission.OnFell(w, walker, safe, statsSystem),
+                (w, walker) => w.TryGetComponent<ArenaDashComponent>(walker, out var dash) && dash.IsDashing));
             systemManager.AddSystem(new ArenaSpikeRicochetSystem(arena));
             systemManager.AddSystem(new ArenaTrailSystem());
             systemManager.AddSystem(statsSystem);
@@ -159,6 +166,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new CameraShakeSystem());
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
+            systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
             systemManager.AddSystem(new ArenaStoryOverlaySystem(game.GraphicsDevice));
