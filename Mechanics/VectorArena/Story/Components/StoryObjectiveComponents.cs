@@ -27,47 +27,61 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Components
         }
     }
 
+    /// <summary>
+    /// A beam between two points that blinks on a cycle: OFF, then a readable WARNING (thin flicker), then ON (hurts).
+    /// <see cref="CycleTimer"/> runs 0..<see cref="CycleDuration"/>; ON is the last <see cref="OnDuration"/> seconds,
+    /// WARNING the <see cref="WarningDuration"/> before it. CycleDuration 0 = always on.
+    /// </summary>
     public struct HazardLaserComponent
     {
         public Vector2 Start;
         public Vector2 End;
+        /// <summary>Damage per touch (the victim then gets i-frames, so standing in it costs about this much per second).</summary>
         public float Damage;
         public float Thickness;
         public bool IsActive;
-        public float SweepAngle;
+        public bool IsWarning;
         public float SweepSpeed;
+        public float SweepTimer;
         public float CycleTimer;
         public float CycleDuration;
+        public float OnDuration;
+        public float WarningDuration;
 
-        public HazardLaserComponent(Vector2 start, Vector2 end, float damage = 1f, float thickness = 3f, float sweepSpeed = 0f, float cycleDuration = 0f)
+        public HazardLaserComponent(Vector2 start, Vector2 end, float damage = 1f, float thickness = 4f, float sweepSpeed = 0f,
+            float cycleDuration = 0f, float onDuration = 0f, float warningDuration = .6f, float phaseOffset = 0f)
         {
             Start = start;
             End = end;
             Damage = damage;
             Thickness = thickness;
-            IsActive = true;
-            SweepAngle = 0f;
             SweepSpeed = sweepSpeed;
-            CycleTimer = 0f;
+            SweepTimer = 0f;
             CycleDuration = cycleDuration;
+            OnDuration = cycleDuration > 0f ? (onDuration > 0f ? Math.Min(onDuration, cycleDuration) : cycleDuration * .45f) : 0f;
+            WarningDuration = cycleDuration > 0f ? Math.Min(warningDuration, cycleDuration - OnDuration) : 0f;
+            CycleTimer = cycleDuration > 0f ? ((phaseOffset % cycleDuration) + cycleDuration) % cycleDuration : 0f;
+            IsActive = cycleDuration <= 0f;
+            IsWarning = false;
+        }
+
+        /// <summary>Phase for a timer value: (on, warning).</summary>
+        public static (bool on, bool warning) Phase(float timer, float cycle, float on, float warning)
+        {
+            if (cycle <= 0f) return (true, false);
+            float onStart = cycle - on;
+            if (timer >= onStart) return (true, false);
+            return (false, timer >= onStart - warning);
         }
     }
 
     public struct StoryPlayerStateComponent
     {
         public int Lives;
-        public int MaxLives;
-        public Vector2 CheckpointPosition;
-        public float RespawnInvulnerabilityRemaining;
-        public int DataPods;
 
-        public StoryPlayerStateComponent(int initialLives = 3, Vector2 checkpoint = default)
+        public StoryPlayerStateComponent(int initialLives = 3)
         {
             Lives = initialLives;
-            MaxLives = initialLives;
-            CheckpointPosition = checkpoint;
-            RespawnInvulnerabilityRemaining = 0f;
-            DataPods = 0;
         }
     }
 

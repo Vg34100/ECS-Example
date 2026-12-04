@@ -111,8 +111,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 VectorAudioService.SfxVolume = VectorSaveService.Settings.SfxVolume;
                 VectorAudioService.MusicVolume = VectorSaveService.Settings.MusicVolume;
                 VectorAudioService.Muted = VectorSaveService.Settings.Muted;
-                if (!SafeSaveFile.TryRead(SavePath, ParseSaveJson, out var saved)) return;
+                if (!SafeSaveFile.TryRead(SavePath, ParseSaveJson, out var saved))
+                {
+                    StoryProgress.Migrate(StoryProgress.Store.Data, StoryProgress.Campaign);
+                    return;
+                }
                 RestoreSaved(ref meta, saved);
+                // Old Story progress also lived in this file (StoryCheckpoint / StoryHighestMission / StoryPilotComplete):
+                // fold it into vector_story.json once. The meta fields stay as they are (format pinned) but are no longer written.
+                if (StoryProgress.Migrate(StoryProgress.Store.Data, StoryProgress.Campaign, saved.StoryCheckpoint, saved.StoryHighestMission, saved.StoryPilotComplete))
+                    StoryProgress.Persist();
                 if (VectorSaveService.Story != null)
                 {
                     if (meta.CampaignSkillPoints == 0 && VectorSaveService.Story.SkillPoints > 0) meta.CampaignSkillPoints = VectorSaveService.Story.SkillPoints;
@@ -140,9 +148,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 VectorSaveService.Story.PrimaryWeapon = (int)meta.CampaignPrimaryWeapon;
                 VectorSaveService.Story.SecondaryWeapon = (int)meta.CampaignSecondaryWeapon;
                 VectorSaveService.Story.Ability = (int)meta.CampaignAbility;
-                VectorSaveService.Story.CheckpointMission = meta.StoryCheckpoint;
-                VectorSaveService.Story.HighestMission = meta.StoryHighestMission;
-                VectorSaveService.Story.StoryPilotComplete = meta.StoryPilotComplete;
+                // Story progress (missions, routes, best times) is owned by StoryProgress, not copied from the meta file.
                 VectorSaveService.SaveStory();
                 VectorSaveService.SaveSettings();
             }

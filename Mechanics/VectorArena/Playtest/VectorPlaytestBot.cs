@@ -11,6 +11,9 @@ using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Systems;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.UI.Systems;
+using ECS_Base.Mechanics.Navigation.Systems;
+using ECS_Base.Mechanics.VectorArena.Story;
+using ECS_Base.Mechanics.VectorArena.Story.Components;
 using System.Linq;
 using ECS_Base.Mechanics.Tutorial.Systems;
 
@@ -25,6 +28,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// "tutorial" queues the Arcade first-run tutorial and plays through it (every other bot skips it with [TAB]).
     /// Dev shortcut: "boss-&lt;kind&gt;" (eye, worm, brain, king, insect) jumps straight to that boss's wave;
     /// "hardboss-&lt;kind&gt;" does the same with Arcade Hard Mode on.
+    /// Story: "story-&lt;n&gt;" unlocks (sandboxed save) and launches Story mission n (1-based) and plays it toward its
+    /// objectives (shoots nodes, syncs pylons, waits out lasers, heads for the exit); "story-select" opens Story from the
+    /// home screen like a player, browses the mission select (with two missions pre-cleared in the sandbox) and launches.
     /// Gameplay input goes through the player's bindings (<see cref="VectorControls"/>), and menu clicks through the UI scale.
     /// </summary>
     public sealed class VectorPlaytestBot : IPlaytestBot
@@ -51,6 +57,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _warped;
 
         private readonly VectorPlaytestScenario _scenario;
+        private readonly int _storyMission = -1;
+        private readonly bool _storySelect;
+        private bool _storyStarted;
+        private int _storyStep;
 
         public VectorPlaytestBot(string name, string scenario = "")
         {
@@ -63,6 +73,60 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             if (dash >= 0 && Enum.TryParse(lower.Substring(dash + 5), true, out ArenaBossKind kind)) _bossWarp = kind;
             _settingsTour = string.Equals(name, "settings", StringComparison.OrdinalIgnoreCase);
             _tutorial = string.Equals(name, "tutorial", StringComparison.OrdinalIgnoreCase);
+            _storySelect = lower == "story-select";
+            if (!_storySelect && lower.StartsWith("story-") && int.TryParse(lower.Substring(6), out int mission)) _storyMission = Math.Max(0, mission - 1);
+        }
+
+        private bool IsStoryBot => _storySelect || _storyMission >= 0;
+
+        /// <summary>story-&lt;n&gt;: unlock mission n in the (sandboxed) save and launch it straight from the home screen.</summary>
+        private void StartStoryMission(World world, float time)
+        {
+            var campaign = StoryProgress.Campaign;
+            int index = Math.Clamp(_storyMission, 0, Math.Max(0, campaign.Count - 1));
+            var save = StoryProgress.Save;
+            save.FurthestMission = Math.Max(save.FurthestMission, index);
+            ArenaStorySystem.OpenStory(world);
+            ArenaStorySystem.SelectMission(world, index);
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
+                ArenaMetaSystem.ShowStoryScreen(ref meta, 1);
+                meta.HomeOpen = false;
+                world.AddComponent(entity, meta);
+                ArenaMetaSystem.ApplyToPlayer(world, meta);
+            }
+            ArenaStorySystem.BeginCurrentMission(world);
+            _storyStarted = true;
+            Log(world, time, $"story: launched mission {index + 1} {campaign[index].Name}");
+        }
+
+        /// <summary>story-select: pre-clear two missions (sandbox), then drive the menus like a player.</summary>
+        private void StorySelectTour(World world, float time, BotInput input)
+        {
+            if (_storyStep == 0 && time > .8f)
+            {
+                var save = StoryProgress.Save;
+                var campaign = StoryProgress.Campaign;
+                StoryProgress.Complete(save, campaign, 0, 94f, StoryProgress.BonusClear | StoryProgress.BonusFleetIntact | StoryProgress.BonusPar);
+                StoryProgress.Complete(save, campaign, 1, 71f, StoryProgress.BonusClear | StoryProgress.BonusFleetIntact);
+                ClickMenu(input, 640, 314); // STORY MODE
+                _storyStep++; Log(world, time, "story-select: open story");
+            }
+            else if (_storyStep >= 1 && _storyStep <= 4 && time > 3f + (_storyStep - 1) * 1.2f) { input.MousePosition = new Vector2(5, 715); input.Tap(Keys.Down); _storyStep++; }
+            else if (_storyStep == 5 && time > 9f) { input.Tap(Keys.Right); _storyStep++; Log(world, time, "story-select: act II page"); }
+            else if (_storyStep == 6 && time > 11.5f) { input.Tap(Keys.Left); _storyStep++; }
+            else if (_storyStep >= 7 && _storyStep <= 9 && time > 13f + (_storyStep - 7) * .8f) { input.Tap(Keys.Up); _storyStep++; }
+            else if (_storyStep == 10 && time > 16.5f)
+            {
+                // Click the first row (select + confirm): mission 1 opens with the act intro card.
+                var row = UIMenuGeometry.SettingsRow(new Rectangle(0, 0, 1280, 720), ArenaMetaSystem.MissionSelectSections(), 0).Center;
+                ClickMenu(input, row.X, row.Y);
+                _storyStep++; Log(world, time, "story-select: mission 1 (act intro card)");
+            }
+            else if (_storyStep == 11 && time > 19.5f) { input.Tap(Keys.Enter); _storyStep++; Log(world, time, "story-select: briefing"); }
+            else if (_storyStep == 12 && time > 22.5f) { input.Tap(Keys.Enter); input.MousePosition = new Vector2(5, 715); _storyStep++; Log(world, time, "story-select: loadout"); }
+            else if (_storyStep == 13 && time > 24.5f) { ClickMenu(input, 640, 667); _storyStep++; Log(world, time, "story-select: launch"); }
         }
 
         /// <summary>Dev-only: turn on Hard Mode before the run, then put the run on the chosen boss's wave.</summary>
@@ -136,6 +200,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
 
             if (_settingsTour) { SettingsTour(time, input); return; }
+            if (_storySelect && _storyStep < 14) { if (state != "playing") { StorySelectTour(world, time, input); return; } }
+            if (_storyMission >= 0 && !_storyStarted)
+            {
+                input.ReleaseAll();
+                if (time > .8f) StartStoryMission(world, time);
+                return;
+            }
 
             if (state != "playing")
             {
@@ -143,6 +214,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 if (time < _nextMenuAction) return;
                 switch (state)
                 {
+                    case "home" when IsStoryBot:
+                        // Story screens: Enter through debrief / cards / briefing; LAUNCH on the loadout.
+                        int screen = 0;
+                        foreach (var m in world.Query<ArenaMetaProgressionComponent>()) { screen = world.GetComponent<ArenaMetaProgressionComponent>(m).FrontEndScreen; break; }
+                        if (screen == 1) ClickMenu(input, 640, 667); else input.Tap(Keys.Enter);
+                        Log(world, time, $"story: menu screen {screen}");
+                        _nextMenuAction = time + 2.2f;
+                        break;
                     case "home":
                         // Title: ARCADE, then LAUNCH (window pixels at 1280x720).
                         if (_homeClicks++ % 2 == 0) ClickMenu(input, 640, 262); else ClickMenu(input, 640, 652);
@@ -168,6 +247,11 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             if (!TryGetPlayer(world, out var player, out Vector2 self)) { input.ReleaseAll(); return; }
             foreach (var line in _scenario.Step(world, player, self, time)) Log(world, time, line);
             if (_tutorial && TutorialSequenceSystem.IsRunning(world)) { PlayTutorial(world, time, input, player, self); return; }
+            if (IsStoryBot && ArenaStorySystem.IsActive(world) && TryStoryGoal(world, self, out var goal, out bool shootGoal))
+            {
+                StoryFight(world, time, input, player, self, goal, shootGoal);
+                return;
+            }
             Fight(world, time, input, player, self);
         }
 
@@ -282,6 +366,99 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             {
                 _nextReport = time + 5f;
                 Log(world, time, $"enemies={enemies} nearest={(enemies > 0 ? nearestDist : 0):0} hp={_lastHealth:0.#}");
+            }
+        }
+
+        /// <summary>
+        /// Next Story objective: a living node or carrier to shoot, an uncaptured ring to stand in, the relay during a hold,
+        /// or the exit. Nodes come first (gate generators sit in front of their gates).
+        /// </summary>
+        private static bool TryStoryGoal(World world, Vector2 self, out Vector2 goal, out bool shoot)
+        {
+            goal = Vector2.Zero; shoot = false;
+            float best = float.MaxValue;
+            foreach (var node in world.Query<ArenaStoryDestructibleNodeComponent, PositionComponent, StatsComponent>())
+            {
+                var stats = world.GetComponent<StatsComponent>(node);
+                if (stats.IsDead || stats.Health <= 0f) continue;
+                Vector2 c = ArenaWorld.GetCenter(world, node, world.GetComponent<PositionComponent>(node).Value);
+                float d = Vector2.Distance(c, self);
+                if (d < best) { best = d; goal = c; shoot = true; }
+            }
+            foreach (var pod in world.Query<ArenaStoryCarrierComponent, PositionComponent, StatsComponent>())
+            {
+                var stats = world.GetComponent<StatsComponent>(pod);
+                if (stats.IsDead || stats.Health <= 0f) continue;
+                Vector2 c = ArenaWorld.GetCenter(world, pod, world.GetComponent<PositionComponent>(pod).Value);
+                float d = Vector2.Distance(c, self);
+                if (d < best) { best = d; goal = c; shoot = true; }
+            }
+            if (shoot) return true;
+            foreach (var zone in world.Query<UplinkZoneComponent, PositionComponent>())
+            {
+                if (world.GetComponent<UplinkZoneComponent>(zone).IsCaptured) continue;
+                Vector2 c = world.GetComponent<PositionComponent>(zone).Value + new Vector2(12f);
+                float d = Vector2.Distance(c, self);
+                if (d < best) { best = d; goal = c; }
+            }
+            if (best < float.MaxValue) return true;
+            foreach (var exit in world.Query<ArenaStoryExitBeaconComponent, PositionComponent>())
+            {
+                goal = world.GetComponent<PositionComponent>(exit).Value + new Vector2(24f);
+                return true;
+            }
+            foreach (var relay in world.Query<ArenaStoryRelayComponent, PositionComponent>())
+            {
+                goal = world.GetComponent<PositionComponent>(relay).Value + new Vector2(12f);
+                return true;
+            }
+            return false; // e.g. the Watcher: fight normally
+        }
+
+        /// <summary>Head for the goal along the navigation field, hold back from lasers that are on or about to be, shoot what is in the way.</summary>
+        private void StoryFight(World world, float time, BotInput input, Entity player, Vector2 self, Vector2 goal, bool shootGoal)
+        {
+            if (world.TryGetComponent<StatsComponent>(player, out var stats))
+            {
+                if (_lastHealth >= 0f && stats.Health < _lastHealth) Log(world, time, $"player hit: {stats.Health:0.#}/{stats.MaxHealth:0.#}");
+                _lastHealth = stats.Health;
+            }
+            Vector2 move = goal - self;
+            float goalDistance = move.Length();
+            if (shootGoal && goalDistance < 230f) move = Vector2.Zero; // close enough to shoot it
+            if (move.LengthSquared() > 1f && NavigationFieldSystem.TryGetField(world, out var field))
+                move = field.SteerToward(self, goal, move, 16f);
+            // Lasers: if a beam is on (or warning) and close, back off along its normal instead of walking in.
+            foreach (var laserEntity in world.Query<HazardLaserComponent>())
+            {
+                var laser = world.GetComponent<HazardLaserComponent>(laserEntity);
+                if (!laser.IsActive && !laser.IsWarning) continue;
+                Vector2 ab = laser.End - laser.Start;
+                float t = ab.LengthSquared() > .01f ? MathHelper.Clamp(Vector2.Dot(self - laser.Start, ab) / ab.LengthSquared(), 0f, 1f) : 0f;
+                Vector2 away = self - (laser.Start + ab * t);
+                if (away.Length() < 70f && away.LengthSquared() > .01f) move = Vector2.Normalize(away);
+            }
+            // Nearest enemy (to shoot when the goal is not a target).
+            Vector2 nearest = Vector2.Zero; float nearestDist = float.MaxValue;
+            foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
+            {
+                if (world.TryGetComponent<StatsComponent>(enemy, out var es) && es.IsDead) continue;
+                Vector2 c = ArenaWorld.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
+                float d = Vector2.Distance(c, self);
+                if (d < nearestDist) { nearestDist = d; nearest = c; }
+            }
+            var controls = VectorControls.Map;
+            input.Hold(controls, VectorControls.MoveLeft, move.X < -.3f);
+            input.Hold(controls, VectorControls.MoveRight, move.X > .3f);
+            input.Hold(controls, VectorControls.MoveUp, move.Y < -.3f);
+            input.Hold(controls, VectorControls.MoveDown, move.Y > .3f);
+            Vector2 aim = shootGoal && goalDistance < 420f ? goal : nearestDist < 420f ? nearest : goal;
+            input.MousePosition = WorldToScreen(world, aim);
+            input.Hold(controls, VectorControls.Fire, shootGoal || nearestDist < 420f);
+            if (time >= _nextReport)
+            {
+                _nextReport = time + 5f;
+                Log(world, time, $"story goal=({goal.X:0},{goal.Y:0}) self=({self.X:0},{self.Y:0}) hp={_lastHealth:0.#}");
             }
         }
 

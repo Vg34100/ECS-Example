@@ -1,4 +1,6 @@
 using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Checkpoints.Systems;
+using ECS_Base.Mechanics.Audio;
 using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Camera.Components;
@@ -104,6 +106,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaProjectileRequestSystem());
             systemManager.AddSystem(new ProtectionSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
+            // Reflective Coil (Story attachment): a dash turns enemy shots around.
+            systemManager.AddSystem(new ProjectileReflectSystem(ArenaReflection.IsDashing, ArenaReflection.HostileShots, ArenaReflection.TurnAround));
             systemManager.AddSystem(new RadialImpulseSystem());
             systemManager.AddSystem(new VortexForceSystem());
             systemManager.AddSystem(new TimedCombatModifierSystem());
@@ -143,7 +147,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
             systemManager.AddSystem(new CampaignDialogueSystem());
             systemManager.AddSystem(new UplinkSystem());
-            systemManager.AddSystem(new HazardGridSystem(statsSystem));
+            systemManager.AddSystem(new HazardGridSystem(statsSystem, ArenaEnemyAi.IsSuspended,
+                (w, player, direction) => { VectorAudioService.PlayHit(); ArenaImpactFeedback.PlayerHurt(w, player, direction); }));
+            systemManager.AddSystem(new CheckpointSystem(ArenaStorySystem.OnCheckpointReached, ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ArenaStorySystem());
             systemManager.AddSystem(new ArenaFeedbackSystem());
             // Procedural music: Vector picks the cue, the shared system plays it (tracks in VectorMusicTracks).

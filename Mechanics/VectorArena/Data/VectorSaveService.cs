@@ -7,12 +7,36 @@ using ECS_Base.Mechanics.SaveLoad;
 
 namespace ECS_Base.Mechanics.VectorArena.Data
 {
+    /// <summary>One mission's record in vector_story.json.</summary>
+    public class StoryMissionRecord
+    {
+        /// <summary>StoryMission.Id.</summary>
+        public string Id { get; set; } = string.Empty;
+        public bool Completed { get; set; }
+        /// <summary>Fastest clear in seconds (0 = unknown, e.g. a clear migrated from an old save).</summary>
+        public float BestTime { get; set; }
+        /// <summary>SP bonuses already paid out (StoryProgress.Bonus*): replays only pay the ones missing.</summary>
+        public int BonusMask { get; set; }
+        /// <summary>Route chosen on the briefing (-1 = none).</summary>
+        public int Route { get; set; } = -1;
+    }
+
+    /// <summary>
+    /// vector_story.json. Version 2 (2026-12-04) adds <see cref="FurthestMission"/>, <see cref="Missions"/> and
+    /// <see cref="CampaignComplete"/>; the older fields stay so old files load (StoryProgress.Migrate) and old builds still read new files.
+    /// </summary>
     public class VectorStorySaveData
     {
+        public const int CurrentVersion = 2;
+        public int Version { get; set; } = 0;
+        /// <summary>Index of the furthest unlocked mission (missions 0..FurthestMission can be played).</summary>
+        public int FurthestMission { get; set; } = 0;
+        public bool CampaignComplete { get; set; } = false;
+        public List<StoryMissionRecord> Missions { get; set; } = new List<StoryMissionRecord>();
+        // ---- version 1 fields (kept for migration / older builds) ----
         public int CheckpointMission { get; set; } = 0;
         public int HighestMission { get; set; } = 0;
         public bool StoryPilotComplete { get; set; } = false;
-        public int TotalDataPods { get; set; } = 0;
         public int SkillPoints { get; set; } = 0;
         // Live story upgrades (ArenaStoryComponent). HasStoryUpgrades marks that they were saved.
         public bool HasStoryUpgrades { get; set; } = false;
@@ -31,8 +55,6 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public int PrimaryWeapon { get; set; } = 0;
         public int SecondaryWeapon { get; set; } = 1;
         public int Ability { get; set; } = 0;
-        public List<string> UnlockedRoutes { get; set; } = new List<string> { "SIGNAL WAKE" };
-        public Dictionary<int, int> BestScores { get; set; } = new Dictionary<int, int>();
     }
 
     public static class VectorSaveService
@@ -105,17 +127,25 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             }
         }
 
+        /// <summary>Story JSON format (pure, no file access: tests use these).</summary>
+        public static string SerializeStory(VectorStorySaveData story) =>
+            JsonSerializer.Serialize(story, new JsonSerializerOptions { WriteIndented = true });
+
+        public static VectorStorySaveData DeserializeStory(string json) =>
+            JsonSerializer.Deserialize<VectorStorySaveData>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
         public static void LoadStory()
         {
             try
             {
-                _currentStory = SafeSaveFile.TryRead(StoryPath, json => JsonSerializer.Deserialize<VectorStorySaveData>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }), out var loaded)
+                _currentStory = SafeSaveFile.TryRead(StoryPath, DeserializeStory, out var loaded) && loaded != null
                     ? loaded : new VectorStorySaveData();
             }
             catch
             {
                 _currentStory = new VectorStorySaveData();
             }
+            _currentStory.Missions ??= new List<StoryMissionRecord>();
         }
 
         public static void SaveStory()
@@ -124,8 +154,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 if (_currentStory == null) _currentStory = new VectorStorySaveData();
                 Directory.CreateDirectory(AppDir);
-                string json = JsonSerializer.Serialize(_currentStory, new JsonSerializerOptions { WriteIndented = true });
-                SafeSaveFile.Write(StoryPath, json);
+                SafeSaveFile.Write(StoryPath, SerializeStory(_currentStory));
             }
             catch (Exception ex)
             {

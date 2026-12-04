@@ -35,7 +35,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     public partial class ArenaMetaSystem
     {
         private static string SavePath => ECS_Base.Mechanics.SaveLoad.SaveLocation.File("vector-arena-meta.json");
-        private static int _storyRouteChoice = 0;
         public static bool OpenedSettingsFromPause = false;
         private static int _shopScrollOffset = 0;
         private static int _printerTab = 0;
@@ -63,7 +62,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var menuPointer = UIScaling.MenuPointer(new Point(mouse.X, mouse.Y));
             int wheelDelta = mouse.ScrollWheelValue - _previousMouse.ScrollWheelValue;
             bool isStory = ArenaStorySystem.IsInStoryRun(world);
-            foreach (var entity in world.Query<ArenaMetaProgressionComponent>())
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList()) // snapshot: launching a mission creates entities
             {
                 var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
                 if (!meta.Applied)
@@ -103,11 +102,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     int itemCount = meta.FrontEndScreen == 0 ? 6 :
                         meta.FrontEndScreen == 1 ? (isStory ? 6 : 11) :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
-                        meta.FrontEndScreen == 12 ? 1 :
                         meta.FrontEndScreen == 13 ? 2 :
                         meta.FrontEndScreen == 14 ? 1 :
+                        meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen ? MissionSelectCount() :
+                        meta.FrontEndScreen == ArenaStorySystem.CardScreen ? 1 :
                         meta.FrontEndScreen == 15 ? 3 :
-                        meta.FrontEndScreen == 16 ? (_printerTab == 2 ? 4 : 5) :
+                        meta.FrontEndScreen == 16 ? PrinterCount() :
                         meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
                         meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
                         meta.FrontEndScreen == SettingsScreen ? SettingsEntryCount :
@@ -135,6 +135,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             meta.FrontEndScreen == 15 ? Math.Clamp(command.Down ? meta.MenuSelection + 1 : command.Up ? meta.MenuSelection - 1 : meta.MenuSelection, 0, 2) :
                             meta.FrontEndScreen == 16 ? UIGridNavigation.Move(meta.MenuSelection, itemCount, 3, command) :
                             meta.FrontEndScreen == SettingsScreen ? NavigateList(meta.MenuSelection, itemCount, command) :
+                            meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen ? NavigateMissionSelect(meta.MenuSelection, itemCount, command) :
+                            meta.FrontEndScreen == 11 ? NavigateList(meta.MenuSelection, itemCount, new UISelectionCommandComponent { Up = command.Left || command.Up, Down = command.Right || command.Down }) :
                             meta.FrontEndScreen == ControlsScreen ? UIGridNavigation.Move(meta.MenuSelection, itemCount, InputBindingMap.SlotsPerAction, command) :
                             cursor.Index;
                     }
@@ -154,19 +156,25 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             ArenaPauseSystem.SetPaused(true);
                             continue;
                         }
-                        if (meta.FrontEndScreen == 11) ArenaStorySystem.ReturnToHome(world);
-                        if (meta.FrontEndScreen == 1 && isStory) ArenaStorySystem.ReturnToHome(world);
-                        if (meta.FrontEndScreen == 14) ArenaStorySystem.ReturnToHome(world);
-                        PopMenuScreen(ref meta);
+                        if (meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen)
+                        {
+                            ArenaStorySystem.ReturnToHome(world);
+                            ResetMenuScreens(ref meta);
+                        }
+                        else if (meta.FrontEndScreen == 14 || meta.FrontEndScreen == ArenaStorySystem.CardScreen) StoryContinue(world, ref meta);
+                        else if (meta.FrontEndScreen == 13) { ArenaStorySystem.LeaveMission(world); GoToMissionSelect(world, ref meta); }
+                        else PopMenuScreen(ref meta);
                     }
                     else if (meta.FrontEndScreen == 0)
                     {
+                        // else-if: an entry can change MenuSelection (STORY puts the cursor on a mission), which
+                        // must not fall through into the next entry (it used to reach EXIT).
                         if (confirm && meta.MenuSelection == 0) PushMenuScreen(ref meta, 1);
-                        if (confirm && meta.MenuSelection == 1) { ArenaStorySystem.OpenPilot(world); PushMenuScreen(ref meta, 11); }
-                        if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
-                        if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
-                        if (confirm && meta.MenuSelection == 4) _requestExit?.Invoke();
-                        if (confirm && meta.MenuSelection == 5)
+                        else if (confirm && meta.MenuSelection == 1) { ArenaStorySystem.OpenStory(world); GoToMissionSelect(world, ref meta); }
+                        else if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
+                        else if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
+                        else if (confirm && meta.MenuSelection == 4) _requestExit?.Invoke();
+                        else if (confirm && meta.MenuSelection == 5)
                         {
                             meta.HomeOpen = false;
                             foreach (var debugEntity in world.Query<ArenaDebugComponent, ArenaDebugSandboxComponent>())
@@ -193,7 +201,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 {
                                     ApplyToPlayer(world, meta);
                                     meta.HomeOpen = false;
-                                    ArenaStorySystem.BeginCurrentMission(world, _storyRouteChoice);
+                                    ArenaStorySystem.BeginCurrentMission(world);
                                 }
                             }
                             else
@@ -253,10 +261,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 11 && confirm)
                         {
-                            _storyRouteChoice = meta.MenuSelection;
+                            var briefed = ArenaStorySystem.CurrentMission(world);
+                            if (briefed != null && briefed.HasRoutes) ArenaStorySystem.ChooseRoute(world, meta.MenuSelection);
                             PushMenuScreen(ref meta, 1);
                         }
-                        else if (meta.FrontEndScreen == 12 && confirm) { ArenaStorySystem.ReturnToHome(world); meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
+                        else if (meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen)
+                        {
+                            if (pointerSelection >= 100 && pointerSelection <= 101 && mouseClick) ChangeMissionPage(ref meta, pointerSelection == 100 ? -1 : 1);
+                            else if (command.Left || command.Right) ChangeMissionPage(ref meta, command.Left ? -1 : 1);
+                            else if (confirm) LaunchFromMissionSelect(world, ref meta);
+                        }
+                        else if (meta.FrontEndScreen == ArenaStorySystem.CardScreen && confirm) StoryContinue(world, ref meta);
                         else if (meta.FrontEndScreen == 13 && confirm)
                         {
                             if (meta.MenuSelection == 0)
@@ -266,23 +281,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             }
                             else
                             {
-                                ArenaStorySystem.ReturnToHome(world);
-                                meta.FrontEndScreen = 0; meta.MenuSelection = 0;
+                                ArenaStorySystem.LeaveMission(world);
+                                GoToMissionSelect(world, ref meta);
                             }
                         }
-                        else if (meta.FrontEndScreen == 14 && confirm)
-                        {
-                            int mission = 0;
-                            foreach (var s in world.Query<ArenaStoryComponent>()) { mission = world.GetComponent<ArenaStoryComponent>(s).Mission; break; }
-                            if (mission >= 5)
-                            {
-                                PushMenuScreen(ref meta, 12);
-                            }
-                            else
-                            {
-                                PushMenuScreen(ref meta, 1);
-                            }
-                        }
+                        else if (meta.FrontEndScreen == 14 && confirm) StoryContinue(world, ref meta);
                         else if (meta.FrontEndScreen == 15 && confirm)
                         {
                             if (meta.MenuSelection == 999 || pointerSelection == 999)
@@ -324,7 +327,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                             var weapons = StoryPrinterWeapons;
                                             int sel = Math.Clamp(meta.MenuSelection, 0, weapons.Length - 1);
                                             bool unlocked = ModifierFlags.Has(story.UnlockedWeaponsMask, sel) || sel == 0;
-                                            if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedWeaponsMask, ref story.SkillPoints, sel, StorySkillPointPrice))
+                                            if (!unlocked && !StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, weapons[sel])) VectorAudioService.PlayWarning();
+                                            else if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedWeaponsMask, ref story.SkillPoints, sel, StorySkillPointPrice))
                                             {
                                                 VectorAudioService.PlayUpgrade();
                                             }
@@ -338,7 +342,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                             var abilities = StoryPrinterAbilities;
                                             int sel = Math.Clamp(meta.MenuSelection, 0, abilities.Length - 1);
                                             bool unlocked = ModifierFlags.Has(story.UnlockedAbilitiesMask, sel) || sel == 0;
-                                            if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedAbilitiesMask, ref story.SkillPoints, sel, StorySkillPointPrice))
+                                            if (!unlocked && !StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, abilities[sel])) VectorAudioService.PlayWarning();
+                                            else if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedAbilitiesMask, ref story.SkillPoints, sel, StorySkillPointPrice))
                                             {
                                                 VectorAudioService.PlayUpgrade();
                                             }
@@ -349,7 +354,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                         }
                                         else if (_printerTab == 2)
                                         {
-                                            int sel = Math.Clamp(meta.MenuSelection, 0, 3);
+                                            int sel = Math.Clamp(meta.MenuSelection, 0, StoryAttachments.Count - 1);
                                             bool unlocked = ModifierFlags.Has(story.UnlockedAttachmentsMask, sel);
                                             if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedAttachmentsMask, ref story.SkillPoints, sel, StorySkillPointPrice))
                                             {
@@ -372,11 +377,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     cursor.Count = meta.FrontEndScreen == 0 ? 6 :
                         meta.FrontEndScreen == 1 ? (isStory ? 6 : 11) :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
-                        meta.FrontEndScreen == 12 ? 1 :
                         meta.FrontEndScreen == 13 ? 2 :
                         meta.FrontEndScreen == 14 ? 1 :
+                        meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen ? MissionSelectCount() :
+                        meta.FrontEndScreen == ArenaStorySystem.CardScreen ? 1 :
                         meta.FrontEndScreen == 15 ? 3 :
-                        meta.FrontEndScreen == 16 ? (_printerTab == 2 ? 4 : 5) :
+                        meta.FrontEndScreen == 16 ? PrinterCount() :
                         meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
                         meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
                         meta.FrontEndScreen == SettingsScreen ? SettingsEntryCount :

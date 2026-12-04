@@ -115,6 +115,27 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** The fonts are built from a bundled file, `Content/Fonts/LiberationSans-Bold.ttf` (same metrics as Arial, so layouts did not move), with `Style` Regular and kerning on.
 - **Guardrail:** New spritefonts point `FontName` at a .ttf in `Content/Fonts/`, never a system name plus a synthetic style.
 
+### Story hazard lasers never blinked and melted the player
+
+- **Symptom:** Debris Run / Fork lasers were always on, hard to see, swung around oddly and took ~10 HP a second.
+- **Cause:** `AddHazardLaser` passed `(start, end, cycleDuration, sweepSpeed, damage)` to a constructor declared `(start, end, damage, thickness, sweepSpeed, cycleDuration)`: damage 3.2, thickness 0, sweep speed 20, no cycle. The system also applied damage every frame (`damage * dt * 3`) and rebuilt the sweep angle from the already-swept end point.
+- **Fix:** Named arguments; beams cycle OFF -> flickering WARNING (0.6 s) -> ON; a touch deals the beam's damage once (1 HP), grants 0.9 s i-frames and pushes the player out. `StoryStructureTests` pins the phases, the built arguments and the damage per on-window.
+- **Guardrail:** Build components with several same-typed float parameters using named arguments.
+
+### Story mission state must be data, and screen ids must be unique
+
+- **Symptom:** Clicking STORY MODE could quit the game; the mission select ignored Enter.
+- **Cause:** (1) The home menu used independent `if (confirm && MenuSelection == n)` checks: STORY moved the cursor to the resume mission, so a later check (EXIT = 4) fired in the same frame. (2) The new mission select reused front-end screen 17, which is the Controls screen (key capture ate Enter).
+- **Fix:** `else if` chain on the home menu; Story screens are named constants (`ArenaStorySystem.MissionSelectScreen = 20`, `CardScreen = 21`).
+- **Guardrail:** A confirm handler that changes `MenuSelection` must end the chain. Check `ArenaMetaSystem.Settings.cs` (6, 17) and `ArenaStorySystem` (11, 13, 14, 20, 21) before taking a screen number.
+
+### ArenaMetaSystem launched missions inside a live query
+
+- **Symptom:** `Error updating system ArenaMetaSystem: Collection was modified` the frame a Story mission launched (the rest of that frame's menu sync was skipped).
+- **Cause:** `Update` iterated `world.Query<ArenaMetaProgressionComponent>()` live while `BeginCurrentMission` / `OpenStory` created entities.
+- **Fix:** The loop snapshots the query (`.ToList()`).
+- **Guardrail:** Same as "Spawn requests must snapshot before creating entities": menu handlers create entities too.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

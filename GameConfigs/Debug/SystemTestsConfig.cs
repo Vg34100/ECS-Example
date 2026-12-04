@@ -185,6 +185,8 @@ namespace ECS_Base.GameConfigs.Debug
                 failed++;
             }
 
+            // Story tests below must never write the real vector_story.json.
+            var realStoryStore = ArenaStorySystemStore.Swap(new ECS_Base.Mechanics.VectorArena.Story.MemoryStorySaveStore());
             // Test 5: Story pilot launch binds both game-specific and reusable campaign state.
             try
             {
@@ -201,7 +203,7 @@ namespace ECS_Base.GameConfigs.Debug
                 var state = storyWorld.GetComponent<ArenaStoryComponent>(story);
                 var campaign = storyWorld.GetComponent<CampaignRunComponent>(story);
                 var objective = storyWorld.GetComponent<CampaignObjectiveComponent>(story);
-                if (state.Active && !state.AwaitingBriefing && state.RouteChoice && campaign.Active && campaign.RouteChoice == 1 && objective.Required == 16)
+                if (state.Active && !state.AwaitingBriefing && state.Route == 1 && campaign.Active && campaign.RouteChoice == 1 && objective.Required == 3)
                 {
                     LogPass("Story pilot launch persists route and objective state");
                     passed++;
@@ -309,14 +311,14 @@ namespace ECS_Base.GameConfigs.Debug
 
                 var finalStory = storyWorld.GetComponent<ArenaStoryComponent>(storyEntity);
                 var finalCampaign = storyWorld.GetComponent<CampaignRunComponent>(storyEntity);
-                if (finalStory.Mission == 5 && !finalStory.Active && finalStory.RouteChoice && finalCampaign.MissionIndex == 5 && !finalCampaign.Active)
+                if (finalStory.Mission == 4 && finalStory.DebriefRemaining > 0f && finalStory.Route == 1)
                 {
                     LogPass("Story pilot completes all authored mission types");
                     passed++;
                 }
                 else
                 {
-                    LogFail("Story pilot completes all authored mission types", $"Expected M5/inactive/rescue/epilogue; got M{finalStory.Mission}, active={finalStory.Active}, rescue={finalStory.RouteChoice}, campaignM={finalCampaign.MissionIndex}, campaignActive={finalCampaign.Active}.");
+                    LogFail("Story pilot completes all authored mission types", $"Expected M5/inactive/rescue/epilogue; got M{finalStory.Mission}, active={finalStory.Active}, rescue={finalStory.Route}, campaignM={finalCampaign.MissionIndex}, campaignActive={finalCampaign.Active}.");
                     failed++;
                 }
             }
@@ -424,6 +426,8 @@ namespace ECS_Base.GameConfigs.Debug
                 failed++;
             }
 
+            ArenaStorySystemStore.Swap(realStoryStore);
+
             // Summary
             Console.WriteLine();
             Console.WriteLine("=== Test Summary ===");
@@ -455,5 +459,16 @@ namespace ECS_Base.GameConfigs.Debug
             _testResults.Add(result);
             Console.WriteLine(result);
         }
+    }
+}
+
+/// <summary>Swaps the Story save store (debug tests run against memory, never the real save).</summary>
+internal static class ArenaStorySystemStore
+{
+    public static ECS_Base.Mechanics.VectorArena.Story.IStorySaveStore Swap(ECS_Base.Mechanics.VectorArena.Story.IStorySaveStore store)
+    {
+        var previous = ECS_Base.Mechanics.VectorArena.Story.StoryProgress.Store;
+        ECS_Base.Mechanics.VectorArena.Story.StoryProgress.Store = store;
+        return previous;
     }
 }
