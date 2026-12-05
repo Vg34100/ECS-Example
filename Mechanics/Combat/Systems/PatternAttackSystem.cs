@@ -13,9 +13,13 @@ namespace ECS_Base.Mechanics.Combat.Systems
     /// <summary>Reusable projectile-pattern behavior; rendering is delegated through spawn requests.</summary>
     public class PatternAttackSystem
     {
+        private readonly Func<World, bool> _isSuspended;
+        /// <param name="isSuspended">Optional prototype gate (menus, frozen AI): no shots and no cooldown ticking while true.</param>
+        public PatternAttackSystem(Func<World, bool> isSuspended = null) { _isSuspended = isSuspended; }
+
         public void Update(World world, float deltaTime)
         {
-            if (GameplayPause.IsActive(world)) return;
+            if (GameplayPause.IsActive(world) || (_isSuspended?.Invoke(world) ?? false)) return;
             foreach (var entity in world.Query<TimedRadialFireComponent, PositionComponent>().ToList())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead) continue;

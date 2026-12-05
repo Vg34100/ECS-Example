@@ -43,6 +43,37 @@ namespace ECS_Base.Mechanics.Combat.Systems
             }
         }
 
+        /// <summary>
+        /// Debug / sandbox: moves a live boss on to its next phase right away. A phase that ends at a health gate
+        /// (<see cref="BossPatternPhase.ExitBelowHealth"/>) is left the honest way: health drops to just under the gate,
+        /// so the bar and anything keyed to health agree. The switch itself goes through
+        /// <see cref="BossPatternRunnerComponent.RequestedPhase"/> (the running step is abandoned). False if the entity has
+        /// no runner, is dead, or its recipe is a single phase with no gate (nothing to skip to).
+        /// </summary>
+        public static bool SkipToNextPhase(World world, Entity entity)
+        {
+            if (!world.TryGetComponent<BossPatternRunnerComponent>(entity, out var runner) || runner.Recipe == null) return false;
+            bool hasStats = world.TryGetComponent<StatsComponent>(entity, out var stats);
+            if (hasStats && stats.IsDead) return false;
+            int count = runner.Recipe.Phases.Length;
+            var phase = runner.CurrentPhase;
+            if (count == 0 || phase == null) return false;
+            bool gated = phase.ExitBelowHealth > 0f && hasStats && stats.MaxHealth > 0f;
+            if (count == 1 && !gated) return false;
+            if (gated && stats.Health / stats.MaxHealth >= phase.ExitBelowHealth)
+            {
+                stats.Health = Math.Max(.01f, phase.ExitBelowHealth * stats.MaxHealth - .01f);
+                world.AddComponent(entity, stats);
+            }
+            int next = runner.PhaseIndex + 1;
+            if (next >= count) next = Math.Clamp(runner.Recipe.LoopFrom, 0, count - 1);
+            runner.RequestedPhase = next;
+            runner.InterruptStep = true;
+            runner.Delay = 0f;
+            world.AddComponent(entity, runner);
+            return true;
+        }
+
         /// <summary>Advances one entity's runner by <paramref name="deltaTime"/>. Exposed for tests.</summary>
         internal static void Step(World world, Entity entity, ref BossPatternRunnerComponent runner, ref VelocityComponent velocity, float deltaTime)
         {

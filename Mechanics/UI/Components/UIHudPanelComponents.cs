@@ -106,4 +106,25 @@ namespace ECS_Base.Mechanics.UI.Components
         public UIAlertTagComponent(Vector2 position, string text, Color color)
         { Position = position; Text = text; Color = color; Intensity = 1f; Calm = false; Visible = false; }
     }
+
+    /// <summary>
+    /// A row of small steady status chips (e.g. SANDBOX, INVINCIBLE, AI FROZEN) from <see cref="Position"/> to the right.
+    /// The game fills <see cref="Tags"/> every frame with only what is currently true; an optional
+    /// <see cref="Note"/> is drawn as a dimmer chip after them (the last tool result).
+    /// </summary>
+    public struct UIStatusTagRowComponent
+    {
+        public Vector2 Position;
+        public string[] Tags;
+        public Color[] Colors;
+        public string Note;
+        /// <summary>Optional key hints drawn under the chips (e.g. what places / stops a tool).</summary>
+        public UIKeyHint[] Hints;
+        /// <summary>Chips wrap to a new line past this width (keep the row clear of HUD pieces to its right).</summary>
+        public float MaxWidth;
+        public bool Visible;
+
+        public UIStatusTagRowComponent(Vector2 position)
+        { Position = position; Tags = System.Array.Empty<string>(); Colors = System.Array.Empty<Color>(); Note = null; Hints = System.Array.Empty<UIKeyHint>(); MaxWidth = 290f; Visible = false; }
+    }
 }

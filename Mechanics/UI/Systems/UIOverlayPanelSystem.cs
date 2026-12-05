@@ -49,6 +49,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawDialogueBoxes(world, spriteBatch, defaultFont);
             DrawLoadoutDisplays(world, spriteBatch, defaultFont);
             DrawAlertTags(world, spriteBatch, defaultFont);
+            DrawStatusTagRows(world, spriteBatch, defaultFont);
             DrawToolPalettes(world, spriteBatch, defaultFont);
             DrawContextPrompts(world, spriteBatch, defaultFont);
             DrawTutorialPrompts(world, spriteBatch, defaultFont);
@@ -355,6 +356,36 @@ namespace ECS_Base.Mechanics.UI.Systems
                 spriteBatch.Draw(_pixel, box, new Color(40, 8, 14) * (.85f * a));
                 DrawOutline(spriteBatch, box, tag.Color * a, 1);
                 DrawText(spriteBatch, font, tag.Text, new Vector2(box.X + 8, box.Y + 3), tag.Color * a, .72f);
+            }
+            if (scaled) UIScaling.Restart(spriteBatch, Matrix.Identity);
+        }
+
+        /// <summary>Steady chips (no pulse): what is on right now. Layout from <see cref="UIMenuGeometry.StatusTag"/>.</summary>
+        private void DrawStatusTagRows(World world, SpriteBatch spriteBatch, SpriteFont font)
+        {
+            bool scaled = false;
+            foreach (var entity in world.Query<UIStatusTagRowComponent>())
+            {
+                var row = world.GetComponent<UIStatusTagRowComponent>(entity);
+                if (!row.Visible || font == null) continue;
+                if (UIScaling.IsActive) { UIScaling.Restart(spriteBatch, UIScaling.HudMatrix(row.Position)); scaled = true; }
+                int count = row.Tags?.Length ?? 0;
+                string[] labels = string.IsNullOrEmpty(row.Note) ? row.Tags ?? System.Array.Empty<string>() : (row.Tags ?? System.Array.Empty<string>()).Append(row.Note).ToArray();
+                var boxes = UIMenuGeometry.StatusTags(row.Position, labels, w => UIFonts.Measure(font, w, TextScale(.72f)).X, row.MaxWidth > 0f ? row.MaxWidth : float.MaxValue);
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    var box = boxes[i];
+                    bool note = i >= count;
+                    Color color = note ? new Color(170, 182, 200) : row.Colors != null && i < row.Colors.Length ? row.Colors[i] : new Color(220, 228, 240);
+                    spriteBatch.Draw(_pixel, box, new Color(12, 16, 24) * .86f);
+                    DrawOutline(spriteBatch, box, note ? color * .5f : color, 1);
+                    DrawText(spriteBatch, font, labels[i], new Vector2(box.X + 8, box.Y + 3), color, .72f);
+                }
+                if (row.Hints != null && row.Hints.Length > 0)
+                {
+                    float hintY = boxes.Length > 0 ? boxes[boxes.Length - 1].Bottom + 6 : row.Position.Y;
+                    DrawHintRow(spriteBatch, font, row.Hints, new Vector2(row.Position.X, hintY), TextAlignment.Left, new Color(170, 182, 200), 16);
+                }
             }
             if (scaled) UIScaling.Restart(spriteBatch, Matrix.Identity);
         }
