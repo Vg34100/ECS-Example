@@ -109,7 +109,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             new MusicOneShot
             {
                 // A bright, short pulse pluck with a resonant filter blip: a "note" for every kill.
-                Name = KillPluck, Gain = .22f, Octave = 4, LowestPitch = 57, HighestPitch = 96, NoteSeconds = .06f,
+                Name = KillPluck, Gain = .2f, Octave = 4, LowestPitch = 57, HighestPitch = 96, NoteSeconds = .06f,
                 GridSteps = 1, ToleranceSeconds = .025f, MaxVoices = 4, MinIntervalSeconds = .1f, MaxDelayGrids = 3,
                 Patch = new SynthPatch
                 {

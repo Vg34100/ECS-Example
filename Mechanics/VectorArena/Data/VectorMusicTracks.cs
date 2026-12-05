@@ -15,6 +15,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     {
         public const string Home = "home", Combat = "combat", Boss = "boss";
         /// <summary>Presence keys of GRID RUN's reactive layers (see <see cref="VectorReactiveMusic"/>).</summary>
+        /// <summary>Extra gain of all reactive layers when reactive music is on (+5 dB).</summary>
+        public const float ReactiveLayerBoost = 1.778f;
         public const string ReactivePulse = "pulse", ReactiveHats = "hats", ReactiveArp = "arp", ReactiveStabs = "stabs",
             ReactiveDrone = "drone", ReactiveShimmer = "shimmer", ReactiveToms = "toms";
         private const int Bar = 16; // 16th-note steps per 4/4 bar
@@ -203,6 +205,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             track.Stems.Add(MusicStem.Presence("drone", ReactiveDrone));
             track.Stems.Add(MusicStem.Presence("shimmer", ReactiveShimmer));
             track.Stems.Add(MusicStem.Presence("toms", ReactiveToms));
+            // Reactive mode only: every layer +5 dB so the idea is audible over the core loop (fallback unchanged).
+            foreach (var stem in track.Stems) if (stem.PresenceKey != null) stem.PresenceGain *= ReactiveLayerBoost;
             int hats = track.StemIndex("hats"), arp = track.StemIndex("arp"), pulse = track.StemIndex("pulse"), stabs = track.StemIndex("stabs"),
                 drone = track.StemIndex("drone"), shimmer = track.StemIndex("shimmer"), toms = track.StemIndex("toms");
             track.AddLayer(Drum("hats16", DrumSound.ClosedHat, EveryBar(".o.o.o.o.o.o.o.o", bars), .38f, hats, pan: -.3f));
