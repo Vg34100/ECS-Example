@@ -72,7 +72,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private readonly bool _screensTour, _playTour, _allTour;
         private bool _allTourReset;
         /// <summary>"screens-all": front-end tour (fast) for this long, then the in-run tour.</summary>
-        private const float AllTourFrontEnd = 15f;
+        private static readonly float AllTourFrontEnd = .8f + VectorScreenTour.FrontEnd.Length * 1.4f + .4f; // every front-end screen, then the play tour
         private bool _screenOpened;
         private float _playStart = -1f;
         private int _tourIndex = -1;
