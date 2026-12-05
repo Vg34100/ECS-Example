@@ -16,20 +16,24 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
     /// <summary>VECTOR-only construction recipes for boss-owned actors and telegraphs.</summary>
     public static class ArenaBossFactory
     {
+        /// <summary>The Divider's body (its health bar is the sum of the segments) and the False Mind's shield ring.</summary>
+        public const int DividerSegments = 30, BrainCreepers = 20;
+        public const float DividerSegmentHealth = 28f;
+
         /// <summary>Builds the Divider from equal, independently damageable linked segments (members of the controller's health pool).</summary>
         public static void SpawnWormSegments(World world, Entity controller, Vector2 center)
         {
             int leaderId = controller.Id;
-            for (int i = 0; i < 30; i++)
+            for (int i = 0; i < DividerSegments; i++)
             {
                 var segment = world.CreateEntity();
                 Vector2 size = new Vector2(52, 52);
-                float angle = i * MathF.Tau / 30f;
+                float angle = i * MathF.Tau / DividerSegments;
                 Vector2 start = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 155f;
                 world.AddComponent(segment, new PositionComponent(start.X - size.X * .5f, start.Y - size.Y * .5f));
                 world.AddComponent(segment, new VelocityComponent());
                 world.AddComponent(segment, new ColliderComponent(new Rectangle(0, 0, 52, 52), ColliderComponent.ColliderType.Dynamic));
-                world.AddComponent(segment, new StatsComponent(28f, 1f, 0f, 1f));
+                world.AddComponent(segment, new StatsComponent(DividerSegmentHealth, 1f, 0f, 1f));
                 world.AddComponent(segment, new EnemyComponent());
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
@@ -167,10 +171,10 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
         /// <summary>Creates the Brain's phase-one, orbiting minion ring.</summary>
         public static void SpawnBrainCreepers(World world, Entity brain, Vector2 center)
         {
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < BrainCreepers; i++)
             {
                 var creeper = world.CreateEntity();
-                float angle = i * MathF.Tau / 20f;
+                float angle = i * MathF.Tau / BrainCreepers;
                 world.AddComponent(creeper, new PositionComponent(center.X + MathF.Cos(angle) * 118f - 9f, center.Y + MathF.Sin(angle) * 84f - 9f));
                 // No VelocityComponent on purpose: creepers are kinematic (see ArenaBrainCreeperComponent).
                 world.AddComponent(creeper, new AttackWindupComponent(ArenaBrainSystem.CreeperWindup));

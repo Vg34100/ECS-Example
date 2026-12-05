@@ -385,6 +385,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             world.AddComponent(echo, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .2f));
             var arena = new Rectangle(sector.X + 24, sector.Y + 24, sector.Width - 48, sector.Height - 48);
             world.AddComponent(echo, new BossPatternRunnerComponent(ArenaBossRecipes.Echo(), arena, 1.6f));
+            world.AddComponent(echo, new ECS_Base.Mechanics.Codex.Components.CodexSubjectComponent(
+                Codex.VectorCodexIds.Boss(Codex.VectorCodexBoss.Echo), countsKill: true, tracksTime: true, discoverOnSpawn: true));
             return echo;
         }
 

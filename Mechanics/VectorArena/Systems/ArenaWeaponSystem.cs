@@ -83,6 +83,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                     float cooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon);
+                    Codex.VectorCodex.WeaponFired(loadout.Primary);
                     if (loadout.Primary == ArenaLoadoutWeapon.BurstShot)
                     {
                         shotState = ArenaShotUpgrades.State(world, entity);
@@ -96,6 +97,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                     float cooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon);
+                    Codex.VectorCodex.WeaponFired(loadout.Secondary);
                     if (loadout.Secondary == ArenaLoadoutWeapon.BurstShot)
                     {
                         shotState = ArenaShotUpgrades.State(world, entity);
@@ -201,6 +203,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     weapon.AbilityCooldown = definition.Cooldown * weapon.AbilityCooldownScale;
                     ArenaShotUpgrades.OnAbilityUsed(world, entity);
+                    Codex.VectorCodex.AbilityUsed(loadout.Ability);
                 }
                 world.AddComponent(entity, weapon);
             }

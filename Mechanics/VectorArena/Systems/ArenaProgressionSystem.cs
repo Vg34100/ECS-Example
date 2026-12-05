@@ -105,7 +105,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 int choice = accepting && (command.Confirm || clicked >= 0) ? experience.SelectedIndex + 1 : 0;
                 if (choice != 0)
                 {
-                    ApplyUpgrade(world, player, choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third);
+                    var picked = choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third;
+                    ApplyUpgrade(world, player, picked);
+                    Codex.VectorCodex.UpgradePicked(picked);
                     experience.Current -= experience.Required;
                     experience.Level++;
                     experience.Required = 6 + experience.Level * 3;

@@ -1,3 +1,5 @@
+using ECS_Base.Mechanics.VectorArena.Codex;
+using ECS_Base.Mechanics.Codex.Components;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -278,6 +280,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new DeathDespawnComponent(1f));
             world.AddComponent(enemy, new ArenaEnemyComponent(role, definition.Speed, definition.PreferredRange));
             ArenaEnemyRecipes.AddBehaviour(world, enemy, role, definition);
+            world.AddComponent(enemy, new CodexSubjectComponent(VectorCodexIds.Enemy(role)));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
             AddVisualMotion(world, enemy, role);
             return enemy;

@@ -24,6 +24,7 @@ using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
 using ECS_Base.Mechanics.VectorArena.Story;
+using ECS_Base.Mechanics.VectorArena.Codex;
 using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Progression.Components;
@@ -77,6 +78,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ApplySettings(world, meta);
                     _setFullscreen?.Invoke(VectorSaveService.Settings.Fullscreen);
                     meta.Applied = true;
+                    VectorCodex.Prepare(meta, StoryProgress.Save);
                 }
                 if (meta.HomeOpen)
                 {
@@ -115,22 +117,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.FrontEndScreen == ArenaStorySystem.CardScreen ? 1 :
                         meta.FrontEndScreen == 15 ? 3 :
                         meta.FrontEndScreen == 16 ? PrinterCount() :
-                        meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
-                        meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
+                        IsCodexScreen(meta.FrontEndScreen) ? CodexItemCount(meta.FrontEndScreen) :
+                        meta.FrontEndScreen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
+                        meta.FrontEndScreen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
                         meta.FrontEndScreen == SettingsScreen ? SettingsEntryCount :
                         meta.FrontEndScreen == ControlsScreen ? ControlsEntryCount :
-                        meta.FrontEndScreen == 7 ? 3 :
-                        meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length :
                         ArenaMetaModules.Count;
 
                     cursor.Count = itemCount;
                     int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory, itemCount);
-                    if (pointerSelection >= 0 && pointerSelection != 999 && pointerSelection < 100)
+                    // The Codex scrolls: hovering selects only when the pointer moves (a resting cursor must not fight the keys).
+                    int hoverSelection = IsCodexScreen(meta.FrontEndScreen) && !mouseClick && mouse.Position == _previousMouse.Position ? -1 : pointerSelection;
+                    if (hoverSelection >= 0 && hoverSelection != 999 && hoverSelection < 100)
                     {
-                        meta.MenuSelection = pointerSelection;
-                        cursor.Index = pointerSelection;
+                        meta.MenuSelection = hoverSelection;
+                        cursor.Index = hoverSelection;
                     }
-                    else if (pointerSelection == 999)
+                    else if (hoverSelection == 999)
                     {
                         meta.MenuSelection = 999;
                     }
@@ -138,6 +141,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         if (meta.MenuSelection == 999) meta.MenuSelection = 0;
                         meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command, isStory) :
+                            IsCodexScreen(meta.FrontEndScreen) ? NavigateCodex(meta.FrontEndScreen, meta.MenuSelection, itemCount, command) :
                             IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) :
                             meta.FrontEndScreen == 15 ? Math.Clamp(command.Down ? meta.MenuSelection + 1 : command.Up ? meta.MenuSelection - 1 : meta.MenuSelection, 0, 2) :
                             meta.FrontEndScreen == 16 ? UIGridNavigation.Move(meta.MenuSelection, itemCount, 3, command) :
@@ -180,7 +184,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         else if (confirm && meta.MenuSelection == 1) { ArenaStorySystem.OpenStory(world); GoToMissionSelect(world, ref meta); }
                         else if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
                         else if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
-                        else if (confirm && meta.MenuSelection == 4) _requestExit?.Invoke();
+                        else if (confirm && meta.MenuSelection == 4) { VectorCodex.SaveIfDirty(); _requestExit?.Invoke(); }
                         else if (confirm && meta.MenuSelection == 5)
                         {
                             meta.HomeOpen = false;
@@ -262,9 +266,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         {
                             if (!capturing) UpdateControlsScreen(ref meta, confirm, snapshot);
                         }
-                        else if (meta.FrontEndScreen == 7 && confirm)
+                        else if (IsCodexScreen(meta.FrontEndScreen))
                         {
-                            PushMenuScreen(ref meta, meta.MenuSelection == 0 ? 8 : meta.MenuSelection == 1 ? 9 : 10);
+                            UpdateCodexScreen(ref meta, command, confirm, pointerSelection, mouseClick, wheelDelta);
                         }
                         else if (meta.FrontEndScreen == 11 && confirm)
                         {
@@ -391,12 +395,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.FrontEndScreen == ArenaStorySystem.CardScreen ? 1 :
                         meta.FrontEndScreen == 15 ? 3 :
                         meta.FrontEndScreen == 16 ? PrinterCount() :
-                        meta.FrontEndScreen == 2 || meta.FrontEndScreen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
-                        meta.FrontEndScreen == 3 || meta.FrontEndScreen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
+                        IsCodexScreen(meta.FrontEndScreen) ? CodexItemCount(meta.FrontEndScreen) :
+                        meta.FrontEndScreen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length :
+                        meta.FrontEndScreen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length :
                         meta.FrontEndScreen == SettingsScreen ? SettingsEntryCount :
                         meta.FrontEndScreen == ControlsScreen ? ControlsEntryCount :
-                        meta.FrontEndScreen == 7 ? 3 :
-                        meta.FrontEndScreen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length :
                         ArenaMetaModules.Count;
                     world.AddComponent(entity, cursor);
                 }
@@ -416,6 +419,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     meta.RunRewarded = true;
                     Save(meta);
                 }
+                UpdateCodexPersistence(meta);
                 world.AddComponent(entity, meta);
                 world.AddComponent(entity, StackFromMeta(meta));
                 var screen = world.GetComponent<UIScreenComponent>(entity);
@@ -428,6 +432,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             SyncInventoryMenu(world);
             SyncStoryMenu(world);
             SyncMainMenu(world);
+            SyncCodexView(world);
             SyncEndRunText(world);
             SyncEndRunMenu(world);
             _previousMouse = mouse;

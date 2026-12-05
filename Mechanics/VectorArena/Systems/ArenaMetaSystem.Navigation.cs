@@ -137,6 +137,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>Pointer hit-tests: the same UIMenuGeometry rectangles UIOverlayPanelSystem draws.</summary>
         private static int FindPointerSelection(int screen, int selected, Point point, bool isStory = false, int itemCount = 1)
         {
+            if (IsCodexScreen(screen)) return FindCodexPointer(screen, point);
             if (screen == 0)
             {
                 for (int i = 0; i < 5; i++) if (UIMenuGeometry.HomeEntry(Screen, i).Contains(point)) return i;
@@ -214,9 +215,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static Rectangle MissionPageLeftArrow => UIMenuGeometry.MissionPageArrow(Screen, -1);
         internal static Rectangle MissionPageRightArrow => UIMenuGeometry.MissionPageArrow(Screen, 1);
 
-        private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
-        private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;
-        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? PrinterCount() : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == SettingsScreen ? SettingsEntryCount : screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : ArenaMetaModules.Count;
+        private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4;
+        private static int GridColumns(int screen) => screen == 2 || screen == 3 || screen == 4 ? 3 : 1;
+        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? PrinterCount() : IsCodexScreen(screen) ? CodexItemCount(screen) : screen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == SettingsScreen ? SettingsEntryCount : ArenaMetaModules.Count;
 
 
         private static int FindGridPointer(Point point, int count, int columns) => UIMenuGeometry.FindGridCard(Screen, count, columns, point);
