@@ -199,6 +199,11 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** Pause state is per world (`ArenaPauseSystem.SetPaused(world, bool)`). `Core/WorldRandom` gives each world its own random source; boss patterns/actions/factory, the Chorus, spawn spots and Story mission rolls use it, and `BossMigrationTests` seeds its worlds (`WorldRandom.Seed`). 15 full-suite runs in a row: only the 4 known failures.
 - **Guardrail:** No mutable statics for gameplay state that a `World` method reads (tests run worlds in parallel; a restart makes a new world). Gameplay randomness goes through `WorldRandom.Get(world)`, never `Random.Shared`.
 
+### Sandbox tools: state on the component, applied every frame (2026-12-04)
+
+- **Note:** The sandbox toggles (INVINCIBLE, NO COOLDOWNS, FREEZE ENEMIES, HARD MODE, spawn options) live on `ArenaDebugSandboxComponent`; `ArenaSandboxTools.Apply` pushes them into the world every frame (player `StatsComponent.InvulnerableOverride`, `CooldownOverride`, parked enemy velocities) and undoes them when the sandbox is not active, so the menu rows, the HUD chips and the world cannot disagree, and leaving the sandbox (`LeaveIfHome` -> `ResetTools`) clears everything. Freezing goes through `ArenaEnemyAi.IsSuspended` (the gate every shared AI/attack system already takes; `TargetedAttackSystem` and `PatternAttackSystem` now take it too, so shooters also hold fire over the home screen and game over).
+- **Guardrails:** A debug override never writes the flag its owner system manages (`IsInvulnerable` belongs to i-frames/shields; the sandbox uses `InvulnerableOverride`). Sandbox Hard Mode never writes the meta save. Placing at the cursor stops on DEL / B, never Backspace (the dev build restarts the world on Backspace when no menu is open). The sandbox HUD chips stay left of the boss header and wrap (`UIStatusTagRowComponent.MaxWidth`, `SandboxTests.HudChips_WrapClearOfTheBossHeader`).
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.
