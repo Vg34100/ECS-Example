@@ -87,11 +87,11 @@ namespace ECS_Base.Mechanics.UI.Systems
         {
             var grid = Grid(bounds);
             int x = grid.Right + 22;
-            return new Rectangle(x, bounds.Y + GridTop, bounds.Right - Right - x, 470);
+            return new Rectangle(x, bounds.Y + GridTop, bounds.Right - Right - x, 490);
         }
 
         /// <summary>The animated preview box inside the detail panel.</summary>
-        public static Rectangle DetailPreview(Rectangle detail) => new Rectangle(detail.X + 18, detail.Y + 18, 150, 150);
+        public static Rectangle DetailPreview(Rectangle detail) => new Rectangle(detail.X + 18, detail.Y + 18, 136, 136);
 
         public static Rectangle Back(Rectangle bounds) => new Rectangle(bounds.Right - Right - 140, bounds.Bottom - 74, 140, 36);
     }

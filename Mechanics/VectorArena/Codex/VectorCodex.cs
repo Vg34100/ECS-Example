@@ -65,6 +65,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
         private static ICodexStore _store = new MemoryCodexStore();
         private static CodexLog _log;
         private static bool _needsFirstSeed;
+        private static int _lastLoggedCount = -1;
 
         /// <summary>Where the codex is saved. Setting it drops the loaded log (the next access loads from the new store).</summary>
         public static ICodexStore Store
@@ -120,6 +121,8 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             if (log == null || !log.IsDirty) return;
             _store.Save(log);
             log.MarkClean();
+            int discovered = log.DiscoveredIds().Length;
+            if (_store is FileCodexStore && discovered != _lastLoggedCount) { _lastLoggedCount = discovered; Console.WriteLine($"[codex] saved: {discovered} entries discovered"); }
         }
 
         // ---- gameplay hooks ----

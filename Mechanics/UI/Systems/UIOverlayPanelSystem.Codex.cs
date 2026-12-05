@@ -138,20 +138,20 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawPanel(spriteBatch, box, new Color(12, 15, 24, 250), new Color(70, 85, 105));
             var center = box.Center.ToVector2();
             Color ring = detail.Discovered ? detail.Color * .22f : CodexSilhouette * .6f;
-            DrawCodexMask(spriteBatch, center, UIPreviewShape.ThinRing, ring, 4.9f, 0f, false);
-            DrawCodexMask(spriteBatch, center, UIPreviewShape.ThinRing, ring * .6f, 3.6f, 0f, false);
+            DrawCodexMask(spriteBatch, center, UIPreviewShape.ThinRing, ring, 4.4f, 0f, false);
+            DrawCodexMask(spriteBatch, center, UIPreviewShape.ThinRing, ring * .6f, 3.25f, 0f, false);
             float rotation = calm || !detail.Discovered ? 0f : detail.Spin * time;
             float pulse = calm || !detail.Discovered ? 1f : 1f + detail.Pulse * MathF.Sin(time * MathHelper.TwoPi * Math.Max(.1f, detail.PulseFrequency));
             float bob = calm || !detail.Discovered || detail.Spin != 0f || detail.Pulse != 0f ? 0f : MathF.Sin(time * 1.7f) * 4f;
             var shape = detail.Shape == UIPreviewShape.None ? UIPreviewShape.Octagon : detail.Shape;
             if (detail.Discovered)
             {
-                DrawCodexMask(spriteBatch, center + new Vector2(0f, bob), shape, new Color(4, 4, 8), 3.3f * pulse * 1.1f, rotation, true);
-                DrawCodexMask(spriteBatch, center + new Vector2(0f, bob), shape, detail.Color, 3.3f * pulse, rotation, false);
+                DrawCodexMask(spriteBatch, center + new Vector2(0f, bob), shape, new Color(4, 4, 8), 3.0f * pulse * 1.1f, rotation, true);
+                DrawCodexMask(spriteBatch, center + new Vector2(0f, bob), shape, detail.Color, 3.0f * pulse, rotation, false);
             }
             else
             {
-                DrawCodexMask(spriteBatch, center, shape, CodexSilhouette, 3.3f, 0f, false);
+                DrawCodexMask(spriteBatch, center, shape, CodexSilhouette, 3.0f, 0f, false);
                 DrawText(spriteBatch, font, "?", new Vector2(center.X, center.Y - font.LineSpacing * 1.6f / 2f), new Color(130, 142, 166), 1.6f, TextAlignment.Center);
             }
 
@@ -167,13 +167,17 @@ namespace ECS_Base.Mechanics.UI.Systems
             int y = box.Bottom + 14;
             int recordsTop = d.Bottom - 54;
             bool hasRecords = detail.Records != null && detail.Records.Length > 0;
-            int tipTop = (hasRecords ? recordsTop : d.Bottom - 10) - (string.IsNullOrEmpty(detail.Tip) ? 0 : 50);
+            // The tip follows the content (never below this line); the records strip sits on the bottom edge.
+            const int tipHeight = 58;
+            int tipTop = (hasRecords ? recordsTop : d.Bottom - 10) - (string.IsNullOrEmpty(detail.Tip) ? 0 : tipHeight + 4);
+            int contentEnd = y + 10;
             spriteBatch.Draw(_pixel, new Rectangle(d.X + 18, y, d.Width - 36, 1), CodexLine);
             y += 10;
 
             if (!string.IsNullOrEmpty(detail.Body))
             {
                 DrawWrappedTextLeft(spriteBatch, font, detail.Body, new Rectangle(d.X + 18, y, d.Width - 36, tipTop - y - 6), CodexBody, .84f);
+                contentEnd = tipTop;
             }
             else
             {
@@ -195,11 +199,14 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (lines.Length > 0 && y < tipTop - 20)
                 {
                     if (!string.IsNullOrEmpty(detail.LinesTitle)) { DrawText(spriteBatch, font, detail.LinesTitle, new Vector2(d.X + 18, y), CodexAccent, .72f); y += 20; }
-                    float scale = TextScale(.76f);
+                    float scale = TextScale(.72f);
                     float lineHeight = font.LineSpacing * scale + 2f;
+                    // One label column for every line, so the texts line up.
+                    float column = 0f;
+                    foreach (var line in lines) if (!string.IsNullOrEmpty(line.Label)) column = Math.Max(column, Math.Max(84f, UIFonts.Measure(font, line.Label, scale).X + 14f));
                     foreach (var line in lines)
                     {
-                        float labelWidth = string.IsNullOrEmpty(line.Label) ? 0f : Math.Max(84f, UIFonts.Measure(font, line.Label, scale).X + 12f);
+                        float labelWidth = string.IsNullOrEmpty(line.Label) ? 0f : column;
                         var wrapped = WrapLines(font, line.Value, d.Width - 36 - labelWidth, scale, 3);
                         if (y + lineHeight * Math.Max(1, wrapped.Count) > tipTop - 4) break;
                         if (labelWidth > 0f) DrawText(spriteBatch, font, line.Label, new Vector2(d.X + 18, y), CodexGold, scale);
@@ -207,13 +214,15 @@ namespace ECS_Base.Mechanics.UI.Systems
                         y += 3;
                     }
                 }
+                contentEnd = Math.Max(contentEnd, y + 6);
             }
+            if (!string.IsNullOrEmpty(detail.Tip)) tipTop = Math.Min(tipTop, contentEnd);
 
             if (!string.IsNullOrEmpty(detail.Tip))
             {
-                spriteBatch.Draw(_pixel, new Rectangle(d.X + 18, tipTop, 3, 40), CodexGold);
+                spriteBatch.Draw(_pixel, new Rectangle(d.X + 18, tipTop, 3, tipHeight - 6), CodexGold);
                 DrawText(spriteBatch, font, detail.TipLabel, new Vector2(d.X + 28, tipTop), CodexGold, .7f);
-                DrawWrappedTextLeft(spriteBatch, font, detail.Tip, new Rectangle(d.X + 28, tipTop + 17, d.Width - 46, 34), CodexBody, .76f);
+                DrawWrappedTextLeft(spriteBatch, font, detail.Tip, new Rectangle(d.X + 28, tipTop + 18, d.Width - 46, tipHeight - 18), CodexBody, .76f);
             }
 
             if (hasRecords)

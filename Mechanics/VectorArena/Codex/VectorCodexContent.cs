@@ -367,7 +367,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
                 $"Spawns a brood of small segments every {N(ArenaBossSystem.HardBroodInterval)} s.",
                 "Cut it near the middle and you get two smaller worms. Keep the pieces in front of you."),
             [VectorCodexBoss.FalseMind] = ($"A mind ringed by {ArenaBossFactory.BrainCreepers} creepers that shield it, lunge at you and blink it around the arena.",
-                $"Drops confusion fields that scramble your controls every {N(ArenaBossSystem.HardConfuseInterval)} s.",
+                $"Confusion fields scramble your controls every {N(ArenaBossSystem.HardConfuseInterval)} s.",
                 "Break the creeper ring first. In the clone phase, every spot it will appear on is marked."),
             [VectorCodexBoss.King] = ("A giant crown that hops at you, shrinking as it loses health.",
                 "Adds a charged six-shot volley and calls in Shooters between hops.",
@@ -386,8 +386,8 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
         private static string PhaseText(VectorCodexBoss boss, BossPatternPhase phase, bool hard) => (boss, phase.Name) switch
         {
             (VectorCodexBoss.Watcher, _) => $"{phase.Steps.Count(step => step.ActionId == ArenaBossRecipes.EyeDash)} telegraphed dashes, then a recovery pause.",
-            (VectorCodexBoss.FalseMind, ArenaBossRecipes.MindShieldedPhase) => "Shielded by its creepers: it blinks next to you and drifts.",
-            (VectorCodexBoss.FalseMind, ArenaBossRecipes.MindClonesPhase) => "Creepers gone: it chases, then splits into three ghosts plus the real body.",
+            (VectorCodexBoss.FalseMind, ArenaBossRecipes.MindShieldedPhase) => "Creepers shield it; it blinks beside you, then drifts.",
+            (VectorCodexBoss.FalseMind, ArenaBossRecipes.MindClonesPhase) => "Creepers gone: it chases and splits into three ghosts.",
             (VectorCodexBoss.King, "HOPS") => "Telegraphed hops at you; the landing spot is marked." + (hard ? $" {phase.Loops} in a row." : ""),
             (VectorCodexBoss.King, "VOLLEY") => $"Charges, then fires a {phase.Steps.Max(step => step.ShotCount)}-shot spread.",
             (VectorCodexBoss.King, "SUMMON") => $"Calls in {N(phase.Steps.Max(step => step.Magnitude))} Shooters.",
@@ -396,9 +396,9 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             (VectorCodexBoss.Insect, "STRAFE") => "Rapid fire while hovering, then a telegraphed swoop.",
             (VectorCodexBoss.Echo, ArenaBossRecipes.EchoDuelPhase) => $"Strafes and cycles its weapons until {N(phase.ExitBelowHealth * 100f)}% hull.",
             (VectorCodexBoss.Echo, ArenaBossRecipes.EchoFrenzyPhase) => "The same loop with shorter tells; Seekers join in Story.",
-            (VectorCodexBoss.Chorus, ArenaBossRecipes.ChorusRingPhase) => $"{N(phase.EnterMagnitude)} fragments; one at a time breaks off to dash at you. Until {N(phase.ExitBelowHealth * 100f)}%.",
-            (VectorCodexBoss.Chorus, ArenaBossRecipes.ChorusSplitPhase) => $"{N(phase.EnterMagnitude)} heavy fragments chase you and split when destroyed. Until {N(phase.ExitBelowHealth * 100f)}%.",
-            (VectorCodexBoss.Chorus, ArenaBossRecipes.ChorusChoirPhase) => "No shield: blinks beside you with ghost cores, then sends shockwave rings with a gap.",
+            (VectorCodexBoss.Chorus, ArenaBossRecipes.ChorusRingPhase) => $"{N(phase.EnterMagnitude)} fragments take turns dashing at you. To {N(phase.ExitBelowHealth * 100f)}%.",
+            (VectorCodexBoss.Chorus, ArenaBossRecipes.ChorusSplitPhase) => $"{N(phase.EnterMagnitude)} heavy fragments chase and split. To {N(phase.ExitBelowHealth * 100f)}%.",
+            (VectorCodexBoss.Chorus, ArenaBossRecipes.ChorusChoirPhase) => "Unshielded: ghost blinks and gapped shockwaves.",
             _ => string.Empty,
         };
 
@@ -859,6 +859,19 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
 
         // ---------------------------------------------------------------- story
 
+        /// <summary>"LOGGED AFTER: 08 ECHO" for entries a mission unlocks.</summary>
+        private static UICodexStat[] LoreSource(VectorLoreEntry lore)
+        {
+            var campaign = StoryProgress.Campaign;
+            int index = lore.UnlockMission == null ? -1 : campaign.IndexOf(lore.UnlockMission);
+            if (index < 0) return new[] { new UICodexStat("LOGGED", "FROM THE START") };
+            return new[]
+            {
+                new UICodexStat("LOGGED AFTER", $"{StoryCampaign.Number(index)} {campaign[index].Name}"),
+                new UICodexStat("ACT", StoryCampaign.Roman(campaign[index].Act)),
+            };
+        }
+
         private static IEnumerable<VectorCodexItem> LoreItems()
         {
             foreach (var lore in VectorCodexLore.All)
@@ -873,6 +886,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
                     {
                         Kicker = captured.Kicker, Name = captured.Title, Summary = captured.Summary, Body = captured.Body,
                         Shape = captured.Shape, Color = captured.Color, Pulse = .05f, PulseFrequency = .8f,
+                        Records = LoreSource(captured),
                     },
                 };
             }

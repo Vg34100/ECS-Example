@@ -192,6 +192,12 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - Level-up cards (`UIMenuGeometry.LevelUpCard`), grids (`GridCard`, also the Codex and sandbox hit-tests), the sandbox panel (`SandboxPanel`, clear of the HUD) and the scrolling upgrade table (`UpgradeTable*`, the sandbox hit-test ignored the scroll) are shared by drawing and hit-testing. Hover selects only when the pointer moves on screens that open over gameplay or scroll (a resting cursor must not fight the keys). Level-up clicks go through `UIClickGate`: a held fire button released over a card never picks it.
 
+### The Codex showed everything and duplicated stats by hand (2026-12-04)
+
+- **Symptom:** Three one-line pages (Enemies, Weapons, Abilities) listing every entry whether met or not, with hand-typed descriptions that could drift from the real numbers.
+- **Fix:** Generic `Mechanics/Codex` (book, `CodexLog` with discovered/viewed ids and per-entry counters, `CodexCompletion`, versioned JSON with memory and `SafeSaveFile` stores, `CodexSubjectComponent` / `CodexObserverComponent` / `CodexTrackingSystem`). VECTOR content in `VectorArena/Codex` (seven pages; stats read from archetypes, enemy recipes spawned on a scratch world, boss recipes, loadout definitions and named tuning constants). Save: `vector_codex.json`, never `ArenaMetaProgressionComponent`. Screens 7 (hub) and 8 (page; 9/10 are legacy ids that still show a page) drawn from `UICodexViewComponent`, rectangles in `UICodexGeometry`.
+- **Guardrails:** `VectorCodex.Store` is an in-memory store until `VectorArenaConfig.Initialize` calls `UseGameSave()`, so tests never write `vector_codex.json` (`CodexTests` checks it). Codex ids are save keys (`enemy.chaser`, `boss.false-mind`...): never rename one. New enemies/bosses/weapons/abilities/upgrades need no codex code beyond flavour text: entries come from the enums, and `CodexTests` fails if one has no entry. Show numbers by reading the constant the game uses; if a number is a literal in a system, name it first. `CodexTrackingSystem` must run after damage and before `ArenaDeathSystem` removes bodies.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

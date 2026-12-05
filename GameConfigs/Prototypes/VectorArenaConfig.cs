@@ -44,6 +44,9 @@ namespace ECS_Base.GameConfigs.Prototypes
     {
         public string Name => "Vector Arena";
 
+        /// <summary>Initialize runs on every restart: hook the codex save on exit once.</summary>
+        private static bool _codexSavedOnExit;
+
         // VECTOR is its own game: window title, its own save folder (old ECS-Base saves are copied over once),
         // and no test-bed Esc-quits / Backspace-restarts keys.
         public string Title => "VECTOR";
@@ -63,6 +66,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             var arena = new Rectangle(0, 0, 960, 540);
             // Codex progress lives in vector_codex.json (tests keep the in-memory default).
             ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.UseGameSave();
+            if (!_codexSavedOnExit) { _codexSavedOnExit = true; game.Exiting += (_, _) => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.SaveIfDirty(); }
             var cameraSystem = new CameraSystem(new Vector2(
                 Game1.VirtualWidth, Game1.VirtualHeight)); // the back buffer can be any size (fullscreen, resized)
             game.CameraSystem = cameraSystem;
