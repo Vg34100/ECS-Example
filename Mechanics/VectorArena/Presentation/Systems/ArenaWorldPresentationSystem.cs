@@ -656,6 +656,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 byte alpha = (byte)(MathHelper.Clamp(1f - progress, 0f, 1f) * 150f);
                 DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, radius), new Color((byte)220, (byte)228, (byte)235, alpha), 1.2f);
             }
+            foreach (var entity in world.Query<ArenaSandboxCursorComponent, PositionComponent>())
+            {
+                // Sandbox SPAWN AT CURSOR: where the next batch lands (the enemy's colour, a ring and a small cross).
+                var cursor = world.GetComponent<ArenaSandboxCursorComponent>(entity);
+                if (!cursor.Visible) continue;
+                Vector2 c = world.GetComponent<PositionComponent>(entity).Value;
+                DrawPolygon(Octagon(c, cursor.Radius), cursor.Color * .9f, 1.6f);
+                DrawLine(c - new Vector2(6, 0), c + new Vector2(6, 0), cursor.Color, 1.2f);
+                DrawLine(c - new Vector2(0, 6), c + new Vector2(0, 6), cursor.Color, 1.2f);
+            }
             foreach (var entity in world.Query<ArenaDashTelegraphComponent, PositionComponent>())
             {
                 var telegraph = world.GetComponent<ArenaDashTelegraphComponent>(entity);

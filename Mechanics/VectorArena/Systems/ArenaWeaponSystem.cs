@@ -35,6 +35,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private InputSnapshot _previousInput;
         private GamePadState _previousGamePad;
 
+        /// <summary>With the sandbox's NO COOLDOWNS on, the secondary still waits this long between shots (a Ray Gun
+        /// every frame would flood the arena).</summary>
+        internal const float NoCooldownSecondaryGap = .1f;
+
         public void Update(World world, float deltaTime)
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world) || ArenaRunSystem.IsGameOver(world))
@@ -50,7 +54,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             // Keyboard/mouse: rebindable actions (Settings > Controls). The controller layout is fixed.
             var bindings = VectorControls.Map;
             var input = new InputSnapshot(keyboard, mouse);
-            bool primaryHeld = bindings.IsDown(VectorControls.Fire, input) || (gamePad.IsConnected && gamePad.Triggers.Right > 0.20f);
+            // While the sandbox places enemies at the cursor, the click places instead of firing at them.
+            bool primaryHeld = !ArenaSandboxTools.IsPlacing(world) && (bindings.IsDown(VectorControls.Fire, input) || (gamePad.IsConnected && gamePad.Triggers.Right > 0.20f));
             bool secondaryHeld = bindings.IsDown(VectorControls.Secondary, input) || (gamePad.IsConnected && gamePad.Triggers.Left > 0.20f);
             // Weapons are distinct commitments: holding both cannot become a free DPS stack.
             if (primaryHeld) secondaryHeld = false;
@@ -102,8 +107,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         cooldown = ArenaShotUpgrades.AdvanceBurst(ref shotState.SecondaryBurstRemaining, cooldown);
                         world.AddComponent(entity, shotState);
                     }
-                    weapon.SecondaryCooldown = cooldown * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
-                        * (loadout.Secondary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f);
+                    weapon.SecondaryCooldown = CooldownOverride.Apply(world, cooldown * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
+                        * (loadout.Secondary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f), NoCooldownSecondaryGap);
                 }
                 if (abilityPressed && weapon.AbilityCooldown <= 0f)
                 {
@@ -199,7 +204,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(drone, new OwnerAutoFireComponent(entity.Id, 8f, .45f, 240f, 2f, 340f, Faction.Enemy, Faction.Player, new Vector2(34f, -30f)));
                         world.AddComponent(drone, new ArenaVisualComponent(new Vector2(15, 15), new Color(135, 218, 255), Color.Black, 2f, ArenaGlyphType.Diamond));
                     }
-                    weapon.AbilityCooldown = definition.Cooldown * weapon.AbilityCooldownScale;
+                    weapon.AbilityCooldown = CooldownOverride.Apply(world, definition.Cooldown * weapon.AbilityCooldownScale);
                     ArenaShotUpgrades.OnAbilityUsed(world, entity);
                 }
                 world.AddComponent(entity, weapon);

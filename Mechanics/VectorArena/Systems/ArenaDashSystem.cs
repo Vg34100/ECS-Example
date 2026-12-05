@@ -70,7 +70,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         VectorAudioService.PlayDash();
                         dash.Direction = input.Movement.LengthSquared() > 0.01f ? Vector2.Normalize(input.Movement) : aim.Direction;
                         dash.ActiveTime = .17f + dash.DistanceLevel * .02f;
-                        dash.Cooldown = dash.CooldownDuration;
+                        dash.Cooldown = CooldownOverride.Apply(world, dash.CooldownDuration);
                         dash.BufferedTime = 0f;
                         InvulnerabilitySystem.Grant(world, entity, .24f);
                         ArenaShotUpgrades.FireDashShot(world, entity, ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value), dash.Direction);

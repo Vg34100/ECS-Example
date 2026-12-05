@@ -24,7 +24,18 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
-        public static readonly string[] InPlay = { "pause", "levelup", "gameover", "sandbox", "sandbox-upgrades" };
+        public static readonly string[] InPlay = { "pause", "levelup", "gameover", "sandbox", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena" };
+
+        /// <summary>The sandbox menu page each sandbox key opens.</summary>
+        public static int SandboxPage(string key) => key switch
+        {
+            "sandbox" => ArenaDebugSystem.SpawnGridPage,
+            "sandbox-upgrades" => ArenaDebugSystem.UpgradesPage,
+            "sandbox-spawn" => ArenaDebugSystem.SpawnPage,
+            "sandbox-player" => ArenaDebugSystem.PlayerPage,
+            "sandbox-arena" => ArenaDebugSystem.ArenaPage,
+            _ => ArenaDebugSystem.HubPage,
+        };
 
         public static bool IsFrontEnd(string key) => Array.IndexOf(FrontEnd, key) >= 0;
         public static bool IsInPlay(string key) => Array.IndexOf(InPlay, key) >= 0;
@@ -68,10 +79,15 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     return true;
                 case "sandbox":
                 case "sandbox-upgrades":
+                case "sandbox-hub":
+                case "sandbox-spawn":
+                case "sandbox-player":
+                case "sandbox-arena":
                     foreach (var entity in world.Query<ArenaDebugSandboxComponent>().ToList())
                     {
                         var sandbox = world.GetComponent<ArenaDebugSandboxComponent>(entity);
-                        sandbox.Active = true; sandbox.MenuOpen = true; sandbox.Page = key == "sandbox" ? 1 : 2; sandbox.Selection = 0;
+                        if (!sandbox.Active) ArenaSandboxTools.Begin(world, ref sandbox);
+                        sandbox.Active = true; sandbox.MenuOpen = true; sandbox.Page = SandboxPage(key); sandbox.Selection = 0;
                         world.AddComponent(entity, sandbox);
                     }
                     SetHome(world, open: false);

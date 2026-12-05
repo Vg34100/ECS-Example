@@ -52,6 +52,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (world.GetComponent<StatsComponent>(creeper).IsDead) remove.Add(creeper); else alive++;
                 }
                 if (state.Shielded && alive == 0) DropShield(world, brain, ref state);
+                else if (state.Shielded && LeftShieldedPhase(world, brain))
+                {
+                    // The pattern was moved past the shielded phase from outside (sandbox NEXT PHASE): the shield and its
+                    // creepers go with it, so the body is not left immune in a phase that expects it open.
+                    foreach (var creeper in world.Query<ArenaBrainCreeperComponent, StatsComponent>().ToList())
+                    {
+                        if (world.GetComponent<ArenaBrainCreeperComponent>(creeper).BrainId != brain.Id) continue;
+                        var creeperStats = world.GetComponent<StatsComponent>(creeper);
+                        creeperStats.Health = 0f; creeperStats.IsDead = true;
+                        world.AddComponent(creeper, creeperStats);
+                        remove.Add(creeper);
+                    }
+                    DropShield(world, brain, ref state, requestClonePhase: false);
+                }
                 if (state.Shielded)
                 {
                     world.AddComponent(brain, new TimedDamageModifierComponent(0f, .22f));
@@ -74,12 +88,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         /// <summary>Every creeper is dead: lose the immunity, start chasing, and cut straight to the CLONES phase.</summary>
-        private static void DropShield(World world, Entity brain, ref ArenaBrainStateComponent state)
+        /// <summary>The body's pattern is past the shielded phase (and no switch is pending).</summary>
+        private static bool LeftShieldedPhase(World world, Entity brain) =>
+            world.TryGetComponent<BossPatternRunnerComponent>(brain, out var runner) && runner.RequestedPhase < 0 &&
+            runner.CurrentPhase != null && runner.CurrentPhase.Name != ArenaBossRecipes.MindShieldedPhase;
+
+        private static void DropShield(World world, Entity brain, ref ArenaBrainStateComponent state, bool requestClonePhase = true)
         {
             state.Shielded = false;
             world.RemoveComponent<TimedDamageModifierComponent>(brain);
             world.AddComponent(brain, new ChaseTargetComponent(74f));
-            if (world.TryGetComponent<BossPatternRunnerComponent>(brain, out var runner))
+            if (requestClonePhase && world.TryGetComponent<BossPatternRunnerComponent>(brain, out var runner))
             {
                 runner.RequestedPhase = runner.Recipe.PhaseIndex(ArenaBossRecipes.MindClonesPhase);
                 runner.InterruptStep = true; // a telegraphed teleport is cancelled, not finished

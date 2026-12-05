@@ -22,7 +22,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
-        /// <summary>Hard Mode is on and the current run is Arcade (or the sandbox), not Story.</summary>
-        public static bool IsActive(World world) => IsEnabled(world) && !ArenaStorySystem.IsInStoryRun(world);
+        /// <summary>Hard Mode is on and the current run is Arcade, not Story. In the sandbox its own HARD MODE toggle decides
+        /// (it starts from the saved setting and never changes it).</summary>
+        public static bool IsActive(World world) =>
+            ArenaSandboxTools.TryGetHardMode(world, out bool sandboxHard) ? sandboxHard : IsEnabled(world) && !ArenaStorySystem.IsInStoryRun(world);
     }
 }

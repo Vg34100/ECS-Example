@@ -83,8 +83,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaRelayTargetSystem());
             systemManager.AddSystem(new EscortPayloadSystem(ArenaEnemyAi.IsSuspended)); // Story COURIER
             systemManager.AddSystem(new TargetSelectionSystem());
-            systemManager.AddSystem(new TargetedAttackSystem());
-            systemManager.AddSystem(new PatternAttackSystem());
+            systemManager.AddSystem(new TargetedAttackSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new PatternAttackSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new OrbitDecaySystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new TargetMovementSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new EscortAllySystem(ArenaEnemyAi.IsSuspended, ArenaEnemyAi.CanBeEscorted));
@@ -295,8 +295,15 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(debug, new ArenaDebugSandboxComponent());
             world.AddComponent(debug, new UIScreenComponent("vector-arena-sandbox", false));
             var debugText = world.CreateEntity();
-            world.AddComponent(debugText, new UITextComponent(null, "", new Vector2(18, 165)) { Color = new Color(155, 189, 202), Scale = .8f });
+            world.AddComponent(debugText, new UITextComponent(null, "", new Vector2(18, 205)) { Color = new Color(155, 189, 202), Scale = .8f });
             world.AddComponent(debugText, new ArenaDebugTextComponent());
+            // Sandbox: what is switched on (INVINCIBLE, AI FROZEN...) under the hearts, and the SPAWN AT CURSOR marker.
+            var sandboxTags = world.CreateEntity();
+            world.AddComponent(sandboxTags, new UIStatusTagRowComponent(VectorHudLayout.SandboxTags));
+            world.AddComponent(sandboxTags, new ArenaSandboxTagsComponent());
+            var sandboxCursor = world.CreateEntity();
+            world.AddComponent(sandboxCursor, new PositionComponent(0, 0));
+            world.AddComponent(sandboxCursor, new ArenaSandboxCursorComponent());
 
             var upgradeText = world.CreateEntity();
             world.AddComponent(upgradeText, new UITextComponent(null, "", new Vector2(385, 260)) { Color = new Color(247, 234, 205), Scale = 1.25f });
