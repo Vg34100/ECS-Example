@@ -554,6 +554,16 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaXpBarComponent { }
     public struct ArenaBossBarComponent { }
     public struct ArenaBossNameTextComponent { }
+    /// <summary>Small line under the boss bar: the phase and SHIELDED while the boss is invulnerable.</summary>
+    public struct ArenaBossTagTextComponent { }
+    /// <summary>Run clock, drawn beside the wave number (ArenaHudTextComponent).</summary>
+    public struct ArenaHudTimeTextComponent { }
+    /// <summary>HARD MODE tag left of the wave number.</summary>
+    public struct ArenaHudModeTextComponent { }
+    /// <summary>XP count at the right end of the XP bar (ArenaXpLabelComponent holds the level on the left).</summary>
+    public struct ArenaXpValueTextComponent { }
+    /// <summary>HULL CRITICAL tag beside the hearts.</summary>
+    public struct ArenaLowHealthAlertComponent { }
 
     public struct ArenaMetaProgressionComponent
     {

@@ -33,6 +33,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
     public sealed class StoryCard
     {
         public StoryCardKind Kind { get; init; }
+        /// <summary>Small label above the title ("ACT II"); may be empty.</summary>
+        public string Kicker { get; init; } = string.Empty;
         public string Title { get; init; }
         public string Body { get; init; }
     }
@@ -263,6 +265,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             flow.Cards.Add(new StoryCard
             {
                 Kind = StoryCardKind.ActComplete,
+                Kicker = act?.CompleteKicker ?? $"ACT {StoryCampaign.Roman(mission.Act)} COMPLETE",
                 Title = act?.CompleteTitle ?? $"ACT {StoryCampaign.Roman(mission.Act)} COMPLETE",
                 Body = act?.CompleteLine ?? string.Empty
             });
@@ -295,6 +298,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             flow.Cards.Add(new StoryCard
             {
                 Kind = StoryCardKind.ActIntro,
+                Kicker = act?.Kicker ?? $"ACT {StoryCampaign.Roman(actNumber)}",
                 Title = act?.Title ?? $"ACT {StoryCampaign.Roman(actNumber)}",
                 Body = act?.IntroLine ?? string.Empty
             });

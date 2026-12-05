@@ -85,6 +85,14 @@ namespace ECS_Base.Mechanics.UI.Components
         public string[] SettingValueLabels;
         public bool[] SettingDisabled;
         public string[] SettingSections;
+        /// <summary>Small dim label drawn above <see cref="Title"/> by layouts that support it (e.g. "CODEX" over "ENEMIES").</summary>
+        public string Kicker;
+        /// <summary>Optional per-entry status badge ("OWNED", "EQUIPPED", "LOCKED"), drawn as a small pill, never inside the name.</summary>
+        public string[] EntryBadges;
+        /// <summary>Optional small label above each entry's name ("PRIMARY" over "SPREAD SHOT", "06" beside a mission name).</summary>
+        public string[] EntryKickers;
+        /// <summary>Key hint row drawn at the bottom of layouts that support it (keycap + action word). Empty: the layout's default hints.</summary>
+        public UIKeyHint[] Hints;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -135,6 +143,10 @@ namespace ECS_Base.Mechanics.UI.Components
             SettingValueLabels = System.Array.Empty<string>();
             SettingDisabled = System.Array.Empty<bool>();
             SettingSections = System.Array.Empty<string>();
+            Kicker = string.Empty;
+            EntryBadges = System.Array.Empty<string>();
+            EntryKickers = System.Array.Empty<string>();
+            Hints = System.Array.Empty<UIKeyHint>();
             GridColumns = 0;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();

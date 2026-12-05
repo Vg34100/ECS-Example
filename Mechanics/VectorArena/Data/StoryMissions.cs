@@ -17,8 +17,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             new StoryAct
             {
-                Number = 1, Title = "ACT I // WAKE", IntroLine = "A dead network. One signal left.",
-                CompleteTitle = "ACT I COMPLETE // THE WATCHER IS SILENT", CompleteLine = "The first relay answers. Something deeper heard it too."
+                Number = 1, Title = "WAKE", IntroLine = "A dead network. One signal left.",
+                CompleteTitle = "THE WATCHER IS SILENT", CompleteLine = "The first relay answers. Something deeper heard it too."
             },
         };
 

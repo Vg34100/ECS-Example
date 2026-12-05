@@ -11,14 +11,17 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     public sealed class StorySpeaker
     {
         public string Id { get; init; }
+        /// <summary>The name ("NOVA").</summary>
         public string Label { get; init; }
+        /// <summary>Who they are, drawn smaller and dimmer after the name ("RELAY CONTROL"); may be empty.</summary>
+        public string Role { get; init; } = string.Empty;
         public Color Color { get; init; }
 
-        public static readonly StorySpeaker Nova = new() { Id = "nova", Label = "NOVA // RELAY CONTROL", Color = new Color(126, 225, 246) };
+        public static readonly StorySpeaker Nova = new() { Id = "nova", Label = "NOVA", Role = "RELAY CONTROL", Color = new Color(126, 225, 246) };
         public static readonly StorySpeaker Chorus = new() { Id = "chorus", Label = "THE CHORUS", Color = new Color(236, 92, 214) };
-        public static readonly StorySpeaker Echo = new() { Id = "echo", Label = "ECHO // UNIT 01", Color = new Color(255, 186, 96) };
+        public static readonly StorySpeaker Echo = new() { Id = "echo", Label = "ECHO", Role = "UNIT 01", Color = new Color(255, 186, 96) };
         /// <summary>Same label as NOVA on purpose (Act 3): the only tell is the slightly shifted colour.</summary>
-        public static readonly StorySpeaker FalseNova = new() { Id = "false-nova", Label = "NOVA // RELAY CONTROL", Color = new Color(150, 214, 236) };
+        public static readonly StorySpeaker FalseNova = new() { Id = "false-nova", Label = "NOVA", Role = "RELAY CONTROL", Color = new Color(150, 214, 236) };
 
         public static readonly StorySpeaker[] All = { Nova, Chorus, Echo, FalseNova };
 
@@ -152,11 +155,14 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     public sealed class StoryAct
     {
         public int Number { get; init; }
-        /// <summary>Intro card title, e.g. "ACT I // WAKE".</summary>
+        /// <summary>The act's name, e.g. "WAKE" (the intro card shows <see cref="Kicker"/> above it).</summary>
         public string Title { get; init; }
         public string IntroLine { get; init; }
-        /// <summary>Act complete card title, e.g. "ACT I COMPLETE // THE WATCHER IS SILENT".</summary>
+        /// <summary>Act complete card title, e.g. "THE WATCHER IS SILENT" (under <see cref="CompleteKicker"/>).</summary>
         public string CompleteTitle { get; init; }
+        /// <summary>"ACT I": the small label above the act name.</summary>
+        public string Kicker => $"ACT {StoryCampaign.Roman(Number)}";
+        public string CompleteKicker => $"ACT {StoryCampaign.Roman(Number)} COMPLETE";
         public string CompleteLine { get; init; } = string.Empty;
         /// <summary>The last act: clearing it plays the ending and credits.</summary>
         public bool IsFinal { get; init; }

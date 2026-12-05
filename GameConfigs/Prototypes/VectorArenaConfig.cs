@@ -69,6 +69,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             // Display: resizable window, F11 / Alt+Enter fullscreen (persisted), Settings > Display.
             game.EnableDisplayOptions();
             game.FullscreenToggled = fullscreen => { VectorSaveService.Settings.Fullscreen = fullscreen; VectorSaveService.SaveSettings(); };
+            // First: which device the player is using (prompts show "Q" or "RB" from it).
+            systemManager.AddSystem(new ECS_Base.Mechanics.Input.InputDeviceTrackerSystem());
             systemManager.AddSystem(new ArenaMetaSystem(game.Exit, game.SetFullscreen));
             systemManager.AddSystem(new ArenaPauseSystem());
             systemManager.AddSystem(new UINavigationSystem());
@@ -175,7 +177,6 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
-            systemManager.AddSystem(new ArenaStoryOverlaySystem(game.GraphicsDevice));
             systemManager.AddSystem(new ArenaHudSystem());
             systemManager.AddSystem(new ArenaDebugSystem());
             systemManager.AddSystem(new ArenaRestartSystem(game));
@@ -236,11 +237,21 @@ namespace ECS_Base.GameConfigs.Prototypes
             ArenaBoundaryHelper.CreateBoundaries(world, arena);
 
             var health = world.CreateEntity();
-            world.AddComponent(health, new UIHeartsComponent(new Vector2(22, 18), player.Id, 2, 26, 8));
+            world.AddComponent(health, new UIHeartsComponent(VectorHudLayout.Hearts, player.Id, 2, VectorHudLayout.HeartSize, VectorHudLayout.HeartSpacing));
+            var lowHealth = world.CreateEntity();
+            world.AddComponent(lowHealth, new UIAlertTagComponent(new Vector2(200, 21), "HULL CRITICAL", new Color(255, 96, 104)));
+            world.AddComponent(lowHealth, new ArenaLowHealthAlertComponent());
 
+            // Wave and clock are separate elements (no inline separator): "WAVE 3" white, the time dim beside it.
             var hud = world.CreateEntity();
-            world.AddComponent(hud, new UITextComponent(null, "ARENA: 0", new Vector2(640, 22)) { Color = new Color(218, 228, 240), Scale = 1.05f, Alignment = TextAlignment.Center });
+            world.AddComponent(hud, new UITextComponent(null, "", new Vector2(628, 16)) { Color = new Color(226, 234, 246), Scale = 1.05f, Alignment = TextAlignment.Right });
             world.AddComponent(hud, new ArenaHudTextComponent());
+            var hudTime = world.CreateEntity();
+            world.AddComponent(hudTime, new UITextComponent(null, "", new Vector2(652, 19)) { Color = new Color(150, 166, 192), Scale = .9f, Alignment = TextAlignment.Left });
+            world.AddComponent(hudTime, new ArenaHudTimeTextComponent());
+            var hudMode = world.CreateEntity();
+            world.AddComponent(hudMode, new UITextComponent(null, "", new Vector2(640, 40)) { Color = new Color(255, 110, 104), Scale = .7f, Alignment = TextAlignment.Center });
+            world.AddComponent(hudMode, new ArenaHudModeTextComponent());
             var score = world.CreateEntity();
             world.AddComponent(score, new UITextComponent(null, "SCORE 0", new Vector2(1255, 18)) { Color = new Color(255, 220, 133), Scale = 1.35f, Alignment = TextAlignment.Right });
             world.AddComponent(score, new ArenaScoreTextComponent());
@@ -248,26 +259,36 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(style, new UITextComponent(null, "", new Vector2(1255, 50)) { Color = new Color(255, 178, 112), Scale = 1.1f, Alignment = TextAlignment.Right });
             world.AddComponent(style, new ArenaStyleTextComponent());
             var xpBar = world.CreateEntity();
-            world.AddComponent(xpBar, new UIProgressBarComponent(new Rectangle(250, 682, 780, 18), 0, 1) { BackgroundColor = new Color(18, 36, 25), ForegroundColor = new Color(83, 220, 112), BorderColor = new Color(192, 255, 203), BorderThickness = 2 });
+            world.AddComponent(xpBar, new UIProgressBarComponent(new Rectangle(250, 684, 780, 14), 0, 1) { BackgroundColor = new Color(18, 36, 25), ForegroundColor = new Color(83, 220, 112), BorderColor = new Color(120, 200, 140), BorderThickness = 1 });
             world.AddComponent(xpBar, new ArenaXpBarComponent());
             var xpLabel = world.CreateEntity();
-            world.AddComponent(xpLabel, new UITextComponent(null, "", new Vector2(640, 662)) { Color = new Color(210, 255, 218), Scale = .82f, Alignment = TextAlignment.Center });
+            world.AddComponent(xpLabel, new UITextComponent(null, "", new Vector2(252, 666)) { Color = new Color(210, 255, 218), Scale = .78f, Alignment = TextAlignment.Left });
             world.AddComponent(xpLabel, new ArenaXpLabelComponent());
+            var xpValue = world.CreateEntity();
+            world.AddComponent(xpValue, new UITextComponent(null, "", new Vector2(1028, 667)) { Color = new Color(140, 190, 152), Scale = .7f, Alignment = TextAlignment.Right });
+            world.AddComponent(xpValue, new ArenaXpValueTextComponent());
+            // Loadout cards: keycap + slot label, name, recharge readout (fed by ArenaHudSystem). Dash has a small card of its own.
             var primaryLoadout = world.CreateEntity();
-            world.AddComponent(primaryLoadout, new UILoadoutDisplayComponent(new Rectangle(18, 604, 190, 58), "RT // PRIMARY"));
+            world.AddComponent(primaryLoadout, new UILoadoutDisplayComponent(VectorHudLayout.PrimaryCard, "PRIMARY"));
             world.AddComponent(primaryLoadout, new ArenaLoadoutHudSlotComponent(0));
             var secondaryLoadout = world.CreateEntity();
-            world.AddComponent(secondaryLoadout, new UILoadoutDisplayComponent(new Rectangle(216, 604, 190, 58), "LT // SECONDARY"));
+            world.AddComponent(secondaryLoadout, new UILoadoutDisplayComponent(VectorHudLayout.SecondaryCard, "SECONDARY"));
             world.AddComponent(secondaryLoadout, new ArenaLoadoutHudSlotComponent(1));
+            var dashLoadout = world.CreateEntity();
+            world.AddComponent(dashLoadout, new UILoadoutDisplayComponent(VectorHudLayout.DashCard, "DASH") { Compact = true, Shape = UIPreviewShape.Chevron });
+            world.AddComponent(dashLoadout, new ArenaLoadoutHudSlotComponent(3));
             var abilityLoadout = world.CreateEntity();
-            world.AddComponent(abilityLoadout, new UILoadoutDisplayComponent(new Rectangle(1072, 604, 190, 58), "RB // ABILITY"));
+            world.AddComponent(abilityLoadout, new UILoadoutDisplayComponent(VectorHudLayout.AbilityCard, "ABILITY"));
             world.AddComponent(abilityLoadout, new ArenaLoadoutHudSlotComponent(2));
             var bossBar = world.CreateEntity();
-            world.AddComponent(bossBar, new UIProgressBarComponent(new Rectangle(320, 70, 640, 16), 0, 1) { BackgroundColor = new Color(44, 20, 28), ForegroundColor = new Color(236, 87, 109), BorderColor = Color.Black, BorderThickness = 2 });
+            world.AddComponent(bossBar, new UIProgressBarComponent(VectorHudLayout.BossBar, 0, 1) { BackgroundColor = new Color(44, 20, 28), ForegroundColor = new Color(236, 87, 109), BorderColor = Color.Black, BorderThickness = 2 });
             world.AddComponent(bossBar, new ArenaBossBarComponent());
             var bossName = world.CreateEntity();
-            world.AddComponent(bossName, new UITextComponent(null, "", new Vector2(640, 50)) { Color = new Color(255, 232, 210), Scale = 1f, Alignment = TextAlignment.Center });
+            world.AddComponent(bossName, new UITextComponent(null, "", VectorHudLayout.BossName) { Color = new Color(255, 232, 210), Scale = 1f, Alignment = TextAlignment.Center });
             world.AddComponent(bossName, new ArenaBossNameTextComponent());
+            var bossTag = world.CreateEntity();
+            world.AddComponent(bossTag, new UITextComponent(null, "", VectorHudLayout.BossTag) { Color = new Color(176, 160, 172), Scale = .7f, Alignment = TextAlignment.Center });
+            world.AddComponent(bossTag, new ArenaBossTagTextComponent());
 
             var debug = world.CreateEntity();
             world.AddComponent(debug, new ArenaDebugComponent());
@@ -306,14 +327,15 @@ namespace ECS_Base.GameConfigs.Prototypes
             var storyMenu = world.CreateEntity();
             world.AddComponent(storyMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "PILOT EPISODE"));
             world.AddComponent(storyMenu, new ArenaStoryMenuComponent());
+            // Story HUD: radio box above the loadout cards, objective panel top-left, mission title card (fed by ArenaStorySystem).
             var storyDialogue = world.CreateEntity();
-            world.AddComponent(storyDialogue, new UITextComponent(null, "", new Vector2(640, 608)) { Color = new Color(224, 239, 255), Scale = .82f, Alignment = TextAlignment.Center });
+            world.AddComponent(storyDialogue, new UIDialogueBoxComponent(VectorHudLayout.RadioBox));
             world.AddComponent(storyDialogue, new ArenaStoryDialogueTextComponent());
             var storyObjective = world.CreateEntity();
-            world.AddComponent(storyObjective, new UITextComponent(null, "", new Vector2(640, 108)) { Color = new Color(185, 224, 241), Scale = .75f, Alignment = TextAlignment.Center });
+            world.AddComponent(storyObjective, new UIObjectivePanelComponent(VectorHudLayout.ObjectivePanel));
             world.AddComponent(storyObjective, new ArenaStoryObjectiveTextComponent());
             var storyTitle = world.CreateEntity();
-            world.AddComponent(storyTitle, new UITextComponent(null, "", new Vector2(640, 245)) { Color = new Color(255, 224, 141), Scale = 1.15f, Alignment = TextAlignment.Center });
+            world.AddComponent(storyTitle, new UITitleCardComponent(VectorHudLayout.TitleCard));
             world.AddComponent(storyTitle, new ArenaStoryTitleTextComponent());
             var upgradeMenu = world.CreateEntity();
             world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "LEVEL UP"));

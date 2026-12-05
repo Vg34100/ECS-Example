@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.UI.Systems
@@ -8,6 +9,12 @@ namespace ECS_Base.Mechanics.UI.Systems
     /// </summary>
     public static class UIMenuGeometry
     {
+        // HUD objective panel (UIObjectivePanelComponent): header row, wrapped title, then fixed-height progress lines.
+        public const int ObjectiveItemHeight = 24;
+
+        public static int ObjectivePanelHeight(int titleLines, int items, float titleLineHeight = 17f) =>
+            26 + (int)MathF.Ceiling(System.Math.Max(1, titleLines) * titleLineHeight) + 4 + items * ObjectiveItemHeight + 6;
+
         /// <summary>A row of the plain list layout (no layout flag, no grid).</summary>
         public static Rectangle ListRow(Rectangle bounds, int index) => new Rectangle(bounds.X + 12, bounds.Y + 38 + index * 26, bounds.Width - 24, 22);
 
@@ -129,6 +136,57 @@ namespace ECS_Base.Mechanics.UI.Systems
         {
             for (int i = 0; i < count; i++) if (SettingsRow(bounds, sections, i).Contains(point)) return i;
             return -1;
+        }
+
+        // ---------------- Full-screen menu layouts (drawn by UIOverlayPanelSystem, hit-tested by game code) ----------------
+
+        /// <summary>Home screen entries 0..4 (same size each; the selection is a panel, not a bigger font).</summary>
+        public static Rectangle HomeEntry(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 220, bounds.Y + 232 + index * 58, 440, 48);
+        public static Rectangle HomeSandbox(Rectangle bounds) => new Rectangle(bounds.Right - 185, bounds.Bottom - 80, 150, 55);
+
+        /// <summary>Loadout: the three equipped slots.</summary>
+        public static Rectangle LoadoutSlot(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 433 + index * 298, bounds.Y + 270, 270, 112);
+        /// <summary>Story loadout: Firmware Updater (0) and Unit Printer (1).</summary>
+        public static Rectangle LoadoutStoryButton(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 390 + index * 410, bounds.Y + 418, 370, 84);
+        /// <summary>Arcade loadout: shop, then five meta module cards.</summary>
+        public static Rectangle LoadoutShop(Rectangle bounds) => new Rectangle(bounds.X + 70, bounds.Y + 418, 110, 78);
+        public static Rectangle LoadoutMeta(Rectangle bounds, int index) => new Rectangle(bounds.X + 200 + index * 182, bounds.Y + 418, 170, 78);
+        public static Rectangle LoadoutToggle(Rectangle bounds) => new Rectangle(bounds.Right - 340, bounds.Bottom - 88, 300, 56);
+        /// <summary>BEGIN ENDLESS RUN / LAUNCH MISSION.</summary>
+        public static Rectangle LoadoutLaunch(Rectangle bounds) => new Rectangle(bounds.Center.X - 210, bounds.Bottom - 102, 420, 50);
+
+        /// <summary>Arcade results: NEW RUN (0), MAIN MENU (1).</summary>
+        public static Rectangle RunCompleteButton(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 352, 530 + index * 56, 704, 45);
+
+        /// <summary>Briefing / story card panel and its buttons (one wide button, or two route buttons).</summary>
+        public static readonly Rectangle StoryPanel = new Rectangle(180, 174, 920, 330);
+        public static Rectangle StoryButton(int count, int index) => count > 1 ? new Rectangle(264 + index * 388, 545, 364, 58) : new Rectangle(342, 545, 596, 58);
+
+        /// <summary>Mission select: rows on the left, the selected mission's preview on the right, act page arrows by the header.</summary>
+        public static Rectangle MissionRow(Rectangle bounds, int index) => new Rectangle(bounds.X + 80, bounds.Y + 128 + index * 62, 540, 54);
+        public static Rectangle MissionPreview(Rectangle bounds) => new Rectangle(bounds.X + 650, bounds.Y + 128, 550, 400);
+        public static Rectangle MissionPageArrow(Rectangle bounds, int direction) => new Rectangle(bounds.Center.X + direction * 300 - 22, bounds.Y + 58, 44, 40);
+
+        public static int FindMissionRow(Rectangle bounds, int count, Point point)
+        {
+            for (int i = 0; i < count; i++) if (MissionRow(bounds, i).Contains(point)) return i;
+            return -1;
+        }
+
+        public static Rectangle ShopRow(Rectangle bounds, int visibleIndex) => new Rectangle(bounds.X + 70, bounds.Y + 145 + visibleIndex * 96, 675, 86);
+        public static Rectangle BackButton(Rectangle bounds) => new Rectangle(bounds.Right - 220, bounds.Bottom - 65, 170, 38);
+        /// <summary>Firmware / printer BACK.</summary>
+        public static Rectangle StoryBackButton(Rectangle bounds) => new Rectangle(bounds.Right - 200, bounds.Bottom - 60, 140, 36);
+
+        public static Rectangle PauseButton(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 154, bounds.Center.Y - 60 + index * 64, 308, 48);
+        public static Rectangle ResultsContinue(Rectangle bounds) => new Rectangle(bounds.Center.X - 170, bounds.Center.Y + 185, 340, 42);
+        public static Rectangle FirmwareCard(Rectangle bounds, int index) => new Rectangle(bounds.X + 80, bounds.Y + 130 + index * 140, bounds.Width - 160, 120);
+        public static Rectangle PrinterTab(Rectangle bounds, int tab) => new Rectangle(bounds.X + 70 + tab * 202, bounds.Y + 84, 190, 34);
+        public static Rectangle PrinterInspector(Rectangle bounds) => new Rectangle(bounds.Right - 540, bounds.Y + 132, 460, 420);
+        public static Rectangle PrinterAction(Rectangle bounds)
+        {
+            var inspector = PrinterInspector(bounds);
+            return new Rectangle(inspector.X + 24, inspector.Bottom - 65, inspector.Width - 48, 44);
         }
     }
 }

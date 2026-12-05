@@ -2,6 +2,8 @@ using ECS_Base.Mechanics.Rendering;
 using System;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
+using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Stats.Components;
@@ -93,23 +95,31 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 
         public void Update(World world)
         {
+            const float frame = 1f / 60f;
             bool frontEndOpen = ArenaMetaSystem.IsHomeOpen(world);
             bool upgradeOpen = ArenaProgressionSystem.IsUpgradeOpen(world);
             bool storyRun = ArenaStorySystem.IsInStoryRun(world);
             ArenaRunComponent run = default;
             foreach (var entity in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(entity); break; }
-            _hudTime += 1f / 60f;
+            _hudTime += frame;
             bool reducedFlashing = ArenaImpactFeedback.ReducedFlashing(world);
+            bool arcadeHud = !(frontEndOpen || upgradeOpen || run.IsGameOver || storyRun);
             foreach (var entity in world.Query<UITextComponent, ArenaHudTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                if (frontEndOpen || upgradeOpen || run.IsGameOver || storyRun) { text.Text = string.Empty; world.AddComponent(entity, text); continue; }
-                ArenaExperienceComponent experience = default;
-                foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(player); break; }
-                ArenaStyleChainComponent chain = default;
-                foreach (var chainEntity in world.Query<ArenaStyleChainComponent>()) { chain = world.GetComponent<ArenaStyleChainComponent>(chainEntity); break; }
-                text.Text = $"WAVE {run.Wave:00}   //   {run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}";
-                if (ArenaHardMode.IsActive(world)) text.Text = "HARD MODE   //   " + text.Text;
+                text.Text = arcadeHud ? $"WAVE {run.Wave}" : string.Empty;
+                world.AddComponent(entity, text);
+            }
+            foreach (var entity in world.Query<UITextComponent, ArenaHudTimeTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                text.Text = arcadeHud ? FormatClock(run.ElapsedTime) : string.Empty;
+                world.AddComponent(entity, text);
+            }
+            foreach (var entity in world.Query<UITextComponent, ArenaHudModeTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                text.Text = arcadeHud && ArenaHardMode.IsActive(world) ? "HARD MODE" : string.Empty;
                 world.AddComponent(entity, text);
             }
             ArenaStyleChainComponent currentChain = default;
@@ -134,7 +144,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaScoreTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                text.Text = frontEndOpen || upgradeOpen || run.IsGameOver || storyRun ? string.Empty : $"SCORE  {run.Score:N0}";
+                text.Text = arcadeHud ? $"SCORE  {run.Score:N0}" : string.Empty;
                 text.Scale = 1.35f + _scorePulse * .34f;
                 text.Color = _scorePulse > .02f && !reducedFlashing ? new Color(255, 242, 184) : new Color(255, 220, 133);
                 world.AddComponent(entity, text);
@@ -142,7 +152,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaStyleTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                bool active = currentChain.Count > 0 && !frontEndOpen && !upgradeOpen && !run.IsGameOver && !storyRun;
+                bool active = currentChain.Count > 0 && arcadeHud;
                 text.Text = active ? $"x{currentChain.Count}" : string.Empty;
                 text.Scale = 1.1f + _stylePulse * .5f;
                 // About to expire: the counter strobes (~4 Hz). Reduced Flashing: it just dims.
@@ -155,22 +165,36 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             ArenaExperienceComponent xp = default;
             foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) { xp = world.GetComponent<ArenaExperienceComponent>(player); break; }
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaXpBarComponent>())
-            { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = !frontEndOpen && !upgradeOpen && !run.IsGameOver && !storyRun; world.AddComponent(entity, bar); }
+            { var bar = world.GetComponent<UIProgressBarComponent>(entity); bar.CurrentValue = xp.Current; bar.MaxValue = xp.Required; bar.Visible = arcadeHud; world.AddComponent(entity, bar); }
+            // Level on the left above the bar, XP on the right: two elements, not one joined line. Levels count from 1.
             foreach (var entity in world.Query<UITextComponent, ArenaXpLabelComponent>())
-            { var text = world.GetComponent<UITextComponent>(entity); text.Text = frontEndOpen || upgradeOpen || run.IsGameOver || storyRun ? string.Empty : $"LEVEL {xp.Level}   //   XP {xp.Current}/{xp.Required}"; world.AddComponent(entity, text); }
+            { var text = world.GetComponent<UITextComponent>(entity); text.Text = arcadeHud ? $"LEVEL {xp.Level + 1}" : string.Empty; world.AddComponent(entity, text); }
+            foreach (var entity in world.Query<UITextComponent, ArenaXpValueTextComponent>())
+            { var text = world.GetComponent<UITextComponent>(entity); text.Text = arcadeHud ? $"XP {xp.Current} / {xp.Required}" : string.Empty; world.AddComponent(entity, text); }
+
             ArenaLoadoutComponent loadout = default;
-            bool hasLoadout = false;
-            foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>()) { loadout = world.GetComponent<ArenaLoadoutComponent>(player); hasLoadout = true; break; }
+            ArenaWeaponComponent weapon = default;
+            ArenaDashComponent dash = default;
+            bool hasLoadout = false, hasDash = false;
+            Entity playerEntity = null;
+            foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>())
+            {
+                playerEntity = player;
+                loadout = world.GetComponent<ArenaLoadoutComponent>(player); hasLoadout = true;
+                world.TryGetComponent(player, out weapon);
+                hasDash = world.TryGetComponent(player, out dash);
+                break;
+            }
             foreach (var entity in world.Query<UILoadoutDisplayComponent, ArenaLoadoutHudSlotComponent>())
             {
                 var display = world.GetComponent<UILoadoutDisplayComponent>(entity);
                 int slot = world.GetComponent<ArenaLoadoutHudSlotComponent>(entity).Slot;
-                display.Visible = hasLoadout && !frontEndOpen && !upgradeOpen && !run.IsGameOver;
-                if (slot == 0) { display.Label = ArenaLoadouts.Weapon(loadout.Primary).Name; display.Accent = ArenaLoadouts.Weapon(loadout.Primary).Color; display.Shape = WeaponShape(loadout.Primary); }
-                else if (slot == 1) { display.Label = ArenaLoadouts.Weapon(loadout.Secondary).Name; display.Accent = ArenaLoadouts.Weapon(loadout.Secondary).Color; display.Shape = WeaponShape(loadout.Secondary); }
-                else { display.Label = ArenaLoadouts.Ability(loadout.Ability).Name; display.Accent = AbilityColor(loadout.Ability); display.Shape = AbilityShape(loadout.Ability); }
+                display.Visible = hasLoadout && !frontEndOpen && !upgradeOpen && !run.IsGameOver && (slot != 3 || hasDash);
+                display.CalmPulse = reducedFlashing;
+                ApplySlot(ref display, slot, loadout, weapon, dash, frame, InputDeviceTracker.Current);
                 world.AddComponent(entity, display);
             }
+
             bool hasBoss = false; float bossHealth = 0f, bossMax = 1f; string bossName = string.Empty;
             bool bossInvulnerable = false;
             int liveBosses = 0; float totalHealth = 0f, totalMax = 0f;
@@ -191,10 +215,11 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 bossInvulnerable = stats.IsInvulnerable;
                 bossName = ArenaBossArchetypes.Boss(kind).Name;
                 if (world.TryGetComponent<BossPresentationComponent>(boss, out var presentation) && !string.IsNullOrWhiteSpace(presentation.Name)) bossName = presentation.Name;
-                if (liveBosses > 1) bossName += $" x{liveBosses}";
                 break;
             }
             bool isGameOver = run.IsGameOver && !storyRun;
+            bool bossShown = hasBoss && !frontEndOpen && !upgradeOpen && !isGameOver;
+            var header = BossHeader(bossName, bossInvulnerable, liveBosses);
             foreach (var entity in world.Query<UIProgressBarComponent, ArenaBossBarComponent>())
             {
                 var bar = world.GetComponent<UIProgressBarComponent>(entity);
@@ -202,29 +227,101 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 bar.MaxValue = hasBoss ? bossMax : 1;
                 bar.ForegroundColor = bossInvulnerable ? new Color(100, 220, 245) : new Color(236, 87, 109);
                 bar.BorderColor = bossInvulnerable ? new Color(180, 240, 255) : Color.Black;
-                bar.Visible = hasBoss && !frontEndOpen && !upgradeOpen && !isGameOver;
+                bar.Visible = bossShown;
                 world.AddComponent(entity, bar);
             }
             foreach (var entity in world.Query<UITextComponent, ArenaBossNameTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                if (hasBoss && bossInvulnerable)
-                {
-                    text.Color = new Color(160, 230, 255);
-                    text.Text = $"{bossName} [INVULNERABLE]";
-                }
-                else
-                {
-                    text.Color = new Color(255, 232, 210);
-                    text.Text = hasBoss && !frontEndOpen && !upgradeOpen && !isGameOver ? bossName : string.Empty;
-                }
+                text.Color = bossInvulnerable ? new Color(160, 230, 255) : new Color(255, 232, 210);
+                text.Text = bossShown ? header.Name : string.Empty;
+                world.AddComponent(entity, text);
+            }
+            foreach (var entity in world.Query<UITextComponent, ArenaBossTagTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                text.Color = bossInvulnerable ? new Color(140, 214, 240) : new Color(176, 160, 172);
+                text.Text = bossShown ? header.Tag : string.Empty;
                 world.AddComponent(entity, text);
             }
             foreach (var entity in world.Query<UIHeartsComponent>())
             { var hearts = world.GetComponent<UIHeartsComponent>(entity); hearts.Visible = !frontEndOpen && !upgradeOpen && !isGameOver; world.AddComponent(entity, hearts); }
+
+            // HULL CRITICAL beside the hearts at one heart or less (pulses; steady with Reduced Flashing).
+            bool critical = false; float maxHealth = 0f;
+            if (playerEntity != null && world.TryGetComponent<StatsComponent>(playerEntity, out var playerStats))
+            {
+                maxHealth = playerStats.MaxHealth;
+                critical = IsCriticalHealth(playerStats.Health, playerStats.MaxHealth) && !playerStats.IsDead;
+            }
+            foreach (var entity in world.Query<UIAlertTagComponent, ArenaLowHealthAlertComponent>())
+            {
+                var tag = world.GetComponent<UIAlertTagComponent>(entity);
+                tag.Visible = critical && !frontEndOpen && !upgradeOpen && !isGameOver;
+                tag.Calm = reducedFlashing;
+                tag.Intensity = .55f + .45f * MathF.Sin(_hudTime * 7f);
+                int hearts = Math.Max(1, (int)MathF.Ceiling(maxHealth / 2f));
+                tag.Position = new Vector2(VectorHudLayout.Hearts.X + hearts * (VectorHudLayout.HeartSize + VectorHudLayout.HeartSpacing) + 6, VectorHudLayout.Hearts.Y + 3);
+                world.AddComponent(entity, tag);
+            }
         }
 
-        private static UIPreviewShape WeaponShape(ArenaLoadoutWeapon weapon) => weapon switch
+        /// <summary>One frame of a loadout card: names, the key for the device in use, and the recharge readout.</summary>
+        internal static void ApplySlot(ref UILoadoutDisplayComponent display, int slot, ArenaLoadoutComponent loadout, ArenaWeaponComponent weapon, ArenaDashComponent dash, float deltaTime, InputDeviceKind device)
+        {
+            switch (slot)
+            {
+                case 0:
+                    display.Label = ArenaLoadouts.Weapon(loadout.Primary).Name; display.Accent = ArenaLoadouts.Weapon(loadout.Primary).Color; display.Shape = WeaponShape(loadout.Primary);
+                    display.Hint = "PRIMARY"; display.KeyLabel = VectorPrompts.Label(VectorControls.Fire, device);
+                    display.ShowFillAbove = float.MaxValue; // held fire: a per-shot veil would only flicker
+                    UICooldownReadout.Feed(ref display, weapon.FireCooldown, deltaTime, pulseAbove: 1f);
+                    break;
+                case 1:
+                    display.Label = ArenaLoadouts.Weapon(loadout.Secondary).Name; display.Accent = ArenaLoadouts.Weapon(loadout.Secondary).Color; display.Shape = WeaponShape(loadout.Secondary);
+                    display.Hint = "SECONDARY"; display.KeyLabel = VectorPrompts.Label(VectorControls.Secondary, device);
+                    display.ShowFillAbove = .6f;
+                    UICooldownReadout.Feed(ref display, weapon.SecondaryCooldown, deltaTime, pulseAbove: 1f);
+                    break;
+                case 3:
+                    display.Label = "DASH"; display.Accent = new Color(157, 226, 213); display.Shape = UIPreviewShape.Chevron;
+                    display.Hint = "DASH"; display.KeyLabel = VectorPrompts.Label(VectorControls.Dash, device);
+                    display.ShowFillAbove = .2f;
+                    UICooldownReadout.Feed(ref display, dash.Cooldown, deltaTime, pulseAbove: 99f); // fill only: dash comes back too often to pulse
+                    break;
+                default:
+                    display.Label = ArenaLoadouts.Ability(loadout.Ability).Name; display.Accent = AbilityColor(loadout.Ability); display.Shape = AbilityShape(loadout.Ability);
+                    display.Hint = "ABILITY"; display.KeyLabel = VectorPrompts.Label(VectorControls.Ability, device);
+                    UICooldownReadout.Feed(ref display, weapon.AbilityCooldown, deltaTime, pulseAbove: .5f);
+                    break;
+            }
+        }
+
+        /// <summary>One heart (2 HP) or less, on a ship with more than that.</summary>
+        internal static bool IsCriticalHealth(float health, float maxHealth) => maxHealth > 2f && health > 0f && health <= 2f;
+
+        internal static string FormatClock(float seconds)
+        {
+            int total = Math.Max(0, (int)seconds);
+            return $"{total / 60:00}:{total % 60:00}";
+        }
+
+        /// <summary>
+        /// Boss header from a recipe/presentation name: the part before " // " is the name, the rest (the phase) goes to the
+        /// small tag under the bar, with SHIELDED while invulnerable; several live bosses show a count.
+        /// </summary>
+        internal static (string Name, string Tag) BossHeader(string name, bool invulnerable, int liveBosses)
+        {
+            name ??= string.Empty;
+            string tag = string.Empty;
+            int cut = name.IndexOf("//", StringComparison.Ordinal);
+            if (cut >= 0) { tag = name.Substring(cut + 2).Trim(); name = name.Substring(0, cut).Trim(); }
+            if (liveBosses > 1) name += $"  x{liveBosses}";
+            if (invulnerable && !tag.Contains("SHIELD")) tag = string.IsNullOrEmpty(tag) ? "SHIELDED" : tag + "  \u00B7  SHIELDED";
+            return (name, tag);
+        }
+
+        internal static UIPreviewShape WeaponShape(ArenaLoadoutWeapon weapon) => weapon switch
         {
             ArenaLoadoutWeapon.SingleShot or ArenaLoadoutWeapon.SpreadShot => UIPreviewShape.Circle,
             ArenaLoadoutWeapon.Piercer => UIPreviewShape.Triangle,
@@ -234,9 +331,9 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             ArenaLoadoutWeapon.Splitter => UIPreviewShape.Bullseye,
             _ => UIPreviewShape.Diamond
         };
-        private static UIPreviewShape AbilityShape(ArenaLoadoutAbility ability) => ability switch
+        internal static UIPreviewShape AbilityShape(ArenaLoadoutAbility ability) => ability switch
         { ArenaLoadoutAbility.Bomb => UIPreviewShape.Octagon, ArenaLoadoutAbility.Repulse or ArenaLoadoutAbility.BlackHole => UIPreviewShape.Circle, ArenaLoadoutAbility.TimeSlow or ArenaLoadoutAbility.Freeze => UIPreviewShape.Hexagon, _ => UIPreviewShape.Diamond };
-        private static Color AbilityColor(ArenaLoadoutAbility ability) => ability switch
+        internal static Color AbilityColor(ArenaLoadoutAbility ability) => ability switch
         { ArenaLoadoutAbility.Bomb => new Color(255, 142, 97), ArenaLoadoutAbility.TimeSlow => new Color(106, 193, 246), ArenaLoadoutAbility.BlackHole => new Color(178, 121, 235), ArenaLoadoutAbility.Repulse => new Color(255, 150, 118), _ => new Color(157, 226, 213) };
     }
 }

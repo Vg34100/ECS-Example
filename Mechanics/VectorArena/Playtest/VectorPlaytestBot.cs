@@ -51,6 +51,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private int _tourStep;
         private float _nextMenuAction;
         private int _homeClicks;
+        private int _frame;
         private float _strafeSign = 1f;
         private float _nextStrafeFlip;
         private float _nextReport;
@@ -114,7 +115,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 var campaign = StoryProgress.Campaign;
                 StoryProgress.Complete(save, campaign, 0, 94f, StoryProgress.BonusClear | StoryProgress.BonusFleetIntact | StoryProgress.BonusPar);
                 StoryProgress.Complete(save, campaign, 1, 71f, StoryProgress.BonusClear | StoryProgress.BonusFleetIntact);
-                ClickMenu(input, 640, 314); // STORY MODE
+                ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 1)); // STORY MODE
                 _storyStep++; Log(world, time, "story-select: open story");
             }
             else if (_storyStep >= 1 && _storyStep <= 4 && time > 3f + (_storyStep - 1) * 1.2f) { input.MousePosition = new Vector2(5, 715); input.Tap(Keys.Down); _storyStep++; }
@@ -124,13 +125,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             else if (_storyStep == 10 && time > 16.5f)
             {
                 // Click the first row (select + confirm): mission 1 opens with the act intro card.
-                var row = UIMenuGeometry.SettingsRow(new Rectangle(0, 0, 1280, 720), ArenaMetaSystem.MissionSelectSections(), 0).Center;
+                var row = UIMenuGeometry.MissionRow(Screen, 0).Center;
                 ClickMenu(input, row.X, row.Y);
                 _storyStep++; Log(world, time, "story-select: mission 1 (act intro card)");
             }
             else if (_storyStep == 11 && time > 19.5f) { input.Tap(Keys.Enter); _storyStep++; Log(world, time, "story-select: briefing"); }
             else if (_storyStep == 12 && time > 22.5f) { input.Tap(Keys.Enter); input.MousePosition = new Vector2(5, 715); _storyStep++; Log(world, time, "story-select: loadout"); }
-            else if (_storyStep == 13 && time > 24.5f) { ClickMenu(input, 640, 667); _storyStep++; Log(world, time, "story-select: launch"); }
+            else if (_storyStep == 13 && time > 24.5f) { ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)); _storyStep++; Log(world, time, "story-select: launch"); }
         }
 
         /// <summary>Dev-only: turn on Hard Mode before the run, then put the run on the chosen boss's wave.</summary>
@@ -156,12 +157,15 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
 
         /// <summary>Menu layouts are 1280x720 but may be drawn scaled (UI SCALE below 1.0).</summary>
         private static void ClickMenu(BotInput input, float x, float y) => input.Click(UIScaling.MenuToScreen(new Vector2(x, y)));
+        private static readonly Rectangle Screen = new Rectangle(0, 0, 1280, 720);
+        /// <summary>Clicks the centre of a menu rectangle from UIMenuGeometry (the one the layout draws).</summary>
+        private static void ClickAt(BotInput input, Rectangle menuRect) => ClickMenu(input, menuRect.Center.X, menuRect.Center.Y);
 
         private void SettingsTour(float time, BotInput input)
         {
             // Home SETTINGS row, CONTROLS row, DASH primary slot, then Space (already FIRE's alternate: shows the swap).
             var bounds = new Rectangle(0, 0, 1280, 720);
-            if (_tourStep == 0 && time > 1f) { ClickMenu(input, 640, 430); _tourStep++; Console.WriteLine("[bot] open settings"); }
+            if (_tourStep == 0 && time > 1f) { ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 3)); _tourStep++; Console.WriteLine("[bot] open settings"); }
             else if (_tourStep == 1 && time > 4f) { var row = UIMenuGeometry.SettingsRow(bounds, ArenaMetaSystem.SettingsSections, ArenaMetaSystem.SetControls).Center; ClickMenu(input, row.X, row.Y); _tourStep++; Console.WriteLine("[bot] open controls"); }
             else if (_tourStep == 2 && time > 7f)
             {
@@ -182,8 +186,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             else if (_tourStep >= 12 && _tourStep <= 17 && time > 19.2f + (_tourStep - 11) * .25f) { if (_tourStep - 12 < ArenaMetaSystem.SetUiScale) input.Tap(Keys.Down); _tourStep++; }
             else if (_tourStep >= 18 && _tourStep <= 22 && time > 21f + (_tourStep - 17) * .3f) { input.Tap(Keys.Right); _tourStep++; }
             else if (_tourStep == 23 && time > 23f) { input.Tap(Keys.Escape); _tourStep++; Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}"); }
-            else if (_tourStep == 24 && time > 23.8f) { ClickMenu(input, 640, 262); _tourStep++; }
-            else if (_tourStep == 25 && time > 25f) { ClickMenu(input, 640, 652); _tourStep++; Console.WriteLine("[bot] launch"); }
+            else if (_tourStep == 24 && time > 23.8f) { ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 0)); _tourStep++; }
+            else if (_tourStep == 25 && time > 25f) { ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)); _tourStep++; Console.WriteLine("[bot] launch"); }
         }
 
         public void Step(World world, float time, float deltaTime, BotInput input)
@@ -223,13 +227,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         // Story screens: Enter through debrief / cards / briefing; LAUNCH on the loadout.
                         int screen = 0;
                         foreach (var m in world.Query<ArenaMetaProgressionComponent>()) { screen = world.GetComponent<ArenaMetaProgressionComponent>(m).FrontEndScreen; break; }
-                        if (screen == 1) ClickMenu(input, 640, 667); else input.Tap(Keys.Enter);
+                        if (screen == 1) ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)); else input.Tap(Keys.Enter);
                         Log(world, time, $"story: menu screen {screen}");
                         _nextMenuAction = time + 2.2f;
                         break;
                     case "home":
                         // Title: ARCADE, then LAUNCH (window pixels at 1280x720).
-                        if (_homeClicks++ % 2 == 0) ClickMenu(input, 640, 262); else ClickMenu(input, 640, 652);
+                        if (_homeClicks++ % 2 == 0) ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 0)); else ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen));
                         _nextMenuAction = time + 1.6f;
                         break;
                     case "upgrade":
@@ -242,7 +246,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         break;
                     default:
                         input.Tap(Keys.Enter);
-                        ClickMenu(input, 640, 546);
+                        ClickAt(input, UIMenuGeometry.RunCompleteButton(Screen, 0));
                         _nextMenuAction = time + 1.5f;
                         break;
                 }
@@ -364,8 +368,15 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             input.Hold(controls, VectorControls.MoveDown, move.Y > .3f);
 
             if (enemies > 0) input.MousePosition = WorldToScreen(world, nearest);
-            bool fire = enemies > 0 && (!_passive || time % 3f < 1.1f);
+            // Every few seconds fire the secondary instead (holding primary blocks it), so its recharge shows on the HUD.
+            bool secondary = enemies > 0 && !_passive && time % 6f > 5.3f;
+            bool fire = enemies > 0 && (!_passive || time % 3f < 1.1f) && !secondary;
             input.Hold(controls, VectorControls.Fire, fire);
+            input.Hold(controls, VectorControls.Secondary, secondary);
+            // Ability whenever something is near (alternate frames make a fresh press), a dash when something is very close.
+            _frame++;
+            input.Hold(controls, VectorControls.Ability, !_passive && enemies > 0 && nearestDist < 260f && _frame % 2 == 0);
+            input.Hold(controls, VectorControls.Dash, !_passive && crowd.Length() > .7f && _frame % 2 == 0);
 
             if (time >= _nextReport)
             {

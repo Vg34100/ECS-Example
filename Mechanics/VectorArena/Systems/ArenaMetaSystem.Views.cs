@@ -69,7 +69,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 1;
                 isStory = ArenaStorySystem.IsInStoryRun(world);
-                menu.Title = isStory ? "STORY LOADOUT // SELECT EQUIPMENT" : $"ARCADE LOADOUT // META CORE {meta.Currency}";
+                menu.Title = isStory ? "STORY LOADOUT" : "ARCADE LOADOUT";
+                menu.Kicker = isStory ? "SELECT EQUIPMENT" : $"{meta.Currency} META CORE";
+                menu.Hints = LoadoutHints();
                 if (isStory)
                 {
                     foreach (var s in world.Query<ArenaStoryComponent>())
@@ -81,15 +83,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.AbilityLevel = story.AbilityFirmwareLevel;
                         break;
                     }
-                    menu.Entries = new[] { meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString(), "FIRMWARE UPDATER", "UNIT PRINTER", "LAUNCH MISSION" };
+                    menu.Entries = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Name, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Name, ArenaLoadouts.Ability(meta.Ability).Name, "FIRMWARE UPDATER", "UNIT PRINTER", "LAUNCH MISSION" };
+                    menu.EntryKickers = new[] { "PRIMARY", "SECONDARY", "ABILITY" };
+                    menu.EntryBadges = Array.Empty<string>();
                     menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Upgrade Hull, Primary Weapon, and Ability units.", "Fabricate weapon, ability, and attachment modules.", "Deploy into the authored sector mission." };
                     menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.None };
                     menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(126, 225, 246), new Color(255, 214, 114), Color.White };
                 }
                 else
                 {
-                    menu.Entries = new[] { meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString(), MetaLabel(meta, 0, "FIRE CIRCUIT"), MetaLabel(meta, 1, "HULL PLATING"), MetaLabel(meta, 2, "BOMB CELL"), MetaLabel(meta, 3, "RAY CAPACITOR"), MetaLabel(meta, 4, "DASH CORE"), "SHOP", "BEGIN ENDLESS RUN", meta.HardMode ? "HARD MODE: ON" : "HARD MODE: OFF" };
-                    menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Spend Meta Core on permanent upgrades.", "Launch this endless run.", "Hard bosses, 50% bigger waves, score x1.5." };
+                    var modules = ArenaMetaModules.All;
+                    menu.Entries = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Name, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Name, ArenaLoadouts.Ability(meta.Ability).Name, modules[0].Name, modules[1].Name, modules[2].Name, modules[3].Name, modules[4].Name, "SHOP", "BEGIN ENDLESS RUN", meta.HardMode ? "HARD MODE: ON" : "HARD MODE: OFF" };
+                    menu.EntryKickers = new[] { "PRIMARY", "SECONDARY", "ABILITY" };
+                    menu.EntryBadges = new[] { "", "", "", MetaBadge(meta, 0), MetaBadge(meta, 1), MetaBadge(meta, 2), MetaBadge(meta, 3), MetaBadge(meta, 4) };
+                    // Shop button: the balance under the label (a drawn core glyph in front of it).
+                    menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", $"{meta.Currency} CORE", "Launch this endless run.", "Hard bosses, 50% bigger waves, score x1.5." };
                     menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None, UIPreviewShape.None };
                     menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White, new Color(255, 96, 92) };
                 }
@@ -124,6 +132,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.StatusText = string.Empty;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
+                menu.EntryBadges = Array.Empty<string>();
+                menu.Kicker = string.Empty;
+                menu.Hints = GridHints();
                 if (meta.FrontEndScreen == 2)
                 {
                     menu.Title = meta.InventorySlot == 0 ? "PRIMARY WEAPON INVENTORY" : "SECONDARY WEAPON INVENTORY";
@@ -155,7 +166,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else if (meta.FrontEndScreen == 4)
                 {
                     menu.Title = "META INVENTORY";
-                    menu.Entries = MetaNames(meta, true);
+                    menu.Entries = MetaNames();
+                    menu.EntryBadges = MetaBadges(meta);
                     menu.Details = MetaDescriptions();
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = MetaShapes();
@@ -164,8 +176,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else if (meta.FrontEndScreen == 5)
                 {
                     menu.ScrollOffset = _shopScrollOffset;
-                    menu.Title = $"META CORE {meta.Currency}";
-                    menu.Entries = MetaNames(meta, false);
+                    menu.Title = $"{meta.Currency} META CORE AVAILABLE";
+                    menu.Entries = MetaNames();
+                    menu.Hints = new[] { UIKeyHints.Vertical("BROWSE"), UIKeyHints.Confirm("BUY / EQUIP"), UIKeyHints.Back() };
                     menu.Details = MetaDescriptions();
                     menu.GridColumns = 0;
                     menu.UseShopLayout = true;
@@ -175,7 +188,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryCurrentRanks = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ArenaMetaModules.IsOwned(meta, i) ? 1 : 0).ToArray();
                     menu.EntryMaxRanks = Enumerable.Repeat(1, ArenaMetaModules.Count).ToArray();
                     menu.SideTitle = "CURRENT LOADOUT";
-                    menu.SideDetails = $"CORE  {meta.Currency}\n\nSELECT A MODULE TO PURCHASE";
+                    menu.SideDetails = "Modules stay owned between runs. Equip the ones you want in the loadout.";
                     menu.SidePreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability) };
                     menu.SidePreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability) };
                 }
@@ -198,7 +211,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (meta.FrontEndScreen == 8)
                 {
-                    menu.Title = "CODEX // ENEMIES";
+                    menu.Title = "ENEMIES"; menu.Kicker = "CODEX";
                     menu.Entries = Enum.GetValues(typeof(ArenaEnemyRole)).Cast<ArenaEnemyRole>().Select(role => role.ToString().ToUpper()).ToArray();
                     menu.Details = new[] { "Pursues the player.", "Keeps pressure with direct fire.", "Slow, durable close-range threat.", "Fast pursuit unit.", "Fast long-range attacker.", "Breaks into smaller threats.", "Fires broad patterns while moving.", "Stationary accurate gun platform.", "Telegraphs and leaps toward the player.", "Arms before detonating in close range.", "Stationary crossfire hazard.", "Shadows one enemy and makes it immune until the Shielder dies.", "Maintains a dangerous line hazard.", "Circles the player while pursuing.", "Trails a group; enemies inside its field take half damage.", "Ricochets when player shots knock it back.", "Edge pairs joined by a beam; kill either end to break it." };
                     menu.GridColumns = 4;
@@ -207,7 +220,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (meta.FrontEndScreen == 9)
                 {
-                    menu.Title = "CODEX // WEAPONS";
+                    menu.Title = "WEAPONS"; menu.Kicker = "CODEX";
                     menu.Entries = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().Select(weapon => ArenaLoadouts.Weapon(weapon).Name).ToArray();
                     menu.Details = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().Select(weapon => ArenaLoadouts.Weapon(weapon).Description).ToArray();
                     menu.GridColumns = 3;
@@ -216,7 +229,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (meta.FrontEndScreen == 10)
                 {
-                    menu.Title = "CODEX // ABILITIES";
+                    menu.Title = "ABILITIES"; menu.Kicker = "CODEX";
                     var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(ability => ArenaLoadouts.Ability(ability).Name).ToArray();
                     menu.Entries = abilities;
                     menu.Details = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(ability => ArenaLoadouts.Ability(ability).Description).ToArray();
@@ -231,7 +244,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (ArenaStorySystem.TryGetStory(world, out _, out var story) && StoryProgress.Campaign.IsValidIndex(story.LastCompletedMission))
                     {
                         var mission = StoryProgress.Campaign[story.LastCompletedMission];
-                        menu.MissionDebriefName = $"MISSION {StoryCampaign.Number(story.LastCompletedMission)} // {mission.Name}";
+                        menu.MissionDebriefName = mission.Name;
+                        menu.Kicker = $"MISSION {StoryCampaign.Number(story.LastCompletedMission)}";
                         menu.MissionDebriefTime = story.LastMissionTime;
                         menu.MissionDebriefKills = story.LastMissionKills;
                         menu.MissionDebriefShips = story.LastMissionShipsLeft;
@@ -242,6 +256,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     menu.Entries = new[] { "CONTINUE" };
                     menu.Details = new[] { "Proceed to the next briefing." };
+                    menu.Hints = new[] { UIKeyHints.Confirm("CONTINUE") };
                 }
                 else if (meta.FrontEndScreen == 15)
                 {
@@ -257,6 +272,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         break;
                     }
                     menu.Entries = new[] { "SHIP HULL", "PRIMARY WEAPON", "ABILITY UNIT" };
+                    menu.Hints = new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Confirm("UPGRADE"), UIKeyHints.Back() };
                     menu.Details = new[] { "Increase max hull and thrust speed.", "Increase primary weapon damage and fire rate.", "Reduce ability cooldown and increase burst potency." };
                 }
                 else if (meta.FrontEndScreen == 16)
@@ -287,12 +303,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else
                     {
-                        menu.Entries = StoryAttachments.Names.Select((name, idx) => StoryAttachments.IsEquipped(story, idx) ? "[ON] " + name : name).ToArray();
+                        menu.Entries = StoryAttachments.Names.ToArray();
+                        menu.EntryBadges = StoryAttachments.Names.Select((name, idx) => StoryAttachments.IsEquipped(story, idx) ? "ON" : string.Empty).ToArray();
                         menu.Details = StoryAttachments.Details;
                         menu.EntryPreviewShapes = StoryAttachments.Shapes;
                         menu.EntryPreviewColors = StoryAttachments.Colors;
                         menu.EntryCurrentRanks = StoryAttachments.Names.Select((a, idx) => ModifierFlags.Has(story.UnlockedAttachmentsMask, idx) ? 1 : 0).ToArray();
                     }
+                    menu.Hints = new[] { UIKeyHints.Key("Q / E", "LB / RB", "TAB"), new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("PRINT / EQUIP"), UIKeyHints.Back() };
                     _printerFirstRow = UIMenuGeometry.PrinterFirstRow(meta.MenuSelection, menu.Entries.Length, _printerFirstRow);
                     menu.ScrollOffset = _printerFirstRow;
                 }
@@ -319,6 +337,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.SideTitle = string.Empty;
                 menu.EntryMaxRanks = Array.Empty<int>();
                 menu.EntryCurrentRanks = Array.Empty<int>();
+                menu.Kicker = string.Empty;
+                menu.Hints = Array.Empty<UIKeyHint>();
                 if (!menu.Visible) { world.AddComponent(entity, menu); continue; }
 
                 if (screen == ArenaStorySystem.MissionSelectScreen)
@@ -335,6 +355,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ArenaStorySystem.TryGetCards(world, out var cards);
                     var card = cards.Current;
                     menu.Title = card?.Title ?? string.Empty;
+                    menu.Kicker = card?.Kicker ?? string.Empty;
                     menu.Details = new[] { card?.Body ?? string.Empty };
                     menu.SideTitle = card == null ? string.Empty : card.Kind switch
                     {
@@ -356,7 +377,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var mission = campaign[index];
                 var act = campaign.Act(mission.Act);
                 int first = campaign.FirstIndexOfAct(mission.Act);
-                menu.SideTitle = $"{act?.Title ?? "ACT " + StoryCampaign.Roman(mission.Act)}  //  MISSION {StoryCampaign.Number(index)}";
+                menu.SideTitle = act != null ? $"{act.Kicker}  \u00B7  {act.Title}" : "ACT " + StoryCampaign.Roman(mission.Act);
+                menu.Kicker = $"MISSION {StoryCampaign.Number(index)}";
                 menu.EntryMaxRanks = new[] { campaign.LastIndexOfAct(mission.Act) - first + 1 };
                 menu.EntryCurrentRanks = new[] { index - first };
                 if (screen == 13)
@@ -367,7 +389,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else
                 {
-                    menu.Title = $"MISSION {StoryCampaign.Number(index)} // {mission.Name}";
+                    menu.Title = mission.Name;
                     if (mission.HasRoutes)
                     {
                         menu.Entries = mission.Routes.Select(r => r.Name).ToArray();
@@ -386,7 +408,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static bool PrinterAvailable(ArenaLoadoutWeapon weapon) => StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, weapon);
         private static bool PrinterAvailable(ArenaLoadoutAbility ability) => StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, ability);
         private static string PrinterRewardHint(StoryMission source) =>
-            source == null ? "Not available yet." : $"Blueprint recovered in MISSION {StoryCampaign.Number(StoryProgress.Campaign.IndexOf(source.Id))} // {source.Name}.";
+            source == null ? "Not available yet." : $"Blueprint recovered in mission {StoryCampaign.Number(StoryProgress.Campaign.IndexOf(source.Id))}, {source.Name}.";
 
         /// <summary>"CLEAR +1  |  FLEET INTACT +1  |  PAR 01:40 (EARNED)": which SP bonuses this clear hit, and which were paid before.</summary>
         private static string DebriefBreakdown(ArenaStoryComponent story, StoryMission mission)
@@ -434,7 +456,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int cleared = StoryProgress.CompletedCount(save, campaign);
             if (cleared == 0) return "A dead network. One signal left.";
             int act = campaign.IsValidIndex(StoryProgress.ResumeIndex(save, campaign)) ? campaign[StoryProgress.ResumeIndex(save, campaign)].Act : 1;
-            return $"ACT {StoryCampaign.Roman(act)}  //  {cleared}/{campaign.Count} MISSIONS CLEARED";
+            return $"ACT {StoryCampaign.Roman(act)}  \u00B7  {cleared} / {campaign.Count} MISSIONS CLEARED";
         }
 
         /// <summary>Arcade game-over text.</summary>
@@ -464,9 +486,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
                 menu.Visible = run.IsGameOver && !ArenaStorySystem.IsInStoryRun(world);
                 menu.Title = "GAME OVER";
-                menu.Footnote = ArenaHardMode.IsActive(world) ? $"ENDLESS ARCADE // HARD MODE (SCORE x{ArenaHardMode.ScoreMultiplier:0.0}) // RESULTS" : null;
+                menu.Footnote = ArenaHardMode.IsActive(world) ? $"ENDLESS ARCADE  \u00B7  HARD MODE  \u00B7  SCORE x{ArenaHardMode.ScoreMultiplier:0.0}" : "ENDLESS ARCADE  \u00B7  RESULTS";
                 menu.Entries = new[] { run.Score.ToString("N0"), $"WAVE {run.Wave:00}", $"{run.Kills} KILLS", $"{run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}", $"PEAK x{GetPeakStyle(world)}", $"+{meta.LastRunReward} CORE", "NEW RUN", "MAIN MENU" };
-                menu.Details = new[] { run.IsNewHighScore ? "NEW HIGH SCORE!" : $"BEST {meta.BestScore:N0}", "WAVE REACHED", "HOSTILES CLEARED", "RUN TIME", "BEST STREAK", $"TOTAL CORE {meta.Currency}", "R / START", "ESC / M" };
+                menu.Details = new[] { run.IsNewHighScore ? "NEW HIGH SCORE!" : $"BEST {meta.BestScore:N0}", "WAVE REACHED", "HOSTILES CLEARED", "RUN TIME", "BEST STREAK", $"TOTAL CORE {meta.Currency}", UIKeyHints.Gamepad ? "START" : "R", UIKeyHints.Gamepad ? "B" : "ESC" };
                 Entity runEntity = FindRunEntity(world);
                 if (runEntity != null && world.TryGetComponent<ArenaDefeatRecordComponent>(runEntity, out var defeat))
                 {
@@ -485,5 +507,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, menu);
             }
         }
+
+        /// <summary>Loadout screens: browse, open / launch, back.</summary>
+        private static UIKeyHint[] LoadoutHints() =>
+            new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("OPEN"), UIKeyHints.Back() };
+
+        /// <summary>Card grids (inventories, codex).</summary>
+        private static UIKeyHint[] GridHints() =>
+            new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("SELECT"), UIKeyHints.Back() };
     }
 }

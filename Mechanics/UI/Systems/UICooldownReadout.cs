@@ -1,0 +1,45 @@
+using System;
+using System.Globalization;
+using ECS_Base.Mechanics.UI.Components;
+
+namespace ECS_Base.Mechanics.UI.Systems
+{
+    /// <summary>Recharge readout for <see cref="UILoadoutDisplayComponent"/>: fill fraction, seconds text and the READY pulse.</summary>
+    public static class UICooldownReadout
+    {
+        /// <summary>How long the READY pulse lasts.</summary>
+        public const float ReadyPulseSeconds = .6f;
+
+        /// <summary>Share of the recharge still to go: 1 just used, 0 ready (0 when there is no recharge).</summary>
+        public static float Remaining01(float remaining, float total) =>
+            total <= 0f || remaining <= 0f ? 0f : Math.Clamp(remaining / total, 0f, 1f);
+
+        /// <summary>Charged share: 0 just used, 1 ready.</summary>
+        public static float Charged01(float remaining, float total) => 1f - Remaining01(remaining, total);
+
+        public static bool IsReady(float remaining) => remaining <= 0f;
+
+        /// <summary>"7", "2.4", "0.3": whole seconds (rounded up) from 3 s, tenths below. Empty when ready.</summary>
+        public static string SecondsText(float remaining)
+        {
+            if (remaining <= 0f) return string.Empty;
+            if (remaining >= 3f) return ((int)MathF.Ceiling(remaining)).ToString(CultureInfo.InvariantCulture);
+            float tenths = MathF.Ceiling(remaining * 10f) / 10f;
+            return tenths.ToString("0.0", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Feeds one frame of a slot's recharge into the card. A jump up in <paramref name="remaining"/> starts a new
+        /// recharge (its length is remembered as the total); reaching zero starts the READY pulse, but only for recharges of
+        /// at least <paramref name="pulseAbove"/> seconds, so rapid fire does not pulse constantly.
+        /// </summary>
+        public static void Feed(ref UILoadoutDisplayComponent display, float remaining, float deltaTime, float pulseAbove = .5f)
+        {
+            remaining = Math.Max(0f, remaining);
+            bool cameBack = display.CooldownRemaining > 0f && remaining <= 0f && display.CooldownTotal >= pulseAbove;
+            if (remaining > display.CooldownRemaining + .0001f) display.CooldownTotal = remaining;
+            display.CooldownRemaining = remaining;
+            display.ReadyPulse = cameBack ? 1f : Math.Max(0f, display.ReadyPulse - Math.Max(0f, deltaTime) / ReadyPulseSeconds);
+        }
+    }
+}

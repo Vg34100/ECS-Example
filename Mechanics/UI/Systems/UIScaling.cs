@@ -12,6 +12,20 @@ namespace ECS_Base.Mechanics.UI.Systems
     /// they scale about the screen centre by <see cref="MenuScale"/> (= min(Scale, 1)); pointer hit-tests for
     /// menus go through <see cref="MenuPointer(Point)"/>. At Scale 1 nothing changes.
     /// </summary>
+    /// <summary>A float rectangle (HUD layout checks at fractional UI scales).</summary>
+    public readonly struct RectangleF
+    {
+        public float X { get; }
+        public float Y { get; }
+        public float Width { get; }
+        public float Height { get; }
+        public float Right => X + Width;
+        public float Bottom => Y + Height;
+        public RectangleF(float x, float y, float width, float height) { X = x; Y = y; Width = width; Height = height; }
+        public bool Intersects(RectangleF other) => X < other.Right && other.X < Right && Y < other.Bottom && other.Y < Bottom;
+        public override string ToString() => $"({X:0.#}, {Y:0.#}, {Width:0.#} x {Height:0.#})";
+    }
+
     public static class UIScaling
     {
         public const float Min = .8f, Max = 1.3f, Step = .1f;
@@ -48,6 +62,15 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         /// <summary>Where a HUD point ends up at <paramref name="scale"/>.</summary>
         public static Vector2 HudPoint(Vector2 point, float scale) => ScaleAbout(point, HudAnchor(point), Clamp(scale));
+        /// <summary>Where a HUD rectangle drawn with <see cref="HudMatrix(Vector2, float)"/> about its own centre ends up at <paramref name="scale"/>.</summary>
+        public static RectangleF HudRect(Rectangle bounds, float scale)
+        {
+            Vector2 anchor = HudAnchor(bounds.Center.ToVector2());
+            Vector2 min = ScaleAbout(new Vector2(bounds.Left, bounds.Top), anchor, Clamp(scale));
+            Vector2 max = ScaleAbout(new Vector2(bounds.Right, bounds.Bottom), anchor, Clamp(scale));
+            return new RectangleF(min.X, min.Y, max.X - min.X, max.Y - min.Y);
+        }
+
         public static Matrix HudMatrix(Vector2 referencePoint, float scale) => AboutMatrix(HudAnchor(referencePoint), Clamp(scale));
         public static Matrix HudMatrix(Vector2 referencePoint) => HudMatrix(referencePoint, _scale);
 

@@ -16,8 +16,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             new StoryAct
             {
-                Number = 3, Title = "ACT III // THE SOURCE", IntroLine = "The Chorus is listening. So is NOVA.",
-                CompleteTitle = "ACT III COMPLETE // THE CHORUS IS QUIET", CompleteLine = "The Source is silent. Every relay answers.",
+                Number = 3, Title = "THE SOURCE", IntroLine = "The Chorus is listening. So is NOVA.",
+                CompleteTitle = "THE CHORUS IS QUIET", CompleteLine = "The Source is silent. Every relay answers.",
                 IsFinal = true
             },
         };

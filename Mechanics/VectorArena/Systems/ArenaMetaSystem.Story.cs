@@ -163,38 +163,48 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.Title = "MISSION SELECT";
             var acts = MissionPageActs();
             int page = Array.IndexOf(acts, _missionPageAct);
-            menu.SideTitle = (page > 0 ? "<  " : "   ") + (campaign.Act(_missionPageAct)?.Title ?? $"ACT {StoryCampaign.Roman(_missionPageAct)}") + (page < acts.Length - 1 ? "  >" : "   ");
+            var act = campaign.Act(_missionPageAct);
+            // Act page header: "ACT III" small, the act name big; arrows are drawn when there is a page that way.
+            menu.Kicker = act?.Kicker ?? $"ACT {StoryCampaign.Roman(_missionPageAct)}";
+            menu.SideTitle = act?.Title ?? string.Empty;
+            menu.EntryIcons = Array.Empty<UIIconType>();
+            menu.ScrollOffset = (page > 0 ? 1 : 0) | (page < acts.Length - 1 ? 2 : 0);
             ArenaStorySystem.TryGetStory(world, out _, out var story);
-            menu.StatusText = $"SKILL POINTS {story.SkillPoints}";
+            menu.StatusText = $"{story.SkillPoints}";
             menu.SettingSections = MissionSelectSections();
             if (indices.Length == 0)
             {
                 menu.Entries = new[] { "IN DEVELOPMENT" };
+                menu.EntryKickers = new[] { "--" };
                 menu.Details = new[] { $"Act {StoryCampaign.Roman(_missionPageAct)} is still being written." };
                 menu.SettingValueLabels = new[] { "LOCKED" };
                 menu.SettingDisabled = new[] { true };
                 menu.EntryCurrentRanks = new[] { 0 };
+                menu.EntryCosts = new[] { 0 };
+                menu.EntryMaxRanks = new[] { 0 };
             }
             else
             {
-                menu.Entries = indices.Select(i => $"{StoryCampaign.Number(i)}   {campaign[i].Name}").ToArray();
+                menu.Entries = indices.Select(i => campaign[i].Name).ToArray();
+                menu.EntryKickers = indices.Select(i => StoryCampaign.Number(i)).ToArray();
                 menu.SettingDisabled = indices.Select(i => !StoryProgress.IsUnlocked(save, campaign, i)).ToArray();
                 menu.EntryCurrentRanks = indices.Select(i => StoryProgress.IsCompleted(save, campaign, i) ? 1 : 0).ToArray();
+                // Best time on the right, SP bonuses as pips (EntryCosts earned of EntryMaxRanks).
                 menu.SettingValueLabels = indices.Select(i =>
                 {
                     if (!StoryProgress.IsUnlocked(save, campaign, i)) return "LOCKED";
                     var record = StoryProgress.Find(save, campaign[i].Id);
-                    if (record == null || !record.Completed) return "NEW";
-                    int paid = StoryProgress.CountBits(record.BonusMask);
-                    return $"BEST {FormatTime(record.BestTime)}   SP {paid}/{StoryProgress.AllBonuses.Length}";
+                    return record == null || !record.Completed ? "NEW" : FormatTime(record.BestTime);
                 }).ToArray();
+                menu.EntryCosts = indices.Select(i => StoryProgress.Find(save, campaign[i].Id) is { } record ? StoryProgress.CountBits(record.BonusMask) : 0).ToArray();
+                menu.EntryMaxRanks = indices.Select(i => StoryProgress.IsUnlocked(save, campaign, i) ? StoryProgress.AllBonuses.Length : 0).ToArray();
                 menu.Details = indices.Select(i => StoryProgress.IsUnlocked(save, campaign, i)
                     ? campaign[i].BriefingFor(StoryProgress.GetRoute(save, campaign, i))
                     : "Clear the previous mission to unlock.").ToArray();
             }
             int cleared = StoryProgress.CompletedCount(save, campaign, _missionPageAct);
-            menu.Footnote = (indices.Length > 0 ? $"{cleared}/{indices.Length} CLEARED     " : string.Empty) +
-                "[UP/DOWN] SELECT     [LEFT/RIGHT] ACT     [ENTER] BRIEFING     [ESC] HOME";
+            menu.Footnote = indices.Length > 0 ? $"{cleared} / {indices.Length} CLEARED" : string.Empty;
+            menu.Hints = new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Horizontal("ACT"), UIKeyHints.Confirm("BRIEFING"), UIKeyHints.Back("HOME") };
         }
     }
 }

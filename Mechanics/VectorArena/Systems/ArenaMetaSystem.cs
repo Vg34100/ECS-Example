@@ -122,7 +122,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         ArenaMetaModules.Count;
 
                     cursor.Count = itemCount;
-                    int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory);
+                    int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory, itemCount);
                     if (pointerSelection >= 0 && pointerSelection != 999 && pointerSelection < 100)
                     {
                         meta.MenuSelection = pointerSelection;

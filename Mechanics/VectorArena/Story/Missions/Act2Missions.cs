@@ -140,9 +140,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             }
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story) => StoryKit.HasExit(world)
-            ? $"REACH THE EXIT  //  {StoryKit.ExitDistanceText(world)}"
-            : $"LIGHT THE BEACONS  //  {StoryKit.ZoneProgressText(world, "BEACONS")}";
+        public override MissionObjective Objective(World world, ArenaStoryComponent story) => StoryKit.HasExit(world)
+            ? new MissionObjective("REACH THE EXIT").Exit(world)
+            : new MissionObjective("LIGHT THE BEACONS").Zones(world, "BEACONS");
     }
 
     /// <summary>
@@ -321,13 +321,17 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (spawned != null && IsHunter(role)) world.AddComponent(spawned, new ArenaStoryCourierHunterComponent());
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
-            if (!TryGetCourier(world, out var courier, out _)) return "ESCORT THE COURIER";
+            var objective = new MissionObjective("ESCORT THE COURIER");
+            if (!TryGetCourier(world, out var courier, out _)) return objective;
             var payload = world.GetComponent<EscortPayloadComponent>(courier);
             var stats = world.GetComponent<StatsComponent>(courier);
+            float hull = Math.Clamp(stats.Health / CourierHealth, 0f, 1f);
             string state = payload.Blocked ? "BLOCKED" : !payload.LeaderNear ? "WAITING FOR YOU" : "MOVING";
-            return $"ESCORT THE COURIER  //  ROUTE {payload.Progress * 100f:0}%  //  COURIER {stats.Health / CourierHealth * 100f:0}%  //  {state}";
+            return objective.Bar("ROUTE", payload.Progress)
+                .Bar("COURIER HULL", hull, color: hull > .5f ? MissionObjective.Calm : MissionObjective.Warning)
+                .Note("STATUS", state, payload.Blocked || !payload.LeaderNear ? MissionObjective.Warning : (Color?)null);
         }
     }
 
@@ -420,8 +424,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             VectorAudioService.PlayWarning();
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story) =>
-            story.HalfEventSent ? "DEFEAT ECHO  //  CLEAR THE SEEKERS OR IGNORE THEM" : "DEFEAT ECHO  //  READ THE WIND-UP, THEN MOVE";
+        public override MissionObjective Objective(World world, ArenaStoryComponent story) =>
+            new MissionObjective("DEFEAT ECHO").Note(story.HalfEventSent ? "CLEAR THE SEEKERS OR IGNORE THEM" : "READ THE WIND-UP, THEN MOVE");
     }
 
     /// <summary>
@@ -580,19 +584,19 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             world.AddComponent(enemy, position);
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
             var (living, total) = StoryKit.Nodes(world, AnchorKind);
             float clock = 0f;
             foreach (var e in world.Query<CollapsingFloorClockComponent>()) { clock = world.GetComponent<CollapsingFloorClockComponent>(e).Elapsed; break; }
-            string next = string.Empty;
+            var objective = new MissionObjective("DESTROY THE ANCHORS").Counter("ANCHORS", total - living, total);
             for (int ring = 0; ring < StableRing; ring++)
             {
                 float warn = FirstWarning + ring * WaveInterval;
-                if (clock < warn) { next = $"  //  NEXT COLLAPSE {MathF.Ceiling(warn - clock):0}s"; break; }
-                if (clock < warn + WarningSeconds) { next = "  //  SECTIONS FALLING"; break; }
+                if (clock < warn) return objective.Note("NEXT COLLAPSE", $"{MathF.Ceiling(warn - clock):0} s");
+                if (clock < warn + WarningSeconds) return objective.Note("SECTIONS FALLING", string.Empty, MissionObjective.Warning);
             }
-            return $"DESTROY THE ANCHORS  //  {total - living}/{total}{next}";
+            return objective;
         }
     }
 
@@ -739,12 +743,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
 
         private static void CameraShake(World world) => ECS_Base.Mechanics.Camera.Systems.CameraShakeSystem.TriggerShake(world, .3f);
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
             int gates = world.Query<ArenaStoryBlastGateComponent>().Count();
-            string gateText = gates > 0 ? $"  //  GATES {gates}" : string.Empty;
-            if (story.FinaleCollapseStarted) return $"TAKE THE WAY DOWN  //  {StoryKit.ExitDistanceText(world)}{gateText}";
-            return !story.FirstEventSent ? "SOMETHING IS COMING UP THE TRENCH" : $"DESTROY THE DIVIDER{gateText}";
+            MissionObjective objective;
+            if (story.FinaleCollapseStarted) objective = new MissionObjective("TAKE THE WAY DOWN").Exit(world);
+            else if (!story.FirstEventSent) return new MissionObjective("SOMETHING IS COMING UP THE TRENCH");
+            else objective = new MissionObjective("DESTROY THE DIVIDER");
+            return gates > 0 ? objective.Note("BLAST GATES", $"{gates} SHUT", MissionObjective.Warning) : objective;
         }
     }
 }

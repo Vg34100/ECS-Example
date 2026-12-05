@@ -96,8 +96,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             };
         }
 
-        private static string[] MetaNames(ArenaMetaProgressionComponent meta, bool stateful) =>
-            ArenaMetaModules.All.Select((module, index) => stateful ? MetaLabel(meta, index, module.Name) : module.Name).ToArray();
+        private static string[] MetaNames() => ArenaMetaModules.All.Select(module => module.Name).ToArray();
+
+        /// <summary>Status badges (EQUIPPED / OWNED / LOCKED), drawn as pills beside the names.</summary>
+        private static string[] MetaBadges(ArenaMetaProgressionComponent meta) =>
+            Enumerable.Range(0, ArenaMetaModules.Count).Select(index => MetaBadge(meta, index)).ToArray();
 
         private static string[] MetaDescriptions() => ArenaMetaModules.All.Select(module => module.Description).ToArray();
 
@@ -105,11 +108,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static Color[] MetaColors() => ArenaMetaModules.All.Select(module => module.Color).ToArray();
 
-        private static string MetaLabel(ArenaMetaProgressionComponent meta, int index, string name)
+        private static string MetaBadge(ArenaMetaProgressionComponent meta, int index)
         {
             bool unlocked = ArenaMetaModules.IsOwned(meta, index);
             bool equipped = ArenaMetaModules.IsEquipped(meta, index);
-            return unlocked ? (equipped ? "[EQUIPPED] " + name : "[OWNED] " + name) : "[LOCKED] " + name;
+            return unlocked ? (equipped ? "EQUIPPED" : "OWNED") : "LOCKED";
         }
 
         private static UIPreviewShape WeaponPreview(ArenaLoadoutWeapon weapon) => weapon switch

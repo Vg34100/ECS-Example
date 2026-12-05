@@ -15,8 +15,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     {
         public static readonly StoryAct Act = new StoryAct
         {
-            Number = 2, Title = "ACT II // THE DEEP GRID", IntroLine = "Below the relays, nothing has been lit in years.",
-            CompleteTitle = "ACT II COMPLETE // THE DEEP GRID IS OPEN", CompleteLine = "The way down is open. The Chorus heard you take it.",
+            Number = 2, Title = "THE DEEP GRID", IntroLine = "Below the relays, nothing has been lit in years.",
+            CompleteTitle = "THE DEEP GRID IS OPEN", CompleteLine = "The way down is open. The Chorus heard you take it.",
         };
 
         public static readonly StoryMission[] Missions =
