@@ -20,10 +20,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// wave    jump the run to this wave (boss waves come from the wave number)
     /// tutorial  queue the Arcade first-run tutorial (bots other than "tutorial" then skip it with [TAB])
     /// levelup open a level-up card every N seconds (fills the XP bar; for filming the upgrade cards)
+    /// hook    PROTOTYPE hooks on for the Arcade run: shape, echo, or both (hook:shape+echo)
+    /// echoevery  seconds between echoes (and length replayed) instead of the default 20
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
     {
+        /// <summary>CLOSE THE SHAPE is on in this scenario (the bot then circles groups of enemies).</summary>
+        public bool HookShape => _hookShape;
         private readonly List<ArenaEnemyRole> _spawns = new List<ArenaEnemyRole>();
         private readonly List<(ArenaUpgradeKind kind, int rank)> _upgrades = new List<(ArenaUpgradeKind, int)>();
         private readonly List<string> _problems = new List<string>();
@@ -31,6 +35,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private ArenaLoadoutAbility? _ability;
         private float _every, _nextSpawn, _levelUpEvery, _nextLevelUp;
         private int _health, _wave;
+        private bool _hookShape, _hookEcho;
+        private float _echoEvery;
         private bool _applied;
 
         public bool IsEmpty { get; private set; } = true;
@@ -69,6 +75,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     case "levelup": scenario._levelUpEvery = float.Parse(value, CultureInfo.InvariantCulture); break;
                     case "wave": scenario._wave = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "tutorial": scenario.QueueTutorial = true; break;
+                    case "hook":
+                        foreach (string hook in value.ToLowerInvariant().Split('+', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            if (hook == "shape") scenario._hookShape = true;
+                            else if (hook == "echo" || hook == "echoes") scenario._hookEcho = true;
+                            else if (hook == "both") scenario._hookShape = scenario._hookEcho = true;
+                            else scenario._problems.Add($"unknown hook {hook}");
+                        }
+                        break;
+                    case "echoevery": scenario._echoEvery = float.Parse(value, CultureInfo.InvariantCulture); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
             }
@@ -98,6 +114,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     stats.MaxHealth = _health; stats.Health = _health;
                     world.AddComponent(player, stats);
                 }
+                if (_hookShape || _hookEcho || _echoEvery > 0f)
+                    ArenaHooks.Set(world, hooks =>
+                    {
+                        hooks.ArcadeShape |= _hookShape; hooks.ArcadeEchoes |= _hookEcho;
+                        if (_echoEvery > 0f) hooks.EchoIntervalOverride = _echoEvery;
+                        return hooks;
+                    });
                 if (_wave > 0)
                     foreach (var runEntity in world.Query<ArenaRunComponent>())
                     {
