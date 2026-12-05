@@ -534,8 +534,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);
                 weapon.FireRateLevel = story.PrimaryFirmwareLevel;
                 weapon.SpreadLevel = 0;
-                weapon.ProjectileDamage = 2f + story.PrimaryFirmwareLevel * 0.4f;
-                weapon.AbilityInterval = Math.Max(2.5f, 7.5f - story.AbilityFirmwareLevel * 1.1f);
+                weapon.ProjectileDamage = ArenaWeaponSystem.BaseProjectileDamage + story.PrimaryFirmwareLevel * StoryFirmware.DamagePerRank;
+                weapon.AbilityInterval = StoryFirmware.AbilityIntervalAt(story.AbilityFirmwareLevel);
                 weapon.SecondaryInterval = 1.0f;
                 weapon.FireCooldown = 0f; weapon.SecondaryCooldown = 0f; weapon.AbilityCooldown = 0f;
                 world.AddComponent(player, weapon);
@@ -544,7 +544,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
                 if (world.TryGetComponent<TopDownMovementComponent>(player, out var movement))
                 {
-                    movement.MoveSpeed = 155f + story.ShipHullLevel * 6f + (StoryAttachments.IsEquipped(story, StoryAttachments.KineticThruster) ? StoryAttachments.ThrusterSpeed : 0f);
+                    movement.MoveSpeed = 155f + story.ShipHullLevel * StoryFirmware.ThrustPerRank + (StoryAttachments.IsEquipped(story, StoryAttachments.KineticThruster) ? StoryAttachments.ThrusterSpeed : 0f);
                     world.AddComponent(player, movement);
                 }
                 if (world.TryGetComponent<ArenaDashComponent>(player, out var dash))
@@ -558,7 +558,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     world.RemoveComponent<ProjectileReflectorComponent>(player);
 
                 var stats = world.GetComponent<StatsComponent>(player);
-                float maxHp = 6f + story.ShipHullLevel * 2f; // 3 hearts (6 HP) base, +1 heart per hull upgrade
+                float maxHp = StoryFirmware.HullAt(story.ShipHullLevel); // 3 hearts (6 HP) base, +1 heart per hull upgrade
                 stats.MaxHealth = maxHp; stats.Health = maxHp; stats.IsDead = false; stats.IsInvulnerable = false;
                 world.AddComponent(player, stats);
 

@@ -59,7 +59,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);
                 weapon.FireRateLevel = (int)ArenaMetaModules.Resolve(meta, ArenaMetaStats.FireRateLevel, meta.FireLevel);
                 weapon.SpreadLevel = 0;
-                weapon.ProjectileDamage = 2f;
+                weapon.ProjectileDamage = ArenaWeaponSystem.BaseProjectileDamage;
                 weapon.AbilityInterval = Math.Max(3f, ArenaMetaModules.Resolve(meta, ArenaMetaStats.AbilityInterval, 8f) - meta.BombLevel * .55f);
                 weapon.SecondaryInterval = ArenaMetaModules.Resolve(meta, ArenaMetaStats.SecondaryInterval, 1.2f);
                 var stats = world.GetComponent<StatsComponent>(player);

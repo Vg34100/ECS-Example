@@ -20,16 +20,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         // --- Tuning (index = rank - 1) ---
         public const int SizeStepPerRank = 2;                 // Larger Shots: +2 px hitbox per rank (base 6)
         public const float RangePerRank = .20f;               // Longer Range: +20% lifetime per rank
-        static readonly float[] CritChance = { .10f, .17f, .25f };
+        internal static readonly float[] CritChance = { .10f, .17f, .25f };
         public const float CritMultiplier = 2f;
-        static readonly float[] ExecuteThreshold = { .15f, .25f, .35f };
+        internal static readonly float[] ExecuteThreshold = { .15f, .25f, .35f };
         public const float ExecuteMultiplier = 1.6f;
-        static readonly float[] KnockbackImpulse = { 180f, 270f, 380f };
+        internal static readonly float[] KnockbackImpulse = { 180f, 270f, 380f };
         public const float KnockbackDecay = 8f;
-        static readonly float[] ExplosionRadius = { 40f, 52f, 64f };
+        internal static readonly float[] ExplosionRadius = { 40f, 52f, 64f };
         public const float ExplosionDamage = 2f;
-        static readonly float[] HomingTurnRate = { 1.6f, 2.8f, 4.2f };   // radians per second
-        static readonly float[] HomingRange = { 190f, 230f, 270f };
+        internal static readonly float[] HomingTurnRate = { 1.6f, 2.8f, 4.2f };   // radians per second
+        internal static readonly float[] HomingRange = { 190f, 230f, 270f };
         public const float MomentumPerUnit = .002f, MomentumMax = .8f;   // +0.2% per px travelled, up to +80%
         public const float CloseQuartersRange = 130f, CloseQuartersBonus = 1f; // up to 2x at point blank, fading to 1x at 130 px
         public const int LastShotEvery = 8;                   // every 8th discharge is the "last round of the magazine"

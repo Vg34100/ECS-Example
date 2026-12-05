@@ -121,14 +121,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Shield)
                     {
-                        world.AddComponent(entity, new TimedDamageModifierComponent(0f, 3.2f));
+                        world.AddComponent(entity, new TimedDamageModifierComponent(0f, ArenaAbilityTuning.ShieldSeconds));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.BlackHole)
                     {
                         var hole = world.CreateEntity();
                         world.AddComponent(hole, new PositionComponent(center.X + aim.Direction.X * 88f, center.Y + aim.Direction.Y * 88f));
-                        world.AddComponent(hole, new ArenaBlackHoleComponent(5f, 220f, 285f));
-                        world.AddComponent(hole, new VortexForceComponent(5f, 220f, 285f, Faction.Enemy));
+                        world.AddComponent(hole, new ArenaBlackHoleComponent(ArenaAbilityTuning.BlackHoleSeconds, ArenaAbilityTuning.BlackHoleRadius, ArenaAbilityTuning.BlackHolePull));
+                        world.AddComponent(hole, new VortexForceComponent(ArenaAbilityTuning.BlackHoleSeconds, ArenaAbilityTuning.BlackHoleRadius, ArenaAbilityTuning.BlackHolePull, Faction.Enemy));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Blink && world.TryGetComponent<PositionComponent>(entity, out var position))
                     {
@@ -136,36 +136,36 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         var departure = world.CreateEntity();
                         world.AddComponent(departure, new PositionComponent(center.X, center.Y));
                         world.AddComponent(departure, new AreaEffectVisualComponent());
-                        position.Value += aim.Direction * 112f;
+                        position.Value += aim.Direction * ArenaAbilityTuning.BlinkDistance;
                         world.AddComponent(entity, position);
-                        InvulnerabilitySystem.Grant(world, entity, .18f);
+                        InvulnerabilitySystem.Grant(world, entity, ArenaAbilityTuning.BlinkInvulnerable);
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.DashBurst && world.TryGetComponent<ArenaDashComponent>(entity, out var dashBurst))
                     {
                         dashBurst.Direction = aim.Direction;
                         dashBurst.ActiveTime = .34f;
                         world.AddComponent(entity, dashBurst);
-                        InvulnerabilitySystem.Grant(world, entity, .38f);
+                        InvulnerabilitySystem.Grant(world, entity, ArenaAbilityTuning.DashBurstInvulnerable);
                         var burst = world.CreateEntity();
                         world.AddComponent(burst, new PositionComponent(center.X, center.Y));
                         world.AddComponent(burst, new AreaEffectVisualComponent());
-                        world.AddComponent(burst, new AreaDamageComponent(92f, 12f, Faction.Enemy, 0f, .18f));
+                        world.AddComponent(burst, new AreaDamageComponent(ArenaAbilityTuning.DashBurstRadius, ArenaAbilityTuning.DashBurstDamage, Faction.Enemy, 0f, .18f));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.PhaseDash && world.TryGetComponent<ArenaDashComponent>(entity, out var phaseDash))
                     {
                         phaseDash.Direction = aim.Direction;
                         phaseDash.ActiveTime = .56f;
                         world.AddComponent(entity, phaseDash);
-                        InvulnerabilitySystem.Grant(world, entity, .88f);
+                        InvulnerabilitySystem.Grant(world, entity, ArenaAbilityTuning.PhaseDashInvulnerable);
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Overdrive)
-                        world.AddComponent(entity, new TimedCombatModifierComponent(5f, .58f));
+                        world.AddComponent(entity, new TimedCombatModifierComponent(ArenaAbilityTuning.OverdriveSeconds, ArenaAbilityTuning.OverdriveCooldownScale));
                     else if (loadout.Ability == ArenaLoadoutAbility.Repulse)
                     {
                         var impulse = world.CreateEntity();
                         world.AddComponent(impulse, new PositionComponent(center.X, center.Y));
                         world.AddComponent(impulse, new AreaEffectVisualComponent());
-                        world.AddComponent(impulse, new RadialImpulseComponent(245f, 780f, 7f, Faction.Enemy));
+                        world.AddComponent(impulse, new RadialImpulseComponent(ArenaAbilityTuning.RepulseRadius, ArenaAbilityTuning.RepulseStrength, 7f, Faction.Enemy));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Decoy)
                     {
@@ -175,7 +175,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(decoy, new ColliderComponent(new Rectangle(0, 0, 22, 22), ColliderComponent.ColliderType.Dynamic));
                         world.AddComponent(decoy, new FactionComponent(Faction.Player));
                         world.AddComponent(decoy, new TargetableComponent());
-                        world.AddComponent(decoy, new ExpireAfterComponent(5.5f));
+                        world.AddComponent(decoy, new ExpireAfterComponent(ArenaAbilityTuning.DecoySeconds));
                         world.AddComponent(decoy, new ArenaVisualComponent(new Vector2(22, 22), new Color(178, 121, 235), Color.Black, 2f, ArenaGlyphType.Diamond));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.TimeSlow)
@@ -183,11 +183,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         var slowField = world.CreateEntity();
                         world.AddComponent(slowField, new PositionComponent(center.X, center.Y));
                         world.AddComponent(slowField, new ArenaTimeSlowFieldComponent());
-                        foreach (var enemy in world.Query<ArenaEnemyComponent>()) world.AddComponent(enemy, new ActionLockComponent(2.8f));
+                        foreach (var enemy in world.Query<ArenaEnemyComponent>()) world.AddComponent(enemy, new ActionLockComponent(ArenaAbilityTuning.TimeSlowLockSeconds));
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.MissileBarrage)
                     {
-                        for (int missile = -3; missile <= 3; missile++)
+                        for (int missile = -ArenaAbilityTuning.MissileSide; missile <= ArenaAbilityTuning.MissileSide; missile++)
                         {
                             var shot = ArenaWorld.SpawnProjectile(world, center, Rotate(aim.Direction, missile * .075f), true, new Color(255, 150, 105), 6f, 365f, 2, 3.6f);
                             if (shot != null) world.AddComponent(shot, new ChainOnHitComponent(1, 86f, .45f, Faction.Enemy));
@@ -196,7 +196,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     else if (loadout.Ability == ArenaLoadoutAbility.Drone)
                     {
                         var drone = world.CreateEntity(); world.AddComponent(drone, new PositionComponent(center.X, center.Y));
-                        world.AddComponent(drone, new OwnerAutoFireComponent(entity.Id, 8f, .45f, 240f, 2f, 340f, Faction.Enemy, Faction.Player, new Vector2(34f, -30f)));
+                        world.AddComponent(drone, new OwnerAutoFireComponent(entity.Id, ArenaAbilityTuning.DroneSeconds, ArenaAbilityTuning.DroneInterval, ArenaAbilityTuning.DroneRange, ArenaAbilityTuning.DroneDamage, 340f, Faction.Enemy, Faction.Player, new Vector2(34f, -30f)));
                         world.AddComponent(drone, new ArenaVisualComponent(new Vector2(15, 15), new Color(135, 218, 255), Color.Black, 2f, ArenaGlyphType.Diamond));
                     }
                     weapon.AbilityCooldown = definition.Cooldown * weapon.AbilityCooldownScale;
@@ -205,6 +205,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, weapon);
             }
         }
+
+        /// <summary>Upgrade/firmware damage (ArenaWeaponComponent.ProjectileDamage) adds this fraction to every shot.</summary>
+        internal const float ProjectileDamageShare = .20f;
+        /// <summary>Each fire-rate level takes this off the weapon's cooldown, down to <see cref="MinFireCooldown"/>.</summary>
+        internal const float FireRateStep = .025f, MinFireCooldown = .075f;
+        /// <summary>The player's starting ProjectileDamage (Arcade); Story adds firmware on top.</summary>
+        internal const float BaseProjectileDamage = 2f;
+
+        /// <summary>Damage of one round (before trigger bonuses like crits or Last Shot).</summary>
+        internal static float ShotDamage(ArenaWeaponDefinition definition, float projectileDamage) => definition.Damage + projectileDamage * ProjectileDamageShare;
+
+        /// <summary>Seconds between trigger pulls at <paramref name="fireRateLevel"/>.</summary>
+        internal static float FireCooldown(ArenaWeaponDefinition definition, int fireRateLevel) => Math.Max(MinFireCooldown, definition.Cooldown - fireRateLevel * FireRateStep);
 
         private static Vector2 Rotate(Vector2 vector, float angle)
         {
@@ -216,7 +229,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static void SpawnBombCluster(World world, Vector2 center, float radiusBonus)
         {
             // A fast, overlapping cluster reads as a violent local detonation rather than one expanding polygon.
-            const int count = 5;
+            const int count = ArenaAbilityTuning.BombBlasts;
             for (int i = 0; i < count; i++)
             {
                 float angle = i * MathF.Tau / count + .21f;
@@ -225,7 +238,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var bomb = world.CreateEntity();
                 world.AddComponent(bomb, new PositionComponent(center.X + offset.X, center.Y + offset.Y));
                 world.AddComponent(bomb, new AreaEffectVisualComponent());
-                world.AddComponent(bomb, new AreaDamageComponent(76f + radiusBonus * .52f, i == 0 ? 10f : 3f, Faction.Enemy, i * .05f, .32f));
+                world.AddComponent(bomb, new AreaDamageComponent(ArenaAbilityTuning.BombRadius + radiusBonus * .52f, i == 0 ? ArenaAbilityTuning.BombCoreDamage : ArenaAbilityTuning.BombOuterDamage, Faction.Enemy, i * .05f, .32f));
             }
             VectorAudioService.PlayExplosion();
         }
@@ -268,7 +281,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int i = 0; i < projectileCount; i++)
                 {
                     Vector2 shotDirection = Rotate(direction, (i - middle) * spread);
-                    var spawned = ArenaWorld.SpawnProjectile(world, center, shotDirection, true, definition.Color, (definition.Damage + upgrades.ProjectileDamage * .20f) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
+                    var spawned = ArenaWorld.SpawnProjectile(world, center, shotDirection, true, definition.Color, ShotDamage(definition, upgrades.ProjectileDamage) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
                     if (spawned == null) continue;
                     ArenaShotUpgrades.ApplyToProjectile(world, owner, spawned, weapon, discharge.Empowered);
                     if (weapon == ArenaLoadoutWeapon.Ricochet)
@@ -289,7 +302,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (discharge.Crossfire)
                 {
                     // Crossfire: one plain-trajectory round straight back, carrying the same modifiers.
-                    var back = ArenaWorld.SpawnProjectile(world, center, -direction, true, definition.Color, (definition.Damage + upgrades.ProjectileDamage * .20f) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
+                    var back = ArenaWorld.SpawnProjectile(world, center, -direction, true, definition.Color, ShotDamage(definition, upgrades.ProjectileDamage) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
                     ArenaShotUpgrades.ApplyToProjectile(world, owner, back, weapon, discharge.Empowered);
                 }
             }
@@ -297,7 +310,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var flash = world.CreateEntity();
             world.AddComponent(flash, new PositionComponent(center.X + direction.X * 10f, center.Y + direction.Y * 10f));
             world.AddComponent(flash, new ArenaMuzzleFlashComponent(direction));
-            return Math.Max(.075f, definition.Cooldown - upgrades.FireRateLevel * .025f);
+            return FireCooldown(definition, upgrades.FireRateLevel);
         }
     }
 }

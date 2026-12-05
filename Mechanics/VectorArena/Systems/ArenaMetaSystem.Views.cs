@@ -272,9 +272,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.AbilityLevel = story.AbilityFirmwareLevel;
                         break;
                     }
-                    menu.Entries = new[] { "SHIP HULL", "PRIMARY WEAPON", "ABILITY UNIT" };
+                    menu.Entries = StoryFirmware.Names;
                     menu.Hints = new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Confirm("UPGRADE") }; // BACK is a button on screen
-                    menu.Details = new[] { "Increase max hull and thrust speed.", "Increase primary weapon damage and fire rate.", "Reduce ability cooldown and increase burst potency." };
+                    menu.Details = StoryFirmware.Details;
                 }
                 else if (meta.FrontEndScreen == 16)
                 {
