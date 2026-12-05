@@ -204,23 +204,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     menu.Title = "CODEX";
                     menu.Entries = new[] { "ENEMIES", "WEAPONS", "ABILITIES" };
-                    menu.Details = new[] { "Encountered combat profiles and boss records.", "Unlocked weapon forms and firing behavior.", "Unlocked ability modules and their effects." };
+                    menu.Details = new[] { "Every hostile design: how it moves and attacks.", "Unlocked weapon forms and firing behavior.", "Unlocked ability modules and their effects." };
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Hexagon };
                     menu.EntryPreviewColors = new[] { new Color(241, 102, 115), new Color(146, 218, 246), new Color(178, 121, 235) };
                 }
                 else if (meta.FrontEndScreen == 8)
                 {
-                    menu.Title = "ENEMIES"; menu.Kicker = "CODEX";
+                    menu.Title = "ENEMIES"; menu.Kicker = "CODEX"; menu.Hints = CodexHints(); // browse only: codex cards do nothing on ENTER
                     menu.Entries = Enum.GetValues(typeof(ArenaEnemyRole)).Cast<ArenaEnemyRole>().Select(role => role.ToString().ToUpper()).ToArray();
                     menu.Details = new[] { "Pursues the player.", "Keeps pressure with direct fire.", "Slow, durable close-range threat.", "Fast pursuit unit.", "Fast long-range attacker.", "Breaks into smaller threats.", "Fires broad patterns while moving.", "Stationary accurate gun platform.", "Telegraphs and leaps toward the player.", "Arms before detonating in close range.", "Stationary crossfire hazard.", "Shadows one enemy and makes it immune until the Shielder dies.", "Maintains a dangerous line hazard.", "Circles the player while pursuing.", "Trails a group; enemies inside its field take half damage.", "Ricochets when player shots knock it back.", "Edge pairs joined by a beam; kill either end to break it." };
                     menu.GridColumns = 4;
                     menu.EntryPreviewShapes = new[] { UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Octagon, UIPreviewShape.Triangle, UIPreviewShape.Diamond, UIPreviewShape.Circle, UIPreviewShape.Diamond, UIPreviewShape.Diamond, UIPreviewShape.Circle, UIPreviewShape.Circle, UIPreviewShape.Plus, UIPreviewShape.Pentagon, UIPreviewShape.Hexagon, UIPreviewShape.Pentagon, UIPreviewShape.Pentagon, UIPreviewShape.RoundedSquare, UIPreviewShape.Diamond };
-                    menu.EntryPreviewColors = new[] { new Color(241, 102, 115), new Color(226, 104, 183), new Color(165, 105, 68), new Color(255, 142, 90), new Color(237, 96, 105), new Color(177, 116, 225), new Color(96, 210, 201), new Color(239, 208, 74), new Color(255, 104, 65), new Color(62, 105, 202), new Color(183, 54, 151), new Color(82, 163, 239), new Color(177, 100, 232), new Color(100, 212, 181), new Color(98, 191, 126), new Color(190, 194, 207), new Color(78, 74, 96) };
+                    menu.EntryPreviewColors = new[] { new Color(241, 102, 115), new Color(226, 104, 183), new Color(165, 105, 68), new Color(255, 142, 90), new Color(237, 96, 105), new Color(177, 116, 225), new Color(96, 210, 201), new Color(239, 208, 74), new Color(255, 104, 65), new Color(62, 105, 202), new Color(183, 54, 151), new Color(82, 163, 239), new Color(177, 100, 232), new Color(100, 212, 181), new Color(98, 191, 126), new Color(190, 194, 207), new Color(146, 136, 190) }; // Sweeper: lifted from its near-black body colour so the icon reads
                 }
                 else if (meta.FrontEndScreen == 9)
                 {
-                    menu.Title = "WEAPONS"; menu.Kicker = "CODEX";
+                    menu.Title = "WEAPONS"; menu.Kicker = "CODEX"; menu.Hints = CodexHints(); // browse only: codex cards do nothing on ENTER
                     menu.Entries = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().Select(weapon => ArenaLoadouts.Weapon(weapon).Name).ToArray();
                     menu.Details = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().Select(weapon => ArenaLoadouts.Weapon(weapon).Description).ToArray();
                     menu.GridColumns = 3;
@@ -229,13 +229,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (meta.FrontEndScreen == 10)
                 {
-                    menu.Title = "ABILITIES"; menu.Kicker = "CODEX";
+                    menu.Title = "ABILITIES"; menu.Kicker = "CODEX"; menu.Hints = CodexHints(); // browse only: codex cards do nothing on ENTER
                     var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(ability => ArenaLoadouts.Ability(ability).Name).ToArray();
                     menu.Entries = abilities;
                     menu.Details = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(ability => ArenaLoadouts.Ability(ability).Description).ToArray();
                     menu.GridColumns = 3;
-                    menu.EntryPreviewShapes = new[] { UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Hexagon, UIPreviewShape.Circle, UIPreviewShape.Triangle, UIPreviewShape.Triangle, UIPreviewShape.Diamond };
-                    menu.EntryPreviewColors = new[] { new Color(255, 142, 97), new Color(135, 218, 255), new Color(113, 169, 255), new Color(178, 121, 235), new Color(247, 230, 183), new Color(255, 173, 83), new Color(126, 229, 246) };
+                    // Every ability gets its icon (a fixed 7-entry list left the six newer ones blank).
+                    menu.EntryPreviewShapes = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(AbilityPreview).ToArray();
+                    menu.EntryPreviewColors = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().Select(AbilityColor).ToArray();
                 }
                 else if (meta.FrontEndScreen == 14)
                 {
@@ -272,7 +273,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         break;
                     }
                     menu.Entries = new[] { "SHIP HULL", "PRIMARY WEAPON", "ABILITY UNIT" };
-                    menu.Hints = new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Confirm("UPGRADE"), UIKeyHints.Back() };
+                    menu.Hints = new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Confirm("UPGRADE") }; // BACK is a button on screen
                     menu.Details = new[] { "Increase max hull and thrust speed.", "Increase primary weapon damage and fire rate.", "Reduce ability cooldown and increase burst potency." };
                 }
                 else if (meta.FrontEndScreen == 16)
@@ -291,6 +292,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
                         menu.EntryPreviewColors = weapons.Select(w => ArenaLoadouts.Weapon(w).Color).ToArray();
                         menu.EntryCurrentRanks = weapons.Select((w, idx) => ModifierFlags.Has(story.UnlockedWeaponsMask, idx) || idx == 0 ? 1 : 0).ToArray();
+                        menu.EntryBadges = weapons.Select(w => w == meta.PrimaryWeapon ? "EQUIPPED" : w == meta.SecondaryWeapon ? "SECONDARY" : string.Empty).ToArray();
                     }
                     else if (_printerTab == 1)
                     {
@@ -300,17 +302,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
                         menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
                         menu.EntryCurrentRanks = abilities.Select((a, idx) => ModifierFlags.Has(story.UnlockedAbilitiesMask, idx) || idx == 0 ? 1 : 0).ToArray();
+                        menu.EntryBadges = abilities.Select(a => a == meta.Ability ? "EQUIPPED" : string.Empty).ToArray();
                     }
                     else
                     {
                         menu.Entries = StoryAttachments.Names.ToArray();
-                        menu.EntryBadges = StoryAttachments.Names.Select((name, idx) => StoryAttachments.IsEquipped(story, idx) ? "ON" : string.Empty).ToArray();
+                        menu.EntryBadges = StoryAttachments.Names.Select((name, idx) => StoryAttachments.IsEquipped(story, idx) ? "EQUIPPED" : string.Empty).ToArray();
                         menu.Details = StoryAttachments.Details;
                         menu.EntryPreviewShapes = StoryAttachments.Shapes;
                         menu.EntryPreviewColors = StoryAttachments.Colors;
                         menu.EntryCurrentRanks = StoryAttachments.Names.Select((a, idx) => ModifierFlags.Has(story.UnlockedAttachmentsMask, idx) ? 1 : 0).ToArray();
                     }
-                    menu.Hints = new[] { UIKeyHints.Key("Q / E", "LB / RB", "TAB"), new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("PRINT / EQUIP"), UIKeyHints.Back() };
+                    menu.Hints = new[] { UIKeyHints.Key("Q / E", "LB / RB", "TAB"), new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("PRINT / EQUIP") };
                     _printerFirstRow = UIMenuGeometry.PrinterFirstRow(meta.MenuSelection, menu.Entries.Length, _printerFirstRow);
                     menu.ScrollOffset = _printerFirstRow;
                 }
@@ -410,16 +413,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static string PrinterRewardHint(StoryMission source) =>
             source == null ? "Not available yet." : $"Blueprint recovered in mission {StoryCampaign.Number(StoryProgress.Campaign.IndexOf(source.Id))}, {source.Name}.";
 
-        /// <summary>"CLEAR +1  |  FLEET INTACT +1  |  PAR 01:40 (EARNED)": which SP bonuses this clear hit, and which were paid before.</summary>
+        /// <summary>"CLEAR  +1 SP|NO SHIP LOST  MISSED|PAR 01:40  EARNED BEFORE": one chip per SP bonus ('|' separates chips; it is never drawn).</summary>
         private static string DebriefBreakdown(ArenaStoryComponent story, StoryMission mission)
         {
             string Part(int bit, string label)
             {
                 bool hit = (story.LastBonusMask & bit) != 0;
                 bool paid = (story.LastPaidBefore & bit) != 0;
-                return paid ? $"{label} (EARNED)" : hit ? $"{label} +1" : $"{label} (MISSED)";
+                return paid ? $"{label}  EARNED BEFORE" : hit ? $"{label}  +1 SP" : $"{label}  MISSED";
             }
-            return string.Join("  |  ", Part(StoryProgress.BonusClear, "CLEAR"), Part(StoryProgress.BonusFleetIntact, "NO SHIP LOST"),
+            return string.Join("|", Part(StoryProgress.BonusClear, "CLEAR"), Part(StoryProgress.BonusFleetIntact, "NO SHIP LOST"),
                 Part(StoryProgress.BonusPar, $"PAR {FormatTime(mission.ParSeconds)}"));
         }
 
@@ -513,6 +516,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("OPEN"), UIKeyHints.Back() };
 
         /// <summary>Card grids (inventories, codex).</summary>
+        private static UIKeyHint[] CodexHints() =>
+            new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Back() };
+
         private static UIKeyHint[] GridHints() =>
             new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("SELECT"), UIKeyHints.Back() };
     }

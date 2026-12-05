@@ -1,3 +1,4 @@
+using System.Linq;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.UI.Components;
@@ -143,23 +144,31 @@ namespace ECS_Base.Mechanics.UI.Systems
                 }
                 DrawPanel(spriteBatch, b, HudPanelFill, border);
 
-                Rectangle well = display.Compact
-                    ? new Rectangle(b.X + 4, b.Y + 22, b.Width - 8, b.Height - 26)
-                    : new Rectangle(b.X + 5, b.Y + 5, b.Height - 10, b.Height - 10);
+                Rectangle well = UICooldownReadout.IconWell(b, display.Compact);
                 spriteBatch.Draw(_pixel, well, new Color(8, 10, 17, 235));
                 Vector2 iconCenter = well.Center.ToVector2();
-                DrawPreviewShape(spriteBatch, iconCenter, display.Shape, charging ? Color.Lerp(display.Accent, new Color(60, 66, 80), .45f) : display.Accent, display.Compact ? .78f : 1.12f);
+                bool showSeconds = charging && display.CooldownTotal >= display.ShowSecondsAbove;
+                // While recharging the icon is a dim silhouette under the veil; the number never sits on top of it
+                // (full cards put it at the end of the name line; compact cards hide the icon while it shows).
+                if (!(showSeconds && display.Compact))
+                    DrawPreviewShape(spriteBatch, iconCenter, display.Shape, charging ? Color.Lerp(display.Accent, new Color(40, 44, 56), .7f) : display.Accent, display.Compact ? .78f : 1.12f);
                 if (charging)
                 {
                     // The veil drains from the top as the slot recharges.
                     int veil = (int)MathF.Round(well.Height * remaining);
-                    spriteBatch.Draw(_pixel, new Rectangle(well.X, well.Y, well.Width, veil), new Color(5, 7, 12, 205));
+                    spriteBatch.Draw(_pixel, new Rectangle(well.X, well.Y, well.Width, veil), new Color(5, 7, 12, 215));
                     spriteBatch.Draw(_pixel, new Rectangle(well.X, well.Y + veil, well.Width, 1), display.Accent * .9f);
-                    if (display.CooldownTotal >= display.ShowSecondsAbove)
-                        DrawText(spriteBatch, font, UICooldownReadout.SecondsText(display.CooldownRemaining), new Vector2(iconCenter.X, iconCenter.Y - (font?.LineSpacing ?? 16) * .5f * (display.Compact ? .72f : 1f)),
-                            Color.White, display.Compact ? .72f : 1f, TextAlignment.Center);
                     float charged = 1f - remaining;
                     spriteBatch.Draw(_pixel, new Rectangle(b.X + 1, b.Bottom - 4, (int)((b.Width - 2) * charged), 3), display.Accent * .85f);
+                }
+                if (showSeconds)
+                {
+                    var box = UICooldownReadout.SecondsBox(b, display.Compact);
+                    string seconds = UICooldownReadout.SecondsText(display.CooldownRemaining);
+                    float scale = display.Compact ? .72f : .92f;
+                    float lineHeight = UIFonts.Measure(font, "0", scale).Y;
+                    DrawText(spriteBatch, font, seconds, new Vector2(display.Compact ? box.Center.X : box.Right, box.Center.Y - lineHeight / 2f),
+                        Color.Lerp(display.Accent, Color.White, .65f), scale, display.Compact ? TextAlignment.Center : TextAlignment.Right);
                 }
 
                 if (display.Compact)
@@ -173,7 +182,8 @@ namespace ECS_Base.Mechanics.UI.Systems
                     float x = textX;
                     if (!string.IsNullOrEmpty(display.KeyLabel)) x += DrawKeycapAt(spriteBatch, font, new Vector2(x, b.Y + 8), display.KeyLabel, 16, TextAlignment.Left) + 6;
                     DrawText(spriteBatch, font, display.Hint, new Vector2(x, b.Y + 9), HudLabel, .68f);
-                    DrawFittedText(spriteBatch, font, display.Label, new Vector2(textX, b.Y + 30), b.Right - 8 - textX, charging ? new Color(190, 198, 212) : Color.White, .86f);
+                    float nameRight = showSeconds ? UICooldownReadout.SecondsBox(b, false).X - 6 : b.Right - 8;
+                    DrawFittedText(spriteBatch, font, display.Label, new Vector2(textX, b.Y + 30), nameRight - textX, charging ? new Color(150, 158, 174) : Color.White, .86f);
                 }
 
                 if (pulse > 0f)
@@ -445,12 +455,19 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawHintRow(spriteBatch, font, hints, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 44), TextAlignment.Center);
         }
 
+        /// <summary>
+        /// The scale text is really drawn at (eighth steps, never below .68). Everything that measures text for layout
+        /// (wrapping, fitting) must use it too: measuring at .82 and drawing at .875 made copy overflow its box.
+        /// </summary>
+        internal static float TextScale(float scale) => Math.Max(.68f, (float)Math.Round(scale * 8f) / 8f);
+
         /// <summary>One line that shrinks (down to the smallest readable size) to fit <paramref name="maxWidth"/>, then ellipsizes.</summary>
         private static void DrawFittedText(SpriteBatch spriteBatch, SpriteFont font, string text, Vector2 position, float maxWidth, Color color, float scale, TextAlignment alignment = TextAlignment.Left)
         {
             if (font == null || string.IsNullOrEmpty(text)) return;
+            scale = TextScale(scale);
             float width = UIFonts.Measure(font, text, scale).X;
-            if (width > maxWidth) scale = Math.Max(.68f, scale * maxWidth / width);
+            if (width > maxWidth) scale = Math.Max(.68f, MathF.Floor(scale * maxWidth / width * 8f) / 8f);
             while (text.Length > 3 && UIFonts.Measure(font, text, scale).X > maxWidth) text = text.Substring(0, text.Length - 4).TrimEnd() + "...";
             DrawText(spriteBatch, font, text, position, color, scale, alignment);
         }
@@ -460,6 +477,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         {
             var lines = new System.Collections.Generic.List<string>();
             if (font == null || string.IsNullOrWhiteSpace(text)) return lines;
+            scale = TextScale(scale);
             foreach (var paragraph in text.Split('\n'))
             {
                 string line = string.Empty;
@@ -658,7 +676,9 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (!string.IsNullOrEmpty(menu.StatusText))
                     DrawText(spriteBatch, font, menu.StatusText, new Vector2(menu.Bounds.X + 22, menu.Bounds.Bottom - 104), new Color(255, 214, 120), 0.85f);
 
-                if (menu.ShowControls)
+                // The generic hint row belongs to the plain framed layouts only; full-screen layouts draw their own hints.
+                if (menu.ShowControls && !menu.UsePauseLayout && !menu.UseResultsLayout && !menu.UseFirmwareLayout && !menu.UsePrinterLayout &&
+                    !menu.UseRunCompleteLayout && !menu.UseStoryLayout && !menu.UseLargeCardLayout && !menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout)
                     DrawHintRow(spriteBatch, font, new[] { new UIKeyHint(UIKeyHints.Gamepad ? "X" : "F", "SELECT"), UIKeyHints.Back("CLOSE") }, new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 24), TextAlignment.Left);
             }
             if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, Matrix.Identity);
@@ -807,13 +827,11 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private void DrawUpgradeTable(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
-            const int rowHeight = 62;
-            const int headerHeight = 42;
-            const int footerHeight = 24;
-            int available = menu.Bounds.Height - headerHeight - footerHeight - 12;
-            int visibleRows = Math.Max(1, available / rowHeight);
+            const int rowHeight = UIMenuGeometry.UpgradeTableRowHeight;
+            const int headerHeight = UIMenuGeometry.UpgradeTableHeader;
+            int visibleRows = UIMenuGeometry.UpgradeTableVisibleRows(menu.Bounds);
             int maxStart = Math.Max(0, menu.Entries.Length - visibleRows);
-            int first = Math.Clamp(menu.SelectedIndex - visibleRows / 2, 0, maxStart);
+            int first = UIMenuGeometry.UpgradeTableFirst(menu.Bounds, menu.SelectedIndex, menu.Entries.Length);
             int nameX = menu.Bounds.X + 62;
             int descriptionX = menu.Bounds.X + 220;
             int barX = menu.Bounds.Right - 155;
@@ -822,27 +840,27 @@ namespace ECS_Base.Mechanics.UI.Systems
             {
                 int i = first + local;
                 if (i >= menu.Entries.Length) break;
-                var row = new Rectangle(menu.Bounds.X + 12, menu.Bounds.Y + headerHeight + local * rowHeight, menu.Bounds.Width - 24, rowHeight - 5);
+                var row = UIMenuGeometry.UpgradeTableRow(menu.Bounds, local);
                 bool selected = i == menu.SelectedIndex;
                 DrawPanel(spriteBatch, row, selected ? new Color(39, 58, 86, 245) : new Color(21, 25, 34, 230), selected ? new Color(206, 232, 255) : new Color(76, 84, 98));
                 DrawEntryPreview(spriteBatch, menu, i, new Vector2(row.X + 27, row.Center.Y), menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White, 1.25f);
 
-                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(nameX, row.Y + 9, 145, row.Height - 12), selected ? Color.White : new Color(220, 225, 233), .70f);
-                if (menu.Details != null && i < menu.Details.Length)
-                    DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(descriptionX, row.Y + 8, barX - descriptionX - 12, row.Height - 10), selected ? new Color(222, 228, 239) : new Color(170, 178, 192), .58f);
-
-                int maxRank = menu.EntryMaxRanks != null && i < menu.EntryMaxRanks.Length ? Math.Max(1, menu.EntryMaxRanks[i]) : 1;
-                int rank = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length ? Math.Clamp(menu.EntryCurrentRanks[i], 0, maxRank) : 0;
-                int segmentWidth = 20;
-                int totalWidth = maxRank * segmentWidth + (maxRank - 1) * 4;
-                int start = barX + (132 - totalWidth) / 2;
-                for (int segment = 0; segment < maxRank; segment++)
+                // Name and description are centred vertically in the row (they used to hug its top edge).
+                int VerticalOffset(string text, int width, float scale)
                 {
-                    var part = new Rectangle(start + segment * (segmentWidth + 4), row.Center.Y - 8, segmentWidth, 16);
-                    Color color = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : new Color(164, 211, 246);
-                    DrawPanel(spriteBatch, part, segment < rank ? color : new Color(45, 51, 63), segment < rank ? Color.White : new Color(94, 104, 120));
+                    int lines = Math.Max(1, Math.Min(2, WrapLines(font, text, width, scale).Count));
+                    float height = lines * (font.LineSpacing * TextScale(scale) + 3f) - 3f;
+                    return Math.Max(4, (int)((row.Height - height) / 2f));
                 }
-                DrawText(spriteBatch, font, $"{rank}/{maxRank}", new Vector2(row.Right - 13, row.Y + 5), new Color(195, 202, 214), .50f, TextAlignment.Right);
+                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(nameX, row.Y + VerticalOffset(menu.Entries[i], 145, .70f), 145, row.Height - 8), selected ? Color.White : new Color(220, 225, 233), .70f);
+                if (menu.Details != null && i < menu.Details.Length)
+                {
+                    int descriptionWidth = barX - descriptionX - 12;
+                    DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(descriptionX, row.Y + VerticalOffset(menu.Details[i], descriptionWidth, .58f), descriptionWidth, row.Height - 8), selected ? new Color(222, 228, 239) : new Color(170, 178, 192), .58f);
+                }
+
+                Color pipColor = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : new Color(164, 211, 246);
+                DrawRankPips(spriteBatch, font, menu, i, new Point(barX + 66, row.Center.Y), 20, 16, 4, pipColor);
             }
 
             if (menu.Entries.Length > visibleRows)
@@ -941,7 +959,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             if (string.IsNullOrEmpty(text) || font == null) return 0f;
             Color color = text switch
             {
-                "EQUIPPED" or "ON" => new Color(117, 240, 160),
+                "EQUIPPED" or "ON" or "SECONDARY" => new Color(117, 240, 160),
                 "OWNED" or "PRINTED" => new Color(126, 225, 246),
                 "LOCKED" => new Color(120, 128, 146),
                 _ => new Color(255, 215, 115)
@@ -1025,16 +1043,22 @@ namespace ECS_Base.Mechanics.UI.Systems
         private void DrawGridMenu(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
             int columns = System.Math.Max(1, menu.GridColumns);
-            int rows = (menu.Entries.Length + columns - 1) / columns;
-            int gap = 10;
-            int cardWidth = (menu.Bounds.Width - 28 - gap * (columns - 1)) / columns;
-            int cardHeight = System.Math.Max(72, (menu.Bounds.Height - 70 - gap * (rows - 1)) / System.Math.Max(1, rows));
             for (int i = 0; i < menu.Entries.Length; i++)
             {
-                int column = i % columns, row = i / columns;
-                var card = new Rectangle(menu.Bounds.X + 14 + column * (cardWidth + gap), menu.Bounds.Y + 42 + row * (cardHeight + gap), cardWidth, cardHeight);
+                var card = UIMenuGeometry.GridCard(menu.Bounds, i, menu.Entries.Length, columns);
                 bool selected = i == menu.SelectedIndex;
                 DrawPanel(spriteBatch, card, selected ? new Color(38, 56, 82, 245) : new Color(22, 26, 34, 230), selected ? new Color(206, 232, 255) : new Color(88, 94, 108));
+                if (card.Height >= 240)
+                {
+                    // Tall cards (a single row, e.g. the Codex hub): a big centred icon, name and description, not a strip at the top.
+                    Color tint = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White;
+                    if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[i] != UIPreviewShape.None)
+                        DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Center.Y - 70), menu.EntryPreviewShapes[i], tint, 3.2f);
+                    DrawText(spriteBatch, font, menu.Entries[i], new Vector2(card.Center.X, card.Center.Y + 10), selected ? Color.White : new Color(214, 218, 226), 1.4f, TextAlignment.Center);
+                    if (menu.Details != null && i < menu.Details.Length)
+                        DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 30, card.Center.Y + 52, card.Width - 60, 80), selected ? new Color(225, 231, 241) : new Color(166, 174, 188), .85f);
+                    continue;
+                }
                 if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[i] != UIPreviewShape.None)
                     DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Y + 28), menu.EntryPreviewShapes[i], menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White);
                 else if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
@@ -1042,7 +1066,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 6, card.Y + 43, card.Width - 12, 20), selected ? Color.White : new Color(214, 218, 226), .72f);
                 string badge = menu.EntryBadges != null && i < menu.EntryBadges.Length ? menu.EntryBadges[i] : null;
                 if (!string.IsNullOrEmpty(badge)) DrawBadge(spriteBatch, font, new Vector2(card.Right - 8, card.Y + 8), badge, TextAlignment.Right);
-                if (menu.Details != null && i < menu.Details.Length)
+                if (menu.Details != null && i < menu.Details.Length && card.Height >= 84)
                     DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 7, card.Y + 64, card.Width - 14, card.Height - 70), selected ? new Color(225, 231, 241) : new Color(166, 174, 188), .68f);
             }
         }
@@ -1303,12 +1327,9 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 72, menu.Bounds.Y + 46), new Color(239, 228, 198), 2.25f);
             DrawText(spriteBatch, font, menu.SideTitle, new Vector2(menu.Bounds.X + 74, menu.Bounds.Y + 100), SettingsMuted, .86f);
             int count = Math.Max(1, menu.Entries.Length);
-            const int gap = 24;
-            int width = (menu.Bounds.Width - 140 - gap * (count - 1)) / count;
-            int startX = menu.Bounds.X + 70;
             for (int i = 0; i < menu.Entries.Length; i++)
             {
-                var card = new Rectangle(startX + i * (width + gap), menu.Bounds.Y + 145, width, 420);
+                var card = UIMenuGeometry.LevelUpCard(menu.Bounds, i, count);
                 bool selected = menu.SelectedIndex == i;
                 DrawPanel(spriteBatch, card, selected ? new Color(42, 61, 90, 250) : new Color(23, 26, 37, 244), selected ? new Color(210, 238, 255) : new Color(83, 91, 109));
                 if (selected) spriteBatch.Draw(_pixel, new Rectangle(card.X, card.Y, card.Width, 3), new Color(210, 238, 255));
@@ -1317,18 +1338,54 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 18, card.Y + 185, card.Width - 36, 65), selected ? Color.White : new Color(219, 224, 233), 1.1f);
                 if (menu.Details != null && i < menu.Details.Length)
                     DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 28, card.Y + 262, card.Width - 56, 105), selected ? new Color(225, 233, 245) : new Color(177, 185, 199), .8f);
-                int maxRank = menu.EntryMaxRanks != null && i < menu.EntryMaxRanks.Length ? Math.Max(1, menu.EntryMaxRanks[i]) : 1;
-                int rank = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length ? Math.Clamp(menu.EntryCurrentRanks[i], 0, maxRank) : 0;
-                int segmentWidth = 25;
-                int totalWidth = maxRank * segmentWidth + (maxRank - 1) * 6;
-                int start = card.Center.X - totalWidth / 2;
-                for (int segment = 0; segment < maxRank; segment++)
-                {
-                    var part = new Rectangle(start + segment * (segmentWidth + 6), card.Bottom - 38, segmentWidth, 13);
-                    DrawPanel(spriteBatch, part, segment < rank ? color : new Color(46, 52, 65), segment < rank ? Color.White : new Color(89, 99, 117));
-                }
+                DrawRankPips(spriteBatch, font, menu, i, new Point(card.Center.X, card.Bottom - 36), 34, 14, 10, color);
             }
             DrawMenuHints(spriteBatch, font, menu, UIKeyHints.Horizontal("BROWSE"), UIKeyHints.Confirm("SELECT"));
+        }
+
+        /// <summary>
+        /// Rank pips for entry <paramref name="i"/>: owned filled, the offered rank highlighted (gentle pulse, steady with
+        /// Reduced Flashing), the rest empty. Single-rank rare entries draw a RARE tag instead.
+        /// </summary>
+        private void DrawRankPips(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, int i, Point center, int width, int height, int gap, Color color)
+        {
+            int maxRank = menu.EntryMaxRanks != null && i < menu.EntryMaxRanks.Length ? Math.Max(1, menu.EntryMaxRanks[i]) : 1;
+            int rank = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length ? Math.Clamp(menu.EntryCurrentRanks[i], 0, maxRank) : 0;
+            int offered = menu.EntryOfferedRanks != null && i < menu.EntryOfferedRanks.Length ? Math.Clamp(menu.EntryOfferedRanks[i], 0, maxRank) : 0;
+            bool rare = menu.EntryRare != null && i < menu.EntryRare.Length && menu.EntryRare[i];
+            float glow = UIRankPips.OfferedGlow(menu.AnimationTime, menu.CalmMotion);
+            if (UIRankPips.UseRareTag(maxRank, rare))
+            {
+                // Owned: solid gold tag. Offered or not owned: outlined (the offered one breathes).
+                bool owned = rank >= 1;
+                string label = "RARE";
+                float scale = height >= 14 ? .66f : .58f;
+                var size = UIFonts.Measure(font, label, scale);
+                var tag = new Rectangle(center.X - (int)(size.X / 2f) - 10, center.Y - height / 2 - 2, (int)size.X + 20, height + 4);
+                Color gold = new Color(255, 204, 92);
+                bool offering = offered > rank;
+                DrawPanel(spriteBatch, tag, owned ? gold * .85f : offering ? gold * (.28f * glow) : new Color(40, 34, 22, 230), offering ? Color.Lerp(gold, Color.White, .35f) * glow : gold);
+                DrawText(spriteBatch, font, label, new Vector2(tag.Center.X, tag.Center.Y - size.Y / 2f), owned ? new Color(30, 24, 10) : gold, scale, TextAlignment.Center);
+                return;
+            }
+            for (int pip = 0; pip < maxRank; pip++)
+            {
+                var part = UIMenuGeometry.RankPip(center, pip, maxRank, width, height, gap);
+                switch (UIRankPips.State(pip, rank, offered))
+                {
+                    case UIRankPipState.Owned:
+                        DrawPanel(spriteBatch, part, color, Color.White);
+                        break;
+                    case UIRankPipState.Offered:
+                        // The rank this card gives: a bright accent pip with a glow ring, breathing gently (steady with Reduced Flashing).
+                        DrawPanel(spriteBatch, part, Color.Lerp(new Color(46, 52, 65), Color.Lerp(color, Color.White, .25f), .45f + .45f * glow), Color.White * glow);
+                        DrawOutline(spriteBatch, new Rectangle(part.X - 3, part.Y - 3, part.Width + 6, part.Height + 6), color * (.75f * glow), 2);
+                        break;
+                    default:
+                        DrawPanel(spriteBatch, part, new Color(46, 52, 65), new Color(89, 99, 117));
+                        break;
+                }
+            }
         }
 
         private void DrawRunCompleteLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
@@ -1398,14 +1455,14 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawWrappedTextLeft(spriteBatch, font, body, new Rectangle(panel.X + 44, panel.Y + 112, 540, 200), new Color(218, 232, 245), .95f);
                 DrawPreviewShape(spriteBatch, new Vector2(panel.Right - 176, panel.Center.Y), UIPreviewShape.Diamond, new Color(135, 215, 244), 6.2f);
                 int current = menu.EntryCurrentRanks != null && menu.EntryCurrentRanks.Length > 0 ? Math.Clamp(menu.EntryCurrentRanks[0], 0, nodes - 1) : 0;
-                int mapY = 515, mapLeft = 355, mapWidth = 570;
+                int mapY = 524, mapLeft = 355, mapWidth = 570; // clear of the panel's bottom edge (504) and the buttons (545)
                 float step = nodes > 1 ? mapWidth / (float)(nodes - 1) : 0f;
                 spriteBatch.Draw(_pixel, new Rectangle(mapLeft, mapY, mapWidth, 2), new Color(67, 117, 143));
                 for (int node = 0; node < nodes; node++)
                 {
                     Color nodeColor = node < current ? new Color(105, 195, 208) : node == current ? new Color(255, 216, 119) : new Color(57, 76, 96);
                     var center = new Vector2(nodes > 1 ? mapLeft + node * step : mapLeft + mapWidth / 2f, mapY + 1);
-                    DrawPreviewShape(spriteBatch, center, node == nodes - 1 ? UIPreviewShape.Octagon : UIPreviewShape.Diamond, nodeColor, node == current ? 1.55f : 1.12f);
+                    DrawPreviewShape(spriteBatch, center, node == nodes - 1 ? UIPreviewShape.Octagon : UIPreviewShape.Diamond, nodeColor, node == current ? 1.35f : 1.0f);
                 }
             }
             else
@@ -1655,23 +1712,32 @@ namespace ECS_Base.Mechanics.UI.Systems
             }
 
             // SP bonuses: one chip per bonus (hit, missed, or earned on an earlier clear).
+            string breakdown = !string.IsNullOrEmpty(menu.Footnote) ? menu.Footnote
+                : "CLEAR  +1 SP" + (menu.MissionDebriefShips >= startShips ? "|NO SHIP LOST  +1 SP" : string.Empty);
+            var chips = breakdown.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(c => c.Trim()).ToArray();
             var breakdownRect = new Rectangle(box.X + 45, panelY + 4 * rowH + 8, box.Width - 90, 62);
+            // Chips flow onto a second row when they do not fit (long par times, "EARNED BEFORE").
+            var chipRects = new Rectangle[chips.Length];
+            float chipX = breakdownRect.X + 16;
+            int chipY = breakdownRect.Y + 30;
+            for (int c = 0; c < chips.Length; c++)
+            {
+                float w = UIFonts.Measure(font, chips[c], .72f).X + 16;
+                if (c > 0 && chipX + w > breakdownRect.Right - 16) { chipX = breakdownRect.X + 16; chipY += 26; }
+                chipRects[c] = new Rectangle((int)chipX, chipY, (int)w, 20);
+                chipX += w + 10;
+            }
+            breakdownRect.Height = chipY + 20 + 12 - breakdownRect.Y;
             DrawPanel(spriteBatch, breakdownRect, new Color(18, 22, 33, 240), new Color(75, 95, 125));
             DrawText(spriteBatch, font, "SP BONUSES", new Vector2(breakdownRect.X + 16, breakdownRect.Y + 8), SettingsMuted, .7f);
-            string breakdown = !string.IsNullOrEmpty(menu.Footnote) ? menu.Footnote
-                : "CLEAR +1" + (menu.MissionDebriefShips >= startShips ? "|NO SHIP LOST +1" : string.Empty) + (menu.MissionDebriefTime < 150f ? "|PAR +1" : string.Empty);
-            var chips = breakdown.Split('|', StringSplitOptions.RemoveEmptyEntries);
-            float chipX = breakdownRect.X + 16;
-            foreach (var raw in chips)
+            for (int c = 0; c < chips.Length; c++)
             {
-                string chip = raw.Trim();
-                Color color = chip.EndsWith("+1") ? new Color(255, 215, 115) : chip.Contains("EARNED") ? new Color(126, 225, 246) : new Color(120, 128, 146);
-                float w = UIFonts.Measure(font, chip, .72f).X + 16;
-                var r = new Rectangle((int)chipX, breakdownRect.Y + 30, (int)w, 20);
+                string chip = chips[c];
+                Color color = chip.EndsWith("+1 SP") ? new Color(255, 215, 115) : chip.EndsWith("EARNED BEFORE") ? new Color(126, 225, 246) : new Color(138, 146, 164);
+                var r = chipRects[c];
                 spriteBatch.Draw(_pixel, r, color * .14f);
                 DrawOutline(spriteBatch, r, color * .7f, 1);
                 DrawText(spriteBatch, font, chip, new Vector2(r.X + 8, r.Y + 2), color, .72f);
-                chipX += w + 10;
             }
 
             // Continue button
@@ -1836,7 +1902,9 @@ namespace ECS_Base.Mechanics.UI.Systems
 
                 DrawFittedText(spriteBatch, font, menu.Entries[sel], new Vector2(inspector.X + 120, inspector.Y + 30), inspector.Width - 140, Color.White, 1.2f);
                 DrawText(spriteBatch, font, "STATUS", new Vector2(inspector.X + 120, inspector.Y + 66), SettingsMuted, .7f);
-                string status = locked ? "BLUEPRINT MISSING" : isUnlocked ? "PRINTED AND READY" : "BLUEPRINT FOUND, NOT PRINTED";
+                string selBadge = menu.EntryBadges != null && sel < menu.EntryBadges.Length ? menu.EntryBadges[sel] : null;
+                bool equipped = isUnlocked && selBadge == "EQUIPPED";
+                string status = locked ? "BLUEPRINT MISSING" : equipped ? "EQUIPPED" : isUnlocked ? "PRINTED AND READY" : "BLUEPRINT FOUND, NOT PRINTED";
                 DrawText(spriteBatch, font, status, new Vector2(inspector.X + 120 + UIFonts.Measure(font, "STATUS", .7f).X + 10, inspector.Y + 65), locked ? new Color(140, 148, 166) : isUnlocked ? new Color(126, 225, 246) : new Color(255, 215, 115), .74f);
 
                 spriteBatch.Draw(_pixel, new Rectangle(inspector.X + 24, inspector.Y + 120, inspector.Width - 48, 1), new Color(48, 62, 84));
@@ -1846,9 +1914,9 @@ namespace ECS_Base.Mechanics.UI.Systems
                 var printBtn = UIMenuGeometry.PrinterAction(menu.Bounds);
                 bool canPrint = !isUnlocked && !locked && menu.StorySP >= 1;
                 DrawPanel(spriteBatch, printBtn, new Color(38, 62, 94, 250), isUnlocked ? new Color(126, 225, 246) : canPrint ? new Color(255, 215, 115) : new Color(75, 85, 100));
-                string btnLabel = locked ? "NOT AVAILABLE YET" : isUnlocked ? "EQUIP TO LOADOUT" : canPrint ? "PRINT MODULE  1 SP" : "NEED 1 SP";
-                Color btnColor = isUnlocked ? new Color(160, 235, 255) : canPrint ? new Color(255, 235, 140) : new Color(140, 150, 165);
-                bool actionable = isUnlocked || canPrint;
+                string btnLabel = locked ? "NOT AVAILABLE YET" : equipped ? "EQUIPPED" : isUnlocked ? "EQUIP TO LOADOUT" : canPrint ? "PRINT MODULE  1 SP" : "NEED 1 SP";
+                Color btnColor = equipped ? new Color(126, 225, 246) : isUnlocked ? new Color(160, 235, 255) : canPrint ? new Color(255, 235, 140) : new Color(140, 150, 165);
+                bool actionable = (isUnlocked && !equipped) || canPrint;
                 float cap = actionable ? KeycapWidth(font, UIKeyHints.ConfirmKey, 18) + 8 : 0f;
                 float w = cap + UIFonts.Measure(font, btnLabel, .86f).X;
                 float bx = printBtn.Center.X - w / 2f;
@@ -1879,7 +1947,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             // Avoid coarse quarter-step quantization: it made small menu copy collapse to
             // a visibly tiny, inconsistent raster size.  Eighth steps keep text crisp while
             // preserving intended hierarchy.
-            scale = Math.Max(.68f, (float)Math.Round(scale * 8f) / 8f);
+            scale = TextScale(scale);
             if (alignment != TextAlignment.Left)
             {
                 Vector2 size = UIFonts.Measure(font, text, scale);
@@ -1901,6 +1969,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         private static void DrawWrappedTextLeft(SpriteBatch spriteBatch, SpriteFont font, string text, Rectangle bounds, Color color, float scale)
         {
             if (font == null) return;
+            scale = TextScale(scale);
             float lineHeight = font.LineSpacing * scale + 3f;
             int maxLines = Math.Max(1, (int)((bounds.Height + 3f) / lineHeight));
             float y = bounds.Y;
@@ -1910,6 +1979,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         private static void DrawWrappedText(SpriteBatch spriteBatch, SpriteFont font, string text, Rectangle bounds, Color color, float scale)
         {
             if (font == null || string.IsNullOrWhiteSpace(text)) return;
+            scale = TextScale(scale);
             string[] words = text.Replace("\n", " \n ").Split(' ', StringSplitOptions.RemoveEmptyEntries);
             string line = string.Empty;
             float y = bounds.Y;
@@ -1922,7 +1992,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                     line = string.Empty; y += font.LineSpacing * scale + 3; continue;
                 }
                 string candidate = string.IsNullOrEmpty(line) ? word : line + " " + word;
-                if (!string.IsNullOrEmpty(line) && font.MeasureString(candidate).X * scale > bounds.Width)
+                if (!string.IsNullOrEmpty(line) && UIFonts.Measure(font, candidate, scale).X > bounds.Width)
                 {
                     if (y + font.LineSpacing * scale > bounds.Bottom) break;
                     DrawText(spriteBatch, font, line, new Vector2(bounds.Center.X, y), color, scale, TextAlignment.Center);

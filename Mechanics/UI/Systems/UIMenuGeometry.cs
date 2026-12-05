@@ -24,6 +24,28 @@ namespace ECS_Base.Mechanics.UI.Systems
             return -1;
         }
 
+        /// <summary>Card <paramref name="index"/> of a <paramref name="columns"/>-wide grid filling <paramref name="bounds"/> under a title row.</summary>
+        public static Rectangle GridCard(Rectangle bounds, int index, int count, int columns)
+        {
+            columns = System.Math.Max(1, columns);
+            const int gap = 10;
+            int rows = System.Math.Max(1, (count + columns - 1) / columns);
+            int cardWidth = (bounds.Width - 28 - gap * (columns - 1)) / columns;
+            int cardHeight = System.Math.Max(48, (bounds.Height - 70 - gap * (rows - 1)) / rows);
+            return new Rectangle(bounds.X + 14 + index % columns * (cardWidth + gap), bounds.Y + 42 + index / columns * (cardHeight + gap), cardWidth, cardHeight);
+        }
+
+        public static int FindGridCard(Rectangle bounds, int count, int columns, Point point)
+        {
+            for (int i = 0; i < count; i++) if (GridCard(bounds, i, count, columns).Contains(point)) return i;
+            return -1;
+        }
+
+        /// <summary>Sandbox tools panel: above the HUD cards (y 604) and below the wave/score row.</summary>
+        public static readonly Rectangle SandboxPanel = new Rectangle(160, 60, 960, 530);
+        /// <summary>Columns of the sandbox ENEMIES AND BOSSES grid (all roles and bosses fit without scrolling).</summary>
+        public const int SandboxSpawnColumns = 6;
+
         // Unit printer: a 3-column card grid that scrolls by rows once a tab has more than PrinterVisibleRows rows.
         public const int PrinterColumns = 3, PrinterVisibleRows = 4;
 
@@ -171,6 +193,53 @@ namespace ECS_Base.Mechanics.UI.Systems
         {
             for (int i = 0; i < count; i++) if (MissionRow(bounds, i).Contains(point)) return i;
             return -1;
+        }
+
+        // Upgrade table (sandbox RUN UPGRADES): rows of 62 px that scroll to keep the selection centred.
+        public const int UpgradeTableRowHeight = 62, UpgradeTableHeader = 42, UpgradeTableFooter = 24;
+
+        public static int UpgradeTableVisibleRows(Rectangle bounds) =>
+            System.Math.Max(1, (bounds.Height - UpgradeTableHeader - UpgradeTableFooter - 12) / UpgradeTableRowHeight);
+
+        public static int UpgradeTableFirst(Rectangle bounds, int selected, int count)
+        {
+            int visible = UpgradeTableVisibleRows(bounds);
+            return System.Math.Clamp(selected - visible / 2, 0, System.Math.Max(0, count - visible));
+        }
+
+        public static Rectangle UpgradeTableRow(Rectangle bounds, int local) =>
+            new Rectangle(bounds.X + 12, bounds.Y + UpgradeTableHeader + local * UpgradeTableRowHeight, bounds.Width - 24, UpgradeTableRowHeight - 5);
+
+        /// <summary>Entry index under <paramref name="point"/> with the table scrolled for <paramref name="selected"/>, or -1.</summary>
+        public static int FindUpgradeTableRow(Rectangle bounds, int selected, int count, Point point)
+        {
+            int first = UpgradeTableFirst(bounds, selected, count);
+            for (int local = 0; local < UpgradeTableVisibleRows(bounds) && first + local < count; local++)
+                if (UpgradeTableRow(bounds, local).Contains(point)) return first + local;
+            return -1;
+        }
+
+        /// <summary>Level-up: <paramref name="count"/> large cards side by side (drawn by the large card layout, hit-tested by the game).</summary>
+        public static Rectangle LevelUpCard(Rectangle bounds, int index, int count)
+        {
+            count = System.Math.Max(1, count);
+            const int gap = 24;
+            int width = (bounds.Width - 140 - gap * (count - 1)) / count;
+            return new Rectangle(bounds.X + 70 + index * (width + gap), bounds.Y + 145, width, 420);
+        }
+
+        public static int FindLevelUpCard(Rectangle bounds, int count, Point point)
+        {
+            for (int i = 0; i < count; i++) if (LevelUpCard(bounds, i, count).Contains(point)) return i;
+            return -1;
+        }
+
+        /// <summary>Rank pip <paramref name="pip"/> of <paramref name="maxRank"/>, centred on <paramref name="center"/>.</summary>
+        public static Rectangle RankPip(Point center, int pip, int maxRank, int width, int height, int gap)
+        {
+            maxRank = System.Math.Max(1, maxRank);
+            int total = maxRank * width + (maxRank - 1) * gap;
+            return new Rectangle(center.X - total / 2 + pip * (width + gap), center.Y - height / 2, width, height);
         }
 
         public static Rectangle ShopRow(Rectangle bounds, int visibleIndex) => new Rectangle(bounds.X + 70, bounds.Y + 145 + visibleIndex * 96, 675, 86);

@@ -219,18 +219,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? PrinterCount() : screen == 2 || screen == 9 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 || screen == 10 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == SettingsScreen ? SettingsEntryCount : screen == 7 ? 3 : screen == 8 ? Enum.GetValues(typeof(ArenaEnemyRole)).Length : ArenaMetaModules.Count;
 
 
-        private static int FindGridPointer(Point point, int count, int columns)
-        {
-            const int width = 1280, height = 720, gap = 10;
-            int rows = (count + columns - 1) / columns;
-            int cardWidth = (width - 28 - gap * (columns - 1)) / columns;
-            int cardHeight = Math.Max(72, (height - 70 - gap * (rows - 1)) / Math.Max(1, rows));
-            for (int i = 0; i < count; i++)
-            {
-                int column = i % columns, row = i / columns;
-                if (new Rectangle(14 + column * (cardWidth + gap), 42 + row * (cardHeight + gap), cardWidth, cardHeight).Contains(point)) return i;
-            }
-            return -1;
-        }
+        private static int FindGridPointer(Point point, int count, int columns) => UIMenuGeometry.FindGridCard(Screen, count, columns, point);
     }
 }

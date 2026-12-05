@@ -174,6 +174,24 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Also fixed on the way:** arcade loadout meta cards were drawn 39 px left of their mouse hit-test (now both read `UIMenuGeometry.LoadoutMeta`); the TRANSMISSION LOST right button answered as the left one (overlapping hit-tests); a gamepad could not leave the arcade results to the main menu (B now does).
 - **Guardrails:** no "//" in user-facing strings (`HudTests` scans `Mechanics/VectorArena` and `Mechanics/UI`; boss recipe names keep "NAME // PHASE" as data and the HUD splits it). Inline hints like "[ENTER / A] SELECT" are a `UIKeyHint[]` row, never text. HUD rectangles live in `VectorHudLayout`; UI scale grows each piece about its own screen edge/corner (third of the screen its centre is in), so keep pieces that must not touch in the same anchor band and separated at scale 1 (`HudTests` checks 0.8, 1.0, 1.3). Menu rectangles live in `UIMenuGeometry` and both the drawer and the hit-test (and the playtest bot) use them.
 
+### The sandbox menu stayed on screen after leaving the sandbox; pause > MAIN MENU kept the run (2026-12-04)
+
+- **Symptom:** The sandbox tools panel stayed drawn over the home screen after pause > MAIN MENU, over the pause box, and came back with the next run; LAUNCH after pause > MAIN MENU resumed the abandoned Arcade run (same score, damage and enemies; it could open straight onto GAME OVER).
+- **Cause:** `ArenaDebugSandboxComponent.Active/MenuOpen` were only cleared by a full restart, and the menu's `Visible` was just `Active && MenuOpen`. The pause MAIN MENU action only set `HomeOpen = true`; nothing reset the run.
+- **Fix:** The sandbox menu shows (and takes input) only over live sandbox play (`ArenaDebugSystem.IsSandboxMenuAllowed`: not home, paused, game over or level-up); opening the home screen for real ends the sandbox (`LeaveIfHome`; Settings from pause is a visit). Pause > MAIN MENU in Arcade calls `ArenaRestartSystem.RequestMainMenu()` (fresh world, like GAME OVER > MAIN MENU). `UiPassScreenTests` covers both.
+- **Guardrail:** An overlay's `Visible` must depend on the state it overlays, not only on its own flag. "Back to menu" from a run must end the run.
+
+### Text measured at one scale and drawn at another overflowed its box (2026-12-04)
+
+- **Symptom:** Unit Printer descriptions ran past the inspector's right edge; small copy elsewhere wrapped too late.
+- **Cause:** `DrawText` snaps scales to eighths (min .68), but wrapping/fitting measured with the raw scale (.82 measured, .875 drawn).
+- **Fix:** `UIOverlayPanelSystem.TextScale` is applied by `WrapLines`, `DrawWrappedText(Left)` and `DrawFittedText` before measuring.
+- **Guardrail:** Measure text for layout with `TextScale(scale)`; never with a scale `DrawText` will round.
+
+### Menu geometry and hit-tests (2026-12-04 UI pass)
+
+- Level-up cards (`UIMenuGeometry.LevelUpCard`), grids (`GridCard`, also the Codex and sandbox hit-tests), the sandbox panel (`SandboxPanel`, clear of the HUD) and the scrolling upgrade table (`UpgradeTable*`, the sandbox hit-test ignored the scroll) are shared by drawing and hit-testing. Hover selects only when the pointer moves on screens that open over gameplay or scroll (a resting cursor must not fight the keys). Level-up clicks go through `UIClickGate`: a held fire button released over a card never picks it.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

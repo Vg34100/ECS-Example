@@ -38,6 +38,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public static bool OpenedSettingsFromPause = false;
         private static int _shopScrollOffset = 0;
         private static int _printerTab = 0;
+        /// <summary>Unit Printer tab (0 weapons, 1 abilities, 2 attachments); playtest tours open a tab directly.</summary>
+        internal static int PrinterTab { get => _printerTab; set { _printerTab = Math.Clamp(value, 0, 2); _printerFirstRow = 0; } }
         /// <summary>First visible card row on the Unit Printer (the grid scrolls once a tab has more than four rows).</summary>
         private static int _printerFirstRow = 0;
         private MouseState _previousMouse;
