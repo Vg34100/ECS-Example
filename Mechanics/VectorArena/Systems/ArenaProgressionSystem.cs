@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Input.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Rendering.Components;
@@ -31,8 +32,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     public class ArenaProgressionSystem
     {
+        private static readonly Rectangle Screen = new Rectangle(0, 0, 1280, 720);
+        private MouseState _previousMouse;
+        private UIClickGate _clickGate;
+        private float _cardTime;
+
+        /// <summary>Level-up card under a game-frame pointer position (menus may be drawn scaled), or -1.</summary>
+        internal static int PointerCard(Point screenPoint, float uiScale) =>
+            UIMenuGeometry.FindLevelUpCard(Screen, 3, UIScaling.MenuPointer(screenPoint, uiScale));
+
         public void Update(World world, float deltaTime)
         {
+            var mouse = InputDevices.Mouse();
+            var previousMouse = _previousMouse;
+            _previousMouse = mouse;
             if (ArenaStorySystem.IsInStoryRun(world))
             {
                 bool isStoryPaused = ArenaPauseSystem.IsPaused(world);
@@ -46,9 +59,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var menu = world.GetComponent<UISelectionMenuComponent>(menuEntity); menu.Visible = false; world.AddComponent(menuEntity, menu);
                 }
+                _clickGate = default;
                 return;
             }
             bool upgradeOpen = IsUpgradeOpen(world);
+            if (!upgradeOpen) { _clickGate = default; _cardTime = 0f; }
+            else _cardTime += deltaTime;
             bool isPaused = upgradeOpen || ArenaPauseSystem.IsPaused(world);
             foreach (var pauseEntity in world.Query<GameplayPauseComponent>())
                 world.AddComponent(pauseEntity, new GameplayPauseComponent(isPaused));
@@ -76,8 +92,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var cursor = world.GetComponent<UISelectionCursorComponent>(player);
                 var command = world.GetComponent<UISelectionCommandComponent>(player);
                 cursor.Count = 3;
+                // Mouse: hovering a card selects it (only when the pointer moves, so a resting cursor does not fight the
+                // keys); a click picks it, but only a press that started here after the lockout (see UIClickGate).
+                bool accepting = experience.InputLockout <= 0f && !ArenaPauseSystem.IsPaused(world);
+                int hovered = PointerCard(mouse.Position, UIScaling.Scale);
+                if (hovered >= 0 && mouse.Position != previousMouse.Position) cursor.Index = hovered;
+                int clicked = _clickGate.Update(accepting, hovered,
+                    mouse.LeftButton == ButtonState.Pressed && previousMouse.LeftButton == ButtonState.Released,
+                    mouse.LeftButton == ButtonState.Released && previousMouse.LeftButton == ButtonState.Pressed);
+                if (clicked >= 0) cursor.Index = clicked;
                 experience.SelectedIndex = cursor.Index;
-                int choice = experience.InputLockout <= 0f && command.Confirm ? experience.SelectedIndex + 1 : 0;
+                int choice = accepting && (command.Confirm || clicked >= 0) ? experience.SelectedIndex + 1 : 0;
                 if (choice != 0)
                 {
                     ApplyUpgrade(world, player, choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third);
@@ -115,7 +140,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Hints = new[] { UIKeyHints.Horizontal("BROWSE"), UIKeyHints.Confirm("SELECT") };
                 Entity player = null;
                 foreach (var candidate in world.Query<PlayerComponent, ArenaExperienceComponent>()) { player = candidate; break; }
-                menu.Entries = new[] { UpgradeLabel(world, player, experience.First), UpgradeLabel(world, player, experience.Second), UpgradeLabel(world, player, experience.Third) };
+                var offers = new[] { experience.First, experience.Second, experience.Third };
+                menu.Entries = offers.Select(UpgradeName).ToArray();
+                menu.EntryOfferedRanks = offers.Select(upgrade => ArenaUpgradeIcons.OfferedRank(upgrade, UpgradeRank(world, player, upgrade))).ToArray();
+                menu.EntryRare = offers.Select(IsRareUpgrade).ToArray();
+                menu.AnimationTime = _cardTime;
+                menu.CalmMotion = ArenaImpactFeedback.ReducedFlashing(world);
                 menu.Details = new[] { UpgradeDescription(experience.First), UpgradeDescription(experience.Second), UpgradeDescription(experience.Third) };
                 menu.EntryPreviewShapes = new[] { UpgradePreview(experience.First), UpgradePreview(experience.Second), UpgradePreview(experience.Third) };
                 menu.EntryPreviewColors = new[] { UpgradeColor(experience.First), UpgradeColor(experience.Second), UpgradeColor(experience.Third) };
@@ -241,13 +271,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.HomingShots => "Shots curve toward enemies ahead. Tracks harder per level.",
             ArenaUpgradeKind.Knockback => "Shots shove enemies back. Bosses and turrets hold firm.",
             ArenaUpgradeKind.Execution => "+60% damage to enemies below 15/25/35% health.",
-            ArenaUpgradeKind.Momentum => "RARE: shots gain damage the farther they travel (up to +80%).",
-            ArenaUpgradeKind.LastShot => "RARE: every 8th shot is a final round dealing 3x damage.",
-            ArenaUpgradeKind.CloseQuarters => "RARE: up to 2x damage at point-blank range.",
-            ArenaUpgradeKind.Crossfire => "RARE: every 5th shot also fires backward.",
-            ArenaUpgradeKind.Aftershock => "RARE: using your ability makes your next shot deal 2.5x damage.",
-            ArenaUpgradeKind.DashShot => "RARE: dashing throws a ring of bolts outward.",
-            ArenaUpgradeKind.PerfectReload => "RARE: your first shot after a short pause deals 2x damage.",
+            ArenaUpgradeKind.Momentum => "Shots gain damage the farther they travel (up to +80%).",
+            ArenaUpgradeKind.LastShot => "Every 8th shot is a final round dealing 3x damage.",
+            ArenaUpgradeKind.CloseQuarters => "Up to 2x damage at point-blank range.",
+            ArenaUpgradeKind.Crossfire => "Every 5th shot also fires backward.",
+            ArenaUpgradeKind.Aftershock => "Using your ability makes your next shot deal 2.5x damage.",
+            ArenaUpgradeKind.DashShot => "Dashing throws a ring of bolts outward.",
+            ArenaUpgradeKind.PerfectReload => "Your first shot after a short pause deals 2x damage.",
             _ => "Restore two points of hull integrity."
         };
 
@@ -317,15 +347,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _ => 1
         };
 
-        internal static string UpgradeLabel(World world, Entity player, ArenaUpgradeKind upgrade)
-        {
-            int rank = 0;
-            if (player != null && world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) && ranks.Ranks != null && (int)upgrade < ranks.Ranks.Length)
-                rank = ranks.Ranks[(int)upgrade];
-            return $"{UpgradeName(upgrade)}  {rank}/{UpgradeMaxRank(upgrade)}";
-        }
-
-        private static int UpgradeRank(World world, Entity player, ArenaUpgradeKind upgrade)
+        internal static int UpgradeRank(World world, Entity player, ArenaUpgradeKind upgrade)
         {
             if (player != null && world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) &&
                 ranks.Ranks != null && (int)upgrade < ranks.Ranks.Length)
