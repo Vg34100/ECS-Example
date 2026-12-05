@@ -66,8 +66,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
+        private static bool _mainMenuRequested;
+
+        /// <summary>
+        /// Ends the Arcade run and returns to the home screen with a fresh world (pause > MAIN MENU). Only opening the
+        /// home screen left the run alive: LAUNCH then resumed it (same score, damage, enemies, sandbox state).
+        /// </summary>
+        public static void RequestMainMenu() => _mainMenuRequested = true;
+
+        internal static bool MainMenuRequested => _mainMenuRequested;
+
         public void Update(World world)
         {
+            if (_mainMenuRequested)
+            {
+                _mainMenuRequested = false;
+                _game.RequestRestart();
+                return;
+            }
             var keyboard = InputDevices.Keyboard();
             var gamePad = InputDevices.GamePad();
             var mouse = InputDevices.Mouse();

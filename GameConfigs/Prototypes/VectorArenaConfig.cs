@@ -315,7 +315,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "INVENTORY"));
             world.AddComponent(inventoryMenu, new ArenaInventoryMenuComponent());
             var debugMenu = world.CreateEntity();
-            world.AddComponent(debugMenu, new UISelectionMenuComponent(new Rectangle(260, 110, 760, 500), "SANDBOX"));
+            world.AddComponent(debugMenu, new UISelectionMenuComponent(UIMenuGeometry.SandboxPanel, "SANDBOX"));
             world.AddComponent(debugMenu, new ArenaDebugMenuComponent());
 
             var endText = world.CreateEntity();

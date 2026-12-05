@@ -43,6 +43,14 @@ namespace ECS_Base.Mechanics.UI.Components
         public int GridColumns;
         public int[] EntryCurrentRanks;
         public int[] EntryMaxRanks;
+        /// <summary>Rank each entry would reach if picked (level-up offers); 0 or missing = not an offer. Drawn as a highlighted pip.</summary>
+        public int[] EntryOfferedRanks;
+        /// <summary>Per entry: a rare upgrade (single-rank ones get a RARE tag instead of a pip).</summary>
+        public bool[] EntryRare;
+        /// <summary>Seconds the menu has been animating (fed by the game; drives gentle pulses).</summary>
+        public float AnimationTime;
+        /// <summary>Reduced Flashing: pulses are drawn steady.</summary>
+        public bool CalmMotion;
         public int[] EntryCosts;
         public string SideTitle;
         public string SideDetails;
@@ -150,6 +158,10 @@ namespace ECS_Base.Mechanics.UI.Components
             GridColumns = 0;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();
+            EntryOfferedRanks = System.Array.Empty<int>();
+            EntryRare = System.Array.Empty<bool>();
+            AnimationTime = 0f;
+            CalmMotion = false;
             EntryCosts = System.Array.Empty<int>();
             SideTitle = string.Empty;
             SideDetails = string.Empty;

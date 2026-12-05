@@ -35,6 +35,11 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// Story: "story-&lt;n&gt;" unlocks (sandboxed save) and launches Story mission n (1-based) and plays it toward its
     /// objectives (shoots nodes, syncs pylons, waits out lasers, heads for the exit); "story-select" opens Story from the
     /// home screen like a player, browses the mission select (with two missions pre-cleared in the sandbox) and launches.
+    /// Screens: "screen-&lt;key&gt;" opens one screen and holds it (keys in <see cref="VectorScreenTour"/>: codex, codex-enemies,
+    /// codex-weapons, codex-abilities, printer, printer-abilities, printer-attachments, firmware, debrief, failed, and from a
+    /// run: pause, levelup, gameover, sandbox, sandbox-upgrades); "screens" tours every front-end screen; "screens-all" does both tours in one run; "screens-play" tours
+    /// the in-run ones (HUD cooldowns, level-up cards by mouse incl. a held-fire release that must not pick, pause, sandbox,
+    /// leaving the sandbox through pause, game over).
     /// Gameplay input goes through the player's bindings (<see cref="VectorControls"/>), and menu clicks through the UI scale.
     /// </summary>
     public sealed class VectorPlaytestBot : IPlaytestBot
@@ -61,6 +66,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private readonly bool _hardMode;
         private bool _warped;
 
+        private readonly string _screenKey;
+        private readonly bool _screensTour, _playTour, _allTour;
+        private bool _allTourReset;
+        /// <summary>"screens-all": front-end tour (fast) for this long, then the in-run tour.</summary>
+        private const float AllTourFrontEnd = 15f;
+        private bool _screenOpened;
+        private float _playStart = -1f;
+        private int _tourIndex = -1;
+        private float _tourEntryStart;
+
         private readonly VectorPlaytestScenario _scenario;
         private readonly int _storyMission = -1;
         private readonly bool _storySelect;
@@ -79,6 +94,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _settingsTour = string.Equals(name, "settings", StringComparison.OrdinalIgnoreCase);
             _tutorial = string.Equals(name, "tutorial", StringComparison.OrdinalIgnoreCase);
             _storySelect = lower == "story-select";
+            _screensTour = lower == "screens";
+            _playTour = lower == "screens-play";
+            _allTour = lower == "screens-all";
+            if (lower.StartsWith("screen-")) _screenKey = lower.Substring(7);
             if (!_storySelect && lower.StartsWith("story-") && int.TryParse(lower.Substring(6), out int mission)) _storyMission = Math.Max(0, mission - 1);
         }
 
@@ -190,6 +209,110 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             else if (_tourStep == 25 && time > 25f) { ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)); _tourStep++; Console.WriteLine("[bot] launch"); }
         }
 
+        private static readonly Vector2 ParkedMouse = new Vector2(5, 715);
+
+        /// <summary>"screens": every front-end screen for ~2.7 s, keyboard browsing on the printer pages.</summary>
+        private void FrontEndTour(World world, float time, BotInput input, float perScreen = 2.7f)
+        {
+            input.ReleaseAll();
+            input.MousePosition = ParkedMouse;
+            if (time < .8f) return;
+            int index = (int)((time - .8f) / perScreen);
+            if (index >= VectorScreenTour.FrontEnd.Length) return;
+            string key = VectorScreenTour.FrontEnd[index];
+            if (index != _tourIndex)
+            {
+                _tourIndex = index; _tourEntryStart = time; _tourStep = 0;
+                VectorScreenTour.Open(world, key);
+                Log(world, time, $"screen: {key}");
+            }
+            float on = time - _tourEntryStart;
+            // Printer and codex grids: browse a little so selection, locked cards and the inspector change on camera.
+            if ((key.StartsWith("printer") || key.StartsWith("codex-")) && _tourStep < 3 && on > perScreen * (.3f + _tourStep * .17f))
+            {
+                input.Tap(_tourStep == 2 ? Keys.Right : Keys.Down); _tourStep++;
+            }
+        }
+
+        /// <summary>"screen-&lt;key&gt;": open one screen and hold it (in-run keys start an arcade run first). True while handled.</summary>
+        private bool SingleScreen(World world, string state, float time, BotInput input)
+        {
+            if (VectorScreenTour.IsFrontEnd(_screenKey))
+            {
+                input.ReleaseAll(); input.MousePosition = ParkedMouse;
+                if (!_screenOpened && time > .8f) { VectorScreenTour.Open(world, _screenKey); _screenOpened = true; Log(world, time, $"screen: {_screenKey}"); }
+                return true;
+            }
+            if (!VectorScreenTour.IsInPlay(_screenKey)) return false;
+            if (state == "playing" && _playStart < 0f) _playStart = time;
+            if (!_screenOpened && _playStart >= 0f && time > _playStart + 1.5f)
+            {
+                VectorScreenTour.Open(world, _screenKey); _screenOpened = true; Log(world, time, $"screen: {_screenKey}");
+            }
+            if (!_screenOpened) return false; // keep playing until it opens
+            input.ReleaseAll(); input.MousePosition = ParkedMouse;
+            return true;
+        }
+
+        /// <summary>"screens-play": HUD cooldowns, level-up by mouse (held-fire release must not pick), pause, sandbox, leave via pause, game over.</summary>
+        private void PlayTour(World world, string state, float time, BotInput input)
+        {
+            void Step(int step, float at, Action action) { if (_tourStep == step && time >= at) { action(); _tourStep++; } }
+            Step(0, .8f, () => ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 0)));
+            Step(1, 2.2f, () => { ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)); Log(world, time, "tour: launch"); });
+            if (_tourStep == 2 && state == "playing" && time < 8f && TryGetPlayer(world, out var p1, out var s1)) { Fight(world, time, input, p1, s1); return; }
+            Step(2, 8f, () =>
+            {
+                input.ReleaseAll();
+                input.MousePosition = UIScaling.MenuToScreen(UIMenuGeometry.LevelUpCard(Screen, 0, 3).Center.ToVector2());
+                input.LeftButton = true; // fire held when the cards open
+                VectorScreenTour.Open(world, "levelup");
+                Log(world, time, "tour: level-up opens with fire held");
+            });
+            if (_tourStep == 3 && time < 9.4f)
+            {
+                // Sweep the held pointer across the cards (hover selects), then let go over card 3: must NOT pick.
+                float t = Math.Clamp((time - 8.2f) / 1.0f, 0f, 1f);
+                var from = UIMenuGeometry.LevelUpCard(Screen, 0, 3).Center.ToVector2();
+                var to = UIMenuGeometry.LevelUpCard(Screen, 2, 3).Center.ToVector2();
+                input.MousePosition = UIScaling.MenuToScreen(Vector2.Lerp(from, to, t));
+                input.LeftButton = true;
+                return;
+            }
+            Step(3, 9.4f, () => { input.LeftButton = false; });
+            Step(4, 10.2f, () => Log(world, time, $"tour: after held release, cards open = {ArenaProgressionSystem.IsUpgradeOpen(world)} (expected True)"));
+            Step(5, 10.6f, () => input.MousePosition = UIScaling.MenuToScreen(UIMenuGeometry.LevelUpCard(Screen, 1, 3).Center.ToVector2()));
+            Step(6, 11.4f, () => { ClickAt(input, UIMenuGeometry.LevelUpCard(Screen, 1, 3)); Log(world, time, "tour: click card 2"); });
+            Step(7, 12f, () => Log(world, time, $"tour: after click, cards open = {ArenaProgressionSystem.IsUpgradeOpen(world)} (expected False)"));
+            if (_tourStep == 8 && state == "playing" && time < 13f && TryGetPlayer(world, out var p2, out var s2)) { Fight(world, time, input, p2, s2); return; }
+            Step(8, 13f, () => { input.ReleaseAll(); input.MousePosition = ParkedMouse; input.Tap(Keys.Escape); Log(world, time, "tour: pause"); });
+            Step(9, 15.5f, () => input.Tap(Keys.Escape));
+            Step(10, 16.2f, () => { VectorScreenTour.Open(world, "sandbox"); Log(world, time, "tour: sandbox enemies"); });
+            Step(11, 17.4f, () => input.Tap(Keys.Right));
+            Step(12, 17.9f, () => input.Tap(Keys.Down));
+            Step(13, 19f, () => { VectorScreenTour.Open(world, "sandbox-upgrades"); Log(world, time, "tour: sandbox upgrades"); });
+            Step(14, 19.6f, () => input.Tap(Keys.Right));
+            Step(15, 20.0f, () => input.Tap(Keys.Right));
+            Step(16, 20.4f, () => input.Tap(Keys.Down));
+            Step(17, 20.8f, () => input.Tap(Keys.Right));
+            Step(18, 21.4f, () => input.Tap(Keys.Up));
+            Step(19, 22.2f, () => { input.Tap(Keys.Escape); Log(world, time, "tour: pause over sandbox (sandbox menu must hide)"); });
+            Step(20, 23.6f, () => { ClickAt(input, UIMenuGeometry.PauseButton(Screen, 2)); Log(world, time, "tour: pause > main menu"); });
+            Step(21, 24.4f, () =>
+            {
+                bool shown = false;
+                foreach (var e in world.Query<ECS_Base.Mechanics.UI.Components.UISelectionMenuComponent, ArenaDebugMenuComponent>())
+                    shown |= world.GetComponent<ECS_Base.Mechanics.UI.Components.UISelectionMenuComponent>(e).Visible;
+                Log(world, time, $"tour: home, sandbox menu visible = {shown} (expected False)");
+                input.MousePosition = ParkedMouse;
+            });
+            Step(22, 25.4f, () => ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 0)));
+            Step(23, 26.6f, () => ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)));
+            Step(24, 28.4f, () => { VectorScreenTour.Open(world, "gameover"); Log(world, time, "tour: game over"); });
+            Step(25, 30f, () => input.MousePosition = UIScaling.MenuToScreen(UIMenuGeometry.RunCompleteButton(Screen, 0).Center.ToVector2()));
+            if (_tourStep == 24 && state == "playing" && TryGetPlayer(world, out var p3, out var s3)) Fight(world, time, input, p3, s3);
+        }
+
         public void Step(World world, float time, float deltaTime, BotInput input)
         {
             string state = ArenaMetaSystem.IsHomeOpen(world) ? "home"
@@ -209,6 +332,30 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
 
             if (_settingsTour) { SettingsTour(time, input); return; }
+            if (_screensTour) { FrontEndTour(world, time, input); return; }
+            if (_allTour)
+            {
+                if (time < AllTourFrontEnd) { FrontEndTour(world, time, input, 1.4f); return; }
+                if (!_allTourReset)
+                {
+                    _allTourReset = true; _tourStep = 0;
+                    ArenaStorySystem.ReturnToHome(world);
+                    foreach (var e in world.Query<ArenaMetaProgressionComponent>().ToList())
+                    {
+                        var m = world.GetComponent<ArenaMetaProgressionComponent>(e);
+                        m.HomeOpen = true; m.FrontEndScreen = 0; m.MenuHistoryCount = 0; m.MenuSelection = 0;
+                        world.AddComponent(e, m);
+                    }
+                    Log(world, time, "screens-all: back home for the in-run tour");
+                }
+                PlayTour(world, state, time - AllTourFrontEnd, input);
+                return;
+            }
+            if (_playTour) { PlayTour(world, state, time, input); return; }
+            if (_screenKey != null && (VectorScreenTour.IsFrontEnd(_screenKey) || state != "home" && state != "game over" || _screenOpened))
+            {
+                if (SingleScreen(world, state, time, input)) return;
+            }
             if (_storySelect && _storyStep < 14) { if (state != "playing") { StorySelectTour(world, time, input); return; } }
             if (_storyMission >= 0 && !_storyStarted)
             {

@@ -164,6 +164,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 // Quitting a Story mission goes back to the mission select, not all the way home.
                 bool story = ArenaStorySystem.IsInStoryRun(world);
                 if (story) ArenaStorySystem.LeaveMission(world);
+                else ArenaRestartSystem.RequestMainMenu(); // a fresh world: the abandoned run must not resume on LAUNCH
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>().ToList())
                 {
                     var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
@@ -183,6 +184,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Visible = paused;
                 menu.SelectedIndex = selection;
                 menu.UsePauseLayout = true;
+                menu.ShowControls = false; // the pause box draws its own ENTER / ESC row
                 world.AddComponent(entity, menu);
             }
             foreach (var entity in world.Query<UIScreenComponent, ArenaPauseMenuComponent>())
