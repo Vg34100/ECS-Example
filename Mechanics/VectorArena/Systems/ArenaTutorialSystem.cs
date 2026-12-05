@@ -112,7 +112,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         // ---- Input labels ----
 
-        private static bool Pad => InputDevices.GamePad().IsConnected;
+        /// <summary>Prompts follow the device in use (InputDeviceTracker), like the HUD cards.</summary>
+        private static bool Pad => InputDeviceTracker.IsGamepad;
 
         /// <summary>"[LMB]": the first bound slot of an action, as the player has it now.</summary>
         private static string Key(string action)
@@ -130,7 +131,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private bool SkipPressed(World world)
         {
-            bool down = InputDevices.Keyboard().IsKeyDown(Keys.Tab) || (Pad && InputDevices.GamePad().Buttons.Back == ButtonState.Pressed);
+            bool down = InputDevices.Keyboard().IsKeyDown(Keys.Tab) || (InputDevices.GamePad().IsConnected && InputDevices.GamePad().Buttons.Back == ButtonState.Pressed);
             bool pressed = down && !_skipKeyWasDown;
             _skipKeyWasDown = down;
             return pressed;

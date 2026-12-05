@@ -132,79 +132,74 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             meta.MenuHistoryCount = stack.Count;
         }
 
-        /// <summary>Arcade loadout: Hard Mode toggle, bottom right (drawn by UIOverlayPanelSystem.DrawLoadoutLayout).</summary>
-        private static readonly Rectangle HardModeToggleRect = new Rectangle(960, 632, 260, 56);
+        private static readonly Rectangle Screen = new Rectangle(0, 0, 1280, 720);
 
-        private static int FindPointerSelection(int screen, int selected, Point point, bool isStory = false)
+        /// <summary>Pointer hit-tests: the same UIMenuGeometry rectangles UIOverlayPanelSystem draws.</summary>
+        private static int FindPointerSelection(int screen, int selected, Point point, bool isStory = false, int itemCount = 1)
         {
             if (screen == 0)
             {
-                for (int i = 0; i < 5; i++) if (new Rectangle(420, 232 + i * 58, 440, 48).Contains(point)) return i;
-                return new Rectangle(1095, 640, 150, 55).Contains(point) ? 5 : -1;
+                for (int i = 0; i < 5; i++) if (UIMenuGeometry.HomeEntry(Screen, i).Contains(point)) return i;
+                return UIMenuGeometry.HomeSandbox(Screen).Contains(point) ? 5 : -1;
             }
             if (screen == 1)
             {
-                for (int i = 0; i < 3; i++) if (new Rectangle(207 + i * 298, 270, 270, 112).Contains(point)) return i;
+                for (int i = 0; i < 3; i++) if (UIMenuGeometry.LoadoutSlot(Screen, i).Contains(point)) return i;
                 if (isStory)
                 {
-                    if (new Rectangle(250, 418, 370, 84).Contains(point)) return 3;
-                    if (new Rectangle(660, 418, 370, 84).Contains(point)) return 4;
-                    return new Rectangle(430, 646, 420, 42).Contains(point) ? 5 : -1;
+                    if (UIMenuGeometry.LoadoutStoryButton(Screen, 0).Contains(point)) return 3;
+                    if (UIMenuGeometry.LoadoutStoryButton(Screen, 1).Contains(point)) return 4;
+                    return UIMenuGeometry.LoadoutLaunch(Screen).Contains(point) ? 5 : -1;
                 }
-                else
-                {
-                    if (new Rectangle(70, 418, 110, 78).Contains(point)) return 8;
-                    for (int i = 0; i < 5; i++) if (new Rectangle(285 + i * 182, 418, 170, 78).Contains(point)) return i + 3;
-                    if (HardModeToggleRect.Contains(point)) return 10;
-                    return new Rectangle(430, 646, 420, 42).Contains(point) ? 9 : -1;
-                }
+                if (UIMenuGeometry.LoadoutShop(Screen).Contains(point)) return 8;
+                for (int i = 0; i < 5; i++) if (UIMenuGeometry.LoadoutMeta(Screen, i).Contains(point)) return i + 3;
+                if (UIMenuGeometry.LoadoutToggle(Screen).Contains(point)) return 10;
+                return UIMenuGeometry.LoadoutLaunch(Screen).Contains(point) ? 9 : -1;
             }
             if (screen == 11 || screen == 13)
             {
-                if (new Rectangle(342, 545, 596, 58).Contains(point)) return 0;
-                if (new Rectangle(264, 545, 364, 58).Contains(point)) return 0;
-                return new Rectangle(652, 545, 364, 58).Contains(point) ? 1 : -1;
+                // One wide button, or one per route / choice (same rectangles the layout draws).
+                int buttons = Math.Max(1, itemCount);
+                for (int i = 0; i < buttons; i++) if (UIMenuGeometry.StoryButton(buttons, i).Contains(point)) return i;
+                return -1;
             }
             if (screen == ArenaStorySystem.MissionSelectScreen)
             {
-                var bounds = new Rectangle(0, 0, 1280, 720);
                 if (MissionPageLeftArrow.Contains(point)) return 100;
                 if (MissionPageRightArrow.Contains(point)) return 101;
-                return UIMenuGeometry.FindSettingsRow(bounds, MissionSelectSections(), MissionSelectCount(), point);
+                return UIMenuGeometry.FindMissionRow(Screen, MissionSelectCount(), point);
             }
             if (screen == ArenaStorySystem.CardScreen)
-                return new Rectangle(342, 545, 596, 58).Contains(point) ? 0 : -1;
+                return UIMenuGeometry.StoryButton(1, 0).Contains(point) ? 0 : -1;
             if (screen == 14)
-            {
-                return new Rectangle(470, 535, 340, 42).Contains(point) ? 0 : -1;
-            }
+                return UIMenuGeometry.ResultsContinue(Screen).Contains(point) ? 0 : -1;
             if (screen == 15)
             {
-                if (new Rectangle(1280 - 200, 720 - 60, 140, 36).Contains(point)) return 999;
+                if (UIMenuGeometry.StoryBackButton(Screen).Contains(point)) return 999;
                 for (int i = 0; i < 3; i++)
-                    if (new Rectangle(80, 130 + i * 140, 1120, 120).Contains(point)) return i;
+                    if (UIMenuGeometry.FirmwareCard(Screen, i).Contains(point)) return i;
                 return -1;
             }
             if (screen == 16)
             {
-                if (new Rectangle(1280 - 200, 720 - 60, 140, 36).Contains(point)) return 999;
+                if (UIMenuGeometry.StoryBackButton(Screen).Contains(point)) return 999;
                 for (int t = 0; t < 3; t++)
-                    if (new Rectangle(70 + t * 202, 84, 190, 34).Contains(point)) return 100 + t;
-                int card = UIMenuGeometry.FindPrinterCard(new Rectangle(0, 0, 1280, 720), PrinterCount(), _printerFirstRow, point);
+                    if (UIMenuGeometry.PrinterTab(Screen, t).Contains(point)) return 100 + t;
+                int card = UIMenuGeometry.FindPrinterCard(Screen, PrinterCount(), _printerFirstRow, point);
                 if (card >= 0) return card;
-                if (new Rectangle(764, 487, 412, 44).Contains(point)) return selected;
+                if (UIMenuGeometry.PrinterAction(Screen).Contains(point)) return selected;
                 return -1;
             }
             if (screen == 5)
             {
-                if (new Rectangle(1280 - 220, 720 - 65, 170, 38).Contains(point)) return 999;
+                if (UIMenuGeometry.BackButton(Screen).Contains(point)) return 999;
                 const int visibleRows = 5;
                 int count = ArenaMetaModules.Count;
                 for (int i = 0; i < visibleRows; i++)
                 {
                     int idx = _shopScrollOffset + i;
                     if (idx >= count) break;
-                    if (new Rectangle(70, 145 + i * 96, 675, 86).Contains(point)) return idx;
+                    if (UIMenuGeometry.ShopRow(Screen, i).Contains(point)) return idx;
                 }
                 return -1;
             }
@@ -215,8 +210,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return -1;
         }
 
-        /// <summary>Act page arrows either side of the act title (UIOverlayPanelSystem.DrawMissionSelectLayout draws the title at y 58).</summary>
-        internal static readonly Rectangle MissionPageLeftArrow = new Rectangle(300, 44, 120, 34), MissionPageRightArrow = new Rectangle(860, 44, 120, 34);
+        /// <summary>Act page arrows either side of the act title (drawn only when there is a page that way).</summary>
+        internal static Rectangle MissionPageLeftArrow => UIMenuGeometry.MissionPageArrow(Screen, -1);
+        internal static Rectangle MissionPageRightArrow => UIMenuGeometry.MissionPageArrow(Screen, 1);
 
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 8 || screen == 9 || screen == 10;
         private static int GridColumns(int screen) => screen == 8 ? 4 : screen == 2 || screen == 3 || screen == 4 || screen == 7 || screen == 9 || screen == 10 ? 3 : 1;

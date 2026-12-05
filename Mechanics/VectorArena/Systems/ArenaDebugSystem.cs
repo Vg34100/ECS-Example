@@ -127,13 +127,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.EntryMaxRanks = Array.Empty<int>();
                 if (sandboxState.Page == 0)
                 {
-                    menu.Title = "SANDBOX // M CLOSE";
+                    menu.Kicker = "SANDBOX"; menu.Title = "TOOLS"; menu.Hints = new[] { new UIKeyHint("M", "CLOSE") };
                     menu.Entries = new[] { "ENEMIES + BOSSES", "RUN UPGRADES", "WEAPONS + ABILITIES" };
                     menu.Details = new[] { "Choose a hostile design or any boss to spawn in the arena.", "Inspect and change every in-run upgrade rank.", "Swap equipped weapons and abilities while testing." };
                 }
                 else if (sandboxState.Page == 1)
                 {
-                    menu.Title = "SANDBOX // ENEMIES + BOSSES // DELETE BACK";
+                    menu.Kicker = "SANDBOX"; menu.Title = "ENEMIES AND BOSSES"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
                     string[] all = Enum.GetNames(typeof(ArenaEnemyRole));
                     int bossCount = ArenaBossSystem.BossCount;
                     menu.Entries = all.Concat(Enumerable.Range(0, bossCount).Select(i => ArenaBossArchetypes.Boss((ArenaBossKind)i).Name)).ToArray();
@@ -141,12 +141,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewColors = new Color[all.Length + bossCount];
                     for (int i = 0; i < all.Length; i++) { var definition = ArenaArchetypes.Enemy((ArenaEnemyRole)i); menu.EntryPreviewShapes[i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[i] = definition.Color; }
                     for (int i = 0; i < bossCount; i++) { var definition = ArenaBossArchetypes.Boss((ArenaBossKind)i); menu.EntryPreviewShapes[all.Length + i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[all.Length + i] = definition.Color; }
-                    menu.Details = new[] { "Arrow keys / D-pad move the grid. ENTER / A spawns the selected card." };
+                    menu.Details = new[] { "Arrow keys or the d-pad move the grid. Enter or A spawns the selected card." };
                     menu.GridColumns = 4;
                 }
                 else if (sandboxState.Page == 2)
                 {
-                    menu.Title = "SANDBOX // RUN UPGRADES // DELETE BACK";
+                    menu.Kicker = "SANDBOX"; menu.Title = "RUN UPGRADES"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
                     var upgrades = Enum.GetValues(typeof(ArenaUpgradeKind)).Cast<ArenaUpgradeKind>().ToArray();
                     Entity player = null;
                     foreach (var candidate in world.Query<PlayerComponent, ArenaWeaponComponent>()) { player = candidate; break; }
@@ -162,7 +162,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else if (sandboxState.Page == 3)
                 {
-                    menu.Title = "SANDBOX // LOADOUT TEST // DELETE BACK";
+                    menu.Kicker = "SANDBOX"; menu.Title = "LOADOUT TEST"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
                     menu.Entries = new[] { "PRIMARY WEAPON", "SECONDARY WEAPON", "ABILITY" };
                     menu.Details = new[] { "Swap the right-trigger weapon.", "Swap the left-trigger weapon.", "Swap the right-bumper ability." };
                 }
@@ -170,7 +170,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     bool primary = sandboxState.Page == 4;
                     var weapons = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().ToArray();
-                    menu.Title = primary ? "SANDBOX // PRIMARY WEAPON // DELETE BACK" : "SANDBOX // SECONDARY WEAPON // DELETE BACK";
+                    menu.Kicker = "SANDBOX"; menu.Title = primary ? "PRIMARY WEAPON" : "SECONDARY WEAPON"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
                     menu.Entries = weapons.Select(w => ArenaLoadouts.Weapon(w).Name).ToArray();
                     menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
                     menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
@@ -180,7 +180,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else
                 {
                     var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().ToArray();
-                    menu.Title = "SANDBOX // ABILITY // DELETE BACK";
+                    menu.Kicker = "SANDBOX"; menu.Title = "ABILITY"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
                     menu.Entries = abilities.Select(a => ArenaLoadouts.Ability(a).Name).ToArray();
                     menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
                     menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();

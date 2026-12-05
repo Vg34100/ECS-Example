@@ -110,11 +110,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaExperienceComponent experience = default;
                 foreach (var experiencePlayer in world.Query<PlayerComponent, ArenaExperienceComponent>()) { experience = world.GetComponent<ArenaExperienceComponent>(experiencePlayer); break; }
                 menu.Visible = experience.Choosing;
-                menu.Title = "LEVEL UP // CHOOSE A MODULE";
+                menu.Title = "LEVEL UP";
+                menu.SideTitle = "CHOOSE A MODULE";
+                menu.Hints = new[] { UIKeyHints.Horizontal("BROWSE"), UIKeyHints.Confirm("SELECT") };
                 Entity player = null;
                 foreach (var candidate in world.Query<PlayerComponent, ArenaExperienceComponent>()) { player = candidate; break; }
                 menu.Entries = new[] { UpgradeLabel(world, player, experience.First), UpgradeLabel(world, player, experience.Second), UpgradeLabel(world, player, experience.Third) };
-                menu.Details = new[] { UpgradeDescription(experience.First) + "\nA / ENTER SELECT", UpgradeDescription(experience.Second) + "\nA / ENTER SELECT", UpgradeDescription(experience.Third) + "\nA / ENTER SELECT" };
+                menu.Details = new[] { UpgradeDescription(experience.First), UpgradeDescription(experience.Second), UpgradeDescription(experience.Third) };
                 menu.EntryPreviewShapes = new[] { UpgradePreview(experience.First), UpgradePreview(experience.Second), UpgradePreview(experience.Third) };
                 menu.EntryPreviewColors = new[] { UpgradeColor(experience.First), UpgradeColor(experience.Second), UpgradeColor(experience.Third) };
                 menu.EntryCurrentRanks = new[] { UpgradeRank(world, player, experience.First), UpgradeRank(world, player, experience.Second), UpgradeRank(world, player, experience.Third) };

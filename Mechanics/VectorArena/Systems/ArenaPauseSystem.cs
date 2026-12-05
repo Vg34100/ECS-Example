@@ -94,7 +94,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
                     for (int i = 0; i < 3; i++)
                     {
-                        var rect = new Rectangle(486, 300 + i * 64, 308, 48);
+                        var rect = UIMenuGeometry.PauseButton(new Rectangle(0, 0, 1280, 720), i);
                         if (rect.Contains(UIScaling.MenuPointer(mouse.Position)))
                         {
                             if (_pauseSelection != i) _pauseSelection = i;

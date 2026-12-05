@@ -199,8 +199,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _controlsStatus = $"{VectorControls.Label(action)} = {press.Label}";
             if (change.Swapped)
                 _controlsStatus += change.OtherNow.IsNone
-                    ? $"   //   {press.Label} WAS ON {VectorControls.Label(change.OtherAction)}: THAT SLOT IS NOW EMPTY"
-                    : $"   //   SWAPPED: {VectorControls.Label(change.OtherAction)} NOW USES {change.OtherNow.Label}";
+                    ? $". {press.Label} WAS ON {VectorControls.Label(change.OtherAction)}, THAT SLOT IS NOW EMPTY"
+                    : $". SWAPPED: {VectorControls.Label(change.OtherAction)} NOW USES {change.OtherNow.Label}";
             _captureSlot = -1;
             // The click that picked a mouse button would otherwise "confirm" the slot again on release.
             if (now.Mouse.LeftButton == ButtonState.Pressed) _ignoreNextLeftRelease = true;
