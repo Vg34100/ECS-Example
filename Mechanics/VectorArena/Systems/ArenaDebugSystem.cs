@@ -39,19 +39,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     public class ArenaDebugSystem
     {
         internal const int HubPage = 0, SpawnGridPage = 1, UpgradesPage = 2, LoadoutPage = 3, PrimaryPage = 4, SecondaryPage = 5, AbilityPage = 6,
-            SpawnPage = 7, PlayerPage = 8, ArenaPage = 9;
+            SpawnPage = 7, PlayerPage = 8, ArenaPage = 9, HooksPage = 10;
         /// <summary>Hub rows, in order, and the page each opens.</summary>
-        internal static readonly string[] HubEntries = { "SPAWN", "PLAYER", "RUN UPGRADES", "LOADOUT", "ARENA" };
-        internal static readonly int[] HubTargets = { SpawnPage, PlayerPage, UpgradesPage, LoadoutPage, ArenaPage };
+        internal static readonly string[] HubEntries = { "SPAWN", "PLAYER", "RUN UPGRADES", "LOADOUT", "ARENA", "HOOKS" };
+        internal static readonly int[] HubTargets = { SpawnPage, PlayerPage, UpgradesPage, LoadoutPage, ArenaPage, HooksPage };
 
         /// <summary>A row of the SPAWN / PLAYER / ARENA tool pages.</summary>
-        internal enum Tool { SpawnCount, SpawnAt, HardMode, ChooseSpawn, Invincible, NoCooldowns, RefillHealth, Recharge, FreezeEnemies, ClearHostiles, NextPhase, Wave }
+        internal enum Tool { SpawnCount, SpawnAt, HardMode, ChooseSpawn, Invincible, NoCooldowns, RefillHealth, Recharge, FreezeEnemies, ClearHostiles, NextPhase, Wave, HookShape, HookEchoes, EchoEvery }
 
         internal static Tool[] ToolRows(int page) => page switch
         {
             SpawnPage => new[] { Tool.SpawnCount, Tool.SpawnAt, Tool.HardMode, Tool.ChooseSpawn },
             PlayerPage => new[] { Tool.Invincible, Tool.NoCooldowns, Tool.RefillHealth, Tool.Recharge },
             ArenaPage => new[] { Tool.FreezeEnemies, Tool.ClearHostiles, Tool.NextPhase, Tool.Wave },
+            HooksPage => new[] { Tool.HookShape, Tool.HookEchoes, Tool.EchoEvery },
             _ => Array.Empty<Tool>()
         };
 
@@ -60,10 +61,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             SpawnPage => new[] { "OPTIONS", null, null, "SPAWN" },
             PlayerPage => new[] { "TOGGLES", null, "RIGHT NOW", null },
             ArenaPage => new[] { "ENEMIES", null, "BOSS", "RUN" },
+            HooksPage => new[] { "PROTOTYPE", null, null },
             _ => Array.Empty<string>()
         };
 
-        internal static bool IsToolPage(int page) => page == SpawnPage || page == PlayerPage || page == ArenaPage;
+        internal static bool IsToolPage(int page) => page == SpawnPage || page == PlayerPage || page == ArenaPage || page == HooksPage;
 
         /// <summary>Where BACK goes from <paramref name="page"/>, and which row is selected there.</summary>
         internal static (int Page, int Selection) Parent(int page) => page switch
@@ -285,6 +287,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (direction != 0) break;
                     ArenaSandboxTools.SetStatus(ref sandbox, ArenaSandboxTools.NextBossPhase(world));
                     break;
+                case Tool.HookShape: ArenaHooks.Set(world, h => { h.SandboxShape = !h.SandboxShape; return h; }); break;
+                case Tool.HookEchoes: ArenaHooks.Set(world, h => { h.SandboxEchoes = !h.SandboxEchoes; return h; }); break;
+                case Tool.EchoEvery:
+                    int choices = ArenaHookTuning.EchoIntervals.Length;
+                    ArenaHooks.Set(world, h => { h.SandboxEchoIntervalIndex = ((h.SandboxEchoIntervalIndex + forward) % choices + choices) % choices; return h; });
+                    break;
                 case Tool.Wave:
                     int wave = ArenaSandboxTools.SetWave(world, ArenaSandboxTools.CurrentWave(world) + forward);
                     ArenaSandboxTools.SetStatus(ref sandbox, $"WAVE {wave}");
@@ -305,6 +313,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.FreezeEnemies => "FREEZE ENEMIES",
             Tool.ClearHostiles => "CLEAR ENEMIES AND SHOTS",
             Tool.NextPhase => "NEXT BOSS PHASE",
+            Tool.HookShape => "CLOSE THE SHAPE",
+            Tool.HookEchoes => "ECHOES",
+            Tool.EchoEvery => "ECHO EVERY",
             _ => "WAVE"
         };
 
@@ -321,6 +332,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.FreezeEnemies => "Enemies and bosses stop moving and attacking. Shots already in the air keep flying.",
             Tool.ClearHostiles => "Removes every enemy, boss, queued spawn, hostile shot and boss telegraph. No score or experience.",
             Tool.NextPhase => "Moves the boss on to its next phase now. A phase that ends at a health mark drops the boss to that mark.",
+            Tool.HookShape => "Prototype. Your trail is a line: cross it to close a shape. Enemies inside are destroyed, bosses take heavy damage, enemy shots inside vanish. Getting hit breaks the trail.",
+            Tool.HookEchoes => "Prototype. Every few seconds your last few seconds of flying and shooting come back as an amber echo that replays them (half damage, cannot be hit). Up to 3 at once.",
+            Tool.EchoEvery => "How often an echo spawns, and how long a stretch it replays.",
             _ => "The wave counter (HUD and music). Waves do not run in the sandbox."
         };
 
@@ -336,6 +350,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case Tool.NoCooldowns: kind = UISettingKind.Toggle; value = sandbox.NoCooldowns ? 1f : 0f; text = sandbox.NoCooldowns ? "ON" : "OFF"; break;
                 case Tool.FreezeEnemies: kind = UISettingKind.Toggle; value = sandbox.FreezeEnemies ? 1f : 0f; text = sandbox.FreezeEnemies ? "ON" : "OFF"; break;
                 case Tool.Wave: kind = UISettingKind.Choice; text = $"WAVE {ArenaSandboxTools.CurrentWave(world)}"; break;
+                case Tool.HookShape:
+                    bool shapeOn = ArenaHooks.TryGet(world, out _, out var shapeHooks) && shapeHooks.SandboxShape;
+                    kind = UISettingKind.Toggle; value = shapeOn ? 1f : 0f; text = shapeOn ? "ON" : "OFF"; break;
+                case Tool.HookEchoes:
+                    bool echoesOn = ArenaHooks.TryGet(world, out _, out var echoHooks) && echoHooks.SandboxEchoes;
+                    kind = UISettingKind.Toggle; value = echoesOn ? 1f : 0f; text = echoesOn ? "ON" : "OFF"; break;
+                case Tool.EchoEvery:
+                    ArenaHooks.TryGet(world, out _, out var everyHooks);
+                    kind = UISettingKind.Choice;
+                    text = $"{ArenaHookTuning.EchoIntervals[Math.Clamp(everyHooks.SandboxEchoIntervalIndex, 0, ArenaHookTuning.EchoIntervals.Length - 1)]:0} S"; break;
                 case Tool.ChooseSpawn: kind = UISettingKind.Link; text = "OPEN  >"; break;
                 case Tool.RefillHealth: kind = UISettingKind.Link; text = "REFILL"; break;
                 case Tool.Recharge: kind = UISettingKind.Link; text = "RECHARGE"; break;
@@ -381,13 +405,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     "Invincible, no cooldowns, refill health, recharge now.",
                     "Inspect and change every in-run upgrade rank.",
                     "Swap equipped weapons and abilities while testing.",
-                    "Freeze enemies, clear the arena, next boss phase, wave number."
+                    "Freeze enemies, clear the arena, next boss phase, wave number.",
+                    "Prototype gameplay hooks: CLOSE THE SHAPE and ECHOES."
                 };
             }
             else if (IsToolPage(sandbox.Page))
             {
                 var tools = ToolRows(sandbox.Page);
-                menu.Title = sandbox.Page == SpawnPage ? "SPAWN" : sandbox.Page == PlayerPage ? "PLAYER" : "ARENA";
+                menu.Title = sandbox.Page == SpawnPage ? "SPAWN" : sandbox.Page == PlayerPage ? "PLAYER" : sandbox.Page == HooksPage ? "HOOKS" : "ARENA";
                 menu.UseSettingsLayout = true;
                 menu.Entries = tools.Select(ToolLabel).ToArray();
                 menu.Details = tools.Select(ToolDetail).ToArray();
@@ -502,6 +527,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (sandbox.Invincible) { tags.Add("INVINCIBLE"); colors.Add(new Color(255, 214, 114)); }
                     if (sandbox.NoCooldowns) { tags.Add("NO COOLDOWNS"); colors.Add(new Color(126, 229, 246)); }
                     if (sandbox.FreezeEnemies) { tags.Add("ENEMIES FROZEN"); colors.Add(new Color(135, 218, 255)); }
+                    if (ArenaHooks.IsShapeOn(world)) { tags.Add("CLOSE THE SHAPE"); colors.Add(ArenaHookTuning.ShapeColor); }
+                    if (ArenaHooks.IsEchoesOn(world)) { tags.Add("ECHOES"); colors.Add(ArenaHookTuning.EchoColor); }
                     // HARD MODE needs no chip: the wave readout already says HARD MODE whenever it applies (ArenaHardMode.IsActive).
                     if (sandbox.Placing && !sandbox.MenuOpen)
                     {
@@ -548,7 +575,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 HubPage or LoadoutPage => UIMenuGeometry.FindListRow(bounds, count, point),
                 SpawnGridPage => UIMenuGeometry.FindGridCard(bounds, count, UIMenuGeometry.SandboxSpawnColumns, point),
                 UpgradesPage => UIMenuGeometry.FindUpgradeTableRow(bounds, sandbox.Selection, count, point),
-                SpawnPage or PlayerPage or ArenaPage => UIMenuGeometry.FindSettingsRow(bounds, ToolSections(sandbox.Page), count, point),
+                SpawnPage or PlayerPage or ArenaPage or HooksPage => UIMenuGeometry.FindSettingsRow(bounds, ToolSections(sandbox.Page), count, point),
                 _ => UIMenuGeometry.FindGridCard(bounds, count, 3, point),
             };
         }

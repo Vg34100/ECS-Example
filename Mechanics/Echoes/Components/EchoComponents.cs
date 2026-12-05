@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.Echoes.Components
+{
+    /// <summary>One recorded step: where the entity was, where it aimed, and which fire slots went off (bit mask).</summary>
+    public struct RecordedFrame
+    {
+        public Vector2 Position;
+        public Vector2 Aim;
+        public int FireMask;
+
+        public RecordedFrame(Vector2 position, Vector2 aim, int fireMask)
+        {
+            Position = position;
+            Aim = aim;
+            FireMask = fireMask;
+        }
+    }
+
+    /// <summary>
+    /// Records position + aim at fixed steps and the fire events the game reports (<see cref="Systems.EchoSystem.MarkFire"/>).
+    /// Keeps the last <see cref="Capacity"/> frames. Create with <see cref="Create"/> (the frame list is a reference).
+    /// </summary>
+    public struct MotionRecorderComponent
+    {
+        public float SampleInterval;
+        public float Accumulator;
+        public int Capacity;
+        /// <summary>Oldest first.</summary>
+        public List<RecordedFrame> Frames;
+        /// <summary>Fire slots reported since the last frame was written.</summary>
+        public int PendingFireMask;
+
+        public static MotionRecorderComponent Create(float sampleInterval, float seconds) => new MotionRecorderComponent
+        {
+            SampleInterval = sampleInterval,
+            Capacity = (int)System.Math.Ceiling(seconds / sampleInterval) + 2,
+            Frames = new List<RecordedFrame>()
+        };
+    }
+
+    /// <summary>Every <see cref="Interval"/> seconds, the last <see cref="Interval"/> seconds of the recording become an echo.</summary>
+    public struct EchoSpawnerComponent
+    {
+        public float Interval;
+        public float Timer;
+        /// <summary>Live echoes per source; spawning one more retires the oldest.</summary>
+        public int MaxEchoes;
+        /// <summary>How many times an echo replays its recording before it fades.</summary>
+        public int Loops;
+        /// <summary>Damage of an echo's shots relative to the source's (passed to the fire callback).</summary>
+        public float DamageMultiplier;
+        /// <summary>Echoes spawned so far (orders them for the cap).</summary>
+        public int Spawned;
+
+        public EchoSpawnerComponent(float interval, int maxEchoes, int loops, float damageMultiplier)
+        {
+            Interval = interval;
+            Timer = 0f;
+            MaxEchoes = maxEchoes;
+            Loops = loops;
+            DamageMultiplier = damageMultiplier;
+            Spawned = 0;
+        }
+
+        /// <summary>0..1 progress to the next echo (for a timer ring).</summary>
+        public float Progress => Interval > 0f ? System.Math.Clamp(Timer / Interval, 0f, 1f) : 0f;
+    }
+
+    /// <summary>An echo replaying a recording: it moves along the recorded path and fires where the source fired.</summary>
+    public struct EchoPlaybackComponent
+    {
+        public RecordedFrame[] Frames;
+        public float SampleInterval;
+        /// <summary>Time into the current replay.</summary>
+        public float Time;
+        public int NextFrame;
+        public int LoopsLeft;
+        public float DamageMultiplier;
+        public int SourceId;
+        public int Sequence;
+        /// <summary>Aim at the current time (for drawing).</summary>
+        public Vector2 Aim;
+
+        public float Duration => Frames == null ? 0f : Frames.Length * SampleInterval;
+    }
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Camera.Components;
@@ -696,6 +697,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             if (_reckless) move = nearestDist < float.MaxValue && enemies > 0 ? nearest - self : Vector2.Zero;
             else move += crowd * 2.2f + dodge;
+            // PROTOTYPE CLOSE THE SHAPE: fly loops round groups of enemies instead of kiting.
+            bool circling = enemies > 0 && !_reckless && ArenaHooks.IsShapeOn(world) && CircleGroup(world, time, self, nearest, ref move);
+            if (circling) move += crowd * 1.4f + dodge; // still sidestep shots and bodies: a hit wipes the trail
 
             // Stay off the walls.
             Rectangle bounds = ArenaWorld.NavigationBounds(world);
@@ -716,18 +720,90 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             // Every few seconds fire the secondary instead (holding primary blocks it), so its recharge shows on the HUD.
             bool secondary = enemies > 0 && !_passive && time % 6f > 5.3f;
             bool fire = enemies > 0 && (!_passive || time % 3f < 1.1f) && !secondary;
+            // Circling: let the shape do the killing; only shoot what is about to hit us.
+            if (circling) { secondary = false; fire = nearestDist < 90f; }
             input.Hold(controls, VectorControls.Fire, fire);
             input.Hold(controls, VectorControls.Secondary, secondary);
             // Ability whenever something is near (alternate frames make a fresh press), a dash when something is very close.
             _frame++;
-            input.Hold(controls, VectorControls.Ability, !_passive && enemies > 0 && nearestDist < 260f && _frame % 2 == 0);
-            input.Hold(controls, VectorControls.Dash, !_passive && crowd.Length() > .7f && _frame % 2 == 0);
+            input.Hold(controls, VectorControls.Ability, !_passive && !circling && enemies > 0 && nearestDist < 260f && _frame % 2 == 0);
+            input.Hold(controls, VectorControls.Dash, !_passive && !circling && crowd.Length() > .7f && _frame % 2 == 0);
+
+            // PROTOTYPE hooks: log each closed shape and echo count changes (footage notes).
+            if (world.TryGetComponent<ECS_Base.Mechanics.TrailLoop.Components.TrailLoopComponent>(player, out var trailLoop) && trailLoop.LoopsClosed != _loopsLogged)
+            {
+                _loopsLogged = trailLoop.LoopsClosed;
+                int kills = 0; foreach (var r in world.Query<ArenaRunComponent>()) kills = world.GetComponent<ArenaRunComponent>(r).Kills;
+                Log(world, time, $"shape closed #{_loopsLogged} (kills so far {kills})");
+            }
+            int echoes = world.Query<ECS_Base.Mechanics.Echoes.Components.EchoPlaybackComponent>().Count();
+            if (echoes != _echoesLogged) { _echoesLogged = echoes; Log(world, time, $"echoes alive: {echoes}"); }
 
             if (time >= _nextReport)
             {
                 _nextReport = time + 5f;
                 Log(world, time, $"enemies={enemies} nearest={(enemies > 0 ? nearestDist : 0):0} hp={_lastHealth:0.#}");
             }
+        }
+
+        private int _loopsLogged, _echoesLogged;
+        private Vector2 _circleCenter;
+        private float _circleRadius, _circleUntil = -1f, _circleSign = 1f;
+
+        /// <summary>
+        /// CLOSE THE SHAPE bot: picks the group round the nearest enemy (centre and spread), then steers along a circle
+        /// round it, a little ahead of where it is on the circle, until one lap is done; then picks the group again.
+        /// The wall push still applies (circles near walls get squashed: that is real play too).
+        /// </summary>
+        private bool CircleGroup(World world, float time, Vector2 self, Vector2 nearest, ref Vector2 move)
+        {
+            if (time >= _circleUntil)
+            {
+                // Anchor on the nearest slow enemy: chasers follow the ship, so they end up on the line, not inside it.
+                float bestScore = float.MaxValue;
+                foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
+                {
+                    if (world.TryGetComponent<StatsComponent>(enemy, out var es) && es.IsDead) continue;
+                    Vector2 c = ArenaWorld.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
+                    float speed = world.TryGetComponent<VelocityComponent>(enemy, out var v) ? v.Value.Length() : 0f;
+                    float score = Vector2.Distance(c, self) + speed * 4f;
+                    if (score < bestScore) { bestScore = score; nearest = c; }
+                }
+                Vector2 sum = Vector2.Zero; int count = 0;
+                var members = new List<Vector2>();
+                foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
+                {
+                    if (world.TryGetComponent<StatsComponent>(enemy, out var es) && es.IsDead) continue;
+                    Vector2 c = ArenaWorld.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
+                    if (Vector2.Distance(c, nearest) > 200f) continue;
+                    members.Add(c); sum += c; count++;
+                }
+                _circleCenter = count > 0 ? sum / count : nearest;
+                float spread = 0f;
+                foreach (var m in members) spread = Math.Max(spread, Vector2.Distance(m, _circleCenter));
+                _circleRadius = MathHelper.Clamp(spread + 45f, 70f, 100f);
+                // Keep the whole circle inside the arena (a circle into a wall never closes).
+                Rectangle arena = ArenaWorld.NavigationBounds(world);
+                float pad = _circleRadius + 34f;
+                _circleCenter = new Vector2(MathHelper.Clamp(_circleCenter.X, arena.Left + pad, arena.Right - pad), MathHelper.Clamp(_circleCenter.Y, arena.Top + pad, arena.Bottom - pad));
+                // One lap at ~155 px/s, plus time to reach the circle.
+                _circleUntil = time + MathF.Tau * _circleRadius / 150f + Math.Max(0f, Vector2.Distance(self, _circleCenter) - _circleRadius) / 150f + .4f;
+                _circleSign = -_circleSign;
+                Log(world, time, $"shape: circling {count} enemies at ({_circleCenter.X:0},{_circleCenter.Y:0}) r={_circleRadius:0}");
+            }
+            Vector2 offset = self - _circleCenter;
+            if (offset.LengthSquared() < 1f) offset = Vector2.UnitX;
+            float angle = MathF.Atan2(offset.Y, offset.X) + _circleSign * .55f;
+            Vector2 target = _circleCenter + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * _circleRadius;
+            Vector2 steer = target - self;
+            Rectangle bounds = ArenaWorld.NavigationBounds(world);
+            move = steer.LengthSquared() > 1f ? Vector2.Normalize(steer) * 1.6f : Vector2.Zero;
+            const float margin = 24f;
+            if (self.X < bounds.Left + margin) move.X += 1.5f;
+            if (self.X > bounds.Right - margin) move.X -= 1.5f;
+            if (self.Y < bounds.Top + margin) move.Y += 1.5f;
+            if (self.Y > bounds.Bottom - margin) move.Y -= 1.5f;
+            return true;
         }
 
         /// <summary>

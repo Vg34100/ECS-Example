@@ -124,7 +124,10 @@ namespace ECS_Base.GameConfigs.Prototypes
                 w => ArenaVoltageRun.Stat(w, ECS_Base.Mechanics.VectorArena.Data.ArenaVoltageStats.EnemyShotSpeed, 1f)));
             systemManager.AddSystem(new ArenaProjectileRequestSystem());
             systemManager.AddSystem(new ProtectionSystem());
+            // PROTOTYPE hooks (ArenaHookTuning): sync before the weapons, which report shots to the ECHOES recorder.
+            systemManager.AddSystem(new ArenaHookSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
+            systemManager.AddSystem(new ECS_Base.Mechanics.Echoes.Systems.EchoSystem(ArenaHooks.IsSuspended, ArenaHooks.AimOf, ArenaHooks.FireEcho, ArenaHooks.OnEchoSpawned));
             // Reflective Coil (Story attachment): a dash turns enemy shots around.
             systemManager.AddSystem(new ProjectileReflectSystem(ArenaReflection.IsDashing, ArenaReflection.HostileShots, ArenaReflection.TurnAround));
             systemManager.AddSystem(new RadialImpulseSystem());
@@ -154,6 +157,9 @@ namespace ECS_Base.GameConfigs.Prototypes
                 (w, walker) => w.TryGetComponent<ArenaDashComponent>(walker, out var dash) && dash.IsDashing));
             systemManager.AddSystem(new ArenaSpikeRicochetSystem(arena));
             systemManager.AddSystem(new ArenaTrailSystem());
+            // CLOSE THE SHAPE: before CombatSystem / ArenaDeathSystem, so loop kills are credited this frame.
+            systemManager.AddSystem(new ECS_Base.Mechanics.TrailLoop.Systems.TrailLoopSystem(ArenaHooks.IsSuspended, ArenaHooks.Center, ArenaHooks.ShapeCandidates,
+                (w, loop) => ArenaHooks.OnLoopClosed(w, loop, statsSystem), ArenaHooks.ShouldBreakTrail));
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new DamageFlashSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());
@@ -187,6 +193,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new CameraShakeSystem());
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
+            systemManager.AddSystem(new ArenaHookPresentationSystem(game.GraphicsDevice, cameraSystem)); // PROTOTYPE hooks: trail, shape flash, echoes
             systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
@@ -205,6 +212,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             var story = world.CreateEntity();
             world.AddComponent(story, new ArenaStoryComponent { AwaitingBriefing = true });
             world.AddComponent(story, new CampaignRunComponent("vector-pilot"));
+
+            // PROTOTYPE hooks: off unless chosen on the Arcade loadout (kept for the session) or in the sandbox.
+            world.AddComponent(world.CreateEntity(), ArenaHooks.FromChoice(ArenaHooks.SessionArcadeChoice));
 
             var gameplayPause = world.CreateEntity();
             world.AddComponent(gameplayPause, new GameplayPauseComponent());

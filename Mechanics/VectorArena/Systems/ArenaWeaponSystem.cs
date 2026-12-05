@@ -89,6 +89,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                     float cooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Primary, weapon);
                     Codex.VectorCodex.WeaponFired(loadout.Primary);
+                    ECS_Base.Mechanics.Echoes.Systems.EchoSystem.MarkFire(world, entity, ArenaHookTuning.PrimarySlot); // ECHOES prototype (no-op unless recording)
                     if (loadout.Primary == ArenaLoadoutWeapon.BurstShot)
                     {
                         shotState = ArenaShotUpgrades.State(world, entity);
@@ -103,6 +104,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                     float cooldown = FireWeapon(world, entity, center, aim.Direction, loadout.Secondary, weapon);
                     Codex.VectorCodex.WeaponFired(loadout.Secondary);
+                    ECS_Base.Mechanics.Echoes.Systems.EchoSystem.MarkFire(world, entity, ArenaHookTuning.SecondarySlot);
                     if (loadout.Secondary == ArenaLoadoutWeapon.BurstShot)
                     {
                         shotState = ArenaShotUpgrades.State(world, entity);
@@ -251,13 +253,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             VectorAudioService.PlayExplosion();
         }
 
-        private static float FireWeapon(World world, Entity owner, Vector2 center, Vector2 direction, ArenaLoadoutWeapon weapon, ArenaWeaponComponent upgrades)
+        /// <summary>
+        /// Fires one trigger pull of <paramref name="weapon"/> from <paramref name="owner"/>. <paramref name="damageScale"/>
+        /// scales every round (ECHOES fire at half damage through here); <paramref name="quiet"/> skips the laser sound.
+        /// </summary>
+        internal static float FireWeapon(World world, Entity owner, Vector2 center, Vector2 direction, ArenaLoadoutWeapon weapon, ArenaWeaponComponent upgrades,
+            float damageScale = 1f, bool quiet = false)
         {
-            VectorAudioService.PlayLaser();
-            ArenaMusicSystem.NotifyPlayerShot(world);
+            if (!quiet)
+            {
+                VectorAudioService.PlayLaser();
+                ArenaMusicSystem.NotifyPlayerShot(world);
+            }
             var definition = ArenaLoadouts.Weapon(weapon);
             var discharge = ArenaShotUpgrades.BeginDischarge(world, owner);
-            float bonus = discharge.DamageMultiplier;
+            float bonus = discharge.DamageMultiplier * damageScale;
             if (weapon == ArenaLoadoutWeapon.Pulse)
             {
                 var pulse = world.CreateEntity();
