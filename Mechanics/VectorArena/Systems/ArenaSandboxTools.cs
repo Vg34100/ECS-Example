@@ -75,12 +75,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             sandbox.Status = null; sandbox.StatusTime = 0f;
         }
 
-        /// <summary>Starting the sandbox: tools reset, HARD MODE starts from the saved Arcade setting (never written back).</summary>
-        public static void Begin(World world, ref ArenaDebugSandboxComponent sandbox)
-        {
-            ResetTools(ref sandbox);
-            sandbox.HardMode = ArenaHardMode.IsEnabled(world);
-        }
+        /// <summary>Starting the sandbox: every tool back to its default (HARD MODE BOSSES starts OFF).</summary>
+        public static void Begin(World world, ref ArenaDebugSandboxComponent sandbox) => ResetTools(ref sandbox);
 
         internal static void SetStatus(ref ArenaDebugSandboxComponent sandbox, string status)
         {

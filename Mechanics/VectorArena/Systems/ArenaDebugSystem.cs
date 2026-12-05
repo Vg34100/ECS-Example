@@ -323,7 +323,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             Tool.SpawnCount => "How many of an enemy one pick spawns. Bosses always come one at a time.",
             Tool.SpawnAt => "AWAY FROM YOU: random spots clear of your ship, like a wave. CURSOR: pick an enemy, then place each batch in the arena (a controller places ahead of the ship). Sweepers always take edge lanes.",
-            Tool.HardMode => "Bosses spawned from now on use their HARD MODE version. Starts from your Arcade setting and never changes it.",
+            Tool.HardMode => "Bosses spawned from now on use their HARD MODE version (what Arcade uses from its second boss loop). Starts OFF.",
             Tool.ChooseSpawn => "Every enemy design and every boss.",
             Tool.Invincible => "You take no damage. Hits still land.",
             Tool.NoCooldowns => "Ability and dash recharge instantly; the secondary fires up to 10 times a second. The primary keeps its fire rate.",
@@ -529,7 +529,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (sandbox.FreezeEnemies) { tags.Add("ENEMIES FROZEN"); colors.Add(new Color(135, 218, 255)); }
                     if (ArenaHooks.IsShapeOn(world)) { tags.Add("CLOSE THE SHAPE"); colors.Add(ArenaHookTuning.ShapeColor); }
                     if (ArenaHooks.IsEchoesOn(world)) { tags.Add("ECHOES"); colors.Add(ArenaHookTuning.EchoColor); }
-                    // HARD MODE needs no chip: the wave readout already says HARD MODE whenever it applies (ArenaHardMode.IsActive).
+                    // The Arcade HUD's HARD MODE tag is for the second boss loop only, so the sandbox toggle gets its own chip.
+                    if (sandbox.HardMode) { tags.Add("HARD BOSSES"); colors.Add(new Color(255, 96, 92)); }
                     if (sandbox.Placing && !sandbox.MenuOpen)
                     {
                         string name = ((ArenaEnemyRole)sandbox.PlacingIndex).ToString().ToUpperInvariant();

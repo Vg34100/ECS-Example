@@ -472,6 +472,10 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool IsNewHighScore;
         /// <summary>The sandbox was used during this run: it pays no CORE, sets no best score and unlocks no VOLTAGE tier.</summary>
         public bool Unranked;
+        /// <summary>Hard Mode: the first loop's last boss (wave 25) is down; bosses return as their HARD MODE versions.</summary>
+        public bool HardLoopReached;
+        /// <summary>Seconds left on the "HARD MODE · THE BOSSES RETURN" banner.</summary>
+        public float HardLoopBannerRemaining;
 
         public ArenaRunComponent()
         {
@@ -486,6 +490,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             IsGameOver = false;
             IsNewHighScore = false;
             Unranked = false;
+            HardLoopReached = false;
+            HardLoopBannerRemaining = 0f;
         }
     }
 
@@ -597,8 +603,10 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaBossTagTextComponent { }
     /// <summary>Run clock, drawn beside the wave number (ArenaHudTextComponent).</summary>
     public struct ArenaHudTimeTextComponent { }
-    /// <summary>HARD MODE tag left of the wave number.</summary>
+    /// <summary>HARD MODE (second boss loop) / VOLTAGE tag under the wave number.</summary>
     public struct ArenaHudModeTextComponent { }
+    /// <summary>The Hard Mode banner (a title card) shown when the first boss loop ends.</summary>
+    public struct ArenaHardLoopBannerComponent { }
     /// <summary>XP count at the right end of the XP bar (ArenaXpLabelComponent holds the level on the left).</summary>
     public struct ArenaXpValueTextComponent { }
     /// <summary>HULL CRITICAL tag beside the hearts.</summary>
@@ -642,7 +650,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         /// <summary>Navigation stack for VECTOR's nested front-end screens.</summary>
         public int[] MenuHistory;
         public int MenuHistoryCount;
-        /// <summary>Arcade Hard Mode toggle (loadout screen). Saved with the other loadout fields.</summary>
+        /// <summary>Old Arcade Hard Mode toggle. Kept (loaded and saved as-is) only for the save format: Hard Mode is now the
+        /// second boss loop (ArenaHardMode) and nothing reads this.</summary>
         public bool HardMode;
 
         public ArenaMetaProgressionComponent()

@@ -13,6 +13,7 @@ using ECS_Base.Mechanics.Stats.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
+using ECS_Base.Mechanics.VectorArena.Story;
 using Microsoft.Xna.Framework;
 
 using ECS_Base.Mechanics.Navigation.Components;
@@ -33,10 +34,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
                 if (run.Wave < 5 || run.Wave % 5 != 0 || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
-                SpawnBoss(world, _arena, BossForWave(run.Wave), ArenaHardMode.BossesHard(world));
+                SpawnBoss(world, _arena, BossForWave(run.Wave), ArenaHardMode.BossesHardAtWave(world, run.Wave));
                 run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
+            UpdateHardLoop(world, deltaTime);
             // VOLTAGE: the wave-10 boss gone (defeated) clears the run's tier.
             ArenaVoltageRun.CheckCleared(world, HasBoss(world));
         }
@@ -48,8 +50,46 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>Arcade rotation: every 5th wave, Watcher, Divider, False Mind, King, Insect, then repeat.</summary>
         public static ArenaBossKind BossForWave(int wave) => (ArenaBossKind)((Math.Max(5, wave) / 5 - 1) % ArcadeBossCount);
 
-        /// <summary>The wave that schedules <paramref name="kind"/> first (sandbox uses it to summon a boss).</summary>
-        public static int WaveForBoss(ArenaBossKind kind) => ((int)kind + 1) * 5;
+        /// <summary>Waves in one pass through the rotation (the Insect closes it on wave 25).</summary>
+        public const int LoopWaves = ArcadeBossCount * 5;
+
+        /// <summary>Which pass through the boss rotation <paramref name="wave"/> belongs to (0-based; waves up to 29 are loop 0,
+        /// the wave-30 Watcher opens loop 1). Loop 1+ is Hard Mode.</summary>
+        public static int LoopForWave(int wave) => (Math.Max(5, wave) / 5 - 1) / ArcadeBossCount;
+
+        /// <summary>The wave that schedules <paramref name="kind"/> in loop <paramref name="loop"/> (sandbox / dev warp).</summary>
+        public static int WaveForBoss(ArenaBossKind kind, int loop = 0) => ((int)kind + 1) * 5 + Math.Max(0, loop) * LoopWaves;
+
+        /// <summary>Seconds the HARD MODE banner stays up.</summary>
+        public const float HardLoopBannerSeconds = 4.5f;
+
+        /// <summary>
+        /// The end of the first loop: once the wave-25 boss (Insect) has been spawned and is gone, the run enters Hard Mode
+        /// (announced once with a banner; the HUD tag shows HARD from then on). Ranked or not, but never in Story or the sandbox.
+        /// </summary>
+        private static void UpdateHardLoop(World world, float deltaTime)
+        {
+            if (ArenaStorySystem.IsInStoryRun(world) || ArenaSandboxTools.IsActive(world)) return;
+            bool bossUp = HasBoss(world);
+            foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
+            {
+                var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                bool changed = false;
+                if (!run.HardLoopReached && !run.IsGameOver && !bossUp && run.BossSpawnedWave >= LoopWaves)
+                {
+                    run.HardLoopReached = true;
+                    // Announced only at the real end of loop 1 (a dev warp straight to a loop-2 wave just enters it).
+                    if (run.BossSpawnedWave == LoopWaves) run.HardLoopBannerRemaining = HardLoopBannerSeconds;
+                    changed = true;
+                }
+                else if (run.HardLoopBannerRemaining > 0f)
+                {
+                    run.HardLoopBannerRemaining = Math.Max(0f, run.HardLoopBannerRemaining - deltaTime);
+                    changed = true;
+                }
+                if (changed) world.AddComponent(runEntity, run);
+            }
+        }
 
         /// <summary>Every boss (the sandbox lists them all).</summary>
         public static int BossCount => Enum.GetValues(typeof(ArenaBossKind)).Length;
@@ -70,7 +110,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
                 run.SpawnRemaining = 0;
-                if (IsInArcadeRotation(kind)) { run.Wave = WaveForBoss(kind); run.BossSpawnedWave = -1; }
+                // A HARD MODE rotation boss is fought on its loop-2 wave (the wave decides the variant outside the sandbox).
+                if (IsInArcadeRotation(kind)) { run.Wave = WaveForBoss(kind, hard ? 1 : 0); run.BossSpawnedWave = -1; }
                 else run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
@@ -88,7 +129,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaBossKind.Chorus: SpawnChorus(world, arena, hard); break;
                 default: SpawnPatternBoss(world, arena, kind, hard); break;
             }
-            if (hard && ArenaHardMode.BossesHard(world))
+            if (hard && ArenaHardMode.CreditsHardKills(world))
                 foreach (var entity in world.Query<ArenaBossComponent, CodexSubjectComponent>().ToList())
                 {
                     var subject = world.GetComponent<CodexSubjectComponent>(entity);
@@ -203,11 +244,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return boss;
         }
 
-        /// <summary>Codex tracking for a boss body: logged when it appears ("first fought"), fastest kill timed. Kills in
-        /// Arcade Hard Mode also count as "hard" (Story bosses built with hard numbers do not).</summary>
+        /// <summary>Codex tracking for a boss body: logged when it appears ("first fought"), fastest kill timed. HARD MODE
+        /// kills outside Story also count as "hard" (Story bosses built with hard numbers do not).</summary>
         internal static CodexSubjectComponent CodexSubject(World world, ArenaBossKind kind, bool hard) =>
             new CodexSubjectComponent(VectorCodexIds.Boss(VectorCodexIds.BossFor(kind)), countsKill: true, tracksTime: true, discoverOnSpawn: true,
-                variant: hard && ArenaHardMode.IsActive(world) ? VectorCodexHooks.HardVariant : null);
+                variant: hard && ArenaHardMode.CreditsHardKills(world) ? VectorCodexHooks.HardVariant : null);
 
         private static bool HasBoss(World world)
         {

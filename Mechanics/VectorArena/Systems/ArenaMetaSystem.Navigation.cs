@@ -32,7 +32,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// <summary>Menu screen stack, keyboard/gamepad grid navigation and mouse hit-testing.</summary>
     public partial class ArenaMetaSystem
     {
-        private static int NavigateLoadout(int selected, UISelectionCommandComponent command, bool isStory = false)
+        internal static int NavigateLoadout(int selected, UISelectionCommandComponent command, bool isStory = false)
         {
             if (isStory)
             {
@@ -62,40 +62,37 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 return selected;
             }
-            // 11 = the VOLTAGE selector (bottom-left): left/right change the tier there (UpdateLoadoutVoltage).
+            // Arcade: the slots, then the shop + module row, then the VOLTAGE selector (centred), then BEGIN ENDLESS RUN.
+            // On the selector, left/right change the tier (UpdateLoadoutVoltage), so only up/down leave it.
             if (selected == LoadoutVoltageEntry)
             {
-                if (command.Up) return 8;
+                if (command.Up) return 5;
                 if (command.Down) return 9;
                 return selected;
             }
             if (command.Left)
             {
-                if (selected == 9) return LoadoutVoltageEntry;
                 if (selected == 1) return 0; if (selected == 2) return 1;
                 if (selected >= 4 && selected <= 7) return selected - 1;
                 if (selected == 3) return 8;
-                if (selected == 10) return 9;
             }
             if (command.Right)
             {
                 if (selected == 0) return 1; if (selected == 1) return 2;
                 if (selected >= 3 && selected <= 6) return selected + 1;
                 if (selected == 8) return 3;
-                if (selected == 9) return 10;
             }
             if (command.Down)
             {
                 if (selected <= 2) return selected + 3;
-                if (selected >= 3 && selected <= 8) return 9;
+                if (selected >= 3 && selected <= 8) return LoadoutVoltageEntry;
             }
             if (command.Up)
             {
                 if (selected >= 3 && selected <= 5) return selected - 3;
                 if (selected >= 6 && selected <= 7) return 2;
                 if (selected == 8) return 0;
-                if (selected == 9) return 5;
-                if (selected == 10) return 7;
+                if (selected == 9) return LoadoutVoltageEntry;
             }
             return selected;
         }
@@ -162,7 +159,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 if (UIMenuGeometry.LoadoutShop(Screen).Contains(point)) return 8;
                 for (int i = 0; i < 5; i++) if (UIMenuGeometry.LoadoutMeta(Screen, i).Contains(point)) return i + 3;
-                if (UIMenuGeometry.LoadoutToggle(Screen).Contains(point)) return 10;
                 if (UIMenuGeometry.LoadoutStepper(Screen).Contains(point)) return LoadoutVoltageEntry;
                 return UIMenuGeometry.LoadoutLaunch(Screen).Contains(point) ? 9 : -1;
             }
