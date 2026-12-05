@@ -23,6 +23,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
         public void PlaySoundCue(Vector3 emitterPos, Vector3 listenerPos, SoundCueType cueType)
         {
+            if (ECS_Base.Mechanics.Audio.AudioOutput.Silent) return; // autoplay: never open a voice
             try
             {
                 // Calculate 3D Spatial Distance Attenuation & Panning

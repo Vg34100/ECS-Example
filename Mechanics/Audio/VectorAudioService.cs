@@ -63,10 +63,21 @@ namespace ECS_Base.Mechanics.Audio
 
         private static float EffectiveSfxVolume => Muted ? 0f : Math.Clamp(MasterVolume * SfxVolume, 0f, 1f);
 
+        private static double _lastLaserTime = -1.0;
+
+        /// <summary>
+        /// Player shot. Quieter than before and rate-limited: shots closer than 45 ms share one sound (rapid fire and
+        /// multi-shot weapons used to stack into a buzz), and fast sustained fire is ducked a little more.
+        /// </summary>
         public static void PlayLaser(float pitch = 0f, float pan = 0f)
         {
-            float randomizedPitch = pitch != 0f ? pitch : ((float)Random.Shared.NextDouble() * 0.24f - 0.12f);
-            Play(_laser, EffectiveSfxVolume * 0.46f, randomizedPitch, pan);
+            double now = Environment.TickCount64 / 1000.0;
+            double gap = _lastLaserTime < 0 ? 1.0 : now - _lastLaserTime;
+            if (gap < 0.045) return;
+            _lastLaserTime = now;
+            float duck = gap < 0.12 ? 0.75f : 1f;
+            float randomizedPitch = pitch != 0f ? pitch : ((float)Random.Shared.NextDouble() * 0.12f - 0.06f);
+            Play(_laser, EffectiveSfxVolume * 0.30f * duck, randomizedPitch, pan);
         }
 
         public static void PlayExplosion(float volumeMod = 1f, float pitch = 0f) => Play(_explosion, EffectiveSfxVolume * volumeMod * 0.85f, pitch, 0f);
@@ -108,7 +119,7 @@ namespace ECS_Base.Mechanics.Audio
         private static void Play(SoundEffect sfx, float volume, float pitch, float pan)
         {
             if (!_initialized) Initialize();
-            if (sfx == null || volume <= 0.001f) return;
+            if (sfx == null || volume <= 0.001f || AudioOutput.Silent) return;
             try
             {
                 sfx.Play(Math.Clamp(volume, 0f, 1f), Math.Clamp(pitch, -1f, 1f), Math.Clamp(pan, -1f, 1f));

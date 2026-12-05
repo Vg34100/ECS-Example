@@ -11,23 +11,32 @@ namespace ECS_Base.Mechanics.Audio
     {
         private const int SampleRate = 44100;
 
-        public static byte[] GenerateLaserPcm(float duration = 0.12f, float startFreq = 950f, float endFreq = 220f)
+        /// <summary>
+        /// Player shot. Softened 2026-12-04 (the old one was a raw sawtooth from 950 Hz at near full scale, harsh at
+        /// high fire rates): mostly triangle with a little saw for bite, a gentle low-pass, a 3 ms attack (no click),
+        /// an exponential tail and lower, shorter sweep.
+        /// </summary>
+        public static byte[] GenerateLaserPcm(float duration = 0.085f, float startFreq = 720f, float endFreq = 260f)
         {
             int totalSamples = (int)(SampleRate * duration);
             byte[] buffer = new byte[totalSamples * 2];
             double phase = 0.0;
+            float filtered = 0f;
+            int attack = Math.Max(1, (int)(SampleRate * 0.003f));
 
             for (int i = 0; i < totalSamples; i++)
             {
                 float t = (float)i / totalSamples;
-                float currentFreq = Lerp(startFreq, endFreq, t * t);
+                float currentFreq = Lerp(startFreq, endFreq, 1f - (1f - t) * (1f - t));
                 phase += 2.0 * Math.PI * currentFreq / SampleRate;
+                double cycle = phase / (2.0 * Math.PI);
+                float saw = (float)(2.0 * (cycle - Math.Floor(cycle + 0.5)));
+                float triangle = 2f * MathF.Abs(saw) - 1f;
+                float raw = triangle * 0.8f + saw * 0.2f;
+                filtered = Lerp(filtered, raw, 0.35f); // one-pole low-pass: takes the fizz off the top
+                float envelope = MathF.Min(1f, i / (float)attack) * MathF.Exp(-4.2f * t) * (1f - t);
 
-                // Triangle / Sawtooth wave blend for arcade bite
-                float sampleValue = (float)(2.0 * (phase / (2.0 * Math.PI) - Math.Floor(phase / (2.0 * Math.PI) + 0.5)));
-                float envelope = (1.0f - t); // Linear decay
-
-                short sample = (short)(sampleValue * envelope * 24000);
+                short sample = (short)(filtered * envelope * 15000);
                 buffer[i * 2] = (byte)(sample & 0xFF);
                 buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
             }
@@ -35,7 +44,7 @@ namespace ECS_Base.Mechanics.Audio
             return buffer;
         }
 
-        public static SoundEffect CreateLaser(float duration = 0.12f, float startFreq = 950f, float endFreq = 220f)
+        public static SoundEffect CreateLaser(float duration = 0.085f, float startFreq = 720f, float endFreq = 260f)
         {
             return new SoundEffect(GenerateLaserPcm(duration, startFreq, endFreq), SampleRate, AudioChannels.Mono);
         }

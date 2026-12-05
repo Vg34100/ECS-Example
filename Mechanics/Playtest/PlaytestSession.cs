@@ -52,6 +52,7 @@ namespace ECS_Base.Mechanics.Playtest
                 foreach (var file in Directory.GetFiles(SaveLocation.Default, "*.json"))
                     File.Copy(file, Path.Combine(saves, Path.GetFileName(file)));
             SaveLocation.Root = saves;
+            ECS_Base.Mechanics.Audio.AudioOutput.Silent = true; // no sound at all, not just volume 0
             Environment.SetEnvironmentVariable("SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN", "1");
         }
 
