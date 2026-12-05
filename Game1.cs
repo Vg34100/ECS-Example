@@ -37,6 +37,7 @@ namespace ECS_Base
         private readonly PlaytestSession _playtest;
         /// <summary>Set when the prototype ships as its own game: no test-bed quit/restart keys.</summary>
         private readonly IGameIdentity _identity;
+        private bool _debugDumpWritten;
 
         /// <summary>Every prototype is laid out for this frame; larger windows/fullscreen show it scaled and letterboxed.</summary>
         public const int VirtualWidth = 1280, VirtualHeight = 720;
@@ -159,6 +160,7 @@ namespace ECS_Base
 
         private void Restart()
         {
+            var restartTimer = System.Diagnostics.Stopwatch.StartNew();
             _systemManager?.Clear();
 
             // Clear existing entities
@@ -179,9 +181,9 @@ namespace ECS_Base
 
             var afterRestart = _afterRestart;
             _afterRestart = null;
-            Initialize();
-            LoadContent();
+            Initialize(); // base.Initialize() already calls LoadContent (restarts used to load everything twice)
             afterRestart?.Invoke(_world);
+            System.Console.WriteLine($"[restart] {restartTimer.ElapsedMilliseconds} ms");
         }
 
         /// <summary>
@@ -275,7 +277,10 @@ namespace ECS_Base
                 LevelManagerSystem.LoadAllLevels(_world, levelsPath, GraphicsDevice);
             }
 
-            // Debug info
+            // Debug info: first load only (restarts used to spend seconds here: one file open per dumped line).
+            if (_debugDumpWritten) return;
+            _debugDumpWritten = true;
+            var dump = new System.Text.StringBuilder();
             System.Console.WriteLine("=== System Info ===");
             _systemManager.PrintSystemInfo();
             System.Console.WriteLine("=== Component Stats ===");
@@ -284,28 +289,29 @@ namespace ECS_Base
 
             // Write detailed entity info to debug file
             var debugPath = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "debug.txt");
-            System.IO.File.AppendAllText(debugPath, $"\n=== After LoadContent ===\n");
-            System.IO.File.AppendAllText(debugPath, $"Total entities: {_world.GetEntities().Count}\n");
+            dump.Append($"\n=== After LoadContent ===\n");
+            dump.Append($"Total entities: {_world.GetEntities().Count}\n");
 
             foreach (var entity in _world.GetEntities())
             {
-                System.IO.File.AppendAllText(debugPath, $"\nEntity {entity.Id}:\n");
+                dump.Append($"\nEntity {entity.Id}:\n");
 
                 if (_world.TryGetComponent<ECS_Base.Mechanics.Movement.Components.PositionComponent>(entity, out var pos))
-                    System.IO.File.AppendAllText(debugPath, $"  Position: ({pos.Value.X}, {pos.Value.Y})\n");
+                    dump.Append($"  Position: ({pos.Value.X}, {pos.Value.Y})\n");
 
                 if (_world.TryGetComponent<ECS_Base.Mechanics.Rendering.Components.ShapeComponent>(entity, out var shape))
-                    System.IO.File.AppendAllText(debugPath, $"  Shape: {shape.Type}, Color: {shape.Color}, Size: {shape.Size}\n");
+                    dump.Append($"  Shape: {shape.Type}, Color: {shape.Color}, Size: {shape.Size}\n");
 
                 if (_world.TryGetComponent<ECS_Base.Mechanics.Camera.Components.CameraComponent>(entity, out var cam))
-                    System.IO.File.AppendAllText(debugPath, $"  Camera: Pos({cam.Position.X}, {cam.Position.Y}), Zoom: {cam.Zoom}\n");
+                    dump.Append($"  Camera: Pos({cam.Position.X}, {cam.Position.Y}), Zoom: {cam.Zoom}\n");
 
                 if (_world.TryGetComponent<ECS_Base.Mechanics.Level.Components.LevelComponent>(entity, out var level))
-                    System.IO.File.AppendAllText(debugPath, $"  Level: {level.LevelData.Identifier}\n");
+                    dump.Append($"  Level: {level.LevelData.Identifier}\n");
 
                 if (_world.TryGetComponent<ECS_Base.Mechanics.PlayerController.Components.PlayerComponent>(entity, out var player))
-                    System.IO.File.AppendAllText(debugPath, $"  Player: Speed={player.MoveSpeed}, Jump={player.JumpForce}\n");
+                    dump.Append($"  Player: Speed={player.MoveSpeed}, Jump={player.JumpForce}\n");
             }
+            System.IO.File.AppendAllText(debugPath, dump.ToString());
         }
 
         protected override void Update(GameTime gameTime)

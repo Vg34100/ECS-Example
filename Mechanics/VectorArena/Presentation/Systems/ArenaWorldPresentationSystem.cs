@@ -42,22 +42,34 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly CameraSystem _cameraSystem;
         private readonly Rectangle _arena;
 
+        private static readonly System.Collections.Generic.Dictionary<GraphicsDevice, Texture2D[]> _maskCache = new System.Collections.Generic.Dictionary<GraphicsDevice, Texture2D[]>();
+
         public ArenaVisualSystem(GraphicsDevice graphicsDevice, CameraSystem cameraSystem, Rectangle arena)
         {
             _graphicsDevice = graphicsDevice;
             _spriteBatch = new SpriteBatch(graphicsDevice);
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
-            _trailBrush = CreateTrailBrush(graphicsDevice);
-            _triangleMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Triangle);
-            _diamondMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Diamond);
-            _octagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Octagon);
-            _circleMask = CreatePremultipliedCircleMask(graphicsDevice);
-            _pentagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Pentagon);
-            _hexagonMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Hexagon);
-            _plusMask = CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Plus);
-            _roundedSquareMask = CreateRoundedSquareMask(graphicsDevice);
-            _cornerMask = CreateCornerMask(graphicsDevice);
+            // Generated masks are kept across world restarts (rebuilding them cost ~0.6 s every return to the menu).
+            if (!_maskCache.TryGetValue(graphicsDevice, out var masks) || masks[0].IsDisposed)
+            {
+                masks = new[]
+                {
+                    CreateTrailBrush(graphicsDevice),
+                    CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Triangle),
+                    CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Diamond),
+                    CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Octagon),
+                    CreatePremultipliedCircleMask(graphicsDevice),
+                    CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Pentagon),
+                    CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Hexagon),
+                    CreatePremultipliedGlyphMask(graphicsDevice, ArenaGlyphType.Plus),
+                    CreateRoundedSquareMask(graphicsDevice),
+                    CreateCornerMask(graphicsDevice)
+                };
+                _maskCache[graphicsDevice] = masks;
+            }
+            _trailBrush = masks[0]; _triangleMask = masks[1]; _diamondMask = masks[2]; _octagonMask = masks[3]; _circleMask = masks[4];
+            _pentagonMask = masks[5]; _hexagonMask = masks[6]; _plusMask = masks[7]; _roundedSquareMask = masks[8]; _cornerMask = masks[9];
             _cameraSystem = cameraSystem;
             _arena = arena;
         }

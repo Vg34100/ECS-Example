@@ -1153,50 +1153,48 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private static Texture2D CreateTrianglePreviewMask(GraphicsDevice graphicsDevice)
         {
-            const int size = 256, samples = 3; // big: card icons are drawn up to ~350 px on a 1440p screen
-            var pixels = new Color[size * size];
-            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            Vector2 center = new Vector2(0f, .16f);
+            Vector2[] triangle =
             {
-                int covered = 0;
-                for (int sy = 0; sy < samples; sy++) for (int sx = 0; sx < samples; sx++)
-                {
-                    float px = ((x + (sx + .5f) / samples) / size) * 2f - 1f;
-                    float py = ((y + (sy + .5f) / samples) / size) * 2f - 1f;
-                    Vector2 center = new Vector2(0f, .16f);
-                    Vector2[] triangle =
-                    {
-                        Vector2.Lerp(new Vector2(0f, -.64f), center, .13f),
-                        Vector2.Lerp(new Vector2(.705f, .58f), center, .13f),
-                        Vector2.Lerp(new Vector2(-.705f, .58f), center, .13f)
-                    };
-                    if (IsRoundedPolygon(new Vector2(px, py), triangle, .105f)) covered++;
-                }
-                byte alpha = (byte)(covered * 255 / (samples * samples));
-                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
-            }
-            // Mipmapped: drawn from ~28 px (HUD) to a few hundred (cards, native resolution).
-            return Rendering.RenderResolution.CreateMipmappedTexture(graphicsDevice, size, pixels);
+                Vector2.Lerp(new Vector2(0f, -.64f), center, .13f),
+                Vector2.Lerp(new Vector2(.705f, .58f), center, .13f),
+                Vector2.Lerp(new Vector2(-.705f, .58f), center, .13f)
+            };
+            return CachedMask(graphicsDevice, "triangle", point => IsRoundedPolygon(point, triangle, .105f));
         }
 
-        private static Texture2D CreatePreviewMask(GraphicsDevice graphicsDevice, UIPreviewShape shape)
+        // Generated masks survive world restarts (each restart builds a new UI; regenerating ~20 masks cost seconds).
+        private static readonly System.Collections.Generic.Dictionary<(GraphicsDevice, string), Texture2D> _maskCache = new();
+
+        /// <summary>256px anti-aliased mask (3x3 samples per pixel), rows rendered in parallel, mipmapped, cached per device.</summary>
+        private static Texture2D CachedMask(GraphicsDevice graphicsDevice, string key, Func<Vector2, bool> inside)
         {
+            if (_maskCache.TryGetValue((graphicsDevice, key), out var cached) && !cached.IsDisposed) return cached;
             const int size = 256, samples = 3; // big: card icons are drawn up to ~350 px on a 1440p screen
             var pixels = new Color[size * size];
-            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            System.Threading.Tasks.Parallel.For(0, size, y =>
             {
-                int covered = 0;
-                for (int sy = 0; sy < samples; sy++) for (int sx = 0; sx < samples; sx++)
+                for (int x = 0; x < size; x++)
                 {
-                    float px = ((x + (sx + .5f) / samples) / size) * 2f - 1f;
-                    float py = ((y + (sy + .5f) / samples) / size) * 2f - 1f;
-                    if (IsInsidePreviewShape(new Vector2(px, py), shape)) covered++;
+                    int covered = 0;
+                    for (int sy = 0; sy < samples; sy++) for (int sx = 0; sx < samples; sx++)
+                    {
+                        float px = ((x + (sx + .5f) / samples) / size) * 2f - 1f;
+                        float py = ((y + (sy + .5f) / samples) / size) * 2f - 1f;
+                        if (inside(new Vector2(px, py))) covered++;
+                    }
+                    byte alpha = (byte)(covered * 255 / (samples * samples));
+                    pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
                 }
-                byte alpha = (byte)(covered * 255 / (samples * samples));
-                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
-            }
+            });
             // Mipmapped: drawn from ~28 px (HUD) to a few hundred (cards, native resolution).
-            return Rendering.RenderResolution.CreateMipmappedTexture(graphicsDevice, size, pixels);
+            var texture = Rendering.RenderResolution.CreateMipmappedTexture(graphicsDevice, size, pixels);
+            _maskCache[(graphicsDevice, key)] = texture;
+            return texture;
         }
+
+        private static Texture2D CreatePreviewMask(GraphicsDevice graphicsDevice, UIPreviewShape shape) =>
+            CachedMask(graphicsDevice, shape.ToString(), point => IsInsidePreviewShape(point, shape));
 
         private static bool IsInsidePreviewShape(Vector2 point, UIPreviewShape shape)
         {

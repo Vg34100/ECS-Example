@@ -13,9 +13,13 @@ namespace ECS_Base.Mechanics.Core
         private List<(object system, MethodInfo updateMethod)> _updateSystems = new List<(object, MethodInfo)>();
         private List<(object system, MethodInfo drawMethod)> _drawSystems = new List<(object, MethodInfo)>();
 
+        // Startup profiling: time since the previous AddSystem (mostly this system's constructor). Slow ones are logged.
+        private static readonly System.Diagnostics.Stopwatch _addTimer = System.Diagnostics.Stopwatch.StartNew();
         public T AddSystem<T>(T system) where T : class
         {
             _systems.Add(system);
+            long sinceLast = _addTimer.ElapsedMilliseconds; _addTimer.Restart();
+            if (sinceLast > 40) Console.WriteLine($"[startup] {sinceLast} ms before {system.GetType().Name}");
 
             // Check for Update method using reflection
             var updateMethod = system.GetType().GetMethod("Update");
