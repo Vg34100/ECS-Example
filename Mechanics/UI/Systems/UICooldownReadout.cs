@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using ECS_Base.Mechanics.UI.Components;
+using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.UI.Systems
 {
@@ -18,6 +19,22 @@ namespace ECS_Base.Mechanics.UI.Systems
         public static float Charged01(float remaining, float total) => 1f - Remaining01(remaining, total);
 
         public static bool IsReady(float remaining) => remaining <= 0f;
+
+        /// <summary>The dark icon well of a card: a square on the left, or the lower part of a compact card.</summary>
+        public static Rectangle IconWell(Rectangle bounds, bool compact) => compact
+            ? new Rectangle(bounds.X + 4, bounds.Y + 22, bounds.Width - 8, bounds.Height - 26)
+            : new Rectangle(bounds.X + 5, bounds.Y + 5, bounds.Height - 10, bounds.Height - 10);
+
+        /// <summary>Width reserved for the seconds readout at the right end of a full card's name line.</summary>
+        public const int SecondsWidth = 34;
+
+        /// <summary>
+        /// Where the seconds-left number goes. Full cards: the right end of the name line, clear of the icon
+        /// (the name is shortened to make room). Compact cards: the icon well itself (the icon is hidden while it shows).
+        /// </summary>
+        public static Rectangle SecondsBox(Rectangle bounds, bool compact) => compact
+            ? IconWell(bounds, true)
+            : new Rectangle(bounds.Right - 8 - SecondsWidth, bounds.Y + 27, SecondsWidth, 22);
 
         /// <summary>"7", "2.4", "0.3": whole seconds (rounded up) from 3 s, tenths below. Empty when ready.</summary>
         public static string SecondsText(float remaining)
