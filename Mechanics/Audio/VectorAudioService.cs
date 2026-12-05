@@ -13,6 +13,8 @@ namespace ECS_Base.Mechanics.Audio
         public static float SfxVolume { get; set; } = 0.90f;
         public static float MusicVolume { get; set; } = 0.70f;
         public static bool Muted { get; set; } = false;
+        /// <summary>Settings > Audio > Reactive Music: enemies bring in music layers, kills play notes on the beat.</summary>
+        public static bool ReactiveMusic { get; set; } = true;
         /// <summary>Music sits under the effects: the music bus is scaled by this before Master x Music.</summary>
         public const float MusicBus = .6f;
 

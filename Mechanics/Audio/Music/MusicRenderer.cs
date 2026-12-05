@@ -13,10 +13,26 @@ namespace ECS_Base.Mechanics.Audio.Music
         /// <summary>Gain applied to reach the track's target peak (diagnostics).</summary>
         public float NormalizationGain { get; }
 
-        public RenderedTrack(string name, int loopFrames, MusicStem[] stems, short[][] stemSamples, float normalizationGain)
+        /// <summary>Exact frames per sequencer step (steps tile the loop).</summary>
+        public double FramesPerStep { get; }
+        public int StepsPerBeat { get; }
+        public int BeatsPerBar { get; }
+        public MusicHarmony Harmony { get; }
+        public double FramesPerBeat => FramesPerStep * StepsPerBeat;
+        public double FramesPerBar => FramesPerBeat * BeatsPerBar;
+        public int BeatCount => (int)Math.Round(LoopFrames / FramesPerBeat);
+
+        public RenderedTrack(string name, int loopFrames, MusicStem[] stems, short[][] stemSamples, float normalizationGain,
+            double framesPerStep = 0, int stepsPerBeat = 4, int beatsPerBar = 4, MusicHarmony harmony = null)
         {
             Name = name; LoopFrames = loopFrames; Stems = stems; StemSamples = stemSamples; NormalizationGain = normalizationGain;
+            StepsPerBeat = Math.Max(1, stepsPerBeat); BeatsPerBar = Math.Max(1, beatsPerBar);
+            FramesPerStep = framesPerStep > 0 ? framesPerStep : loopFrames / (double)(StepsPerBeat * BeatsPerBar);
+            Harmony = harmony;
         }
+
+        /// <summary>Loop frame where beat <paramref name="beat"/> starts.</summary>
+        public int BeatFrame(int beat) => (int)Math.Round(beat * FramesPerBeat);
 
         public double LoopSeconds => LoopFrames / (double)MusicTrack.SampleRate;
         public long MemoryBytes { get { long total = 0; foreach (var s in StemSamples) total += s.LongLength * 2; return total; } }
@@ -88,7 +104,31 @@ namespace ECS_Base.Mechanics.Audio.Music
                 stems[s] = pcm;
             }
             var stemDefs = track.Stems.Count > 0 ? track.Stems.ToArray() : new[] { new MusicStem("main") };
-            return new RenderedTrack(track.Name, loop, stemDefs, stems, gain);
+            return new RenderedTrack(track.Name, loop, stemDefs, stems, gain, framesPerStep, track.StepsPerBeat, track.BeatsPerBar, track.Harmony);
+        }
+
+        /// <summary>Renders <paramref name="oneShot"/> once per pitch of its range (velocity 1, unity gain: the mixer applies both).</summary>
+        public static RenderedOneShot RenderOneShot(MusicOneShot oneShot)
+        {
+            int low = oneShot.LowestPitch, high = Math.Max(low, oneShot.HighestPitch);
+            var patch = oneShot.Patch ?? new SynthPatch();
+            int gate = Math.Max(1, (int)Math.Round(oneShot.NoteSeconds * SampleRate));
+            int frames = gate + Math.Max(16, (int)(patch.Release * SampleRate)) + 16;
+            var notes = new float[high - low + 1][];
+            for (int pitch = low; pitch <= high; pitch++)
+            {
+                var l = new float[frames];
+                var r = new float[frames];
+                var target = new VoiceTarget(l, r, null, 0, frames, oneShot.Pan, 0f, null, 0f);
+                RenderSynth(patch, new MusicNote(0, 1, pitch, 1f), gate, 1f, Hash(0xA11CEu, (uint)pitch), target);
+                // Trim the silent tail so the voice frees as soon as it is inaudible.
+                int length = frames;
+                while (length > 1 && Math.Abs(l[length - 1]) < 1e-5f && Math.Abs(r[length - 1]) < 1e-5f) length--;
+                var pcm = new float[length * 2];
+                for (int i = 0; i < length; i++) { pcm[i * 2] = l[i]; pcm[i * 2 + 1] = r[i]; }
+                notes[pitch - low] = pcm;
+            }
+            return new RenderedOneShot(oneShot, notes);
         }
 
         /// <summary>Per-frame duck shape: 0 -> 1 over 5 ms at each beat, then exponential recovery.</summary>

@@ -32,8 +32,31 @@ namespace ECS_Base.Mechanics.Audio.Systems
             foreach (var entity in world.Query<MusicCueComponent>()) { cue = world.GetComponent<MusicCueComponent>(entity); break; }
             _player.Play(cue.Track);
             _player.SetIntensity(cue.Intensity);
+            ForwardReactive(world, _player);
             _duck = SmoothDuck(_duck, Math.Clamp(cue.Duck, 0f, 1f), deltaTime);
             _player.Update(Math.Clamp(_volume() * _duck, 0f, 1f));
+        }
+
+        /// <summary>
+        /// Presence levels and queued one-shots go to the player. A world without a
+        /// <see cref="MusicPresenceComponent"/> gets the plain (non-reactive) arrangement.
+        /// </summary>
+        public static void ForwardReactive(World world, ProceduralMusicPlayer player)
+        {
+            var presence = new MusicPresenceComponent(false, null, null);
+            foreach (var entity in world.Query<MusicPresenceComponent>()) { presence = world.GetComponent<MusicPresenceComponent>(entity); break; }
+            player.SetPresenceEnabled(presence.Enabled);
+            if (presence.Keys != null && presence.Levels != null)
+                for (int i = 0; i < presence.Keys.Length && i < presence.Levels.Length; i++)
+                    player.SetPresence(presence.Keys[i], presence.Enabled ? presence.Levels[i] : 0f);
+            player.SetOneShotGain(presence.OneShotGain);
+            foreach (var entity in world.Query<MusicOneShotQueueComponent>())
+            {
+                var queue = world.GetComponent<MusicOneShotQueueComponent>(entity).Pending;
+                if (queue == null || queue.Count == 0) continue;
+                if (presence.Enabled) foreach (var request in queue) player.Trigger(request);
+                queue.Clear();
+            }
         }
 
         /// <summary>Moves the duck level toward its target at 2 units per second.</summary>

@@ -43,10 +43,23 @@ namespace ECS_Base.Mechanics.Audio.Music
         public float StemFadeSeconds { get => _mixer.StemFadeSeconds; set { lock (_sync) _mixer.StemFadeSeconds = value; } }
 
         /// <summary>Renders each track on the thread pool (once). Safe to call before the game window exists.</summary>
-        public Task LoadAsync(IEnumerable<MusicTrack> tracks)
+        public Task LoadAsync(IEnumerable<MusicTrack> tracks, IEnumerable<MusicOneShot> oneShots = null)
         {
             if (_loading != null) return _loading;
             var jobs = new List<Task>();
+            foreach (var oneShot in oneShots ?? Array.Empty<MusicOneShot>())
+            {
+                var o = oneShot;
+                jobs.Add(Task.Run(() =>
+                {
+                    try
+                    {
+                        var rendered = MusicRenderer.RenderOneShot(o);
+                        lock (_sync) _mixer.RegisterOneShot(rendered);
+                    }
+                    catch (Exception ex) { Console.WriteLine($"[music] render of one-shot {o.Name} failed: {ex.Message}"); }
+                }));
+            }
             foreach (var track in tracks)
             {
                 var t = track;
@@ -69,6 +82,30 @@ namespace ECS_Base.Mechanics.Audio.Music
         public void Play(string name, float fadeSeconds = -1f) { lock (_sync) _mixer.Play(name, fadeSeconds); }
 
         public void SetIntensity(float intensity) { lock (_sync) _mixer.Intensity = Math.Clamp(intensity, 0f, 1f); }
+
+        /// <summary>Reactive layers on/off (off = presence stems use their intensity fallback, one-shots are ignored).</summary>
+        public void SetPresenceEnabled(bool enabled) { lock (_sync) _mixer.PresenceEnabled = enabled; }
+
+        public void SetPresence(string key, float level) { lock (_sync) _mixer.SetPresence(key, level); }
+
+        public void SetOneShotGain(float gain) { lock (_sync) _mixer.OneShotGain = gain; }
+
+        /// <summary>Queues a quantized one-shot note (see <see cref="MusicMixer.Trigger"/>). False when dropped.</summary>
+        public bool Trigger(MusicOneShotRequest request) { lock (_sync) return _mixer.Trigger(request); }
+
+        /// <summary>
+        /// Where the audible music is: the mixer playhead minus the audio still queued in the stream.
+        /// Note that one-shots can only land after the queued audio (~<see cref="BlocksAhead"/> blocks).
+        /// </summary>
+        public MusicClock Clock()
+        {
+            lock (_sync)
+            {
+                long queued = 0;
+                try { if (_instance != null) queued = (long)_instance.PendingBufferCount * BlockFrames; } catch { }
+                return _mixer.GetClock(queued);
+            }
+        }
 
         /// <summary>Call once per frame from the game thread: applies volume and keeps the stream fed.</summary>
         public void Update(float volume)

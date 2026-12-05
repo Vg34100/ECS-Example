@@ -55,6 +55,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 
         public System.Collections.Generic.IReadOnlyList<MusicTrack> MusicTracks => VectorMusicTracks.All;
         public System.Collections.Generic.IReadOnlyList<MusicShowcaseRender> MusicShowcase => VectorMusicTracks.Showcase();
+        public System.Collections.Generic.IReadOnlyList<MusicOneShot> MusicOneShots => VectorReactiveMusic.OneShots;
 
         public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.VectorArena.Playtest.VectorPlaytestBot(name, scenario);
 

@@ -16,12 +16,35 @@ namespace ECS_Base.Mechanics.Audio.Music
         public MusicCue(double at, string track, float intensity) { At = at; Track = track; Intensity = intensity; }
     }
 
+    /// <summary>At <see cref="At"/> seconds set the presence level of a reactive layer.</summary>
+    public readonly struct MusicPresenceCue
+    {
+        public readonly double At;
+        public readonly string Key;
+        public readonly float Level;
+        public MusicPresenceCue(double at, string key, float level) { At = at; Key = key; Level = level; }
+    }
+
+    /// <summary>At <see cref="At"/> seconds a game event asks for a quantized one-shot note.</summary>
+    public readonly struct MusicOneShotCue
+    {
+        public readonly double At;
+        public readonly MusicOneShotRequest Request;
+        /// <summary>One-shot gain at that moment (e.g. ducked under a boss).</summary>
+        public readonly float Gain;
+        public MusicOneShotCue(double at, MusicOneShotRequest request, float gain = 1f) { At = at; Request = request; Gain = gain; }
+    }
+
     /// <summary>A WAV file to produce: a list of cues mixed for <see cref="Seconds"/> seconds.</summary>
     public sealed class MusicShowcaseRender
     {
         public string FileName;
         public double Seconds;
         public MusicCue[] Cues;
+        /// <summary>Reactive layers on (presence cues and one-shots apply) or off (plain arrangement).</summary>
+        public bool PresenceEnabled;
+        public MusicPresenceCue[] Presence;
+        public MusicOneShotCue[] OneShots;
 
         /// <summary>One track at a fixed intensity for <paramref name="loops"/> loops (the seams are audible in the middle).</summary>
         public static MusicShowcaseRender Loop(string fileName, MusicTrack track, float intensity, int loops = 2) =>
@@ -33,12 +56,15 @@ namespace ECS_Base.Mechanics.Audio.Music
     {
         IReadOnlyList<MusicTrack> MusicTracks { get; }
         IReadOnlyList<MusicShowcaseRender> MusicShowcase { get; }
+        /// <summary>Quantized one-shots used by the showcase timelines (optional).</summary>
+        IReadOnlyList<MusicOneShot> MusicOneShots => Array.Empty<MusicOneShot>();
     }
 
     /// <summary>Offline rendering to 16-bit stereo WAV through the same <see cref="MusicMixer"/> the game uses.</summary>
     public static class MusicShowcase
     {
-        public static void RenderAll(IMusicShowcase source, string outputDirectory)
+        /// <param name="filter">Only renders whose file name contains this text (null = all).</param>
+        public static void RenderAll(IMusicShowcase source, string outputDirectory, string filter = null)
         {
             Directory.CreateDirectory(outputDirectory);
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -49,9 +75,13 @@ namespace ECS_Base.Mechanics.Audio.Music
             foreach (var track in rendered)
                 Console.WriteLine($"[music]   {track.Name}: {track.LoopSeconds:0.00}s loop, {track.Stems.Length} stems, seam jump {SeamJump(track):0.0000}, normalize x{track.NormalizationGain:0.000}");
 
+            var oneShots = source.MusicOneShots.Select(MusicRenderer.RenderOneShot).ToArray();
+            foreach (var o in oneShots) Console.WriteLine($"[music]   one-shot {o.Name}: {o.MemoryBytes / 1024.0:0} KB");
+
             foreach (var render in source.MusicShowcase)
             {
-                var mix = Mix(rendered, render);
+                if (!string.IsNullOrEmpty(filter) && !render.FileName.Contains(filter)) continue;
+                var mix = Mix(rendered, render, oneShots);
                 string path = Path.Combine(outputDirectory, render.FileName);
                 int frames = mix.Length / 2;
                 WriteWav(path, mix, frames);
@@ -61,26 +91,45 @@ namespace ECS_Base.Mechanics.Audio.Music
         }
 
         /// <summary>Mixes a showcase render with a fresh mixer (crossfades and stem fades included).</summary>
-        public static float[] Mix(IEnumerable<RenderedTrack> tracks, MusicShowcaseRender render)
+        public static float[] Mix(IEnumerable<RenderedTrack> tracks, MusicShowcaseRender render, IEnumerable<RenderedOneShot> oneShots = null)
         {
             var mixer = new MusicMixer();
             foreach (var t in tracks) mixer.Register(t);
+            foreach (var shot in oneShots ?? Array.Empty<RenderedOneShot>()) mixer.RegisterOneShot(shot);
+            mixer.PresenceEnabled = render.PresenceEnabled;
             int total = (int)Math.Round(render.Seconds * MusicTrack.SampleRate);
             var output = new float[total * 2];
             var block = new float[1024 * 2];
             var cues = render.Cues.OrderBy(c => c.At).ToArray();
-            int cue = 0;
+            var presence = (render.Presence ?? Array.Empty<MusicPresenceCue>()).OrderBy(c => c.At).ToArray();
+            var shots = (render.OneShots ?? Array.Empty<MusicOneShotCue>()).OrderBy(c => c.At).ToArray();
+            int cue = 0, p = 0, o = 0;
             int frame = 0;
+            static int FrameOf(double at) => (int)(at * MusicTrack.SampleRate);
             while (frame < total)
             {
-                while (cue < cues.Length && cues[cue].At * MusicTrack.SampleRate <= frame)
+                while (cue < cues.Length && FrameOf(cues[cue].At) <= frame)
                 {
                     mixer.Intensity = cues[cue].Intensity;
                     mixer.Play(cues[cue].Track, frame == 0 ? 0f : -1f);
                     cue++;
                 }
+                while (p < presence.Length && FrameOf(presence[p].At) <= frame)
+                {
+                    if (render.PresenceEnabled) mixer.SetPresence(presence[p].Key, presence[p].Level);
+                    p++;
+                }
+                while (o < shots.Length && FrameOf(shots[o].At) <= frame)
+                {
+                    if (render.PresenceEnabled) { mixer.OneShotGain = shots[o].Gain; mixer.Trigger(shots[o].Request); }
+                    o++;
+                }
                 int frames = Math.Min(1024, total - frame);
-                if (cue < cues.Length) frames = Math.Max(1, Math.Min(frames, (int)(cues[cue].At * MusicTrack.SampleRate) - frame));
+                int next = int.MaxValue;
+                if (cue < cues.Length) next = Math.Min(next, FrameOf(cues[cue].At));
+                if (p < presence.Length) next = Math.Min(next, FrameOf(presence[p].At));
+                if (o < shots.Length) next = Math.Min(next, FrameOf(shots[o].At));
+                if (next != int.MaxValue) frames = Math.Max(1, Math.Min(frames, next - frame));
                 mixer.Mix(block, frames);
                 Array.Copy(block, 0, output, frame * 2, frames * 2);
                 frame += frames;

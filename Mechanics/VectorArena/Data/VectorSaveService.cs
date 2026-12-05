@@ -109,6 +109,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             VectorAudioService.SfxVolume = _currentSettings.SfxVolume;
             VectorAudioService.MusicVolume = _currentSettings.MusicVolume;
             VectorAudioService.Muted = _currentSettings.Muted;
+            VectorAudioService.ReactiveMusic = _currentSettings.ReactiveMusic;
             VectorControls.LoadFrom(_currentSettings);
         }
 
