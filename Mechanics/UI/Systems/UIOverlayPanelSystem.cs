@@ -9,7 +9,7 @@ using System;
 
 namespace ECS_Base.Mechanics.UI.Systems
 {
-    public class UIOverlayPanelSystem
+    public partial class UIOverlayPanelSystem
     {
         private readonly Texture2D _pixel;
         private readonly Texture2D _trianglePreviewMask;
@@ -53,6 +53,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawContextPrompts(world, spriteBatch, defaultFont);
             DrawTutorialPrompts(world, spriteBatch, defaultFont);
             DrawSelectionMenus(world, spriteBatch, defaultFont);
+            DrawCodexViews(world, spriteBatch, defaultFont);
         }
 
         /// <summary>Coaching panel: title (with a tick when done), wrapped body, step pips, skip hint and a progress line.</summary>
