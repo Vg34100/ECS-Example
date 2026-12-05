@@ -276,6 +276,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             var hudMode = world.CreateEntity();
             world.AddComponent(hudMode, new UITextComponent(null, "", new Vector2(640, 40)) { Color = new Color(255, 110, 104), Scale = .7f, Alignment = TextAlignment.Center });
             world.AddComponent(hudMode, new ArenaHudModeTextComponent());
+            var hardLoopBanner = world.CreateEntity(); // fed by ArenaHudSystem when the first boss loop ends
+            world.AddComponent(hardLoopBanner, new UITitleCardComponent(VectorHudLayout.HardLoopBanner));
+            world.AddComponent(hardLoopBanner, new ArenaHardLoopBannerComponent());
             var score = world.CreateEntity();
             world.AddComponent(score, new UITextComponent(null, "SCORE 0", new Vector2(1255, 18)) { Color = new Color(255, 220, 133), Scale = 1.35f, Alignment = TextAlignment.Right });
             world.AddComponent(score, new ArenaScoreTextComponent());

@@ -346,12 +346,12 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             _ => Shape(ArenaBossArchetypes.Boss(Kind(boss).Value).Glyph),
         };
 
-        /// <summary>Where the boss is fought: its Arcade wave and its Story missions.</summary>
+        /// <summary>Where the boss is fought: its Arcade wave (and its HARD MODE wave in the second loop) and its Story missions.</summary>
         internal static string BossWhere(VectorCodexBoss boss)
         {
             var parts = new List<string>();
             var kind = Kind(boss);
-            if (kind != null && ArenaBossSystem.IsInArcadeRotation(kind.Value)) parts.Add($"ARCADE WAVE {ArenaBossSystem.WaveForBoss(kind.Value)}");
+            if (kind != null && ArenaBossSystem.IsInArcadeRotation(kind.Value)) parts.Add($"ARCADE WAVE {ArenaBossSystem.WaveForBoss(kind.Value)} (HARD {ArenaBossSystem.WaveForBoss(kind.Value, 1)})");
             var campaign = StoryProgress.Campaign;
             for (int i = 0; i < campaign.Count; i++)
                 if (VectorCodexSeeding.StoryBoss(campaign[i]) == boss) parts.Add("STORY " + StoryCampaign.Number(i));

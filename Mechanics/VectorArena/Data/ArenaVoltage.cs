@@ -10,7 +10,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const string WaveSize = "wave-size";
         public const string HealScale = "heal-scale";
         public const string EnemyShotSpeed = "enemy-shot-speed";
-        /// <summary>1 = bosses spawn as their HARD MODE version.</summary>
+        /// <summary>1 = bosses spawn as their HARD MODE version from the first loop (without it, from the second).</summary>
         public const string HardBosses = "hard-bosses";
         public const string EliteChance = "elite-chance";
         public const string TelegraphScale = "telegraph-scale";
@@ -47,7 +47,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             new DifficultyTier("DENSE WAVES", "Every wave brings 25% more enemies.", new[] { StatModifier.Multiply(ArenaVoltageStats.WaveSize, 1.25f) }),
             new DifficultyTier("SCARCE REPAIRS", "Hull repairs heal half as much.", new[] { StatModifier.Multiply(ArenaVoltageStats.HealScale, .5f) }),
             new DifficultyTier("HOT SHOTS", "Enemy shots fly 20% faster.", new[] { StatModifier.Multiply(ArenaVoltageStats.EnemyShotSpeed, 1.20f) }),
-            new DifficultyTier("HARD BOSSES", "Bosses use their Hard Mode patterns.", new[] { StatModifier.Set(ArenaVoltageStats.HardBosses, 1f) }),
+            new DifficultyTier("HARD BOSSES", "Bosses use their Hard Mode patterns from the first loop.", new[] { StatModifier.Set(ArenaVoltageStats.HardBosses, 1f) }),
             new DifficultyTier("ELITES", "15% of enemies spawn elite: double health, ringed.", new[] { StatModifier.Add(ArenaVoltageStats.EliteChance, .15f) }),
             new DifficultyTier("SHORT FUSE", "Enemy telegraphs are 20% shorter.", new[] { StatModifier.Multiply(ArenaVoltageStats.TelegraphScale, .80f) }),
             new DifficultyTier("THIN HULL", "Start with one heart less.", new[] { StatModifier.Add(ArenaVoltageStats.PlayerMaxHealth, -2f) }),

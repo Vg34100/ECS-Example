@@ -66,7 +66,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         run.Wave++;
                         run.SpawnRemaining = 4 + run.Wave * 2;
-                        if (ArenaHardMode.IsActive(world)) run.SpawnRemaining = (int)MathF.Ceiling(run.SpawnRemaining * ArenaHardMode.WaveSizeMultiplier);
                         float waveSize = ladder.Resolve(tier, ArenaVoltageStats.WaveSize, 1f);
                         if (waveSize != 1f) run.SpawnRemaining = (int)MathF.Ceiling(run.SpawnRemaining * waveSize);
                         run.SpawnTimer = 0f;
@@ -87,7 +86,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float scoreMultiplier = 1f;
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
                     scoreMultiplier = ArenaMetaModules.Resolve(world.GetComponent<ArenaMetaProgressionComponent>(metaEntity), ArenaMetaStats.ScoreMultiplier, 1f);
-                if (ArenaHardMode.IsActive(world)) scoreMultiplier *= ArenaHardMode.ScoreMultiplier;
                 scoreMultiplier *= ladder.ScoreMultiplier(tier);
                 run.Score = (int)(ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus) * scoreMultiplier);
                 world.AddComponent(entity, run);

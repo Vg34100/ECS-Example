@@ -958,26 +958,9 @@ namespace ECS_Base.Mechanics.UI.Systems
 
                 DrawLaunchButton(spriteBatch, font, UIMenuGeometry.LoadoutLaunch(menu.Bounds), menu.Entries != null && menu.Entries.Length > 9 ? menu.Entries[9] : "BEGIN ENDLESS RUN", menu.SelectedIndex == 9);
 
-                // Optional 11th entry: a toggle in the bottom-right corner (Vector: HARD MODE).
+                // Optional 11th entry: a stepper centred above the launch button (Vector: VOLTAGE tier).
                 if (menu.Entries != null && menu.Entries.Length > 10)
-                {
-                    var toggle = UIMenuGeometry.LoadoutToggle(menu.Bounds);
-                    bool toggleSelected = menu.SelectedIndex == 10;
-                    bool on = menu.Entries[10].EndsWith("ON");
-                    Color accent = menu.EntryPreviewColors != null && menu.EntryPreviewColors.Length > 10 ? menu.EntryPreviewColors[10] : new Color(255, 96, 92);
-                    DrawPanel(spriteBatch, toggle, on ? new Color(84, 28, 34, 245) : toggleSelected ? new Color(46, 66, 97, 250) : new Color(25, 28, 39, 232), toggleSelected ? Color.White : on ? accent : new Color(90, 100, 116));
-                    int colon = menu.Entries[10].IndexOf(':');
-                    string name = colon > 0 ? menu.Entries[10].Substring(0, colon) : menu.Entries[10];
-                    DrawText(spriteBatch, font, name, new Vector2(toggle.X + 14, toggle.Y + 9), on ? Color.White : new Color(200, 208, 223), .86f);
-                    var pill = new Rectangle(toggle.Right - 58, toggle.Y + 10, 44, 16);
-                    DrawPanel(spriteBatch, pill, on ? accent * .6f : new Color(32, 38, 52), on ? accent : new Color(84, 96, 118));
-                    spriteBatch.Draw(_pixel, on ? new Rectangle(pill.Right - 15, pill.Y + 3, 12, 10) : new Rectangle(pill.X + 3, pill.Y + 3, 12, 10), on ? Color.White : new Color(130, 142, 162));
-                    if (menu.Details != null && menu.Details.Length > 10)
-                        DrawFittedText(spriteBatch, font, menu.Details[10], new Vector2(toggle.X + 14, toggle.Y + 33), toggle.Width - 24, new Color(176, 186, 204), .68f);
-                }
-                // Optional 12th entry: a stepper in the bottom-left corner (Vector: VOLTAGE tier).
-                if (menu.Entries != null && menu.Entries.Length > 11)
-                    DrawLoadoutStepper(spriteBatch, font, menu, 11, UIMenuGeometry.LoadoutStepper(menu.Bounds));
+                    DrawLoadoutStepper(spriteBatch, font, menu, 10, UIMenuGeometry.LoadoutStepper(menu.Bounds));
             }
             DrawHintRow(spriteBatch, font, menu.Hints, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 32), TextAlignment.Center);
         }

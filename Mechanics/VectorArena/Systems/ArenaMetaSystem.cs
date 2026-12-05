@@ -232,7 +232,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                     ApplyToPlayer(world, meta);
                                     meta.HomeOpen = false;
                                 }
-                                if (confirm && meta.MenuSelection == 10) { meta.HardMode = !meta.HardMode; Save(meta); }
                                 if (meta.MenuSelection == LoadoutVoltageEntry && selectionBefore == LoadoutVoltageEntry)
                                     UpdateLoadoutVoltage(ref meta, command, confirm, mouseClick && pointerSelection == LoadoutVoltageEntry ? menuPointer : (Point?)null);
                             }

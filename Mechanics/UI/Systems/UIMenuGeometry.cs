@@ -189,9 +189,8 @@ namespace ECS_Base.Mechanics.UI.Systems
         /// <summary>Arcade loadout: shop, then five meta module cards.</summary>
         public static Rectangle LoadoutShop(Rectangle bounds) => new Rectangle(bounds.X + 70, bounds.Y + 418, 110, 78);
         public static Rectangle LoadoutMeta(Rectangle bounds, int index) => new Rectangle(bounds.X + 200 + index * 182, bounds.Y + 418, 170, 78);
-        public static Rectangle LoadoutToggle(Rectangle bounds) => new Rectangle(bounds.Right - 340, bounds.Bottom - 88, 300, 56);
-        /// <summary>Arcade loadout: the stepper in the bottom-left corner (mirrors the toggle). Clicks on its ends step it.</summary>
-        public static Rectangle LoadoutStepper(Rectangle bounds) => new Rectangle(bounds.X + 40, bounds.Bottom - 88, 300, 56);
+        /// <summary>Arcade loadout: the stepper, centred between the module row and the launch button. Clicks on its ends step it.</summary>
+        public static Rectangle LoadoutStepper(Rectangle bounds) => new Rectangle(bounds.Center.X - 150, bounds.Y + 526, 300, 56);
         /// <summary>Width of the clickable arrow zone at each end of a stepper.</summary>
         public const int StepperArrowWidth = 44;
         /// <summary>BEGIN ENDLESS RUN / LAUNCH MISSION.</summary>

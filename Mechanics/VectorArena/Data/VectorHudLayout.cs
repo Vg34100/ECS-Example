@@ -29,6 +29,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 
         /// <summary>In-mission title card (top half, centred).</summary>
         public static readonly Rectangle TitleCard = new Rectangle(440, 168, 400, 156);
+        /// <summary>Arcade: the "HARD MODE · THE BOSSES RETURN" banner (a title card without icons) when the first boss loop ends.</summary>
+        public static readonly Rectangle HardLoopBanner = new Rectangle(420, 168, 440, 108);
 
         public static readonly Vector2 Hearts = new Vector2(22, 18);
         /// <summary>Sandbox status chips (INVINCIBLE, NO COOLDOWNS, AI FROZEN...): under the hearts, top-left.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Stats.Components;
@@ -17,7 +18,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// primary, secondary, ability   loadout, by enum name
     /// upgrade round upgrades, Kind@rank
     /// hp      max and current health (keeps the bot alive for longer footage)
-    /// wave    jump the run to this wave (boss waves come from the wave number)
+    /// wave    jump the run to this wave (boss waves come from the wave number; 30+ is the HARD MODE loop)
+    /// bosshp  every boss starts at this share of its health (bosshp:0.05 to film a boss dying, e.g. the wave-25 Insect
+    ///         whose defeat opens HARD MODE: wave:25/bosshp:0.05)
     /// tutorial  queue the Arcade first-run tutorial (bots other than "tutorial" then skip it with [TAB])
     /// levelup open a level-up card every N seconds (fills the XP bar; for filming the upgrade cards)
     /// hook    PROTOTYPE hooks on for the Arcade run: shape, echo, or both (hook:shape+echo)
@@ -35,6 +38,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private ArenaLoadoutAbility? _ability;
         private float _every, _nextSpawn, _levelUpEvery, _nextLevelUp;
         private int _health, _wave;
+        private float _bossHealth;
+        private readonly HashSet<int> _scaledBosses = new HashSet<int>();
         private bool _hookShape, _hookEcho;
         private float _echoEvery;
         private bool _applied;
@@ -74,6 +79,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     case "hp": scenario._health = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "levelup": scenario._levelUpEvery = float.Parse(value, CultureInfo.InvariantCulture); break;
                     case "wave": scenario._wave = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "bosshp": scenario._bossHealth = Math.Clamp(float.Parse(value, CultureInfo.InvariantCulture), .001f, 1f); break;
                     case "tutorial": scenario.QueueTutorial = true; break;
                     case "hook":
                         foreach (string hook in value.ToLowerInvariant().Split('+', StringSplitOptions.RemoveEmptyEntries))
@@ -132,6 +138,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 _nextSpawn = time;
                 _nextLevelUp = time + _levelUpEvery;
             }
+            if (_bossHealth > 0f)
+                foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>().ToList())
+                {
+                    if (!_scaledBosses.Add(boss.Id)) continue;
+                    var bossStats = world.GetComponent<StatsComponent>(boss);
+                    if (bossStats.IsDead) continue;
+                    bossStats.Health = Math.Max(1f, bossStats.MaxHealth * _bossHealth);
+                    world.AddComponent(boss, bossStats);
+                    yield return $"scenario boss health x{_bossHealth:0.###}";
+                }
             if (_levelUpEvery > 0f && time >= _nextLevelUp && world.TryGetComponent<ArenaExperienceComponent>(player, out var experience) && !experience.Choosing)
             {
                 for (int i = Math.Max(0, experience.Required - experience.Current); i > 0; i--) ArenaPickupSystem.AddExperience(world, player);

@@ -10,13 +10,14 @@ using ECS_Base.Mechanics.VectorArena.Data;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
-    /// <summary>Arcade economy screens: the VOLTAGE selector (loadout entry 11) and tier list (screen 22), and module ranks in the shop.</summary>
+    /// <summary>Arcade economy screens: the VOLTAGE selector (loadout entry 10) and tier list (screen 22), and module ranks in the shop.</summary>
     public partial class ArenaMetaSystem
     {
         /// <summary>VOLTAGE tier list (opened from the loadout selector). Check findings.md before taking a screen number.</summary>
         public const int VoltageScreen = 22;
-        /// <summary>Arcade loadout entries: 0-10 as before, 11 = the VOLTAGE selector.</summary>
-        internal const int LoadoutVoltageEntry = 11, LoadoutEntryCount = 12;
+        /// <summary>Arcade loadout entries: 0-2 slots, 3-7 modules, 8 shop, 9 launch, 10 = the VOLTAGE selector (centred above
+        /// the launch button; the old HARD MODE toggle that was entry 10 is gone: Hard Mode is the second boss loop).</summary>
+        internal const int LoadoutVoltageEntry = 10, LoadoutEntryCount = 11;
         internal static int VoltageEntryCount => ArenaVoltage.MaxTier + 1;
 
         /// <summary>Loadout selector: LEFT/RIGHT (or a click on an arrow) steps through unlocked tiers; CONFIRM (or a click on the middle) opens the tier list.</summary>
@@ -79,7 +80,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static string VoltageMultipliers(int tier) =>
             $"SCORE {ArenaVoltage.Multiplier(ArenaVoltage.Ladder.ScoreMultiplier(tier))}  ·  CORE {ArenaVoltage.Multiplier(ArenaVoltage.Ladder.RewardMultiplier(tier))}";
 
-        /// <summary>Loadout entry 11: label, detail line and arrow states.</summary>
+        /// <summary>Loadout entry 10: label, detail line and arrow states.</summary>
         private static void FillLoadoutVoltage(ref UISelectionMenuComponent menu)
         {
             var record = ArenaArcadeProgress.Data.Voltage;
@@ -128,15 +129,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         /// <summary>Game-over line under GAME OVER: mode, tier and score multiplier (or that the sandbox records nothing).</summary>
-        private static string EndRunFootnote(Core.World world)
+        internal static string EndRunFootnote(Core.World world)
         {
             if (ArenaVoltageRun.IsUnranked(world)) return "SANDBOX  \u00B7  NO CORE OR RECORDS";
             int tier = ArenaVoltageRun.ActiveTier(world);
-            bool hard = ArenaHardMode.IsActive(world);
-            float score = ArenaVoltage.Ladder.ScoreMultiplier(tier) * (hard ? ArenaHardMode.ScoreMultiplier : 1f);
+            // HARD MODE: the run reached the second boss loop (it changes the bosses, not the score).
+            bool hard = ArenaHardMode.InHardLoop(world);
             string mode = hard ? "HARD MODE" : "ENDLESS ARCADE";
-            if (tier > 0) return $"{mode}  \u00B7  {ArenaVoltage.TierName(tier)}  \u00B7  SCORE {ArenaVoltage.Multiplier(score)}";
-            return hard ? $"ENDLESS ARCADE  \u00B7  HARD MODE  \u00B7  SCORE x{ArenaHardMode.ScoreMultiplier:0.0}" : "ENDLESS ARCADE  \u00B7  RESULTS";
+            if (tier > 0) return $"{mode}  \u00B7  {ArenaVoltage.TierName(tier)}  \u00B7  SCORE {ArenaVoltage.Multiplier(ArenaVoltage.Ladder.ScoreMultiplier(tier))}";
+            return hard ? "ENDLESS ARCADE  \u00B7  HARD MODE" : "ENDLESS ARCADE  \u00B7  RESULTS";
         }
     }
 }

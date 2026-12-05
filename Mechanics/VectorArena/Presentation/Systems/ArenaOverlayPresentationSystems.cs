@@ -1,5 +1,6 @@
 using ECS_Base.Mechanics.Rendering;
 using System;
+using System.Linq;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Input;
@@ -85,7 +86,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
     /// <summary>Projects arena state into generic text/progress UI components.</summary>
     public class ArenaHudSystem
     {
-        /// <summary>HUD tag left of the wave number: HARD MODE and/or the VOLTAGE tier ("HARD · V3" when both show).</summary>
+        /// <summary>HUD tag under the wave number: HARD MODE (second boss loop) and/or the VOLTAGE tier ("HARD · V3" when both show).</summary>
         internal static string ModeTag(bool hard, int tier)
         {
             if (tier <= 0) return hard ? "HARD MODE" : string.Empty;
@@ -126,8 +127,20 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaHudModeTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                text.Text = arcadeHud ? ModeTag(ArenaHardMode.IsActive(world), ArenaVoltageRun.ActiveTier(world)) : string.Empty;
+                text.Text = arcadeHud ? ModeTag(ArenaHardMode.InHardLoop(world), ArenaVoltageRun.ActiveTier(world)) : string.Empty;
                 world.AddComponent(entity, text);
+            }
+            // End of the first boss loop: "HARD MODE · THE BOSSES RETURN", fading out over its last half second.
+            foreach (var entity in world.Query<UITitleCardComponent, ArenaHardLoopBannerComponent>().ToList())
+            {
+                var card = world.GetComponent<UITitleCardComponent>(entity);
+                card.Visible = arcadeHud && run.HardLoopBannerRemaining > 0f;
+                card.Kicker = "HARD MODE";
+                card.Title = "THE BOSSES RETURN";
+                card.Subtitle = "Every boss now fights with its Hard Mode pattern.";
+                card.Accent = new Color(255, 96, 92);
+                card.Alpha = MathHelper.Clamp(run.HardLoopBannerRemaining / .5f, 0f, 1f);
+                world.AddComponent(entity, card);
             }
             ArenaStyleChainComponent currentChain = default;
             foreach (var chainEntity in world.Query<ArenaStyleChainComponent>()) { currentChain = world.GetComponent<ArenaStyleChainComponent>(chainEntity); break; }
@@ -244,13 +257,22 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 text.Text = bossShown ? header.Name : string.Empty;
                 world.AddComponent(entity, text);
             }
+            // The mode tag (HARD MODE / VOLTAGE) sits where the boss name goes: while a boss is up it joins the boss tag line.
+            string modeTag = bossShown && !storyRun ? ModeTag(ArenaHardMode.InHardLoop(world), ArenaVoltageRun.ActiveTier(world)) : string.Empty;
             foreach (var entity in world.Query<UITextComponent, ArenaBossTagTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
                 text.Color = bossInvulnerable ? new Color(140, 214, 240) : new Color(176, 160, 172);
-                text.Text = bossShown ? header.Tag : string.Empty;
+                text.Text = bossShown ? BossTagLine(modeTag, header.Tag) : string.Empty;
                 world.AddComponent(entity, text);
             }
+            if (bossShown)
+                foreach (var entity in world.Query<UITextComponent, ArenaHudModeTextComponent>())
+                {
+                    var text = world.GetComponent<UITextComponent>(entity);
+                    text.Text = string.Empty;
+                    world.AddComponent(entity, text);
+                }
             foreach (var entity in world.Query<UIHeartsComponent>())
             { var hearts = world.GetComponent<UIHeartsComponent>(entity); hearts.Visible = !frontEndOpen && !upgradeOpen && !isGameOver; world.AddComponent(entity, hearts); }
 
@@ -317,6 +339,11 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         /// Boss header from a recipe/presentation name: the part before " // " is the name, the rest (the phase) goes to the
         /// small tag under the bar, with SHIELDED while invulnerable; several live bosses show a count.
         /// </summary>
+        /// <summary>Line under the boss bar: the run's mode tag (HARD MODE, VOLTAGE) then the boss's own tag.</summary>
+        internal static string BossTagLine(string modeTag, string bossTag) =>
+            string.IsNullOrEmpty(modeTag) ? bossTag ?? string.Empty
+            : string.IsNullOrEmpty(bossTag) ? modeTag : $"{modeTag}  \u00B7  {bossTag}";
+
         internal static (string Name, string Tag) BossHeader(string name, bool invulnerable, int liveBosses)
         {
             name ??= string.Empty;

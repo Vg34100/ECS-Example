@@ -60,7 +60,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         /// <summary>Arcade / story loadout screen (screen 1).</summary>
-        private static void SyncLoadoutMenu(World world, bool isStory)
+        internal static void SyncLoadoutMenu(World world, bool isStory)
         {
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaHomeMenuComponent>())
             {
@@ -93,14 +93,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else
                 {
                     var modules = ArenaMetaModules.All;
-                    menu.Entries = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Name, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Name, ArenaLoadouts.Ability(meta.Ability).Name, modules[0].Name, modules[1].Name, modules[2].Name, modules[3].Name, modules[4].Name, "SHOP", "BEGIN ENDLESS RUN", meta.HardMode ? "HARD MODE: ON" : "HARD MODE: OFF" };
+                    menu.Entries = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Name, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Name, ArenaLoadouts.Ability(meta.Ability).Name, modules[0].Name, modules[1].Name, modules[2].Name, modules[3].Name, modules[4].Name, "SHOP", "BEGIN ENDLESS RUN" };
                     menu.EntryKickers = new[] { "PRIMARY", "SECONDARY", "ABILITY" };
                     menu.EntryBadges = new[] { "", "", "", MetaBadge(meta, 0), MetaBadge(meta, 1), MetaBadge(meta, 2), MetaBadge(meta, 3), MetaBadge(meta, 4) };
                     // Shop button: the balance under the label (a drawn core glyph in front of it).
-                    menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", $"{meta.Currency} CORE", "Launch this endless run.", "Hard bosses, 50% bigger waves, score x1.5." };
-                    menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None, UIPreviewShape.None };
-                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White, new Color(255, 96, 92), new Color(255, 176, 84) };
-                    FillLoadoutVoltage(ref menu); // entry 11
+                    menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", $"{meta.Currency} CORE", "Launch this endless run." };
+                    menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None };
+                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White, new Color(255, 176, 84) };
+                    FillLoadoutVoltage(ref menu); // entry 10
                 }
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;

@@ -32,7 +32,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// "tutorial" queues the Arcade first-run tutorial and plays through it (every other bot skips it with [TAB]).
     /// Dev shortcut: "boss-&lt;kind&gt;" (eye, worm, brain, king, insect, chorus) jumps straight to that boss's wave
     /// (THE CHORUS is not in the wave rotation: it is spawned on the spot);
-    /// "hardboss-&lt;kind&gt;" does the same with Arcade Hard Mode on.
+    /// "hardboss-&lt;kind&gt;" warps to that boss's second-loop wave (wave 30+), where Arcade bosses are HARD MODE.
     /// Story: "story-&lt;n&gt;" unlocks (sandboxed save) and launches Story mission n (1-based) and plays it toward its
     /// objectives (shoots nodes, syncs pylons, waits out lasers, heads for the exit); "story-select" opens Story from the
     /// home screen like a player, browses the mission select (with two missions pre-cleared in the sandbox) and launches.
@@ -162,15 +162,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             else if (_storyStep == 13 && time > 24.5f) { ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)); _storyStep++; Log(world, time, "story-select: launch"); }
         }
 
-        /// <summary>Dev-only: turn on Hard Mode before the run, then put the run on the chosen boss's wave.</summary>
+        /// <summary>Dev-only: put the run on the chosen boss's wave (hardboss-: its loop-2 wave, where it is HARD MODE).</summary>
         private void WarpToBoss(World world, string state, float time)
         {
             if (_bossWarp == null || _warped) return;
-            foreach (var meta in world.Query<ArenaMetaProgressionComponent>())
-            {
-                var m = world.GetComponent<ArenaMetaProgressionComponent>(meta);
-                if (m.HardMode != _hardMode) { m.HardMode = _hardMode; world.AddComponent(meta, m); }
-            }
             if (state != "playing") return;
             ArenaBossSystem.Summon(world, ArenaWorld.NavigationBounds(world), _bossWarp.Value, _hardMode);
             foreach (var run in world.Query<ArenaRunComponent>().ToList())
