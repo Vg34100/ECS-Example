@@ -48,12 +48,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (state != null && toggle) { debug.Enabled = !debug.Enabled; world.AddComponent(state, debug); }
             ArenaDebugSandboxComponent sandboxState = default;
             bool sandbox = state != null && world.TryGetComponent<ArenaDebugSandboxComponent>(state, out sandboxState) && sandboxState.Active;
+            // Leaving the sandbox for the home screen (pause > MAIN MENU, ...) ends it: otherwise its menu stayed on screen
+            // over the front end and came back with the next run. Settings opened from pause is a visit, not a leave.
+            if (sandbox && LeaveIfHome(world, state, ref sandboxState)) sandbox = false;
+            bool live = sandbox && IsSandboxMenuAllowed(world);
             if (state != null && world.TryGetComponent<UIScreenComponent>(state, out var sandboxScreen))
             {
-                sandboxScreen.Visible = sandbox && sandboxState.MenuOpen;
+                sandboxScreen.Visible = live && sandboxState.MenuOpen;
                 world.AddComponent(state, sandboxScreen);
             }
-            if (sandbox)
+            if (live)
             {
                 bool menuToggle = (keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M)) ||
                     (gamePad.IsConnected && gamePad.Buttons.Y == ButtonState.Pressed && _previousGamePad.Buttons.Y == ButtonState.Released);
@@ -62,9 +66,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     int roleCount = Enum.GetValues(typeof(ArenaEnemyRole)).Length;
                     int count = sandboxState.Page == 0 ? 3 : sandboxState.Page == 1 ? roleCount + ArenaBossSystem.BossCount : sandboxState.Page == 2 ? Enum.GetValues(typeof(ArenaUpgradeKind)).Length : sandboxState.Page == 3 ? 3 : sandboxState.Page == 4 || sandboxState.Page == 5 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : Enum.GetValues(typeof(ArenaLoadoutAbility)).Length;
-                    int step = sandboxState.Page == 1 ? 4 : 1;
+                    int step = sandboxState.Page == 1 ? UIMenuGeometry.SandboxSpawnColumns : sandboxState.Page >= 4 ? 3 : 1;
                     int mouseSelection = FindDebugPointerSelection(sandboxState, count, UIScaling.MenuPointer(new Point(mouse.X, mouse.Y)));
-                    if (mouseSelection >= 0) sandboxState.Selection = mouseSelection;
+                    // Hover selects only when the pointer moves (the upgrade table scrolls under a resting cursor); a click always picks what is under it.
+                    bool clickedRow = mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && mouseSelection >= 0;
+                    if (mouseSelection >= 0 && (mouse.Position != _previousMouse.Position || clickedRow)) sandboxState.Selection = mouseSelection;
                     if ((keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) || (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + step) % count;
                     if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + count - step) % count;
                     bool right = (keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released);
@@ -113,9 +119,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var menuEntity in world.Query<UISelectionMenuComponent, ArenaDebugMenuComponent>())
             {
                 var menu = world.GetComponent<UISelectionMenuComponent>(menuEntity);
-                menu.Visible = sandbox && sandboxState.MenuOpen;
+                menu.Visible = live && sandboxState.MenuOpen;
                 menu.SelectedIndex = sandboxState.Selection;
-                menu.ShowControls = true;
+                menu.ShowControls = false; // hints come from menu.Hints (the generic F/ESC row did not match the sandbox keys)
                 menu.HorizontalLayout = false;
                 menu.GridColumns = 0;
                 menu.UseLoadoutLayout = false;
@@ -125,28 +131,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.EntryPreviewIcons = Array.Empty<UIPreviewIcon>();
                 menu.EntryCurrentRanks = Array.Empty<int>();
                 menu.EntryMaxRanks = Array.Empty<int>();
+                menu.EntryOfferedRanks = Array.Empty<int>();
+                menu.EntryRare = Array.Empty<bool>();
                 if (sandboxState.Page == 0)
                 {
-                    menu.Kicker = "SANDBOX"; menu.Title = "TOOLS"; menu.Hints = new[] { new UIKeyHint("M", "CLOSE") };
+                    menu.Kicker = "SANDBOX"; menu.Title = "TOOLS"; menu.Hints = new[] { UIKeyHints.Confirm("OPEN"), UIKeyHints.Key("M", "Y", "CLOSE") };
                     menu.Entries = new[] { "ENEMIES + BOSSES", "RUN UPGRADES", "WEAPONS + ABILITIES" };
                     menu.Details = new[] { "Choose a hostile design or any boss to spawn in the arena.", "Inspect and change every in-run upgrade rank.", "Swap equipped weapons and abilities while testing." };
                 }
                 else if (sandboxState.Page == 1)
                 {
-                    menu.Kicker = "SANDBOX"; menu.Title = "ENEMIES AND BOSSES"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
-                    string[] all = Enum.GetNames(typeof(ArenaEnemyRole));
+                    menu.Kicker = "SANDBOX"; menu.Title = "ENEMIES AND BOSSES"; menu.Hints = new[] { UIKeyHints.Confirm("SPAWN"), SandboxBack() };
+                    string[] all = Enum.GetNames(typeof(ArenaEnemyRole)).Select(name => name.ToUpperInvariant()).ToArray();
                     int bossCount = ArenaBossSystem.BossCount;
                     menu.Entries = all.Concat(Enumerable.Range(0, bossCount).Select(i => ArenaBossArchetypes.Boss((ArenaBossKind)i).Name)).ToArray();
                     menu.EntryPreviewShapes = new UIPreviewShape[all.Length + bossCount];
                     menu.EntryPreviewColors = new Color[all.Length + bossCount];
                     for (int i = 0; i < all.Length; i++) { var definition = ArenaArchetypes.Enemy((ArenaEnemyRole)i); menu.EntryPreviewShapes[i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[i] = definition.Color; }
                     for (int i = 0; i < bossCount; i++) { var definition = ArenaBossArchetypes.Boss((ArenaBossKind)i); menu.EntryPreviewShapes[all.Length + i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[all.Length + i] = definition.Color; }
-                    menu.Details = new[] { "Arrow keys or the d-pad move the grid. Enter or A spawns the selected card." };
-                    menu.GridColumns = 4;
+                    menu.Details = Array.Empty<string>();
+                    menu.GridColumns = UIMenuGeometry.SandboxSpawnColumns;
                 }
                 else if (sandboxState.Page == 2)
                 {
-                    menu.Kicker = "SANDBOX"; menu.Title = "RUN UPGRADES"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
+                    menu.Kicker = "SANDBOX"; menu.Title = "RUN UPGRADES"; menu.Hints = new[] { SandboxBack() };
                     var upgrades = Enum.GetValues(typeof(ArenaUpgradeKind)).Cast<ArenaUpgradeKind>().ToArray();
                     Entity player = null;
                     foreach (var candidate in world.Query<PlayerComponent, ArenaWeaponComponent>()) { player = candidate; break; }
@@ -157,12 +165,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryCurrentRanks = upgrades.Select(upgrade => UpgradeRank(world, player, upgrade)).ToArray();
                     menu.EntryPreviewIcons = upgrades.Select(upgrade => ArenaUpgradeIcons.Icon(upgrade, UpgradeRank(world, player, upgrade))).ToArray();
                     menu.EntryMaxRanks = upgrades.Select(ArenaProgressionSystem.UpgradeMaxRank).ToArray();
+                    menu.EntryRare = upgrades.Select(ArenaProgressionSystem.IsRareUpgrade).ToArray();
                     menu.UseUpgradeTableLayout = true;
                     menu.ShowControls = false;
                 }
                 else if (sandboxState.Page == 3)
                 {
-                    menu.Kicker = "SANDBOX"; menu.Title = "LOADOUT TEST"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
+                    menu.Kicker = "SANDBOX"; menu.Title = "LOADOUT TEST"; menu.Hints = new[] { UIKeyHints.Confirm("OPEN"), SandboxBack() };
                     menu.Entries = new[] { "PRIMARY WEAPON", "SECONDARY WEAPON", "ABILITY" };
                     menu.Details = new[] { "Swap the right-trigger weapon.", "Swap the left-trigger weapon.", "Swap the right-bumper ability." };
                 }
@@ -170,7 +179,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     bool primary = sandboxState.Page == 4;
                     var weapons = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().ToArray();
-                    menu.Kicker = "SANDBOX"; menu.Title = primary ? "PRIMARY WEAPON" : "SECONDARY WEAPON"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
+                    menu.Kicker = "SANDBOX"; menu.Title = primary ? "PRIMARY WEAPON" : "SECONDARY WEAPON"; menu.Hints = new[] { UIKeyHints.Confirm("EQUIP"), SandboxBack() };
                     menu.Entries = weapons.Select(w => ArenaLoadouts.Weapon(w).Name).ToArray();
                     menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
                     menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
@@ -180,7 +189,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else
                 {
                     var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().ToArray();
-                    menu.Kicker = "SANDBOX"; menu.Title = "ABILITY"; menu.Hints = new[] { new UIKeyHint("DEL", "BACK") };
+                    menu.Kicker = "SANDBOX"; menu.Title = "ABILITY"; menu.Hints = new[] { UIKeyHints.Confirm("EQUIP"), SandboxBack() };
                     menu.Entries = abilities.Select(a => ArenaLoadouts.Ability(a).Name).ToArray();
                     menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
                     menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
@@ -208,43 +217,35 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _previousMouse = mouse;
         }
 
-        private static int FindDebugPointerSelection(ArenaDebugSandboxComponent sandbox, int count, Point point)
+        /// <summary>The sandbox menu only shows (and takes input) over live sandbox gameplay: not over the home screen,
+        /// the pause menu, a game over or level-up cards.</summary>
+        internal static bool IsSandboxMenuAllowed(World world) =>
+            !ArenaMetaSystem.IsHomeOpen(world) && !ArenaPauseSystem.IsPaused(world) && !ArenaRunSystem.IsGameOver(world) && !ArenaProgressionSystem.IsUpgradeOpen(world);
+
+        /// <summary>Ends the sandbox (and closes its menu) once the home screen is open for real. True if it ended.</summary>
+        internal static bool LeaveIfHome(World world, Entity state, ref ArenaDebugSandboxComponent sandbox)
         {
-            var bounds = new Rectangle(260, 110, 760, 500);
+            if (!sandbox.Active || !ArenaMetaSystem.IsHomeOpen(world) || ArenaMetaSystem.OpenedSettingsFromPause) return false;
+            sandbox.Active = false; sandbox.MenuOpen = false; sandbox.Page = 0; sandbox.Selection = 0;
+            world.AddComponent(state, sandbox);
+            if (world.TryGetComponent<ArenaDebugComponent>(state, out var debug)) { debug.Enabled = false; world.AddComponent(state, debug); }
+            return true;
+        }
+
+        private static UIKeyHint SandboxBack() => UIKeyHints.Key("DEL", "B", "BACK");
+
+        /// <summary>Pointer hit-test on the sandbox menu: the same UIMenuGeometry rectangles the overlay draws.</summary>
+        internal static int FindDebugPointerSelection(ArenaDebugSandboxComponent sandbox, int count, Point point)
+        {
+            var bounds = UIMenuGeometry.SandboxPanel;
             if (!bounds.Contains(point)) return -1;
-            if (sandbox.Page == 0)
+            return sandbox.Page switch
             {
-                int index = (point.Y - (bounds.Y + 38)) / 26;
-                return index >= 0 && index < 3 ? index : -1;
-            }
-            if (sandbox.Page == 1)
-            {
-                const int columns = 4, gap = 10;
-                int rows = (count + columns - 1) / columns;
-                int cardWidth = (bounds.Width - 28 - gap * (columns - 1)) / columns;
-                int cardHeight = Math.Max(72, (bounds.Height - 70 - gap * (rows - 1)) / Math.Max(1, rows));
-                int column = (point.X - (bounds.X + 14)) / (cardWidth + gap);
-                int row = (point.Y - (bounds.Y + 42)) / (cardHeight + gap);
-                int index = row * columns + column;
-                return column >= 0 && column < columns && row >= 0 && index < count ? index : -1;
-            }
-            if (sandbox.Page == 2)
-            {
-                int index = (point.Y - (bounds.Y + 42)) / 62;
-                return index >= 0 && index < count ? index : -1;
-            }
-            if (sandbox.Page >= 4)
-            {
-                const int columns = 3, gap = 10;
-                int rows = (count + columns - 1) / columns;
-                int cardWidth = (bounds.Width - 28 - gap * (columns - 1)) / columns;
-                int cardHeight = Math.Max(72, (bounds.Height - 70 - gap * (rows - 1)) / Math.Max(1, rows));
-                int column = (point.X - (bounds.X + 14)) / (cardWidth + gap);
-                int row = (point.Y - (bounds.Y + 42)) / (cardHeight + gap);
-                int index = row * columns + column;
-                return column is >= 0 and < columns && row >= 0 && index < count ? index : -1;
-            }
-            return -1;
+                0 or 3 => UIMenuGeometry.FindListRow(bounds, count, point),
+                1 => UIMenuGeometry.FindGridCard(bounds, count, UIMenuGeometry.SandboxSpawnColumns, point),
+                2 => UIMenuGeometry.FindUpgradeTableRow(bounds, sandbox.Selection, count, point),
+                _ => UIMenuGeometry.FindGridCard(bounds, count, 3, point),
+            };
         }
 
         private static UIPreviewShape ToPreviewShape(ArenaGlyphType glyph) => glyph switch
