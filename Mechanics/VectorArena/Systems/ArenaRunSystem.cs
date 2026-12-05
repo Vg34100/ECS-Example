@@ -55,6 +55,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var run = world.GetComponent<ArenaRunComponent>(entity);
                 if (run.IsGameOver)
                     continue;
+                ArenaVoltageRun.EnsureTier(world, entity);
+                int tier = ArenaVoltageRun.ActiveTier(world);
+                var ladder = ArenaVoltage.Ladder;
                 run.ElapsedTime += deltaTime;
                 if (run.SpawnRemaining <= 0 && CountEnemies(world) == 0)
                 {
@@ -64,8 +67,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         run.Wave++;
                         run.SpawnRemaining = 4 + run.Wave * 2;
                         if (ArenaHardMode.IsActive(world)) run.SpawnRemaining = (int)MathF.Ceiling(run.SpawnRemaining * ArenaHardMode.WaveSizeMultiplier);
+                        float waveSize = ladder.Resolve(tier, ArenaVoltageStats.WaveSize, 1f);
+                        if (waveSize != 1f) run.SpawnRemaining = (int)MathF.Ceiling(run.SpawnRemaining * waveSize);
                         run.SpawnTimer = 0f;
-                        run.Intermission = 1.25f;
+                        run.Intermission = 1.25f * ladder.Resolve(tier, ArenaVoltageStats.WaveBreak, 1f);
                     }
                 }
                 else if (run.SpawnRemaining > 0)
@@ -75,7 +80,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         ScheduleEnemySpawn(world, _arena, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)_random.NextDouble()), FindPlayerPosition(world));
                         run.SpawnRemaining--;
-                        run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f);
+                        run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f) * ladder.Resolve(tier, ArenaVoltageStats.SpawnInterval, 1f);
                     }
                 }
                 float styleBonus = world.TryGetComponent<ArenaStyleChainComponent>(entity, out var chain) ? chain.BonusScore : 0f;
@@ -83,6 +88,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
                     scoreMultiplier = ArenaMetaModules.Resolve(world.GetComponent<ArenaMetaProgressionComponent>(metaEntity), ArenaMetaStats.ScoreMultiplier, 1f);
                 if (ArenaHardMode.IsActive(world)) scoreMultiplier *= ArenaHardMode.ScoreMultiplier;
+                scoreMultiplier *= ladder.ScoreMultiplier(tier);
                 run.Score = (int)(ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus) * scoreMultiplier);
                 world.AddComponent(entity, run);
             }
@@ -172,16 +178,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 role = ArenaEnemyRole.Turret;
             }
             Vector2 spawn = FindSafeSpawn(arena, playerPosition, WorldRandom.Get(world));
+            float warning = SpawnWarning * ArenaVoltageRun.Stat(world, ArenaVoltageStats.TelegraphScale, 1f);
             var pending = world.CreateEntity();
-            world.AddComponent(pending, new ArenaPendingSpawnComponent(role, spawn));
+            world.AddComponent(pending, new ArenaPendingSpawnComponent(role, spawn, warning));
             world.AddComponent(pending, new PositionComponent(spawn.X, spawn.Y));
 
             // The feedback system owns and expires telegraph entities. Keep that visual entity
             // separate from the queued spawn so expiry cannot delete the pending enemy first.
             var telegraph = world.CreateEntity();
             world.AddComponent(telegraph, new PositionComponent(spawn.X, spawn.Y));
-            world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(.62f, ArenaArchetypes.Enemy(role).Size.Length() * .55f));
+            world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(warning, ArenaArchetypes.Enemy(role).Size.Length() * .55f));
         }
+
+        /// <summary>Seconds between a spawn marker appearing and the enemy arriving (VOLTAGE SHORT FUSE scales it).</summary>
+        private const float SpawnWarning = .62f;
 
         private static Vector2 FindSafeSpawn(Rectangle arena, Vector2 playerPosition, Random random)
         {
@@ -268,6 +278,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static Entity SpawnEnemyAt(World world, ArenaEnemyRole role, Vector2 spawn)
         {
             var definition = ArenaArchetypes.Enemy(role);
+            float speedScale = ArenaVoltageRun.Stat(world, ArenaVoltageStats.EnemySpeed, 1f);
+            if (speedScale != 1f)
+                definition = new ArenaEnemyDefinition(definition.Size, definition.Color, definition.Speed * speedScale, definition.Health, definition.PreferredRange, definition.Glyph);
             var enemy = world.CreateEntity();
             Vector2 size = definition.Size;
             world.AddComponent(enemy, new PositionComponent(spawn.X - size.X / 2f, spawn.Y - size.Y / 2f));
@@ -281,6 +294,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(enemy, new DeathDespawnComponent(1f));
             world.AddComponent(enemy, new ArenaEnemyComponent(role, definition.Speed, definition.PreferredRange));
             ArenaEnemyRecipes.AddBehaviour(world, enemy, role, definition);
+            ArenaVoltageRun.ApplyToSpawnedEnemy(world, enemy, role);
             world.AddComponent(enemy, new CodexSubjectComponent(VectorCodexIds.Enemy(role)));
             world.AddComponent(enemy, new ArenaVisualComponent(size, definition.Color, Color.Black, 2f, definition.Glyph));
             AddVisualMotion(world, enemy, role);

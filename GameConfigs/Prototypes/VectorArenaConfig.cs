@@ -66,6 +66,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             var arena = new Rectangle(0, 0, 960, 540);
             // Codex progress lives in vector_codex.json (tests keep the in-memory default).
             ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.UseGameSave();
+            ECS_Base.Mechanics.VectorArena.Data.ArenaArcadeProgress.UseGameSave();
             if (!_codexSavedOnExit) { _codexSavedOnExit = true; game.Exiting += (_, _) => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.SaveIfDirty(); }
             var cameraSystem = new CameraSystem(new Vector2(
                 Game1.VirtualWidth, Game1.VirtualHeight)); // the back buffer can be any size (fullscreen, resized)
@@ -117,6 +118,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new OwnerAutoFireSystem());
             systemManager.AddSystem(new ExpireAfterSystem());
             systemManager.AddSystem(new ActionLockSystem());
+            // VOLTAGE HOT SHOTS: enemy shot requests fly faster (1 outside the tier).
+            systemManager.AddSystem(new ProjectileRequestSpeedScaleSystem(Faction.Enemy,
+                w => ArenaVoltageRun.Stat(w, ECS_Base.Mechanics.VectorArena.Data.ArenaVoltageStats.EnemyShotSpeed, 1f)));
             systemManager.AddSystem(new ArenaProjectileRequestSystem());
             systemManager.AddSystem(new ProtectionSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());

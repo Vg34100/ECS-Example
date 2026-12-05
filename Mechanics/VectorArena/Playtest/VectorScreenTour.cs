@@ -4,6 +4,7 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.VectorArena.Systems;
 
@@ -20,11 +21,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         public static readonly string[] FrontEnd =
         {
             "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
+            "loadout", "voltage", "shop", // Arcade: before the Story screens (they leave a Story run open)
             "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed",
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
-        public static readonly string[] InPlay = { "pause", "levelup", "gameover", "sandbox", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena" };
+        public static readonly string[] InPlay = { "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena" };
 
         /// <summary>The sandbox menu page each sandbox key opens.</summary>
         public static int SandboxPage(string key) => key switch
@@ -49,6 +51,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "firmware" => 15,
             "debrief" => 14,
             "failed" => 13,
+            "loadout" => 1,
+            "voltage" => ArenaMetaSystem.VoltageScreen,
+            "shop" => 5,
             _ => -1,
         };
 
@@ -66,6 +71,17 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         for (int i = Math.Max(1, experience.Required - experience.Current); i > 0; i--) ArenaPickupSystem.AddExperience(world, player);
                     }
                     return true;
+                case "gameover-voltage":
+                    // A tier-3 run that just cleared its tier (unlocking tier 4), then a real death.
+                    PrepareArcadeEconomy();
+                    ArenaVoltageRun.BeginRun(world, 3);
+                    foreach (var run in world.Query<ArenaRunComponent, ECS_Base.Mechanics.Difficulty.Components.DifficultyTierComponent>().ToList())
+                    {
+                        var tier = world.GetComponent<ECS_Base.Mechanics.Difficulty.Components.DifficultyTierComponent>(run);
+                        tier.Cleared = true; tier.UnlockedTier = 4;
+                        world.AddComponent(run, tier);
+                    }
+                    goto case "gameover";
                 case "gameover":
                     // A real death: CombatSystem ends the run (reward, defeat record) the next frame.
                     foreach (var player in world.Query<PlayerComponent, StatsComponent>().ToList())
@@ -97,7 +113,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private static void OpenFrontEnd(World world, string key)
         {
             int screen = FrontEndScreen(key);
-            bool story = screen >= 13;
+            bool story = screen >= 13 && screen != ArenaMetaSystem.VoltageScreen;
+            if (screen == 1 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen) { OpenArcadeEconomy(world, screen); return; }
             if (story) PrepareStory(world, key);
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
             {
@@ -115,6 +132,41 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             if (screen == ArenaMetaSystem.CodexPageScreen) ArenaMetaSystem.CodexPage = CodexPageIndex(key.Substring(6));
             if (screen == 16) ArenaMetaSystem.PrinterTab = key == "printer-abilities" ? 1 : key == "printer-attachments" ? 2 : 0;
+        }
+
+        /// <summary>
+        /// Arcade economy screens with plausible progress (sandboxed save): CORE to spend, a few modules at ranks 1-3,
+        /// VOLTAGE unlocked to tier 4 with tier 2 selected and some best scores.
+        /// </summary>
+        private static void PrepareArcadeEconomy()
+        {
+            // Only the running game (autoplay: a sandboxed copy of the saves). Tests share the in-memory progress: leave it alone.
+            if (ArenaArcadeProgress.Store is not ECS_Base.Mechanics.SaveLoad.FileTextSaveStore) return;
+            var data = ArenaArcadeProgress.Data;
+            int[] ranks = { 3, 2, 1, 1, 0, 2, 0, 1 };
+            for (int i = 0; i < ranks.Length && i < data.ModuleRanks.Length; i++) data.ModuleRanks[i] = Math.Max(data.ModuleRanks[i], ranks[i]);
+            var record = data.Voltage;
+            record.UnlockedTier = Math.Max(record.UnlockedTier, 4);
+            record.SelectedTier = 2;
+            record.RecordScore(0, 48210); record.RecordScore(1, 39575); record.RecordScore(2, 27140); record.RecordScore(3, 9860);
+        }
+
+        private static void OpenArcadeEconomy(World world, int screen)
+        {
+            PrepareArcadeEconomy();
+            var ranks = ArenaArcadeProgress.Data.ModuleRanks;
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
+                meta.HomeOpen = true;
+                meta.Currency = Math.Max(meta.Currency, 1240);
+                for (int i = 0; i < ranks.Length; i++) if (ranks[i] > 0) meta.UnlockedMetaMask |= 1 << i;
+                meta.FrontEndScreen = 0; meta.MenuHistoryCount = 0;
+                ArenaMetaSystem.PushMenuScreen(ref meta, 1);
+                if (screen != 1) ArenaMetaSystem.PushMenuScreen(ref meta, screen);
+                meta.MenuSelection = screen == 1 ? ArenaMetaSystem.LoadoutVoltageEntry : screen == 5 ? 1 : ArenaArcadeProgress.Data.Voltage.SelectedTier;
+                world.AddComponent(entity, meta);
+            }
         }
 
         /// <summary>Index of the Codex page whose id is <paramref name="pageId"/> ("enemies", "bosses", ...), 0 if unknown.</summary>

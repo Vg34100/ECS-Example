@@ -803,9 +803,15 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
                     {
                         Kicker = "ARCADE META MODULE", Name = module.Name, Summary = module.Description,
                         Shape = module.Shape, Color = module.Color, Pulse = .04f,
-                        Stats = new[] { new UICodexStat("PRICE", $"{module.Price} CORE") },
-                        LinesTitle = "EFFECT WHEN EQUIPPED", Lines = module.Modifier.Effects.Select(effect => new UICodexStat(string.Empty, Describe(effect))).ToArray(),
-                        Records = new[] { new UICodexStat("STATUS", ArenaMetaModules.IsEquipped(context.Meta, captured) ? "EQUIPPED" : ArenaMetaModules.IsOwned(context.Meta, captured) ? "OWNED" : "LOCKED") },
+                        Stats = Enumerable.Range(1, ArenaMetaModules.MaxRank)
+                            .Select(rank => new UICodexStat($"RANK {rank}", $"{ArenaMetaModules.PriceOfRank(captured, rank)} CORE")).ToArray(),
+                        LinesTitle = "EFFECT WHEN EQUIPPED, BY RANK",
+                        Lines = module.Ranks.Select((definition, rank) => new UICodexStat($"RANK {rank + 1}", string.Join(", ", definition.Effects.Select(Describe)))).ToArray(),
+                        Records = new[]
+                        {
+                            new UICodexStat("STATUS", ArenaMetaModules.IsEquipped(context.Meta, captured) ? "EQUIPPED" : ArenaMetaModules.IsOwned(context.Meta, captured) ? "OWNED" : "LOCKED"),
+                            new UICodexStat("RANK", ArenaMetaModules.IsOwned(context.Meta, captured) ? $"{ArenaMetaModules.Rank(context.Meta, captured)} / {ArenaMetaModules.MaxRank}" : $"0 / {ArenaMetaModules.MaxRank}"),
+                        },
                     },
                 };
             }

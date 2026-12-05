@@ -72,10 +72,19 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         {
             if (_spriteBatch == null) return;
             bool any = world.Query<ArenaBossTelegraphComponent>().Any() || world.Query<ConfusionZoneComponent>().Any() || world.Query<MovementConfusionComponent>().Any()
-                || world.Query<LinkedShieldComponent>().Any() || world.Query<ShockwaveRingComponent>().Any();
+                || world.Query<LinkedShieldComponent>().Any() || world.Query<ShockwaveRingComponent>().Any() || world.Query<ArenaEliteComponent>().Any();
             if (!any) return;
             bool steady = ArenaImpactFeedback.ReducedFlashing(world);
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
+
+            // VOLTAGE elites: a slow gold dashed ring around the body.
+            foreach (var entity in world.Query<ArenaEliteComponent, PositionComponent, ArenaVisualComponent>())
+            {
+                var visual = world.GetComponent<ArenaVisualComponent>(entity);
+                Vector2 eliteCenter = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
+                float radius = Math.Max(visual.BaseSize.X, visual.BaseSize.Y) * .72f + 6f;
+                DrawRing(eliteCenter, radius, new Color(255, 196, 92) * .85f, 2f, dashed: true, rotation: steady ? 0f : _time * .8f);
+            }
 
             foreach (var entity in world.Query<ConfusionZoneComponent, PositionComponent>())
             {

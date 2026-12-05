@@ -127,7 +127,7 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Symptom:** Clicking STORY MODE could quit the game; the mission select ignored Enter.
 - **Cause:** (1) The home menu used independent `if (confirm && MenuSelection == n)` checks: STORY moved the cursor to the resume mission, so a later check (EXIT = 4) fired in the same frame. (2) The new mission select reused front-end screen 17, which is the Controls screen (key capture ate Enter).
 - **Fix:** `else if` chain on the home menu; Story screens are named constants (`ArenaStorySystem.MissionSelectScreen = 20`, `CardScreen = 21`).
-- **Guardrail:** A confirm handler that changes `MenuSelection` must end the chain. Check `ArenaMetaSystem.Settings.cs` (6, 17) and `ArenaStorySystem` (11, 13, 14, 20, 21) before taking a screen number.
+- **Guardrail:** A confirm handler that changes `MenuSelection` must end the chain. Check `ArenaMetaSystem.Settings.cs` (6, 17), `ArenaStorySystem` (11, 13, 14, 20, 21) and `ArenaMetaSystem.Voltage.cs` (22, VOLTAGE tier list) before taking a screen number.
 
 ### ArenaMetaSystem launched missions inside a live query
 
@@ -214,3 +214,10 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.
 - The Git repository is the nested `ECS-Base/` directory. Use its path explicitly for Git commands.
+
+### Sandbox deaths paid CORE and set the best score
+
+- **Symptom:** CORE piled up far past anything there was to buy (a real save had 2,288 CORE with every module owned); BEST could come from a sandbox session.
+- **Cause:** `ArenaMetaSystem`'s game-over reward block only excluded Story. A sandbox death is an Arcade game over, so it paid `2 + wave + kills/8 + peak/10` (the sandbox WAVE tool goes to 99) and wrote BEST.
+- **Fix (2026-12-04):** `ArenaVoltageRun.SettleRun` owns the run-end payout. A run is unranked while the sandbox is active, and `ArenaRunComponent.Unranked` keeps it unranked after the sandbox closes: no CORE, no BEST, no VOLTAGE unlock (`ArcadeEconomyTests`).
+- **Guardrail:** Any new reward/record path goes through `SettleRun` / `ArenaVoltageRun.IsUnranked`, never straight to `meta.Currency`.

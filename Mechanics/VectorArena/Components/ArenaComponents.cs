@@ -470,6 +470,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int BossSpawnedWave;
         public bool IsGameOver;
         public bool IsNewHighScore;
+        /// <summary>The sandbox was used during this run: it pays no CORE, sets no best score and unlocks no VOLTAGE tier.</summary>
+        public bool Unranked;
 
         public ArenaRunComponent()
         {
@@ -483,8 +485,12 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             BossSpawnedWave = 0;
             IsGameOver = false;
             IsNewHighScore = false;
+            Unranked = false;
         }
     }
+
+    /// <summary>VOLTAGE elite: spawned with extra health; drawn with a ring (ArenaBossPresentationSystem).</summary>
+    public struct ArenaEliteComponent { }
 
     /// <summary>Last meaningful hostile to damage the player, presented on the run summary.</summary>
     public struct ArenaDefeatRecordComponent

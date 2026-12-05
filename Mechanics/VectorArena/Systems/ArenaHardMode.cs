@@ -26,5 +26,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// (it starts from the saved setting and never changes it).</summary>
         public static bool IsActive(World world) =>
             ArenaSandboxTools.TryGetHardMode(world, out bool sandboxHard) ? sandboxHard : IsEnabled(world) && !ArenaStorySystem.IsInStoryRun(world);
+
+        /// <summary>Bosses spawn as their HARD MODE version: Hard Mode is on, or the run's VOLTAGE tier has HARD BOSSES (5+).</summary>
+        public static bool BossesHard(World world) => IsActive(world) || ArenaVoltageRun.HardBosses(world);
     }
 }

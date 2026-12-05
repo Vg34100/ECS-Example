@@ -99,7 +99,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     // Shop button: the balance under the label (a drawn core glyph in front of it).
                     menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", $"{meta.Currency} CORE", "Launch this endless run.", "Hard bosses, 50% bigger waves, score x1.5." };
                     menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None, UIPreviewShape.None };
-                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White, new Color(255, 96, 92) };
+                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White, new Color(255, 96, 92), new Color(255, 176, 84) };
+                    FillLoadoutVoltage(ref menu); // entry 11
                 }
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
@@ -118,7 +119,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 6) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen);
+                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 6) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen || meta.FrontEndScreen == VoltageScreen);
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
@@ -129,6 +130,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UsePrinterLayout = false;
                 menu.UseBindingsLayout = false;
                 menu.UseSettingsLayout = false;
+                menu.UseLadderLayout = false;
+                menu.EntryKickers = Array.Empty<string>();
                 menu.StatusText = string.Empty;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
@@ -184,13 +187,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.UseShopLayout = true;
                     menu.EntryPreviewShapes = MetaShapes();
                     menu.EntryPreviewColors = MetaColors();
-                    menu.EntryCosts = ArenaMetaModules.All.Select(module => module.Price).ToArray();
-                    menu.EntryCurrentRanks = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ArenaMetaModules.IsOwned(meta, i) ? 1 : 0).ToArray();
-                    menu.EntryMaxRanks = Enumerable.Repeat(1, ArenaMetaModules.Count).ToArray();
+                    // Ranks: pips per module, the next rank's price (0 = maxed), and what the next rank does.
+                    var ranks = ArenaArcadeProgress.Data.ModuleRanks;
+                    menu.EntryCurrentRanks = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ArenaMetaModules.IsOwned(meta, i) ? ArenaMetaModules.Rank(meta, ranks, i) : 0).ToArray();
+                    menu.EntryMaxRanks = Enumerable.Repeat(ArenaMetaModules.MaxRank, ArenaMetaModules.Count).ToArray();
+                    menu.EntryCosts = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => Math.Max(0, ArenaMetaModules.NextPrice(meta, ranks, i))).ToArray();
+                    menu.Details = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ShopRankLine(meta, ranks, i)).ToArray();
                     menu.SideTitle = "CURRENT LOADOUT";
-                    menu.SideDetails = "Modules stay owned between runs. Equip the ones you want in the loadout.";
+                    menu.SideDetails = "Modules stay owned between runs. Buy ranks to make them stronger; equip them in the loadout.";
                     menu.SidePreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability) };
                     menu.SidePreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability) };
+                }
+                else if (meta.FrontEndScreen == VoltageScreen)
+                {
+                    FillVoltageMenu(ref menu);
                 }
                 else if (meta.FrontEndScreen == SettingsScreen)
                 {
@@ -451,9 +461,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
                 menu.Visible = run.IsGameOver && !ArenaStorySystem.IsInStoryRun(world);
                 menu.Title = "GAME OVER";
-                menu.Footnote = ArenaHardMode.IsActive(world) ? $"ENDLESS ARCADE  \u00B7  HARD MODE  \u00B7  SCORE x{ArenaHardMode.ScoreMultiplier:0.0}" : "ENDLESS ARCADE  \u00B7  RESULTS";
+                menu.Footnote = EndRunFootnote(world);
+                int unlockedNow = ArenaVoltageRun.UnlockedThisRun(world);
+                menu.Banner = unlockedNow > 0 ? $"{ArenaVoltage.TierName(unlockedNow)} UNLOCKED" : null;
                 menu.Entries = new[] { run.Score.ToString("N0"), $"WAVE {run.Wave:00}", $"{run.Kills} KILLS", $"{run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}", $"PEAK x{GetPeakStyle(world)}", $"+{meta.LastRunReward} CORE", "NEW RUN", "MAIN MENU" };
-                menu.Details = new[] { run.IsNewHighScore ? "NEW HIGH SCORE!" : $"BEST {meta.BestScore:N0}", "WAVE REACHED", "HOSTILES CLEARED", "RUN TIME", "BEST STREAK", $"TOTAL CORE {meta.Currency}", UIKeyHints.Gamepad ? "START" : "R", UIKeyHints.Gamepad ? "B" : "ESC" };
+                int endTier = ArenaVoltageRun.ActiveTier(world);
+                int tierBest = ArenaArcadeProgress.Data.Voltage.Best(endTier);
+                menu.Details = new[] { run.IsNewHighScore ? (endTier > 0 ? $"NEW {ArenaVoltage.TierName(endTier)} HIGH SCORE!" : "NEW HIGH SCORE!") : ArenaVoltageRun.IsUnranked(world) ? "SANDBOX RUNS ARE NOT RECORDED" : $"BEST {(endTier > 0 ? tierBest : meta.BestScore):N0}", "WAVE REACHED", "HOSTILES CLEARED", "RUN TIME", "BEST STREAK", $"TOTAL CORE {meta.Currency}", UIKeyHints.Gamepad ? "START" : "R", UIKeyHints.Gamepad ? "B" : "ESC" };
                 Entity runEntity = FindRunEntity(world);
                 if (runEntity != null && world.TryGetComponent<ArenaDefeatRecordComponent>(runEntity, out var defeat))
                 {

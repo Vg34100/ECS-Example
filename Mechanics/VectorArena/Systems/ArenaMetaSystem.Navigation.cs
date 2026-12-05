@@ -62,8 +62,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 return selected;
             }
+            // 11 = the VOLTAGE selector (bottom-left): left/right change the tier there (UpdateLoadoutVoltage).
+            if (selected == LoadoutVoltageEntry)
+            {
+                if (command.Up) return 8;
+                if (command.Down) return 9;
+                return selected;
+            }
             if (command.Left)
             {
+                if (selected == 9) return LoadoutVoltageEntry;
                 if (selected == 1) return 0; if (selected == 2) return 1;
                 if (selected >= 4 && selected <= 7) return selected - 1;
                 if (selected == 3) return 8;
@@ -155,6 +163,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (UIMenuGeometry.LoadoutShop(Screen).Contains(point)) return 8;
                 for (int i = 0; i < 5; i++) if (UIMenuGeometry.LoadoutMeta(Screen, i).Contains(point)) return i + 3;
                 if (UIMenuGeometry.LoadoutToggle(Screen).Contains(point)) return 10;
+                if (UIMenuGeometry.LoadoutStepper(Screen).Contains(point)) return LoadoutVoltageEntry;
                 return UIMenuGeometry.LoadoutLaunch(Screen).Contains(point) ? 9 : -1;
             }
             if (screen == 11 || screen == 13)
@@ -203,6 +212,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (UIMenuGeometry.ShopRow(Screen, i).Contains(point)) return idx;
                 }
                 return -1;
+            }
+            if (screen == VoltageScreen)
+            {
+                if (UIMenuGeometry.BackButton(Screen).Contains(point)) return 999;
+                return UIMenuGeometry.FindLadderRow(Screen, VoltageEntryCount, point);
             }
             if (screen == SettingsScreen || screen == ControlsScreen)
                 return FindSettingsPointer(screen, point);
