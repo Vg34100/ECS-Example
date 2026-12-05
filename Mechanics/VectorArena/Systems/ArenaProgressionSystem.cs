@@ -38,8 +38,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private float _cardTime;
 
         /// <summary>Level-up card under a game-frame pointer position (menus may be drawn scaled), or -1.</summary>
-        internal static int PointerCard(Point screenPoint, float uiScale) =>
-            UIMenuGeometry.FindLevelUpCard(Screen, 3, UIScaling.MenuPointer(screenPoint, uiScale));
+        internal static int PointerCard(Point screenPoint, float uiScale, int cards = 3) =>
+            UIMenuGeometry.FindLevelUpCard(Screen, cards, UIScaling.MenuPointer(screenPoint, uiScale));
 
         public void Update(World world, float deltaTime)
         {
@@ -91,11 +91,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 var cursor = world.GetComponent<UISelectionCursorComponent>(player);
                 var command = world.GetComponent<UISelectionCommandComponent>(player);
-                cursor.Count = 3;
+                int cards = ArenaVoltageRun.UpgradeChoices(world); // VOLTAGE NARROW CHOICE: 2
+                cursor.Count = cards;
+                cursor.Index = Math.Clamp(cursor.Index, 0, cards - 1);
                 // Mouse: hovering a card selects it (only when the pointer moves, so a resting cursor does not fight the
                 // keys); a click picks it, but only a press that started here after the lockout (see UIClickGate).
                 bool accepting = experience.InputLockout <= 0f && !ArenaPauseSystem.IsPaused(world);
-                int hovered = PointerCard(mouse.Position, UIScaling.Scale);
+                int hovered = PointerCard(mouse.Position, UIScaling.Scale, cards);
                 if (hovered >= 0 && mouse.Position != previousMouse.Position) cursor.Index = hovered;
                 int clicked = _clickGate.Update(accepting, hovered,
                     mouse.LeftButton == ButtonState.Pressed && previousMouse.LeftButton == ButtonState.Released,
@@ -142,20 +144,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Hints = new[] { UIKeyHints.Horizontal("BROWSE"), UIKeyHints.Confirm("SELECT") };
                 Entity player = null;
                 foreach (var candidate in world.Query<PlayerComponent, ArenaExperienceComponent>()) { player = candidate; break; }
-                var offers = new[] { experience.First, experience.Second, experience.Third };
+                var offers = new[] { experience.First, experience.Second, experience.Third }.Take(ArenaVoltageRun.UpgradeChoices(world)).ToArray();
                 menu.Entries = offers.Select(UpgradeName).ToArray();
                 menu.EntryOfferedRanks = offers.Select(upgrade => ArenaUpgradeIcons.OfferedRank(upgrade, UpgradeRank(world, player, upgrade))).ToArray();
                 menu.EntryRare = offers.Select(IsRareUpgrade).ToArray();
                 menu.AnimationTime = _cardTime;
                 menu.CalmMotion = ArenaImpactFeedback.ReducedFlashing(world);
-                menu.Details = new[] { UpgradeDescription(experience.First), UpgradeDescription(experience.Second), UpgradeDescription(experience.Third) };
-                menu.EntryPreviewShapes = new[] { UpgradePreview(experience.First), UpgradePreview(experience.Second), UpgradePreview(experience.Third) };
-                menu.EntryPreviewColors = new[] { UpgradeColor(experience.First), UpgradeColor(experience.Second), UpgradeColor(experience.Third) };
-                menu.EntryCurrentRanks = new[] { UpgradeRank(world, player, experience.First), UpgradeRank(world, player, experience.Second), UpgradeRank(world, player, experience.Third) };
+                menu.Details = offers.Select(UpgradeDescription).ToArray();
+                menu.EntryPreviewShapes = offers.Select(UpgradePreview).ToArray();
+                menu.EntryPreviewColors = offers.Select(UpgradeColor).ToArray();
+                menu.EntryCurrentRanks = offers.Select(upgrade => UpgradeRank(world, player, upgrade)).ToArray();
                 // Card icons show the rank the card would give.
-                menu.EntryPreviewIcons = new[] { experience.First, experience.Second, experience.Third }
+                menu.EntryPreviewIcons = offers
                     .Select(upgrade => ArenaUpgradeIcons.Icon(upgrade, ArenaUpgradeIcons.OfferedRank(upgrade, UpgradeRank(world, player, upgrade)))).ToArray();
-                menu.EntryMaxRanks = new[] { UpgradeMaxRank(experience.First), UpgradeMaxRank(experience.Second), UpgradeMaxRank(experience.Third) };
+                menu.EntryMaxRanks = offers.Select(UpgradeMaxRank).ToArray();
                 menu.HorizontalLayout = true;
                 menu.UseLargeCardLayout = true;
                 menu.SelectedIndex = experience.SelectedIndex;
@@ -385,7 +387,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = Math.Max(.22f, dash.CooldownDuration - DashDriveStep); dash.DistanceLevel++; world.AddComponent(player, dash); }
                     break;
                 case ArenaUpgradeKind.ReinforcedHull:
-                    if (world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = Math.Min(stats.MaxHealth, stats.Health + HullRepair); world.AddComponent(player, stats); }
+                    if (world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = Math.Min(stats.MaxHealth, stats.Health + HullRepair * ArenaVoltageRun.Stat(world, ArenaVoltageStats.HealScale, 1f)); world.AddComponent(player, stats); }
                     break;
             }
                 world.AddComponent(player, weapon);

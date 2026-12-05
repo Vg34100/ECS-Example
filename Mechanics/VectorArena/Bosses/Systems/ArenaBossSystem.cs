@@ -33,10 +33,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
                 if (run.Wave < 5 || run.Wave % 5 != 0 || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
-                SpawnBoss(world, _arena, BossForWave(run.Wave), ArenaHardMode.IsActive(world));
+                SpawnBoss(world, _arena, BossForWave(run.Wave), ArenaHardMode.BossesHard(world));
                 run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
+            // VOLTAGE: the wave-10 boss gone (defeated) clears the run's tier.
+            ArenaVoltageRun.CheckCleared(world, HasBoss(world));
         }
 
         /// <summary>HARD MODE numbers (the Codex shows them): two Watchers at this share of the health each; seconds between
@@ -86,7 +88,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaBossKind.Chorus: SpawnChorus(world, arena, hard); break;
                 default: SpawnPatternBoss(world, arena, kind, hard); break;
             }
-            if (hard && ArenaHardMode.IsActive(world))
+            if (hard && ArenaHardMode.BossesHard(world))
                 foreach (var entity in world.Query<ArenaBossComponent, CodexSubjectComponent>().ToList())
                 {
                     var subject = world.GetComponent<CodexSubjectComponent>(entity);

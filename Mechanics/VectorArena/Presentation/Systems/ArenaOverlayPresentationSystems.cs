@@ -85,6 +85,13 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
     /// <summary>Projects arena state into generic text/progress UI components.</summary>
     public class ArenaHudSystem
     {
+        /// <summary>HUD tag left of the wave number: HARD MODE and/or the VOLTAGE tier ("HARD · V3" when both show).</summary>
+        internal static string ModeTag(bool hard, int tier)
+        {
+            if (tier <= 0) return hard ? "HARD MODE" : string.Empty;
+            return hard ? $"HARD  \u00B7  {ArenaVoltage.ShortTierName(tier)}" : ArenaVoltage.TierName(tier);
+        }
+
         private int _previousStyleCount;
         private float _stylePulse;
         private int _previousScore;
@@ -119,7 +126,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaHudModeTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                text.Text = arcadeHud && ArenaHardMode.IsActive(world) ? "HARD MODE" : string.Empty;
+                text.Text = arcadeHud ? ModeTag(ArenaHardMode.IsActive(world), ArenaVoltageRun.ActiveTier(world)) : string.Empty;
                 world.AddComponent(entity, text);
             }
             ArenaStyleChainComponent currentChain = default;

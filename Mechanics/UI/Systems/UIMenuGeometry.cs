@@ -190,6 +190,10 @@ namespace ECS_Base.Mechanics.UI.Systems
         public static Rectangle LoadoutShop(Rectangle bounds) => new Rectangle(bounds.X + 70, bounds.Y + 418, 110, 78);
         public static Rectangle LoadoutMeta(Rectangle bounds, int index) => new Rectangle(bounds.X + 200 + index * 182, bounds.Y + 418, 170, 78);
         public static Rectangle LoadoutToggle(Rectangle bounds) => new Rectangle(bounds.Right - 340, bounds.Bottom - 88, 300, 56);
+        /// <summary>Arcade loadout: the stepper in the bottom-left corner (mirrors the toggle). Clicks on its ends step it.</summary>
+        public static Rectangle LoadoutStepper(Rectangle bounds) => new Rectangle(bounds.X + 40, bounds.Bottom - 88, 300, 56);
+        /// <summary>Width of the clickable arrow zone at each end of a stepper.</summary>
+        public const int StepperArrowWidth = 44;
         /// <summary>BEGIN ENDLESS RUN / LAUNCH MISSION.</summary>
         public static Rectangle LoadoutLaunch(Rectangle bounds) => new Rectangle(bounds.Center.X - 210, bounds.Bottom - 102, 420, 50);
 
@@ -256,6 +260,16 @@ namespace ECS_Base.Mechanics.UI.Systems
             maxRank = System.Math.Max(1, maxRank);
             int total = maxRank * width + (maxRank - 1) * gap;
             return new Rectangle(center.X - total / 2 + pip * (width + gap), center.Y - height / 2, width, height);
+        }
+
+        /// <summary>Ladder list rows (UseLadderLayout), top to bottom.</summary>
+        public static Rectangle LadderRow(Rectangle bounds, int index) => new Rectangle(bounds.X + 70, bounds.Y + 140 + index * 44, 780, 38);
+        public static Rectangle LadderSide(Rectangle bounds) => new Rectangle(bounds.Right - 390, bounds.Y + 140, 320, 300);
+
+        public static int FindLadderRow(Rectangle bounds, int count, Point point)
+        {
+            for (int i = 0; i < count; i++) if (LadderRow(bounds, i).Contains(point)) return i;
+            return -1;
         }
 
         public static Rectangle ShopRow(Rectangle bounds, int visibleIndex) => new Rectangle(bounds.X + 70, bounds.Y + 145 + visibleIndex * 96, 675, 86);

@@ -101,6 +101,16 @@ namespace ECS_Base.Mechanics.UI.Components
         public string[] EntryKickers;
         /// <summary>Key hint row drawn at the bottom of layouts that support it (keycap + action word). Empty: the layout's default hints.</summary>
         public UIKeyHint[] Hints;
+        /// <summary>
+        /// Ladder list (e.g. difficulty tiers): one row per entry with EntryKickers[i] (the number), Entries[i] (name),
+        /// Details[i] (one line) and EntryBadges[i] ("LOCKED" draws a lock and dims the row; "ACTIVE" / "SELECTED" tint it).
+        /// Title / Kicker on top, SideTitle / SideDetails in the right panel, a BACK button. Geometry in UIMenuGeometry.LadderRow.
+        /// </summary>
+        public bool UseLadderLayout;
+        /// <summary>Loadout layout, optional 12th entry: a left/right stepper in the bottom-left corner (Entries[11] / Details[11]).</summary>
+        public UIStepperState Stepper;
+        /// <summary>Run complete layout: a highlighted line in the free stat slot (e.g. "VOLTAGE 4 UNLOCKED"). Empty: none.</summary>
+        public string Banner;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -129,6 +139,9 @@ namespace ECS_Base.Mechanics.UI.Components
             UsePrinterLayout = false;
             UsePauseLayout = false;
             UseResultsLayout = false;
+            UseLadderLayout = false;
+            Stepper = default;
+            Banner = null;
             ScrollOffset = 0;
             PrinterTab = 0;
             StorySP = 0;
@@ -169,5 +182,13 @@ namespace ECS_Base.Mechanics.UI.Components
             SidePreviewShapes = System.Array.Empty<UIPreviewShape>();
             SidePreviewColors = System.Array.Empty<Color>();
         }
+    }
+
+    /// <summary>Arrow states of a stepper row: which way it can move, and whether the next value is locked (drawn with a lock).</summary>
+    public struct UIStepperState
+    {
+        public bool CanDecrease;
+        public bool CanIncrease;
+        public bool NextLocked;
     }
 }

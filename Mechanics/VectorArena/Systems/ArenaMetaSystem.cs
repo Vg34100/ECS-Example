@@ -73,6 +73,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (!meta.Applied)
                 {
                     Load(ref meta);
+                    ArenaArcadeProgress.Prepare(meta); // module ranks / VOLTAGE (vector_arcade.json): owned modules are rank 1+
                     EnsureMenuHistory(ref meta);
                     ApplyToPlayer(world, meta);
                     ApplySettings(world, meta);
@@ -89,6 +90,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (meta.FrontEndScreen == ControlsScreen) capturing = UpdateBindingCapture(snapshot);
                     else _captureSlot = -1;
                     if (capturing) { command = default; mouseClick = false; }
+                    int selectionBefore = meta.MenuSelection;
 
                     if (meta.FrontEndScreen == 5)
                     {
@@ -109,7 +111,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
 
                     int itemCount = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? 6 : 11) :
+                        meta.FrontEndScreen == 1 ? (isStory ? 6 : LoadoutEntryCount) :
+                        meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :
                         meta.FrontEndScreen == 14 ? 1 :
@@ -225,10 +228,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
                                 if (confirm && meta.MenuSelection == 9)
                                 {
+                                    ArenaVoltageRun.BeginRun(world, ArenaVoltageRun.SelectedTier());
                                     ApplyToPlayer(world, meta);
                                     meta.HomeOpen = false;
                                 }
                                 if (confirm && meta.MenuSelection == 10) { meta.HardMode = !meta.HardMode; Save(meta); }
+                                if (meta.MenuSelection == LoadoutVoltageEntry && selectionBefore == LoadoutVoltageEntry)
+                                    UpdateLoadoutVoltage(ref meta, command, confirm, mouseClick && pointerSelection == LoadoutVoltageEntry ? menuPointer : (Point?)null);
                             }
                         }
                         else if (meta.FrontEndScreen == 2)
@@ -253,10 +259,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             {
                                 PopMenuScreen(ref meta);
                             }
-                            else
-                            {
-                                if (confirm && ArenaMetaModules.TryBuy(ref meta, meta.MenuSelection)) Save(meta);
-                            }
+                            else if (confirm) BuyModuleRank(ref meta, meta.MenuSelection);
+                        }
+                        else if (meta.FrontEndScreen == VoltageScreen)
+                        {
+                            UpdateVoltageScreen(ref meta, confirm, pointerSelection);
                         }
                         else if (meta.FrontEndScreen == SettingsScreen)
                         {
@@ -388,7 +395,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     cursor.Index = meta.MenuSelection;
                     cursor.Count = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? 6 : 11) :
+                        meta.FrontEndScreen == 1 ? (isStory ? 6 : LoadoutEntryCount) :
+                        meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :
                         meta.FrontEndScreen == 14 ? 1 :
@@ -404,21 +412,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         ArenaMetaModules.Count;
                     world.AddComponent(entity, cursor);
                 }
+                // The sandbox never pays: a run that used it is unranked to the end (its game over used to pay CORE and set BEST).
+                if (ArenaSandboxTools.IsActive(world)) ArenaVoltageRun.MarkUnranked(world);
                 if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world) && !meta.RunRewarded)
                 {
-                    int reward = CalculateRunReward(world);
-                    CurrencyWallet.Earn(ref meta.Currency, reward);
-                    meta.LastRunReward = reward;
-                    foreach (var runEntity in world.Query<ArenaRunComponent>())
+                    if (ArenaVoltageRun.SettleRun(world, ref meta, CalculateRunReward(world)))
                     {
-                        var run = world.GetComponent<ArenaRunComponent>(runEntity);
-                        run.IsNewHighScore = run.Score > meta.BestScore;
-                        if (run.IsNewHighScore) meta.BestScore = run.Score;
-                        world.AddComponent(runEntity, run);
-                        break;
+                        Save(meta);
+                        ArenaArcadeProgress.Persist();
                     }
-                    meta.RunRewarded = true;
-                    Save(meta);
                 }
                 UpdateCodexPersistence(meta);
                 world.AddComponent(entity, meta);

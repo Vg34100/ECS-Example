@@ -615,6 +615,11 @@ namespace ECS_Base.Mechanics.UI.Systems
                     DrawMissionSelectLayout(spriteBatch, font, menu);
                     continue;
                 }
+                if (menu.UseLadderLayout)
+                {
+                    DrawLadderLayout(spriteBatch, font, menu);
+                    continue;
+                }
 
                 // (Full-screen layouts draw their own frame; the level-up cards used to show this title faintly behind theirs.)
                 if (!menu.UseHomeLayout && !menu.UseLoadoutLayout && !menu.UseShopLayout && !menu.UseRunCompleteLayout && !menu.UseStoryLayout && !menu.UseFirmwareLayout && !menu.UsePrinterLayout && !menu.UsePauseLayout && !menu.UseResultsLayout && !menu.UseLargeCardLayout)
@@ -970,8 +975,80 @@ namespace ECS_Base.Mechanics.UI.Systems
                     if (menu.Details != null && menu.Details.Length > 10)
                         DrawFittedText(spriteBatch, font, menu.Details[10], new Vector2(toggle.X + 14, toggle.Y + 33), toggle.Width - 24, new Color(176, 186, 204), .68f);
                 }
+                // Optional 12th entry: a stepper in the bottom-left corner (Vector: VOLTAGE tier).
+                if (menu.Entries != null && menu.Entries.Length > 11)
+                    DrawLoadoutStepper(spriteBatch, font, menu, 11, UIMenuGeometry.LoadoutStepper(menu.Bounds));
             }
             DrawHintRow(spriteBatch, font, menu.Hints, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 32), TextAlignment.Center);
+        }
+
+        /// <summary>A left/right stepper card: arrows at both ends (a lock instead of the right arrow when the next value is locked).</summary>
+        private void DrawLoadoutStepper(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, int index, Rectangle rect)
+        {
+            bool selected = menu.SelectedIndex == index;
+            bool hover = rect.Contains(UIScaling.MenuPointer(InputDevices.Mouse().Position));
+            Color accent = menu.EntryPreviewColors != null && menu.EntryPreviewColors.Length > index ? menu.EntryPreviewColors[index] : new Color(255, 176, 84);
+            DrawPanel(spriteBatch, rect, selected || hover ? new Color(46, 66, 97, 250) : new Color(25, 28, 39, 232), selected ? Color.White : hover ? new Color(211, 235, 255) : new Color(90, 100, 116));
+            var state = menu.Stepper;
+            int arrow = UIMenuGeometry.StepperArrowWidth;
+            Color on = selected ? Color.White : new Color(200, 208, 223), off = new Color(70, 78, 94);
+            DrawText(spriteBatch, font, "<", new Vector2(rect.X + arrow / 2, rect.Center.Y - (font?.LineSpacing ?? 16) * 1.1f / 2f), state.CanDecrease ? on : off, 1.1f, TextAlignment.Center);
+            if (state.NextLocked) DrawLock(spriteBatch, new Vector2(rect.Right - arrow / 2, rect.Center.Y), new Color(150, 158, 176));
+            else DrawText(spriteBatch, font, ">", new Vector2(rect.Right - arrow / 2, rect.Center.Y - (font?.LineSpacing ?? 16) * 1.1f / 2f), state.CanIncrease ? on : off, 1.1f, TextAlignment.Center);
+            DrawText(spriteBatch, font, menu.Entries[index], new Vector2(rect.Center.X, rect.Y + 8), selected ? Color.White : accent, .9f, TextAlignment.Center);
+            if (menu.Details != null && menu.Details.Length > index)
+            {
+                string detail = menu.Details[index];
+                float scale = .64f, width = UIFonts.Measure(font, detail, scale).X, room = rect.Width - arrow * 2;
+                if (width > room && width > 0f) scale *= room / width;
+                DrawText(spriteBatch, font, detail, new Vector2(rect.Center.X, rect.Y + 34), new Color(176, 186, 204), scale, TextAlignment.Center);
+            }
+        }
+
+        /// <summary>A small padlock glyph centred on <paramref name="center"/>.</summary>
+        private void DrawLock(SpriteBatch spriteBatch, Vector2 center, Color color)
+        {
+            int x = (int)center.X, y = (int)center.Y;
+            spriteBatch.Draw(_pixel, new Rectangle(x - 7, y - 2, 14, 10), color);          // body
+            spriteBatch.Draw(_pixel, new Rectangle(x - 5, y - 9, 2, 7), color);            // shackle sides
+            spriteBatch.Draw(_pixel, new Rectangle(x + 3, y - 9, 2, 7), color);
+            spriteBatch.Draw(_pixel, new Rectangle(x - 5, y - 10, 10, 2), color);          // shackle top
+            spriteBatch.Draw(_pixel, new Rectangle(x - 1, y + 1, 2, 4), new Color(20, 22, 30)); // keyhole
+        }
+
+        /// <summary>Ladder list (difficulty tiers): numbered rows with name and one-line text, locked rows dimmed with a lock.</summary>
+        private void DrawLadderLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            spriteBatch.Draw(_pixel, menu.Bounds, new Color(14, 12, 23, 246));
+            Color gold = new Color(255, 176, 84);
+            DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.X + 72, menu.Bounds.Y + 40), gold, 2.3f);
+            if (!string.IsNullOrEmpty(menu.Kicker))
+                DrawFittedText(spriteBatch, font, menu.Kicker, new Vector2(menu.Bounds.X + 74, menu.Bounds.Y + 100), menu.Bounds.Width - 150, SettingsMuted, .74f);
+            for (int i = 0; i < menu.Entries.Length; i++)
+            {
+                var row = UIMenuGeometry.LadderRow(menu.Bounds, i);
+                bool selected = i == menu.SelectedIndex;
+                string badge = menu.EntryBadges != null && i < menu.EntryBadges.Length ? menu.EntryBadges[i] : string.Empty;
+                bool locked = badge == "LOCKED", picked = badge == "SELECTED", active = badge == "ACTIVE" || picked;
+                Color fill = selected ? new Color(43, 61, 90, 250) : active ? new Color(52, 38, 22, 240) : new Color(23, 26, 37, 244);
+                Color border = selected ? new Color(210, 238, 255) : picked ? gold : active ? gold * .55f : new Color(70, 78, 96);
+                DrawPanel(spriteBatch, row, fill, border);
+                if (selected) spriteBatch.Draw(_pixel, new Rectangle(row.X, row.Y, 4, row.Height), new Color(210, 238, 255));
+                Color text = locked ? new Color(112, 120, 138) : selected ? Color.White : new Color(221, 226, 235);
+                string number = menu.EntryKickers != null && i < menu.EntryKickers.Length ? menu.EntryKickers[i] : (i).ToString();
+                DrawText(spriteBatch, font, number, new Vector2(row.X + 30, row.Y + 8), locked ? text : active ? gold : new Color(160, 196, 222), .95f, TextAlignment.Center);
+                if (locked) DrawLock(spriteBatch, new Vector2(row.X + 70, row.Center.Y), new Color(120, 128, 146));
+                DrawText(spriteBatch, font, menu.Entries[i], new Vector2(row.X + 92, row.Y + 9), text, .82f);
+                if (menu.Details != null && i < menu.Details.Length)
+                    DrawFittedText(spriteBatch, font, menu.Details[i], new Vector2(row.X + 300, row.Y + 11), row.Width - 300 - (picked ? 110 : 20), locked ? new Color(100, 108, 124) : new Color(177, 186, 202), .7f);
+                if (picked) DrawBadge(spriteBatch, font, new Vector2(row.Right - 14, row.Y + 11), "SELECTED", TextAlignment.Right);
+            }
+            var side = UIMenuGeometry.LadderSide(menu.Bounds);
+            DrawPanel(spriteBatch, side, new Color(20, 23, 33, 246), new Color(79, 91, 112));
+            DrawText(spriteBatch, font, menu.SideTitle, new Vector2(side.Center.X, side.Y + 30), gold, 1.3f, TextAlignment.Center);
+            DrawWrappedText(spriteBatch, font, menu.SideDetails, new Rectangle(side.X + 24, side.Y + 90, side.Width - 48, side.Height - 110), new Color(200, 210, 226), .86f);
+            DrawBackButton(spriteBatch, font, UIMenuGeometry.BackButton(menu.Bounds), menu.SelectedIndex == 999);
+            DrawHintRow(spriteBatch, font, menu.Hints, new Vector2(menu.Bounds.X + 72, menu.Bounds.Bottom - 54), TextAlignment.Left);
         }
 
         /// <summary>A primary action button: filled panel, bright border when selected or hovered, centred label.</summary>
@@ -1440,6 +1517,14 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawText(spriteBatch, font, menu.Details[i], new Vector2(stat.X + 10, stat.Y + 7), new Color(157, 195, 217), .68f);
                 DrawText(spriteBatch, font, menu.Entries[i], new Vector2(stat.Right - 10, stat.Y + 20), i == 5 ? new Color(153, 235, 205) : new Color(236, 242, 250), .95f, TextAlignment.Right);
             }
+            if (!string.IsNullOrEmpty(menu.Banner))
+            {
+                // The free sixth stat slot: a gold line (e.g. a difficulty tier unlocked this run).
+                var banner = new Rectangle(board.X + 38 + 237, 256 + 2 * 57, 220, 47);
+                Color gold = new Color(255, 204, 92);
+                DrawPanel(spriteBatch, banner, new Color(70, 54, 22), gold);
+                DrawFittedText(spriteBatch, font, menu.Banner, new Vector2(banner.X + 10, banner.Y + 13), banner.Width - 20, gold, .8f);
+            }
             var defeat = new Rectangle(board.X + 528, 256, 214, 172);
             DrawPanel(spriteBatch, defeat, new Color(25, 35, 51), new Color(105, 138, 163));
             DrawText(spriteBatch, font, menu.SideDetails, new Vector2(defeat.Center.X, defeat.Y + 10), new Color(157, 195, 217), .68f, TextAlignment.Center);
@@ -1648,9 +1733,19 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawText(spriteBatch, font, menu.Entries[i], new Vector2(row.X + 88, row.Y + 15), selected ? Color.White : new Color(221, 226, 235), .95f);
                 if (menu.Details != null && i < menu.Details.Length)
                     DrawWrappedTextLeft(spriteBatch, font, menu.Details[i], new Rectangle(row.X + 88, row.Y + 42, 420, 38), new Color(177, 186, 202), .7f);
-                bool owned = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length && menu.EntryCurrentRanks[i] > 0;
-                if (owned) DrawBadge(spriteBatch, font, new Vector2(row.Right - 20, row.Y + 16), "OWNED", TextAlignment.Right);
-                else DrawCurrency(spriteBatch, font, new Vector2(row.Right - 20, row.Y + 14), $"{(menu.EntryCosts != null && i < menu.EntryCosts.Length ? menu.EntryCosts[i] : 0)} CORE", TextAlignment.Right, .9f);
+                int ownedRank = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length ? menu.EntryCurrentRanks[i] : 0;
+                int maxRank = menu.EntryMaxRanks != null && i < menu.EntryMaxRanks.Length ? Math.Max(1, menu.EntryMaxRanks[i]) : 1;
+                string cost = $"{(menu.EntryCosts != null && i < menu.EntryCosts.Length ? menu.EntryCosts[i] : 0)} CORE";
+                if (maxRank > 1)
+                {
+                    // Ranked: pips under the price of the next rank (MAX once every rank is bought).
+                    if (ownedRank >= maxRank) DrawBadge(spriteBatch, font, new Vector2(row.Right - 20, row.Y + 16), "MAX", TextAlignment.Right);
+                    else DrawCurrency(spriteBatch, font, new Vector2(row.Right - 20, row.Y + 14), cost, TextAlignment.Right, .9f);
+                    int pipsWidth = maxRank * 26 + (maxRank - 1) * 8;
+                    DrawRankPips(spriteBatch, font, menu, i, new Point(row.Right - 20 - pipsWidth / 2, row.Y + 58), 26, 10, 8, accent);
+                }
+                else if (ownedRank > 0) DrawBadge(spriteBatch, font, new Vector2(row.Right - 20, row.Y + 16), "OWNED", TextAlignment.Right);
+                else DrawCurrency(spriteBatch, font, new Vector2(row.Right - 20, row.Y + 14), cost, TextAlignment.Right, .9f);
             }
             if (menu.Entries.Length > visibleRows)
             {

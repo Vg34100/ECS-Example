@@ -64,6 +64,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 weapon.SecondaryInterval = ArenaMetaModules.Resolve(meta, ArenaMetaStats.SecondaryInterval, 1.2f);
                 var stats = world.GetComponent<StatsComponent>(player);
                 stats.MaxHealth = ArenaMetaModules.Resolve(meta, ArenaMetaStats.MaxHealth, 10f + meta.HullLevel * 2f);
+                // VOLTAGE THIN HULL (Arcade only; never below one heart).
+                float hullDelta = ArenaVoltage.Ladder.Resolve(ArenaVoltageRun.PendingTier(world), ArenaVoltageStats.PlayerMaxHealth, 0f);
+                if (hullDelta != 0f) stats.MaxHealth = Math.Max(2f, stats.MaxHealth + hullDelta);
                 stats.Health = stats.MaxHealth;
                 world.AddComponent(player, weapon);
                 world.AddComponent(player, stats);
