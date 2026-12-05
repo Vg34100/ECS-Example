@@ -190,7 +190,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 ArenaSandboxTools.Begin(world, ref sandbox);
                                 sandbox.Active = true;
                                 world.AddComponent(debugEntity, sandbox);
-                                var debug = world.GetComponent<ArenaDebugComponent>(debugEntity); debug.Enabled = true; world.AddComponent(debugEntity, debug);
+                                // The entity/projectile debug readout is a dev tool (F3), not part of the player's sandbox.
                             }
                         }
                     }
