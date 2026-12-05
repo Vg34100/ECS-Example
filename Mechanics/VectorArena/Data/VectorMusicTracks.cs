@@ -14,6 +14,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     public static class VectorMusicTracks
     {
         public const string Home = "home", Combat = "combat", Boss = "boss";
+        /// <summary>Presence keys of GRID RUN's reactive layers (see <see cref="VectorReactiveMusic"/>).</summary>
+        /// <summary>Extra gain of all reactive layers when reactive music is on (+5 dB).</summary>
+        public const float ReactiveLayerBoost = 1.778f;
+        public const string ReactivePulse = "pulse", ReactiveHats = "hats", ReactiveArp = "arp", ReactiveStabs = "stabs",
+            ReactiveDrone = "drone", ReactiveShimmer = "shimmer", ReactiveToms = "toms";
         private const int Bar = 16; // 16th-note steps per 4/4 bar
 
         private static IReadOnlyList<MusicTrack> _all;
@@ -51,6 +56,10 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                         new MusicCue(90, Home, 0f),
                     }
                 },
+                // Reactive music A/B: the same scripted fight (VectorReactiveMusic.ShowcaseFight) with it on and off.
+                VectorReactiveMusic.ShowcaseRender("vector-reactive-on.wav", reactive: true),
+                VectorReactiveMusic.ShowcaseRender("vector-reactive-off.wav", reactive: false),
+                VectorReactiveMusic.LayersRender("vector-reactive-layers.wav"),
             };
         }
 
@@ -153,6 +162,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// pulls back home), C (the hook again, ending Esus4 E into bar 1).
         /// Stems: core (four-on-the-floor, offbeat hats, octave bass, pumping pad) -> drive (snare/clap, 16th hats,
         /// pulse arpeggio) from intensity .25 -> peak (saw lead hook, crashes, tom fills) from .6.
+        /// Reactive music (2026-12-04): 16th hats and the arpeggio became presence stems, plus five new ones (pulse,
+        /// stabs, drone, shimmer, bomber toms); the living enemies drive them (<see cref="VectorReactiveMusic"/>).
+        /// With reactive music off, hats/arp follow intensity as before and the new stems stay silent.
         /// </summary>
         public static MusicTrack CreateCombat()
         {
@@ -171,6 +183,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 ChordLoop(8, "F", "G", "Em", "Am", "F", "G", "E", "E"),
                 ChordLoop(8, "Am", "F", "C", "G", "F", "G", "Esus4", "E"));
             int bars = track.Bars;
+            track.Harmony = new MusicHarmony("A", MusicHarmony.NaturalMinor, chords);
 
             // Core.
             track.AddLayer(Drum("kick", DrumSound.Kick, EveryBar("X...X...X...X...", bars), .38f, core));
@@ -181,9 +194,63 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             // Drive.
             track.AddLayer(Drum("snare", DrumSound.Snare, EveryBar("....X.......X...", bars), 1f, drive));
             track.AddLayer(Drum("clap", DrumSound.Clap, EveryBar("....x.......x...", bars), .28f, drive));
-            track.AddLayer(Drum("hats16", DrumSound.ClosedHat, EveryBar(".o.o.o.o.o.o.o.o", bars), .38f, drive, pan: -.3f));
+
+            // Reactive layers (VectorReactiveMusic maps enemy roles to these keys). "hats" and "arp" were part of
+            // the drive stem: with reactive music off they still fade in with intensity exactly as before.
+            // +4 dB when enemies drive it (it is the quietest stem); unchanged with reactive music off.
+            track.Stems.Add(MusicStem.Presence("hats", ReactiveHats, .25f, .45f)); track.Stems[^1].PresenceGain = 1.585f;
+            track.Stems.Add(MusicStem.Presence("arp", ReactiveArp, .25f, .45f));
+            track.Stems.Add(MusicStem.Presence("pulse", ReactivePulse));
+            track.Stems.Add(MusicStem.Presence("stabs", ReactiveStabs));
+            track.Stems.Add(MusicStem.Presence("drone", ReactiveDrone));
+            track.Stems.Add(MusicStem.Presence("shimmer", ReactiveShimmer));
+            track.Stems.Add(MusicStem.Presence("toms", ReactiveToms));
+            // Reactive mode only: every layer +5 dB so the idea is audible over the core loop (fallback unchanged).
+            foreach (var stem in track.Stems) if (stem.PresenceKey != null) stem.PresenceGain *= ReactiveLayerBoost;
+            int hats = track.StemIndex("hats"), arp = track.StemIndex("arp"), pulse = track.StemIndex("pulse"), stabs = track.StemIndex("stabs"),
+                drone = track.StemIndex("drone"), shimmer = track.StemIndex("shimmer"), toms = track.StemIndex("toms");
+            track.AddLayer(Drum("hats16", DrumSound.ClosedHat, EveryBar(".o.o.o.o.o.o.o.o", bars), .38f, hats, pan: -.3f));
             track.AddLayer(Synth("arp", ArpPluck(.25f, 1500f), Arp(chords, Bar, 1, new[] { 0, 1, 2, 3, 4, 3, 2, 1 }, 4, 1, .7f),
-                .17f, drive, pan: .25f, delay: .3f));
+                .17f, arp, pan: .25f, delay: .3f));
+            // Swarm: a muted 16th pulse an octave over the bass, pumping with the kick.
+            track.AddLayer(Synth("pulse", new SynthPatch
+                {
+                    Wave = SynthWave.Saw, Voices = 2, DetuneCents = 6f, StereoSpread = .4f,
+                    Attack = .002f, Decay = .07f, Sustain = 0f, Release = .04f,
+                    Cutoff = 700f, CutoffEnv = 1400f, FilterDecay = .05f, Resonance = .3f
+                },
+                Bass(chords, Bar, "rRrRoRrR5RrRoR5R", 3), .55f, pulse, pump: .55f));
+            // Heavies: offbeat chord stabs with a dotted echo.
+            track.AddLayer(Synth("stabs", new SynthPatch
+                {
+                    Wave = SynthWave.Saw, Voices = 3, DetuneCents = 12f, StereoSpread = .6f,
+                    Attack = .003f, Decay = .16f, Sustain = 0f, Release = .12f,
+                    Cutoff = 900f, CutoffEnv = 2600f, FilterDecay = .09f, Resonance = .2f
+                },
+                Enumerable.Range(0, bars).SelectMany(b => new[] { 2, 7, 10 }.SelectMany(step =>
+                    Chord(chords[b], 4).Select(p => new MusicNote(b * Bar + step, 1, p, step == 2 ? .9f : .7f)))),
+                .3f, stabs, delay: .35f));
+            // Sweeper: a low pedal (A + E) that sits under every chord, slowly filtered.
+            track.AddLayer(Synth("drone", new SynthPatch
+                {
+                    Wave = SynthWave.Saw, Voices = 3, DetuneCents = 9f, StereoSpread = .7f,
+                    Attack = .8f, Decay = .5f, Sustain = .9f, Release = 1f, Cutoff = 380f, Resonance = .35f,
+                    VibratoRate = .25f, VibratoCents = 6f
+                },
+                new[] { 0, 8, 16 }.SelectMany(b => new[] { new MusicNote(b * Bar, 8 * Bar, Note("A1"), .9f), new MusicNote(b * Bar, 8 * Bar, Note("E2"), .6f) }),
+                .18f, drone));
+            // Shielders/Warders: a high, airy pad two octaves over the main one.
+            track.AddLayer(Synth("shimmer", new SynthPatch
+                {
+                    Wave = SynthWave.Triangle, Voices = 3, DetuneCents = 8f, StereoSpread = .9f,
+                    Attack = .6f, Decay = .4f, Sustain = .8f, Release = .9f, Cutoff = 5000f,
+                    VibratoRate = 4.5f, VibratoCents = 8f, VibratoDelay = .4f
+                },
+                Pad(chords, Bar, 5, .6f), .14f, shimmer, delay: .5f));
+            // Bombers: a falling tom pair at the end of every bar (the fuse ticking).
+            track.AddLayer(Drum("bomber-toms", DrumSound.Tom,
+                Enumerable.Range(0, bars).SelectMany(b => new[] { new MusicNote(b * Bar + 11, 1, 50, .7f), new MusicNote(b * Bar + 14, 1, 45, .9f) }),
+                .4f, toms, pan: .15f));
 
             // Peak.
             track.AddLayer(Synth("lead", Lead(SynthWave.Saw, 2600f), Melody(
@@ -226,6 +293,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 ChordLoop(8, "Am", "Am", "Em", "Em", "C", "D", "B", "B"),
                 ChordLoop(8, "Em", "F", "Em", "F", "C", "D", "B", "B"));
             int bars = track.Bars;
+            track.Harmony = new MusicHarmony("E", MusicHarmony.Phrygian, chords);
 
             track.AddLayer(Drum("kick", DrumSound.Kick, EveryBar("X...X...X...X.x.", bars), .36f, core));
             track.AddLayer(Drum("snare", DrumSound.Snare, EveryBar("....X.......X...", bars), 1f, core));

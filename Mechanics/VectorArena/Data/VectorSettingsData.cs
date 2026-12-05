@@ -25,6 +25,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>Settings > Audio > Music Volume (procedural soundtrack, see VectorMusicTracks).</summary>
         public float MusicVolume { get; set; } = 0.70f;
         public bool Muted { get; set; } = false;
+        /// <summary>Settings > Audio > Reactive Music (enemy-driven layers and kill notes). Missing in older files = on.</summary>
+        public bool ReactiveMusic { get; set; } = true;
 
         // Display / CRT
         public bool FiltersEnabled { get; set; } = true;

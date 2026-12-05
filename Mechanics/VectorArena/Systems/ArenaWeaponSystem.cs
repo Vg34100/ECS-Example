@@ -254,6 +254,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static float FireWeapon(World world, Entity owner, Vector2 center, Vector2 direction, ArenaLoadoutWeapon weapon, ArenaWeaponComponent upgrades)
         {
             VectorAudioService.PlayLaser();
+            ArenaMusicSystem.NotifyPlayerShot(world);
             var definition = ArenaLoadouts.Weapon(weapon);
             var discharge = ArenaShotUpgrades.BeginDischarge(world, owner);
             float bonus = discharge.DamageMultiplier;

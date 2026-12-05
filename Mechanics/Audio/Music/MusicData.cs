@@ -77,12 +77,26 @@ namespace ECS_Base.Mechanics.Audio.Music
     /// <summary>
     /// A group of layers pre-rendered together and faded as one by intensity:
     /// gain 0 below <see cref="FadeInFrom"/>, 1 at or above <see cref="FadeInFull"/>, linear in between.
+    /// A stem with a <see cref="PresenceKey"/> instead follows the game's presence level for that key
+    /// (<see cref="MusicMixer.SetPresence"/>), entering and leaving on beat/bar boundaries; while presence is
+    /// disabled it falls back to the intensity thresholds.
     /// </summary>
     public sealed class MusicStem
     {
+        /// <summary>Intensity threshold that is never reached: a presence stem with no intensity fallback.</summary>
+        public const float Never = 2f;
+
         public string Name;
         public float FadeInFrom;
         public float FadeInFull;
+        /// <summary>Named presence ("drone", "hats"...) driving this stem, or null for an intensity stem.</summary>
+        public string PresenceKey;
+        /// <summary>Gain of a presence stem at full presence (reactive mode only; the intensity fallback stays at 1).</summary>
+        public float PresenceGain = 1f;
+
+        /// <summary>A stem driven by presence key <paramref name="key"/>; with presence off it uses the given intensity thresholds.</summary>
+        public static MusicStem Presence(string name, string key, float fallbackFrom = Never, float fallbackFull = Never) =>
+            new MusicStem(name, fallbackFrom, fallbackFull) { PresenceKey = key };
 
         public MusicStem(string name, float fadeInFrom = 0f, float fadeInFull = 0f)
         {
@@ -121,6 +135,8 @@ namespace ECS_Base.Mechanics.Audio.Music
         public float PumpRelease = .16f;
         public List<MusicStem> Stems = new List<MusicStem> { new MusicStem("main") };
         public List<MusicLayer> Layers = new List<MusicLayer>();
+        /// <summary>Scale and chords, for quantized one-shots (optional).</summary>
+        public MusicHarmony Harmony;
 
         public MusicTrack(string name) { Name = name; }
 

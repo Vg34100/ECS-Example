@@ -34,7 +34,10 @@ if (renderMusicArg >= 0)
         return 1;
     }
     string outDir = renderMusicArg + 1 < args.Length ? args[renderMusicArg + 1] : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "music-showcase");
-    ECS_Base.Mechanics.Audio.Music.MusicShowcase.RenderAll(showcase, Path.GetFullPath(outDir));
+    // --render-filter <text>: only the showcase files whose name contains <text> (e.g. "reactive").
+    int filterArg = System.Array.IndexOf(args, "--render-filter");
+    string filter = filterArg >= 0 && filterArg + 1 < args.Length ? args[filterArg + 1] : null;
+    ECS_Base.Mechanics.Audio.Music.MusicShowcase.RenderAll(showcase, Path.GetFullPath(outDir), filter);
     return 0;
 }
 
