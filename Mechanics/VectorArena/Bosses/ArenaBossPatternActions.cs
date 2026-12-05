@@ -184,8 +184,8 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
             Vector2 destination = playerPosition;
             for (int attempt = 0; attempt < 12; attempt++)
             {
-                float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
-                float distance = minimumDistance + (float)Random.Shared.NextDouble() * (maximumDistance - minimumDistance);
+                float angle = WorldRandom.NextFloat(world) * MathF.Tau;
+                float distance = minimumDistance + WorldRandom.NextFloat(world) * (maximumDistance - minimumDistance);
                 destination = playerPosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
                 destination.X = MathHelper.Clamp(destination.X, area.Left + 60f, area.Right - 60f);
                 destination.Y = MathHelper.Clamp(destination.Y, area.Top + 60f, area.Bottom - 60f);
@@ -264,7 +264,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
             Rectangle box = bounds ?? Arena;
             count = Math.Min(count, MinionCap - LiveMinions(world));
             Vector2 player = ArenaWorld.TryGetPlayer(world, out _, out var p) ? p : new Vector2(box.Center.X, box.Center.Y);
-            float start = (float)Random.Shared.NextDouble() * MathF.Tau;
+            float start = WorldRandom.NextFloat(world) * MathF.Tau;
             for (int i = 0; i < count; i++)
             {
                 Vector2 spawn;
@@ -297,8 +297,8 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 Vector2 center = player;
                 if (i > 0)
                 {
-                    float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
-                    center += new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (110f + (float)Random.Shared.NextDouble() * 70f);
+                    float angle = WorldRandom.NextFloat(world) * MathF.Tau;
+                    center += new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (110f + WorldRandom.NextFloat(world) * 70f);
                 }
                 center.X = MathHelper.Clamp(center.X, Arena.Left + 40, Arena.Right - 40);
                 center.Y = MathHelper.Clamp(center.Y, Arena.Top + 40, Arena.Bottom - 40);

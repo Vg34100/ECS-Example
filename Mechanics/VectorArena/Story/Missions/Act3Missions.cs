@@ -298,7 +298,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                     int room = SeekerCap - Act3Kit.LivingEnemies(world, nest.Role);
                     for (int i = 0; i < Math.Min(nest.Brood, room); i++)
                     {
-                        float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
+                        float angle = WorldRandom.NextFloat(world) * MathF.Tau;
                         Vector2 at = center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 58f;
                         ArenaRunSystem.SpawnEnemyAt(world, nest.Role, at);
                         ArenaBossFactory.SpawnTelegraph(world, at, 14f, .3f);
@@ -465,8 +465,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 Vector2 relay = Relays[relayIndex];
                 // Come in from the far side of the relay (away from the player), turrets set up close to it.
                 Vector2 away = relay - player;
-                float baseAngle = away.LengthSquared() > 1f ? MathF.Atan2(away.Y, away.X) : (float)Random.Shared.NextDouble() * MathF.Tau;
-                float angle = baseAngle + ((float)Random.Shared.NextDouble() - .5f) * 1.6f;
+                float baseAngle = away.LengthSquared() > 1f ? MathF.Atan2(away.Y, away.X) : WorldRandom.NextFloat(world) * MathF.Tau;
+                float angle = baseAngle + (WorldRandom.NextFloat(world) - .5f) * 1.6f;
                 float distance = role == ArenaEnemyRole.Turret ? 230f : 520f;
                 Vector2 at = relay + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
                 at.X = MathHelper.Clamp(at.X, inner.Left, inner.Right);

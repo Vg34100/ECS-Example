@@ -160,7 +160,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             OpenedSettingsFromPause = false;
                             PopMenuScreen(ref meta);
                             meta.HomeOpen = false;
-                            ArenaPauseSystem.SetPaused(true);
+                            ArenaPauseSystem.SetPaused(world, true);
                             continue;
                         }
                         if (meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen)

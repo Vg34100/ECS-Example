@@ -219,7 +219,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 {
                     carrier.SpawnCooldown = 2.5f;
                     Vector2 podCenter = world.GetComponent<PositionComponent>(carrierEntity).Value + new Vector2(28f, 28f);
-                    float angle = (float)Random.Shared.NextDouble() * MathF.Tau;
+                    float angle = WorldRandom.NextFloat(world) * MathF.Tau;
                     var spawned = ArenaRunSystem.SpawnEnemyAt(world, carrier.Index == 0 ? ArenaEnemyRole.Shooter : ArenaEnemyRole.Chaser, podCenter + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 42f);
                     if (spawned != null) world.AddComponent(spawned, new ArenaStoryRelayTargetComponent());
                 }

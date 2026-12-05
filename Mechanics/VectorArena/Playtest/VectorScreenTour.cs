@@ -49,7 +49,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             if (IsFrontEnd(key)) { OpenFrontEnd(world, key); return true; }
             switch (key)
             {
-                case "pause": ArenaPauseSystem.SetPaused(true); return true;
+                case "pause": ArenaPauseSystem.SetPaused(world, true); return true;
                 case "levelup":
                     foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>().ToList())
                     {

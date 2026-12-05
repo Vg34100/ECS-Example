@@ -164,7 +164,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             if (runner.StepIndex == 0 && runner.Loop == 0 && phase != null && !string.IsNullOrEmpty(phase.EnterActionId))
                 Emit(world, entity, phase.EnterActionId, self, runner.AimDirection, phase.EnterMagnitude);
             runner.StepStarted = true;
-            runner.StepTimer = step.Duration + (step.DurationJitter > 0f ? (float)Random.Shared.NextDouble() * step.DurationJitter : 0f);
+            runner.StepTimer = step.Duration + (step.DurationJitter > 0f ? WorldRandom.NextFloat(world) * step.DurationJitter : 0f);
             runner.StepOrigin = self;
             runner.FireTimer = 0f;
             Vector2 half = HalfSize(world, entity);

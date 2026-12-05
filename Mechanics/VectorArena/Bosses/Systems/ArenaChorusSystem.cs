@@ -196,7 +196,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (count <= 0) count = hard ? 3 : 2;
             Rectangle area = ArenaBossPatternActions.AreaOf(world, core);
             float reach = Vector2.Distance(Vector2.Zero, new Vector2(area.Width, area.Height));
-            float gap = (float)Random.Shared.NextDouble() * MathF.Tau;
+            float gap = WorldRandom.NextFloat(world) * MathF.Tau;
             for (int i = 0; i < count; i++)
             {
                 var ring = world.CreateEntity();

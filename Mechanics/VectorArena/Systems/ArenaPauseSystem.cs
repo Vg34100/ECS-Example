@@ -32,25 +32,29 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     public class ArenaPauseSystem
     {
-        private static bool _isPaused;
-        private static int _pauseSelection;
+        /// <summary>Pause state per world. It used to be two statics: a test (or a restarted world) pausing one world
+        /// froze every other world's enemy AI and boss patterns, which made boss timing tests fail at random.</summary>
+        private sealed class PauseState { public bool Paused; public int Selection; }
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, PauseState> States = new();
+        private static PauseState StateOf(World world) => States.GetValue(world, _ => new PauseState());
         private KeyboardState _previousKeyboard;
         private GamePadState _previousGamePad;
         private MouseState _previousMouse;
 
-        public static bool IsPaused(World world) => _isPaused;
-        public static void SetPaused(bool paused) => _isPaused = paused;
+        public static bool IsPaused(World world) => world != null && StateOf(world).Paused;
+        public static void SetPaused(World world, bool paused) => StateOf(world).Paused = paused;
 
         public void Update(World world, float deltaTime)
         {
             var keyboard = InputDevices.Keyboard();
             var gamePad = InputDevices.GamePad();
             var mouse = InputDevices.Mouse();
+            var state = StateOf(world);
 
             bool canPause = !ArenaMetaSystem.IsHomeOpen(world) && !ArenaRunSystem.IsGameOver(world) && !ArenaProgressionSystem.IsUpgradeOpen(world);
             if (!canPause)
             {
-                _isPaused = false;
+                state.Paused = false;
                 UpdatePauseUI(world, false, 0);
                 _previousKeyboard = keyboard;
                 _previousGamePad = gamePad;
@@ -62,14 +66,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool pauseBinding = VectorControls.Map.WasPressed(VectorControls.Pause, new InputSnapshot(keyboard, mouse), new InputSnapshot(_previousKeyboard, _previousMouse));
             bool startPressed = gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released;
             bool escPressed = pauseBinding || startPressed ||
-                              (_isPaused && keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape));
+                              (state.Paused && keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape));
 
-            if (!_isPaused)
+            if (!state.Paused)
             {
                 if (escPressed)
                 {
-                    _isPaused = true;
-                    _pauseSelection = 0;
+                    state.Paused = true;
+                    state.Selection = 0;
                     VectorAudioService.PlayUi();
                 }
             }
@@ -77,7 +81,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 if (escPressed)
                 {
-                    _isPaused = false;
+                    state.Paused = false;
                     VectorAudioService.PlayUi();
                 }
                 else
@@ -89,15 +93,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 (keyboard.IsKeyDown(Keys.S) && _previousKeyboard.IsKeyUp(Keys.S)) ||
                                 (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released);
 
-                    if (up) { _pauseSelection = (_pauseSelection + 2) % 3; VectorAudioService.PlayUi(); }
-                    if (down) { _pauseSelection = (_pauseSelection + 1) % 3; VectorAudioService.PlayUi(); }
+                    if (up) { state.Selection = (state.Selection + 2) % 3; VectorAudioService.PlayUi(); }
+                    if (down) { state.Selection = (state.Selection + 1) % 3; VectorAudioService.PlayUi(); }
 
                     for (int i = 0; i < 3; i++)
                     {
                         var rect = UIMenuGeometry.PauseButton(new Rectangle(0, 0, 1280, 720), i);
                         if (rect.Contains(UIScaling.MenuPointer(mouse.Position)))
                         {
-                            if (_pauseSelection != i) _pauseSelection = i;
+                            if (state.Selection != i) state.Selection = i;
                             if (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed)
                             {
                                 ExecutePauseAction(world, i);
@@ -110,14 +114,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                         (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released);
                     if (enterPressed)
                     {
-                        ExecutePauseAction(world, _pauseSelection);
+                        ExecutePauseAction(world, state.Selection);
                     }
                 }
             }
 
-            UpdatePauseUI(world, _isPaused, _pauseSelection);
+            UpdatePauseUI(world, state.Paused, state.Selection);
 
-            if (_isPaused)
+            if (state.Paused)
             {
                 foreach (var inputEntity in world.Query<InputComponent>())
                 {
@@ -140,10 +144,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static void ExecutePauseAction(World world, int selection)
         {
+            var state = StateOf(world);
             VectorAudioService.PlayUi();
             if (selection == 0)
             {
-                _isPaused = false;
+                state.Paused = false;
             }
             else if (selection == 1)
             {
@@ -156,11 +161,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(metaEntity, meta);
                     break;
                 }
-                _isPaused = false;
+                state.Paused = false;
             }
             else if (selection == 2)
             {
-                _isPaused = false;
+                state.Paused = false;
                 // Quitting a Story mission goes back to the mission select, not all the way home.
                 bool story = ArenaStorySystem.IsInStoryRun(world);
                 if (story) ArenaStorySystem.LeaveMission(world);
