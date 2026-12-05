@@ -18,6 +18,7 @@ namespace ECS_Base.Mechanics.Audio.Systems
 
         public void Update(World world, float deltaTime)
         {
+            if (ECS_Base.Mechanics.Audio.AudioOutput.Silent) return; // autoplay: never open a voice
             _entitiesToRemove.Clear();
 
             // Find camera position for 3D audio

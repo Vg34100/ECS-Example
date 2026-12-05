@@ -73,7 +73,7 @@ namespace ECS_Base.Mechanics.Audio.Music
         /// <summary>Call once per frame from the game thread: applies volume and keeps the stream fed.</summary>
         public void Update(float volume)
         {
-            if (_failed || _disposed) return;
+            if (_failed || _disposed || AudioOutput.Silent) return;
             try
             {
                 if (_instance == null)

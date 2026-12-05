@@ -13,6 +13,7 @@ namespace ECS_Base.Mechanics.Audio.Systems
     {
         public void Update(World world, float deltaTime)
         {
+            if (ECS_Base.Mechanics.Audio.AudioOutput.Silent) return; // autoplay: never open a voice
             // Find the active music component (should only be one)
             var musicEntity = world.GetEntities()
                 .FirstOrDefault(e => world.HasComponent<MusicComponent>(e));
