@@ -89,9 +89,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
                 if (enemy.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, entity))) continue;
                 Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, entity).Center.ToVector2();
-                float contactDamage = enemy.Role == ArenaEnemyRole.Tank ? 2f : 1f;
                 bool isBoss = world.HasComponent<ArenaBossComponent>(entity);
-                if (isBoss) contactDamage = 2f;
+                float contactDamage = ContactDamage(enemy.Role, isBoss);
                 if (_stats.ApplyDamage(world, player, contactDamage, entity) > 0f)
                 {
                     VectorAudioService.PlayHit();
@@ -217,7 +216,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(run, new ArenaDefeatRecordComponent(name, shape, color));
         }
 
-        private static UIPreviewShape ToPreviewShape(ArenaGlyphType glyph) => glyph switch
+        /// <summary>Damage an enemy deals by touching the player (bosses and Tanks hit harder). The Codex shows it too.</summary>
+        internal static float ContactDamage(ArenaEnemyRole role, bool isBoss) => isBoss || role == ArenaEnemyRole.Tank ? 2f : 1f;
+
+        internal static UIPreviewShape ToPreviewShape(ArenaGlyphType glyph) => glyph switch
         {
             ArenaGlyphType.Triangle => UIPreviewShape.Triangle,
             ArenaGlyphType.Diamond => UIPreviewShape.Diamond,

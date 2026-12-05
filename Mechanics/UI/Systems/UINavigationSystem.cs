@@ -25,6 +25,8 @@ namespace ECS_Base.Mechanics.UI.Systems
             bool right = Pressed(keyboard, _previousKeyboard, Keys.Right) || Pressed(gamePad.DPad.Right, _previousGamePad.DPad.Right) || Pressed(gamePad.ThumbSticks.Left.X > .6f, _previousGamePad.ThumbSticks.Left.X > .6f);
             bool confirm = Pressed(keyboard, _previousKeyboard, Keys.Enter) || Pressed(keyboard, _previousKeyboard, Keys.Space) || Pressed(gamePad.Buttons.A, _previousGamePad.Buttons.A);
             bool cancel = Pressed(keyboard, _previousKeyboard, Keys.Escape) || Pressed(keyboard, _previousKeyboard, Keys.Back) || Pressed(gamePad.Buttons.B, _previousGamePad.Buttons.B);
+            bool pagePrevious = Pressed(keyboard, _previousKeyboard, Keys.Q) || Pressed(keyboard, _previousKeyboard, Keys.PageUp) || Pressed(gamePad.Buttons.LeftShoulder, _previousGamePad.Buttons.LeftShoulder);
+            bool pageNext = Pressed(keyboard, _previousKeyboard, Keys.E) || Pressed(keyboard, _previousKeyboard, Keys.Tab) || Pressed(keyboard, _previousKeyboard, Keys.PageDown) || Pressed(gamePad.Buttons.RightShoulder, _previousGamePad.Buttons.RightShoulder);
 
             foreach (var entity in world.Query<UIScreenComponent, UISelectionCursorComponent, UISelectionCommandComponent>())
             {
@@ -44,6 +46,8 @@ namespace ECS_Base.Mechanics.UI.Systems
                 command.Right = right;
                 command.Confirm = confirm;
                 command.Cancel = cancel;
+                command.PagePrevious = pagePrevious;
+                command.PageNext = pageNext;
                 command.Consumed = true;
                 world.AddComponent(entity, cursor);
                 world.AddComponent(entity, command);

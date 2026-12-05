@@ -80,9 +80,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return reward;
         }
 
-        private const int StoryFirmwareMaxRank = 3;
+        private const int StoryFirmwareMaxRank = StoryFirmware.MaxRank;
         /// <summary>SP cost of one firmware rank or one printer unlock (weapon, ability or attachment).</summary>
-        private const int StorySkillPointPrice = 1;
+        private const int StorySkillPointPrice = StoryFirmware.PricePerRank;
 
         /// <summary>Story firmware bay (screen 15): 0 = hull, 1 = primary, 2 = ability; 1 SP per rank, max rank 3.</summary>
         internal static bool TryBuyStoryFirmware(ref ArenaStoryComponent story, int selection)

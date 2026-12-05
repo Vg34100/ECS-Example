@@ -43,6 +43,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// sandbox page with real keys and clicks (spawn count/cursor/Hard Mode, placing at the cursor, the PLAYER and ARENA
     /// toggles, a boss and its next phase, the wave, clearing the arena). Screen keys sandbox-hub / -spawn / -player / -arena
     /// open one sandbox page.
+    /// Codex: "codex-tour" opens the Codex from the home menu and drives it with keys and mouse; "codex-play" plays 15 s
+    /// of Arcade, then opens the Codex over the run to show what it logged. Screen keys codex-&lt;page&gt; open one page.
     /// Gameplay input goes through the player's bindings (<see cref="VectorControls"/>), and menu clicks through the UI scale.
     /// </summary>
     public sealed class VectorPlaytestBot : IPlaytestBot
@@ -73,7 +75,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private readonly bool _screensTour, _playTour, _allTour, _sandboxTour;
         private bool _allTourReset;
         /// <summary>"screens-all": front-end tour (fast) for this long, then the in-run tour.</summary>
-        private const float AllTourFrontEnd = 15f;
+        private static readonly float AllTourFrontEnd = .8f + VectorScreenTour.FrontEnd.Length * 1.4f + .4f; // every front-end screen, then the play tour
         private bool _screenOpened;
         private float _playStart = -1f;
         private int _tourIndex = -1;
@@ -98,6 +100,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _tutorial = string.Equals(name, "tutorial", StringComparison.OrdinalIgnoreCase);
             _storySelect = lower == "story-select";
             _screensTour = lower == "screens";
+            _codexTour = lower == "codex-tour";
+            _codexPlay = lower == "codex-play";
             _playTour = lower == "screens-play";
             _allTour = lower == "screens-all";
             _sandboxTour = lower == "screens-sandbox";
@@ -214,6 +218,125 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         }
 
         private static readonly Vector2 ParkedMouse = new Vector2(5, 715);
+
+        private readonly bool _codexTour, _codexPlay;
+        private const float CodexPlayStart = 15f;
+        private int _codexPlayStep;
+
+        /// <summary>
+        /// "codex-play": plays Arcade like "default" for 15 s (best with a levelup:N scenario so upgrades get picked), then
+        /// opens the Codex over the run to show what the run logged (encounters, kills, shots fired, upgrades picked).
+        /// </summary>
+        private void CodexAfterPlay(World world, float time, BotInput input)
+        {
+            void At(int step, float at, Action action) { if (_codexPlayStep == step && time >= at) { action(); _codexPlayStep++; } }
+            void Report(string what)
+            {
+                var log = ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.Log;
+                foreach (var e in world.Query<ECS_Base.Mechanics.UI.Components.UICodexViewComponent>())
+                {
+                    var v = world.GetComponent<ECS_Base.Mechanics.UI.Components.UICodexViewComponent>(e);
+                    string records = v.Detail?.Records == null ? "" : string.Join(", ", v.Detail.Records.Select(r => $"{r.Label} {r.Value}"));
+                    Log(world, time, $"codex: {what}: {v.Title} {v.Percent}% ({v.Found}/{v.Total}) detail={v.Detail?.Name} records=[{records}]");
+                }
+            }
+            if (_codexPlayStep == 0) { input.ReleaseAll(); input.MousePosition = ParkedMouse; }
+            At(0, CodexPlayStart, () =>
+            {
+                var log = ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.Log;
+                var stats = log.SnapshotStats();
+                double Sum(string prefix, string stat) => stats.Where(p => p.Key.StartsWith(prefix)).Sum(p => p.Value.TryGetValue(stat, out var v) ? v : 0d);
+                Log(world, time, $"codex log after play: enemy kills {Sum("enemy.", "kills")}, encounters {Sum("enemy.", "encounters")}, " +
+                    $"shots {Sum("weapon.", "uses")}, ability uses {Sum("ability.", "uses")}, upgrade picks {Sum("upgrade.", "picks")}");
+                VectorScreenTour.Open(world, "codex-enemies");
+            });
+            At(1, CodexPlayStart + .8f, () => Report("enemies"));
+            At(2, CodexPlayStart + 1.4f, () => input.Tap(Keys.Right));
+            At(3, CodexPlayStart + 2.0f, () => input.Tap(Keys.Down));
+            At(4, CodexPlayStart + 2.8f, () => Report("enemies browsed"));
+            void Select(int index)
+            {
+                foreach (var e in world.Query<ArenaMetaProgressionComponent>().ToList())
+                {
+                    var m = world.GetComponent<ArenaMetaProgressionComponent>(e); m.MenuSelection = index; world.AddComponent(e, m);
+                }
+            }
+            At(5, CodexPlayStart + 3.4f, () => input.Tap(Keys.E));
+            At(6, CodexPlayStart + 3.9f, () => Select(6)); // THE CHORUS: the longest boss page
+            At(7, CodexPlayStart + 4.8f, () => { Report("bosses"); input.Tap(Keys.E); });
+            At(8, CodexPlayStart + 6.0f, () => { Report("weapons"); input.Tap(Keys.E); });
+            At(9, CodexPlayStart + 7.2f, () => { Report("abilities"); input.Tap(Keys.E); });
+            At(10, CodexPlayStart + 7.8f, () =>
+            {
+                // Put the cursor on the first upgrade this run logged (footage of a real detail panel).
+                var log = ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.Log;
+                var items = ECS_Base.Mechanics.VectorArena.Codex.VectorCodexContent.Pages[4].Items;
+                Select(Math.Max(0, items.ToList().FindIndex(item => log.IsDiscovered(item.Entry.Id))));
+            });
+            At(11, CodexPlayStart + 8.8f, () => Report("upgrades"));
+            At(12, CodexPlayStart + 9.6f, () => input.Tap(Keys.E));
+            At(13, CodexPlayStart + 10.8f, () => { Report("modules"); input.Tap(Keys.E); });
+            At(14, CodexPlayStart + 11.4f, () => input.Tap(Keys.Right));
+            At(15, CodexPlayStart + 12.4f, () => { Report("story"); input.Tap(Keys.Escape); });
+            At(16, CodexPlayStart + 13.4f, () => { input.Tap(Keys.Escape); Report("left the codex"); });
+        }
+
+        /// <summary>
+        /// "codex-tour": the Codex like a player: open it from the home menu, browse the hub, then every page with the keys
+        /// (Q/E pages, arrows), the mouse (hover, a tab click, wheel scroll, the BACK button) and back out.
+        /// </summary>
+        private void CodexTour(World world, float time, BotInput input)
+        {
+            void At(int step, float at, Action action) { if (_tourStep == step && time >= at) { action(); _tourStep++; } }
+            void Report(string what)
+            {
+                foreach (var e in world.Query<ECS_Base.Mechanics.UI.Components.UICodexViewComponent>())
+                {
+                    var v = world.GetComponent<ECS_Base.Mechanics.UI.Components.UICodexViewComponent>(e);
+                    Log(world, time, $"codex: {what}: visible={v.Visible} hub={v.Hub} title={v.Title} {v.Percent}% ({v.Found}/{v.Total}) selected={v.Selected}" +
+                        (v.Detail != null ? $" detail={v.Detail.Name} stats={v.Detail.Stats?.Length ?? 0}" : ""));
+                }
+            }
+            if (_tourStep == 0) { input.ReleaseAll(); input.MousePosition = ParkedMouse; }
+            At(0, .8f, () => ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 2)));
+            At(1, 2.0f, () => Report("hub"));
+            At(2, 2.4f, () => input.Tap(Keys.Right));
+            At(3, 2.9f, () => input.Tap(Keys.Right));
+            At(4, 3.4f, () => input.Tap(Keys.Down));
+            At(5, 4.0f, () => input.Tap(Keys.Up));
+            At(6, 4.5f, () => { input.Tap(Keys.Left); });
+            At(7, 4.9f, () => input.Tap(Keys.Left));
+            At(8, 5.4f, () => { input.Tap(Keys.Enter); });
+            At(9, 6.0f, () => Report("enemies"));
+            // Keys on the enemies page: browse right and down far enough to scroll.
+            float t = 6.3f;
+            Keys[] browse = { Keys.Right, Keys.Right, Keys.Down, Keys.Down, Keys.Down, Keys.Down, Keys.Left };
+            for (int i = 0; i < browse.Length; i++) { var key = browse[i]; At(10 + i, t + i * .45f, () => input.Tap(key)); }
+            int step = 10 + browse.Length;          // 17
+            At(step, 9.8f, () => Report("enemies after browsing"));
+            // Every other page: E, a moment on the first card, one step right and one down.
+            for (int page = 1; page < 7; page++)
+            {
+                float start = 10.2f + (page - 1) * 2.2f;
+                int baseStep = step + 1 + (page - 1) * 4;
+                int p = page;
+                At(baseStep, start, () => input.Tap(Keys.E));
+                At(baseStep + 1, start + .9f, () => input.Tap(Keys.Right));
+                At(baseStep + 2, start + 1.4f, () => input.Tap(Keys.Down));
+                At(baseStep + 3, start + 1.9f, () => Report($"page {p}"));
+            }
+            int mouse = step + 1 + 6 * 4;           // 42, at ~23.4 s
+            At(mouse, 23.6f, () => ClickAt(input, UICodexGeometry.Tab(Screen, 1, 7)));
+            At(mouse + 1, 24.4f, () => { input.MousePosition = UIScaling.MenuToScreen(UICodexGeometry.Card(Screen, 2, 0).Center.ToVector2()); });
+            At(mouse + 2, 25.0f, () => { input.MousePosition = UIScaling.MenuToScreen(UICodexGeometry.Card(Screen, 5, 0).Center.ToVector2()); Report("mouse hover"); });
+            At(mouse + 3, 25.6f, () => ClickAt(input, UICodexGeometry.Tab(Screen, 0, 7)));
+            At(mouse + 4, 26.2f, () => { input.MousePosition = UIScaling.MenuToScreen(UICodexGeometry.Grid(Screen).Center.ToVector2()); input.ScrollWheel -= 120; });
+            At(mouse + 5, 26.7f, () => { input.ScrollWheel -= 120; });
+            At(mouse + 6, 27.3f, () => Report("after wheel"));
+            At(mouse + 7, 27.8f, () => ClickAt(input, UICodexGeometry.Back(Screen)));
+            At(mouse + 8, 28.6f, () => { input.MousePosition = ParkedMouse; Report("back on hub"); input.Tap(Keys.Escape); });
+            At(mouse + 9, 29.4f, () => Log(world, time, $"codex: home open = {ArenaMetaSystem.IsHomeOpen(world)}"));
+        }
 
         /// <summary>"screens": every front-end screen for ~2.7 s, keyboard browsing on the printer pages.</summary>
         private void FrontEndTour(World world, float time, BotInput input, float perScreen = 2.7f)
@@ -405,6 +528,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
 
             if (_settingsTour) { SettingsTour(time, input); return; }
             if (_screensTour) { FrontEndTour(world, time, input); return; }
+            if (_codexTour) { CodexTour(world, time, input); return; }
+            if (_codexPlay && time >= CodexPlayStart) { CodexAfterPlay(world, time, input); return; }
             if (_allTour)
             {
                 if (time < AllTourFrontEnd) { FrontEndTour(world, time, input, 1.4f); return; }

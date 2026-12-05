@@ -19,7 +19,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         /// <summary>Front-end screens, in tour order.</summary>
         public static readonly string[] FrontEnd =
         {
-            "codex", "codex-enemies", "codex-weapons", "codex-abilities",
+            "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
             "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed",
         };
 
@@ -43,10 +43,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         /// <summary>The ArenaMetaProgressionComponent.FrontEndScreen a front-end key opens (-1 for in-play keys).</summary>
         public static int FrontEndScreen(string key) => key switch
         {
-            "codex" => 7,
-            "codex-enemies" => 8,
-            "codex-weapons" => 9,
-            "codex-abilities" => 10,
+            "codex" => ArenaMetaSystem.CodexHubScreen,
+            _ when key.StartsWith("codex-") => ArenaMetaSystem.CodexPageScreen,
             "printer" or "printer-abilities" or "printer-attachments" => 16,
             "firmware" => 15,
             "debrief" => 14,
@@ -115,7 +113,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 meta.MenuSelection = 0;
                 world.AddComponent(entity, meta);
             }
+            if (screen == ArenaMetaSystem.CodexPageScreen) ArenaMetaSystem.CodexPage = CodexPageIndex(key.Substring(6));
             if (screen == 16) ArenaMetaSystem.PrinterTab = key == "printer-abilities" ? 1 : key == "printer-attachments" ? 2 : 0;
+        }
+
+        /// <summary>Index of the Codex page whose id is <paramref name="pageId"/> ("enemies", "bosses", ...), 0 if unknown.</summary>
+        public static int CodexPageIndex(string pageId)
+        {
+            var pages = ECS_Base.Mechanics.VectorArena.Codex.VectorCodexContent.Pages;
+            for (int i = 0; i < pages.Count; i++) if (pages[i].Category.Id == pageId) return i;
+            return 0;
         }
 
         /// <summary>Story context for the story screens: in a story run, two missions cleared, SP to spend, a few prints.</summary>

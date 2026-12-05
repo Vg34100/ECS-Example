@@ -67,3 +67,26 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         };
     }
 }
+
+namespace ECS_Base.Mechanics.VectorArena.Data
+{
+    /// <summary>Numbers behind each ability (ArenaWeaponSystem applies them; the Codex shows them).</summary>
+    public static class ArenaAbilityTuning
+    {
+        public const int BombBlasts = 5;
+        public const float BombRadius = 76f, BombCoreDamage = 10f, BombOuterDamage = 3f;
+        public const float ShieldSeconds = 3.2f;
+        public const float BlackHoleSeconds = 5f, BlackHoleRadius = 220f, BlackHolePull = 285f;
+        public const float BlinkDistance = 112f, BlinkInvulnerable = .18f;
+        public const float DashBurstInvulnerable = .38f, DashBurstRadius = 92f, DashBurstDamage = 12f;
+        public const float PhaseDashInvulnerable = .88f;
+        /// <summary>Overdrive multiplies weapon cooldowns by this (.58 = 72% faster fire) for its duration.</summary>
+        public const float OverdriveSeconds = 5f, OverdriveCooldownScale = .58f;
+        public const float RepulseRadius = 245f, RepulseStrength = 780f;
+        public const float DecoySeconds = 5.5f;
+        public const float TimeSlowLockSeconds = 2.8f;
+        /// <summary>Missiles each side of the aim line (2 x side + 1 in all).</summary>
+        public const int MissileSide = 3;
+        public const float DroneSeconds = 8f, DroneInterval = .45f, DroneRange = 240f, DroneDamage = 2f;
+    }
+}

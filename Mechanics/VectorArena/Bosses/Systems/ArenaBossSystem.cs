@@ -1,3 +1,5 @@
+using ECS_Base.Mechanics.VectorArena.Codex;
+using ECS_Base.Mechanics.Codex.Components;
 using System;
 using System.Linq;
 using ECS_Base.Mechanics.AI.Components;
@@ -36,6 +38,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(runEntity, run);
             }
         }
+
+        /// <summary>HARD MODE numbers (the Codex shows them): two Watchers at this share of the health each; seconds between
+        /// Divider broods and False Mind confusion fields.</summary>
+        internal const float HardWatcherHealth = .7f, HardBroodInterval = 8.5f, HardConfuseInterval = 7f;
 
         /// <summary>Arcade rotation: every 5th wave, Watcher, Divider, False Mind, King, Insect, then repeat.</summary>
         public static ArenaBossKind BossForWave(int wave) => (ArenaBossKind)((Math.Max(5, wave) / 5 - 1) % ArcadeBossCount);
@@ -80,17 +86,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaBossKind.Chorus: SpawnChorus(world, arena, hard); break;
                 default: SpawnPatternBoss(world, arena, kind, hard); break;
             }
+            if (hard && ArenaHardMode.IsActive(world))
+                foreach (var entity in world.Query<ArenaBossComponent, CodexSubjectComponent>().ToList())
+                {
+                    var subject = world.GetComponent<CodexSubjectComponent>(entity);
+                    if (subject.Seen || !string.IsNullOrEmpty(subject.Variant)) continue;
+                    subject.Variant = VectorCodexHooks.HardVariant;
+                    world.AddComponent(entity, subject);
+                }
         }
 
         private static void SpawnWatchers(World world, Rectangle arena, bool hard)
         {
             if (!hard) { SpawnWatcher(world, arena, 0f, 1f, 1.4f); return; }
+            // Two bodies, one Codex kill: only the first one counts (both are logged as THE WATCHER).
             // HARD MODE: two Watchers, one shoots, one fires rays. Each has 70% health.
-            var shooter = SpawnWatcher(world, arena, -150f, .7f, 1.4f);
+            var shooter = SpawnWatcher(world, arena, -150f, HardWatcherHealth, 1.4f);
             world.AddComponent(shooter, new TimedTargetedFireComponent(1.5f, 520f, 1f, 175f, Faction.Player, 1, .16f));
             world.AddComponent(shooter, new AttackWindupComponent(.45f));
             // The second Watcher starts its dash chain later so the two chains interleave.
-            var rayer = SpawnWatcher(world, arena, 150f, .7f, 2.3f);
+            var rayer = SpawnWatcher(world, arena, 150f, HardWatcherHealth, 2.3f);
+            var second = world.GetComponent<CodexSubjectComponent>(rayer); second.CountsKill = false; world.AddComponent(rayer, second);
             world.AddComponent(rayer, new TimedLineAttackComponent(3.1f, 1200f, 15f, 2f, Faction.Player));
         }
 
@@ -113,7 +129,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(boss, new ArenaBrainStateComponent(shielded: true));
             // Around the body, not the arena: they hold their orbit slots from the first frame.
             ArenaBossFactory.SpawnBrainCreepers(world, boss, ArenaWorld.GetCenter(world, boss, world.GetComponent<PositionComponent>(boss).Value));
-            if (hard) world.AddComponent(boss, new PeriodicBossActionComponent(ArenaBossRecipes.MindConfuse, 7f, 4.5f, 2f));
+            if (hard) world.AddComponent(boss, new PeriodicBossActionComponent(ArenaBossRecipes.MindConfuse, HardConfuseInterval, 4.5f, 2f));
         }
 
         /// <summary>THE CHORUS: a white core (shielded by its fragments) driven by ArenaBossRecipes.Chorus, starting mid-arena.</summary>
@@ -142,8 +158,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(controller, new BossPresentationComponent(definition.Name));
             world.AddComponent(controller, new DamageFlashOnHitComponent(Color.White, .12f));
             world.AddComponent(controller, new HealthPoolComponent());
+            world.AddComponent(controller, CodexSubject(world, ArenaBossKind.Worm, hard));
             ArenaBossFactory.SpawnWormSegments(world, controller, new Vector2(arena.Center.X, arena.Center.Y));
-            if (hard) world.AddComponent(controller, new PeriodicBossActionComponent(ArenaBossRecipes.WormBrood, 8.5f, 5f, 4f));
+            if (hard) world.AddComponent(controller, new PeriodicBossActionComponent(ArenaBossRecipes.WormBrood, HardBroodInterval, 5f, 4f));
         }
 
         private static void SpawnPatternBoss(World world, Rectangle arena, ArenaBossKind kind, bool hard)
@@ -180,8 +197,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(boss, new BossPresentationComponent(definition.Name));
             world.AddComponent(boss, new DamageFlashOnHitComponent(Color.White, .12f));
             world.AddComponent(boss, new ArenaVisualComponent(size, definition.Color, Color.Black, 3f, definition.Glyph));
+            world.AddComponent(boss, CodexSubject(world, kind, false));
             return boss;
         }
+
+        /// <summary>Codex tracking for a boss body: logged when it appears ("first fought"), fastest kill timed. Kills in
+        /// Arcade Hard Mode also count as "hard" (Story bosses built with hard numbers do not).</summary>
+        internal static CodexSubjectComponent CodexSubject(World world, ArenaBossKind kind, bool hard) =>
+            new CodexSubjectComponent(VectorCodexIds.Boss(VectorCodexIds.BossFor(kind)), countsKill: true, tracksTime: true, discoverOnSpawn: true,
+                variant: hard && ArenaHardMode.IsActive(world) ? VectorCodexHooks.HardVariant : null);
 
         private static bool HasBoss(World world)
         {

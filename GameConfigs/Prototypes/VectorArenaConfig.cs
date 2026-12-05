@@ -44,6 +44,9 @@ namespace ECS_Base.GameConfigs.Prototypes
     {
         public string Name => "Vector Arena";
 
+        /// <summary>Initialize runs on every restart: hook the codex save on exit once.</summary>
+        private static bool _codexSavedOnExit;
+
         // VECTOR is its own game: window title, its own save folder (old ECS-Base saves are copied over once),
         // and no test-bed Esc-quits / Backspace-restarts keys.
         public string Title => "VECTOR";
@@ -61,6 +64,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             RenderResolution.Enabled = true;
             RenderResolution.UiSampler = RenderResolution.ForceOff ? SamplerState.PointClamp : SamplerState.LinearClamp;
             var arena = new Rectangle(0, 0, 960, 540);
+            // Codex progress lives in vector_codex.json (tests keep the in-memory default).
+            ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.UseGameSave();
+            if (!_codexSavedOnExit) { _codexSavedOnExit = true; game.Exiting += (_, _) => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.SaveIfDirty(); }
             var cameraSystem = new CameraSystem(new Vector2(
                 Game1.VirtualWidth, Game1.VirtualHeight)); // the back buffer can be any size (fullscreen, resized)
             game.CameraSystem = cameraSystem;
@@ -148,6 +154,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new ProjectileTravelSystem());
             systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
+            // Codex: reads deaths before ArenaDeathSystem removes the bodies (it only reads; ArenaDeathSystem still owns death).
+            systemManager.AddSystem(new ECS_Base.Mechanics.Codex.Systems.CodexTrackingSystem(() => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.Log, ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ArenaDeathSystem());
             systemManager.AddSystem(new ArenaCritFeedbackSystem());
             systemManager.AddSystem(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
@@ -215,6 +223,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new AccelerationMovementComponent(1500f, 2050f));
             world.AddComponent(player, new InputComponent());
             world.AddComponent(player, new PlayerComponent());
+            world.AddComponent(player, new ECS_Base.Mechanics.Codex.Components.CodexObserverComponent(ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.ObserverRadius));
             world.AddComponent(player, new FactionComponent(Faction.Player));
             world.AddComponent(player, new TargetableComponent());
             world.AddComponent(player, new CameraTargetComponent(true));
@@ -318,6 +327,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             var mainMenu = world.CreateEntity();
             world.AddComponent(mainMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "VECTOR"));
             world.AddComponent(mainMenu, new ArenaMainMenuComponent());
+            var codexView = world.CreateEntity(); // the Codex screens (ArenaMetaSystem.Codex)
+            world.AddComponent(codexView, new UICodexViewComponent(new Rectangle(0, 0, 1280, 720)));
             var inventoryMenu = world.CreateEntity();
             world.AddComponent(inventoryMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "INVENTORY"));
             world.AddComponent(inventoryMenu, new ArenaInventoryMenuComponent());

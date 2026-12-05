@@ -105,7 +105,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 int choice = accepting && (command.Confirm || clicked >= 0) ? experience.SelectedIndex + 1 : 0;
                 if (choice != 0)
                 {
-                    ApplyUpgrade(world, player, choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third);
+                    var picked = choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third;
+                    ApplyUpgrade(world, player, picked);
+                    Codex.VectorCodex.UpgradePicked(picked);
                     experience.Current -= experience.Required;
                     experience.Level++;
                     experience.Required = 6 + experience.Level * 3;
@@ -337,6 +339,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _ => new Color(192, 255, 203)
         };
 
+        // Per-rank steps of the stat upgrades (the projectile-modifier ranks live in ArenaShotUpgrades). The Codex shows them.
+        internal const float PowerShotStep = 1f, SwiftBoltsStep = 45f, RayCapacitorStep = .2f, AbilityCapacitorStep = .8f,
+            BlastRadiusStep = 20f, DashDriveStep = .06f, HullRepair = 2f;
+
         internal static int UpgradeMaxRank(ArenaUpgradeKind upgrade) => upgrade switch
         {
             ArenaUpgradeKind.RapidFire or ArenaUpgradeKind.PowerShot or ArenaUpgradeKind.ReinforcedHull or ArenaUpgradeKind.LargerShots => 4,
@@ -368,18 +374,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             switch (upgrade)
             {
                 case ArenaUpgradeKind.RapidFire: weapon.FireRateLevel++; break;
-                case ArenaUpgradeKind.PowerShot: weapon.ProjectileDamage += 1f; break;
+                case ArenaUpgradeKind.PowerShot: weapon.ProjectileDamage += PowerShotStep; break;
                 case ArenaUpgradeKind.SpreadShot: weapon.SpreadLevel++; break;
                 case ArenaUpgradeKind.PiercingRounds: weapon.PierceLevel++; break;
-                case ArenaUpgradeKind.SwiftBolts: weapon.ProjectileSpeedBonus += 45f; break;
-                case ArenaUpgradeKind.RayCapacitor: weapon.SecondaryInterval = Math.Max(.35f, weapon.SecondaryInterval - .2f); break;
-                case ArenaUpgradeKind.AbilityCapacitor: weapon.AbilityInterval = Math.Max(3f, weapon.AbilityInterval - .8f); break;
-                case ArenaUpgradeKind.BlastRadius: weapon.AreaRadiusBonus += 20f; break;
+                case ArenaUpgradeKind.SwiftBolts: weapon.ProjectileSpeedBonus += SwiftBoltsStep; break;
+                case ArenaUpgradeKind.RayCapacitor: weapon.SecondaryInterval = Math.Max(.35f, weapon.SecondaryInterval - RayCapacitorStep); break;
+                case ArenaUpgradeKind.AbilityCapacitor: weapon.AbilityInterval = Math.Max(3f, weapon.AbilityInterval - AbilityCapacitorStep); break;
+                case ArenaUpgradeKind.BlastRadius: weapon.AreaRadiusBonus += BlastRadiusStep; break;
                 case ArenaUpgradeKind.DashDrive:
-                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = Math.Max(.22f, dash.CooldownDuration - .06f); dash.DistanceLevel++; world.AddComponent(player, dash); }
+                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = Math.Max(.22f, dash.CooldownDuration - DashDriveStep); dash.DistanceLevel++; world.AddComponent(player, dash); }
                     break;
                 case ArenaUpgradeKind.ReinforcedHull:
-                    if (world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = Math.Min(stats.MaxHealth, stats.Health + 2f); world.AddComponent(player, stats); }
+                    if (world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = Math.Min(stats.MaxHealth, stats.Health + HullRepair); world.AddComponent(player, stats); }
                     break;
             }
                 world.AddComponent(player, weapon);
@@ -397,15 +403,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             switch (upgrade)
             {
                 case ArenaUpgradeKind.RapidFire: weapon.FireRateLevel = Math.Max(0, weapon.FireRateLevel - 1); break;
-                case ArenaUpgradeKind.PowerShot: weapon.ProjectileDamage = Math.Max(0f, weapon.ProjectileDamage - 1f); break;
+                case ArenaUpgradeKind.PowerShot: weapon.ProjectileDamage = Math.Max(0f, weapon.ProjectileDamage - PowerShotStep); break;
                 case ArenaUpgradeKind.SpreadShot: weapon.SpreadLevel = Math.Max(0, weapon.SpreadLevel - 1); break;
                 case ArenaUpgradeKind.PiercingRounds: weapon.PierceLevel = Math.Max(0, weapon.PierceLevel - 1); break;
-                case ArenaUpgradeKind.SwiftBolts: weapon.ProjectileSpeedBonus = Math.Max(0f, weapon.ProjectileSpeedBonus - 45f); break;
-                case ArenaUpgradeKind.RayCapacitor: weapon.SecondaryInterval += .2f; break;
-                case ArenaUpgradeKind.AbilityCapacitor: weapon.AbilityInterval += .8f; break;
-                case ArenaUpgradeKind.BlastRadius: weapon.AreaRadiusBonus = Math.Max(0f, weapon.AreaRadiusBonus - 20f); break;
+                case ArenaUpgradeKind.SwiftBolts: weapon.ProjectileSpeedBonus = Math.Max(0f, weapon.ProjectileSpeedBonus - SwiftBoltsStep); break;
+                case ArenaUpgradeKind.RayCapacitor: weapon.SecondaryInterval += RayCapacitorStep; break;
+                case ArenaUpgradeKind.AbilityCapacitor: weapon.AbilityInterval += AbilityCapacitorStep; break;
+                case ArenaUpgradeKind.BlastRadius: weapon.AreaRadiusBonus = Math.Max(0f, weapon.AreaRadiusBonus - BlastRadiusStep); break;
                 case ArenaUpgradeKind.DashDrive:
-                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration += .06f; dash.DistanceLevel = Math.Max(0, dash.DistanceLevel - 1); world.AddComponent(player, dash); }
+                    if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration += DashDriveStep; dash.DistanceLevel = Math.Max(0, dash.DistanceLevel - 1); world.AddComponent(player, dash); }
                     break;
             }
             world.AddComponent(player, weapon);

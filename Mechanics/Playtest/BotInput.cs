@@ -17,6 +17,8 @@ namespace ECS_Base.Mechanics.Playtest
         public Vector2 MousePosition = new Vector2(640, 360);
         public bool LeftButton;
         public bool RightButton;
+        /// <summary>Cumulative mouse wheel value (add or subtract 120 per notch to scroll).</summary>
+        public int ScrollWheel;
 
         private readonly HashSet<InputMouseButton> _heldButtons = new HashSet<InputMouseButton>();
 
@@ -62,7 +64,7 @@ namespace ECS_Base.Mechanics.Playtest
 
         public KeyboardState Keyboard() => new KeyboardState(_held.Concat(_tapped).Distinct().ToArray());
 
-        public MouseState Mouse() => new MouseState((int)MousePosition.X, (int)MousePosition.Y, 0,
+        public MouseState Mouse() => new MouseState((int)MousePosition.X, (int)MousePosition.Y, ScrollWheel,
             LeftButton || _clickFrames > 0 || _heldButtons.Contains(InputMouseButton.Left) ? ButtonState.Pressed : ButtonState.Released,
             _heldButtons.Contains(InputMouseButton.Middle) ? ButtonState.Pressed : ButtonState.Released,
             RightButton || _heldButtons.Contains(InputMouseButton.Right) ? ButtonState.Pressed : ButtonState.Released,
