@@ -24,6 +24,8 @@ namespace ECS_Base.Mechanics.Audio.Music
         public int GridSteps = 1;
         /// <summary>An event this soon after a grid line plays at once instead of waiting a whole grid step.</summary>
         public float ToleranceSeconds = .025f;
+        /// <summary>When the next grid line is further away than this, the note plays at once instead (latency cap).</summary>
+        public float MaxWaitSeconds = .12f;
         /// <summary>Voices of this one-shot sounding or waiting at once; requests past it are dropped.</summary>
         public int MaxVoices = 4;
         /// <summary>Minimum time between two notes of this one-shot; a request too close is pushed to a later grid line...</summary>

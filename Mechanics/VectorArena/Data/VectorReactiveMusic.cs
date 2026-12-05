@@ -177,6 +177,30 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             return e.OrderBy(x => x.At).ToList();
         }
 
+        public const double LayerTourStart = 4, LayerTourSlot = 5, LayerTourOn = 4;
+
+        /// <summary>
+        /// A ~40 s tour of the layers: GRID RUN's core loop alone for 4 s, then each layer (table order) on its own for
+        /// 4 s with a 1 s gap of core only before the next. Exits use a 1-beat line and fade so the gaps stay clean.
+        /// </summary>
+        public static MusicShowcaseRender LayersRender(string fileName)
+        {
+            var presence = new List<MusicPresenceCue>();
+            for (int i = 0; i < LayerCount; i++)
+            {
+                double on = LayerTourStart + i * LayerTourSlot;
+                presence.Add(new MusicPresenceCue(on, Keys[i], 1f));
+                presence.Add(new MusicPresenceCue(on + LayerTourOn, Keys[i], 0f));
+            }
+            return new MusicShowcaseRender
+            {
+                FileName = fileName, Seconds = LayerTourStart + LayerCount * LayerTourSlot + 1,
+                Cues = new[] { new MusicCue(0, VectorMusicTracks.Combat, VectorMusicTracks.CombatIntensity(1, 0)) },
+                PresenceEnabled = true, Presence = presence.ToArray(), OneShots = Array.Empty<MusicOneShotCue>(),
+                PresenceExitBeats = 1, PresenceExitFadeBeats = 1f
+            };
+        }
+
         /// <summary>Wave number at a time of the scripted fight.</summary>
         public static int ShowcaseWave(double t) => t < 19 ? 1 : t < 32 ? 2 : t < 50 ? 3 : t < 66 ? 4 : 5;
 

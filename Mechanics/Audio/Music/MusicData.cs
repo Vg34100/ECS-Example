@@ -91,6 +91,8 @@ namespace ECS_Base.Mechanics.Audio.Music
         public float FadeInFull;
         /// <summary>Named presence ("drone", "hats"...) driving this stem, or null for an intensity stem.</summary>
         public string PresenceKey;
+        /// <summary>Gain of a presence stem at full presence (reactive mode only; the intensity fallback stays at 1).</summary>
+        public float PresenceGain = 1f;
 
         /// <summary>A stem driven by presence key <paramref name="key"/>; with presence off it uses the given intensity thresholds.</summary>
         public static MusicStem Presence(string name, string key, float fallbackFrom = Never, float fallbackFull = Never) =>

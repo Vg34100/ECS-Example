@@ -57,6 +57,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 // Reactive music A/B: the same scripted fight (VectorReactiveMusic.ShowcaseFight) with it on and off.
                 VectorReactiveMusic.ShowcaseRender("vector-reactive-on.wav", reactive: true),
                 VectorReactiveMusic.ShowcaseRender("vector-reactive-off.wav", reactive: false),
+                VectorReactiveMusic.LayersRender("vector-reactive-layers.wav"),
             };
         }
 
@@ -194,7 +195,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 
             // Reactive layers (VectorReactiveMusic maps enemy roles to these keys). "hats" and "arp" were part of
             // the drive stem: with reactive music off they still fade in with intensity exactly as before.
-            track.Stems.Add(MusicStem.Presence("hats", ReactiveHats, .25f, .45f));
+            // +4 dB when enemies drive it (it is the quietest stem); unchanged with reactive music off.
+            track.Stems.Add(MusicStem.Presence("hats", ReactiveHats, .25f, .45f)); track.Stems[^1].PresenceGain = 1.585f;
             track.Stems.Add(MusicStem.Presence("arp", ReactiveArp, .25f, .45f));
             track.Stems.Add(MusicStem.Presence("pulse", ReactivePulse));
             track.Stems.Add(MusicStem.Presence("stabs", ReactiveStabs));

@@ -45,6 +45,9 @@ namespace ECS_Base.Mechanics.Audio.Music
         public bool PresenceEnabled;
         public MusicPresenceCue[] Presence;
         public MusicOneShotCue[] OneShots;
+        /// <summary>Optional override of <see cref="MusicMixer.PresenceExitBeats"/> / exit fade (e.g. a quick layer tour).</summary>
+        public int? PresenceExitBeats;
+        public float? PresenceExitFadeBeats;
 
         /// <summary>One track at a fixed intensity for <paramref name="loops"/> loops (the seams are audible in the middle).</summary>
         public static MusicShowcaseRender Loop(string fileName, MusicTrack track, float intensity, int loops = 2) =>
@@ -97,6 +100,8 @@ namespace ECS_Base.Mechanics.Audio.Music
             foreach (var t in tracks) mixer.Register(t);
             foreach (var shot in oneShots ?? Array.Empty<RenderedOneShot>()) mixer.RegisterOneShot(shot);
             mixer.PresenceEnabled = render.PresenceEnabled;
+            if (render.PresenceExitBeats.HasValue) mixer.PresenceExitBeats = render.PresenceExitBeats.Value;
+            if (render.PresenceExitFadeBeats.HasValue) mixer.PresenceExitFadeBeats = render.PresenceExitFadeBeats.Value;
             int total = (int)Math.Round(render.Seconds * MusicTrack.SampleRate);
             var output = new float[total * 2];
             var block = new float[1024 * 2];

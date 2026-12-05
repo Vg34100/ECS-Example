@@ -71,11 +71,11 @@ namespace ECS_Base.Mechanics.Audio.Music
         /// <summary>0..1, drives stem gains of every playing deck.</summary>
         public float Intensity { get; set; }
 
-        /// <summary>A rising presence level is latched on the next multiple of this many beats (2 = half bar in 4/4).</summary>
-        public int PresenceEnterBeats { get; set; } = 2;
+        /// <summary>A rising presence level is latched on the next multiple of this many beats (1 = next beat).</summary>
+        public int PresenceEnterBeats { get; set; } = 1;
         /// <summary>A falling presence level is latched on the next multiple of this many beats (4 = bar).</summary>
         public int PresenceExitBeats { get; set; } = 4;
-        public float PresenceEnterFadeBeats { get; set; } = 2f;
+        public float PresenceEnterFadeBeats { get; set; } = 1f;
         public float PresenceExitFadeBeats { get; set; } = 4f;
         /// <summary>Scales every one-shot (e.g. ducked under a boss track).</summary>
         public float OneShotGain { get; set; } = 1f;
@@ -233,7 +233,7 @@ namespace ECS_Base.Mechanics.Audio.Music
                 string key = track.Stems[s].PresenceKey;
                 deck.PresenceIndex[s] = key != null ? PresenceIndex(key) : -1;
                 deck.HasPresence |= key != null;
-                float start = key != null && _presenceEnabled ? _presenceLevels[deck.PresenceIndex[s]] : track.Stems[s].GainAt(Intensity);
+                float start = key != null && _presenceEnabled ? _presenceLevels[deck.PresenceIndex[s]] * track.Stems[s].PresenceGain : track.Stems[s].GainAt(Intensity);
                 deck.StemGains[s] = start;
                 deck.Latched[s] = start;
             }
@@ -266,7 +266,7 @@ namespace ECS_Base.Mechanics.Audio.Music
             {
                 int index = deck.PresenceIndex[s];
                 if (index < 0) continue;
-                float desired = _presenceLevels[index];
+                float desired = _presenceLevels[index] * deck.Track.Stems[s].PresenceGain;
                 float now = deck.StemGains[s];
                 if (enter && desired > deck.Latched[s] + .001f)
                 {
@@ -301,6 +301,8 @@ namespace ECS_Base.Mechanics.Audio.Music
             long loop = track.LoopFrames;
             double position = deck.Position;
             int offset = MusicQuantizer.FramesToNextGrid(position, grid, def.ToleranceSeconds * SampleRate);
+            // The next grid line is too far away (slow tempo / coarse grid): play at once rather than late.
+            if (offset > def.MaxWaitSeconds * SampleRate) offset = 0;
             long start = _clock + offset;
 
             // Rate limit: too close to the previous note -> the first grid line far enough after it, unless too late.
