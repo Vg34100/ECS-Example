@@ -37,7 +37,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// home screen like a player, browses the mission select (with two missions pre-cleared in the sandbox) and launches.
     /// Screens: "screen-&lt;key&gt;" opens one screen and holds it (keys in <see cref="VectorScreenTour"/>: codex, codex-enemies,
     /// codex-weapons, codex-abilities, printer, printer-abilities, printer-attachments, firmware, debrief, failed, and from a
-    /// run: pause, levelup, gameover, sandbox, sandbox-upgrades); "screens" tours every front-end screen; "screens-play" tours
+    /// run: pause, levelup, gameover, sandbox, sandbox-upgrades); "screens" tours every front-end screen; "screens-all" does both tours in one run; "screens-play" tours
     /// the in-run ones (HUD cooldowns, level-up cards by mouse incl. a held-fire release that must not pick, pause, sandbox,
     /// leaving the sandbox through pause, game over).
     /// Gameplay input goes through the player's bindings (<see cref="VectorControls"/>), and menu clicks through the UI scale.
@@ -67,7 +67,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _warped;
 
         private readonly string _screenKey;
-        private readonly bool _screensTour, _playTour;
+        private readonly bool _screensTour, _playTour, _allTour;
+        private bool _allTourReset;
+        /// <summary>"screens-all": front-end tour (fast) for this long, then the in-run tour.</summary>
+        private const float AllTourFrontEnd = 15f;
         private bool _screenOpened;
         private float _playStart = -1f;
         private int _tourIndex = -1;
@@ -93,6 +96,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _storySelect = lower == "story-select";
             _screensTour = lower == "screens";
             _playTour = lower == "screens-play";
+            _allTour = lower == "screens-all";
             if (lower.StartsWith("screen-")) _screenKey = lower.Substring(7);
             if (!_storySelect && lower.StartsWith("story-") && int.TryParse(lower.Substring(6), out int mission)) _storyMission = Math.Max(0, mission - 1);
         }
@@ -208,12 +212,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private static readonly Vector2 ParkedMouse = new Vector2(5, 715);
 
         /// <summary>"screens": every front-end screen for ~2.7 s, keyboard browsing on the printer pages.</summary>
-        private void FrontEndTour(World world, float time, BotInput input)
+        private void FrontEndTour(World world, float time, BotInput input, float perScreen = 2.7f)
         {
             input.ReleaseAll();
             input.MousePosition = ParkedMouse;
             if (time < .8f) return;
-            int index = (int)((time - .8f) / 2.7f);
+            int index = (int)((time - .8f) / perScreen);
             if (index >= VectorScreenTour.FrontEnd.Length) return;
             string key = VectorScreenTour.FrontEnd[index];
             if (index != _tourIndex)
@@ -224,7 +228,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             float on = time - _tourEntryStart;
             // Printer and codex grids: browse a little so selection, locked cards and the inspector change on camera.
-            if ((key.StartsWith("printer") || key.StartsWith("codex-")) && _tourStep < 3 && on > .9f + _tourStep * .45f)
+            if ((key.StartsWith("printer") || key.StartsWith("codex-")) && _tourStep < 3 && on > perScreen * (.3f + _tourStep * .17f))
             {
                 input.Tap(_tourStep == 2 ? Keys.Right : Keys.Down); _tourStep++;
             }
@@ -329,6 +333,24 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
 
             if (_settingsTour) { SettingsTour(time, input); return; }
             if (_screensTour) { FrontEndTour(world, time, input); return; }
+            if (_allTour)
+            {
+                if (time < AllTourFrontEnd) { FrontEndTour(world, time, input, 1.4f); return; }
+                if (!_allTourReset)
+                {
+                    _allTourReset = true; _tourStep = 0;
+                    ArenaStorySystem.ReturnToHome(world);
+                    foreach (var e in world.Query<ArenaMetaProgressionComponent>().ToList())
+                    {
+                        var m = world.GetComponent<ArenaMetaProgressionComponent>(e);
+                        m.HomeOpen = true; m.FrontEndScreen = 0; m.MenuHistoryCount = 0; m.MenuSelection = 0;
+                        world.AddComponent(e, m);
+                    }
+                    Log(world, time, "screens-all: back home for the in-run tour");
+                }
+                PlayTour(world, state, time - AllTourFrontEnd, input);
+                return;
+            }
             if (_playTour) { PlayTour(world, state, time, input); return; }
             if (_screenKey != null && (VectorScreenTour.IsFrontEnd(_screenKey) || state != "home" && state != "game over" || _screenOpened))
             {
