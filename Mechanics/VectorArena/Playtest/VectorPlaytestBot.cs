@@ -373,10 +373,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             bool fire = enemies > 0 && (!_passive || time % 3f < 1.1f) && !secondary;
             input.Hold(controls, VectorControls.Fire, fire);
             input.Hold(controls, VectorControls.Secondary, secondary);
-            // Ability when crowded (alternate frames make a fresh press), a dash when something is very close.
+            // Ability whenever something is near (alternate frames make a fresh press), a dash when something is very close.
             _frame++;
-            input.Hold(controls, VectorControls.Ability, !_passive && crowd.Length() > .9f && _frame % 2 == 0);
-            input.Hold(controls, VectorControls.Dash, !_passive && crowd.Length() > 1.4f && _frame % 2 == 0);
+            input.Hold(controls, VectorControls.Ability, !_passive && enemies > 0 && nearestDist < 260f && _frame % 2 == 0);
+            input.Hold(controls, VectorControls.Dash, !_passive && crowd.Length() > .7f && _frame % 2 == 0);
 
             if (time >= _nextReport)
             {

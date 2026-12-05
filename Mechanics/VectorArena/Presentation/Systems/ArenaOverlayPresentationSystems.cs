@@ -274,7 +274,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 case 0:
                     display.Label = ArenaLoadouts.Weapon(loadout.Primary).Name; display.Accent = ArenaLoadouts.Weapon(loadout.Primary).Color; display.Shape = WeaponShape(loadout.Primary);
                     display.Hint = "PRIMARY"; display.KeyLabel = VectorPrompts.Label(VectorControls.Fire, device);
-                    display.ShowFillAbove = .6f; // only slow primaries show a recharge; rapid fire would flicker
+                    display.ShowFillAbove = float.MaxValue; // held fire: a per-shot veil would only flicker
                     UICooldownReadout.Feed(ref display, weapon.FireCooldown, deltaTime, pulseAbove: 1f);
                     break;
                 case 1:
