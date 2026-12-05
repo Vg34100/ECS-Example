@@ -50,8 +50,67 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         /// <summary>One frame of the mission. Must not write <paramref name="story"/> back itself: the caller does.</summary>
         public abstract StoryUpdate Update(World world, ref ArenaStoryComponent story, StoryMission mission, float deltaTime);
 
-        /// <summary>HUD objective line (without the "OBJECTIVE //" prefix).</summary>
-        public abstract string ObjectiveText(World world, ArenaStoryComponent story);
+        /// <summary>HUD objective panel: the objective plus up to three progress lines (bars or counters).</summary>
+        public abstract MissionObjective Objective(World world, ArenaStoryComponent story);
+    }
+
+    /// <summary>One progress line of a <see cref="MissionObjective"/>.</summary>
+    public readonly struct MissionObjectiveItem
+    {
+        public string Label { get; init; }
+        public string Value { get; init; }
+        /// <summary>0..1 draws a bar; negative: a plain counter / note.</summary>
+        public float Fraction { get; init; }
+        public Color? Color { get; init; }
+        public bool Done { get; init; }
+        public override string ToString() => string.IsNullOrEmpty(Value) ? Label : string.IsNullOrEmpty(Label) ? Value : $"{Label} {Value}";
+    }
+
+    /// <summary>
+    /// What a mission shows in the HUD objective panel. Scripts build it every frame:
+    /// <c>new MissionObjective("ESCORT THE COURIER").Bar("ROUTE", .4f).Counter("PYLONS", 1, 3)</c>.
+    /// </summary>
+    public sealed class MissionObjective
+    {
+        public const int MaxItems = 3;
+        public static readonly Color Warning = new Color(255, 169, 105);
+        public static readonly Color Calm = new Color(126, 225, 246);
+
+        public string Title { get; }
+        public System.Collections.Generic.List<MissionObjectiveItem> Items { get; } = new System.Collections.Generic.List<MissionObjectiveItem>();
+
+        public MissionObjective(string title) { Title = title ?? string.Empty; }
+
+        public MissionObjective Add(MissionObjectiveItem item) { if (Items.Count < MaxItems) Items.Add(item); return this; }
+
+        /// <summary>A bar with the percentage as its value (or <paramref name="value"/>).</summary>
+        public MissionObjective Bar(string label, float fraction, string value = null, Color? color = null) =>
+            Add(new MissionObjectiveItem { Label = label, Fraction = Math.Clamp(fraction, 0f, 1f), Value = value ?? $"{Math.Clamp(fraction, 0f, 1f) * 100f:0}%", Color = color });
+
+        /// <summary>"done / total", ticked once complete.</summary>
+        public MissionObjective Counter(string label, int done, int total, Color? color = null) =>
+            Add(new MissionObjectiveItem { Label = label, Value = $"{done} / {total}", Fraction = -1f, Color = color, Done = total > 0 && done >= total });
+
+        public MissionObjective Note(string label, string value = "", Color? color = null) =>
+            Add(new MissionObjectiveItem { Label = label, Value = value, Fraction = -1f, Color = color });
+
+        /// <summary>Distance to the exit beacon (a note), if there is one.</summary>
+        public MissionObjective Exit(World world)
+        {
+            float? distance = StoryKit.ExitDistance(world);
+            return distance.HasValue ? Note("EXIT", $"{distance.Value:0} m") : Note("ESCAPE THE SECTOR");
+        }
+
+        /// <summary>Capture rings: a counter, plus a SYNC bar while the player charges one.</summary>
+        public MissionObjective Zones(World world, string label)
+        {
+            var (captured, total, charging) = StoryKit.ZoneProgress(world);
+            Counter(label, captured, total);
+            return charging >= 0f ? Bar("SYNC", charging / 100f) : this;
+        }
+
+        /// <summary>Plain text (logs, tests): "TITLE: ITEM, ITEM".</summary>
+        public override string ToString() => Items.Count == 0 ? Title : $"{Title}: {string.Join(", ", Items)}";
     }
 
     /// <summary>Building blocks shared by mission scripts.</summary>
@@ -171,7 +230,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return false;
         }
 
-        public static string ExitDistanceText(World world)
+        /// <summary>Distance from the player to the exit beacon's ring, or null when there is no exit yet.</summary>
+        public static float? ExitDistance(World world)
         {
             Vector2 playerPos = PlayerCenter(world);
             foreach (var e in world.Query<ArenaStoryExitBeaconComponent, PositionComponent>())
@@ -179,9 +239,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 var beacon = world.GetComponent<ArenaStoryExitBeaconComponent>(e);
                 float radius = beacon.Radius > 0f ? beacon.Radius : 65f;
                 var pos = world.GetComponent<PositionComponent>(e).Value + new Vector2(24f, 24f);
-                return $"DISTANCE {MathF.Max(0f, Vector2.Distance(playerPos, pos) - radius):0}m";
+                return MathF.Max(0f, Vector2.Distance(playerPos, pos) - radius);
             }
-            return "ESCAPE SECTOR";
+            return null;
         }
 
         /// <summary>Living destructible nodes of a kind (and how many exist in total).</summary>
@@ -230,8 +290,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return (captured, total);
         }
 
-        /// <summary>HUD text for capture rings: "PYLONS 1/3 [SYNC 40%]".</summary>
-        public static string ZoneProgressText(World world, string label)
+        /// <summary>Capture rings: captured / total, and the sync % of the ring the player stands in (-1 when none).</summary>
+        public static (int captured, int total, float charging) ZoneProgress(World world)
         {
             int total = 0, captured = 0;
             float charging = -1f;
@@ -244,9 +304,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 else if (Vector2.DistanceSquared(player, world.GetComponent<PositionComponent>(e).Value + new Vector2(12f)) <= uplink.Radius * uplink.Radius)
                     charging = uplink.Progress;
             }
-            string text = $"{label} {captured}/{total}";
-            if (charging >= 0f) text += $" [SYNC {charging:0}%]";
-            return text;
+            return (captured, total, charging);
         }
 
         public static int LivingEnemies(World world)

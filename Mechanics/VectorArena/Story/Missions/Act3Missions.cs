@@ -198,12 +198,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return exit && StoryKit.PlayerReachedExit(world) ? StoryUpdate.Complete : StoryUpdate.Continue;
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
-            if (StoryKit.HasExit(world)) return $"REACH THE TRUE EXIT  //  {StoryKit.ExitDistanceText(world)}";
-            if (story.HalfEventSent) return "DESTROY THE FALSE MIND" + (story.Route == FalseRoute ? "  //  AMBUSH" : string.Empty);
-            if (story.FirstEventSent) return $"REACH THE CHAMBER  //  {(story.Route == FalseRoute ? "LEFT" : "RIGHT")} ROUTE";
-            return "TWO SIGNALS  //  CHOOSE A ROUTE";
+            if (StoryKit.HasExit(world)) return new MissionObjective("REACH THE TRUE EXIT").Exit(world);
+            if (story.HalfEventSent)
+                return story.Route == FalseRoute ? new MissionObjective("DESTROY THE FALSE MIND").Note("AMBUSH", string.Empty, MissionObjective.Warning) : new MissionObjective("DESTROY THE FALSE MIND");
+            if (story.FirstEventSent) return new MissionObjective("REACH THE CHAMBER").Note("ROUTE", story.Route == FalseRoute ? "LEFT" : "RIGHT");
+            return new MissionObjective("TWO SIGNALS").Note("CHOOSE A ROUTE");
         }
     }
 
@@ -307,12 +308,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             }
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
-            if (story.HalfEventSent) return "KILL THE INSECT";
-            if (story.FirstEventSent) return "CLUSTERS BURNED  //  SOMETHING IS COMING";
+            if (story.HalfEventSent) return new MissionObjective("KILL THE INSECT");
+            if (story.FirstEventSent) return new MissionObjective("CLUSTERS BURNED").Note("SOMETHING IS COMING", string.Empty, MissionObjective.Warning);
             var (living, total) = StoryKit.Nodes(world, ClusterKind);
-            return $"BURN THE EGG CLUSTERS  //  {total - living}/{total}";
+            return new MissionObjective("BURN THE EGG CLUSTERS").Counter("CLUSTERS", total - living, total);
         }
     }
 
@@ -498,18 +499,20 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             }
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        /// <summary>One line per relay: its integrity as the bar, its sync (or LOCKED) as the value.</summary>
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
-            var parts = new List<string>();
-            int locked = 0;
+            var objective = new MissionObjective("LOCK THE RELAYS");
             foreach (var r in world.Query<StoryRelayLockComponent, ArenaStoryRelayComponent, UplinkZoneComponent>().OrderBy(e => world.GetComponent<StoryRelayLockComponent>(e).Index))
             {
                 var lockState = world.GetComponent<StoryRelayLockComponent>(r);
                 var uplink = world.GetComponent<UplinkZoneComponent>(r);
-                if (uplink.IsCaptured) { locked++; parts.Add($"{RelayNames[lockState.Index]} LOCKED"); continue; }
-                parts.Add($"{RelayNames[lockState.Index]} {world.GetComponent<ArenaStoryRelayComponent>(r).Integrity:0}% SYNC {uplink.Progress:0}%");
+                float integrity = world.GetComponent<ArenaStoryRelayComponent>(r).Integrity;
+                string name = RelayNames[lockState.Index];
+                if (uplink.IsCaptured) objective.Add(new MissionObjectiveItem { Label = name, Value = "LOCKED", Fraction = -1f, Done = true });
+                else objective.Bar(name, integrity / 100f, $"SYNC {uplink.Progress:0}%", integrity > 50f ? MissionObjective.Calm : MissionObjective.Warning);
             }
-            return $"LOCK THE RELAYS {locked}/{Relays.Length}  //  " + string.Join("  ", parts);
+            return objective;
         }
     }
 
@@ -586,22 +589,21 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return StoryUpdate.Continue;
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
-            string walls = string.Empty;
+            var objective = new MissionObjective("DETHRONE THE KING");
             foreach (var e in world.Query<ShrinkingBoundsComponent>())
             {
                 var bounds = world.GetComponent<ShrinkingBoundsComponent>(e);
-                walls = bounds.State switch
+                return bounds.State switch
                 {
-                    ShrinkingBoundsState.Warning => "  //  WALLS MOVING",
-                    ShrinkingBoundsState.Closing => "  //  WALLS CLOSING",
-                    ShrinkingBoundsState.Done => "  //  NO ROOM LEFT",
-                    _ => $"  //  NEXT SHIFT {MathF.Ceiling(Math.Max(0f, bounds.Timer)):0}s"
+                    ShrinkingBoundsState.Warning => objective.Note("WALLS", "MOVING", MissionObjective.Warning),
+                    ShrinkingBoundsState.Closing => objective.Note("WALLS", "CLOSING", MissionObjective.Warning),
+                    ShrinkingBoundsState.Done => objective.Note("WALLS", "NO ROOM LEFT"),
+                    _ => objective.Note("NEXT SHIFT", $"{MathF.Ceiling(Math.Max(0f, bounds.Timer)):0} s")
                 };
-                break;
             }
-            return "DETHRONE THE KING" + walls;
+            return objective;
         }
     }
 
@@ -649,13 +651,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return StoryUpdate.Continue;
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
             var core = Act3Kit.LivingBoss(world, ArenaBossKind.Chorus);
-            if (core == null) return "THE CHORUS IS SILENT";
+            if (core == null) return new MissionObjective("THE CHORUS IS SILENT");
             if (world.TryGetComponent<LinkedShieldComponent>(core, out var shield) && shield.Shielded)
-                return $"SILENCE THE CHORUS  //  SHIELDED: {shield.LinksAlive} FRAGMENT{(shield.LinksAlive == 1 ? "" : "S")}";
-            return "SILENCE THE CHORUS  //  CORE EXPOSED";
+                return new MissionObjective("SILENCE THE CHORUS").Note("SHIELDING FRAGMENTS", $"{shield.LinksAlive}", MissionObjective.Warning);
+            return new MissionObjective("SILENCE THE CHORUS").Note("CORE", "EXPOSED");
         }
     }
 }

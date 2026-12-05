@@ -638,7 +638,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         private static void UpdateStoryText(World world, float deltaTime)
         {
-            StoryRadio.TryGetCurrent(world, out string speaker, out Color speakerColor, out string line);
+            bool onAir = StoryRadio.TryGetCurrent(world, out string speaker, out string role, out Color speakerColor, out string line);
             line ??= string.Empty;
             CurrentSpeakerColor = speakerColor;
             if (line != _currentDialogueLine)
@@ -648,7 +648,6 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 _typewriterTimer = 0f;
             }
 
-            string displayedText = string.Empty;
             if (!string.IsNullOrEmpty(_currentDialogueLine))
             {
                 _typewriterTimer += deltaTime;
@@ -658,41 +657,77 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     VectorAudioService.PlayDialogueChirp(_currentDialogueLine[_typewriterCharsRevealed]);
                     _typewriterCharsRevealed++;
                 }
-                string partial = _currentDialogueLine.Substring(0, Math.Min(_typewriterCharsRevealed, _currentDialogueLine.Length));
-                displayedText = string.IsNullOrEmpty(speaker) ? partial : $"{speaker}\n{partial}";
             }
 
-            foreach (var textEntity in world.Query<UITextComponent, ArenaStoryDialogueTextComponent>().ToList())
+            // Radio box (its own space above the loadout cards; the shared drawer wraps the whole line and reveals it).
+            bool radioShown = onAir && !string.IsNullOrEmpty(_currentDialogueLine) && IsActive(world);
+            var currentMission = CurrentMission(world);
+            foreach (var boxEntity in world.Query<UIDialogueBoxComponent, ArenaStoryDialogueTextComponent>().ToList())
             {
-                var text = world.GetComponent<UITextComponent>(textEntity);
-                text.Text = displayedText;
-                text.Color = Color.Lerp(speakerColor, Color.White, .55f);
-                world.AddComponent(textEntity, text);
+                var box = world.GetComponent<UIDialogueBoxComponent>(boxEntity);
+                box.Visible = radioShown;
+                box.Speaker = speaker ?? string.Empty;
+                box.SpeakerRole = role ?? string.Empty;
+                box.Text = _currentDialogueLine;
+                box.Revealed = _typewriterCharsRevealed;
+                box.Accent = speakerColor;
+                box.ShowRightPortrait = currentMission?.Boss != null;
+                box.RightPortraitColor = new Color(220, 72, 92);
+                world.AddComponent(boxEntity, box);
             }
 
             TryGetStory(world, out _, out var current);
             bool running = current.Active && !current.AwaitingBriefing && current.DebriefRemaining <= 0f && Campaign.IsValidIndex(current.Mission);
             var mission = running ? Campaign[current.Mission] : null;
-            foreach (var textEntity in world.Query<UITextComponent, ArenaStoryTitleTextComponent>().ToList())
+            ArenaLoadoutComponent kit = default;
+            bool hasKit = false;
+            int lives = 0;
+            foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>()) { kit = world.GetComponent<ArenaLoadoutComponent>(player); hasKit = true; break; }
+            foreach (var playerEntity in world.Query<StoryPlayerStateComponent>()) { lives = Math.Max(0, world.GetComponent<StoryPlayerStateComponent>(playerEntity).Lives); break; }
+
+            // Title card: MISSION 07 (kicker), COURIER (title), the objective, then the kit icons on their own row.
+            foreach (var cardEntity in world.Query<UITitleCardComponent, ArenaStoryTitleTextComponent>().ToList())
             {
-                var text = world.GetComponent<UITextComponent>(textEntity);
-                text.Text = running && current.TitleCardRemaining > 0f
-                    ? $"MISSION {StoryCampaign.Number(current.Mission)} // {mission.Name}\n{mission.ObjectiveFor(current.Route)}"
-                    : string.Empty;
-                world.AddComponent(textEntity, text);
+                var card = world.GetComponent<UITitleCardComponent>(cardEntity);
+                card.Visible = running && current.TitleCardRemaining > 0f;
+                if (card.Visible)
+                {
+                    card.Kicker = $"MISSION {StoryCampaign.Number(current.Mission)}";
+                    card.Title = mission.Name;
+                    card.Subtitle = mission.ObjectiveFor(current.Route);
+                    card.Alpha = MathHelper.Clamp(current.TitleCardRemaining / .4f, 0f, 1f);
+                    card.Icons = hasKit ? new[] { ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaHudSystem.WeaponShape(kit.Primary), ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaHudSystem.WeaponShape(kit.Secondary), ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaHudSystem.AbilityShape(kit.Ability) } : Array.Empty<UIPreviewShape>();
+                    card.IconColors = hasKit ? new[] { ArenaLoadouts.Weapon(kit.Primary).Color, ArenaLoadouts.Weapon(kit.Secondary).Color, ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaHudSystem.AbilityColor(kit.Ability) } : Array.Empty<Color>();
+                }
+                world.AddComponent(cardEntity, card);
             }
-            foreach (var textEntity in world.Query<UITextComponent, ArenaStoryObjectiveTextComponent>().ToList())
+
+            // Objective panel: data from the mission script; drops below the boss header while a boss bar is up.
+            bool bossUp = world.Query<ArenaBossComponent, StatsComponent>().Any(b => !world.GetComponent<StatsComponent>(b).IsDead);
+            foreach (var panelEntity in world.Query<UIObjectivePanelComponent, ArenaStoryObjectiveTextComponent>().ToList())
             {
-                var text = world.GetComponent<UITextComponent>(textEntity);
-                text.Text = string.Empty;
+                var panel = world.GetComponent<UIObjectivePanelComponent>(panelEntity);
+                panel.Visible = running;
                 if (running)
                 {
-                    text.Text = $"OBJECTIVE // {mission.Script.ObjectiveText(world, current)}";
-                    foreach (var playerEntity in world.Query<StoryPlayerStateComponent>())
-                        text.Text += $"  //  SHIPS: {new string('^', Math.Max(0, world.GetComponent<StoryPlayerStateComponent>(playerEntity).Lives))}";
+                    var objective = mission.Script.Objective(world, current);
+                    ApplyObjective(ref panel, objective, lives, mission.Lives);
+                    panel.Bounds.Y = bossUp ? VectorHudLayout.ObjectivePanelBossY : VectorHudLayout.ObjectivePanel.Y;
                 }
-                world.AddComponent(textEntity, text);
+                world.AddComponent(panelEntity, panel);
             }
+        }
+
+        /// <summary>Copies a script's objective into the shared panel (title, up to three lines, lives).</summary>
+        internal static void ApplyObjective(ref UIObjectivePanelComponent panel, MissionObjective objective, int lives, int maxLives)
+        {
+            panel.Header = "OBJECTIVE";
+            panel.Title = objective?.Title ?? string.Empty;
+            var items = objective?.Items ?? new List<MissionObjectiveItem>();
+            panel.Items = items.Take(UIObjectivePanelComponent.MaxItems)
+                .Select(i => new UIObjectiveItem(i.Label, i.Value, i.Fraction, i.Color ?? MissionObjective.Calm, i.Done)).ToArray();
+            panel.Lives = lives;
+            panel.MaxLives = Math.Max(lives, maxLives);
         }
 
         private static void ClearHostiles(World world)

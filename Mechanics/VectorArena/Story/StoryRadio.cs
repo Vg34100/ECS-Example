@@ -81,7 +81,10 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         }
 
         /// <summary>Label and colour of the line on the radio right now (null when silent).</summary>
-        public static bool TryGetCurrent(World world, out string label, out Color color, out string line)
+        public static bool TryGetCurrent(World world, out string label, out Color color, out string line) => TryGetCurrent(world, out label, out _, out color, out line);
+
+        /// <summary>The line on air now, with the speaker's name and role (e.g. "NOVA", "RELAY CONTROL").</summary>
+        public static bool TryGetCurrent(World world, out string label, out string role, out Color color, out string line)
         {
             foreach (var entity in world.Query<CampaignDialogueSequenceComponent>())
             {
@@ -90,11 +93,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 string id = d.CurrentSpeaker;
                 var speaker = StorySpeaker.All.FirstOrDefault(s => s.Id == id);
                 label = speaker?.Label ?? id;
+                role = speaker?.Role ?? string.Empty;
                 color = speaker?.Color ?? StorySpeaker.Nova.Color;
                 line = d.Lines[d.LineIndex];
                 return true;
             }
-            label = null; color = StorySpeaker.Nova.Color; line = null;
+            label = null; role = string.Empty; color = StorySpeaker.Nova.Color; line = null;
             return false;
         }
     }

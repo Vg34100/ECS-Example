@@ -66,9 +66,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return StoryKit.HasExit(world) && StoryKit.PlayerReachedExit(world) ? StoryUpdate.Complete : StoryUpdate.Continue;
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story) => StoryKit.HasExit(world)
-            ? $"REACH THE EXIT GATE  //  {StoryKit.ExitDistanceText(world)}"
-            : $"SYNC THE PYLONS  //  {StoryKit.ZoneProgressText(world, "PYLONS")}";
+        public override MissionObjective Objective(World world, ArenaStoryComponent story) => StoryKit.HasExit(world)
+            ? new MissionObjective("REACH THE EXIT GATE").Exit(world)
+            : new MissionObjective("SYNC THE PYLONS").Zones(world, "PYLONS");
     }
 
     /// <summary>M02 DEBRIS RUN: a 3600 px trench with two blast gates (shoot their generators) and a blinking laser.
@@ -126,10 +126,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return done ? StoryUpdate.Complete : StoryUpdate.Continue;
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
             int gates = world.Query<ArenaStoryBlastGateComponent>().Count();
-            return $"REACH THE EXIT BEACON  //  {StoryKit.ExitDistanceText(world)}" + (gates > 0 ? $"  //  GATES {gates}" : string.Empty);
+            var objective = new MissionObjective("REACH THE EXIT BEACON").Exit(world);
+            return gates > 0 ? objective.Note("BLAST GATES", $"{gates} SHUT", MissionObjective.Warning) : objective;
         }
     }
 
@@ -248,13 +249,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return story.FinaleCollapseStarted && livingCarriers == 0 && story.Remaining <= 0f ? StoryUpdate.Complete : StoryUpdate.Continue;
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
             float integrity = 100f;
             foreach (var r in world.Query<ArenaStoryRelayComponent>()) { integrity = world.GetComponent<ArenaStoryRelayComponent>(r).Integrity; break; }
-            return story.FinaleCollapseStarted
-                ? $"HOLD THE RELAY  //  {MathF.Ceiling(Math.Max(0f, story.Remaining)):0}s  //  RELAY {integrity:0}%"
-                : $"DESTROY THE CARRIERS  //  {2 - StoryKit.LivingCarriers(world)}/2  //  RELAY {integrity:0}%";
+            var objective = story.FinaleCollapseStarted
+                ? new MissionObjective("HOLD THE RELAY").Bar("HOLD", 1f - Math.Max(0f, story.Remaining) / HoldSeconds, $"{MathF.Ceiling(Math.Max(0f, story.Remaining)):0} s")
+                : new MissionObjective("DESTROY THE CARRIERS").Counter("CARRIERS", 2 - StoryKit.LivingCarriers(world), 2);
+            return objective.Bar("RELAY INTEGRITY", integrity / 100f, color: integrity > 50f ? MissionObjective.Calm : MissionObjective.Warning);
         }
     }
 
@@ -331,12 +333,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return exit && StoryKit.PlayerReachedExit(world) ? StoryUpdate.Complete : StoryUpdate.Continue;
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
-            if (StoryKit.HasExit(world)) return $"REACH THE EXTRACTION GATE  //  {StoryKit.ExitDistanceText(world)}";
-            if (story.Route == Rescue) return $"RESCUE THE SURVIVORS  //  {StoryKit.ZoneProgressText(world, "PODS")}";
+            if (StoryKit.HasExit(world)) return new MissionObjective("REACH THE EXTRACTION GATE").Exit(world);
+            if (story.Route == Rescue) return new MissionObjective("RESCUE THE SURVIVORS").Zones(world, "PODS");
             var (living, total) = StoryKit.Nodes(world, 2);
-            return $"DESTROY THE SUB-CORES  //  {total - living}/{total}";
+            return new MissionObjective("DESTROY THE SUB-CORES").Counter("SUB-CORES", total - living, total);
         }
     }
 
@@ -458,11 +460,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             world.AddComponent(boss, presentation);
         }
 
-        public override string ObjectiveText(World world, ArenaStoryComponent story)
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
-            if (story.FinaleCollapseStarted) return $"ESCAPE THE MELTDOWN  //  {MathF.Ceiling(Math.Max(0f, story.FinaleCollapseRemaining)):0}s  //  {StoryKit.ExitDistanceText(world)}";
-            int shields = StoryKit.Nodes(world, 3).living;
-            return shields > 0 ? $"DESTROY THE SHIELD PYLONS  //  {shields} LEFT" : "BREAK THE WATCHER";
+            if (story.FinaleCollapseStarted)
+                return new MissionObjective("ESCAPE THE MELTDOWN")
+                    .Bar("MELTDOWN", Math.Max(0f, story.FinaleCollapseRemaining) / EscapeSeconds, $"{MathF.Ceiling(Math.Max(0f, story.FinaleCollapseRemaining)):0} s", MissionObjective.Warning)
+                    .Exit(world);
+            var (shields, total) = StoryKit.Nodes(world, 3);
+            return shields > 0 ? new MissionObjective("DESTROY THE SHIELD PYLONS").Counter("PYLONS DOWN", total - shields, total) : new MissionObjective("BREAK THE WATCHER");
         }
     }
 }
