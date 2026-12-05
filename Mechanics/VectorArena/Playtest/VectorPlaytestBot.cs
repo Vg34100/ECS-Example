@@ -39,7 +39,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// codex-weapons, codex-abilities, printer, printer-abilities, printer-attachments, firmware, debrief, failed, and from a
     /// run: pause, levelup, gameover, sandbox, sandbox-upgrades); "screens" tours every front-end screen; "screens-all" does both tours in one run; "screens-play" tours
     /// the in-run ones (HUD cooldowns, level-up cards by mouse incl. a held-fire release that must not pick, pause, sandbox,
-    /// leaving the sandbox through pause, game over).
+    /// leaving the sandbox through pause, game over); "screens-sandbox" enters the sandbox from the home screen and drives every
+    /// sandbox page with real keys and clicks (spawn count/cursor/Hard Mode, placing at the cursor, the PLAYER and ARENA
+    /// toggles, a boss and its next phase, the wave, clearing the arena). Screen keys sandbox-hub / -spawn / -player / -arena
+    /// open one sandbox page.
     /// Gameplay input goes through the player's bindings (<see cref="VectorControls"/>), and menu clicks through the UI scale.
     /// </summary>
     public sealed class VectorPlaytestBot : IPlaytestBot
@@ -67,7 +70,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _warped;
 
         private readonly string _screenKey;
-        private readonly bool _screensTour, _playTour, _allTour;
+        private readonly bool _screensTour, _playTour, _allTour, _sandboxTour;
         private bool _allTourReset;
         /// <summary>"screens-all": front-end tour (fast) for this long, then the in-run tour.</summary>
         private const float AllTourFrontEnd = 15f;
@@ -97,6 +100,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _screensTour = lower == "screens";
             _playTour = lower == "screens-play";
             _allTour = lower == "screens-all";
+            _sandboxTour = lower == "screens-sandbox";
             if (lower.StartsWith("screen-")) _screenKey = lower.Substring(7);
             if (!_storySelect && lower.StartsWith("story-") && int.TryParse(lower.Substring(6), out int mission)) _storyMission = Math.Max(0, mission - 1);
         }
@@ -313,6 +317,74 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             if (_tourStep == 24 && state == "playing" && TryGetPlayer(world, out var p3, out var s3)) Fight(world, time, input, p3, s3);
         }
 
+        private static string SandboxSummary(World world)
+        {
+            if (!ArenaSandboxTools.TryGet(world, out _, out var s)) return "no sandbox";
+            bool invincible = false;
+            foreach (var p in world.Query<PlayerComponent, StatsComponent>()) invincible = world.GetComponent<StatsComponent>(p).InvulnerableOverride;
+            int enemies = world.Query<ArenaEnemyComponent>().Count();
+            return $"active={s.Active} page={s.Page} menu={s.MenuOpen} placing={s.Placing} count=x{ArenaSandboxTools.SpawnCount(s)} cursor={s.SpawnAtCursor} hard={s.HardMode} " +
+                   $"invincible={s.Invincible}/{invincible} noCooldowns={s.NoCooldowns}/{ECS_Base.Mechanics.Combat.Components.CooldownOverride.IsActive(world)} " +
+                   $"frozen={s.FreezeEnemies}/{ArenaEnemyAi.IsSuspended(world)} wave={ArenaSandboxTools.CurrentWave(world)} enemies={enemies} status=\"{s.Status}\"";
+        }
+
+        /// <summary>"screens-sandbox": every sandbox page through real input (keys, clicks on the drawn rows and cards).</summary>
+        private void SandboxTour(World world, string state, float time, BotInput input)
+        {
+            var panel = UIMenuGeometry.SandboxPanel;
+            void Step(int step, float at, Action action) { if (_tourStep == step && time >= at) { action(); _tourStep++; } }
+            void Note(string what) => Log(world, time, $"sandbox: {what} | {SandboxSummary(world)}");
+            void ToolRow(int page, int row, int side = 0)
+            {
+                var rect = UIMenuGeometry.SettingsRow(panel, ArenaDebugSystem.ToolSections(page), row);
+                ClickAt(input, side == 0 ? rect : UIMenuGeometry.SettingsArrow(rect, side));
+            }
+            int roles = Enum.GetValues(typeof(ArenaEnemyRole)).Length;
+            int gridCount = ArenaDebugSystem.EntryCount(ArenaDebugSystem.SpawnGridPage);
+            // Kills level the ship up: take the card and carry on (the sandbox menu is hidden over the cards).
+            if (state == "upgrade") { input.ReleaseAll(); if (time >= _nextMenuAction) { input.Tap(Keys.Enter); _nextMenuAction = time + .8f; } return; }
+            // M reopens the page last used; BACK (DEL) goes up one page and selects the row it came from.
+            Step(0, .8f, () => { ClickAt(input, UIMenuGeometry.HomeSandbox(Screen)); Note("home > SANDBOX"); });
+            Step(1, 2.2f, () => { input.MousePosition = ParkedMouse; input.Tap(Keys.M); });       // hub
+            Step(2, 2.8f, () => ClickAt(input, UIMenuGeometry.ListRow(panel, 1)));                // PLAYER
+            Step(3, 3.6f, () => ToolRow(ArenaDebugSystem.PlayerPage, 0));                         // INVINCIBLE (row click)
+            Step(4, 4.2f, () => { input.MousePosition = ParkedMouse; input.Tap(Keys.Down); });
+            Step(5, 4.6f, () => input.Tap(Keys.Enter));                                           // NO COOLDOWNS (keys)
+            Step(6, 5.2f, () => { Note("PLAYER: invincible + no cooldowns"); input.Tap(Keys.Delete); });
+            Step(7, 5.8f, () => input.Tap(Keys.Up));
+            Step(8, 6.4f, () => input.Tap(Keys.Enter));                                           // SPAWN
+            Step(9, 7.0f, () => input.Tap(Keys.Right));                                           // count x5
+            Step(10, 7.6f, () => ToolRow(ArenaDebugSystem.SpawnPage, 1, 1));                      // SPAWN AT > CURSOR (arrow)
+            Step(11, 8.2f, () => ToolRow(ArenaDebugSystem.SpawnPage, 2));                         // HARD MODE ON
+            Step(12, 8.8f, () => { Note("SPAWN: x5, cursor, hard mode"); ToolRow(ArenaDebugSystem.SpawnPage, 3); }); // CHOOSE
+            Step(13, 9.6f, () => ClickAt(input, UIMenuGeometry.GridCard(panel, (int)ArenaEnemyRole.Shooter, gridCount, UIMenuGeometry.SandboxSpawnColumns)));
+            Step(14, 10.2f, () => { input.MousePosition = WorldToScreen(world, new Vector2(720, 130)); Note("placing (menu closed)"); });
+            Step(15, 10.8f, () => input.Click(WorldToScreen(world, new Vector2(720, 130))));
+            Step(16, 11.4f, () => input.MousePosition = WorldToScreen(world, new Vector2(230, 410)));
+            Step(17, 12.0f, () => input.Click(WorldToScreen(world, new Vector2(230, 410))));
+            Step(18, 12.8f, () => input.Tap(Keys.Delete));                                        // stop placing
+            Step(19, 13.4f, () => { Note("placed two batches, stopped"); input.MousePosition = ParkedMouse; input.Tap(Keys.M); }); // grid again
+            Step(20, 14.2f, () => ClickAt(input, UIMenuGeometry.GridCard(panel, roles + (int)ArenaBossKind.King, gridCount, UIMenuGeometry.SandboxSpawnColumns)));
+            Step(21, 15.0f, () => { input.MousePosition = ParkedMouse; Note("THE KING summoned"); input.Tap(Keys.Delete); });
+            Step(22, 15.6f, () => input.Tap(Keys.Delete));                                        // hub
+            Step(23, 16.2f, () => ClickAt(input, UIMenuGeometry.ListRow(panel, 4)));              // ARENA
+            Step(24, 17.0f, () => ToolRow(ArenaDebugSystem.ArenaPage, 0));                        // FREEZE ON
+            Step(25, 17.6f, () => { input.MousePosition = ParkedMouse; Note("ARENA: frozen"); input.Tap(Keys.M); });
+            if (_tourStep == 26 && time < 21f && state == "playing" && TryGetPlayer(world, out var p1, out var s1)) { Fight(world, time, input, p1, s1); return; }
+            Step(26, 21f, () => { input.ReleaseAll(); input.MousePosition = ParkedMouse; input.Tap(Keys.M); }); // ARENA again
+            Step(27, 21.8f, () => ToolRow(ArenaDebugSystem.ArenaPage, 2));                        // NEXT BOSS PHASE
+            Step(28, 22.6f, () => { Note("next boss phase"); ToolRow(ArenaDebugSystem.ArenaPage, 0); }); // FREEZE OFF
+            Step(29, 23.2f, () => ToolRow(ArenaDebugSystem.ArenaPage, 3, 1));                     // WAVE +1
+            Step(30, 23.6f, () => ToolRow(ArenaDebugSystem.ArenaPage, 3, 1));                     // WAVE +1
+            Step(31, 24.2f, () => { input.MousePosition = ParkedMouse; Note("unfrozen, wave +2"); input.Tap(Keys.M); });
+            if (_tourStep == 32 && time < 29f && state == "playing" && TryGetPlayer(world, out var p2, out var s2)) { Fight(world, time, input, p2, s2); return; }
+            Step(32, 29f, () => { input.ReleaseAll(); input.MousePosition = ParkedMouse; input.Tap(Keys.M); });
+            Step(33, 29.8f, () => ToolRow(ArenaDebugSystem.ArenaPage, 1));                        // CLEAR
+            Step(34, 30.4f, () => { input.MousePosition = ParkedMouse; Note("cleared"); });
+            Step(35, 31.4f, () => input.Tap(Keys.M));
+            Step(36, 32.0f, () => Note("menu closed"));
+        }
+
         public void Step(World world, float time, float deltaTime, BotInput input)
         {
             string state = ArenaMetaSystem.IsHomeOpen(world) ? "home"
@@ -352,6 +424,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 return;
             }
             if (_playTour) { PlayTour(world, state, time, input); return; }
+            if (_sandboxTour) { SandboxTour(world, state, time, input); return; }
             if (_screenKey != null && (VectorScreenTour.IsFrontEnd(_screenKey) || state != "home" && state != "game over" || _screenOpened))
             {
                 if (SingleScreen(world, state, time, input)) return;

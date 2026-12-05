@@ -108,7 +108,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
         {
             var spawned = new System.Collections.Generic.List<Entity>();
             Vector2[] cells = BrainCloneCells(center, cellCount, bounds);
-            int realIndex = Random.Shared.Next(cells.Length);
+            int realIndex = WorldRandom.Get(world).Next(cells.Length);
             if (world.TryGetComponent<PositionComponent>(brain, out var brainPosition))
             {
                 brainPosition.Value = cells[realIndex] - new Vector2(BrainHalf, BrainHalf);

@@ -30,11 +30,65 @@ using ECS_Base.Mechanics.Progression.Components;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
+    /// <summary>
+    /// The sandbox tools menu (M / Y over live sandbox play). Pages: a hub (SPAWN, PLAYER, RUN UPGRADES, LOADOUT,
+    /// ARENA); SPAWN, PLAYER and ARENA are settings-style tool lists (toggles, choices, one-shot actions); SPAWN opens the
+    /// enemy/boss grid; RUN UPGRADES the rank table; LOADOUT the weapon/ability grids. What the tools do is in
+    /// <see cref="ArenaSandboxTools"/>. Drawn by UIOverlayPanelSystem, hit-tested with the same UIMenuGeometry.
+    /// </summary>
     public class ArenaDebugSystem
     {
+        internal const int HubPage = 0, SpawnGridPage = 1, UpgradesPage = 2, LoadoutPage = 3, PrimaryPage = 4, SecondaryPage = 5, AbilityPage = 6,
+            SpawnPage = 7, PlayerPage = 8, ArenaPage = 9;
+        /// <summary>Hub rows, in order, and the page each opens.</summary>
+        internal static readonly string[] HubEntries = { "SPAWN", "PLAYER", "RUN UPGRADES", "LOADOUT", "ARENA" };
+        internal static readonly int[] HubTargets = { SpawnPage, PlayerPage, UpgradesPage, LoadoutPage, ArenaPage };
+
+        /// <summary>A row of the SPAWN / PLAYER / ARENA tool pages.</summary>
+        internal enum Tool { SpawnCount, SpawnAt, HardMode, ChooseSpawn, Invincible, NoCooldowns, RefillHealth, Recharge, FreezeEnemies, ClearHostiles, NextPhase, Wave }
+
+        internal static Tool[] ToolRows(int page) => page switch
+        {
+            SpawnPage => new[] { Tool.SpawnCount, Tool.SpawnAt, Tool.HardMode, Tool.ChooseSpawn },
+            PlayerPage => new[] { Tool.Invincible, Tool.NoCooldowns, Tool.RefillHealth, Tool.Recharge },
+            ArenaPage => new[] { Tool.FreezeEnemies, Tool.ClearHostiles, Tool.NextPhase, Tool.Wave },
+            _ => Array.Empty<Tool>()
+        };
+
+        internal static string[] ToolSections(int page) => page switch
+        {
+            SpawnPage => new[] { "OPTIONS", null, null, "SPAWN" },
+            PlayerPage => new[] { "TOGGLES", null, "RIGHT NOW", null },
+            ArenaPage => new[] { "ENEMIES", null, "BOSS", "RUN" },
+            _ => Array.Empty<string>()
+        };
+
+        internal static bool IsToolPage(int page) => page == SpawnPage || page == PlayerPage || page == ArenaPage;
+
+        /// <summary>Where BACK goes from <paramref name="page"/>, and which row is selected there.</summary>
+        internal static (int Page, int Selection) Parent(int page) => page switch
+        {
+            SpawnGridPage => (SpawnPage, Array.IndexOf(ToolRows(SpawnPage), Tool.ChooseSpawn)),
+            PrimaryPage or SecondaryPage or AbilityPage => (LoadoutPage, page - PrimaryPage),
+            HubPage => (HubPage, 0),
+            _ => (HubPage, Math.Max(0, Array.IndexOf(HubTargets, page)))
+        };
+
+        internal static int EntryCount(int page) => page switch
+        {
+            HubPage => HubEntries.Length,
+            SpawnGridPage => Enum.GetValues(typeof(ArenaEnemyRole)).Length + ArenaBossSystem.BossCount,
+            UpgradesPage => Enum.GetValues(typeof(ArenaUpgradeKind)).Length,
+            LoadoutPage => 3,
+            PrimaryPage or SecondaryPage => Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length,
+            AbilityPage => Enum.GetValues(typeof(ArenaLoadoutAbility)).Length,
+            _ => ToolRows(page).Length
+        };
+
         private KeyboardState _previousKeyboard;
         private GamePadState _previousGamePad;
         private MouseState _previousMouse;
+        private const float FrameSeconds = 1f / 60f;
 
         public void Update(World world)
         {
@@ -57,145 +111,40 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 sandboxScreen.Visible = live && sandboxState.MenuOpen;
                 world.AddComponent(state, sandboxScreen);
             }
+            bool Pressed(Keys key) => keyboard.IsKeyDown(key) && _previousKeyboard.IsKeyUp(key);
+            bool PadPressed(ButtonState now, ButtonState before) => gamePad.IsConnected && now == ButtonState.Pressed && before == ButtonState.Released;
+            bool clicked = mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed;
             if (live)
             {
-                bool menuToggle = (keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M)) ||
-                    (gamePad.IsConnected && gamePad.Buttons.Y == ButtonState.Pressed && _previousGamePad.Buttons.Y == ButtonState.Released);
-                if (menuToggle) { sandboxState.MenuOpen = !sandboxState.MenuOpen; sandboxState.Selection = 0; world.AddComponent(state, sandboxState); }
-                if (sandboxState.MenuOpen)
+                if (sandboxState.StatusTime > 0f) sandboxState.StatusTime = Math.Max(0f, sandboxState.StatusTime - FrameSeconds);
+                bool menuToggle = Pressed(Keys.M) || PadPressed(gamePad.Buttons.Y, _previousGamePad.Buttons.Y);
+                if (menuToggle)
                 {
-                    int roleCount = Enum.GetValues(typeof(ArenaEnemyRole)).Length;
-                    int count = sandboxState.Page == 0 ? 3 : sandboxState.Page == 1 ? roleCount + ArenaBossSystem.BossCount : sandboxState.Page == 2 ? Enum.GetValues(typeof(ArenaUpgradeKind)).Length : sandboxState.Page == 3 ? 3 : sandboxState.Page == 4 || sandboxState.Page == 5 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : Enum.GetValues(typeof(ArenaLoadoutAbility)).Length;
-                    int step = sandboxState.Page == 1 ? UIMenuGeometry.SandboxSpawnColumns : sandboxState.Page >= 4 ? 3 : 1;
-                    int mouseSelection = FindDebugPointerSelection(sandboxState, count, UIScaling.MenuPointer(new Point(mouse.X, mouse.Y)));
-                    // Hover selects only when the pointer moves (the upgrade table scrolls under a resting cursor); a click always picks what is under it.
-                    bool clickedRow = mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && mouseSelection >= 0;
-                    if (mouseSelection >= 0 && (mouse.Position != _previousMouse.Position || clickedRow)) sandboxState.Selection = mouseSelection;
-                    if ((keyboard.IsKeyDown(Keys.Down) && _previousKeyboard.IsKeyUp(Keys.Down)) || (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + step) % count;
-                    if ((keyboard.IsKeyDown(Keys.Up) && _previousKeyboard.IsKeyUp(Keys.Up)) || (gamePad.DPad.Up == ButtonState.Pressed && _previousGamePad.DPad.Up == ButtonState.Released)) sandboxState.Selection = (sandboxState.Selection + count - step) % count;
-                    bool right = (keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) || (gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released);
-                    bool left = (keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) || (gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released);
-                    if (sandboxState.Page == 1 && right) sandboxState.Selection = (sandboxState.Selection + 1) % count;
-                    if (sandboxState.Page == 1 && left) sandboxState.Selection = (sandboxState.Selection + count - 1) % count;
-                    bool accept = (keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) || (gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released) ||
-                                  (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && mouseSelection >= 0);
-                    bool back = (keyboard.IsKeyDown(Keys.Back) && _previousKeyboard.IsKeyUp(Keys.Back)) || (keyboard.IsKeyDown(Keys.Delete) && _previousKeyboard.IsKeyUp(Keys.Delete)) || (gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
-                    if (back) { sandboxState.Page = sandboxState.Page >= 4 ? 3 : 0; sandboxState.Selection = 0; }
-                    else if (accept && sandboxState.Page == 0) { sandboxState.Page = sandboxState.Selection + 1; sandboxState.Selection = 0; }
-                    else if (accept && sandboxState.Page == 1)
-                    {
-                        int index = sandboxState.Selection;
-                        if (index < Enum.GetValues(typeof(ArenaEnemyRole)).Length)
-                        {
-                            Vector2 playerPosition = new Vector2(480, 270);
-                            foreach (var player in world.Query<PlayerComponent, PositionComponent>()) { playerPosition = world.GetComponent<PositionComponent>(player).Value; break; }
-                            ArenaRunSystem.SpawnEnemy(world, new Rectangle(0, 0, 960, 540), (ArenaEnemyRole)index, playerPosition);
-                        }
-                        else if (index < roleCount + ArenaBossSystem.BossCount)
-                        {
-                            ArenaBossSystem.Summon(world, new Rectangle(0, 0, 960, 540), (ArenaBossKind)(index - roleCount), ArenaHardMode.IsActive(world));
-                        }
-                    }
-                    else if (sandboxState.Page == 2 && (left || right))
-                    {
-                        foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent>())
-                            ArenaProgressionSystem.ChangeUpgradeRank(world, player, (ArenaUpgradeKind)sandboxState.Selection, right ? 1 : -1);
-                    }
-                    else if (accept && sandboxState.Page == 3) { sandboxState.Page = sandboxState.Selection + 4; sandboxState.Selection = 0; }
-                    else if (accept && (sandboxState.Page == 4 || sandboxState.Page == 5 || sandboxState.Page == 6))
-                    {
-                        foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>())
-                        {
-                            var loadout = world.GetComponent<ArenaLoadoutComponent>(player);
-                            if (sandboxState.Page == 4) loadout.Primary = (ArenaLoadoutWeapon)sandboxState.Selection;
-                            else if (sandboxState.Page == 5) loadout.Secondary = (ArenaLoadoutWeapon)sandboxState.Selection;
-                            else loadout.Ability = (ArenaLoadoutAbility)sandboxState.Selection;
-                            world.AddComponent(player, loadout);
-                        }
-                    }
-                    world.AddComponent(state, sandboxState);
+                    sandboxState.MenuOpen = !sandboxState.MenuOpen;
+                    sandboxState.Selection = 0;
+                    if (sandboxState.MenuOpen) sandboxState.Placing = false; // the menu takes over: placing ends
                 }
+                if (sandboxState.MenuOpen) HandleMenu(world, ref sandboxState, keyboard, mouse, gamePad, Pressed, PadPressed, clicked);
+                else if (sandboxState.Placing)
+                {
+                    // SPAWN AT CURSOR: click / ENTER / A drops a batch where the marker is; DEL / B stops.
+                    // (Not Backspace: with no menu open, the dev build restarts the world on it.)
+                    Vector2 point = ArenaSandboxTools.PlacementPoint(world, mouse.Position, InputDeviceTracker.IsGamepad);
+                    if (clicked || Pressed(Keys.Enter) || PadPressed(gamePad.Buttons.A, _previousGamePad.Buttons.A))
+                        ArenaSandboxTools.SetStatus(ref sandboxState, ArenaSandboxTools.Spawn(world, sandboxState, sandboxState.PlacingIndex, point));
+                    else if (Pressed(Keys.Delete) || PadPressed(gamePad.Buttons.B, _previousGamePad.Buttons.B))
+                        sandboxState.Placing = false;
+                }
+                world.AddComponent(state, sandboxState);
             }
+            if (state != null) ArenaSandboxTools.Apply(world, sandboxState);
+            UpdateCursor(world, sandboxState, live, mouse);
+            UpdateTags(world, sandboxState, live);
             foreach (var menuEntity in world.Query<UISelectionMenuComponent, ArenaDebugMenuComponent>())
             {
                 var menu = world.GetComponent<UISelectionMenuComponent>(menuEntity);
                 menu.Visible = live && sandboxState.MenuOpen;
-                menu.SelectedIndex = sandboxState.Selection;
-                menu.ShowControls = false; // hints come from menu.Hints (the generic F/ESC row did not match the sandbox keys)
-                menu.HorizontalLayout = false;
-                menu.GridColumns = 0;
-                menu.UseLoadoutLayout = false;
-                menu.UseUpgradeTableLayout = false;
-                menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
-                menu.EntryPreviewColors = Array.Empty<Color>();
-                menu.EntryPreviewIcons = Array.Empty<UIPreviewIcon>();
-                menu.EntryCurrentRanks = Array.Empty<int>();
-                menu.EntryMaxRanks = Array.Empty<int>();
-                menu.EntryOfferedRanks = Array.Empty<int>();
-                menu.EntryRare = Array.Empty<bool>();
-                if (sandboxState.Page == 0)
-                {
-                    menu.Kicker = "SANDBOX"; menu.Title = "TOOLS"; menu.Hints = new[] { UIKeyHints.Confirm("OPEN"), UIKeyHints.Key("M", "Y", "CLOSE") };
-                    menu.Entries = new[] { "ENEMIES + BOSSES", "RUN UPGRADES", "WEAPONS + ABILITIES" };
-                    menu.Details = new[] { "Choose a hostile design or any boss to spawn in the arena.", "Inspect and change every in-run upgrade rank.", "Swap equipped weapons and abilities while testing." };
-                }
-                else if (sandboxState.Page == 1)
-                {
-                    menu.Kicker = "SANDBOX"; menu.Title = "ENEMIES AND BOSSES"; menu.Hints = new[] { UIKeyHints.Confirm("SPAWN"), SandboxBack() };
-                    string[] all = Enum.GetNames(typeof(ArenaEnemyRole)).Select(name => name.ToUpperInvariant()).ToArray();
-                    int bossCount = ArenaBossSystem.BossCount;
-                    menu.Entries = all.Concat(Enumerable.Range(0, bossCount).Select(i => ArenaBossArchetypes.Boss((ArenaBossKind)i).Name)).ToArray();
-                    menu.EntryPreviewShapes = new UIPreviewShape[all.Length + bossCount];
-                    menu.EntryPreviewColors = new Color[all.Length + bossCount];
-                    for (int i = 0; i < all.Length; i++) { var definition = ArenaArchetypes.Enemy((ArenaEnemyRole)i); menu.EntryPreviewShapes[i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[i] = definition.Color; }
-                    for (int i = 0; i < bossCount; i++) { var definition = ArenaBossArchetypes.Boss((ArenaBossKind)i); menu.EntryPreviewShapes[all.Length + i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[all.Length + i] = definition.Color; }
-                    menu.Details = Array.Empty<string>();
-                    menu.GridColumns = UIMenuGeometry.SandboxSpawnColumns;
-                }
-                else if (sandboxState.Page == 2)
-                {
-                    menu.Kicker = "SANDBOX"; menu.Title = "RUN UPGRADES"; menu.Hints = new[] { SandboxBack() };
-                    var upgrades = Enum.GetValues(typeof(ArenaUpgradeKind)).Cast<ArenaUpgradeKind>().ToArray();
-                    Entity player = null;
-                    foreach (var candidate in world.Query<PlayerComponent, ArenaWeaponComponent>()) { player = candidate; break; }
-                    menu.Entries = upgrades.Select(ArenaProgressionSystem.UpgradeName).ToArray();
-                    menu.Details = upgrades.Select(ArenaProgressionSystem.UpgradeDescription).ToArray();
-                    menu.EntryPreviewShapes = upgrades.Select(ArenaProgressionSystem.UpgradePreview).ToArray();
-                    menu.EntryPreviewColors = upgrades.Select(ArenaProgressionSystem.UpgradeColor).ToArray();
-                    menu.EntryCurrentRanks = upgrades.Select(upgrade => UpgradeRank(world, player, upgrade)).ToArray();
-                    menu.EntryPreviewIcons = upgrades.Select(upgrade => ArenaUpgradeIcons.Icon(upgrade, UpgradeRank(world, player, upgrade))).ToArray();
-                    menu.EntryMaxRanks = upgrades.Select(ArenaProgressionSystem.UpgradeMaxRank).ToArray();
-                    menu.EntryRare = upgrades.Select(ArenaProgressionSystem.IsRareUpgrade).ToArray();
-                    menu.UseUpgradeTableLayout = true;
-                    menu.ShowControls = false;
-                }
-                else if (sandboxState.Page == 3)
-                {
-                    menu.Kicker = "SANDBOX"; menu.Title = "LOADOUT TEST"; menu.Hints = new[] { UIKeyHints.Confirm("OPEN"), SandboxBack() };
-                    menu.Entries = new[] { "PRIMARY WEAPON", "SECONDARY WEAPON", "ABILITY" };
-                    menu.Details = new[] { "Swap the right-trigger weapon.", "Swap the left-trigger weapon.", "Swap the right-bumper ability." };
-                }
-                else if (sandboxState.Page == 4 || sandboxState.Page == 5)
-                {
-                    bool primary = sandboxState.Page == 4;
-                    var weapons = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().ToArray();
-                    menu.Kicker = "SANDBOX"; menu.Title = primary ? "PRIMARY WEAPON" : "SECONDARY WEAPON"; menu.Hints = new[] { UIKeyHints.Confirm("EQUIP"), SandboxBack() };
-                    menu.Entries = weapons.Select(w => ArenaLoadouts.Weapon(w).Name).ToArray();
-                    menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
-                    menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
-                    menu.EntryPreviewColors = weapons.Select(w => ArenaLoadouts.Weapon(w).Color).ToArray();
-                    menu.GridColumns = 3;
-                }
-                else
-                {
-                    var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().ToArray();
-                    menu.Kicker = "SANDBOX"; menu.Title = "ABILITY"; menu.Hints = new[] { UIKeyHints.Confirm("EQUIP"), SandboxBack() };
-                    menu.Entries = abilities.Select(a => ArenaLoadouts.Ability(a).Name).ToArray();
-                    menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
-                    menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
-                    menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
-                    menu.GridColumns = 3;
-                }
+                FillMenu(world, ref menu, sandboxState);
                 world.AddComponent(menuEntity, menu);
             }
             int enemies = 0, projectiles = 0, beams = 0, freezeFields = 0, blackHoles = 0;
@@ -207,7 +156,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaDebugTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                text.Text = debug.Enabled
+                text.Text = debug.Enabled && !(live && sandboxState.MenuOpen) // the open tools panel would sit on top of it
                     ? $"DEBUG SANDBOX {(sandbox ? "ACTIVE" : "OVERLAY")}  |  M OPEN PANEL\nENTITIES {world.GetEntities().Count}  ENEMIES {enemies}  PROJECTILES {projectiles}  BEAMS {beams}\nEFFECTS  FREEZE {freezeFields}  BLACK HOLE {blackHoles}\nPAD {(gamePad.IsConnected ? "CONNECTED" : "NONE")}  AIM {gamePad.ThumbSticks.Right.X:0.00}, {-gamePad.ThumbSticks.Right.Y:0.00}\nTRIGGERS L {gamePad.Triggers.Left:0.00}  R {gamePad.Triggers.Right:0.00}"
                     : string.Empty;
                 world.AddComponent(entity, text);
@@ -215,6 +164,359 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;
             _previousMouse = mouse;
+        }
+
+        /// <summary>One frame of menu input: pointer, arrows, confirm, back, for whichever page is open.</summary>
+        private void HandleMenu(World world, ref ArenaDebugSandboxComponent sandbox, KeyboardState keyboard, MouseState mouse, GamePadState gamePad,
+            Func<Keys, bool> pressed, Func<ButtonState, ButtonState, bool> padPressed, bool clicked)
+        {
+            int page = sandbox.Page;
+            int count = EntryCount(page);
+            bool grid = page == SpawnGridPage || page >= PrimaryPage && page <= AbilityPage;
+            int columns = page == SpawnGridPage ? UIMenuGeometry.SandboxSpawnColumns : 3;
+            int step = grid ? columns : 1;
+            Point pointer = UIScaling.MenuPointer(new Point(mouse.X, mouse.Y));
+            int mouseSelection = FindDebugPointerSelection(sandbox, count, pointer);
+            // Hover selects only when the pointer moves (the upgrade table scrolls under a resting cursor); a click always picks what is under it.
+            bool clickedRow = clicked && mouseSelection >= 0;
+            if (mouseSelection >= 0 && (mouse.Position != _previousMouse.Position || clickedRow)) sandbox.Selection = mouseSelection;
+            if (pressed(Keys.Down) || padPressed(gamePad.DPad.Down, _previousGamePad.DPad.Down)) sandbox.Selection = (sandbox.Selection + step) % count;
+            if (pressed(Keys.Up) || padPressed(gamePad.DPad.Up, _previousGamePad.DPad.Up)) sandbox.Selection = (sandbox.Selection + count - step) % count;
+            bool right = pressed(Keys.Right) || padPressed(gamePad.DPad.Right, _previousGamePad.DPad.Right);
+            bool left = pressed(Keys.Left) || padPressed(gamePad.DPad.Left, _previousGamePad.DPad.Left);
+            if (grid && right) sandbox.Selection = (sandbox.Selection + 1) % count;
+            if (grid && left) sandbox.Selection = (sandbox.Selection + count - 1) % count;
+            bool accept = pressed(Keys.Enter) || padPressed(gamePad.Buttons.A, _previousGamePad.Buttons.A) || clickedRow;
+            bool back = pressed(Keys.Back) || pressed(Keys.Delete) || padPressed(gamePad.Buttons.B, _previousGamePad.Buttons.B);
+            if (back)
+            {
+                (sandbox.Page, sandbox.Selection) = Parent(page);
+                return;
+            }
+            sandbox.Selection = Math.Clamp(sandbox.Selection, 0, Math.Max(0, count - 1));
+            if (page == HubPage)
+            {
+                if (accept) { sandbox.Page = HubTargets[sandbox.Selection]; sandbox.Selection = 0; }
+            }
+            else if (IsToolPage(page))
+            {
+                var tool = ToolRows(page)[sandbox.Selection];
+                int direction = left ? -1 : right ? 1 : 0;
+                if (clickedRow)
+                {
+                    // A click on a choice row's arrow steps that way; anywhere else on the row uses it like ENTER.
+                    var row = UIMenuGeometry.SettingsRow(UIMenuGeometry.SandboxPanel, ToolSections(page), sandbox.Selection);
+                    if (UIMenuGeometry.SettingsArrow(row, -1).Contains(pointer)) direction = -1;
+                    else if (UIMenuGeometry.SettingsArrow(row, 1).Contains(pointer)) direction = 1;
+                }
+                if (accept || direction != 0) UseTool(world, ref sandbox, tool, accept && direction == 0 ? 0 : direction);
+            }
+            else if (page == SpawnGridPage)
+            {
+                if (!accept) return;
+                int roleCount = Enum.GetValues(typeof(ArenaEnemyRole)).Length;
+                bool enemy = sandbox.Selection < roleCount;
+                if (enemy && sandbox.SpawnAtCursor && (ArenaEnemyRole)sandbox.Selection != ArenaEnemyRole.Sweeper)
+                {
+                    // Place it in the arena: the menu closes and each click / ENTER / A drops a batch at the marker.
+                    sandbox.Placing = true;
+                    sandbox.PlacingIndex = sandbox.Selection;
+                    sandbox.MenuOpen = false;
+                    ArenaSandboxTools.SetStatus(ref sandbox, null);
+                }
+                else ArenaSandboxTools.SetStatus(ref sandbox, ArenaSandboxTools.Spawn(world, sandbox, sandbox.Selection, null));
+            }
+            else if (page == UpgradesPage && (left || right))
+            {
+                foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent>().ToList())
+                    ArenaProgressionSystem.ChangeUpgradeRank(world, player, (ArenaUpgradeKind)sandbox.Selection, right ? 1 : -1);
+            }
+            else if (page == LoadoutPage && accept) { sandbox.Page = PrimaryPage + sandbox.Selection; sandbox.Selection = 0; }
+            else if (accept && page >= PrimaryPage && page <= AbilityPage)
+            {
+                foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>().ToList())
+                {
+                    var loadout = world.GetComponent<ArenaLoadoutComponent>(player);
+                    if (page == PrimaryPage) loadout.Primary = (ArenaLoadoutWeapon)sandbox.Selection;
+                    else if (page == SecondaryPage) loadout.Secondary = (ArenaLoadoutWeapon)sandbox.Selection;
+                    else loadout.Ability = (ArenaLoadoutAbility)sandbox.Selection;
+                    world.AddComponent(player, loadout);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Uses a tool row. <paramref name="direction"/> -1 / +1 is LEFT / RIGHT (choices step, toggles flip, actions ignore
+        /// it); 0 is ENTER / A / click (choices step forward, toggles flip, actions run).
+        /// </summary>
+        internal static void UseTool(World world, ref ArenaDebugSandboxComponent sandbox, Tool tool, int direction)
+        {
+            int forward = direction < 0 ? -1 : 1;
+            switch (tool)
+            {
+                case Tool.SpawnCount:
+                    int n = ArenaSandboxTools.SpawnCounts.Length;
+                    sandbox.SpawnCountIndex = ((sandbox.SpawnCountIndex + forward) % n + n) % n;
+                    break;
+                case Tool.SpawnAt: sandbox.SpawnAtCursor = !sandbox.SpawnAtCursor; break;
+                case Tool.HardMode: sandbox.HardMode = !sandbox.HardMode; break;
+                case Tool.ChooseSpawn:
+                    if (direction == 0) { sandbox.Page = SpawnGridPage; sandbox.Selection = 0; }
+                    break;
+                case Tool.Invincible: sandbox.Invincible = !sandbox.Invincible; break;
+                case Tool.NoCooldowns: sandbox.NoCooldowns = !sandbox.NoCooldowns; break;
+                case Tool.FreezeEnemies: sandbox.FreezeEnemies = !sandbox.FreezeEnemies; break;
+                case Tool.RefillHealth:
+                    if (direction != 0) break;
+                    ArenaSandboxTools.RefillHealth(world);
+                    ArenaSandboxTools.SetStatus(ref sandbox, "HEALTH REFILLED");
+                    break;
+                case Tool.Recharge:
+                    if (direction != 0) break;
+                    ArenaSandboxTools.RechargeAll(world);
+                    ArenaSandboxTools.SetStatus(ref sandbox, "SECONDARY, ABILITY AND DASH READY");
+                    break;
+                case Tool.ClearHostiles:
+                    if (direction != 0) break;
+                    int cleared = ArenaSandboxTools.ClearHostiles(world);
+                    ArenaSandboxTools.SetStatus(ref sandbox, cleared == 1 ? "CLEARED 1 HOSTILE" : $"CLEARED {cleared} HOSTILES");
+                    break;
+                case Tool.NextPhase:
+                    if (direction != 0) break;
+                    ArenaSandboxTools.SetStatus(ref sandbox, ArenaSandboxTools.NextBossPhase(world));
+                    break;
+                case Tool.Wave:
+                    int wave = ArenaSandboxTools.SetWave(world, ArenaSandboxTools.CurrentWave(world) + forward);
+                    ArenaSandboxTools.SetStatus(ref sandbox, $"WAVE {wave}");
+                    break;
+            }
+        }
+
+        internal static string ToolLabel(Tool tool) => tool switch
+        {
+            Tool.SpawnCount => "SPAWN COUNT",
+            Tool.SpawnAt => "SPAWN AT",
+            Tool.HardMode => "HARD MODE BOSSES",
+            Tool.ChooseSpawn => "CHOOSE ENEMY OR BOSS",
+            Tool.Invincible => "INVINCIBLE",
+            Tool.NoCooldowns => "NO COOLDOWNS",
+            Tool.RefillHealth => "REFILL HEALTH",
+            Tool.Recharge => "RECHARGE NOW",
+            Tool.FreezeEnemies => "FREEZE ENEMIES",
+            Tool.ClearHostiles => "CLEAR ENEMIES AND SHOTS",
+            Tool.NextPhase => "NEXT BOSS PHASE",
+            _ => "WAVE"
+        };
+
+        internal static string ToolDetail(Tool tool) => tool switch
+        {
+            Tool.SpawnCount => "How many of an enemy one pick spawns. Bosses always come one at a time.",
+            Tool.SpawnAt => "AWAY FROM YOU: random spots clear of your ship, like a wave. CURSOR: pick an enemy, then place each batch in the arena (a controller places ahead of the ship). Sweepers always take edge lanes.",
+            Tool.HardMode => "Bosses spawned from now on use their HARD MODE version. Starts from your Arcade setting and never changes it.",
+            Tool.ChooseSpawn => "Every enemy design and every boss.",
+            Tool.Invincible => "You take no damage. Hits still land.",
+            Tool.NoCooldowns => "Ability and dash recharge instantly; the secondary fires up to 10 times a second. The primary keeps its fire rate.",
+            Tool.RefillHealth => "Back to full health.",
+            Tool.Recharge => "Secondary, ability and dash ready right now.",
+            Tool.FreezeEnemies => "Enemies and bosses stop moving and attacking. Shots already in the air keep flying.",
+            Tool.ClearHostiles => "Removes every enemy, boss, queued spawn, hostile shot and boss telegraph. No score or experience.",
+            Tool.NextPhase => "Moves the boss on to its next phase now. A phase that ends at a health mark drops the boss to that mark.",
+            _ => "The wave counter (HUD and music). Waves do not run in the sandbox."
+        };
+
+        private static void ToolValue(World world, ArenaDebugSandboxComponent sandbox, Tool tool, out UISettingKind kind, out float value, out string text, out bool disabled)
+        {
+            value = 0f; text = string.Empty; disabled = false;
+            switch (tool)
+            {
+                case Tool.SpawnCount: kind = UISettingKind.Choice; text = $"x{ArenaSandboxTools.SpawnCount(sandbox)}"; break;
+                case Tool.SpawnAt: kind = UISettingKind.Choice; text = sandbox.SpawnAtCursor ? "CURSOR" : "AWAY FROM YOU"; break;
+                case Tool.HardMode: kind = UISettingKind.Toggle; value = sandbox.HardMode ? 1f : 0f; text = sandbox.HardMode ? "ON" : "OFF"; break;
+                case Tool.Invincible: kind = UISettingKind.Toggle; value = sandbox.Invincible ? 1f : 0f; text = sandbox.Invincible ? "ON" : "OFF"; break;
+                case Tool.NoCooldowns: kind = UISettingKind.Toggle; value = sandbox.NoCooldowns ? 1f : 0f; text = sandbox.NoCooldowns ? "ON" : "OFF"; break;
+                case Tool.FreezeEnemies: kind = UISettingKind.Toggle; value = sandbox.FreezeEnemies ? 1f : 0f; text = sandbox.FreezeEnemies ? "ON" : "OFF"; break;
+                case Tool.Wave: kind = UISettingKind.Choice; text = $"WAVE {ArenaSandboxTools.CurrentWave(world)}"; break;
+                case Tool.ChooseSpawn: kind = UISettingKind.Link; text = "OPEN  >"; break;
+                case Tool.RefillHealth: kind = UISettingKind.Link; text = "REFILL"; break;
+                case Tool.Recharge: kind = UISettingKind.Link; text = "RECHARGE"; break;
+                case Tool.ClearHostiles: kind = UISettingKind.Link; text = "CLEAR"; break;
+                default:
+                    kind = UISettingKind.Link; text = "SKIP";
+                    disabled = !world.Query<ArenaBossComponent>().Any(e => !(world.TryGetComponent<StatsComponent>(e, out var stats) && stats.IsDead));
+                    break;
+            }
+        }
+
+        /// <summary>Fills the menu component for the open page (every frame, so toggles always show their real state).</summary>
+        private static void FillMenu(World world, ref UISelectionMenuComponent menu, ArenaDebugSandboxComponent sandbox)
+        {
+            menu.SelectedIndex = sandbox.Selection;
+            menu.ShowControls = false; // hints come from menu.Hints (the generic F/ESC row did not match the sandbox keys)
+            menu.HorizontalLayout = false;
+            menu.GridColumns = 0;
+            menu.UseLoadoutLayout = false;
+            menu.UseUpgradeTableLayout = false;
+            menu.UseSettingsLayout = false;
+            menu.SettingKinds = Array.Empty<UISettingKind>();
+            menu.SettingValues = Array.Empty<float>();
+            menu.SettingValueLabels = Array.Empty<string>();
+            menu.SettingDisabled = Array.Empty<bool>();
+            menu.SettingSections = Array.Empty<string>();
+            menu.StatusText = null;
+            menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
+            menu.EntryPreviewColors = Array.Empty<Color>();
+            menu.EntryPreviewIcons = Array.Empty<UIPreviewIcon>();
+            menu.EntryCurrentRanks = Array.Empty<int>();
+            menu.EntryMaxRanks = Array.Empty<int>();
+            menu.EntryOfferedRanks = Array.Empty<int>();
+            menu.EntryRare = Array.Empty<bool>();
+            menu.Kicker = "SANDBOX";
+            if (sandbox.Page == HubPage)
+            {
+                menu.Title = "TOOLS"; menu.Hints = new[] { UIKeyHints.Confirm("OPEN"), UIKeyHints.Key("M", "Y", "CLOSE") };
+                menu.Entries = HubEntries;
+                menu.Details = new[]
+                {
+                    "Enemies and bosses: how many, where, Hard Mode.",
+                    "Invincible, no cooldowns, refill health, recharge now.",
+                    "Inspect and change every in-run upgrade rank.",
+                    "Swap equipped weapons and abilities while testing.",
+                    "Freeze enemies, clear the arena, next boss phase, wave number."
+                };
+            }
+            else if (IsToolPage(sandbox.Page))
+            {
+                var tools = ToolRows(sandbox.Page);
+                menu.Title = sandbox.Page == SpawnPage ? "SPAWN" : sandbox.Page == PlayerPage ? "PLAYER" : "ARENA";
+                menu.UseSettingsLayout = true;
+                menu.Entries = tools.Select(ToolLabel).ToArray();
+                menu.Details = tools.Select(ToolDetail).ToArray();
+                menu.SettingSections = ToolSections(sandbox.Page);
+                menu.SettingKinds = new UISettingKind[tools.Length];
+                menu.SettingValues = new float[tools.Length];
+                menu.SettingValueLabels = new string[tools.Length];
+                menu.SettingDisabled = new bool[tools.Length];
+                for (int i = 0; i < tools.Length; i++)
+                {
+                    ToolValue(world, sandbox, tools[i], out var kind, out var value, out var text, out var disabled);
+                    menu.SettingKinds[i] = kind; menu.SettingValues[i] = value; menu.SettingValueLabels[i] = text; menu.SettingDisabled[i] = disabled;
+                }
+                menu.StatusText = sandbox.StatusTime > 0f ? sandbox.Status : null;
+                menu.Hints = new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Horizontal("ADJUST"), UIKeyHints.Confirm("USE"), SandboxBack() };
+            }
+            else if (sandbox.Page == SpawnGridPage)
+            {
+                menu.Title = "ENEMIES AND BOSSES";
+                bool placing = sandbox.SpawnAtCursor;
+                menu.Hints = new[] { UIKeyHints.Confirm(placing ? "PLACE" : "SPAWN"), SandboxBack() };
+                string[] all = Enum.GetNames(typeof(ArenaEnemyRole)).Select(name => name.ToUpperInvariant()).ToArray();
+                int bossCount = ArenaBossSystem.BossCount;
+                menu.Entries = all.Concat(Enumerable.Range(0, bossCount).Select(i => ArenaBossArchetypes.Boss((ArenaBossKind)i).Name)).ToArray();
+                menu.EntryPreviewShapes = new UIPreviewShape[all.Length + bossCount];
+                menu.EntryPreviewColors = new Color[all.Length + bossCount];
+                for (int i = 0; i < all.Length; i++) { var definition = ArenaArchetypes.Enemy((ArenaEnemyRole)i); menu.EntryPreviewShapes[i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[i] = definition.Color; }
+                for (int i = 0; i < bossCount; i++) { var definition = ArenaBossArchetypes.Boss((ArenaBossKind)i); menu.EntryPreviewShapes[all.Length + i] = ToPreviewShape(definition.Glyph); menu.EntryPreviewColors[all.Length + i] = definition.Color; }
+                menu.Details = Array.Empty<string>();
+                menu.GridColumns = UIMenuGeometry.SandboxSpawnColumns;
+                // The options in force, beside the title (set on the SPAWN page).
+                menu.Kicker = $"SANDBOX  x{ArenaSandboxTools.SpawnCount(sandbox)} {(placing ? "AT CURSOR" : "AWAY FROM YOU")}{(sandbox.HardMode ? "  HARD BOSSES" : "")}";
+            }
+            else if (sandbox.Page == UpgradesPage)
+            {
+                menu.Title = "RUN UPGRADES"; menu.Hints = new[] { UIKeyHints.Horizontal("RANK"), SandboxBack() };
+                var upgrades = Enum.GetValues(typeof(ArenaUpgradeKind)).Cast<ArenaUpgradeKind>().ToArray();
+                Entity player = null;
+                foreach (var candidate in world.Query<PlayerComponent, ArenaWeaponComponent>()) { player = candidate; break; }
+                menu.Entries = upgrades.Select(ArenaProgressionSystem.UpgradeName).ToArray();
+                menu.Details = upgrades.Select(ArenaProgressionSystem.UpgradeDescription).ToArray();
+                menu.EntryPreviewShapes = upgrades.Select(ArenaProgressionSystem.UpgradePreview).ToArray();
+                menu.EntryPreviewColors = upgrades.Select(ArenaProgressionSystem.UpgradeColor).ToArray();
+                menu.EntryCurrentRanks = upgrades.Select(upgrade => UpgradeRank(world, player, upgrade)).ToArray();
+                menu.EntryPreviewIcons = upgrades.Select(upgrade => ArenaUpgradeIcons.Icon(upgrade, UpgradeRank(world, player, upgrade))).ToArray();
+                menu.EntryMaxRanks = upgrades.Select(ArenaProgressionSystem.UpgradeMaxRank).ToArray();
+                menu.EntryRare = upgrades.Select(ArenaProgressionSystem.IsRareUpgrade).ToArray();
+                menu.UseUpgradeTableLayout = true;
+            }
+            else if (sandbox.Page == LoadoutPage)
+            {
+                menu.Title = "LOADOUT"; menu.Hints = new[] { UIKeyHints.Confirm("OPEN"), SandboxBack() };
+                menu.Entries = new[] { "PRIMARY WEAPON", "SECONDARY WEAPON", "ABILITY" };
+                menu.Details = new[] { "Swap the right-trigger weapon.", "Swap the left-trigger weapon.", "Swap the right-bumper ability." };
+            }
+            else if (sandbox.Page == PrimaryPage || sandbox.Page == SecondaryPage)
+            {
+                bool primary = sandbox.Page == PrimaryPage;
+                var weapons = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().ToArray();
+                menu.Title = primary ? "PRIMARY WEAPON" : "SECONDARY WEAPON"; menu.Hints = new[] { UIKeyHints.Confirm("EQUIP"), SandboxBack() };
+                menu.Entries = weapons.Select(w => ArenaLoadouts.Weapon(w).Name).ToArray();
+                menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
+                menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
+                menu.EntryPreviewColors = weapons.Select(w => ArenaLoadouts.Weapon(w).Color).ToArray();
+                menu.GridColumns = 3;
+            }
+            else
+            {
+                var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().ToArray();
+                menu.Title = "ABILITY"; menu.Hints = new[] { UIKeyHints.Confirm("EQUIP"), SandboxBack() };
+                menu.Entries = abilities.Select(a => ArenaLoadouts.Ability(a).Name).ToArray();
+                menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
+                menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
+                menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
+                menu.GridColumns = 3;
+            }
+        }
+
+        /// <summary>The SPAWN AT CURSOR marker: shown while placing, in the placed enemy's colour and size.</summary>
+        private static void UpdateCursor(World world, ArenaDebugSandboxComponent sandbox, bool live, MouseState mouse)
+        {
+            bool visible = live && sandbox.Placing && !sandbox.MenuOpen;
+            foreach (var entity in world.Query<ArenaSandboxCursorComponent, PositionComponent>().ToList())
+            {
+                var cursor = world.GetComponent<ArenaSandboxCursorComponent>(entity);
+                cursor.Visible = visible;
+                if (visible)
+                {
+                    var definition = ArenaArchetypes.Enemy((ArenaEnemyRole)Math.Clamp(sandbox.PlacingIndex, 0, Enum.GetValues(typeof(ArenaEnemyRole)).Length - 1));
+                    cursor.Radius = Math.Max(14f, definition.Size.Length() * .55f);
+                    cursor.Color = definition.Color;
+                    var position = world.GetComponent<PositionComponent>(entity);
+                    position.Value = ArenaSandboxTools.PlacementPoint(world, mouse.Position, InputDeviceTracker.IsGamepad);
+                    world.AddComponent(entity, position);
+                }
+                world.AddComponent(entity, cursor);
+            }
+        }
+
+        /// <summary>HUD chips for what is on right now, the last tool result, and the keys while placing.</summary>
+        private static void UpdateTags(World world, ArenaDebugSandboxComponent sandbox, bool live)
+        {
+            foreach (var entity in world.Query<UIStatusTagRowComponent, ArenaSandboxTagsComponent>().ToList())
+            {
+                var row = world.GetComponent<UIStatusTagRowComponent>(entity);
+                // Over live play only: with the menu open, its rows show the same state (and the panel would cover the chips).
+                row.Visible = live && !sandbox.MenuOpen;
+                var tags = new List<string>(); var colors = new List<Color>();
+                if (live)
+                {
+                    tags.Add("SANDBOX"); colors.Add(new Color(170, 186, 206));
+                    if (sandbox.Invincible) { tags.Add("INVINCIBLE"); colors.Add(new Color(255, 214, 114)); }
+                    if (sandbox.NoCooldowns) { tags.Add("NO COOLDOWNS"); colors.Add(new Color(126, 229, 246)); }
+                    if (sandbox.FreezeEnemies) { tags.Add("ENEMIES FROZEN"); colors.Add(new Color(135, 218, 255)); }
+                    // HARD MODE needs no chip: the wave readout already says HARD MODE whenever it applies (ArenaHardMode.IsActive).
+                    if (sandbox.Placing && !sandbox.MenuOpen)
+                    {
+                        string name = ((ArenaEnemyRole)sandbox.PlacingIndex).ToString().ToUpperInvariant();
+                        tags.Add($"PLACING {name} x{ArenaSandboxTools.SpawnCount(sandbox)}"); colors.Add(ArenaArchetypes.Enemy((ArenaEnemyRole)sandbox.PlacingIndex).Color);
+                    }
+                }
+                row.Tags = tags.ToArray();
+                row.Colors = colors.ToArray();
+                row.Note = live && sandbox.StatusTime > 0f && !sandbox.MenuOpen ? sandbox.Status : null;
+                row.Hints = !live || sandbox.MenuOpen ? Array.Empty<UIKeyHint>()
+                    : sandbox.Placing ? new[] { UIKeyHints.Key("CLICK", "A", "PLACE"), UIKeyHints.Key("DEL", "B", "STOP"), UIKeyHints.Key("M", "Y", "TOOLS") }
+                    : new[] { UIKeyHints.Key("M", "Y", "TOOLS") };
+                world.AddComponent(entity, row);
+            }
         }
 
         /// <summary>The sandbox menu only shows (and takes input) over live sandbox gameplay: not over the home screen,
@@ -227,7 +529,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (!sandbox.Active || !ArenaMetaSystem.IsHomeOpen(world) || ArenaMetaSystem.OpenedSettingsFromPause) return false;
             sandbox.Active = false; sandbox.MenuOpen = false; sandbox.Page = 0; sandbox.Selection = 0;
+            ArenaSandboxTools.ResetTools(ref sandbox);
             world.AddComponent(state, sandbox);
+            ArenaSandboxTools.Apply(world, sandbox); // undo the toggles now (invulnerability, cooldowns, frozen enemies)
             if (world.TryGetComponent<ArenaDebugComponent>(state, out var debug)) { debug.Enabled = false; world.AddComponent(state, debug); }
             return true;
         }
@@ -241,9 +545,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (!bounds.Contains(point)) return -1;
             return sandbox.Page switch
             {
-                0 or 3 => UIMenuGeometry.FindListRow(bounds, count, point),
-                1 => UIMenuGeometry.FindGridCard(bounds, count, UIMenuGeometry.SandboxSpawnColumns, point),
-                2 => UIMenuGeometry.FindUpgradeTableRow(bounds, sandbox.Selection, count, point),
+                HubPage or LoadoutPage => UIMenuGeometry.FindListRow(bounds, count, point),
+                SpawnGridPage => UIMenuGeometry.FindGridCard(bounds, count, UIMenuGeometry.SandboxSpawnColumns, point),
+                UpgradesPage => UIMenuGeometry.FindUpgradeTableRow(bounds, sandbox.Selection, count, point),
+                SpawnPage or PlayerPage or ArenaPage => UIMenuGeometry.FindSettingsRow(bounds, ToolSections(sandbox.Page), count, point),
                 _ => UIMenuGeometry.FindGridCard(bounds, count, 3, point),
             };
         }

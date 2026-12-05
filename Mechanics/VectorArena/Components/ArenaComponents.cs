@@ -525,7 +525,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaDebugComponent(bool enabled = false) { Enabled = enabled; }
     }
 
-    /// <summary>Marks a no-wave arena session intended for direct combat testing.</summary>
+    /// <summary>Marks a no-wave arena session intended for direct combat testing. The tool toggles live here and are
+    /// cleared when the sandbox ends (<see cref="Systems.ArenaSandboxTools.ResetTools"/>).</summary>
     public struct ArenaDebugSandboxComponent
     {
         public bool Active;
@@ -533,8 +534,40 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int Page;
         public int Selection;
         public int EnemyPage;
+        // PLAYER / ARENA toggles.
+        public bool Invincible;
+        public bool NoCooldowns;
+        public bool FreezeEnemies;
+        // SPAWN options: count index into ArenaSandboxTools.SpawnCounts, at the cursor (else away from the player),
+        // Hard Mode for bosses spawned from now on.
+        public int SpawnCountIndex;
+        public bool SpawnAtCursor;
+        public bool HardMode;
+        /// <summary>Placing <see cref="PlacingIndex"/> (a spawn grid entry) at the cursor: each click / ENTER / A drops one batch.</summary>
+        public bool Placing;
+        public int PlacingIndex;
+        /// <summary>Last tool result shown under the menu ("CLEARED 12 HOSTILES"), and how long it stays.</summary>
+        public string Status;
+        public float StatusTime;
+    }
+
+    /// <summary>Sandbox: an enemy's velocity when FREEZE ENEMIES went on, given back when it goes off.</summary>
+    public struct ArenaSandboxFrozenComponent
+    {
+        public Vector2 Velocity;
+        public ArenaSandboxFrozenComponent(Vector2 velocity) { Velocity = velocity; }
+    }
+
+    /// <summary>Sandbox: the marker drawn where SPAWN AT CURSOR will place enemies (position = its centre).</summary>
+    public struct ArenaSandboxCursorComponent
+    {
+        public bool Visible;
+        public float Radius;
+        public Color Color;
     }
     public struct ArenaDebugMenuComponent { }
+    /// <summary>Marks the sandbox's UIStatusTagRowComponent (filled by ArenaDebugSystem).</summary>
+    public struct ArenaSandboxTagsComponent { }
 
     public struct ArenaDebugTextComponent { }
     public struct ArenaUpgradeTextComponent { }

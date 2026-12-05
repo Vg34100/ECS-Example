@@ -12,9 +12,13 @@ namespace ECS_Base.Mechanics.Combat.Systems
 {
     public class TargetedAttackSystem
     {
+        private readonly Func<World, bool> _isSuspended;
+        /// <param name="isSuspended">Optional prototype gate (menus, frozen AI): no shots and no cooldown ticking while true.</param>
+        public TargetedAttackSystem(Func<World, bool> isSuspended = null) { _isSuspended = isSuspended; }
+
         public void Update(World world, float deltaTime)
         {
-            if (GameplayPause.IsActive(world)) return;
+            if (GameplayPause.IsActive(world) || (_isSuspended?.Invoke(world) ?? false)) return;
             // Requests create entities; snapshot first so the World's live entity list is never mutated mid-enumeration.
             foreach (var entity in world.Query<TimedTargetedFireComponent, SeekTargetComponent, PositionComponent>().ToList())
             {

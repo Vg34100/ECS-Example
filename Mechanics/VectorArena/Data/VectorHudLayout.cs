@@ -31,6 +31,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static readonly Rectangle TitleCard = new Rectangle(440, 168, 400, 156);
 
         public static readonly Vector2 Hearts = new Vector2(22, 18);
+        /// <summary>Sandbox status chips (INVINCIBLE, NO COOLDOWNS, AI FROZEN...): under the hearts, top-left.</summary>
+        public static readonly Vector2 SandboxTags = new Vector2(22, 52);
         public const int HeartSize = 26, HeartSpacing = 8;
 
         public static Rectangle[] LoadoutCards => new[] { PrimaryCard, SecondaryCard, DashCard, AbilityCard };

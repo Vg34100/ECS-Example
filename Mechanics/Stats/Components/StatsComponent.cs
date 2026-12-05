@@ -26,6 +26,15 @@ namespace ECS_Base.Mechanics.Stats.Components
         /// <summary>Is this entity invulnerable? (takes no damage)</summary>
         public bool IsInvulnerable;
 
+        /// <summary>
+        /// Debug / cheat override: takes no damage whatever <see cref="IsInvulnerable"/> says. Kept separate so the
+        /// systems that own IsInvulnerable (i-frames, shields) can keep switching it without ending the override.
+        /// </summary>
+        public bool InvulnerableOverride;
+
+        /// <summary>Damage is ignored right now (i-frames, shields or the override).</summary>
+        public readonly bool IsProtected => IsInvulnerable || InvulnerableOverride;
+
         /// <summary>Health percentage (0.0 to 1.0)</summary>
         public readonly float HealthPercentage => MaxHealth > 0 ? Health / MaxHealth : 0f;
 
@@ -44,6 +53,7 @@ namespace ECS_Base.Mechanics.Stats.Components
             Speed = speed;
             IsDead = false;
             IsInvulnerable = false;
+            InvulnerableOverride = false;
         }
 
         /// <summary>
@@ -51,7 +61,7 @@ namespace ECS_Base.Mechanics.Stats.Components
         /// </summary>
         public float TakeDamage(float damage)
         {
-            if (IsInvulnerable || IsDead)
+            if (IsProtected || IsDead)
                 return 0f;
 
             // Calculate damage after defense (defense reduces damage by percentage)

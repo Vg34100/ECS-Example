@@ -17,7 +17,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         public static bool IsSuspended(World world) =>
             ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) ||
-            ArenaPauseSystem.IsPaused(world) || ArenaRunSystem.IsGameOver(world);
+            ArenaPauseSystem.IsPaused(world) || ArenaRunSystem.IsGameOver(world) || ArenaSandboxTools.IsAiFrozen(world);
 
         /// <summary>Shielders/Warders guard fighters, not edge hazards (Spikes, Sweepers) or bosses.</summary>
         public static bool CanBeEscorted(World world, Entity ally) =>

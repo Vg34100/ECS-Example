@@ -192,6 +192,18 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - Level-up cards (`UIMenuGeometry.LevelUpCard`), grids (`GridCard`, also the Codex and sandbox hit-tests), the sandbox panel (`SandboxPanel`, clear of the HUD) and the scrolling upgrade table (`UpgradeTable*`, the sandbox hit-test ignored the scroll) are shared by drawing and hit-testing. Hover selects only when the pointer moves on screens that open over gameplay or scroll (a resting cursor must not fight the keys). Level-up clicks go through `UIClickGate`: a held fire button released over a card never picks it.
 
+### Boss timing tests failed now and then (2026-12-04)
+
+- **Symptom:** `BossMigrationTests.StoryWatcher_KeepsItsOwnDashChain` and `HardWatchers_OneShootsOneRays_SecondChainOffset` (and once `HardDivider_BroodCadence_OutsideBossHealth`) failed about one full-suite run in four: one event 2-6 frames late, then the old spacing again (`event 4 (0:dash) at frame 166, expected 160 + 1`). `FalseMind_CreepersDead_SwitchesToClonePhase` failed about one run in ten even alone.
+- **Cause:** (1) The pause flag was a static (`ArenaPauseSystem._isPaused`). `ArenaEnemyAi.IsSuspended` reads it, so when a UI/tutorial test paused *its* world, every boss test running in parallel lost a few frames of `BossPatternSystem` / `PeriodicBossActionSystem`. A late event with unchanged spacing is that signature, not jitter. (2) Boss rolls (step jitter, teleport spots, clone cell, minion rings) used `Random.Shared`; some rolls put the False Mind's clone markers closer than the test's range.
+- **Fix:** Pause state is per world (`ArenaPauseSystem.SetPaused(world, bool)`). `Core/WorldRandom` gives each world its own random source; boss patterns/actions/factory, the Chorus, spawn spots and Story mission rolls use it, and `BossMigrationTests` seeds its worlds (`WorldRandom.Seed`). 15 full-suite runs in a row: only the 4 known failures.
+- **Guardrail:** No mutable statics for gameplay state that a `World` method reads (tests run worlds in parallel; a restart makes a new world). Gameplay randomness goes through `WorldRandom.Get(world)`, never `Random.Shared`.
+
+### Sandbox tools: state on the component, applied every frame (2026-12-04)
+
+- **Note:** The sandbox toggles (INVINCIBLE, NO COOLDOWNS, FREEZE ENEMIES, HARD MODE, spawn options) live on `ArenaDebugSandboxComponent`; `ArenaSandboxTools.Apply` pushes them into the world every frame (player `StatsComponent.InvulnerableOverride`, `CooldownOverride`, parked enemy velocities) and undoes them when the sandbox is not active, so the menu rows, the HUD chips and the world cannot disagree, and leaving the sandbox (`LeaveIfHome` -> `ResetTools`) clears everything. Freezing goes through `ArenaEnemyAi.IsSuspended` (the gate every shared AI/attack system already takes; `TargetedAttackSystem` and `PatternAttackSystem` now take it too, so shooters also hold fire over the home screen and game over).
+- **Guardrails:** A debug override never writes the flag its owner system manages (`IsInvulnerable` belongs to i-frames/shields; the sandbox uses `InvulnerableOverride`). Sandbox Hard Mode never writes the meta save. Placing at the cursor stops on DEL / B, never Backspace (the dev build restarts the world on Backspace when no menu is open). The sandbox HUD chips stay left of the boss header and wrap (`UIStatusTagRowComponent.MaxWidth`, `SandboxTests.HudChips_WrapClearOfTheBossHeader`).
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

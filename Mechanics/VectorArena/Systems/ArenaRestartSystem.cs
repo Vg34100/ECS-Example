@@ -60,6 +60,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<ArenaDebugComponent, ArenaDebugSandboxComponent>())
             {
                 var sandbox = world.GetComponent<ArenaDebugSandboxComponent>(entity);
+                ArenaSandboxTools.Begin(world, ref sandbox);
                 sandbox.Active = true;
                 sandbox.MenuOpen = false;
                 world.AddComponent(entity, sandbox);

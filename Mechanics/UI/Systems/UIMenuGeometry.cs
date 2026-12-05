@@ -46,6 +46,22 @@ namespace ECS_Base.Mechanics.UI.Systems
         /// <summary>Columns of the sandbox ENEMIES AND BOSSES grid (all roles and bosses fit without scrolling).</summary>
         public const int SandboxSpawnColumns = 6;
 
+        /// <summary>Chips of a status tag row from <paramref name="origin"/>: left to right, 6 px apart, wrapping to a new line
+        /// (24 px down) past <paramref name="maxWidth"/> so the row never reaches into the HUD beside it.</summary>
+        public static Rectangle[] StatusTags(Vector2 origin, string[] labels, System.Func<string, float> measure, float maxWidth)
+        {
+            var boxes = new Rectangle[labels?.Length ?? 0];
+            float x = origin.X, y = origin.Y;
+            for (int i = 0; i < boxes.Length; i++)
+            {
+                int width = (int)measure(labels[i]) + 16;
+                if (x > origin.X && x + width > origin.X + maxWidth) { x = origin.X; y += 24; }
+                boxes[i] = new Rectangle((int)x, (int)y, width, 20);
+                x += width + 6;
+            }
+            return boxes;
+        }
+
         // Unit printer: a 3-column card grid that scrolls by rows once a tab has more than PrinterVisibleRows rows.
         public const int PrinterColumns = 3, PrinterVisibleRows = 4;
 
