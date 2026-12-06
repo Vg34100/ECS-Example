@@ -24,7 +24,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     ///         whose defeat opens HARD MODE: wave:25/bosshp:0.05)
     /// tutorial  queue the Arcade first-run tutorial (bots other than "tutorial" then skip it with [TAB])
     /// levelup open a level-up card every N seconds (fills the XP bar; for filming the upgrade cards)
-    /// hook    PROTOTYPE hooks on for the Arcade run: shape, echo, or both (hook:shape+echo)
+    /// hook    PROTOTYPE hooks on for the Arcade run: shape, echo, both (hook:shape+echo), or rewrite (the bot then rewrites enemies)
     /// echoevery  CLASSIC echoes: seconds between echoes (and length replayed) instead of the default 20
     /// echomode   ECHOES variant: wake (default), earned or classic
     /// graze   GRAZE feature on for the Arcade run with this payoff: pulse or overdrive (graze:off = off)
@@ -45,7 +45,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private int _health, _wave;
         private float _bossHealth;
         private readonly HashSet<int> _scaledBosses = new HashSet<int>();
-        private bool _hookShape, _hookEcho;
+        private bool _hookShape, _hookEcho, _hookRewrite;
         private float _echoEvery;
         private ArenaEchoMode? _echoMode;
         private ArenaGrazeMode? _graze;
@@ -97,6 +97,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                             if (hook == "shape") scenario._hookShape = true;
                             else if (hook == "echo" || hook == "echoes") scenario._hookEcho = true;
                             else if (hook == "both") scenario._hookShape = scenario._hookEcho = true;
+                            else if (hook == "rewrite") scenario._hookRewrite = true;
                             else scenario._problems.Add($"unknown hook {hook}");
                         }
                         break;
@@ -140,10 +141,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     stats.MaxHealth = _health; stats.Health = _health;
                     world.AddComponent(player, stats);
                 }
-                if (_hookShape || _hookEcho || _echoEvery > 0f || _echoMode.HasValue)
+                if (_hookShape || _hookEcho || _hookRewrite || _echoEvery > 0f || _echoMode.HasValue)
                     ArenaHooks.Set(world, hooks =>
                     {
-                        hooks.ArcadeShape |= _hookShape; hooks.ArcadeEchoes |= _hookEcho;
+                        hooks.ArcadeShape |= _hookShape; hooks.ArcadeEchoes |= _hookEcho; hooks.ArcadeRewrite |= _hookRewrite;
                         if (_echoEvery > 0f) hooks.EchoIntervalOverride = _echoEvery;
                         if (_echoMode.HasValue) hooks.EchoMode = _echoMode.Value;
                         return hooks;

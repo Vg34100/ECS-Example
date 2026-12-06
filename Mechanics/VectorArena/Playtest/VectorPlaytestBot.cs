@@ -695,6 +695,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             // PROTOTYPE CLOSE THE SHAPE: fly loops round groups of enemies instead of kiting.
             bool circling = enemies > 0 && !_reckless && ArenaHooks.IsShapeOn(world) && CircleGroup(world, time, self, nearest, ref move);
             if (circling) move += crowd * 1.4f + dodge; // still sidestep shots and bodies: a hit wipes the trail
+            // PROTOTYPE REWRITE: walk up to a rewritable enemy (without shooting it) and hold REWRITE until it switches.
+            bool rewriting = enemies > 0 && !_reckless && !circling && ArenaRewrite.IsOn(world) && RewriteStep(world, time, player, self, dodge, ref move);
 
             // Stay off the walls.
             Rectangle bounds = ArenaWorld.NavigationBounds(world);
@@ -717,12 +719,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             bool fire = enemies > 0 && (!_passive || time % 3f < 1.1f) && !secondary;
             // Circling: let the shape do the killing; only shoot what is about to hit us.
             if (circling) { secondary = false; fire = nearestDist < 90f; }
+            if (rewriting) { secondary = false; fire = false; }
+            input.Hold(controls, VectorControls.Rewrite, rewriting && _rewriteHold);
             input.Hold(controls, VectorControls.Fire, fire);
             input.Hold(controls, VectorControls.Secondary, secondary);
             // Ability whenever something is near (alternate frames make a fresh press), a dash when something is very close.
             _frame++;
-            input.Hold(controls, VectorControls.Ability, !_passive && !circling && enemies > 0 && nearestDist < 260f && _frame % 2 == 0);
-            input.Hold(controls, VectorControls.Dash, !_passive && !circling && crowd.Length() > .7f && _frame % 2 == 0);
+            input.Hold(controls, VectorControls.Ability, !_passive && !circling && !rewriting && enemies > 0 && nearestDist < 260f && _frame % 2 == 0);
+            input.Hold(controls, VectorControls.Dash, !_passive && !circling && !rewriting && crowd.Length() > .7f && _frame % 2 == 0);
 
             // PROTOTYPE hooks: log each closed shape and echo count changes (footage notes).
             if (world.TryGetComponent<ECS_Base.Mechanics.TrailLoop.Components.TrailLoopComponent>(player, out var trailLoop) && trailLoop.LoopsClosed != _loopsLogged)
@@ -762,6 +766,54 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         }
 
         private int _loopsLogged, _echoesLogged, _echoChargeLogged, _hullTouchesLogged;
+        private bool _rewriteHold;
+        private float _nextRewrite, _rewriteGiveUp = -1f;
+        private int _rewritesLogged, _rewriteCancelsLogged;
+
+        /// <summary>
+        /// REWRITE bot: picks the nearest rewritable enemy within reach, closes to ~70 px (sidestepping shots), holds
+        /// REWRITE until the channel completes, then lets go and fights for a couple of seconds before the next one.
+        /// Gives up on a target it cannot reach in 5 s. Returns false while it is not busy rewriting (normal fighting).
+        /// </summary>
+        private bool RewriteStep(World world, float time, Entity player, Vector2 self, Vector2 dodge, ref Vector2 move)
+        {
+            if (!world.TryGetComponent<ECS_Base.Mechanics.Conversion.Components.ChannelComponent>(player, out var channel)) return false;
+            if (channel.Completions != _rewritesLogged)
+            {
+                _rewritesLogged = channel.Completions;
+                Log(world, time, $"rewrite #{_rewritesLogged} complete (allies {ArenaRewrite.Allies(world).Count}, rewrites in play {ArenaRewrite.RewriteCount(world, player)})");
+            }
+            if (channel.Cancels != _rewriteCancelsLogged) { _rewriteCancelsLogged = channel.Cancels; Log(world, time, $"rewrite cancelled ({_rewriteCancelsLogged} so far)"); }
+            if (channel.AwaitRelease) { _rewriteHold = false; _nextRewrite = time + 2.5f; _rewriteGiveUp = -1f; return false; }
+
+            Entity target = channel.IsChanneling ? ECS_Base.Mechanics.Core.EntityLookup.Find(world, channel.TargetId) : null;
+            if (target != null && !world.HasComponent<PositionComponent>(target)) target = null;
+            if (target == null)
+            {
+                if (time < _nextRewrite) { _rewriteHold = false; return false; }
+                // Nearest within reach, preferring roles not already on our side (variety for the footage).
+                var owned = ArenaRewrite.Allies(world).Select(a => world.GetComponent<ArenaRewrittenComponent>(a).Role).ToHashSet();
+                float best = float.MaxValue;
+                foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
+                {
+                    if (!ArenaRewrite.IsRewritable(world, enemy)) continue;
+                    float d = Vector2.Distance(self, ArenaWorld.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value));
+                    if (d > 340f) continue;
+                    if (owned.Contains(world.GetComponent<ArenaEnemyComponent>(enemy).Role)) d += 200f;
+                    if (d < best) { best = d; target = enemy; }
+                }
+                if (target == null) { _rewriteHold = false; return false; }
+                if (_rewriteGiveUp < 0f) _rewriteGiveUp = time + 5f;
+                else if (time > _rewriteGiveUp) { _rewriteGiveUp = -1f; _nextRewrite = time + 2f; _rewriteHold = false; return false; }
+            }
+            Vector2 at = ArenaWorld.GetCenter(world, target, world.GetComponent<PositionComponent>(target).Value);
+            Vector2 offset = at - self;
+            float distance = offset.Length();
+            Vector2 toward = distance > .01f ? offset / distance : Vector2.UnitX;
+            move = (distance > 70f ? toward * 1.3f : distance < 45f ? -toward : new Vector2(-toward.Y, toward.X) * .4f) + dodge;
+            _rewriteHold = distance < ArenaRewriteTuning.Range - 6f || channel.IsChanneling;
+            return true;
+        }
         private float _nextHullLog;
         private Vector2 _circleCenter;
         private float _circleRadius, _circleUntil = -1f, _circleSign = 1f;

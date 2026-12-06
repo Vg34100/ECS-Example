@@ -1,0 +1,107 @@
+using ECS_Base.Mechanics.VectorArena.Components;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.VectorArena.Data
+{
+    /// <summary>What a rewritten enemy does for you (see <see cref="ArenaRewriteTuning.Fit"/>).</summary>
+    public enum ArenaRewriteFit
+    {
+        /// <summary>Keeps its recipe as is; only its side changes.</summary>
+        Works,
+        /// <summary>Keeps its recipe with a change so it plays fairly on your side.</summary>
+        Adapted,
+        /// <summary>Cannot be rewritten.</summary>
+        Excluded
+    }
+
+    /// <summary>
+    /// PROTOTYPE hook REWRITE (2026-12-05): hold REWRITE (R / pad X) next to an enemy to switch it to your side. Off unless
+    /// switched on in the sandbox (HOOKS page), on the Arcade loadout (H / Y cycles), or by an autoplay scenario
+    /// (hook:rewrite). Never in Story. Every number REWRITE uses lives here.
+    /// </summary>
+    public static class ArenaRewriteTuning
+    {
+        // ---------------- the channel ----------------
+        /// <summary>Lock-on range, centre to centre (the ship is 28 px, a Chaser 24: about three bodies apart).</summary>
+        public const float Range = 110f;
+        /// <summary>Drifting past this cancels (a little slack over the lock-on range so a strafing target does not drop at once).</summary>
+        public const float BreakRange = 130f;
+        /// <summary>The ship moves at this share of its speed while a channel is locked on.</summary>
+        public const float MoveMultiplier = .5f;
+
+        /// <summary>
+        /// Health rule: any enemy can be rewritten, but the channel takes longer the healthier it is:
+        /// <c>MinSeconds + (MaxSeconds - MinSeconds) * health fraction</c>. A Chaser or Seeker has 2 HP and dies to one
+        /// primary shot, so a "below 35%" threshold would make them impossible to rewrite (and a "hit recently" window is
+        /// invisible). With the scaled time every enemy is a choice: commit to the full 1.6 s next to a healthy one, or
+        /// soften it first (without killing it) and rewrite it in under a second. The segmented ring shows the time.
+        /// </summary>
+        public const float MinSeconds = .5f, MaxSeconds = 1.6f;
+        public static float ChannelSeconds(float healthFraction) =>
+            MinSeconds + (MaxSeconds - MinSeconds) * MathHelper.Clamp(healthFraction, 0f, 1f);
+
+        // ---------------- allies ----------------
+        /// <summary>At most this many rewrites at once; a new one replaces the oldest (a Sweeper pair is one rewrite).</summary>
+        public const int MaxAllies = 3;
+        /// <summary>
+        /// Allies wear out: a rewritten unit is repaired to full health, then loses all of it over this many seconds
+        /// (enemy hits take it faster). Lasting until killed would make anchored allies (Turret, Walls, Sweeper) permanent,
+        /// since enemies rarely kill them, and a cap full of permanent allies is a build you set once. Wearing out keeps
+        /// REWRITE a verb you use every 10-20 s; the pips under an ally show what is left.
+        /// </summary>
+        public const float AllySeconds = 25f;
+        /// <summary>
+        /// A rewritten unit is rebuilt tougher: max health x this. At x1 (first footage) every enemy in reach turned on the
+        /// new ally (it is closer than you) and 2 HP Chasers/Seekers lasted about a second, Tanks 5-8 s: allies were
+        /// decoys, not fighters.
+        /// </summary>
+        public const float AllyHealthMultiplier = 3f;
+        /// <summary>Allies flash briefly when hit (and are protected meanwhile) so enemy beams do not melt them in one frame.</summary>
+        public const float AllyHitInvulnerable = .2f;
+        /// <summary>Ramming: allies deal this to an enemy they touch (a Chaser/Seeker dies), at most once per interval...</summary>
+        public const float AllyContactDamage = 2f;
+        public const float AllyClashInterval = .5f;
+        /// <summary>...and take the enemy's own contact damage back (ArenaCombatSystem.ContactDamage: 1, Tanks and bosses 2).</summary>
+        public const bool AllyTakesContactDamage = true;
+        /// <summary>A rewritten Shielder guards you: hits on you are cut to this share (as an enemy its ward takes none at all).</summary>
+        public const float ShielderWardMultiplier = .5f;
+        /// <summary>A rewritten Sweeper pair's beam: damage per frame on enemies (6 per second at 60 fps; enemy lanes do 1 per frame but the player has i-frames).</summary>
+        public const float SweeperAllyBeamDamage = .1f;
+
+        // ---------------- presentation ----------------
+        /// <summary>The player's palette: allies are drawn as a dark core with this outline (enemies are solid colour).</summary>
+        public static readonly Color AllyColor = new Color(120, 232, 255);
+        public static readonly Color AllyCore = new Color(14, 30, 40);
+        public const int ChannelSegments = 8;
+        public const float ChannelRingRadiusPad = 10f;
+        /// <summary>Health pips under an ally (life left).</summary>
+        public const int LifePips = 5;
+        public const float BurstSeconds = .5f;
+
+        /// <summary>
+        /// Per role: what REWRITE makes of it (also the table in the report). Recipes keep running; Allegiance swaps the
+        /// factions in them.
+        /// </summary>
+        public static ArenaRewriteFit Fit(ArenaEnemyRole role) => role switch
+        {
+            ArenaEnemyRole.Chaser => ArenaRewriteFit.Works,     // chases enemies, rams them
+            ArenaEnemyRole.Seeker => ArenaRewriteFit.Works,     // same, faster
+            ArenaEnemyRole.Tank => ArenaRewriteFit.Works,       // slow 15 HP rammer: a moving wall
+            ArenaEnemyRole.Shooter => ArenaRewriteFit.Works,    // keeps range from enemies, shoots them
+            ArenaEnemyRole.Hunter => ArenaRewriteFit.Works,     // long-range sniper for you
+            ArenaEnemyRole.Sprayer => ArenaRewriteFit.Works,    // chases and sprays enemies
+            ArenaEnemyRole.Turret => ArenaRewriteFit.Works,     // fixed gun covering a spot
+            ArenaEnemyRole.Charger => ArenaRewriteFit.Works,    // leaps at enemies
+            ArenaEnemyRole.Bomber => ArenaRewriteFit.Works,     // runs at enemies, its burst is yours
+            ArenaEnemyRole.Walls => ArenaRewriteFit.Works,      // radial bursts are yours
+            ArenaEnemyRole.Rayer => ArenaRewriteFit.Works,      // beams enemies
+            ArenaEnemyRole.Orbiter => ArenaRewriteFit.Works,    // circles an enemy, closing in, rams it
+            ArenaEnemyRole.Warder => ArenaRewriteFit.Works,     // follows you, halves damage to you and allies in its field
+            ArenaEnemyRole.Splitter => ArenaRewriteFit.Adapted, // rams; does not split when it dies (children would be enemies)
+            ArenaEnemyRole.Shielder => ArenaRewriteFit.Adapted, // escorts you; halves hits instead of blocking them all
+            ArenaEnemyRole.Sweeper => ArenaRewriteFit.Adapted,  // both ends switch together (one rewrite); beam burns enemies, weaker
+            ArenaEnemyRole.Spikes => ArenaRewriteFit.Excluded,  // a hazard, not a unit: shots bat it around, and yours pass allies
+            _ => ArenaRewriteFit.Excluded
+        };
+    }
+}
