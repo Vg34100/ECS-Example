@@ -712,7 +712,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 {
                     var objective = mission.Script.Objective(world, current);
                     ApplyObjective(ref panel, objective, lives, mission.Lives);
-                    panel.Bounds.Y = bossUp ? VectorHudLayout.ObjectivePanelBossY : VectorHudLayout.ObjectivePanel.Y;
+                    panel.Bounds.Y = VectorHudLayout.ObjectivePanelY(ArenaWorld.PlayerMaxHealth(world), bossUp);
                 }
                 world.AddComponent(panelEntity, panel);
             }

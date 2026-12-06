@@ -3,7 +3,9 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.UI.Components
 {
     /// <summary>
-    /// Draws a row of hearts for health (Zelda-style).
+    /// Draws a row of hearts for health (Zelda-style). With <see cref="MaxRowWidth"/> set the readout never gets wider
+    /// than that: it shrinks the pips, wraps them into rows, and finally turns into a bar plus a number
+    /// (<see cref="Systems.UIHealthPipLayout"/>).
     /// </summary>
     public struct UIHeartsComponent
     {
@@ -32,6 +34,17 @@ namespace ECS_Base.Mechanics.UI.Components
         public Color OutlineColor;
         public bool Visible;
 
+        /// <summary>Widest the readout may get (0 = one row of full-size pips however many there are).</summary>
+        public float MaxRowWidth;
+        /// <summary>Smallest pip a single row shrinks to before it wraps (0 = no shrinking).</summary>
+        public int MinPipSize;
+        /// <summary>Wrapped rows: the largest and smallest pip size tried (0 = <see cref="MinPipSize"/>).</summary>
+        public int CompactPipSize, CompactMinPipSize;
+        /// <summary>Most rows of pips before the readout becomes a bar (1 = never wrap).</summary>
+        public int MaxRows;
+        /// <summary>Bar form: the number's colour.</summary>
+        public Color TextColor;
+
         public UIHeartsComponent(Vector2 position, int targetEntityId, int unitsPerHeart = 2, int heartSize = 16, int heartSpacing = 4)
         {
             Position = position;
@@ -43,6 +56,12 @@ namespace ECS_Base.Mechanics.UI.Components
             EmptyColor = new Color(40, 40, 40);
             OutlineColor = new Color(10, 10, 10);
             Visible = true;
+            MaxRowWidth = 0f;
+            MinPipSize = 0;
+            CompactPipSize = 0;
+            CompactMinPipSize = 0;
+            MaxRows = 1;
+            TextColor = new Color(255, 214, 214);
         }
     }
 }

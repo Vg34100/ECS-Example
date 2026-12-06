@@ -276,7 +276,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UIHeartsComponent>())
             { var hearts = world.GetComponent<UIHeartsComponent>(entity); hearts.Visible = !frontEndOpen && !upgradeOpen && !isGameOver; world.AddComponent(entity, hearts); }
 
-            // HULL CRITICAL beside the hearts at one heart or less (pulses; steady with Reduced Flashing).
+            // HULL CRITICAL beside the health readout (or over its empty pips) at one heart or less (pulses; steady with Reduced Flashing).
             bool critical = false; float maxHealth = 0f;
             if (playerEntity != null && world.TryGetComponent<StatsComponent>(playerEntity, out var playerStats))
             {
@@ -289,8 +289,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 tag.Visible = critical && !frontEndOpen && !upgradeOpen && !isGameOver;
                 tag.Calm = reducedFlashing;
                 tag.Intensity = .55f + .45f * MathF.Sin(_hudTime * 7f);
-                int hearts = Math.Max(1, (int)MathF.Ceiling(maxHealth / 2f));
-                tag.Position = new Vector2(VectorHudLayout.Hearts.X + hearts * (VectorHudLayout.HeartSize + VectorHudLayout.HeartSpacing) + 6, VectorHudLayout.Hearts.Y + 3);
+                tag.Position = VectorHudLayout.HealthAlert(maxHealth);
                 world.AddComponent(entity, tag);
             }
         }

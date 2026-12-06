@@ -20,8 +20,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 {
     /// <summary>
     /// PROTOTYPE hooks, drawn: the CLOSE THE SHAPE trail (a thin line fading with age) and the flash of a closed shape;
-    /// ECHO ships (translucent pale ghost outlines; WAKE echoes add their hull ring and the path ahead of them), the ring
-    /// round the player that fills up to the next echo (EARNED: one pip per kill) and EARNED echoes shattering. Also moves
+    /// ECHO ships (translucent pale ghost outlines that blink at the loop seam; WAKE echoes add their hull ring), the
+    /// segmented ring round the player that fills up to the next echo (EARNED: one pip per kill; timed modes: 8 steps) and EARNED echoes shattering. Also moves
     /// and fades the "x3 SHAPE" popups (UI texts). Drawn after the world (ArenaVisualSystem), outlines only.
     /// </summary>
     public class ArenaHookPresentationSystem
@@ -96,24 +96,21 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 var playback = world.GetComponent<EchoPlaybackComponent>(entity);
                 var echo = world.GetComponent<ArenaEchoComponent>(entity);
                 Vector2 center = world.GetComponent<PositionComponent>(entity).Value + echo.HalfSize;
-                float alpha = Math.Min(1f, echo.Age / ArenaHookTuning.EchoFadeSeconds);
-                if (playback.LoopsLeft <= 1)
-                {
-                    float left = playback.Duration - playback.Time;
-                    alpha = Math.Min(alpha, Math.Clamp(left / ArenaHookTuning.EchoFadeSeconds, 0f, 1f));
-                }
+                float alpha = EchoVisibility(playback, echo.Age);
+                // A looping echo blinks out at the end of its path and back in at the start: it shrinks a little as it fades.
+                float size = echo.HalfSize.X * MathHelper.Lerp(.6f, 1f, alpha);
                 if (playerCenter.HasValue)
                     alpha *= MathHelper.Lerp(.35f, 1f, Math.Clamp((Vector2.Distance(center, playerCenter.Value) - 20f) / 40f, 0f, 1f));
                 if (world.TryGetComponent<EchoHullComponent>(entity, out var hull))
                 {
-                    // WAKE: the path it is about to fly (where you went), fading with distance ahead; the hull as a ring;
-                    // the ship pointing the way it moves. A touch flashes it.
-                    Vector2 heading = DrawPathAhead(playback, echo.HalfSize, center, alpha);
+                    // WAKE: the hull as a ring, the ship pointing the way it moves (no path line ahead: it showed how
+                    // jittery your own flying is). A touch flashes it.
+                    Vector2 heading = Heading(playback, echo.HalfSize, center);
                     float flash = echo.HitFlash;
                     DrawArc(center, hull.Radius, 1f, ArenaHookTuning.EchoColor * ((.22f + .5f * flash) * alpha), 1.5f + flash);
-                    DrawShip(center, heading, echo.HalfSize.X, Color.Lerp(ArenaHookTuning.EchoColor, Color.White, flash) * ((.6f + .35f * flash) * alpha));
+                    DrawShip(center, heading, size, Color.Lerp(ArenaHookTuning.EchoColor, Color.White, flash) * ((.6f + .35f * flash) * alpha));
                 }
-                else DrawShip(center, playback.Aim, echo.HalfSize.X, ArenaHookTuning.EchoColor * (.62f * alpha));
+                else DrawShip(center, playback.Aim, size, ArenaHookTuning.EchoColor * (.62f * alpha));
             }
             foreach (var entity in world.Query<ArenaEchoShatterComponent>())
             {
@@ -146,7 +143,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 if (world.TryGetComponent<EchoChargeComponent>(player, out var charge))
                     DrawChargeMeter(world, player, head, charge);
                 else if (world.TryGetComponent<EchoSpawnerComponent>(player, out var spawner))
-                    DrawArc(head, 24f, spawner.Progress, ArenaHookTuning.EchoColor * .55f, 2f);
+                    DrawPips(head, ArenaHookTuning.EchoTimerSegments, TimerSegmentsLit(spawner.Progress), false);
             }
 
             foreach (var entity in world.Query<ArenaShapeFlashComponent>())
@@ -178,7 +175,16 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         {
             int pips = Math.Max(1, (int)MathF.Round(charge.Threshold));
             bool live = EchoSystem.LiveCount(world, player.Id) > 0;
-            int lit = live ? pips : (int)MathF.Floor(charge.Charge + 1e-4f);
+            DrawPips(head, pips, live ? pips : (int)MathF.Floor(charge.Charge + 1e-4f), live);
+        }
+
+        /// <summary>Lit segments of the timed modes' ring (WAKE, CLASSIC): it fills a whole segment at a time.</summary>
+        internal static int TimerSegmentsLit(float progress) =>
+            Math.Clamp((int)MathF.Floor(progress * ArenaHookTuning.EchoTimerSegments + 1e-4f), 0, ArenaHookTuning.EchoTimerSegments);
+
+        /// <summary>The ring of segments every ECHOES mode shares (EARNED's look): <paramref name="lit"/> of <paramref name="pips"/> bright.</summary>
+        private void DrawPips(Vector2 head, int pips, int lit, bool live)
+        {
             const float radius = 25f, gap = .12f;
             float step = MathF.Tau / pips;
             for (int i = 0; i < pips; i++)
@@ -189,26 +195,38 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             }
         }
 
-        /// <summary>WAKE: the next <see cref="ArenaHookTuning.WakePathAheadSeconds"/> of the echo's replay as a fading line. Returns its heading.</summary>
-        private Vector2 DrawPathAhead(EchoPlaybackComponent playback, Vector2 half, Vector2 center, float alpha)
+        /// <summary>
+        /// 0..1 opacity of an echo: fades in when it appears, and at each end of its path: out over the last
+        /// <see cref="ArenaHookTuning.EchoSeamFadeSeconds"/> and back in over the first, so a looping echo blinks at the
+        /// seam instead of jumping from the end of the path to the start. The final replay fades out over
+        /// <see cref="ArenaHookTuning.EchoFadeSeconds"/>.
+        /// </summary>
+        internal static float EchoVisibility(EchoPlaybackComponent playback, float age)
+        {
+            float alpha = Math.Min(1f, age / ArenaHookTuning.EchoFadeSeconds);
+            float duration = playback.Duration;
+            if (duration <= 0f) return alpha;
+            bool lastReplay = playback.LoopsLeft == 1;
+            float fadeOut = lastReplay ? ArenaHookTuning.EchoFadeSeconds : ArenaHookTuning.EchoSeamFadeSeconds;
+            alpha = Math.Min(alpha, Math.Clamp((duration - playback.Time) / fadeOut, 0f, 1f));
+            // Back in from the seam (on the first replay the slower appear fade above is the lower one anyway).
+            alpha = Math.Min(alpha, Math.Clamp(playback.Time / ArenaHookTuning.EchoSeamFadeSeconds, 0f, 1f));
+            return alpha;
+        }
+
+        /// <summary>WAKE: the way the echo is about to move (a few frames ahead on its replay).</summary>
+        private static Vector2 Heading(EchoPlaybackComponent playback, Vector2 half, Vector2 center)
         {
             var frames = playback.Frames;
-            Vector2 heading = Vector2.Zero;
-            if (frames == null || frames.Length == 0 || playback.SampleInterval <= 0f) return heading;
+            if (frames == null || frames.Length == 0 || playback.SampleInterval <= 0f) return Vector2.Zero;
             int start = Math.Clamp(playback.NextFrame, 0, frames.Length - 1);
-            int ahead = Math.Max(1, (int)(ArenaHookTuning.WakePathAheadSeconds / playback.SampleInterval));
-            int end = Math.Min(frames.Length - 1, start + ahead);
-            const int stride = 4;
-            Vector2 previous = center;
-            for (int i = start; i <= end; i += stride)
+            int end = Math.Min(frames.Length - 1, start + (int)(.5f / playback.SampleInterval));
+            for (int i = start; i <= end; i += 2)
             {
                 Vector2 point = frames[i].Position + half;
-                float fade = 1f - (i - start) / (float)ahead;
-                if (heading == Vector2.Zero && Vector2.DistanceSquared(point, center) > 9f) heading = point - center;
-                DrawLine(previous, point, ArenaHookTuning.EchoColor * ((.06f + .34f * fade) * alpha), 1.5f);
-                previous = point;
+                if (Vector2.DistanceSquared(point, center) > 9f) return point - center;
             }
-            return heading;
+            return Vector2.Zero;
         }
 
         /// <summary>The ship as an outline: a square turned to the aim with a short nose.</summary>

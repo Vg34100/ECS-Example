@@ -27,6 +27,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
+        /// <summary>The player's max health (0 without a player): the HUD lays out the top-left column from it.</summary>
+        internal static float PlayerMaxHealth(World world)
+        {
+            foreach (var entity in world.Query<PlayerComponent, ECS_Base.Mechanics.Stats.Components.StatsComponent>())
+                return world.GetComponent<ECS_Base.Mechanics.Stats.Components.StatsComponent>(entity).MaxHealth;
+            return 0f;
+        }
+
         /// <summary>Playable bounds for enemy navigation: the current camera sector, else the default arena.</summary>
         public static Rectangle NavigationBounds(World world)
         {

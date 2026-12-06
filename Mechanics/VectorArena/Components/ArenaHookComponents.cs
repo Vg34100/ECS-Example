@@ -3,11 +3,12 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.VectorArena.Components
 {
     /// <summary>
-    /// ECHOES variants (2026-12-05 rework). WAKE (default): echoes replay your path without shooting; their hull hurts what
-    /// they pass through and erases enemy shots. EARNED: 10 kills without being hit earn one shooting echo that loops
-    /// until you are hit. CLASSIC: the original timed, shooting echoes (kept for comparison).
+    /// ECHOES variants (2026-12-05 rework). EARNED (default, the user's pick): 10 kills without being hit earn one
+    /// shooting echo that loops until you are hit. WAKE (sandbox): echoes replay your path without shooting; their hull
+    /// hurts what they pass through and erases enemy shots. CLASSIC: the original timed, shooting echoes (comparison).
+    /// EARNED is 0 so a fresh <see cref="ArenaHooksComponent"/> defaults to it. Session-only, never saved: renumbering is safe.
     /// </summary>
-    public enum ArenaEchoMode { Wake = 0, Earned = 1, Classic = 2 }
+    public enum ArenaEchoMode { Earned = 0, Wake = 1, Classic = 2 }
 
     /// <summary>
     /// PROTOTYPE hooks switched on in this world (one entity). Arcade = the loadout choice (H / Y), Sandbox = the HOOKS
@@ -23,7 +24,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int SandboxEchoIntervalIndex;
         /// <summary>Autoplay scenario echoevery:N (0 = use the table / sandbox choice). CLASSIC only.</summary>
         public float EchoIntervalOverride;
-        /// <summary>Which ECHOES variant runs (sandbox ECHO MODE, scenario echomode:); WAKE by default.</summary>
+        /// <summary>Which ECHOES variant runs (sandbox ECHO MODE, scenario echomode:); EARNED by default.</summary>
         public ArenaEchoMode EchoMode;
     }
 

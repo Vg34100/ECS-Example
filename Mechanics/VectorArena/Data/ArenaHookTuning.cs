@@ -61,9 +61,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         }
 
         // ---------------- ECHOES ----------------
-        // Three variants (ArenaEchoMode): WAKE (default), EARNED, CLASSIC. CLASSIC was 2.5x free firepower (3 echoes at
+        // Three variants (ArenaEchoMode, same order as the names): EARNED (default), WAKE, CLASSIC. CLASSIC was 2.5x free firepower (3 echoes at
         // 50% copying every upgrade): the reworks make an echo something you steer (WAKE) or earn and keep (EARNED).
-        public static readonly string[] EchoModeNames = { "WAKE", "EARNED", "CLASSIC" };
+        public static readonly string[] EchoModeNames = { "EARNED", "WAKE", "CLASSIC" };
 
         // WAKE: no shots. The echo flies your last WakeReplaySeconds again; its hull hurts what it passes through.
         /// <summary>A new wake echo every N seconds...</summary>
@@ -82,8 +82,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const float WakeBossDamageScale = .25f;
         /// <summary>The hull erases enemy shots it touches: laying your wake behind you is also cover.</summary>
         public const bool WakeErasesShots = true;
-        /// <summary>The future path drawn ahead of a wake echo: this many seconds (the rest stays hidden).</summary>
-        public const float WakePathAheadSeconds = 3.5f;
+        /// <summary>The timed modes' (WAKE, CLASSIC) ring round the ship fills in this many steps, like EARNED's kill pips (a smooth fill read as a loading circle).</summary>
+        public const int EchoTimerSegments = 8;
         public const float EchoHitFlashSeconds = .25f;
 
         // EARNED: a kill chain earns one shooting echo; a hit shatters it.
@@ -118,6 +118,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// </summary>
         public static readonly Color EchoColor = new Color(208, 220, 255);
         public const float EchoFadeSeconds = .5f;
+        /// <summary>A looping echo fades out over the end of its path and back in over the start (no jump at the seam).</summary>
+        public const float EchoSeamFadeSeconds = .25f;
 
         /// <summary>Fire slots recorded for echoes.</summary>
         public const int PrimarySlot = 0, SecondarySlot = 1;
