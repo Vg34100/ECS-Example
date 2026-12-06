@@ -25,6 +25,10 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float EchoIntervalOverride;
         /// <summary>Which ECHOES variant runs (sandbox ECHO MODE, scenario echomode:); WAKE by default.</summary>
         public ArenaEchoMode EchoMode;
+        /// <summary>REWRITE (hold R / X next to an enemy to switch it to your side), Arcade loadout choice.</summary>
+        public bool ArcadeRewrite;
+        /// <summary>REWRITE, sandbox HOOKS page.</summary>
+        public bool SandboxRewrite;
     }
 
     /// <summary>Vector side of an echo ship (the generic EchoPlaybackComponent drives it): half its size, for centring.</summary>

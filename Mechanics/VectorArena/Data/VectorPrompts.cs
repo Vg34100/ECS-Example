@@ -8,7 +8,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// </summary>
     public static class VectorPrompts
     {
-        /// <summary>Fixed gamepad layout (ArenaInputSystem / ArenaWeaponSystem / ArenaDashSystem).</summary>
+        /// <summary>Fixed gamepad layout (ArenaInputSystem / ArenaWeaponSystem / ArenaDashSystem / ArenaRewriteSystem).</summary>
         public static string GamepadLabel(string action) => action switch
         {
             VectorControls.Fire => "RT",
@@ -16,6 +16,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             VectorControls.Ability => "RB",
             VectorControls.Dash => "LB",
             VectorControls.Pause => "START",
+            VectorControls.Rewrite => "X",
             VectorControls.MoveUp or VectorControls.MoveDown or VectorControls.MoveLeft or VectorControls.MoveRight => "L STICK",
             _ => "-"
         };

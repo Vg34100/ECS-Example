@@ -47,7 +47,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
-        /// <summary>OFF -> CLOSE THE SHAPE -> ECHOES -> BOTH -> OFF (kept for the session).</summary>
+        /// <summary>OFF -> CLOSE THE SHAPE -> ECHOES -> BOTH -> REWRITE -> OFF (kept for the session).</summary>
         internal static int CycleArcadeChoice(World world)
         {
             int next = 0;
@@ -58,6 +58,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 updated.SandboxShape = hooks.SandboxShape; updated.SandboxEchoes = hooks.SandboxEchoes;
                 updated.SandboxEchoIntervalIndex = hooks.SandboxEchoIntervalIndex; updated.EchoIntervalOverride = hooks.EchoIntervalOverride;
                 updated.EchoMode = hooks.EchoMode;
+                updated.SandboxRewrite = hooks.SandboxRewrite;
                 return updated;
             });
             ArenaHooks.SessionArcadeChoice = next;

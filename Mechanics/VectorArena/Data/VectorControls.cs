@@ -12,6 +12,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     {
         public const string MoveUp = "MoveUp", MoveDown = "MoveDown", MoveLeft = "MoveLeft", MoveRight = "MoveRight";
         public const string Fire = "Fire", Secondary = "Secondary", Ability = "Ability", Dash = "Dash", Pause = "Pause";
+        /// <summary>PROTOTYPE hook REWRITE: hold next to an enemy to switch it to your side (only does anything while REWRITE is on).</summary>
+        public const string Rewrite = "Rewrite";
 
         private static InputBindingMap _map;
 
@@ -38,7 +40,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             .Define(Secondary, InputBinding.FromMouse(InputMouseButton.Right), InputBinding.FromKey(Keys.E))
             .Define(Ability, InputBinding.FromKey(Keys.Q))
             .Define(Dash, InputBinding.FromKey(Keys.LeftShift))
-            .Define(Pause, InputBinding.FromKey(Keys.Escape), InputBinding.FromKey(Keys.P));
+            .Define(Pause, InputBinding.FromKey(Keys.Escape), InputBinding.FromKey(Keys.P))
+            .Define(Rewrite, InputBinding.FromKey(Keys.R));
 
         /// <summary>Called after the settings file is (re)loaded (a map not built yet loads lazily).</summary>
         public static void LoadFrom(VectorSettingsData settings) => _map?.LoadSaveData(settings?.Bindings);
@@ -52,7 +55,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         private static readonly Dictionary<string, string> Labels = new Dictionary<string, string>
         {
             [MoveUp] = "MOVE UP", [MoveDown] = "MOVE DOWN", [MoveLeft] = "MOVE LEFT", [MoveRight] = "MOVE RIGHT",
-            [Fire] = "FIRE PRIMARY", [Secondary] = "FIRE SECONDARY", [Ability] = "ABILITY", [Dash] = "DASH", [Pause] = "PAUSE"
+            [Fire] = "FIRE PRIMARY", [Secondary] = "FIRE SECONDARY", [Ability] = "ABILITY", [Dash] = "DASH", [Pause] = "PAUSE", [Rewrite] = "REWRITE"
         };
 
         public static string Label(string action) => Labels.TryGetValue(action, out var label) ? label : action.ToUpperInvariant();

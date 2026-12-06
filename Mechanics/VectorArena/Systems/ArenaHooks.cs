@@ -28,13 +28,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// </summary>
     public static class ArenaHooks
     {
-        /// <summary>Arcade loadout choice for this session (not saved): 0 off, 1 shape, 2 echoes, 3 both. Copied into
+        /// <summary>Arcade loadout choice for this session (not saved): 0 off, 1 shape, 2 echoes, 3 both, 4 rewrite. Copied into
         /// each new world by the config; gameplay reads the world's <see cref="ArenaHooksComponent"/> only.</summary>
         public static int SessionArcadeChoice;
-        public static readonly string[] ChoiceNames = { "OFF", "CLOSE THE SHAPE", "ECHOES", "BOTH" };
+        public static readonly string[] ChoiceNames = { "OFF", "CLOSE THE SHAPE", "ECHOES", "BOTH", "REWRITE" };
+        /// <summary>The REWRITE entry of <see cref="ChoiceNames"/> (REWRITE runs alone on the loadout cycle).</summary>
+        public const int RewriteChoice = 4;
 
-        public static ArenaHooksComponent FromChoice(int choice) => new ArenaHooksComponent { ArcadeShape = (choice & 1) != 0, ArcadeEchoes = (choice & 2) != 0 };
-        public static int Choice(ArenaHooksComponent hooks) => (hooks.ArcadeShape ? 1 : 0) | (hooks.ArcadeEchoes ? 2 : 0);
+        public static ArenaHooksComponent FromChoice(int choice) => choice == RewriteChoice
+            ? new ArenaHooksComponent { ArcadeRewrite = true }
+            : new ArenaHooksComponent { ArcadeShape = (choice & 1) != 0, ArcadeEchoes = (choice & 2) != 0 };
+        public static int Choice(ArenaHooksComponent hooks) => hooks.ArcadeRewrite ? RewriteChoice : (hooks.ArcadeShape ? 1 : 0) | (hooks.ArcadeEchoes ? 2 : 0);
 
         /// <summary>The Arcade loadout's hint chip: "H  PROTOTYPE: ECHOES" (Y on a controller).</summary>
         public static UIKeyHint LoadoutHint(World world)

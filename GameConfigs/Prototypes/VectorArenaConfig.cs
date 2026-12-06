@@ -83,6 +83,10 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaPauseSystem());
             systemManager.AddSystem(new UINavigationSystem());
             systemManager.AddSystem(new ArenaInputSystem(new Vector2(1280, 720)));
+            // PROTOTYPE REWRITE (ArenaRewriteTuning): input -> generic channel, before movement (a channel slows the ship).
+            systemManager.AddSystem(new ArenaRewriteSystem());
+            systemManager.AddSystem(new ECS_Base.Mechanics.Conversion.Systems.ChannelSystem(ArenaRewrite.IsSuspended, ArenaRewrite.Candidates,
+                ArenaRewrite.IsValidTarget, ArenaRewrite.ChannelSeconds, ArenaRewrite.Complete));
             systemManager.AddSystem(new ArenaProgressionSystem());
             systemManager.AddSystem(new TopDownMovementSystem());
             systemManager.AddSystem(new ArenaDashSystem());
@@ -124,6 +128,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 w => ArenaVoltageRun.Stat(w, ECS_Base.Mechanics.VectorArena.Data.ArenaVoltageStats.EnemyShotSpeed, 1f)));
             systemManager.AddSystem(new ArenaProjectileRequestSystem());
             systemManager.AddSystem(new ProtectionSystem());
+            systemManager.AddSystem(new ECS_Base.Mechanics.Stats.Systems.HealthDecaySystem(ArenaEnemyAi.IsSuspended)); // REWRITE allies wear out
             // PROTOTYPE hooks (ArenaHookTuning): sync before the weapons, which report shots to the ECHOES recorder.
             systemManager.AddSystem(new ArenaHookSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
@@ -163,6 +168,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             // CLOSE THE SHAPE: before CombatSystem / ArenaDeathSystem, so loop kills are credited this frame.
             systemManager.AddSystem(new ECS_Base.Mechanics.TrailLoop.Systems.TrailLoopSystem(ArenaHooks.IsSuspended, ArenaHooks.Center, ArenaHooks.ShapeCandidates,
                 (w, loop) => ArenaHooks.OnLoopClosed(w, loop, statsSystem), ArenaHooks.ShouldBreakTrail));
+            // REWRITE allies: ram enemies (both take damage) and take enemy shots. Before StatsSystem / ArenaDeathSystem: kills credited this frame.
+            systemManager.AddSystem(new ContactClashSystem(statsSystem, ArenaRewrite.IsSuspended, ArenaRewrite.BodyDamageOf));
+            systemManager.AddSystem(new ArenaRewriteShotSystem(statsSystem));
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new DamageFlashSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());
@@ -197,6 +205,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new CameraShakeSystem());
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
             systemManager.AddSystem(new ArenaHookPresentationSystem(game.GraphicsDevice, cameraSystem)); // PROTOTYPE hooks: trail, shape flash, echoes
+            systemManager.AddSystem(new ArenaRewritePresentationSystem(game.GraphicsDevice, cameraSystem)); // PROTOTYPE REWRITE: allies, channel ring
             systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));

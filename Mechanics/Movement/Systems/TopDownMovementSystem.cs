@@ -47,6 +47,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                 }
 
                 Vector2 targetVelocity = movementDirection * movement.MoveSpeed;
+                if (world.TryGetComponent<MoveSpeedMultiplierComponent>(entity, out var multiplier)) targetVelocity *= multiplier.Multiplier;
                 if (world.TryGetComponent<AccelerationMovementComponent>(entity, out var acceleration))
                 {
                     float rate = movementDirection.LengthSquared() > 0f ? acceleration.Acceleration : acceleration.Deceleration;

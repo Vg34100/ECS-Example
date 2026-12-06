@@ -58,13 +58,15 @@ namespace ECS_Base.Mechanics.Combat.Systems
 
                 if (shoot)
                 {
+                    // The shot belongs to the shooter's side (an entity that switched sides shoots for its new one).
+                    Faction owner = world.TryGetComponent<FactionComponent>(entity, out var faction) ? faction.Value : Faction.Enemy;
                     for (int i = -fire.SpreadCount; i <= fire.SpreadCount; i++)
                     {
                         float angle = i * fire.SpreadAngle;
                         Vector2 shot = new Vector2(direction.X * MathF.Cos(angle) - direction.Y * MathF.Sin(angle), direction.X * MathF.Sin(angle) + direction.Y * MathF.Cos(angle));
                         var request = world.CreateEntity();
                         world.AddComponent(request, new PositionComponent(source.X, source.Y));
-                        world.AddComponent(request, new ProjectileSpawnRequestComponent(shot, fire.Damage, fire.Speed, Faction.Enemy));
+                        world.AddComponent(request, new ProjectileSpawnRequestComponent(shot, fire.Damage, fire.Speed, owner));
                     }
                     fire.Cooldown = fire.Interval;
                 }
