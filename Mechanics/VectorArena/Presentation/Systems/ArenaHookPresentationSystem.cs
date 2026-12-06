@@ -41,6 +41,16 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 
         public void Update(World world, float deltaTime) => Tick(world, deltaTime);
 
+        /// <summary>
+        /// Keeps a centred popup fully on the 1280x720 screen (a PULSE at the arena's edge used to clip). The width is an
+        /// estimate from the text length (the bundled bold font is about .6 em per glyph).
+        /// </summary>
+        internal static Vector2 ClampOnScreen(Vector2 position, string text, float scale)
+        {
+            float halfWidth = (text?.Length ?? 0) * 5.5f * scale + 10f, halfHeight = 12f * scale + 6f;
+            return new Vector2(Math.Clamp(position.X, halfWidth, 1280f - halfWidth), Math.Clamp(position.Y, halfHeight, 720f - halfHeight));
+        }
+
         /// <summary>Ages flashes, popups and echoes (static for tests).</summary>
         internal static void Tick(World world, float deltaTime)
         {
@@ -50,15 +60,25 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 flash.Time += deltaTime;
                 if (flash.Time >= flash.Duration) world.RemoveEntity(entity); else world.AddComponent(entity, flash);
             }
+            // World popups (SHAPE, PULSE...) are screen text: hide them while a level-up card, pause or the home screen
+            // is over the arena (they used to print over the upgrade cards), and hold their clock meanwhile.
+            bool covered = ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaPauseSystem.IsPaused(world) || ArenaMetaSystem.IsHomeOpen(world);
             foreach (var entity in world.Query<ArenaShapePopupComponent, UITextComponent>().ToList())
             {
                 var popup = world.GetComponent<ArenaShapePopupComponent>(entity);
+                if (covered)
+                {
+                    var hidden = world.GetComponent<UITextComponent>(entity);
+                    hidden.Color = Color.Transparent;
+                    world.AddComponent(entity, hidden);
+                    continue;
+                }
                 popup.Time += deltaTime;
                 if (popup.Time >= popup.Duration) { world.RemoveEntity(entity); continue; }
                 world.AddComponent(entity, popup);
                 var text = world.GetComponent<UITextComponent>(entity);
                 float t = popup.Time / popup.Duration;
-                text.Position = ArenaHooks.WorldToScreen(world, popup.WorldPosition) - new Vector2(0f, 18f + t * 26f);
+                text.Position = ClampOnScreen(ArenaHooks.WorldToScreen(world, popup.WorldPosition) - new Vector2(0f, 18f + t * 26f), text.Text, 1.3f);
                 text.Color = popup.Color * (t < .7f ? 1f : 1f - (t - .7f) / .3f);
                 text.Scale = 1.3f + (t < .12f ? (.12f - t) * 3f : 0f);
                 world.AddComponent(entity, text);

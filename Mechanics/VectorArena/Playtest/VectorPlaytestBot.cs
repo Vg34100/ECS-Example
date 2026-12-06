@@ -698,6 +698,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             // PROTOTYPE REWRITE: walk up to a rewritable enemy (without shooting it) and hold REWRITE until it switches.
             bool rewriting = enemies > 0 && !_reckless && !circling && ArenaRewrite.IsOn(world) && RewriteStep(world, time, player, self, dodge, ref move);
 
+            // PROTOTYPE GRAZE: now and then dash straight through a shot coming at us (it counts as a graze), so the
+            // meter fills naturally in the footage. Overrides the walk for the dash itself.
+            int dashThroughFrame = enemies > 0 && !_reckless && !circling && !rewriting ? DashThroughStep(world, time, player, self, ref move) : -1;
+
             // Stay off the walls.
             Rectangle bounds = ArenaWorld.NavigationBounds(world);
             const float margin = 90f;
@@ -726,7 +730,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             // Ability whenever something is near (alternate frames make a fresh press), a dash when something is very close.
             _frame++;
             input.Hold(controls, VectorControls.Ability, !_passive && !circling && !rewriting && enemies > 0 && nearestDist < 260f && _frame % 2 == 0);
-            input.Hold(controls, VectorControls.Dash, !_passive && !circling && !rewriting && crowd.Length() > .7f && _frame % 2 == 0);
+            bool dashHeld = dashThroughFrame >= 0 ? dashThroughFrame == 1 : !_passive && !circling && !rewriting && crowd.Length() > .7f && _frame % 2 == 0;
+            input.Hold(controls, VectorControls.Dash, dashHeld);
 
             // PROTOTYPE hooks: log each closed shape and echo count changes (footage notes).
             if (world.TryGetComponent<ECS_Base.Mechanics.TrailLoop.Components.TrailLoopComponent>(player, out var trailLoop) && trailLoop.LoopsClosed != _loopsLogged)
@@ -766,6 +771,47 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         }
 
         private int _loopsLogged, _echoesLogged, _echoChargeLogged, _hullTouchesLogged;
+        private float _nextDashThrough = 2f, _dashThroughStart = -1f;
+        private int _dashThroughFrames, _dashThroughs;
+        private Vector2 _dashThroughDirection;
+
+        /// <summary>
+        /// GRAZE bot (passive and default bots, graze on): when the dash is ready and an enemy shot is coming straight at
+        /// us 40-95 px out, steer into it along the 8-way direction that lines up with it and dash (frame 0 releases the
+        /// key, frame 1 presses it, then hold the direction ~.25 s). At most one every 1.6-3.2 s. Returns the frame of the
+        /// manoeuvre, or -1 when not dashing through anything (normal play).
+        /// </summary>
+        private int DashThroughStep(World world, float time, Entity player, Vector2 self, ref Vector2 move)
+        {
+            if (ArenaFeatures.GrazeMode(world) == ArenaGrazeMode.Off) return -1;
+            if (_dashThroughStart >= 0f)
+            {
+                if (time - _dashThroughStart > .25f) { _dashThroughStart = -1f; return -1; }
+                move = _dashThroughDirection * 3f;
+                return _dashThroughFrames++;
+            }
+            if (time < _nextDashThrough || !world.TryGetComponent<ArenaDashComponent>(player, out var dash) || dash.Cooldown > 0f || dash.IsDashing) return -1;
+            foreach (var shot in world.Query<ArenaProjectileComponent, PositionComponent>())
+            {
+                var projectile = world.GetComponent<ArenaProjectileComponent>(shot);
+                if (projectile.IsPlayerOwned) continue;
+                Vector2 toShot = ArenaHooks.Center(world, shot) - self;
+                float distance = toShot.Length();
+                if (distance < 40f || distance > 95f || Vector2.Dot(-toShot / distance, projectile.Direction) < .9f) continue;
+                // The 8-way direction nearest the shot; only when that line passes close enough to hit it.
+                float angle = MathF.Round(MathF.Atan2(toShot.Y, toShot.X) / (MathF.PI / 4f)) * (MathF.PI / 4f);
+                Vector2 direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                if (MathF.Abs(direction.X * toShot.Y - direction.Y * toShot.X) > 11f) continue;
+                _dashThroughDirection = direction;
+                _dashThroughStart = time;
+                _dashThroughFrames = 1;
+                _nextDashThrough = time + 1.6f + (_dashThroughs++ % 3) * .8f;
+                move = direction * 3f;
+                Log(world, time, $"graze bot: dash through a shot ({distance:0} px)");
+                return 0;
+            }
+            return -1;
+        }
         private bool _rewriteHold;
         private float _nextRewrite, _rewriteGiveUp = -1f;
         private int _rewritesLogged, _rewriteCancelsLogged;

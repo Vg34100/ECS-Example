@@ -27,7 +27,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// hook    PROTOTYPE hooks on for the Arcade run: shape, echo, both (hook:shape+echo), or rewrite (the bot then rewrites enemies)
     /// echoevery  CLASSIC echoes: seconds between echoes (and length replayed) instead of the default 20
     /// echomode   ECHOES variant: wake (default), earned or classic
-    /// graze   GRAZE feature on for the Arcade run with this payoff: pulse or overdrive (graze:off = off)
+    /// graze   GRAZE feature on for the Arcade run: bare graze (or graze:on) = PULSE, the default; graze:overdrive; graze:off = off
     /// wreckage   WRECKAGE feature on for the Arcade run
     /// grazefill  GRAZE meter starts with this many pips (footage: the dodging bots rarely skim shots, so a payoff can take a minute)
     /// Names are case-insensitive. Unknown names are logged and skipped.
@@ -107,7 +107,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         if (mode >= 0) scenario._echoMode = (ArenaEchoMode)mode; else scenario._problems.Add($"unknown echo mode {value}");
                         break;
                     case "graze":
-                        int grazeMode = Array.FindIndex(ArenaGrazeTuning.ModeNames, n => string.Equals(n, value, StringComparison.OrdinalIgnoreCase));
+                        // Bare "graze" (or graze:on) = PULSE, the default payoff.
+                        int grazeMode = value.Length == 0 || string.Equals(value, "on", StringComparison.OrdinalIgnoreCase) ? (int)ArenaGrazeMode.Pulse
+                            : Array.FindIndex(ArenaGrazeTuning.ModeNames, n => string.Equals(n, value, StringComparison.OrdinalIgnoreCase));
                         if (grazeMode >= 0) scenario._graze = (ArenaGrazeMode)grazeMode; else scenario._problems.Add($"unknown graze payoff {value}");
                         break;
                     case "grazefill": scenario._grazeFill = int.Parse(value, CultureInfo.InvariantCulture); break;

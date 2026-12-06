@@ -38,6 +38,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public Vector2 Away;
         public float Time;
         public bool Counted;
+        /// <summary>The ship dashed through the shot (a bigger, brighter spark).</summary>
+        public bool Phased;
     }
 
     /// <summary>A PULSE wave expanding from where it fired (presentation only).</summary>
@@ -47,7 +49,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Time;
     }
 
-    /// <summary>Vector side of a wreckage piece: its colour and a flash when a shot hits it.</summary>
+    /// <summary>Vector side of a wreck (a DebrisShapeComponent): its colour and a flash when a shot hits it.</summary>
     public struct ArenaWreckageComponent
     {
         public Color Color;
@@ -55,16 +57,18 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaWreckageComponent(Color color) { Color = color; HitFlash = 0f; }
     }
 
-    /// <summary>A shot stopping on wreckage, or a piece shattering (presentation only).</summary>
+    /// <summary>A shot stopping on a wreck, or a wreck shattering (presentation only).</summary>
     public struct ArenaWreckageBurstComponent
     {
+        /// <summary>Where the shot stopped (impact), or the wreck's centre (shatter).</summary>
         public Vector2 A;
-        public Vector2 B;
         public Color Color;
         public float Time;
         public float Duration;
-        /// <summary>True: a piece breaking (A-B is the piece). False: a shot stopping at A.</summary>
+        /// <summary>True: a wreck breaking (its outline is <see cref="Points"/>). False: a shot stopping at A.</summary>
         public bool Shatter;
+        public Vector2[] Points;
+        public bool Closed;
     }
 
     /// <summary>Marks an enemy whose wreckage already dropped (it is removed later this frame).</summary>
