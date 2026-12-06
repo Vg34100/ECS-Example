@@ -45,14 +45,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static readonly int[] HubTargets = { SpawnPage, PlayerPage, UpgradesPage, LoadoutPage, ArenaPage, HooksPage };
 
         /// <summary>A row of the SPAWN / PLAYER / ARENA tool pages.</summary>
-        internal enum Tool { SpawnCount, SpawnAt, HardMode, ChooseSpawn, Invincible, NoCooldowns, RefillHealth, Recharge, FreezeEnemies, ClearHostiles, NextPhase, Wave, HookShape, HookEchoes, EchoEvery, EchoMode }
+        internal enum Tool { SpawnCount, SpawnAt, HardMode, ChooseSpawn, Invincible, NoCooldowns, RefillHealth, Recharge, FreezeEnemies, ClearHostiles, NextPhase, Wave, HookShape, HookEchoes, EchoEvery, EchoMode, Graze, Wreckage }
 
         internal static Tool[] ToolRows(int page) => page switch
         {
             SpawnPage => new[] { Tool.SpawnCount, Tool.SpawnAt, Tool.HardMode, Tool.ChooseSpawn },
             PlayerPage => new[] { Tool.Invincible, Tool.NoCooldowns, Tool.RefillHealth, Tool.Recharge },
             ArenaPage => new[] { Tool.FreezeEnemies, Tool.ClearHostiles, Tool.NextPhase, Tool.Wave },
-            HooksPage => new[] { Tool.HookShape, Tool.HookEchoes, Tool.EchoMode, Tool.EchoEvery },
+            HooksPage => new[] { Tool.HookShape, Tool.HookEchoes, Tool.EchoMode, Tool.EchoEvery, Tool.Graze, Tool.Wreckage },
             _ => Array.Empty<Tool>()
         };
 
@@ -61,7 +61,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             SpawnPage => new[] { "OPTIONS", null, null, "SPAWN" },
             PlayerPage => new[] { "TOGGLES", null, "RIGHT NOW", null },
             ArenaPage => new[] { "ENEMIES", null, "BOSS", "RUN" },
-            HooksPage => new[] { "PROTOTYPE", null, null, null },
+            HooksPage => new[] { "PROTOTYPE", null, null, null, "FEATURES", null },
             _ => Array.Empty<string>()
         };
 
@@ -297,6 +297,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     int choices = ArenaHookTuning.EchoIntervals.Length;
                     ArenaHooks.Set(world, h => { h.SandboxEchoIntervalIndex = ((h.SandboxEchoIntervalIndex + forward) % choices + choices) % choices; return h; });
                     break;
+                case Tool.Graze:
+                    int grazeModes = ArenaGrazeTuning.ModeNames.Length;
+                    ArenaFeatures.Set(world, f => { f.SandboxGraze = (ArenaGrazeMode)((((int)f.SandboxGraze + forward) % grazeModes + grazeModes) % grazeModes); return f; });
+                    break;
+                case Tool.Wreckage: ArenaFeatures.Set(world, f => { f.SandboxWreckage = !f.SandboxWreckage; return f; }); break;
                 case Tool.Wave:
                     int wave = ArenaSandboxTools.SetWave(world, ArenaSandboxTools.CurrentWave(world) + forward);
                     ArenaSandboxTools.SetStatus(ref sandbox, $"WAVE {wave}");
@@ -321,6 +326,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.HookEchoes => "ECHOES",
             Tool.EchoEvery => "CLASSIC ECHO EVERY",
             Tool.EchoMode => "ECHO MODE",
+            Tool.Graze => "GRAZE",
+            Tool.Wreckage => "WRECKAGE",
             _ => "WAVE"
         };
 
@@ -341,6 +348,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.HookEchoes => "Prototype. Your recent flying comes back as a ghost echo of your ship. What it does depends on ECHO MODE.",
             Tool.EchoMode => "EARNED (default): 10 kills without a hit earn one ghost that loops your last 10 s, shooting at half damage, until you are hit. WAKE: every 8 s a ghost flies your last 7 s again without shooting; it hurts enemies it passes through and erases enemy shots. CLASSIC: the original (timed, shooting, up to 3).",
             Tool.EchoEvery => "CLASSIC mode only: how often an echo spawns, and how long a stretch it replays.",
+            Tool.Graze => "Prototype. Enemy shots that pass close without hitting fill the pips under your ship; a full row fires on its own. PULSE: clears every enemy shot and hurts enemies near you. OVERDRIVE: faster weapons for 6 s.",
+            Tool.Wreckage => "Prototype. Destroyed enemies break into pieces of their outline for 8 s. Enemy shots stop on them (each piece takes 3), your shots and your ship pass through, enemies steer round them.",
             _ => "The wave counter (HUD and music). Waves do not run in the sandbox."
         };
 
@@ -370,6 +379,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     kind = UISettingKind.Choice;
                     disabled = everyHooks.EchoMode != ArenaEchoMode.Classic;
                     text = $"{ArenaHookTuning.EchoIntervals[Math.Clamp(everyHooks.SandboxEchoIntervalIndex, 0, ArenaHookTuning.EchoIntervals.Length - 1)]:0} S"; break;
+                case Tool.Graze:
+                    kind = UISettingKind.Choice;
+                    ArenaFeatures.TryGet(world, out _, out var grazeFeatures);
+                    text = ArenaGrazeTuning.ModeNames[Math.Clamp((int)grazeFeatures.SandboxGraze, 0, ArenaGrazeTuning.ModeNames.Length - 1)]; break;
+                case Tool.Wreckage:
+                    bool wreckOn = ArenaFeatures.TryGet(world, out _, out var wreckFeatures) && wreckFeatures.SandboxWreckage;
+                    kind = UISettingKind.Toggle; value = wreckOn ? 1f : 0f; text = wreckOn ? "ON" : "OFF"; break;
                 case Tool.ChooseSpawn: kind = UISettingKind.Link; text = "OPEN  >"; break;
                 case Tool.RefillHealth: kind = UISettingKind.Link; text = "REFILL"; break;
                 case Tool.Recharge: kind = UISettingKind.Link; text = "RECHARGE"; break;
@@ -540,6 +556,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (sandbox.FreezeEnemies) { tags.Add("ENEMIES FROZEN"); colors.Add(new Color(135, 218, 255)); }
                     if (ArenaHooks.IsShapeOn(world)) { tags.Add("CLOSE THE SHAPE"); colors.Add(ArenaHookTuning.ShapeColor); }
                     if (ArenaHooks.IsEchoesOn(world)) { tags.Add("ECHOES " + ArenaHookTuning.EchoModeNames[(int)ArenaHooks.EchoMode(world)]); colors.Add(ArenaHookTuning.EchoColor); }
+                    if (ArenaFeatures.GrazeMode(world) != ArenaGrazeMode.Off) { tags.Add("GRAZE " + ArenaGrazeTuning.ModeNames[(int)ArenaFeatures.GrazeMode(world)]); colors.Add(ArenaGrazeTuning.GrazeColor); }
+                    if (ArenaFeatures.IsWreckageOn(world)) { tags.Add("WRECKAGE"); colors.Add(new Color(196, 170, 210)); }
                     // The Arcade HUD's HARD MODE tag is for the second boss loop only, so the sandbox toggle gets its own chip.
                     if (sandbox.HardMode) { tags.Add("HARD BOSSES"); colors.Add(new Color(255, 96, 92)); }
                     if (sandbox.Placing && !sandbox.MenuOpen)

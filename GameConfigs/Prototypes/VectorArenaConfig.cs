@@ -170,10 +170,18 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
             // Codex: reads deaths before ArenaDeathSystem removes the bodies (it only reads; ArenaDeathSystem still owns death).
             systemManager.AddSystem(new ECS_Base.Mechanics.Codex.Systems.CodexTrackingSystem(() => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.Log, ArenaEnemyAi.IsSuspended));
+            // PROTOTYPE features (GRAZE / WRECKAGE): grazer sync and wreckage drops, before ArenaDeathSystem removes the dead.
+            systemManager.AddSystem(new ArenaFeatureSystem());
             systemManager.AddSystem(new ArenaDeathSystem());
+            // WRECKAGE stops enemy shots before ArenaCombatSystem checks them against the player.
+            systemManager.AddSystem(new ECS_Base.Mechanics.Debris.Systems.DebrisSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots,
+                ArenaFeatures.OnShotBlocked, ArenaFeatures.OnPieceBroken));
             systemManager.AddSystem(new ArenaCritFeedbackSystem());
             systemManager.AddSystem(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
+            // GRAZE: after ArenaCombatSystem, so shots that hit this frame are gone and never count.
+            systemManager.AddSystem(new ECS_Base.Mechanics.Graze.Systems.GrazeSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.CanGraze,
+                ArenaFeatures.OnGraze, (w, player) => ArenaFeatures.OnMeterFull(w, player, statsSystem)));
             systemManager.AddSystem(new ArenaStyleChainSystem());
             systemManager.AddSystem(new ArenaPickupSystem());
             // First-run Arcade tutorial (shared Tutorial mechanic, Vector steps). Before ArenaRunSystem: waves wait for it.
@@ -195,8 +203,10 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new SectorCameraSystem(new Vector2(1280, 720)));
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new CameraShakeSystem());
-            systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena));
+            var featurePresentation = new ArenaFeaturePresentationSystem(game.GraphicsDevice, cameraSystem); // PROTOTYPE features: wreckage, graze
+            systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena) { FloorLayer = featurePresentation.DrawFloor });
             systemManager.AddSystem(new ArenaHookPresentationSystem(game.GraphicsDevice, cameraSystem)); // PROTOTYPE hooks: trail, shape flash, echoes
+            systemManager.AddSystem(featurePresentation);
             systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));

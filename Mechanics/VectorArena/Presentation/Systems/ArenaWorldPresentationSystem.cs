@@ -26,6 +26,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
     public class ArenaVisualSystem
     {
+        /// <summary>Extra layer drawn on the arena floor, under trails, shots and ships (WRECKAGE pieces), inside the world batch.</summary>
+        public Action<World, SpriteBatch> FloorLayer;
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly Texture2D _trailBrush;
@@ -200,6 +202,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
             _spriteBatch.Draw(_pixel, activeArena, new Color(34, 24, 42));
             DrawCollapsingFloor(world);
+            FloorLayer?.Invoke(world, _spriteBatch);
             foreach (var entity in world.Query<ArenaTrailComponent>())
             {
                 var trail = world.GetComponent<ArenaTrailComponent>(entity);

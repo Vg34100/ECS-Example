@@ -117,6 +117,8 @@ namespace ECS_Base.Mechanics.Audio
         public static void PlayUpgrade() => Play(_uiConfirm, EffectiveSfxVolume * 0.55f, 0.2f, 0f);
         public static void PlayThunk(float volumeMod = 1f) => Play(_thunk, EffectiveSfxVolume * 0.9f * volumeMod, 0f, 0f);
         public static void PlayWarning() => Play(_warning, EffectiveSfxVolume * 0.75f, 0f, 0f);
+        /// <summary>A sound made elsewhere (feature prototypes, <see cref="VectorFeatureSounds"/>) at the SFX volume x <paramref name="volume"/>.</summary>
+        public static void PlayEffect(SoundEffect sfx, float volume, float pitch = 0f) => Play(sfx, EffectiveSfxVolume * volume, pitch, 0f);
 
         private static void Play(SoundEffect sfx, float volume, float pitch, float pan)
         {

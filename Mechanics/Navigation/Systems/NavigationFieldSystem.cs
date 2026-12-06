@@ -10,7 +10,8 @@ using ECS_Base.Mechanics.Navigation.Data;
 namespace ECS_Base.Mechanics.Navigation.Systems
 {
     /// <summary>
-    /// Collects static colliders each frame into the world's <see cref="NavigationField"/>.
+    /// Collects static colliders each frame into the world's <see cref="NavigationField"/>, and
+    /// <see cref="NavigationObstacleComponent"/> boxes as its local-avoidance obstacles (no route-graph rebuild).
     /// The prototype supplies the playable bounds (e.g. the current camera sector).
     /// </summary>
     public class NavigationFieldSystem
@@ -33,7 +34,13 @@ namespace ECS_Base.Mechanics.Navigation.Systems
                 walls.Add(new Rectangle((int)position.X + collider.Bounds.X, (int)position.Y + collider.Bounds.Y, collider.Bounds.Width, collider.Bounds.Height));
             }
 
-            GetOrCreate(world).SetLayout(walls, _boundsProvider(world));
+            var field = GetOrCreate(world);
+            field.SetLayout(walls, _boundsProvider(world));
+
+            var obstacles = new List<Rectangle>();
+            foreach (var entity in world.Query<NavigationObstacleComponent>())
+                obstacles.Add(world.GetComponent<NavigationObstacleComponent>(entity).Bounds);
+            field.SetObstacles(obstacles);
         }
 
         public static bool TryGetField(World world, out NavigationField field)
