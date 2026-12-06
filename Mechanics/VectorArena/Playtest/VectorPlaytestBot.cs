@@ -695,6 +695,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             // PROTOTYPE CLOSE THE SHAPE: fly loops round groups of enemies instead of kiting.
             bool circling = enemies > 0 && !_reckless && ArenaHooks.IsShapeOn(world) && CircleGroup(world, time, self, nearest, ref move);
             if (circling) move += crowd * 1.4f + dodge; // still sidestep shots and bodies: a hit wipes the trail
+            if (ArenaRewrite.IsOn(world)) TrackRewriteAllies(world, time, player);
             // PROTOTYPE REWRITE: walk up to a rewritable enemy (without shooting it) and hold REWRITE until it switches.
             bool rewriting = enemies > 0 && !_reckless && !circling && ArenaRewrite.IsOn(world) && RewriteStep(world, time, player, self, dodge, ref move);
 
@@ -766,7 +767,23 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         }
 
         private int _loopsLogged, _echoesLogged, _echoChargeLogged, _hullTouchesLogged;
+        private readonly HashSet<int> _rewriteAllies = new HashSet<int>();
+
+        /// <summary>Footage notes: when a REWRITE ally leaves (killed, worn out or replaced; stdout says which) and when the prompt shows.</summary>
+        private bool _rewritePromptShown;
+        private void TrackRewriteAllies(World world, float time, Entity player)
+        {
+            var now = ArenaRewrite.Allies(world).Select(a => a.Id).ToHashSet();
+            foreach (int gone in _rewriteAllies.Where(id => !now.Contains(id)).ToList()) Log(world, time, $"rewrite ally #{gone} gone (shatter)");
+            _rewriteAllies.Clear();
+            _rewriteAllies.UnionWith(now);
+            bool prompt = ArenaRewrite.PromptTarget(world, player) != null;
+            if (prompt && !_rewritePromptShown) Log(world, time, "rewrite prompt shown");
+            _rewritePromptShown = prompt;
+        }
+
         private bool _rewriteHold;
+        private float _rewriteInRangeSince = -1f;
         private float _nextRewrite, _rewriteGiveUp = -1f;
         private int _rewritesLogged, _rewriteCancelsLogged;
 
@@ -811,7 +828,11 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             float distance = offset.Length();
             Vector2 toward = distance > .01f ? offset / distance : Vector2.UnitX;
             move = (distance > 70f ? toward * 1.3f : distance < 45f ? -toward : new Vector2(-toward.Y, toward.X) * .4f) + dodge;
-            _rewriteHold = distance < ArenaRewriteTuning.Range - 6f || channel.IsChanneling;
+            // In range: wait a beat before holding (a player reads the prompt first, and the footage shows it).
+            bool inRange = distance < ArenaRewriteTuning.Range - 6f;
+            if (!inRange) _rewriteInRangeSince = -1f;
+            else if (_rewriteInRangeSince < 0f) _rewriteInRangeSince = time;
+            _rewriteHold = channel.IsChanneling || (inRange && time - _rewriteInRangeSince >= .5f);
             return true;
         }
         private float _nextHullLog;

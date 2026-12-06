@@ -12,8 +12,17 @@ using ECS_Base.Mechanics.Navigation.Systems;
 
 namespace ECS_Base.Mechanics.AI.Systems
 {
+    /// <summary>
+    /// Resolves each <see cref="SeekTargetComponent"/> to the closest living targetable entity of its desired faction,
+    /// every RetargetInterval. <see cref="SecondaryTargetComponent"/> targets only count when they are close to the
+    /// seeker or hunting it (a seeker already on one keeps it a little further, so it does not flicker at the edge);
+    /// when no ordinary target exists the nearest secondary one is taken.
+    /// </summary>
     public class TargetSelectionSystem
     {
+        /// <summary>A seeker already locked on a secondary target keeps it out to NoticeRange x this.</summary>
+        public const float SecondaryKeepFactor = 1.3f;
+
         public void Update(World world, float deltaTime)
         {
             if (GameplayPause.IsActive(world)) return;
@@ -23,18 +32,37 @@ namespace ECS_Base.Mechanics.AI.Systems
                 seek.RetargetTimer -= deltaTime;
                 if (seek.RetargetTimer > 0f) { world.AddComponent(entity, seek); continue; }
                 seek.RetargetTimer = seek.RetargetInterval;
+                int previous = seek.TargetId;
                 seek.TargetId = -1;
-                float bestDistance = float.MaxValue;
+                int fallbackId = -1;
+                float bestDistance = float.MaxValue, fallbackDistance = float.MaxValue;
                 Vector2 origin = world.GetComponent<PositionComponent>(entity).Value;
                 foreach (var candidate in world.Query<TargetableComponent, FactionComponent, PositionComponent>())
                 {
                     if (candidate.Id == entity.Id || world.GetComponent<FactionComponent>(candidate).Value != seek.DesiredFaction) continue;
                     if (world.TryGetComponent<StatsComponent>(candidate, out var stats) && stats.IsDead) continue;
                     float distance = Vector2.DistanceSquared(origin, world.GetComponent<PositionComponent>(candidate).Value);
+                    if (world.TryGetComponent<SecondaryTargetComponent>(candidate, out var secondary) &&
+                        !Notices(world, entity, candidate, secondary, candidate.Id == previous))
+                    {
+                        if (distance < fallbackDistance) { fallbackDistance = distance; fallbackId = candidate.Id; }
+                        continue;
+                    }
                     if (distance < bestDistance) { bestDistance = distance; seek.TargetId = candidate.Id; }
                 }
+                if (seek.TargetId < 0) seek.TargetId = fallbackId;
                 world.AddComponent(entity, seek);
             }
+        }
+
+        /// <summary>Does <paramref name="seeker"/> turn to this secondary target: is it hunting the seeker, or close?</summary>
+        public static bool Notices(World world, Entity seeker, Entity target, SecondaryTargetComponent secondary, bool alreadyTargeted = false)
+        {
+            if (world.TryGetComponent<SeekTargetComponent>(target, out var hunt) && hunt.TargetId == seeker.Id) return true;
+            float range = secondary.NoticeRange * (alreadyTargeted ? SecondaryKeepFactor : 1f);
+            Vector2 a = EntityBounds.Center(world, seeker, world.GetComponent<PositionComponent>(seeker).Value);
+            Vector2 b = EntityBounds.Center(world, target, world.GetComponent<PositionComponent>(target).Value);
+            return Vector2.DistanceSquared(a, b) <= range * range;
         }
     }
 

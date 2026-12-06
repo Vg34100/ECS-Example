@@ -45,7 +45,8 @@ namespace ECS_Base.Mechanics.Combat.Systems
                     float reach = beam.HalfWidth + EntityBounds.Radius(world, target) * .8f; // a little forgiving on box corners
                     Vector2 closest = ClosestPoint(a, b, center);
                     if (Vector2.DistanceSquared(center, closest) > reach * reach) continue;
-                    if (_stats.ApplyDamage(world, target, beam.Damage, emitter) > 0f)
+                    float damage = world.TryGetComponent<BeamDamageTakenComponent>(target, out var taken) ? beam.Damage * taken.Multiplier : beam.Damage;
+                    if (_stats.ApplyDamage(world, target, damage, emitter) > 0f)
                     {
                         Vector2 push = center - closest;
                         if (push.LengthSquared() < .01f) { Vector2 along = b - a; push = new Vector2(-along.Y, along.X); }

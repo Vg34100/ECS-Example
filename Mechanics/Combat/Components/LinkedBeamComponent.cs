@@ -27,3 +27,16 @@ namespace ECS_Base.Mechanics.Combat.Components
         public float WarmupProgress => WarmupTime > 0f ? System.Math.Clamp(Elapsed / WarmupTime, 0f, 1f) : 1f;
     }
 }
+
+namespace ECS_Base.Mechanics.Combat.Components
+{
+    /// <summary>
+    /// Scales the damage this entity takes from <see cref="LinkedBeamComponent"/> beams (LinkedBeamSystem). For bodies
+    /// that cannot steer round a lane, e.g. AI allies that chase straight through an enemy beam and would burn in it.
+    /// </summary>
+    public struct BeamDamageTakenComponent
+    {
+        public float Multiplier;
+        public BeamDamageTakenComponent(float multiplier) { Multiplier = multiplier; }
+    }
+}

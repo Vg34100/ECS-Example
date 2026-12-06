@@ -26,6 +26,19 @@ namespace ECS_Base.Mechanics.AI.Components
         { DesiredFaction = desiredFaction; TargetId = -1; RetargetTimer = 0f; RetargetInterval = retargetInterval; }
     }
 
+    /// <summary>
+    /// A target that seekers only turn to when it is close to them (within <see cref="NoticeRange"/>, centre to centre) or
+    /// is hunting them (its own <see cref="SeekTargetComponent"/> points at the seeker); otherwise they keep to the
+    /// ordinary targets of that faction, and fall back to it only when there are none. E.g. summoned or converted
+    /// allies: without this every enemy in the arena turns on the nearest ally (it is closer than the player) and
+    /// small allies are mobbed in seconds. Read by <see cref="Systems.TargetSelectionSystem"/>.
+    /// </summary>
+    public struct SecondaryTargetComponent
+    {
+        public float NoticeRange;
+        public SecondaryTargetComponent(float noticeRange) { NoticeRange = noticeRange; }
+    }
+
     /// <summary>Moves toward a resolved target until StopDistance is reached.</summary>
     public struct ChaseTargetComponent
     {

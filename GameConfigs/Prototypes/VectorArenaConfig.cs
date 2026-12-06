@@ -215,7 +215,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena) { FloorLayer = featurePresentation.DrawFloor });
             systemManager.AddSystem(new ArenaHookPresentationSystem(game.GraphicsDevice, cameraSystem)); // PROTOTYPE hooks: trail, shape flash, echoes
             systemManager.AddSystem(featurePresentation);
-            systemManager.AddSystem(new ArenaRewritePresentationSystem(game.GraphicsDevice, cameraSystem)); // PROTOTYPE REWRITE: allies, channel ring
+            systemManager.AddSystem(new ArenaRewritePresentationSystem(game.GraphicsDevice, cameraSystem, game.Content)); // PROTOTYPE REWRITE: allies, channel ring
             systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));

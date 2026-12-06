@@ -41,7 +41,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             MinSeconds + (MaxSeconds - MinSeconds) * MathHelper.Clamp(healthFraction, 0f, 1f);
 
         // ---------------- allies ----------------
-        /// <summary>At most this many rewrites at once; a new one replaces the oldest (a Sweeper pair is one rewrite).</summary>
+        /// <summary>
+        /// At most this many rewritten units at once; a new rewrite replaces the oldest. Each Sweeper end is a unit, so a
+        /// rewritten pair takes two of the three slots (2026-12-06 tuning: three ally lanes fenced the whole arena off).
+        /// A pair still switches together and goes together.
+        /// </summary>
         public const int MaxAllies = 3;
         /// <summary>
         /// Allies wear out: a rewritten unit is repaired to full health, then loses all of it over this many seconds
@@ -56,16 +60,46 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// decoys, not fighters.
         /// </summary>
         public const float AllyHealthMultiplier = 3f;
-        /// <summary>Allies flash briefly when hit (and are protected meanwhile) so enemy beams do not melt them in one frame.</summary>
-        public const float AllyHitInvulnerable = .2f;
+        /// <summary>
+        /// ...and never below this (2026-12-06): a 2 HP Chaser/Seeker was rebuilt with only 6 and lasted ~3-7 s. Wearing
+        /// out still takes <see cref="AllySeconds"/> (the decay rate scales with the rebuilt health).
+        /// </summary>
+        public const float AllyMinHealth = 9f;
+        /// <summary>
+        /// Who hunts allies (2026-12-06; generic <c>SecondaryTargetComponent</c>): an enemy only turns on an ally that
+        /// is hunting it or within this distance; otherwise it keeps coming for you. Before, every enemy retargeted the
+        /// ally (it was closer than you) and small allies died in 2-4 s.
+        /// </summary>
+        public const float AllyNoticeRange = 90f;
+        /// <summary>Score for each completed rewrite (added to the style bonus, like CLOSE THE SHAPE's).</summary>
+        public const float RewriteScore = 50f;
+        /// <summary>
+        /// Allies flash briefly when hit (and are protected meanwhile) so enemy beams do not melt them in one frame.
+        /// .2 s until 2026-12-06; .4 s so a Sprayer fan or a beam sweep costs one hit, not three.
+        /// </summary>
+        public const float AllyHitInvulnerable = .4f;
         /// <summary>Ramming: allies deal this to an enemy they touch (a Chaser/Seeker dies), at most once per interval...</summary>
         public const float AllyContactDamage = 2f;
         public const float AllyClashInterval = .5f;
-        /// <summary>...and take the enemy's own contact damage back (ArenaCombatSystem.ContactDamage: 1, Tanks and bosses 2).</summary>
+        /// <summary>...and take the enemy's own contact damage back (ArenaCombatSystem.ContactDamage: 1, Tanks and bosses 2)...</summary>
         public const bool AllyTakesContactDamage = true;
+        /// <summary>
+        /// ...times this (2026-12-06): at full body damage a rewritten Chaser ramming a Tank traded 1 for 2 every half
+        /// second and was gone in about 3 s. At half it trades evenly and can bring a Tank down before it wears out.
+        /// </summary>
+        public const float AllyBodyDamageTaken = .5f;
+        /// <summary>
+        /// Enemy Sweeper lanes hurt allies at this share (2026-12-06): allies chase straight across lanes, and in the
+        /// second footage lanes did more than half of all damage allies took (a Sprayer burned out in 2.9 s).
+        /// </summary>
+        public const float AllyBeamDamageTaken = .3f;
         /// <summary>A rewritten Shielder guards you: hits on you are cut to this share (as an enemy its ward takes none at all).</summary>
         public const float ShielderWardMultiplier = .5f;
-        /// <summary>A rewritten Sweeper pair's beam: damage per frame on enemies (6 per second at 60 fps; enemy lanes do 1 per frame but the player has i-frames).</summary>
+        /// <summary>
+        /// A rewritten Sweeper pair's beam: damage per frame on enemies (6 per second at 60 fps; enemy lanes do 1 per frame
+        /// but the player has i-frames). Kept as is on 2026-12-06: the problem was three lanes at once, which the slot rule
+        /// (<see cref="MaxAllies"/>) fixes; one lane costing two thirds of your allies should still feel like a wall.
+        /// </summary>
         public const float SweeperAllyBeamDamage = .1f;
 
         // ---------------- presentation ----------------
@@ -77,6 +111,14 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>Health pips under an ally (life left).</summary>
         public const int LifePips = 5;
         public const float BurstSeconds = .5f;
+        /// <summary>Completion: the target flashes white, then cyan, then settles to the ally core (seconds of ally age).</summary>
+        public const float FlashWhiteSeconds = .06f, FlashCyanSeconds = .16f, FlashSettleSeconds = .3f;
+        /// <summary>A tiny freeze when a rewrite lands (rate-limited like kills, so it never stutters a fight).</summary>
+        public const float CompleteStop = .035f, CompleteStopGap = .3f;
+        /// <summary>An ally breaking down: its outline's edges fly apart (no fade-out ring).</summary>
+        public const float ShatterSeconds = .38f, ShatterDistance = 30f;
+        /// <summary>The key prompt next to the nearest rewritable enemy in range.</summary>
+        public const float PromptTextScale = .6f;
 
         /// <summary>
         /// Per role: what REWRITE makes of it (also the table in the report). Recipes keep running; Allegiance swaps the
@@ -99,7 +141,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             ArenaEnemyRole.Warder => ArenaRewriteFit.Works,     // follows you, halves damage to you and allies in its field
             ArenaEnemyRole.Splitter => ArenaRewriteFit.Adapted, // rams; does not split when it dies (children would be enemies)
             ArenaEnemyRole.Shielder => ArenaRewriteFit.Adapted, // escorts you; halves hits instead of blocking them all
-            ArenaEnemyRole.Sweeper => ArenaRewriteFit.Adapted,  // both ends switch together (one rewrite); beam burns enemies, weaker
+            ArenaEnemyRole.Sweeper => ArenaRewriteFit.Adapted,  // both ends switch together (two of the three slots); beam burns enemies, weaker
             ArenaEnemyRole.Spikes => ArenaRewriteFit.Excluded,  // a hazard, not a unit: shots bat it around, and yours pass allies
             _ => ArenaRewriteFit.Excluded
         };

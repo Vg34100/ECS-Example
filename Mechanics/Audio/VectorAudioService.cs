@@ -114,6 +114,10 @@ namespace ECS_Base.Mechanics.Audio
 
         public static void PlayUplinkPulse() => Play(_uplinkPulse, EffectiveSfxVolume * 0.35f, 0f, 0f);
         public static void PlayUplinkComplete() => Play(_uplinkComplete, EffectiveSfxVolume * 0.85f, 0f, 0f);
+        /// <summary>REWRITE landed: the uplink chime, smaller and brighter.</summary>
+        public static void PlayRewrite() => Play(_uplinkComplete, EffectiveSfxVolume * 0.5f, 0.25f, 0f);
+        /// <summary>A REWRITE ally breaking down: a quiet, low crit tick.</summary>
+        public static void PlayRewriteShatter() => Play(_crit, EffectiveSfxVolume * 0.3f, -0.35f, 0f);
         public static void PlayUpgrade() => Play(_uiConfirm, EffectiveSfxVolume * 0.55f, 0.2f, 0f);
         public static void PlayThunk(float volumeMod = 1f) => Play(_thunk, EffectiveSfxVolume * 0.9f * volumeMod, 0f, 0f);
         public static void PlayWarning() => Play(_warning, EffectiveSfxVolume * 0.75f, 0f, 0f);

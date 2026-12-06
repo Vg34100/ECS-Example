@@ -57,7 +57,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
             if (!on)
             {
-                foreach (var ally in ArenaRewrite.Allies(world)) ArenaRewrite.Release(world, ally);
+                foreach (var ally in ArenaRewrite.Allies(world)) ArenaRewrite.Release(world, ally, "switched off", quiet: true);
                 return;
             }
 
@@ -75,16 +75,34 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     // Units rewritten together go together (a Sweeper end is useless without its partner).
                     if (world.TryGetComponent<ConvertedComponent>(ally, out var lost))
                         foreach (var member in world.Query<ConvertedComponent>().ToList())
-                            if (member != ally && world.GetComponent<ConvertedComponent>(member).Group == lost.Group) ArenaRewrite.Release(world, member);
-                    ArenaRewrite.Release(world, ally);
+                            if (member != ally && world.GetComponent<ConvertedComponent>(member).Group == lost.Group) ArenaRewrite.Release(world, member, "lost its partner", quiet: true);
+                    float age = world.TryGetComponent<ArenaRewrittenComponent>(ally, out var gone) ? gone.Age : 0f;
+                    ArenaRewrite.Release(world, ally, age >= ArenaRewriteTuning.AllySeconds - .5f ? "wore out" : "killed");
                     continue;
                 }
                 if (!live) continue;
                 var rewritten = world.GetComponent<ArenaRewrittenComponent>(ally);
+                bool flashing = rewritten.Age <= ArenaRewriteTuning.FlashSettleSeconds;
                 rewritten.Age += deltaTime;
                 world.AddComponent(ally, rewritten);
+                if (flashing && world.TryGetComponent<ArenaVisualComponent>(ally, out var visual))
+                {
+                    visual.FillColor = FlashColor(rewritten.Age);
+                    world.AddComponent(ally, visual);
+                }
                 if (world.TryGetComponent<ConvertedComponent>(ally, out var converted)) { converted.Age += deltaTime; world.AddComponent(ally, converted); }
             }
+        }
+
+        /// <summary>The body fill after a rewrite: white, then the player's cyan, then the dark ally core (by ally age).</summary>
+        internal static Color FlashColor(float age)
+        {
+            if (age <= ArenaRewriteTuning.FlashWhiteSeconds) return Color.White;
+            if (age <= ArenaRewriteTuning.FlashCyanSeconds)
+                return Color.Lerp(Color.White, ArenaRewriteTuning.AllyColor, (age - ArenaRewriteTuning.FlashWhiteSeconds) / (ArenaRewriteTuning.FlashCyanSeconds - ArenaRewriteTuning.FlashWhiteSeconds));
+            if (age <= ArenaRewriteTuning.FlashSettleSeconds)
+                return Color.Lerp(ArenaRewriteTuning.AllyColor, ArenaRewriteTuning.AllyCore, (age - ArenaRewriteTuning.FlashCyanSeconds) / (ArenaRewriteTuning.FlashSettleSeconds - ArenaRewriteTuning.FlashCyanSeconds));
+            return ArenaRewriteTuning.AllyCore;
         }
     }
 
