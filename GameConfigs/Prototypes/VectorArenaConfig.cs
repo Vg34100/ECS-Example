@@ -128,6 +128,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaHookSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Echoes.Systems.EchoSystem(ArenaHooks.IsSuspended, ArenaHooks.AimOf, ArenaHooks.FireEcho, ArenaHooks.OnEchoSpawned));
+            // ECHOES WAKE: an echo's hull hurts what it passes through (before StatsSystem / ArenaDeathSystem: kills credited this frame).
+            systemManager.AddSystem(new ECS_Base.Mechanics.Echoes.Systems.EchoHullSystem(ArenaHooks.IsSuspended, ArenaHooks.HullCandidates,
+                (w, hull, target, damage) => ArenaHooks.OnHullTouch(w, hull, target, damage, statsSystem)));
             // Reflective Coil (Story attachment): a dash turns enemy shots around.
             systemManager.AddSystem(new ProjectileReflectSystem(ArenaReflection.IsDashing, ArenaReflection.HostileShots, ArenaReflection.TurnAround));
             systemManager.AddSystem(new RadialImpulseSystem());

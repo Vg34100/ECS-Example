@@ -40,14 +40,21 @@ namespace ECS_Base.Mechanics.Echoes.Components
         };
     }
 
-    /// <summary>Every <see cref="Interval"/> seconds, the last <see cref="Interval"/> seconds of the recording become an echo.</summary>
+    /// <summary>
+    /// Every <see cref="Interval"/> seconds, the last <see cref="ReplayLength"/> seconds of the recording become an echo.
+    /// With <see cref="Interval"/> 0 the timer is off: echoes come only from a full <see cref="EchoChargeComponent"/>.
+    /// </summary>
     public struct EchoSpawnerComponent
     {
         public float Interval;
+        /// <summary>Seconds each echo replays (0 = <see cref="Interval"/>).</summary>
+        public float ReplaySeconds;
+        /// <summary>Echoes replay movement only: the fire callback is never called for them.</summary>
+        public bool Silent;
         public float Timer;
         /// <summary>Live echoes per source; spawning one more retires the oldest.</summary>
         public int MaxEchoes;
-        /// <summary>How many times an echo replays its recording before it fades.</summary>
+        /// <summary>How many times an echo replays its recording before it fades (0 or less: until it is removed).</summary>
         public int Loops;
         /// <summary>Damage of an echo's shots relative to the source's (passed to the fire callback).</summary>
         public float DamageMultiplier;
@@ -57,6 +64,8 @@ namespace ECS_Base.Mechanics.Echoes.Components
         public EchoSpawnerComponent(float interval, int maxEchoes, int loops, float damageMultiplier)
         {
             Interval = interval;
+            ReplaySeconds = 0f;
+            Silent = false;
             Timer = 0f;
             MaxEchoes = maxEchoes;
             Loops = loops;
@@ -66,6 +75,52 @@ namespace ECS_Base.Mechanics.Echoes.Components
 
         /// <summary>0..1 progress to the next echo (for a timer ring).</summary>
         public float Progress => Interval > 0f ? System.Math.Clamp(Timer / Interval, 0f, 1f) : 0f;
+
+        /// <summary>Seconds of recording an echo replays.</summary>
+        public float ReplayLength => ReplaySeconds > 0f ? ReplaySeconds : Interval;
+    }
+
+    /// <summary>
+    /// Earned echoes: the game adds charge (<see cref="Systems.EchoSystem.AddCharge"/>, e.g. one per kill); at
+    /// <see cref="Threshold"/> an echo spawns and the charge empties. No charge builds while the source is at its echo cap.
+    /// </summary>
+    public struct EchoChargeComponent
+    {
+        public float Charge;
+        public float Threshold;
+
+        public EchoChargeComponent(float threshold) { Charge = 0f; Threshold = threshold; }
+
+        /// <summary>0..1 toward the next echo (for a meter).</summary>
+        public float Progress => Threshold > 0f ? System.Math.Clamp(Charge / Threshold, 0f, 1f) : 0f;
+    }
+
+    /// <summary>
+    /// A damaging body: whatever the game's candidate list puts within <see cref="Radius"/> (plus the target's own
+    /// radius) of the entity's position + <see cref="Offset"/> is touched (<see cref="Systems.EchoHullSystem"/>), at
+    /// most once per <see cref="TickInterval"/> seconds per target. Create with <see cref="Create"/> (the map is a reference).
+    /// </summary>
+    public struct EchoHullComponent
+    {
+        public float Radius;
+        public float Damage;
+        public float TickInterval;
+        public Vector2 Offset;
+        /// <summary>Time this hull has existed (the tick clock).</summary>
+        public float Clock;
+        /// <summary>Target id to the clock time it can next be touched.</summary>
+        public Dictionary<int, float> NextTouch;
+        /// <summary>Touches so far (the game can flash on change).</summary>
+        public int Touches;
+
+        public static EchoHullComponent Create(float radius, float damage, float tickInterval, Vector2 offset) => new EchoHullComponent
+        {
+            Radius = radius,
+            Damage = damage,
+            TickInterval = tickInterval,
+            Offset = offset,
+            NextTouch = new Dictionary<int, float>()
+        };
     }
 
     /// <summary>An echo replaying a recording: it moves along the recorded path and fires where the source fired.</summary>
@@ -78,6 +133,8 @@ namespace ECS_Base.Mechanics.Echoes.Components
         public int NextFrame;
         public int LoopsLeft;
         public float DamageMultiplier;
+        /// <summary>Movement only (see <see cref="EchoSpawnerComponent.Silent"/>).</summary>
+        public bool Silent;
         public int SourceId;
         public int Sequence;
         /// <summary>Aim at the current time (for drawing).</summary>
