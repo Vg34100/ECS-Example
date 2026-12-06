@@ -264,7 +264,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             ArenaBoundaryHelper.CreateBoundaries(world, arena);
 
             var health = world.CreateEntity();
-            world.AddComponent(health, new UIHeartsComponent(VectorHudLayout.Hearts, player.Id, 2, VectorHudLayout.HeartSize, VectorHudLayout.HeartSpacing));
+            world.AddComponent(health, VectorHudLayout.HealthReadout(player.Id));
             var lowHealth = world.CreateEntity();
             world.AddComponent(lowHealth, new UIAlertTagComponent(new Vector2(200, 21), "HULL CRITICAL", new Color(255, 96, 104)));
             world.AddComponent(lowHealth, new ArenaLowHealthAlertComponent());
@@ -325,7 +325,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(debug, new ArenaDebugSandboxComponent());
             world.AddComponent(debug, new UIScreenComponent("vector-arena-sandbox", false));
             var debugText = world.CreateEntity();
-            world.AddComponent(debugText, new UITextComponent(null, "", new Vector2(18, 205)) { Color = new Color(155, 189, 202), Scale = .8f });
+            world.AddComponent(debugText, new UITextComponent(null, "", VectorHudLayout.DebugReadout) { Color = new Color(155, 189, 202), Scale = .8f });
             world.AddComponent(debugText, new ArenaDebugTextComponent());
             // Sandbox: what is switched on (INVINCIBLE, AI FROZEN...) under the hearts, and the SPAWN AT CURSOR marker.
             var sandboxTags = world.CreateEntity();

@@ -51,7 +51,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
             ApplyDefaultFont(world);
             _segmentedBarSystem.Draw(world, _spriteBatch);
-            _heartsSystem.Draw(world, _spriteBatch);
+            _heartsSystem.Draw(world, _spriteBatch, _defaultFont);
             _progressBarSystem.Draw(world, _spriteBatch);
             _overlayPanelSystem.Draw(world, _spriteBatch, _defaultFont);
             _iconSystem.Draw(world, _spriteBatch);

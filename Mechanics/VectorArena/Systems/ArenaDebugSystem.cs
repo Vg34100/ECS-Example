@@ -339,7 +339,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.NextPhase => "Moves the boss on to its next phase now. A phase that ends at a health mark drops the boss to that mark.",
             Tool.HookShape => "Prototype. Your trail is a line: cross it to close a shape. Enemies inside are destroyed, bosses take heavy damage, enemy shots inside vanish. Getting hit breaks the trail.",
             Tool.HookEchoes => "Prototype. Your recent flying comes back as a ghost echo of your ship. What it does depends on ECHO MODE.",
-            Tool.EchoMode => "WAKE: every 8 s a ghost flies your last 7 s again without shooting; it hurts enemies it passes through and erases enemy shots. EARNED: 10 kills without a hit earn one ghost that loops your last 10 s, shooting at half damage, until you are hit. CLASSIC: the original (timed, shooting, up to 3).",
+            Tool.EchoMode => "EARNED (default): 10 kills without a hit earn one ghost that loops your last 10 s, shooting at half damage, until you are hit. WAKE: every 8 s a ghost flies your last 7 s again without shooting; it hurts enemies it passes through and erases enemy shots. CLASSIC: the original (timed, shooting, up to 3).",
             Tool.EchoEvery => "CLASSIC mode only: how often an echo spawns, and how long a stretch it replays.",
             _ => "The wave counter (HUD and music). Waves do not run in the sandbox."
         };
@@ -528,6 +528,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in world.Query<UIStatusTagRowComponent, ArenaSandboxTagsComponent>().ToList())
             {
                 var row = world.GetComponent<UIStatusTagRowComponent>(entity);
+                row.Position = VectorHudLayout.SandboxTagsAt(ArenaWorld.PlayerMaxHealth(world)); // under the health readout, however tall
                 // Over live play only: with the menu open, its rows show the same state (and the panel would cover the chips).
                 row.Visible = live && !sandbox.MenuOpen;
                 var tags = new List<string>(); var colors = new List<Color>();

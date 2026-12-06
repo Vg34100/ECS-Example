@@ -84,8 +84,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return ArenaHookTuning.DefaultEchoInterval;
         }
 
-        /// <summary>The ECHOES variant in this world (WAKE when none was chosen).</summary>
-        public static ArenaEchoMode EchoMode(World world) => TryGet(world, out _, out var hooks) ? hooks.EchoMode : ArenaEchoMode.Wake;
+        /// <summary>The ECHOES variant in this world (EARNED when none was chosen).</summary>
+        public static ArenaEchoMode EchoMode(World world) => TryGet(world, out _, out var hooks) ? hooks.EchoMode : ArenaEchoMode.Earned;
 
         /// <summary>
         /// The generic spawner each variant uses. WAKE: timed, silent, one replay. EARNED: no timer (a full

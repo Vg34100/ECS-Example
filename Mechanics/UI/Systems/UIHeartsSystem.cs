@@ -22,7 +22,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             _pip = CreateRoundedPip(graphicsDevice);
         }
 
-        public void Draw(World world, SpriteBatch spriteBatch)
+        public void Draw(World world, SpriteBatch spriteBatch, SpriteFont font = null)
         {
             foreach (var entity in world.Query<UIHeartsComponent>())
             {
@@ -35,34 +35,55 @@ namespace ECS_Base.Mechanics.UI.Systems
                     continue;
 
                 if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, UIScaling.HudMatrix(hearts.Position));
-                DrawHearts(spriteBatch, hearts, stats);
+                DrawHearts(spriteBatch, hearts, stats, font);
             }
             if (UIScaling.IsActive) UIScaling.Restart(spriteBatch, Matrix.Identity);
         }
 
-        private void DrawHearts(SpriteBatch spriteBatch, UIHeartsComponent hearts, StatsComponent stats)
+        private void DrawHearts(SpriteBatch spriteBatch, UIHeartsComponent hearts, StatsComponent stats, SpriteFont font)
         {
             int unitsPerHeart = hearts.UnitsPerHeart <= 0 ? 2 : hearts.UnitsPerHeart;
-            int maxHearts = (int)System.Math.Ceiling(stats.MaxHealth / unitsPerHeart);
-
-            for (int i = 0; i < maxHearts; i++)
+            var layout = UIHealthPipLayout.Compute(hearts, stats.MaxHealth);
+            if (layout.Form == UIHealthReadoutForm.Bar)
+            {
+                DrawBar(spriteBatch, layout, hearts, stats, unitsPerHeart, font);
+                return;
+            }
+            for (int i = 0; i < layout.Pips; i++)
             {
                 float heartValue = stats.Health - (i * unitsPerHeart);
                 float fillPercent = MathHelper.Clamp(heartValue / unitsPerHeart, 0f, 1f);
-
-                Vector2 heartPos = new Vector2(
-                    hearts.Position.X + i * (hearts.HeartSize + hearts.HeartSpacing),
-                    hearts.Position.Y
-                );
-
-                DrawPip(spriteBatch, heartPos, hearts, fillPercent);
+                DrawPip(spriteBatch, layout.Pip(i), hearts, fillPercent);
             }
         }
 
-        private void DrawPip(SpriteBatch spriteBatch, Vector2 pos, UIHeartsComponent hearts, float fillPercent)
+        /// <summary>Bar form: outline, empty track, fill, a tick every five pips, and the health as a number after it.</summary>
+        private void DrawBar(SpriteBatch spriteBatch, UIHealthPipLayout layout, UIHeartsComponent hearts, StatsComponent stats, int unitsPerHeart, SpriteFont font)
         {
-            int size = hearts.HeartSize;
-            var destination = new Rectangle((int)pos.X, (int)pos.Y, size, size);
+            var bar = layout.Bar;
+            if (hearts.OutlineColor.A > 0)
+                spriteBatch.Draw(_pixel, new Rectangle(bar.X - 2, bar.Y - 2, bar.Width + 4, bar.Height + 4), hearts.OutlineColor);
+            spriteBatch.Draw(_pixel, bar, hearts.EmptyColor);
+            float fraction = stats.MaxHealth > 0f ? MathHelper.Clamp(stats.Health / stats.MaxHealth, 0f, 1f) : 0f;
+            int fill = (int)System.MathF.Round(bar.Width * fraction);
+            if (fill > 0) spriteBatch.Draw(_pixel, new Rectangle(bar.X, bar.Y, fill, bar.Height), hearts.FillColor);
+            float tickUnits = unitsPerHeart * 5f;
+            for (float units = tickUnits; units < stats.MaxHealth - .01f; units += tickUnits)
+            {
+                int x = bar.X + (int)System.MathF.Round(bar.Width * units / stats.MaxHealth);
+                spriteBatch.Draw(_pixel, new Rectangle(x - 1, bar.Y, 2, bar.Height), hearts.OutlineColor);
+            }
+            if (font == null) return;
+            float health = System.MathF.Max(0f, stats.Health);
+            string text = System.MathF.Abs(health - System.MathF.Round(health)) < .05f ? ((int)System.MathF.Round(health)).ToString() : health.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+            const float scale = .9f;
+            var size = UIFonts.Measure(font, text, scale);
+            UIFonts.DrawString(spriteBatch, font, text, new Vector2(bar.Right + 8, bar.Y + (bar.Height - size.Y) / 2f), hearts.TextColor, scale);
+        }
+
+        private void DrawPip(SpriteBatch spriteBatch, Rectangle destination, UIHeartsComponent hearts, float fillPercent)
+        {
+            int size = destination.Width;
             if (hearts.OutlineColor.A > 0)
                 spriteBatch.Draw(_pip, new Rectangle(destination.X - 2, destination.Y - 2, size + 4, size + 4), hearts.OutlineColor);
             spriteBatch.Draw(_pip, destination, hearts.EmptyColor);

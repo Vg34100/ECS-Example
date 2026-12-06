@@ -1,3 +1,6 @@
+using System;
+using ECS_Base.Mechanics.UI.Components;
+using ECS_Base.Mechanics.UI.Systems;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Data
@@ -19,7 +22,10 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>Story radio: centred above the cards (its bottom edge is above their top edge, both anchored at the bottom).</summary>
         public static readonly Rectangle RadioBox = new Rectangle(300, 514, 680, 76);
 
-        /// <summary>Story objective panel: top-left under the hearts; below the boss header while a boss bar is up.</summary>
+        /// <summary>
+        /// Story objective panel: top-left under the health readout (<see cref="ObjectivePanelY"/>); below the boss header
+        /// while a boss bar is up. <see cref="ObjectivePanel"/>.Y is its place under a single row of full-size pips.
+        /// </summary>
         public static readonly Rectangle ObjectivePanel = new Rectangle(18, 58, 270, 0);
         public const int ObjectivePanelBossY = 112;
 
@@ -32,10 +38,65 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>Arcade: the "HARD MODE · THE BOSSES RETURN" banner (a title card without icons) when the first boss loop ends.</summary>
         public static readonly Rectangle HardLoopBanner = new Rectangle(420, 168, 440, 108);
 
+        // ---------------- Health (top-left) ----------------
+        // Everything top-left (health, HULL CRITICAL, sandbox chips, objective panel) stays left of TopLeftColumnRight.
+        // The top-centre pieces (WAVE + clock, mode tag, boss header) scale about the top centre and the top-left ones
+        // about the corner, so a piece whose right edge is under 1280/3 at the biggest UI scale (1.3) can never reach them.
+        public const float TopLeftColumnRight = 328f;
+
         public static readonly Vector2 Hearts = new Vector2(22, 18);
-        /// <summary>Sandbox status chips (INVINCIBLE, NO COOLDOWNS, AI FROZEN...): under the hearts, top-left.</summary>
-        public static readonly Vector2 SandboxTags = new Vector2(22, 52);
         public const int HeartSize = 26, HeartSpacing = 8;
+        /// <summary>
+        /// Health readout width cap. Full-size pips up to 8 (16 HP: the usual Arcade 10 HP and Story 6 to 12 HP look as
+        /// before); one row shrinking to 18 px up to 11 pips (22 HP, the top of a realistic run); then two rows of 14 to
+        /// 20 px pips up to 30 pips (60 HP); past that a bar with the number (sandbox hp:99).
+        /// </summary>
+        public const int HealthMaxWidth = 280, HealthMinPip = 18, HealthCompactPip = 20, HealthCompactMinPip = 14, HealthMaxRows = 2;
+        /// <summary>HULL CRITICAL tag: generous width (the text measures ~120 px), and its height.</summary>
+        public const int HealthAlertWidth = 136, HealthAlertHeight = 20;
+
+        /// <summary>The player's health readout (the config adds it; the layout helpers read the same settings).</summary>
+        public static UIHeartsComponent HealthReadout(int playerId) => new UIHeartsComponent(Hearts, playerId, 2, HeartSize, HeartSpacing)
+        {
+            MaxRowWidth = HealthMaxWidth,
+            MinPipSize = HealthMinPip,
+            CompactPipSize = HealthCompactPip,
+            CompactMinPipSize = HealthCompactMinPip,
+            MaxRows = HealthMaxRows
+        };
+
+        public static UIHealthPipLayout HealthLayout(float maxHealth) => UIHealthPipLayout.Compute(HealthReadout(0), maxHealth);
+
+        /// <summary>
+        /// HULL CRITICAL: right of a single row of pips when it fits the top-left column; otherwise over the empty pips
+        /// just after the first one (it only shows at one pip or less, so those are all empty), or over the empty end
+        /// of the bar. Either way it never needs room of its own.
+        /// </summary>
+        public static Vector2 HealthAlert(float maxHealth)
+        {
+            var layout = HealthLayout(maxHealth);
+            var bounds = layout.Bounds;
+            if (layout.Form == UIHealthReadoutForm.Bar)
+                return new Vector2(layout.Bar.X + 28, layout.Bar.Y + (layout.Bar.Height - HealthAlertHeight) / 2f);
+            float y = Hearts.Y + (layout.PipSize - HealthAlertHeight) / 2f;
+            if (layout.Form == UIHealthReadoutForm.Row && bounds.Right + 6 + HealthAlertWidth <= TopLeftColumnRight)
+                return new Vector2(bounds.Right + 6, y);
+            return new Vector2(layout.Pip(0).Right + 6, y);
+        }
+
+        /// <summary>First free y under the health readout (+ the gap a piece keeps from it).</summary>
+        public static int BelowHealth(float maxHealth, int gap) => HealthLayout(maxHealth).Bounds.Bottom + gap;
+
+        /// <summary>Sandbox status chips (INVINCIBLE, NO COOLDOWNS, AI FROZEN...): under the health readout, top-left.</summary>
+        public static readonly Vector2 SandboxTags = new Vector2(22, 52);
+        public static Vector2 SandboxTagsAt(float maxHealth) => new Vector2(SandboxTags.X, Math.Max(SandboxTags.Y, BelowHealth(maxHealth, 6)));
+
+        /// <summary>Objective panel top: under the health readout, or under the boss header while a boss bar is up.</summary>
+        public static int ObjectivePanelY(float maxHealth, bool bossUp) =>
+            Math.Max(bossUp ? ObjectivePanelBossY : ObjectivePanel.Y, BelowHealth(maxHealth, 12));
+
+        /// <summary>F3 dev readout (top-left text): under the sandbox chips, which sit under the health readout at its tallest.</summary>
+        public static readonly Vector2 DebugReadout = new Vector2(18, 232);
 
         public static Rectangle[] LoadoutCards => new[] { PrimaryCard, SecondaryCard, DashCard, AbilityCard };
     }
