@@ -26,15 +26,26 @@ namespace ECS_Base.Mechanics.Conversion.Data
             return max + 1;
         }
 
+        /// <summary>Entities <paramref name="converterId"/> has won over (every member of every group).</summary>
+        public static int Units(World world, int converterId) => Groups(world, converterId).Sum(g => g.Count);
+
         /// <summary>
-        /// Groups that must go so that one more fits under <paramref name="cap"/> (oldest first). The caller removes them
-        /// (with its own effect) before converting the new one.
+        /// Groups that must go so that <paramref name="incoming"/> more entities fit under <paramref name="cap"/> (oldest
+        /// first). The cap counts entities, not groups: a linked pair converted together takes two places. The caller
+        /// removes them (with its own effect) before converting the new ones.
         /// </summary>
-        public static List<List<Entity>> OverCap(World world, int converterId, int cap)
+        public static List<List<Entity>> OverCap(World world, int converterId, int cap, int incoming = 1)
         {
             var groups = Groups(world, converterId);
-            int excess = groups.Count - (cap - 1);
-            return excess > 0 ? groups.Take(excess).ToList() : new List<List<Entity>>();
+            int units = groups.Sum(g => g.Count);
+            var evicted = new List<List<Entity>>();
+            foreach (var group in groups)
+            {
+                if (units + incoming <= cap) break;
+                evicted.Add(group);
+                units -= group.Count;
+            }
+            return evicted;
         }
     }
 }

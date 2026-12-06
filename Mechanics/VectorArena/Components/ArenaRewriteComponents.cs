@@ -16,7 +16,10 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaRewrittenComponent(ArenaEnemyRole role, Color enemyColor) { Role = role; EnemyColor = enemyColor; Age = 0f; }
     }
 
-    /// <summary>A rewrite landing (Converted) or an ally breaking down (Expired): a short ring (presentation only).</summary>
+    /// <summary>
+    /// A rewrite landing (rings out) or an ally breaking down (Expired: its outline shatters, so the burst keeps the
+    /// shape it had). Presentation only.
+    /// </summary>
     public struct ArenaRewriteBurstComponent
     {
         public Vector2 Center;
@@ -24,5 +27,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public bool Expired;
         public float Time;
         public float Duration;
+        public ArenaGlyphType Glyph;
+        public Vector2 Size;
+        public float Rotation;
     }
 }

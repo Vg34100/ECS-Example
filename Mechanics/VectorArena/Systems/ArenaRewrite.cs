@@ -59,8 +59,30 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>Living (or just-killed) rewritten units.</summary>
         public static List<Entity> Allies(World world) => world.Query<ArenaRewrittenComponent>().ToList();
 
-        /// <summary>Rewrites in play (a Sweeper pair counts once).</summary>
-        public static int RewriteCount(World world, Entity converter) => ConversionRoster.Groups(world, converter.Id).Count;
+        /// <summary>Rewrite slots in use (each Sweeper end takes one: a pair uses two).</summary>
+        public static int RewriteCount(World world, Entity converter) => ConversionRoster.Units(world, converter.Id);
+
+        /// <summary>
+        /// The enemy the REWRITE prompt points at: the nearest rewritable one within <see cref="ArenaRewriteTuning.Range"/>
+        /// of <paramref name="player"/>, over live play, while REWRITE is on and no channel is running (or waiting for
+        /// the key to be released). Null when there is nothing to show.
+        /// </summary>
+        public static Entity PromptTarget(World world, Entity player)
+        {
+            if (player == null || !IsOn(world) || IsSuspended(world) || GameplayPause.IsActive(world)) return null;
+            if (!world.TryGetComponent<ChannelComponent>(player, out var channel) || channel.IsChanneling || channel.AwaitRelease) return null;
+            if (!world.TryGetComponent<PositionComponent>(player, out var position)) return null;
+            Vector2 self = ArenaWorld.GetCenter(world, player, position.Value);
+            Entity nearest = null;
+            float best = ArenaRewriteTuning.Range * ArenaRewriteTuning.Range;
+            foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
+            {
+                if (!IsRewritable(world, enemy)) continue;
+                float distance = Vector2.DistanceSquared(self, ArenaWorld.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value));
+                if (distance <= best) { best = distance; nearest = enemy; }
+            }
+            return nearest;
+        }
 
         /// <summary>
         /// A channel completed: the target (and, for a Sweeper, its partner end) switches to the player's side. When that
@@ -73,16 +95,25 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var partner = SweeperPartner(world, target);
             if (partner != null && IsRewritable(world, partner)) members.Add(partner);
 
-            foreach (var group in ConversionRoster.OverCap(world, player.Id, ArenaRewriteTuning.MaxAllies))
+            foreach (var group in ConversionRoster.OverCap(world, player.Id, ArenaRewriteTuning.MaxAllies, members.Count))
             {
                 System.Console.WriteLine($"[rewrite] cap {ArenaRewriteTuning.MaxAllies}: the oldest rewrite ({group.Count} unit(s)) breaks down");
-                foreach (var ally in group) Release(world, ally);
+                foreach (var ally in group) Release(world, ally, "replaced");
             }
 
             int groupId = ConversionRoster.NextGroup(world);
             foreach (var member in members) Convert(world, player, member, groupId);
-            VectorAudioService.PlayUplinkComplete();
-            ArenaImpactFeedback.Shake(world, .18f);
+            // The "rewritten" beat: the target flashes white to cyan (ArenaRewriteSystem), a short chime, a tiny freeze.
+            VectorAudioService.PlayRewrite();
+            HitStop.Trigger(world, ArenaRewriteTuning.CompleteStop, ArenaRewriteTuning.CompleteStopGap);
+            ArenaImpactFeedback.Shake(world, .12f);
+            foreach (var entity in world.Query<ArenaStyleChainComponent>().ToList())
+            {
+                var chain = world.GetComponent<ArenaStyleChainComponent>(entity);
+                chain.BonusScore += ArenaRewriteTuning.RewriteScore;
+                world.AddComponent(entity, chain);
+                break;
+            }
         }
 
         /// <summary>The other end of a Sweeper lane (the beam lives on one end and names the other).</summary>
@@ -126,27 +157,35 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (world.TryGetComponent<LinkedBeamComponent>(entity, out var beam)) { beam.Damage = ArenaRewriteTuning.SweeperAllyBeamDamage; world.AddComponent(entity, beam); }
 
             var stats = world.GetComponent<StatsComponent>(entity);
-            stats.MaxHealth *= ArenaRewriteTuning.AllyHealthMultiplier;
+            stats.MaxHealth = System.Math.Max(stats.MaxHealth * ArenaRewriteTuning.AllyHealthMultiplier, ArenaRewriteTuning.AllyMinHealth);
             stats.Health = stats.MaxHealth;
             stats.IsDead = false;
             stats.IsInvulnerable = false;
             world.AddComponent(entity, stats);
             world.AddComponent(entity, HealthDecayComponent.Over(stats.MaxHealth, ArenaRewriteTuning.AllySeconds));
             world.AddComponent(entity, new InvulnerabilityOnHitComponent(ArenaRewriteTuning.AllyHitInvulnerable));
+            // Enemies only turn on it when it hunts them or comes close; otherwise they keep coming for you.
+            world.AddComponent(entity, new SecondaryTargetComponent(ArenaRewriteTuning.AllyNoticeRange));
+            world.AddComponent(entity, new BeamDamageTakenComponent(ArenaRewriteTuning.AllyBeamDamageTaken));
 
-            if (world.TryGetComponent<ArenaVisualComponent>(entity, out visual)) { visual.FillColor = ArenaRewriteTuning.AllyCore; world.AddComponent(entity, visual); }
+            // The completion flash starts white (ArenaRewriteSystem walks it to cyan, then to the dark ally core).
+            if (world.TryGetComponent<ArenaVisualComponent>(entity, out visual)) { visual.FillColor = Color.White; world.AddComponent(entity, visual); }
             world.AddComponent(entity, new ConvertedComponent(player.Id, group));
             world.AddComponent(entity, new ArenaRewrittenComponent(enemy.Role, color));
             Burst(world, entity, expired: false);
         }
 
-        /// <summary>An ally breaking down (worn out, killed, replaced, or REWRITE switched off): a ring, and it is gone. No kill credit.</summary>
-        internal static void Release(World world, Entity ally)
+        /// <summary>
+        /// An ally breaking down (worn out, killed, replaced, or REWRITE switched off): its outline shatters, and it is
+        /// gone. No kill credit. <paramref name="reason"/> is for the log only.
+        /// </summary>
+        internal static void Release(World world, Entity ally, string reason = "gone", bool quiet = false)
         {
             if (!world.GetEntities().Contains(ally)) return;
             if (world.TryGetComponent<ArenaRewrittenComponent>(ally, out var rewritten))
-                System.Console.WriteLine($"[rewrite] {rewritten.Role} ally gone after {rewritten.Age:0.0} s");
+                System.Console.WriteLine($"[rewrite] {rewritten.Role} ally {reason} after {rewritten.Age:0.0} s");
             Burst(world, ally, expired: true);
+            if (!quiet) VectorAudioService.PlayRewriteShatter();
             world.RemoveEntity(ally);
         }
 
@@ -155,7 +194,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (!ArenaRewriteTuning.AllyTakesContactDamage) return 0f;
             bool boss = world.HasComponent<ArenaBossComponent>(target);
-            return world.TryGetComponent<ArenaEnemyComponent>(target, out var enemy) ? ArenaCombatSystem.ContactDamage(enemy.Role, boss) : boss ? 2f : 1f;
+            float body = world.TryGetComponent<ArenaEnemyComponent>(target, out var enemy) ? ArenaCombatSystem.ContactDamage(enemy.Role, boss) : boss ? 2f : 1f;
+            return body * ArenaRewriteTuning.AllyBodyDamageTaken;
         }
 
         private static void Burst(World world, Entity entity, bool expired)
@@ -163,7 +203,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Vector2 center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
             float radius = world.TryGetComponent<ArenaVisualComponent>(entity, out var visual) ? visual.BaseSize.X * .5f : 14f;
             var burst = world.CreateEntity();
-            world.AddComponent(burst, new ArenaRewriteBurstComponent { Center = center, Radius = radius, Expired = expired, Duration = ArenaRewriteTuning.BurstSeconds });
+            world.AddComponent(burst, new ArenaRewriteBurstComponent
+            {
+                Center = center, Radius = radius, Expired = expired,
+                Duration = expired ? ArenaRewriteTuning.ShatterSeconds : ArenaRewriteTuning.BurstSeconds,
+                Glyph = visual.Glyph, Size = visual.DisplaySize == Vector2.Zero ? visual.BaseSize : visual.DisplaySize, Rotation = visual.Rotation
+            });
         }
     }
 }
