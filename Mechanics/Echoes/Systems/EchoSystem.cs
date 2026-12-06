@@ -11,8 +11,10 @@ namespace ECS_Base.Mechanics.Echoes.Systems
     /// <summary>
     /// Echoes: a recorder samples an entity's position and aim at fixed steps (plus the fire events the game reports);
     /// a spawner turns the last N seconds into an echo entity every N seconds; each echo replays its frames exactly
-    /// (same path, same shots, through the game's fire callback with a damage multiplier), loops a set number of times
-    /// and is removed. Echoes have only a position and their playback: the game adds visuals in the spawn callback, and
+    /// (same path, same shots, through the game's fire callback with a damage multiplier; silent echoes only move), loops
+    /// a set number of times (or until removed) and is removed. Echoes can also be earned instead of timed
+    /// (<see cref="EchoChargeComponent"/>, <see cref="AddCharge"/>, <see cref="Shatter"/>), and given a damaging body
+    /// (<see cref="EchoHullComponent"/>, <see cref="EchoHullSystem"/>). Echoes have only a position and their playback: the game adds visuals in the spawn callback, and
     /// they can neither be hit nor deal contact damage unless the game gives them those components.
     /// </summary>
     public class EchoSystem
@@ -56,13 +58,26 @@ namespace ECS_Base.Mechanics.Echoes.Systems
             foreach (var source in world.Query<EchoSpawnerComponent, MotionRecorderComponent>().ToList())
             {
                 var spawner = world.GetComponent<EchoSpawnerComponent>(source);
-                spawner.Timer += deltaTime;
-                if (spawner.Interval > 0f && spawner.Timer >= spawner.Interval - Epsilon)
+                if (spawner.Interval > 0f)
                 {
-                    spawner.Timer = Math.Max(0f, spawner.Timer - spawner.Interval);
-                    var recorder = world.GetComponent<MotionRecorderComponent>(source);
-                    var echo = Spawn(world, source, recorder, ref spawner);
-                    if (echo != null) _onSpawned?.Invoke(world, echo, source);
+                    spawner.Timer += deltaTime;
+                    if (spawner.Timer >= spawner.Interval - Epsilon)
+                    {
+                        spawner.Timer = Math.Max(0f, spawner.Timer - spawner.Interval);
+                        var echo = Spawn(world, source, world.GetComponent<MotionRecorderComponent>(source), ref spawner);
+                        if (echo != null) _onSpawned?.Invoke(world, echo, source);
+                    }
+                }
+                if (world.TryGetComponent<EchoChargeComponent>(source, out var charge) && charge.Threshold > 0f &&
+                    charge.Charge >= charge.Threshold - Epsilon && LiveCount(world, source.Id) < spawner.MaxEchoes)
+                {
+                    var echo = Spawn(world, source, world.GetComponent<MotionRecorderComponent>(source), ref spawner);
+                    if (echo != null)
+                    {
+                        charge.Charge = 0f;
+                        world.AddComponent(source, charge);
+                        _onSpawned?.Invoke(world, echo, source);
+                    }
                 }
                 world.AddComponent(source, spawner);
             }
@@ -76,7 +91,8 @@ namespace ECS_Base.Mechanics.Echoes.Systems
                 var p = world.GetComponent<PositionComponent>(echo);
                 p.Value = position;
                 world.AddComponent(echo, p);
-                foreach (var frame in fired) _onFire?.Invoke(world, echo, frame, playback.DamageMultiplier);
+                if (!playback.Silent)
+                    foreach (var frame in fired) _onFire?.Invoke(world, echo, frame, playback.DamageMultiplier);
             }
         }
 
@@ -96,13 +112,13 @@ namespace ECS_Base.Mechanics.Echoes.Systems
         }
 
         /// <summary>
-        /// Creates an echo of the last <see cref="EchoSpawnerComponent.Interval"/> seconds of <paramref name="recorder"/>,
+        /// Creates an echo of the last <see cref="EchoSpawnerComponent.ReplayLength"/> seconds of <paramref name="recorder"/>,
         /// retiring the oldest echo of this source if the cap is reached. Null when there is nothing to replay.
         /// </summary>
         public static Entity Spawn(World world, Entity source, MotionRecorderComponent recorder, ref EchoSpawnerComponent spawner)
         {
             if (recorder.Frames == null || recorder.Frames.Count < 2 || spawner.MaxEchoes <= 0) return null;
-            int count = Math.Min(recorder.Frames.Count, (int)Math.Round(spawner.Interval / recorder.SampleInterval));
+            int count = Math.Min(recorder.Frames.Count, (int)Math.Round(spawner.ReplayLength / recorder.SampleInterval));
             var frames = recorder.Frames.GetRange(recorder.Frames.Count - count, count).ToArray();
             var mine = world.Query<EchoPlaybackComponent>()
                 .Where(e => world.GetComponent<EchoPlaybackComponent>(e).SourceId == source.Id)
@@ -114,8 +130,9 @@ namespace ECS_Base.Mechanics.Echoes.Systems
             {
                 Frames = frames,
                 SampleInterval = recorder.SampleInterval,
-                LoopsLeft = Math.Max(1, spawner.Loops),
+                LoopsLeft = spawner.Loops > 0 ? spawner.Loops : int.MaxValue,
                 DamageMultiplier = spawner.DamageMultiplier,
+                Silent = spawner.Silent,
                 SourceId = source.Id,
                 Sequence = spawner.Spawned++,
                 Aim = frames[0].Aim
@@ -154,6 +171,36 @@ namespace ECS_Base.Mechanics.Echoes.Systems
             playback.Aim = frames[a].Aim;
             playback.Time += deltaTime;
             return true;
+        }
+
+        /// <summary>Live echoes of <paramref name="sourceId"/>.</summary>
+        public static int LiveCount(World world, int sourceId) =>
+            world.Query<EchoPlaybackComponent>().Count(e => world.GetComponent<EchoPlaybackComponent>(e).SourceId == sourceId);
+
+        /// <summary>
+        /// Adds charge toward the next earned echo (capped at the threshold). Ignored while the source is at its echo cap,
+        /// so charge cannot be banked behind a live echo. Returns the charge after the change.
+        /// </summary>
+        public static float AddCharge(World world, Entity source, float amount)
+        {
+            if (source == null || !world.TryGetComponent<EchoChargeComponent>(source, out var charge)) return 0f;
+            int cap = world.TryGetComponent<EchoSpawnerComponent>(source, out var spawner) ? spawner.MaxEchoes : 1;
+            if (LiveCount(world, source.Id) >= cap) return charge.Charge;
+            charge.Charge = Math.Clamp(charge.Charge + amount, 0f, charge.Threshold);
+            world.AddComponent(source, charge);
+            return charge.Charge;
+        }
+
+        /// <summary>Removes the source's echoes and empties its charge (e.g. the source was hit). Returns the echoes removed.</summary>
+        public static int Shatter(World world, Entity source)
+        {
+            if (source == null) return 0;
+            if (world.TryGetComponent<EchoChargeComponent>(source, out var charge))
+            {
+                charge.Charge = 0f;
+                world.AddComponent(source, charge);
+            }
+            return ClearEchoes(world, source.Id);
         }
 
         /// <summary>Removes every echo of <paramref name="sourceId"/> (or all echoes when negative).</summary>

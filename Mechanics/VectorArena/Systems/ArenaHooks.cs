@@ -84,6 +84,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return ArenaHookTuning.DefaultEchoInterval;
         }
 
+        /// <summary>The ECHOES variant in this world (WAKE when none was chosen).</summary>
+        public static ArenaEchoMode EchoMode(World world) => TryGet(world, out _, out var hooks) ? hooks.EchoMode : ArenaEchoMode.Wake;
+
+        /// <summary>
+        /// The generic spawner each variant uses. WAKE: timed, silent, one replay. EARNED: no timer (a full
+        /// <see cref="EchoChargeComponent"/> spawns it), shooting, loops until shattered. CLASSIC: the original.
+        /// </summary>
+        public static EchoSpawnerComponent EchoSpawnerFor(ArenaEchoMode mode, float classicInterval) => mode switch
+        {
+            ArenaEchoMode.Wake => new EchoSpawnerComponent(ArenaHookTuning.WakeInterval, ArenaHookTuning.WakeMaxEchoes, 1, 0f)
+            { ReplaySeconds = ArenaHookTuning.WakeReplaySeconds, Silent = true },
+            ArenaEchoMode.Earned => new EchoSpawnerComponent(0f, ArenaHookTuning.EarnedMaxEchoes, 0, ArenaHookTuning.EchoDamage)
+            { ReplaySeconds = ArenaHookTuning.EarnedReplaySeconds },
+            _ => new EchoSpawnerComponent(classicInterval, ArenaHookTuning.MaxEchoes, ArenaHookTuning.EchoLoops, ArenaHookTuning.EchoDamage)
+        };
+
         /// <summary>Hooks only run over live play (the same gate as the weapons).</summary>
         public static bool IsSuspended(World world) =>
             ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaMetaSystem.IsHomeOpen(world) || ArenaPauseSystem.IsPaused(world) || ArenaRunSystem.IsGameOver(world);
@@ -203,7 +219,82 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Vector2 half = new Vector2(14f);
             if (world.TryGetComponent<ColliderComponent>(source, out var collider)) half = new Vector2(collider.Bounds.Width, collider.Bounds.Height) * .5f;
             world.AddComponent(echo, new ArenaEchoComponent(half));
+            if (world.TryGetComponent<EchoPlaybackComponent>(echo, out var playback) && playback.Silent)
+                world.AddComponent(echo, EchoHullComponent.Create(ArenaHookTuning.WakeHullRadius, ArenaHookTuning.WakeDamage, ArenaHookTuning.WakeTickSeconds, half));
             VectorAudioService.PlayRadioChirp();
+        }
+
+        /// <summary>What a WAKE hull can touch: living enemies and bosses, and (if <see cref="ArenaHookTuning.WakeErasesShots"/>) enemy shots.</summary>
+        public static IEnumerable<Entity> HullCandidates(World world)
+        {
+            foreach (var enemy in world.Query<ArenaEnemyComponent, PositionComponent>())
+            {
+                if (world.TryGetComponent<StatsComponent>(enemy, out var stats) && stats.IsDead) continue;
+                yield return enemy;
+            }
+            if (!ArenaHookTuning.WakeErasesShots) yield break;
+            foreach (var shot in world.Query<ArenaProjectileComponent, PositionComponent>())
+                if (!world.GetComponent<ArenaProjectileComponent>(shot).IsPlayerOwned) yield return shot;
+        }
+
+        /// <summary>
+        /// A WAKE hull touched something: enemy shots vanish, enemies take the hull damage (bosses
+        /// <see cref="ArenaHookTuning.WakeBossDamageScale"/> of it). Kill credit goes through ArenaDeathSystem later this frame.
+        /// </summary>
+        public static void OnHullTouch(World world, Entity hull, Entity target, float damage, StatsSystem statsSystem)
+        {
+            if (world.TryGetComponent<ArenaProjectileComponent>(target, out var shot))
+            {
+                if (!shot.IsPlayerOwned) world.RemoveEntity(target);
+            }
+            else
+            {
+                if (!world.TryGetComponent<StatsComponent>(target, out var stats) || stats.IsDead) return;
+                if (world.HasComponent<ArenaBossComponent>(target)) damage *= ArenaHookTuning.WakeBossDamageScale;
+                if (statsSystem != null) statsSystem.ApplyDamage(world, target, damage, hull);
+                else { stats.TakeDamage(damage); world.AddComponent(target, stats); }
+            }
+            if (world.TryGetComponent<ArenaEchoComponent>(hull, out var echo))
+            {
+                echo.HitFlash = 1f;
+                world.AddComponent(hull, echo);
+            }
+        }
+
+        /// <summary>
+        /// EARNED, each frame: kills since last frame charge the meter (<see cref="EchoSystem.AddCharge"/>); a drop in the
+        /// player's health shatters the echo and empties the meter. Returns true when a hit broke the chain.
+        /// </summary>
+        public static bool TrackEarned(World world, Entity player)
+        {
+            if (!world.HasComponent<EchoChargeComponent>(player)) { world.RemoveComponent<ArenaEchoWatchComponent>(player); return false; }
+            int kills = 0;
+            foreach (var run in world.Query<ArenaRunComponent>()) { kills = world.GetComponent<ArenaRunComponent>(run).Kills; break; }
+            float health = world.TryGetComponent<StatsComponent>(player, out var stats) ? stats.Health : 0f;
+            if (!world.TryGetComponent<ArenaEchoWatchComponent>(player, out var watch))
+            {
+                world.AddComponent(player, new ArenaEchoWatchComponent { LastKills = kills, LastHealth = health });
+                return false;
+            }
+            bool shattered = false;
+            if (health < watch.LastHealth - .001f)
+            {
+                var centers = world.Query<EchoPlaybackComponent>()
+                    .Where(e => world.GetComponent<EchoPlaybackComponent>(e).SourceId == player.Id).Select(e => Center(world, e)).ToList();
+                EchoSystem.Shatter(world, player);
+                foreach (var center in centers)
+                {
+                    var shatter = world.CreateEntity();
+                    world.AddComponent(shatter, new ArenaEchoShatterComponent { Center = center, Duration = ArenaHookTuning.EchoShatterSeconds });
+                }
+                if (centers.Count > 0) VectorAudioService.PlayUplinkPulse();
+                shattered = true;
+            }
+            else if (kills > watch.LastKills) EchoSystem.AddCharge(world, player, kills - watch.LastKills);
+            watch.LastKills = kills;
+            watch.LastHealth = health;
+            world.AddComponent(player, watch);
+            return shattered;
         }
 
         /// <summary>

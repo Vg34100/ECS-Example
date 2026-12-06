@@ -61,6 +61,43 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         }
 
         // ---------------- ECHOES ----------------
+        // Three variants (ArenaEchoMode): WAKE (default), EARNED, CLASSIC. CLASSIC was 2.5x free firepower (3 echoes at
+        // 50% copying every upgrade): the reworks make an echo something you steer (WAKE) or earn and keep (EARNED).
+        public static readonly string[] EchoModeNames = { "WAKE", "EARNED", "CLASSIC" };
+
+        // WAKE: no shots. The echo flies your last WakeReplaySeconds again; its hull hurts what it passes through.
+        /// <summary>A new wake echo every N seconds...</summary>
+        public const float WakeInterval = 8f;
+        /// <summary>...replaying the last N seconds once (shorter than the interval: a beat of quiet between echoes).</summary>
+        public const float WakeReplaySeconds = 7f;
+        /// <summary>Two can overlap only while one fades out and the next fades in.</summary>
+        public const int WakeMaxEchoes = 2;
+        /// <summary>Hull radius round the echo's centre (the ship is 28 px: a little wider so the line reads).</summary>
+        public const float WakeHullRadius = 18f;
+        /// <summary>Per touch: a Chaser/Seeker (2 HP) dies on contact, a Charger (6) needs three ticks, a Tank (15) eight.</summary>
+        public const float WakeDamage = 2f;
+        /// <summary>The same enemy is hurt at most once per this many seconds.</summary>
+        public const float WakeTickSeconds = .4f;
+        /// <summary>Bosses take this share of the hull damage (0.5 per tick: a scratch, not a boss killer).</summary>
+        public const float WakeBossDamageScale = .25f;
+        /// <summary>The hull erases enemy shots it touches: laying your wake behind you is also cover.</summary>
+        public const bool WakeErasesShots = true;
+        /// <summary>The future path drawn ahead of a wake echo: this many seconds (the rest stays hidden).</summary>
+        public const float WakePathAheadSeconds = 3.5f;
+        public const float EchoHitFlashSeconds = .25f;
+
+        // EARNED: a kill chain earns one shooting echo; a hit shatters it.
+        /// <summary>
+        /// Kills without being hit to earn an echo. Kills, not "15 s without a hit": a no-hit timer pays you for hiding
+        /// (kiting at range, idling between waves), kills pay you for engaging, and a hit resets the chain either way.
+        /// </summary>
+        public const int EarnedKillsNeeded = 10;
+        /// <summary>The earned echo loops your last N seconds until you are hit.</summary>
+        public const float EarnedReplaySeconds = 10f;
+        public const int EarnedMaxEchoes = 1;
+        public const float EchoShatterSeconds = .6f;
+
+        // CLASSIC (the original):
         /// <summary>An echo of the last N seconds every N seconds (sandbox choices; the first is the default).</summary>
         public static readonly float[] EchoIntervals = { 20f, 10f, 5f };
         public const float DefaultEchoInterval = 20f;
@@ -73,8 +110,13 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>Echo shots deal this share of the same shot's damage.</summary>
         public const float EchoDamage = .5f;
         public const float EchoSampleInterval = 1f / 60f;
-        /// <summary>ECHO amber (StorySpeaker.Echo).</summary>
-        public static readonly Color EchoColor = new Color(255, 186, 96);
+        /// <summary>
+        /// "You, in the past": a pale, faintly blue ghost of the white player ship. Was ECHO amber (255,186,96), which read as
+        /// a Seeker (245,156,89). No enemy is this pale and unsaturated (the palette is saturated reds, pinks, purples,
+        /// oranges, teals, blues and greens); the nearest are the Sweeper's grey rim (196,202,222, on a black, static body)
+        /// and THE CHORUS (246,244,255, Story only, where hooks never run). Bluer and paler than the cyan shape trail.
+        /// </summary>
+        public static readonly Color EchoColor = new Color(208, 220, 255);
         public const float EchoFadeSeconds = .5f;
 
         /// <summary>Fire slots recorded for echoes.</summary>

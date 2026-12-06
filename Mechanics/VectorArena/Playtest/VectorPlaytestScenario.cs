@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Systems;
 
 namespace ECS_Base.Mechanics.VectorArena.Playtest
@@ -24,7 +25,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// tutorial  queue the Arcade first-run tutorial (bots other than "tutorial" then skip it with [TAB])
     /// levelup open a level-up card every N seconds (fills the XP bar; for filming the upgrade cards)
     /// hook    PROTOTYPE hooks on for the Arcade run: shape, echo, or both (hook:shape+echo)
-    /// echoevery  seconds between echoes (and length replayed) instead of the default 20
+    /// echoevery  CLASSIC echoes: seconds between echoes (and length replayed) instead of the default 20
+    /// echomode   ECHOES variant: wake (default), earned or classic
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -42,6 +44,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private readonly HashSet<int> _scaledBosses = new HashSet<int>();
         private bool _hookShape, _hookEcho;
         private float _echoEvery;
+        private ArenaEchoMode? _echoMode;
         private bool _applied;
 
         public bool IsEmpty { get; private set; } = true;
@@ -91,6 +94,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         }
                         break;
                     case "echoevery": scenario._echoEvery = float.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "echomode":
+                        int mode = Array.FindIndex(ArenaHookTuning.EchoModeNames, n => string.Equals(n, value, StringComparison.OrdinalIgnoreCase));
+                        if (mode >= 0) scenario._echoMode = (ArenaEchoMode)mode; else scenario._problems.Add($"unknown echo mode {value}");
+                        break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
             }
@@ -120,11 +127,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     stats.MaxHealth = _health; stats.Health = _health;
                     world.AddComponent(player, stats);
                 }
-                if (_hookShape || _hookEcho || _echoEvery > 0f)
+                if (_hookShape || _hookEcho || _echoEvery > 0f || _echoMode.HasValue)
                     ArenaHooks.Set(world, hooks =>
                     {
                         hooks.ArcadeShape |= _hookShape; hooks.ArcadeEchoes |= _hookEcho;
                         if (_echoEvery > 0f) hooks.EchoIntervalOverride = _echoEvery;
+                        if (_echoMode.HasValue) hooks.EchoMode = _echoMode.Value;
                         return hooks;
                     });
                 if (_wave > 0)

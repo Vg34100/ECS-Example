@@ -733,6 +733,19 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             int echoes = world.Query<ECS_Base.Mechanics.Echoes.Components.EchoPlaybackComponent>().Count();
             if (echoes != _echoesLogged) { _echoesLogged = echoes; Log(world, time, $"echoes alive: {echoes}"); }
+            if (world.TryGetComponent<ECS_Base.Mechanics.Echoes.Components.EchoChargeComponent>(player, out var echoCharge) && (int)echoCharge.Charge != _echoChargeLogged)
+            {
+                _echoChargeLogged = (int)echoCharge.Charge;
+                Log(world, time, $"echo charge {_echoChargeLogged}/{echoCharge.Threshold:0}");
+            }
+            int hullTouches = 0;
+            foreach (var hull in world.Query<ECS_Base.Mechanics.Echoes.Components.EchoHullComponent>())
+                hullTouches += world.GetComponent<ECS_Base.Mechanics.Echoes.Components.EchoHullComponent>(hull).Touches;
+            if (hullTouches > 0 && hullTouches != _hullTouchesLogged && time >= _nextHullLog)
+            {
+                _hullTouchesLogged = hullTouches; _nextHullLog = time + 1f;
+                Log(world, time, $"wake hull touches (live echoes): {hullTouches}");
+            }
 
             if (time >= _nextReport)
             {
@@ -741,7 +754,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
         }
 
-        private int _loopsLogged, _echoesLogged;
+        private int _loopsLogged, _echoesLogged, _echoChargeLogged, _hullTouchesLogged;
+        private float _nextHullLog;
         private Vector2 _circleCenter;
         private float _circleRadius, _circleUntil = -1f, _circleSign = 1f;
 
