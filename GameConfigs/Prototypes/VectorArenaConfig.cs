@@ -189,7 +189,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
             // GRAZE: after ArenaCombatSystem, so shots that hit this frame are gone and never count.
             systemManager.AddSystem(new ECS_Base.Mechanics.Graze.Systems.GrazeSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.CanGraze,
-                ArenaFeatures.OnGraze, (w, player) => ArenaFeatures.OnMeterFull(w, player, statsSystem)));
+                ArenaFeatures.OnGraze, (w, player) => ArenaFeatures.OnMeterFull(w, player, statsSystem), ArenaFeatures.IsPhasing));
             systemManager.AddSystem(new ArenaStyleChainSystem());
             systemManager.AddSystem(new ArenaPickupSystem());
             // First-run Arcade tutorial (shared Tutorial mechanic, Vector steps). Before ArenaRunSystem: waves wait for it.

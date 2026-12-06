@@ -8,6 +8,8 @@ namespace ECS_Base.Mechanics.Graze.Components
     /// <see cref="OuterRadius"/>]. A shot that comes closer than the inner radius never counts (it hit, or would have).
     /// Grazes closer together than <see cref="MinInterval"/> still report (for sparks) but do not fill the meter.
     /// When the meter reaches <see cref="MeterMax"/> the system reports it full and empties it.
+    /// Phasing: while the prototype says the grazer is deliberately passing through shots (a dash with i-frames), a shot
+    /// that overlaps it (inside the inner radius) counts too, worth <see cref="PhaseWorth"/> (0 = never).
     /// </summary>
     public struct GrazerComponent
     {
@@ -23,9 +25,12 @@ namespace ECS_Base.Mechanics.Graze.Components
         public float MeterLock;
         /// <summary>Grazes that filled the meter (statistics).</summary>
         public int TotalGrazes;
+        /// <summary>Meter gained by a shot passed through while phasing (0 = phasing through shots never counts).</summary>
+        public float PhaseWorth;
 
-        public GrazerComponent(float innerRadius, float outerRadius, float meterMax, float minInterval)
+        public GrazerComponent(float innerRadius, float outerRadius, float meterMax, float minInterval, float phaseWorth = 0f)
         {
+            PhaseWorth = phaseWorth;
             InnerRadius = innerRadius;
             OuterRadius = outerRadius;
             Meter = 0f;
@@ -61,5 +66,9 @@ namespace ECS_Base.Mechanics.Graze.Components
         public bool Counted;
         /// <summary>The meter after this graze, 0-1 (1 = this graze filled it).</summary>
         public float Fill;
+        /// <summary>True: the shot passed through the grazer while it was phasing (worth <see cref="GrazerComponent.PhaseWorth"/>).</summary>
+        public bool Phased;
+        /// <summary>Meter this graze added (0 when not counted).</summary>
+        public float Worth;
     }
 }

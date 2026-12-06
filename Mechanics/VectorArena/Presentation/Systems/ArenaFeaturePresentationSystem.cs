@@ -5,6 +5,7 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Debris.Components;
 using ECS_Base.Mechanics.Graze.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
+using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Systems;
@@ -14,11 +15,13 @@ using Microsoft.Xna.Framework.Graphics;
 namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 {
     /// <summary>
-    /// PROTOTYPE general features, drawn. WRECKAGE pieces sit on the floor layer (under ships and shots, through
-    /// <see cref="DrawFloor"/>, which ArenaVisualSystem calls): a faint glow under a thin line in the wreck's dimmed colour,
-    /// flashing on a shot, flickering out crisply at the end. Over the world: shot impacts and pieces shattering, graze
-    /// sparks, the PULSE wave, and the GRAZE meter (a row of pips under the ship that breaks apart when it fires; during
-    /// OVERDRIVE it drains as the timer).
+    /// PROTOTYPE general features, drawn. WRECKS sit on the floor layer (under ships and shots, through
+    /// <see cref="DrawFloor"/>, which ArenaVisualSystem calls): the dead enemy's whole outline as a hollow wireframe (a
+    /// thin crisp line in its dimmed colour over a faint glow, a barely-there fill), flashing on a shot, dimming with
+    /// wear, flickering out crisply at the end. Over the world: shot impacts, a wreck shattering (its edges snap apart and
+    /// are gone in ~.3 s), graze sparks, the PULSE ring (snaps out to the damage radius), and the GRAZE meter (a row of
+    /// pips under the ship, above it near the bottom HUD cards, that breaks apart when it fires; during OVERDRIVE it
+    /// drains as the timer).
     /// </summary>
     public class ArenaFeaturePresentationSystem
     {
@@ -90,22 +93,54 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             return on ? popIn * (1f - .4f * t) : 0f;
         }
 
-        /// <summary>Wreckage on the floor layer: called by ArenaVisualSystem inside its world batch, before trails and ships.</summary>
+        /// <summary>Wrecks on the floor layer: called by ArenaVisualSystem inside its world batch, before trails and ships.</summary>
         public void DrawFloor(World world, SpriteBatch batch)
         {
             if (_pixel == null) return;
             bool steady = ArenaImpactFeedback.ReducedFlashing(world);
-            foreach (var entity in world.Query<DebrisSegmentComponent, ArenaWreckageComponent>())
+            foreach (var entity in world.Query<DebrisShapeComponent, ArenaWreckageComponent>())
             {
-                var segment = world.GetComponent<DebrisSegmentComponent>(entity);
+                var shape = world.GetComponent<DebrisShapeComponent>(entity);
                 var wreck = world.GetComponent<ArenaWreckageComponent>(entity);
-                float alpha = Visibility(segment.Age, segment.Lifetime, steady);
-                if (alpha <= 0f) continue;
+                float alpha = Visibility(shape.Age, shape.Lifetime, steady);
+                if (alpha <= 0f || shape.EdgeCount == 0) continue;
+                // A wreck dims a little with each shot it has stopped.
+                float worn = shape.Unbreakable || shape.HitsMax <= 0 ? 1f : MathHelper.Lerp(.55f, 1f, Math.Clamp((shape.HitsLeft - 1) / (float)Math.Max(1, shape.HitsMax - 1), 0f, 1f));
                 Color core = Color.Lerp(wreck.Color, Color.White, wreck.HitFlash * .7f);
-                // A piece dims a little with each shot it has stopped.
-                float worn = segment.Unbreakable ? 1f : MathHelper.Lerp(.6f, 1f, Math.Clamp(segment.HitsLeft / (float)ArenaWreckageTuning.HitsPerPiece, 0f, 1f));
-                DrawLine(batch, segment.A, segment.B, wreck.Color * (.16f * alpha), segment.HalfThickness * 2f + 5f);
-                DrawLine(batch, segment.A, segment.B, core * (.9f * alpha * worn), segment.HalfThickness * 2f);
+                if (shape.Closed) FillPolygon(batch, shape.Points, wreck.Color * (.07f * alpha));
+                for (int i = 0; i < shape.EdgeCount; i++)
+                {
+                    var (a, b) = shape.Edge(i);
+                    DrawLine(batch, a, b, wreck.Color * (.13f * alpha), ArenaWreckageTuning.LineWidth + 4f);
+                }
+                for (int i = 0; i < shape.EdgeCount; i++)
+                {
+                    var (a, b) = shape.Edge(i);
+                    DrawEdge(batch, a, b, core * (.92f * alpha * worn), ArenaWreckageTuning.LineWidth);
+                }
+            }
+        }
+
+        /// <summary>A faint flat fill (scanline, even-odd), one world pixel row at a time. Only for small shapes.</summary>
+        private void FillPolygon(SpriteBatch batch, Vector2[] points, Color color)
+        {
+            if (points.Length < 3 || color.A == 0) return;
+            float top = float.MaxValue, bottom = float.MinValue;
+            foreach (var p in points) { top = MathF.Min(top, p.Y); bottom = MathF.Max(bottom, p.Y); }
+            Span<float> crossings = stackalloc float[16];
+            for (float y = MathF.Floor(top) + .5f; y < bottom; y += 1f)
+            {
+                int n = 0;
+                for (int i = 0, j = points.Length - 1; i < points.Length && n < crossings.Length; j = i++)
+                {
+                    Vector2 a = points[i], b = points[j];
+                    if ((a.Y > y) == (b.Y > y)) continue;
+                    crossings[n++] = a.X + (y - a.Y) * (b.X - a.X) / (b.Y - a.Y);
+                }
+                var row = crossings.Slice(0, n);
+                row.Sort();
+                for (int k = 0; k + 1 < n; k += 2)
+                    batch.Draw(_pixel, new Vector2(row[k], y - .5f), null, color, 0f, Vector2.Zero, new Vector2(row[k + 1] - row[k], 1f), SpriteEffects.None, 0f);
             }
         }
 
@@ -123,18 +158,25 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 var burst = world.GetComponent<ArenaWreckageBurstComponent>(entity);
                 float t = burst.Duration > 0f ? burst.Time / burst.Duration : 1f;
                 float alpha = (1f - t) * (steady ? .5f : .9f);
-                if (burst.Shatter)
+                if (burst.Shatter && burst.Points != null && burst.Points.Length >= 2)
                 {
-                    // The piece snaps into three shorter bits that fly apart and shrink.
-                    Vector2 along = burst.B - burst.A, mid = (burst.A + burst.B) * .5f;
-                    Vector2 normal = along.LengthSquared() > .01f ? Vector2.Normalize(new Vector2(-along.Y, along.X)) : Vector2.UnitY;
-                    for (int i = 0; i < 3; i++)
+                    // The outline snaps: each edge breaks free, kicks outward from the centre and shrinks to nothing.
+                    // Bright for the first instant (the crack), then the pieces' own colour, gone by the end.
+                    int edges = burst.Closed ? burst.Points.Length : burst.Points.Length - 1;
+                    float kick = 1f - (1f - t) * (1f - t);
+                    Color color = Color.Lerp(burst.Color, Color.White, t < .15f ? .8f : .35f) * (t < .7f ? (steady ? .6f : 1f) : (1f - t) / .3f * (steady ? .6f : 1f));
+                    for (int i = 0; i < edges; i++)
                     {
-                        Vector2 a = burst.A + along * (i / 3f), b = burst.A + along * ((i + 1) / 3f);
-                        Vector2 c = (a + b) * .5f;
-                        Vector2 push = (c - mid) * .9f * t + normal * ((i - 1) * 7f * t);
-                        float shrink = 1f - .6f * t;
-                        DrawLine(_spriteBatch, c + (a - c) * shrink + push, c + (b - c) * shrink + push, Color.Lerp(burst.Color, Color.White, .5f) * alpha, 2f);
+                        Vector2 a = burst.Points[i], b = burst.Points[(i + 1) % burst.Points.Length];
+                        Vector2 mid = (a + b) * .5f;
+                        Vector2 out_ = mid - burst.A;
+                        out_ = out_.LengthSquared() > .01f ? Vector2.Normalize(out_) : Vector2.UnitY;
+                        Vector2 c = mid + out_ * 14f * kick;
+                        float turn = (i % 2 == 0 ? 1f : -1f) * .6f * kick;
+                        float shrink = 1f - .75f * t;
+                        Vector2 h = (b - a) * .5f * shrink;
+                        h = new Vector2(h.X * MathF.Cos(turn) - h.Y * MathF.Sin(turn), h.X * MathF.Sin(turn) + h.Y * MathF.Cos(turn));
+                        DrawLine(_spriteBatch, c - h, c + h, color, 1.5f);
                     }
                 }
                 else
@@ -143,7 +185,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                     {
                         float angle = i * MathF.Tau / 4f + .4f;
                         Vector2 dir = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-                        DrawLine(_spriteBatch, burst.A + dir * (2f + 7f * t), burst.A + dir * (5f + 9f * t), Color.White * alpha, 1.5f);
+                        DrawLine(_spriteBatch, burst.A + dir * (2f + 7f * t), burst.A + dir * (5f + 9f * t), Color.Lerp(burst.Color, Color.White, .6f) * alpha, 1.5f);
                     }
                 }
             }
@@ -154,6 +196,17 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 float t = spark.Time / ArenaGrazeTuning.SparkSeconds;
                 float alpha = (1f - t) * (spark.Counted ? 1f : .45f);
                 Vector2 side = new Vector2(-spark.Away.Y, spark.Away.X);
+                if (spark.Phased)
+                {
+                    // Dashed through it: a crisp four-point star where the shot was, worth two pips.
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float angle = i * MathF.PI / 2f + MathF.PI / 4f;
+                        Vector2 dir = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                        DrawLine(_spriteBatch, spark.Point + dir * (3f + 9f * t), spark.Point + dir * (9f + 12f * t), Color.Lerp(ArenaGrazeTuning.GrazeColor, Color.White, .5f) * alpha, 2f);
+                    }
+                    continue;
+                }
                 for (int i = -1; i <= 1; i++)
                 {
                     Vector2 dir = Vector2.Normalize(spark.Away + side * (i * .55f));
@@ -165,12 +218,16 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<ArenaGrazePulseComponent>())
             {
                 var pulse = world.GetComponent<ArenaGrazePulseComponent>(entity);
-                float t = pulse.Time / ArenaGrazeTuning.PulseRingSeconds;
-                float eased = 1f - (1f - t) * (1f - t);
-                float alpha = (1f - t) * (steady ? .45f : .85f);
-                DrawPolygonRing(pulse.Center, 30f + (ArenaGrazeTuning.PulseRingRadius - 30f) * eased, 16, ArenaGrazeTuning.PulseColor * alpha, 3f, t * .3f);
-                // The damage reach, a brief crisp outline.
-                if (t < .5f) DrawPolygonRing(pulse.Center, ArenaGrazeTuning.PulseRadius, 16, ArenaGrazeTuning.GrazeColor * ((1f - t * 2f) * alpha * .8f), 2f, 0f);
+                // Snaps out to the damage radius (ease-out), holds there crisp, then flickers off: it shows what it hit.
+                float grow = Math.Clamp(pulse.Time / ArenaGrazeTuning.PulseExpandSeconds, 0f, 1f);
+                float radius = 24f + (ArenaGrazeTuning.PulseRadius - 24f) * (1f - (1f - grow) * (1f - grow));
+                float left = ArenaGrazeTuning.PulseRingSeconds - pulse.Time;
+                bool on = left > .16f || steady || ((int)(left / .04f)) % 2 == 0;
+                if (!on) continue;
+                float alpha = steady ? Math.Clamp(left / .16f, 0f, 1f) * .7f : 1f;
+                DrawPolygonRing(pulse.Center, radius, 40, ArenaGrazeTuning.PulseColor * (.18f * alpha), 9f, 0f);
+                DrawPolygonRing(pulse.Center, radius, 40, ArenaGrazeTuning.PulseColor * (.95f * alpha), 2.5f, 0f);
+                if (grow < 1f) DrawPolygonRing(pulse.Center, radius * .62f, 40, ArenaGrazeTuning.GrazeColor * (.5f * alpha * (1f - grow)), 1.5f, 0f);
             }
 
             foreach (var player in world.Query<PlayerComponent, GrazerComponent>())
@@ -190,6 +247,10 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             int pips = Math.Max(1, (int)MathF.Round(grazer.MeterMax));
             float width = pips * ArenaGrazeTuning.PipWidth + (pips - 1) * ArenaGrazeTuning.PipGap;
             Vector2 origin = head + new Vector2(-width * .5f, ArenaGrazeTuning.MeterOffsetY);
+            // Near the bottom edge the row would hide behind the HUD cards: put it above the ship instead.
+            float cardsTop = UIScaling.HudPoint(new Vector2(VectorHudLayout.PrimaryCard.X, VectorHudLayout.PrimaryCard.Top), UIScaling.Scale).Y;
+            if (ArenaHooks.WorldToScreen(world, origin + new Vector2(0f, ArenaGrazeTuning.PipHeight)).Y > cardsTop - ArenaGrazeTuning.MeterFlipMargin)
+                origin.Y = head.Y - ArenaGrazeTuning.MeterOffsetY - ArenaGrazeTuning.PipHeight;
             bool overdrive = watch.OverdriveLeft > 0f;
             int lit = overdrive ? (int)MathF.Ceiling(watch.OverdriveLeft / ArenaGrazeTuning.OverdriveSeconds * pips) : (int)MathF.Floor(grazer.Meter + 1e-4f);
             float presence = lit > 0 || overdrive ? 1f : Math.Clamp(1f - (watch.SinceGraze - ArenaGrazeTuning.MeterIdleFadeSeconds) / .6f, 0f, 1f);
@@ -228,6 +289,15 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 float a0 = turn + i * MathF.Tau / sides, a1 = turn + (i + 1) * MathF.Tau / sides;
                 DrawLine(_spriteBatch, center + new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * radius, center + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * radius, color, thickness);
             }
+        }
+
+        /// <summary>A line extended by half its thickness at both ends, so the corners of an outline meet cleanly.</summary>
+        private void DrawEdge(SpriteBatch batch, Vector2 start, Vector2 end, Color color, float thickness)
+        {
+            Vector2 delta = end - start;
+            if (delta.LengthSquared() < .01f) return;
+            Vector2 extend = Vector2.Normalize(delta) * thickness * .5f;
+            DrawLine(batch, start - extend, end + extend, color, thickness);
         }
 
         private void DrawLine(SpriteBatch batch, Vector2 start, Vector2 end, Color color, float thickness)

@@ -351,8 +351,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.EchoMode => "EARNED (default): 10 kills without a hit earn one ghost that loops your last 10 s, shooting at half damage, until you are hit. WAKE: every 8 s a ghost flies your last 7 s again without shooting; it hurts enemies it passes through and erases enemy shots. CLASSIC: the original (timed, shooting, up to 3).",
             Tool.EchoEvery => "CLASSIC mode only: how often an echo spawns, and how long a stretch it replays.",
             Tool.HookRewrite => "Prototype. Hold REWRITE next to an enemy to switch it to your side; healthier enemies take longer. It keeps fighting the way it did, for you. Up to 3 at once, and they wear out.",
-            Tool.Graze => "Prototype. Enemy shots that pass close without hitting fill the pips under your ship; a full row fires on its own. PULSE: clears every enemy shot and hurts enemies near you. OVERDRIVE: faster weapons for 6 s.",
-            Tool.Wreckage => "Prototype. Destroyed enemies break into pieces of their outline for 8 s. Enemy shots stop on them (each piece takes 3), your shots and your ship pass through, enemies steer round them.",
+            Tool.Graze => "Prototype. Enemy shots that pass close without hitting fill the pips under your ship; dashing through a shot fills 2. A full row fires on its own. PULSE (default): clears every enemy shot and hurts enemies near you. OVERDRIVE: faster weapons for 6 s.",
+            Tool.Wreckage => "Prototype. A destroyed enemy leaves its hollow outline for 8 s. Enemy shots stop on it (it shatters after 4), your shots and your ship pass through, enemies steer round it.",
             _ => "The wave counter (HUD and music). Waves do not run in the sandbox."
         };
 
