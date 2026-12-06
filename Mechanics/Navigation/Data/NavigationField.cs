@@ -21,6 +21,8 @@ namespace ECS_Base.Mechanics.Navigation.Data
         private float[,] _graphDistance = new float[0, 0];
 
         public List<Rectangle> Walls { get; private set; } = new();
+        /// <summary>Local-avoidance obstacles (<see cref="Components.NavigationObstacleComponent"/>): steered round, never routed or sight-blocking.</summary>
+        public List<Rectangle> Obstacles { get; private set; } = new();
         public Rectangle Bounds { get; private set; }
         public IReadOnlyList<Vector2> Corners => _corners;
 
@@ -43,6 +45,9 @@ namespace ECS_Base.Mechanics.Navigation.Data
             _corners = BuildCorners(walls, bounds);
             _graphDistance = BuildVisibilityGraph(_corners, walls);
         }
+
+        /// <summary>Replaces the local-avoidance obstacles (cheap: no graph rebuild).</summary>
+        public void SetObstacles(List<Rectangle> obstacles) => Obstacles = obstacles ?? new List<Rectangle>();
 
         public bool HasLineOfSight(Vector2 from, Vector2 to) => HasLineOfSight(from, to, Walls);
 
@@ -135,16 +140,17 @@ namespace ECS_Base.Mechanics.Navigation.Data
             return AvoidWalls(position, chosenDir, bodyRadius, target);
         }
 
-        /// <summary>Bends <paramref name="direction"/> along any wall the agent is touching and keeps it inside the bounds.</summary>
+        /// <summary>Bends <paramref name="direction"/> along any wall or obstacle the agent is touching and keeps it inside the bounds.</summary>
         public Vector2 AvoidWalls(Vector2 position, Vector2 direction, float bodyRadius, Vector2 target)
         {
             if (direction.LengthSquared() < 0.001f) return direction;
             Vector2 result = direction;
 
             float touchDist = bodyRadius + 8f;
-            for (int i = 0; i < Walls.Count; i++)
+            int wallCount = Walls.Count;
+            for (int i = 0; i < wallCount + Obstacles.Count; i++)
             {
-                var wall = Walls[i];
+                var wall = i < wallCount ? Walls[i] : Obstacles[i - wallCount];
                 float nearX = MathHelper.Clamp(position.X, wall.Left, wall.Right);
                 float nearY = MathHelper.Clamp(position.Y, wall.Top, wall.Bottom);
                 Vector2 diff = position - new Vector2(nearX, nearY);

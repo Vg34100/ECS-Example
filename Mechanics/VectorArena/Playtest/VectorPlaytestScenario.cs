@@ -27,6 +27,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// hook    PROTOTYPE hooks on for the Arcade run: shape, echo, or both (hook:shape+echo)
     /// echoevery  CLASSIC echoes: seconds between echoes (and length replayed) instead of the default 20
     /// echomode   ECHOES variant: wake (default), earned or classic
+    /// graze   GRAZE feature on for the Arcade run with this payoff: pulse or overdrive (graze:off = off)
+    /// wreckage   WRECKAGE feature on for the Arcade run
+    /// grazefill  GRAZE meter starts with this many pips (footage: the dodging bots rarely skim shots, so a payoff can take a minute)
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -45,6 +48,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _hookShape, _hookEcho;
         private float _echoEvery;
         private ArenaEchoMode? _echoMode;
+        private ArenaGrazeMode? _graze;
+        private bool _wreckage;
+        private int _grazeFill;
+        private bool _grazeFilled;
         private bool _applied;
 
         public bool IsEmpty { get; private set; } = true;
@@ -98,6 +105,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         int mode = Array.FindIndex(ArenaHookTuning.EchoModeNames, n => string.Equals(n, value, StringComparison.OrdinalIgnoreCase));
                         if (mode >= 0) scenario._echoMode = (ArenaEchoMode)mode; else scenario._problems.Add($"unknown echo mode {value}");
                         break;
+                    case "graze":
+                        int grazeMode = Array.FindIndex(ArenaGrazeTuning.ModeNames, n => string.Equals(n, value, StringComparison.OrdinalIgnoreCase));
+                        if (grazeMode >= 0) scenario._graze = (ArenaGrazeMode)grazeMode; else scenario._problems.Add($"unknown graze payoff {value}");
+                        break;
+                    case "grazefill": scenario._grazeFill = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "wreckage": scenario._wreckage = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
             }
@@ -135,6 +148,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         if (_echoMode.HasValue) hooks.EchoMode = _echoMode.Value;
                         return hooks;
                     });
+                if (_graze.HasValue || _wreckage)
+                    ArenaFeatures.Set(world, features =>
+                    {
+                        if (_graze.HasValue) features.ArcadeGraze = _graze.Value;
+                        features.ArcadeWreckage |= _wreckage;
+                        return features;
+                    });
                 if (_wave > 0)
                     foreach (var runEntity in world.Query<ArenaRunComponent>())
                     {
@@ -145,6 +165,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 yield return "scenario applied";
                 _nextSpawn = time;
                 _nextLevelUp = time + _levelUpEvery;
+            }
+            if (_grazeFill > 0 && !_grazeFilled && world.TryGetComponent<ECS_Base.Mechanics.Graze.Components.GrazerComponent>(player, out var grazer))
+            {
+                _grazeFilled = true;
+                grazer.Meter = Math.Min(_grazeFill, grazer.MeterMax - 1f);
+                world.AddComponent(player, grazer);
+                yield return $"scenario graze meter {grazer.Meter:0}";
             }
             if (_bossHealth > 0f)
                 foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>().ToList())

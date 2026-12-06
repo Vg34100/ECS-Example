@@ -751,6 +751,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             {
                 _nextReport = time + 5f;
                 Log(world, time, $"enemies={enemies} nearest={(enemies > 0 ? nearestDist : 0):0} hp={_lastHealth:0.#}");
+                if (ArenaFeatures.TryGet(world, out _, out var features) && (ArenaFeatures.GrazeMode(world) != ArenaGrazeMode.Off || ArenaFeatures.IsWreckageOn(world)))
+                {
+                    int grazes = 0; float meter = 0f;
+                    foreach (var grazer in world.Query<ECS_Base.Mechanics.Graze.Components.GrazerComponent>())
+                    { var g = world.GetComponent<ECS_Base.Mechanics.Graze.Components.GrazerComponent>(grazer); grazes += g.TotalGrazes; meter = g.Meter; }
+                    Log(world, time, $"features: grazes={grazes} meter={meter:0} payoffs={features.GrazePayoffs} wreckage={ECS_Base.Mechanics.Debris.Systems.DebrisSystem.Count(world)} blocked={features.WreckBlocks}");
+                }
             }
         }
 
