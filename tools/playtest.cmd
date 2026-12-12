@@ -16,7 +16,7 @@ if "%ECS_PLAYTEST_DIR%"=="" set ECS_PLAYTEST_DIR=A:\tmp\ecs-playtest
 if "%ECS_FFMPEG%"=="" if exist "C:\Program Files\PySceneDetect\ffmpeg.exe" set ECS_FFMPEG=C:\Program Files\PySceneDetect\ffmpeg.exe
 set OUT=%ECS_PLAYTEST_DIR%\%NAME%
 if not exist "%OUT%" mkdir "%OUT%"
-cd /d "%~dp0..\bin\Debug\net6.0"
+cd /d "%~dp0..\bin\Debug\net10.0"
 set EXTRA=%5 %6 %7 %8 %9
 set RUN=ECS-Base.exe %CONFIG% --record "%OUT%\%NAME%.mp4" --seconds %SECONDS% --bot %BOT% %EXTRA%
 rem Runs on a separate invisible desktop (no window, no taskbar button, no focus change) unless --show is given.
