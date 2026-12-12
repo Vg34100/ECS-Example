@@ -183,7 +183,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                     int textX = well.Right + 9;
                     float x = textX;
                     if (!string.IsNullOrEmpty(display.KeyLabel)) x += DrawKeycapAt(spriteBatch, font, new Vector2(x, b.Y + 8), display.KeyLabel, 16, TextAlignment.Left) + 6;
-                    DrawText(spriteBatch, font, display.Hint, new Vector2(x, b.Y + 9), HudLabel, .68f);
+                    // The READY tag shares this line (right-aligned): while it shows, the hint steps aside if they would touch.
+                    bool readyCollides = font != null && pulse > 0f && !string.IsNullOrEmpty(display.Hint)
+                        && x + UIFonts.Measure(font, display.Hint, .68f).X + 6f > b.Right - 8 - UIFonts.Measure(font, "READY", .68f).X;
+                    if (!readyCollides) DrawText(spriteBatch, font, display.Hint, new Vector2(x, b.Y + 9), HudLabel, .68f);
                     float nameRight = showSeconds ? UICooldownReadout.SecondsBox(b, false).X - 6 : b.Right - 8;
                     DrawFittedText(spriteBatch, font, display.Label, new Vector2(textX, b.Y + 30), nameRight - textX, charging ? new Color(150, 158, 174) : Color.White, .86f);
                 }

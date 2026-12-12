@@ -1179,7 +1179,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private void DrawLine(Vector2 start, Vector2 end, Color color, float thickness)
         {
             Vector2 delta = end - start;
-            _spriteBatch.Draw(_pixel, start, null, color, MathF.Atan2(delta.Y, delta.X), Vector2.Zero, new Vector2(delta.Length(), thickness), SpriteEffects.None, 0f);
+            // Centred on the segment (origin y .5): thick lines like the Sweeper beam grow evenly to both sides.
+            _spriteBatch.Draw(_pixel, start, null, color, MathF.Atan2(delta.Y, delta.X), new Vector2(0f, .5f), new Vector2(delta.Length(), thickness), SpriteEffects.None, 0f);
         }
     }
 

@@ -144,7 +144,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (role == ArenaEnemyRole.Sweeper)
             {
                 Entity first = null;
-                foreach (Vector2 end in PickSweeperLanes(arena, playerPosition, CountSweeperEnds(world), WorldRandom.Get(world)))
+                foreach (Vector2 end in PickSweeperLanes(arena, playerPosition, CountSweeperEnds(world), WorldRandom.Get(world), SweeperEndPositions(world, arena)))
                 {
                     var spawned = SpawnSweeperPair(world, end, SweeperPartnerEnd(arena, end));
                     first ??= spawned;
@@ -159,7 +159,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (role == ArenaEnemyRole.Sweeper)
             {
-                var lanes = PickSweeperLanes(arena, playerPosition, CountSweeperEnds(world), WorldRandom.Get(world));
+                var lanes = PickSweeperLanes(arena, playerPosition, CountSweeperEnds(world), WorldRandom.Get(world), SweeperEndPositions(world, arena));
                 foreach (Vector2 end in lanes)
                 {
                     var pendingPair = world.CreateEntity();
@@ -236,7 +236,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// One vertical lane, one horizontal lane, or both (a cross), kept clear of the player's current row/column.
         /// Empty when there is no room left under <see cref="MaxSweeperEnds"/>.
         /// </summary>
-        internal static List<Vector2> PickSweeperLanes(Rectangle arena, Vector2 playerPosition, int existingEnds, Random random = null)
+        internal static List<Vector2> PickSweeperLanes(Rectangle arena, Vector2 playerPosition, int existingEnds, Random random = null, IReadOnlyList<Vector2> existingLaneEnds = null)
         {
             var lanes = new List<Vector2>();
             int freePairs = Math.Max(0, (MaxSweeperEnds - existingEnds) / 2);
@@ -246,21 +246,55 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool vertical = roll < .4 || (roll >= .8 && freePairs >= 2);
             bool horizontal = (roll >= .4 && roll < .8) || (roll >= .8 && freePairs >= 2);
             if (!vertical && !horizontal) vertical = true;
-            if (vertical) lanes.Add(new Vector2(PickLaneCoordinate(arena.Left + 120, arena.Right - 120, playerPosition.X, 110f, random), arena.Top + SweeperInset));
-            if (horizontal) lanes.Add(new Vector2(arena.Left + SweeperInset, PickLaneCoordinate(arena.Top + 90, arena.Bottom - 90, playerPosition.Y, 90f, random)));
+            // Existing lanes of the same direction are kept LaneSpacing apart, so two pairs never stack into one blurred double beam.
+            var takenX = new List<float>(); var takenY = new List<float>();
+            if (existingLaneEnds != null)
+                foreach (Vector2 end in existingLaneEnds)
+                {
+                    if (MathF.Abs(end.Y - (arena.Top + SweeperInset)) < 1f || MathF.Abs(end.Y - (arena.Bottom - SweeperInset)) < 1f) takenX.Add(end.X);
+                    else takenY.Add(end.Y);
+                }
+            if (vertical) lanes.Add(new Vector2(PickLaneCoordinate(arena.Left + 120, arena.Right - 120, playerPosition.X, 110f, random, takenX), arena.Top + SweeperInset));
+            if (horizontal) lanes.Add(new Vector2(arena.Left + SweeperInset, PickLaneCoordinate(arena.Top + 90, arena.Bottom - 90, playerPosition.Y, 90f, random, takenY)));
             return lanes;
         }
 
-        private static float PickLaneCoordinate(int min, int max, float avoid, float clearance, Random random)
+        internal const float LaneSpacing = 80f;
+
+        private static float PickLaneCoordinate(int min, int max, float avoid, float clearance, Random random, List<float> taken = null)
         {
             if (min >= max) return (min + max) * .5f;
-            float value = min;
-            for (int attempt = 0; attempt < 20; attempt++)
+            float value = min, best = min, bestScore = float.MinValue;
+            for (int attempt = 0; attempt < 30; attempt++)
             {
                 value = random.Next(min, max);
-                if (MathF.Abs(value - avoid) >= clearance) break;
+                bool clearOfPlayer = MathF.Abs(value - avoid) >= clearance;
+                float gap = float.MaxValue;
+                if (taken != null) foreach (float t in taken) gap = MathF.Min(gap, MathF.Abs(value - t));
+                if (clearOfPlayer && gap >= LaneSpacing) return value;
+                // Fallback: the candidate furthest from other lanes (player clearance second).
+                float score = MathF.Min(gap, 1000f) + (clearOfPlayer ? 500f : 0f);
+                if (score > bestScore) { bestScore = score; best = value; }
             }
-            return value;
+            return best;
+        }
+
+        /// <summary>Positions of live and pending Sweeper ends (lane starts and partners), for lane spacing.</summary>
+        private static List<Vector2> SweeperEndPositions(World world, Rectangle arena)
+        {
+            var ends = new List<Vector2>();
+            foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>())
+            {
+                if (world.GetComponent<ArenaEnemyComponent>(entity).Role != ArenaEnemyRole.Sweeper || world.GetComponent<StatsComponent>(entity).IsDead) continue;
+                Vector2 size = ArenaArchetypes.Enemy(ArenaEnemyRole.Sweeper).Size;
+                ends.Add(world.GetComponent<PositionComponent>(entity).Value + size / 2f);
+            }
+            foreach (var pending in world.Query<ArenaPendingSpawnComponent>())
+            {
+                var p = world.GetComponent<ArenaPendingSpawnComponent>(pending);
+                if (p.Role == ArenaEnemyRole.Sweeper) ends.Add(p.Position);
+            }
+            return ends;
         }
 
         private static int CountSweeperEnds(World world)
