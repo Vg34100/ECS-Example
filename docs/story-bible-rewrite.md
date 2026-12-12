@@ -1,6 +1,6 @@
-# VECTOR: Story revision around REWRITE (PROPOSAL, 2026-12-12, awaiting approval)
+# VECTOR: Story revision around REWRITE (APPROVED 2026-12-12)
 
-Builds on `story-bible.md` (approved 2026-12-04). Same 3 acts, 15 missions, voices, bosses and twist. What changes: REWRITE becomes the thread that runs through every mission, and ships are units you take back from the Chorus. Nothing in code changes until this is approved.
+Builds on `story-bible.md` (approved 2026-12-04); where they differ, this revision wins. Same 3 acts, 15 missions, voices, bosses and twist. What changes: REWRITE becomes the thread that runs through every mission, and ships are units you take back from the Chorus. The user approved it 2026-12-12 ("i think i approve").
 
 ## Why REWRITE fits the story
 
