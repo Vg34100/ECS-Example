@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.Campaign.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Combat.Components;
+using ECS_Base.Mechanics.Conversion.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Navigation.Components;
@@ -20,11 +22,17 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Story.Missions
 {
-    /// <summary>M01 SIGNAL WAKE: sync three pylons while first responders arrive, then reach the exit gate.
-    /// Radio ids: pylon-1, pylon-2, pylon-3, pylons-done.</summary>
+    /// <summary>M01 SIGNAL WAKE: sync three pylons while first responders arrive, then reach the exit gate. After the second
+    /// pylon NOVA hands REWRITE over and a damaged Chaser waits by pylon 3: one rewrite is needed to finish.
+    /// Radio ids: pylon-1, pylon-2 (the handover), rewritten, pylons-done.</summary>
     public sealed class SignalWakeMission : StoryMissionScript
     {
         public static readonly Vector2 ExitPoint = new(1820, 540);
+        /// <summary>Where the damaged Chaser waits (just outside pylon 3's ring, on the way in).</summary>
+        public static readonly Vector2 WaitingShapePoint = new(1480, 700);
+        /// <summary>Pylons synced before NOVA hands REWRITE over.</summary>
+        public const int HandoverAfterPylons = 2;
+        public const int RewritesNeeded = 1;
 
         public override void Build(World world, StoryBuildContext c)
         {
@@ -49,7 +57,16 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             var s = story;
             var (captured, total) = StoryKit.UpdatePylons(world, new Color(255, 235, 120), beat => StoryRadio.Fire(world, ref s, "pylon-" + beat));
             story = s;
-            if (total > 0 && captured >= total)
+            // The handover (pylon-2's line): REWRITE unlocks and a damaged Chaser waits by pylon 3.
+            if (captured >= HandoverAfterPylons && story.Stage == 0)
+            {
+                story.Stage = 1;
+                StoryRewrite.Unlock(ref story);
+                StoryRewrite.SpawnHeldShape(world, ArenaEnemyRole.Chaser, WaitingShapePoint, ArenaRewriteTuning.WaitingShapeHealth, caged: false, Color.White);
+            }
+            if (story.Rewrites >= RewritesNeeded) StoryRadio.Fire(world, ref story, "rewritten");
+            bool rewriteDone = story.Rewrites >= RewritesNeeded;
+            if (total > 0 && captured >= total && rewriteDone)
             {
                 if (!StoryKit.HasExit(world))
                 {
@@ -66,15 +83,46 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return StoryKit.HasExit(world) && StoryKit.PlayerReachedExit(world) ? StoryUpdate.Complete : StoryUpdate.Continue;
         }
 
-        public override MissionObjective Objective(World world, ArenaStoryComponent story) => StoryKit.HasExit(world)
-            ? new MissionObjective("REACH THE EXIT GATE").Exit(world)
-            : new MissionObjective("SYNC THE PYLONS").Zones(world, "PYLONS");
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
+        {
+            if (StoryKit.HasExit(world)) return new MissionObjective("REACH THE EXIT GATE").Exit(world);
+            bool handedOver = story.Stage > 0 || story.RewriteUnlocked;
+            var (captured, total, _) = StoryKit.ZoneProgress(world);
+            bool pylonsDone = total > 0 && captured >= total;
+            var objective = new MissionObjective(pylonsDone && handedOver ? "REWRITE 1 SHAPE" : "SYNC THE PYLONS");
+            if (!pylonsDone) objective.Zones(world, "PYLONS");
+            if (handedOver) objective.Counter("REWRITE 1 SHAPE", Math.Min(story.Rewrites, RewritesNeeded), RewritesNeeded);
+            return objective;
+        }
     }
 
-    /// <summary>M02 DEBRIS RUN: a 3600 px trench with two blast gates (shoot their generators) and a blinking laser.
+    /// <summary>M02 DEBRIS RUN: a 3600 px trench with two blast gates (shoot their generators) and a blinking laser. A
+    /// Shielder stands in front of each generator (it cannot be hurt while its Shielder lives): shoot the Shielder, or
+    /// rewrite it and it escorts you down the trench, in front of you, taking shots (optional).
     /// Radio ids: gate-1-open, gate-2-open (plus area triggers in the data).</summary>
     public sealed class DebrisRunMission : StoryMissionScript
     {
+        public override void Start(World world, ref ArenaStoryComponent story, StoryMission mission)
+        {
+            foreach (var node in StoryKit.NodeEntities(world, 0)) SpawnGateShielder(world, node);
+        }
+
+        /// <summary>A Shielder guarding a generator: it stands between the generator and you (bodyguard side) and shields it.</summary>
+        public static Entity SpawnGateShielder(World world, Entity generator)
+        {
+            Vector2 at = ArenaWorld.GetCenter(world, generator, world.GetComponent<PositionComponent>(generator).Value) + new Vector2(-50f, 0f);
+            var shielder = ArenaRunSystem.SpawnEnemyAt(world, ArenaEnemyRole.Shielder, at);
+            if (shielder == null) return null;
+            if (world.TryGetComponent<EscortAllyComponent>(shielder, out var escort))
+            {
+                escort.AllyId = generator.Id;
+                escort.GuardInFront = true;
+                world.AddComponent(shielder, escort);
+            }
+            world.AddComponent(shielder, new ArenaStoryGateGuardComponent());
+            return shielder;
+        }
+
         public static readonly Vector2 LaserStart = new(2074, 204), LaserEnd = new(2074, 516);
         public const float LaserCycle = 3.2f, LaserOn = 1.4f;
 
@@ -135,7 +183,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     }
 
     /// <summary>M03 RELAY SIEGE: destroy two carrier pods while keeping the relay alive, then hold it for 40 s.
-    /// Radio ids: relay-damaged, carriers-down. Fails when the relay reaches 0%.</summary>
+    /// Rewritten drones hunt the attackers (they no longer drain the relay); carriers cannot be rewritten.
+    /// Radio ids: relay-damaged, carriers-down, rewrite-cap. Fails when the relay reaches 0%.</summary>
     public sealed class RelaySiegeMission : StoryMissionScript
     {
         public static readonly Vector2 RelayPosition = new(1188, 788);
@@ -226,6 +275,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 world.AddComponent(carrierEntity, carrier);
             }
 
+            // The cap, said once: at the first rewrite (or on a timer in the data, if none comes).
+            if (story.Rewrites > 0) StoryRadio.Fire(world, ref story, "rewrite-cap");
+
             int livingCarriers = StoryKit.LivingCarriers(world);
             if (livingCarriers == 0 && !story.FinaleCollapseStarted)
             {
@@ -260,12 +312,31 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         }
     }
 
-    /// <summary>M04 THE FORK. Route 0 ASSAULT: destroy three sub-cores behind laser gates. Route 1 RESCUE: sync three survivor pods.
-    /// Both end at an extraction gate. Radio ids: core-1, core-2, cores-done / pod-1, pod-2, pod-3, pods-done.</summary>
+    /// <summary>M04 THE FORK. Route 0 ASSAULT: destroy three sub-cores behind laser gates. Route 1 RESCUE: rewrite six captive
+    /// shapes held in cages (a caged captive is still and cannot be shot: only REWRITE frees it). Both end at an
+    /// extraction gate. Radio ids: core-1, core-2, cores-done / cages, captives-3, captives-done.</summary>
     public sealed class ForkMission : StoryMissionScript
     {
         public const int Assault = 0, Rescue = 1;
         public static readonly Vector2 ExitPoint = new(3050, 900);
+        /// <summary>RESCUE: the six cages, two per bay, and who is held in each.</summary>
+        public static readonly Vector2[] Cages =
+        {
+            new(980, 1250), new(1180, 640), new(1760, 520), new(1960, 1240), new(2560, 1280), new(2760, 620),
+        };
+        public static readonly ArenaEnemyRole[] Captives =
+        {
+            ArenaEnemyRole.Chaser, ArenaEnemyRole.Shooter, ArenaEnemyRole.Seeker, ArenaEnemyRole.Tank, ArenaEnemyRole.Sprayer, ArenaEnemyRole.Shooter,
+        };
+        public static readonly Color CageColor = new(90, 230, 170);
+        public static int CaptiveCount => Cages.Length;
+
+        public override void Start(World world, ref ArenaStoryComponent story, StoryMission mission)
+        {
+            if (story.Route != Rescue) return;
+            for (int i = 0; i < Cages.Length; i++)
+                StoryRewrite.SpawnHeldShape(world, Captives[i % Captives.Length], Cages[i], ArenaRewriteTuning.CaptiveHealth, caged: true, CageColor);
+        }
 
         public override void Build(World world, StoryBuildContext c)
         {
@@ -276,9 +347,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 StoryKit.AddWall(world, new Rectangle(700, 300, 50, 600), wall);
                 StoryKit.AddWall(world, new Rectangle(1500, 900, 50, 600), wall);
                 StoryKit.AddWall(world, new Rectangle(2300, 300, 50, 600), wall);
-                StoryKit.AddPylon(world, c, new Vector2(950, 1250), 0);
-                StoryKit.AddPylon(world, c, new Vector2(1750, 550), 1);
-                StoryKit.AddPylon(world, c, new Vector2(2550, 1250), 2);
+                // The six cages are spawned with their captives in Start (they are shapes, cleared like enemies).
             }
             else
             {
@@ -297,7 +366,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         }
 
         public override CampaignObjectiveComponent CreateObjective(int route) =>
-            new(route == Rescue ? CampaignObjectiveType.Capture : CampaignObjectiveType.Eliminate, 3);
+            new(route == Rescue ? CampaignObjectiveType.Capture : CampaignObjectiveType.Eliminate, route == Rescue ? CaptiveCount : 3);
 
         public override StoryUpdate Update(World world, ref ArenaStoryComponent story, StoryMission mission, float deltaTime)
         {
@@ -305,9 +374,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             int done, total;
             if (rescue)
             {
-                var s = story;
-                (done, total) = StoryKit.UpdatePylons(world, new Color(120, 255, 180), beat => StoryRadio.Fire(world, ref s, "pod-" + beat));
-                story = s;
+                // Freed = rewritten out of a cage (counted when the rewrite lands, so it holds after the ally wears out).
+                done = Math.Min(story.CaptivesFreed, CaptiveCount); total = CaptiveCount;
+                if (done >= total / 2) StoryRadio.Fire(world, ref story, "captives-3");
             }
             else
             {
@@ -320,7 +389,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (total > 0 && done >= total && !StoryKit.HasExit(world))
             {
                 StoryKit.AddExit(world, ExitPoint);
-                StoryRadio.Fire(world, ref story, rescue ? "pods-done" : "cores-done");
+                StoryRadio.Fire(world, ref story, rescue ? "captives-done" : "cores-done");
                 if (!rescue) StoryKit.Explosion(1.5f);
             }
 
@@ -336,19 +405,50 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
             if (StoryKit.HasExit(world)) return new MissionObjective("REACH THE EXTRACTION GATE").Exit(world);
-            if (story.Route == Rescue) return new MissionObjective("RESCUE THE SURVIVORS").Zones(world, "PODS");
+            if (story.Route == Rescue) return new MissionObjective("REWRITE THE CAPTIVES").Counter("CAPTIVES FREED", Math.Min(story.CaptivesFreed, CaptiveCount), CaptiveCount);
             var (living, total) = StoryKit.Nodes(world, 2);
             return new MissionObjective("DESTROY THE SUB-CORES").Counter("SUB-CORES", total - living, total);
         }
     }
 
-    /// <summary>M05 THE WATCHER: break two shield pylons, kill the Watcher, then escape the meltdown in 35 s.
+    /// <summary>M05 THE WATCHER: break or rewrite two shield pylons, kill the Watcher, then escape the meltdown in 35 s.
+    /// A rewritten pylon stops shielding and its beam burns the Watcher (even through the shield). At 50% the Watcher
+    /// rebuilds the pylons it lost (rewritten ones stay yours: "whoever writes last").
     /// The Watcher follows THE FORK's route (rescue = tougher, slower; assault = lighter, faster).
     /// Radio ids: shield-down, boss-50, meltdown. Fails when the meltdown timer runs out.</summary>
     public sealed class WatcherMission : StoryMissionScript
     {
         public const float EscapeSeconds = 35f;
         public static readonly Vector2 ExitPoint = new(1200, 240);
+        public static readonly Vector2[] PylonPoints = { new(725, 1100), new(1675, 1100) };
+        public const float PylonHealth = 85f, RebuiltPylonHealth = 45f;
+        public static readonly Color PylonColor = new(255, 90, 140);
+
+        private static Entity AddShieldPylon(World world, int index, float health)
+        {
+            var pylon = StoryKit.AddNode(world, PylonPoints[index], nodeKind: 3, index: index, maxHealth: health, PylonColor, size: 44f);
+            world.AddComponent(pylon, new RewritableComponent(ArenaObjectRewrites.ShieldPylon));
+            return pylon;
+        }
+
+        /// <summary>Pylons still shielding the Watcher (standing and not rewritten).</summary>
+        public static List<Entity> ShieldingPylons(World world) =>
+            StoryKit.NodeEntities(world, 3).Where(p => !world.HasComponent<RewrittenObjectComponent>(p)).ToList();
+
+        /// <summary>Rewritten pylons (their beams burn the Watcher).</summary>
+        public static List<Entity> RewrittenPylons(World world) =>
+            StoryKit.NodeEntities(world, 3).Where(p => world.HasComponent<RewrittenObjectComponent>(p)).ToList();
+
+        /// <summary>The living Watcher, or null.</summary>
+        public static Entity Watcher(World world)
+        {
+            foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>())
+            {
+                var stats = world.GetComponent<StatsComponent>(boss);
+                if (!stats.IsDead && stats.Health > 0f && world.GetComponent<ArenaBossComponent>(boss).Kind == ArenaBossKind.Eye) return boss;
+            }
+            return null;
+        }
 
         public override void Build(World world, StoryBuildContext c)
         {
@@ -367,8 +467,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             StoryKit.AddWall(world, new Rectangle(1630, 700, 90, 90), wall);
             StoryKit.AddWall(world, new Rectangle(680, 1500, 90, 90), wall);
             StoryKit.AddWall(world, new Rectangle(1630, 1500, 90, 90), wall);
-            StoryKit.AddNode(world, new Vector2(725, 1100), nodeKind: 3, index: 0, maxHealth: 85f, new Color(255, 90, 140), size: 44f);
-            StoryKit.AddNode(world, new Vector2(1675, 1100), nodeKind: 3, index: 1, maxHealth: 85f, new Color(255, 90, 140), size: 44f);
+            for (int i = 0; i < PylonPoints.Length; i++) AddShieldPylon(world, i, PylonHealth);
         }
 
         public override void Start(World world, ref ArenaStoryComponent story, StoryMission mission) => SpawnWatcher(world, story.Route == ForkMission.Rescue);
@@ -402,7 +501,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
 
         public override StoryUpdate Update(World world, ref ArenaStoryComponent story, StoryMission mission, float deltaTime)
         {
-            int livingPylons = StoryKit.Nodes(world, 3).living;
+            BurnWithPylonBeams(world, deltaTime);
+            int livingPylons = ShieldingPylons(world).Count;
             bool bossAlive = false;
             foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>().ToList())
             {
@@ -422,7 +522,15 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 {
                     story.HalfEventSent = true;
                     Rename(world, boss, "THE WATCHER // PHASE 02: FRACTURE");
+                    // It rebuilds the pylons it lost; the ones you rewrote stay yours.
+                    if (RebuildLostPylons(world) > 0) { story.Stage = 1; stats.IsInvulnerable = true; world.AddComponent(boss, stats); }
                     StoryRadio.Fire(world, ref story, "boss-50");
+                }
+                if (story.Stage == 1 && ShieldingPylons(world).Count == 0)
+                {
+                    story.Stage = 2;
+                    Rename(world, boss, "THE WATCHER // CORE EXPOSED");
+                    StoryKit.Explosion(1.2f);
                 }
             }
 
@@ -454,6 +562,45 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             return StoryUpdate.Continue;
         }
 
+        /// <summary>Pylon slots with nothing standing in them get a fresh (weaker) pylon. Returns how many.</summary>
+        public static int RebuildLostPylons(World world)
+        {
+            var standing = StoryKit.NodeEntities(world, 3).Select(p => world.GetComponent<ArenaStoryDestructibleNodeComponent>(p).Index).ToHashSet();
+            int rebuilt = 0;
+            for (int i = 0; i < PylonPoints.Length; i++)
+            {
+                if (standing.Contains(i)) continue;
+                // A destroyed pylon may still be fading out: clear it so the slot holds one pylon.
+                foreach (var old in world.Query<ArenaStoryDestructibleNodeComponent>().ToList())
+                {
+                    var node = world.GetComponent<ArenaStoryDestructibleNodeComponent>(old);
+                    if (node.NodeKind == 3 && node.Index == i) world.RemoveEntity(old);
+                }
+                AddShieldPylon(world, i, RebuiltPylonHealth);
+                var burst = world.CreateEntity();
+                world.AddComponent(burst, new PositionComponent(PylonPoints[i].X, PylonPoints[i].Y));
+                world.AddComponent(burst, new ArenaDeathRingComponent(10f, 60f, PylonColor, .5f));
+                rebuilt++;
+            }
+            return rebuilt;
+        }
+
+        /// <summary>
+        /// Each rewritten pylon's beam burns the Watcher at <see cref="ArenaRewriteTuning.PylonBeamDamagePerSecond"/>,
+        /// shield or not (it is the shield's own power).
+        /// </summary>
+        public static void BurnWithPylonBeams(World world, float deltaTime)
+        {
+            if (deltaTime <= 0f) return;
+            int beams = RewrittenPylons(world).Count;
+            var boss = beams > 0 ? Watcher(world) : null;
+            if (boss == null) return;
+            var stats = world.GetComponent<StatsComponent>(boss);
+            stats.Health = Math.Max(0f, stats.Health - beams * ArenaRewriteTuning.PylonBeamDamagePerSecond * deltaTime);
+            if (stats.Health <= 0f) stats.IsDead = true;
+            world.AddComponent(boss, stats);
+        }
+
         private static void Rename(World world, Entity boss, string name)
         {
             if (!world.TryGetComponent<BossPresentationComponent>(boss, out var presentation)) return;
@@ -467,8 +614,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 return new MissionObjective("ESCAPE THE MELTDOWN")
                     .Bar("MELTDOWN", Math.Max(0f, story.FinaleCollapseRemaining) / EscapeSeconds, $"{MathF.Ceiling(Math.Max(0f, story.FinaleCollapseRemaining)):0} s", MissionObjective.Warning)
                     .Exit(world);
-            var (shields, total) = StoryKit.Nodes(world, 3);
-            return shields > 0 ? new MissionObjective("DESTROY THE SHIELD PYLONS").Counter("PYLONS DOWN", total - shields, total) : new MissionObjective("BREAK THE WATCHER");
+            int shields = ShieldingPylons(world).Count, total = PylonPoints.Length;
+            int beams = RewrittenPylons(world).Count;
+            var objective = shields > 0
+                ? new MissionObjective("BREAK OR REWRITE THE PYLONS").Counter("PYLONS DOWN", total - shields, total)
+                : new MissionObjective("BREAK THE WATCHER");
+            return beams > 0 ? objective.Note("PYLON BEAMS", $"{beams} ON THE WATCHER", MissionObjective.Calm) : objective;
         }
     }
 }

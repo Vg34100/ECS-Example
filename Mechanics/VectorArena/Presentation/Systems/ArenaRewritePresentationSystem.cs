@@ -58,7 +58,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         public void Draw(World world)
         {
             if (_spriteBatch == null || ArenaMetaSystem.IsHomeOpen(world)) return;
-            bool any = world.Query<ArenaRewrittenComponent>().Any() || world.Query<ArenaRewriteBurstComponent>().Any() || world.Query<ChannelComponent>().Any();
+            bool any = world.Query<ArenaRewrittenComponent>().Any() || world.Query<ArenaRewriteBurstComponent>().Any() || world.Query<ChannelComponent>().Any() ||
+                       world.Query<ArenaHeldShapeComponent>().Any() || world.Query<RewritableComponent>().Any() || world.Query<RewrittenObjectComponent>().Any();
             if (!any) return;
             bool steady = ArenaImpactFeedback.ReducedFlashing(world);
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
@@ -74,6 +75,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 if (beam.IsLive) DrawLine(a, b, Color.White * .8f, 1.2f);
             }
 
+            DrawStoryObjects(world, steady);
             foreach (var ally in world.Query<ArenaRewrittenComponent, PositionComponent, ArenaVisualComponent>())
             {
                 if (world.TryGetComponent<StatsComponent>(ally, out var stats) && stats.IsDead) continue;
@@ -124,9 +126,10 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                     }
                     // Rewrite slots: filled = in use. The next one replaces the oldest when all are full.
                     int used = ArenaRewrite.RewriteCount(world, player);
-                    for (int i = 0; i < ArenaRewriteTuning.MaxAllies; i++)
+                    int cap = ArenaRewrite.MaxAllies(world);
+                    for (int i = 0; i < cap && !world.HasComponent<RewritableComponent>(target); i++) // objects take no slot
                     {
-                        Vector2 pip = center + new Vector2((i - (ArenaRewriteTuning.MaxAllies - 1) * .5f) * 9f, -radius - 9f);
+                        Vector2 pip = center + new Vector2((i - (cap - 1) * .5f) * 9f, -radius - 9f);
                         DrawDiamond(pip, 3f, ArenaRewriteTuning.AllyColor * (i < used ? .9f : .25f), i < used);
                     }
                 }
@@ -156,6 +159,62 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 }
             }
             _spriteBatch.End();
+        }
+
+        /// <summary>
+        /// Story pieces: cages round held captives (a square with three bars, in the route's colour), rewritten objects in
+        /// your outline, and THE WATCHER's pylon links: a thin red feed while a pylon shields it, a cyan beam once rewritten.
+        /// </summary>
+        private void DrawStoryObjects(World world, bool steady)
+        {
+            foreach (var shape in world.Query<ArenaHeldShapeComponent, PositionComponent, ArenaVisualComponent>())
+            {
+                var held = world.GetComponent<ArenaHeldShapeComponent>(shape);
+                if (!held.Caged) continue;
+                var visual = world.GetComponent<ArenaVisualComponent>(shape);
+                Vector2 center = ArenaWorld.GetCenter(world, shape, world.GetComponent<PositionComponent>(shape).Value);
+                float half = ArenaRewriteTuning.CageSize(visual.BaseSize) * .5f;
+                Vector2 tl = center + new Vector2(-half, -half), tr = center + new Vector2(half, -half), bl = center + new Vector2(-half, half), br = center + new Vector2(half, half);
+                Color edge = held.CageColor * .9f;
+                DrawLine(tl, tr, edge, 2f); DrawLine(tr, br, edge, 2f); DrawLine(br, bl, edge, 2f); DrawLine(bl, tl, edge, 2f);
+                for (int i = 1; i <= 3; i++)
+                {
+                    float x = MathHelper.Lerp(-half, half, i / 4f);
+                    DrawLine(center + new Vector2(x, -half), center + new Vector2(x, half), held.CageColor * .55f, 1.5f);
+                }
+            }
+
+            var watcher = ECS_Base.Mechanics.VectorArena.Story.Missions.WatcherMission.Watcher(world);
+            Vector2 watcherCenter = watcher != null ? ArenaWorld.GetCenter(world, watcher, world.GetComponent<PositionComponent>(watcher).Value) : Vector2.Zero;
+            float watcherRadius = watcher != null ? Radius(world, watcher) : 0f;
+            foreach (var pylon in world.Query<ECS_Base.Mechanics.VectorArena.Story.Components.ArenaStoryDestructibleNodeComponent, PositionComponent, ArenaVisualComponent>())
+            {
+                if (world.GetComponent<ECS_Base.Mechanics.VectorArena.Story.Components.ArenaStoryDestructibleNodeComponent>(pylon).NodeKind != 3) continue;
+                if (world.TryGetComponent<StatsComponent>(pylon, out var stats) && (stats.IsDead || stats.Health <= 0f)) continue;
+                if (watcher == null) break;
+                Vector2 center = ArenaWorld.GetCenter(world, pylon, world.GetComponent<PositionComponent>(pylon).Value);
+                Vector2 dir = watcherCenter - center;
+                if (dir.LengthSquared() < 1f) continue;
+                dir.Normalize();
+                Vector2 from = center + dir * (Radius(world, pylon) + 4f), to = watcherCenter - dir * (watcherRadius + 2f);
+                if (world.TryGetComponent<RewrittenObjectComponent>(pylon, out var rewritten))
+                {
+                    // Warms up over a quarter second, then holds (a steady beam: no flicker).
+                    float warm = Math.Clamp(rewritten.Age / .25f, 0f, 1f);
+                    DrawLine(from, to, ArenaRewriteTuning.AllyCore, 9f * warm + 1f);
+                    DrawLine(from, to, ArenaRewriteTuning.AllyColor * .9f, 5f * warm + .5f);
+                    DrawLine(from, to, Color.White * (.8f * warm), 1.5f);
+                }
+                else DrawLine(from, to, ECS_Base.Mechanics.VectorArena.Story.Missions.WatcherMission.PylonColor * .3f, 1.5f);
+            }
+
+            foreach (var thing in world.Query<RewrittenObjectComponent, PositionComponent, ArenaVisualComponent>())
+            {
+                if (world.TryGetComponent<StatsComponent>(thing, out var stats) && stats.IsDead) continue;
+                var visual = world.GetComponent<ArenaVisualComponent>(thing);
+                Vector2 center = ArenaWorld.GetCenter(world, thing, world.GetComponent<PositionComponent>(thing).Value);
+                DrawOutline(center, visual.DisplaySize == Vector2.Zero ? visual.BaseSize : visual.DisplaySize, visual.Rotation, visual.Glyph, ArenaRewriteTuning.AllyColor, 2f);
+            }
         }
 
         private SpriteFont Font()
@@ -222,7 +281,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 Vector2 along = Vector2.Normalize(b - a);
                 float c = MathF.Cos(spin), s = MathF.Sin(spin);
                 along = new Vector2(along.X * c - along.Y * s, along.X * s + along.Y * c);
-                DrawLine(moved - along * half, moved + along * half, ArenaRewriteTuning.AllyColor * alpha, 2f);
+                DrawLine(moved - along * half, moved + along * half, (burst.Tint == default ? ArenaRewriteTuning.AllyColor : burst.Tint) * alpha, 2f);
             }
         }
 
