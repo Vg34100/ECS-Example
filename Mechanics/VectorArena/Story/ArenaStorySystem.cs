@@ -40,6 +40,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public float DebriefRemaining;
         /// <summary>The mission was already cleared when this attempt started.</summary>
         public bool Replay;
+        /// <summary>REWRITE was handed over during this attempt (M1; see <see cref="StoryRewrite"/>).</summary>
+        public bool RewriteUnlocked;
+        /// <summary>Rewrites completed this attempt (units and objects), and caged captives freed.</summary>
+        public int Rewrites, CaptivesFreed;
+        /// <summary>Mission scripts' extra scratch counter (reset at every attempt).</summary>
+        public int Stage;
 
         // Story-exclusive upgrades & currency (saved in vector_story.json, never wiped by a replay).
         public int SkillPoints;
@@ -298,6 +304,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 story.Spawned = 0; story.SpawnTimer = .7f; story.Elapsed = 0f; story.FiredTriggers = 0;
                 story.FirstEventSent = false; story.HalfEventSent = false; story.FinaleCollapseStarted = false; story.FinaleCollapseRemaining = -1f;
                 story.TitleCardRemaining = 2.6f; story.Remaining = 0f;
+                story.RewriteUnlocked = false; story.Rewrites = 0; story.CaptivesFreed = 0; story.Stage = 0;
                 if (!mission.HasRoutes && string.IsNullOrEmpty(mission.RouteFrom)) story.Route = 0;
                 story.Replay = StoryProgress.IsCompleted(StoryProgress.Save, Campaign, story.Mission);
                 story.KillsAtStart = GetRun(world).Kills;
@@ -730,8 +737,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             panel.MaxLives = Math.Max(lives, maxLives);
         }
 
+        /// <summary>Removes enemies and REWRITE allies (allies never carry over into another attempt or mission).</summary>
         private static void ClearHostiles(World world)
-        { foreach (var entity in world.Query<ArenaEnemyComponent>().ToList()) if (!world.HasComponent<PlayerComponent>(entity)) world.RemoveEntity(entity); }
+        {
+            foreach (var entity in world.Query<ArenaEnemyComponent>().ToList()) if (!world.HasComponent<PlayerComponent>(entity)) world.RemoveEntity(entity);
+            foreach (var entity in world.Query<ArenaRewrittenComponent>().ToList()) world.RemoveEntity(entity);
+        }
         private static ArenaRunComponent GetRun(World world) { foreach (var e in world.Query<ArenaRunComponent>()) return world.GetComponent<ArenaRunComponent>(e); return default; }
     }
 }

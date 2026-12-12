@@ -15,9 +15,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     }
 
     /// <summary>
-    /// PROTOTYPE hook REWRITE (2026-12-05): hold REWRITE (R / pad X) next to an enemy to switch it to your side. Off unless
-    /// switched on in the sandbox (HOOKS page), on the Arcade loadout (H / Y cycles), or by an autoplay scenario
-    /// (hook:rewrite). Never in Story. Every number REWRITE uses lives here.
+    /// Hook REWRITE (2026-12-05): hold REWRITE (R / pad X) next to an enemy to switch it to your side. In the Arcade it is
+    /// off unless switched on in the sandbox (HOOKS page), on the Arcade loadout (H / Y cycles), or by an autoplay scenario
+    /// (hook:rewrite). In Story it is always on from the M1 handover (StoryRewrite). Every number REWRITE uses lives here.
     /// </summary>
     public static class ArenaRewriteTuning
     {
@@ -119,6 +119,21 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const float ShatterSeconds = .38f, ShatterDistance = 30f;
         /// <summary>The key prompt next to the nearest rewritable enemy in range.</summary>
         public const float PromptTextScale = .6f;
+
+        // ---------------- Story (Act I, 2026-12-12) ----------------
+        /// <summary>M1: the damaged Chaser NOVA points you at waits at this share of its health (a ~.8 s channel).</summary>
+        public const float WaitingShapeHealth = .3f;
+        /// <summary>M4 RESCUE: captives sit in their cage at this share of their health (quick to free).</summary>
+        public const float CaptiveHealth = .35f;
+        /// <summary>A cage's side for a body of this size (the square drawn round a captive).</summary>
+        public static float CageSize(Vector2 body) => System.Math.Max(body.X, body.Y) + 22f;
+        /// <summary>
+        /// M5: damage per second a rewritten shield pylon's beam deals the Watcher. It is the shield's own power turned
+        /// round, so it burns through the shell even while the other pylon still shields it. Two beams at 3/s take 6 HP a
+        /// second off a 550-700 HP Watcher: meant as a strong option, not the only way
+        /// (balance untested by hand).
+        /// </summary>
+        public const float PylonBeamDamagePerSecond = 3f;
 
         /// <summary>
         /// Per role: what REWRITE makes of it (also the table in the report). Recipes keep running; Allegiance swaps the

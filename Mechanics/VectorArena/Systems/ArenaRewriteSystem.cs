@@ -55,6 +55,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
             }
 
+            Story.StoryRewrite.HoldShapes(world); // Story cages / the damaged Chaser stay still and harmless
             if (!on)
             {
                 foreach (var ally in ArenaRewrite.Allies(world)) ArenaRewrite.Release(world, ally, "switched off", quiet: true);
@@ -67,6 +68,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     world.AddComponent(enemy, new TargetableComponent());
 
             bool live = !ArenaRewrite.IsSuspended(world) && !GameplayPause.IsActive(world);
+            if (live) Conversion.Data.ObjectRewrite.Age(world, deltaTime);
             foreach (var ally in ArenaRewrite.Allies(world))
             {
                 if (!world.GetEntities().Contains(ally)) continue; // went with its group this frame

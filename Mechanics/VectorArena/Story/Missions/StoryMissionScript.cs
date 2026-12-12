@@ -145,7 +145,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             world.AddComponent(gate, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .15f, pulseFrequency: 2f));
         }
 
-        public static void AddNode(World world, Vector2 position, int nodeKind, int index, float maxHealth, Color color, float size = 36f, ArenaGlyphType glyph = ArenaGlyphType.Octagon)
+        public static Entity AddNode(World world, Vector2 position, int nodeKind, int index, float maxHealth, Color color, float size = 36f, ArenaGlyphType glyph = ArenaGlyphType.Octagon)
         {
             var node = world.CreateEntity();
             world.AddComponent(node, new ArenaStoryObstacleComponent());
@@ -159,7 +159,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             world.AddComponent(node, new DeathDespawnComponent(0.8f));
             world.AddComponent(node, new ArenaVisualComponent(new Vector2(size), color, Color.Black, 2.5f, glyph));
             world.AddComponent(node, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .18f, pulseFrequency: 2.2f));
+            return node;
         }
+
+        /// <summary>Living destructible nodes of a kind (entities).</summary>
+        public static System.Collections.Generic.List<Entity> NodeEntities(World world, int nodeKind) =>
+            world.Query<ArenaStoryDestructibleNodeComponent, StatsComponent>()
+                .Where(n => world.GetComponent<ArenaStoryDestructibleNodeComponent>(n).NodeKind == nodeKind)
+                .Where(n => { var st = world.GetComponent<StatsComponent>(n); return !st.IsDead && st.Health > 0f; }).ToList();
 
         public static void AddCarrierPod(World world, Vector2 position, int index)
         {

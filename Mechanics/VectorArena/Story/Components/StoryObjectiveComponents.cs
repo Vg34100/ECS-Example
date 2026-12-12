@@ -115,4 +115,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Components
             GateId = gateId;
         }
     }
+
+    /// <summary>M2: a Shielder posted at a blast gate's generator (the bot and the radio look for it).</summary>
+    public struct ArenaStoryGateGuardComponent { }
 }

@@ -7,7 +7,7 @@ using static ECS_Base.Mechanics.VectorArena.Data.StoryLine;
 namespace ECS_Base.Mechanics.VectorArena.Data
 {
     /// <summary>
-    /// VECTOR's Story, as data (lines from docs/story-bible.md). Add a mission = add an entry (and a script in
+    /// VECTOR's Story, as data (lines from docs/story-bible.md, revised by docs/story-bible-rewrite.md: Act I teaches REWRITE). Add a mission = add an entry (and a script in
     /// Story/Missions if it plays differently); add an act = an entry in <see cref="Acts"/> plus its missions.
     /// Mission ids are save keys: never rename one that shipped.
     /// </summary>
@@ -29,14 +29,16 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Id = "signal-wake", Act = 1, Name = "SIGNAL WAKE",
                 Briefing = "A dead relay is calling from inside the quiet grid. Sync its three pylons by standing in their rings, then reach the exit gate.",
                 Objective = "SYNC THE PYLONS",
-                Script = new SignalWakeMission(),
+                Script = new SignalWakeMission(), RewriteHandover = true,
                 Sector = new Rectangle(0, 0, 1920, 1080), PlayerSpawn = new Vector2(160, 520),
                 Accent = new Color(91, 145, 185), ParSeconds = 120f,
                 Opening = new[] { Nova("VECTOR, wake up. You've been offline a long time."), Nova("Stand in each pylon's ring. I need their signal.") },
                 Triggers = new[]
                 {
                     new StoryTrigger { Id = "pylon-1", Lines = new[] { Nova("First pylon synced. Two to go.") } },
-                    new StoryTrigger { Id = "pylon-2", Lines = new[] { Nova("Two of three. The shapes are noticing you.") } },
+                    // The handover: REWRITE unlocks here and a damaged Chaser waits by pylon 3 (SignalWakeMission).
+                    new StoryTrigger { Id = "pylon-2", Lines = new[] { Nova("These shapes were mine once. Hold REWRITE close to one. Bring it home.") } },
+                    new StoryTrigger { Id = "rewritten", Lines = new[] { Nova("It remembers. They all might.") } },
                     new StoryTrigger { Id = "pylons-done", Lines = new[] { Nova("All three synced. Exit gate open on the east side.") } },
                 },
                 Checkpoints = new[]
@@ -57,7 +59,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Opening = new[] { Nova("The route behind you is collapsing. Don't stop.") },
                 Triggers = new[]
                 {
-                    new StoryTrigger { Id = "gate-1", Area = new Rectangle(1100, 0, 350, 720), Lines = new[] { Nova("Shoot the generator node. Gates don't open politely.") } },
+                    new StoryTrigger { Id = "gate-1", Area = new Rectangle(850, 0, 600, 720), Lines = new[] { Nova("Shoot the generator node. Gates don't open politely."), Nova("That Shielder is guarding the wrong side. Fix that.") } },
                     new StoryTrigger { Id = "gate-1-open", Lines = new[] { Nova("Gate open. Keep moving.") } },
                     new StoryTrigger { Id = "lasers", Area = new Rectangle(1700, 0, 300, 720), Lines = new[] { Nova("Security lasers ahead. Wait for the blink, then go.") } },
                     new StoryTrigger { Id = "gate-2-open", Lines = new[] { Nova("Second gate down. Beacon ahead.") } },
@@ -84,8 +86,10 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                     new StoryTrigger { Id = "carriers", AtSeconds = 4f, Lines = new[] { Nova("Two carrier pods are feeding drones in. Destroy both.") } },
                     new StoryTrigger { Id = "relay-damaged", Lines = new[] { Nova("Relay at half. Stand in its ring to repair it.") } },
                     new StoryTrigger { Id = "carriers-down", Lines = new[] { Nova("Carriers down. Hold the field."), Nova("Forty seconds and the relay is ours.") } },
+                    // Said at the first rewrite (RelaySiegeMission), or at 14 s if none came yet.
+                    new StoryTrigger { Id = "rewrite-cap", AtSeconds = 14f, Lines = new[] { Nova("Three at a time, VECTOR. More than that and I lose the thread.") } },
                 },
-                Debrief = new[] { Chorus("...noise..."), Nova("Did you hear that? ...Never mind. Good work.") },
+                Debrief = new[] { Chorus("...you took one back... noise..."), Nova("Did you hear that? ...Never mind. Good work.") },
             },
             new StoryMission
             {
@@ -94,12 +98,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 BriefingByRoute = new[]
                 {
                     "ASSAULT: break three fortress sub-cores behind laser gates. Fast and loud.",
-                    "RESCUE: sync three survivor pods across the outpost ruins. Slower, and more of the Grid survives.",
+                    "RESCUE: rewrite six captive shapes held in cages across the outpost ruins. Slower, and more of the Grid survives.",
                 },
                 Routes = new[]
                 {
                     new StoryRoute { Name = "ASSAULT VECTOR", Detail = "Fast, hostile route: Chargers and Sprayers. Lighter, faster Watcher." },
-                    new StoryRoute { Name = "RESCUE VECTOR", Detail = "Longer protective route: Warders and Shielders. Tougher, slower Watcher." },
+                    new StoryRoute { Name = "RESCUE VECTOR", Detail = "Free six caged shapes with REWRITE. Warders and Shielders. Tougher, slower Watcher." },
                 },
                 Objective = "CHOOSE YOUR VECTOR",
                 ObjectiveByRoute = new[] { "ASSAULT VECTOR", "RESCUE VECTOR" },
@@ -114,9 +118,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                     new StoryTrigger { Id = "core-1", Route = ForkMission.Assault, Lines = new[] { Nova("Sub-core down. Two left.") } },
                     new StoryTrigger { Id = "core-2", Route = ForkMission.Assault, Lines = new[] { Nova("One sub-core left. Their shield is failing.") } },
                     new StoryTrigger { Id = "cores-done", Route = ForkMission.Assault, Lines = new[] { Nova("Fortress open. Reach the extraction gate.") } },
-                    new StoryTrigger { Id = "pod-1", Route = ForkMission.Rescue, Lines = new[] { Nova("Survivor pod synced. Two left.") } },
-                    new StoryTrigger { Id = "pod-2", Route = ForkMission.Rescue, Lines = new[] { Nova("One pod left.") } },
-                    new StoryTrigger { Id = "pods-done", Route = ForkMission.Rescue, Lines = new[] { Nova("Everyone's aboard. Get to the extraction gate.") } },
+                    new StoryTrigger { Id = "cages", Route = ForkMission.Rescue, AtSeconds = 3.5f, Lines = new[] { Nova("Those cages hold our shapes. Shots won't open them. REWRITE will.") } },
+                    new StoryTrigger { Id = "captives-3", Route = ForkMission.Rescue, Lines = new[] { Nova("Three back. Three still caged.") } },
+                    new StoryTrigger { Id = "captives-done", Route = ForkMission.Rescue, Lines = new[] { Nova("Everyone's out. Get to the extraction gate.") } },
                 },
                 Checkpoints = new[]
                 {
@@ -128,17 +132,17 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 DebriefByRoute = new[]
                 {
                     new[] { Nova("Fast and loud. They know where we are now.") },
-                    new[] { Nova("You brought them home. The Grid remembers that.") },
+                    new[] { Nova("Six voices back. The Grid remembers that.") },
                 },
             },
             new StoryMission
             {
                 Id = "the-watcher", Act = 1, Name = "THE WATCHER",
-                Briefing = "The Watcher is locked onto the relay. Break its two shield pylons, destroy it, then escape the meltdown.",
+                Briefing = "The Watcher is locked onto the relay. Break or rewrite its two shield pylons, destroy it, then escape the meltdown.",
                 BriefingByRoute = new[]
                 {
-                    "Assault vector: a lighter but faster Watcher. Break its shield pylons, read its dash, then escape the meltdown.",
-                    "Rescue vector: a reinforced Watcher lock. Break its shield pylons, hold your ground, then escape the meltdown.",
+                    "Assault vector: a lighter but faster Watcher. Break or rewrite its shield pylons, read its dash, then escape the meltdown.",
+                    "Rescue vector: a reinforced Watcher lock. Break or rewrite its shield pylons, hold your ground, then escape the meltdown.",
                 },
                 RouteFrom = "the-fork",
                 Objective = "BREAK THE WATCHER LOCK",
@@ -149,12 +153,13 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Triggers = new[]
                 {
                     new StoryTrigger { Id = "shield-down", Lines = new[] { Nova("Shield pylons down. Its core is open: fire!") } },
-                    new StoryTrigger { Id = "boss-50", Lines = new[] { Nova("Its shell is fracturing. Keep pressure on it.") } },
+                    // At 50% it rebuilds the pylons it lost (WatcherMission): the line teaches taking them instead.
+                    new StoryTrigger { Id = "boss-50", Lines = new[] { Nova("Its pylons answer to whoever writes last. Make it you.") } },
                     new StoryTrigger { Id = "meltdown", Lines = new[] { Nova("It's coming apart. Thirty-five seconds: get to the gate!") } },
                 },
                 Debrief = new[]
                 {
-                    Chorus("we were quiet. you made noise. we are coming to listen."),
+                    Chorus("you write like us. we are coming to listen."),
                     Nova("That came from deep inside the Grid. VECTOR... we need to go down there."),
                 },
             },

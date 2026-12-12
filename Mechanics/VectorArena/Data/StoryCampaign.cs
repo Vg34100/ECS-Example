@@ -135,6 +135,17 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public ArenaLoadoutWeapon[] RewardWeapons { get; init; } = Array.Empty<ArenaLoadoutWeapon>();
         public ArenaLoadoutAbility[] RewardAbilities { get; init; } = Array.Empty<ArenaLoadoutAbility>();
 
+        /// <summary>
+        /// REWRITE in this mission: at most this many rewritten units at once (a new rewrite replaces the oldest).
+        /// The Arcade uses <see cref="ArenaRewriteTuning.MaxAllies"/>.
+        /// </summary>
+        public int RewriteAllyCap { get; init; } = ArenaRewriteTuning.MaxAllies;
+        /// <summary>
+        /// NOVA hands REWRITE over during this mission (M1): it stays locked until the script unlocks it, except on a
+        /// replay. Missions before it never have REWRITE; every mission after it has it from the start.
+        /// </summary>
+        public bool RewriteHandover { get; init; }
+
         /// <summary>Arena builder and rules (Story/Missions).</summary>
         public StoryMissionScript Script { get; init; }
 

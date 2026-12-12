@@ -59,7 +59,8 @@ namespace ECS_Base.Mechanics.AI.Systems
                     Vector2 anchor = escort.Mode == EscortMode.Group ? GroupCentre(world, entity, ward, escort) : CenterOf(world, ward);
                     Vector2 away = hasThreat ? anchor - threat : self - anchor;
                     if (away.LengthSquared() < .01f) away = self - anchor;
-                    desired = anchor + SafeNormalize(away) * escort.Distance;
+                    // Behind the ward (away from the threat), or in front of it as a bodyguard.
+                    desired = anchor + SafeNormalize(away) * (escort.GuardInFront && hasThreat ? -escort.Distance : escort.Distance);
                 }
                 else if (hasThreat)
                 {

@@ -30,5 +30,19 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaGlyphType Glyph;
         public Vector2 Size;
         public float Rotation;
+        /// <summary>Colour of the pieces (default: the ally cyan).</summary>
+        public Color Tint;
+    }
+
+    /// <summary>
+    /// Story: a shape held out of the fight until it is rewritten (M1's damaged Chaser, M4's caged captives). It does not
+    /// move or attack, it is neutral (enemies, allies and your shots ignore it) and cannot be hurt; REWRITE still takes it.
+    /// <see cref="Caged"/> draws a cage round it, which shatters when it is freed.
+    /// </summary>
+    public struct ArenaHeldShapeComponent
+    {
+        public bool Caged;
+        public Color CageColor;
+        public ArenaHeldShapeComponent(bool caged, Color cageColor) { Caged = caged; CageColor = cageColor; }
     }
 }

@@ -26,12 +26,17 @@ namespace ECS_Base.Mechanics.AI.Components
         public float GroupRadius;
         /// <summary>The current ward, or -1. Written by EscortAllySystem; other systems may read it.</summary>
         public int AllyId;
+        /// <summary>
+        /// Stand between the ward and the threat (a bodyguard that takes shots) instead of behind the ward, away from it
+        /// (a support unit staying safe).
+        /// </summary>
+        public bool GuardInFront;
 
         public EscortAllyComponent(Faction allyFaction, float speed, float distance, float fallbackDistance,
             EscortMode mode = EscortMode.Single, float groupRadius = 160f)
         {
             AllyFaction = allyFaction; Speed = speed; Distance = distance; FallbackDistance = fallbackDistance;
-            Mode = mode; GroupRadius = groupRadius; AllyId = -1;
+            Mode = mode; GroupRadius = groupRadius; AllyId = -1; GuardInFront = false;
         }
     }
 }
