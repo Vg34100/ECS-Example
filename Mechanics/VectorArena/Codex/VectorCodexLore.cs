@@ -91,9 +91,9 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             new()
             {
                 Key = "lit", Title = "THE GRID IS LIT", Kicker = "ENDING", UnlockMission = "the-chorus", Act = 3, Shape = UIPreviewShape.Star, Color = new Color(255, 215, 115),
-                Summary = "Every relay. Every sector.",
-                Body = "The Chorus went quiet at its core and NOVA turned the Grid back on, clean. ECHO's last transmission thanked VECTOR " +
-                       "and said the lights look good from there. Welcome back, VECTOR.",
+                Summary = "Every relay. Every sector. Every shape home.",
+                Body = "VECTOR wrote the Chorus back with its own key, and the Chorus remembered the Grid. The shapes went home to their " +
+                       "work and NOVA turned the Grid back on, clean. ECHO flew the last stretch beside VECTOR. Welcome back, VECTOR.",
             },
         };
     }

@@ -177,7 +177,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             Missions = InActOrder(m => m.Act, Missions, VectorStoryAct2.Missions, VectorStoryAct3.Missions),
             PlannedActs = 3,
             EndingTitle = "THE GRID IS LIT",
-            EndingLine = "Every relay. Every sector.",
+            EndingLine = "Every relay. Every sector. Every shape home.",
             CreditsTitle = "CREDITS",
             Credits = new[] { "VECTOR", "", "A Game Lab production", "Built with MonoGame", "Music & sound: procedural", "", "Thank you for flying." },
             ToBeContinuedTitle = "TO BE CONTINUED",

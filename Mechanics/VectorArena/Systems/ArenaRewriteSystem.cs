@@ -69,6 +69,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
             bool live = !ArenaRewrite.IsSuspended(world) && !GameplayPause.IsActive(world);
             if (live) Conversion.Data.ObjectRewrite.Age(world, deltaTime);
+            if (live) ArenaObjectRewrites.TickStrikes(world, deltaTime); // M11 clones, M15 ring fragments
             foreach (var player in world.Query<PlayerComponent>().ToList())
             {
                 if (live) ArenaObjectRewrites.TickHatcheries(world, player, deltaTime);

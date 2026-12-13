@@ -23,15 +23,19 @@ namespace ECS_Base.Mechanics.Conversion.Systems
         private readonly Func<World, Entity, Entity, bool> _isValid;
         private readonly Func<World, Entity, Entity, float> _durationFor;
         private readonly Action<World, Entity, Entity> _onComplete;
+        private readonly Action<World, Entity, Entity> _onRejected;
 
         /// <param name="isSuspended">True while gameplay is paused: progress holds (nothing cancels or completes).</param>
         /// <param name="candidates">(world, caster): entities a channel may start on.</param>
         /// <param name="isValid">(world, caster, target): may this target still be channelled (checked every frame).</param>
         /// <param name="durationFor">(world, caster, target): seconds the channel takes, fixed when it locks on.</param>
         /// <param name="onComplete">(world, caster, target): the channel finished.</param>
+        /// <param name="onRejected">(world, caster, target): the target refused it (<see cref="RewriteRejectComponent"/>).</param>
         public ChannelSystem(Func<World, bool> isSuspended, Func<World, Entity, IEnumerable<Entity>> candidates,
-            Func<World, Entity, Entity, bool> isValid, Func<World, Entity, Entity, float> durationFor, Action<World, Entity, Entity> onComplete)
+            Func<World, Entity, Entity, bool> isValid, Func<World, Entity, Entity, float> durationFor, Action<World, Entity, Entity> onComplete,
+            Action<World, Entity, Entity> onRejected = null)
         {
+            _onRejected = onRejected;
             _isSuspended = isSuspended ?? (_ => false);
             _candidates = candidates ?? ((_, _) => Enumerable.Empty<Entity>());
             _isValid = isValid ?? ((_, _, _) => true);
@@ -84,6 +88,15 @@ namespace ECS_Base.Mechanics.Conversion.Systems
             }
 
             channel.Progress += deltaTime;
+            // A target that refuses (RewriteRejectComponent): the channel breaks partway, visibly, and waits for a release.
+            if (world.TryGetComponent<RewriteRejectComponent>(target, out var reject) && channel.Progress + 1e-5f >= reject.BreakAfter)
+            {
+                channel.Rejections++;
+                Reset(ref channel);
+                channel.AwaitRelease = true;
+                _onRejected?.Invoke(world, caster, target);
+                return;
+            }
             if (channel.Progress + 1e-5f < channel.Duration) return;
             channel.Completions++;
             Reset(ref channel);

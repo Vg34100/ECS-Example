@@ -47,6 +47,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const string ChorusRingPhase = "RING";
         public const string ChorusSplitPhase = "SPLIT";
         public const string ChorusChoirPhase = "CHOIR";
+        /// <summary>The Chorus pinned at 0 (Story M15's rewrite finish).</summary>
+        public const string ChorusPinnedPhase = "PINNED";
         /// <summary>Health fractions where the Chorus moves to SPLIT and to CHOIR.</summary>
         public const float ChorusSplitAt = .66f, ChorusChoirAt = .33f;
 
@@ -197,7 +199,27 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                     new BossPatternStep { Kind = BossStepKind.Hover, Distance = 240f, Speed = 80f, Duration = 1.6f }
                 }
             };
-            return new BossPatternRecipe { Name = hard ? "THE CHORUS // HARD" : "THE CHORUS", Phases = new[] { ring, split, choir }, LoopFrom = 2 };
+            return new BossPatternRecipe
+            {
+                Name = hard ? "THE CHORUS // HARD" : "THE CHORUS", Phases = new[] { ring, split, choir }, LoopFrom = 2,
+                // Story M15 (approved revision): the last hit is a long REWRITE on the core. Only the Story mission adds the
+                // finish component (the Arcade warp still kills it with damage). Pinned, it sings its last song: rings of
+                // force with a gap and slow fans, while you hold REWRITE inside its reach.
+                RewriteFinishSeconds = ArenaRewriteTuning.ChorusFinishSeconds,
+                FinishPhase = new BossPatternPhase
+                {
+                    Name = ChorusPinnedPhase,
+                    Loops = int.MaxValue,
+                    Steps = new[]
+                    {
+                        // No shockwaves while pinned: a ring shoves the ship out of channel range, and the finish
+                        // is a 5 s hold. Slow aimed fans keep it a fight (sidestep while holding).
+                        new BossPatternStep { Kind = BossStepKind.Windup, Aim = BossAimMode.Target, Duration = .9f },
+                        new BossPatternStep { Kind = BossStepKind.Hold, Duration = .3f, ShotCount = 3, ShotSpread = 1.2f, ShotSpeed = 130f, TrackTarget = false },
+                        new BossPatternStep { Kind = BossStepKind.Hold, Duration = 1.6f },
+                    }
+                }
+            };
         }
 
         /// <summary>The Insect: (a) lane charges, (b) hover + Seeker spawns, (c) rapid fire while hovering and swooping.</summary>

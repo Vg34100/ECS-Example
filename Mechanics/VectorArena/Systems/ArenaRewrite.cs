@@ -72,6 +72,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (entity == null) return false;
             if (world.HasComponent<RewritableComponent>(entity)) return ObjectRewrite.CanRewrite(world, entity);
+            // M11: the real False Mind looks rewritable (prompt, lock-on) and refuses partway (ChannelSystem breaks it).
+            if (world.HasComponent<RewriteRejectComponent>(entity))
+                return !(world.TryGetComponent<StatsComponent>(entity, out var refusing) && (refusing.IsDead || refusing.Health <= 0f));
             // A boss with a rewrite finish, pinned at 0 (ECHO): the finishing channel. Never before it is pinned.
             if (world.HasComponent<RewriteFinishComponent>(entity)) return RewriteFinish.CanFinish(world, entity);
             // A short split piece of the Divider (the whole piece switches; boss health is the sum of what is left).
@@ -100,9 +103,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var pinned = world.Query<RewriteFinishComponent, PositionComponent>().Where(e => RewriteFinish.CanFinish(world, e) &&
                     Vector2.Distance(self, ArenaWorld.GetCenter(world, e, world.GetComponent<PositionComponent>(e).Value)) <= ArenaRewriteTuning.Range).ToList();
                 if (pinned.Count > 0) return pinned;
+                // M14: a throne guard in reach comes next. Guards escort shapes (GuardInFront), so the shape they guard is
+                // always the nearer one: without this the guard could never be picked.
+                var guards = world.Query<ArenaThroneGuardComponent, PositionComponent>().Where(e => IsRewritable(world, e) &&
+                    Vector2.Distance(self, ArenaWorld.GetCenter(world, e, world.GetComponent<PositionComponent>(e).Value)) <= ArenaRewriteTuning.Range).ToList();
+                if (guards.Count > 0) return guards;
             }
             return world.Query<ArenaEnemyComponent, PositionComponent>().Concat(world.Query<RewritableComponent, PositionComponent>())
-                .Concat(world.Query<RewriteFinishComponent, PositionComponent>()).Distinct();
+                .Concat(world.Query<RewriteFinishComponent, PositionComponent>()).Concat(world.Query<RewriteRejectComponent, PositionComponent>()).Distinct();
         }
         public static bool IsValidTarget(World world, Entity caster, Entity target) => IsOn(world) && IsRewritable(world, target);
 
@@ -114,6 +122,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public static float ChannelSeconds(World world, Entity caster, Entity target)
         {
             float seconds;
+            if (world.HasComponent<RewriteRejectComponent>(target)) return ArenaRewriteTuning.MaxSeconds * 4f; // never reached: it refuses first
             if (world.HasComponent<RewriteFinishComponent>(target)) seconds = RewriteFinish.Seconds(world, target, ArenaRewriteTuning.MaxSeconds);
             else if (world.HasComponent<ArenaWormSegmentComponent>(target) && world.HasComponent<HealthPoolMemberComponent>(target)) seconds = ArenaRewriteDivider.ChannelSeconds(world, target);
             else seconds = ObjectRewrite.Seconds(world, target,
