@@ -224,6 +224,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** Generic `AI/SecondaryTargetComponent` (seekers only pick it when it hunts them or is within `NoticeRange`; fallback when nothing else is left), added to allies with `ArenaRewriteTuning.AllyNoticeRange` 90. `ConversionRoster.OverCap` counts units (a Sweeper pair takes 2 of 3 slots). Allies: health floor 9, body damage taken x0.5, enemy beam damage x0.3 (generic `Combat/BeamDamageTakenComponent`), hit i-frames 0.4 s. Footage: Sprayer 9.0 s, Shooter 9.2 s, Chaser 6.6 s, Tank 9-15 s (most replaced by the cap before dying). Tests `RewriteTests`.
 - **Guardrail:** Anything summoned or converted onto the player's side should get a `SecondaryTargetComponent`, or every enemy will treat it as the player.
 
+### ECHO's finishing channel locked onto its own Seekers (2026-12-12)
+
+- **Symptom:** In M8, holding REWRITE next to the pinned ECHO channelled one of the Seekers it calls at 50% instead (found by `StoryAct2RewriteTests.Echo_IsPinnedAtZero_AndOnlyAFullChannelFreesIt`).
+- **Cause:** `ChannelSystem` locks the nearest valid candidate, and the Seekers spawn in a ring round ECHO, often nearer to the player than ECHO's centre.
+- **Fix:** `ArenaRewrite.Candidates` returns only pinned bosses (`RewriteFinish.CanFinish`) when one is within `ArenaRewriteTuning.Range`; the prompt follows the same list.
+- **Guardrail:** Any objective channel target that sits among adds (the Chorus finish next) must take priority in the candidate list, not rely on distance.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

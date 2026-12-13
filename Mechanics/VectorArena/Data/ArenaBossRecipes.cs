@@ -250,8 +250,26 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             Name = "ECHO // UNIT 01",
             Phases = new[] { EchoLoop(EchoDuelPhase, 1f, .5f), EchoLoop(EchoFrenzyPhase, .75f, 0f) },
-            LoopFrom = 1
+            LoopFrom = 1,
+            // Story M8 (approved revision): damage alone cannot win. At 0 ECHO is pinned (Conversion RewriteFinish): it
+            // stops moving and keeps a final volley going while you hold REWRITE on it for this long.
+            RewriteFinishSeconds = ArenaRewriteTuning.EchoFinishSeconds,
+            FinishPhase = new BossPatternPhase
+            {
+                Name = EchoPinnedPhase,
+                Loops = int.MaxValue,
+                Steps = new[]
+                {
+                    // Three slow shots on a glow, then a breath: strafe inside the channel's reach to slip them.
+                    new BossPatternStep { Kind = BossStepKind.Windup, Aim = BossAimMode.Target, Duration = .7f },
+                    new BossPatternStep { Kind = BossStepKind.Hold, Duration = .25f, ShotCount = 3, ShotSpread = .5f, ShotSpeed = 170f, TrackTarget = false },
+                    new BossPatternStep { Kind = BossStepKind.Hold, Duration = 1.0f },
+                }
+            }
         };
+
+        /// <summary>ECHO's pinned phase (the rewrite finish).</summary>
+        public const string EchoPinnedPhase = "PINNED";
 
         private static BossPatternPhase EchoLoop(string name, float tempo, float exitBelowHealth) => new BossPatternPhase
         {

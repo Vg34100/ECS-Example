@@ -17,7 +17,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public const int VoltageScreen = 22;
         /// <summary>Arcade loadout entries: 0-2 slots, 3-7 modules, 8 shop, 9 launch, 10 = the VOLTAGE selector (centred above
         /// the launch button; the old HARD MODE toggle that was entry 10 is gone: Hard Mode is the second boss loop).</summary>
-        internal const int LoadoutVoltageEntry = 10, LoadoutEntryCount = 11;
+        internal const int LoadoutVoltageEntry = 10, LoadoutEntryCount = 12; // 11 = SHIP (ArenaMetaSystem.Ships)
         internal static int VoltageEntryCount => ArenaVoltage.MaxTier + 1;
 
         /// <summary>Loadout selector: LEFT/RIGHT (or a click on an arrow) steps through unlocked tiers; CONFIRM (or a click on the middle) opens the tier list.</summary>

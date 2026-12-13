@@ -328,7 +328,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         {
             ArenaEnemyRole.Chaser, ArenaEnemyRole.Shooter, ArenaEnemyRole.Seeker, ArenaEnemyRole.Tank, ArenaEnemyRole.Sprayer, ArenaEnemyRole.Shooter,
         };
-        public static readonly Color CageColor = new(90, 230, 170);
+        /// <summary>
+        /// Ivory: reads against the magenta walls, the powered-down captives and the cyan of your allies (the first green
+        /// was too close to the walls in footage, 2026-12-12).
+        /// </summary>
+        public static readonly Color CageColor = new(255, 244, 196);
         public static int CaptiveCount => Cages.Length;
 
         public override void Start(World world, ref ArenaStoryComponent story, StoryMission mission)

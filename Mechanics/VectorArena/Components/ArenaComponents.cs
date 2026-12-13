@@ -737,3 +737,13 @@ namespace ECS_Base.Mechanics.VectorArena.Components
 
     /// <summary>Updates steering in short intervals so groups do not pivot in perfect lockstep.</summary>
 }
+
+namespace ECS_Base.Mechanics.VectorArena.Components
+{
+    /// <summary>The ship the player flies (ArenaShips): every ship rule reads this, never a static.</summary>
+    public struct ArenaShipComponent
+    {
+        public Data.ArenaShip Ship;
+        public ArenaShipComponent(Data.ArenaShip ship) { Ship = ship; }
+    }
+}

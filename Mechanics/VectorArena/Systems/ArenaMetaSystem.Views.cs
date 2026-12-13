@@ -89,6 +89,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Upgrade Hull, Primary Weapon, and Ability units.", "Fabricate weapon, ability, and attachment modules.", "Deploy into the authored sector mission." };
                     menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.None };
                     menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(126, 225, 246), new Color(255, 214, 114), Color.White };
+                    AppendShipHero(ref menu, LoadoutShipEntryStory); // entry 6
                 }
                 else
                 {
@@ -101,6 +102,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None };
                     menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White, new Color(255, 176, 84) };
                     FillLoadoutVoltage(ref menu); // entry 10
+                    AppendShipHero(ref menu, LoadoutShipEntryArcade); // entry 11
                 }
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
@@ -119,7 +121,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 6) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen || meta.FrontEndScreen == VoltageScreen);
+                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 6) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen || meta.FrontEndScreen == VoltageScreen || meta.FrontEndScreen == ShipScreen);
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
@@ -136,6 +138,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
                 menu.EntryBadges = Array.Empty<string>();
+                menu.EntryOutlines = Array.Empty<Vector2[]>();
                 menu.Kicker = string.Empty;
                 menu.Hints = GridHints();
                 if (meta.FrontEndScreen == 2)
@@ -151,6 +154,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
                     menu.EntryPreviewColors = weapons.Select(weapon => ArenaLoadouts.Weapon(weapon).Color).ToArray();
+                }
+                else if (meta.FrontEndScreen == ShipScreen)
+                {
+                    FillShipMenu(ref menu);
                 }
                 else if (meta.FrontEndScreen == 3)
                 {

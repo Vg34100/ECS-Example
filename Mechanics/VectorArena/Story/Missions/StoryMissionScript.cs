@@ -216,6 +216,22 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             world.AddComponent(laser, new HazardLaserComponent(start, end, damage: damage, thickness: 4f, cycleDuration: cycle, onDuration: onSeconds, warningDuration: .6f, phaseOffset: phaseOffset));
         }
 
+        /// <summary>
+        /// A blinking laser whose emitter (a small diamond at <paramref name="start"/>) can be rewritten (Act II): the beam
+        /// then burns enemies instead of you (ArenaObjectRewrites.Laser).
+        /// </summary>
+        public static Entity AddRewritableLaser(World world, Vector2 start, Vector2 end, float cycle, float onSeconds, float damage = 1f, float phaseOffset = 0f)
+        {
+            var laser = world.CreateEntity();
+            world.AddComponent(laser, new ArenaStoryObstacleComponent());
+            world.AddComponent(laser, new HazardLaserComponent(start, end, damage: damage, thickness: 4f, cycleDuration: cycle, onDuration: onSeconds, warningDuration: .6f, phaseOffset: phaseOffset));
+            const float size = 18f;
+            world.AddComponent(laser, new PositionComponent(start.X - size / 2f, start.Y - size / 2f));
+            world.AddComponent(laser, new ArenaVisualComponent(new Vector2(size), new Color(255, 90, 105), Color.Black, 2f, ArenaGlyphType.Diamond));
+            world.AddComponent(laser, new ECS_Base.Mechanics.Conversion.Components.RewritableComponent(ArenaObjectRewrites.Laser, ArenaRewriteTuning.LaserSeconds));
+            return laser;
+        }
+
         public static bool HasExit(World world) => world.Query<ArenaStoryExitBeaconComponent>().Any();
 
         public static Vector2 PlayerCenter(World world)

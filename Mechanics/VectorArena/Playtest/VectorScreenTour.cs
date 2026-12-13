@@ -21,7 +21,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         public static readonly string[] FrontEnd =
         {
             "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
-            "loadout", "voltage", "shop", // Arcade: before the Story screens (they leave a Story run open)
+            "loadout", "voltage", "shop", "ships", // Arcade: before the Story screens (they leave a Story run open)
             "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed",
         };
 
@@ -54,6 +54,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "loadout" => 1,
             "voltage" => ArenaMetaSystem.VoltageScreen,
             "shop" => 5,
+            "ships" => ArenaMetaSystem.ShipScreen,
             _ => -1,
         };
 
@@ -113,8 +114,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private static void OpenFrontEnd(World world, string key)
         {
             int screen = FrontEndScreen(key);
-            bool story = screen >= 13 && screen != ArenaMetaSystem.VoltageScreen;
-            if (screen == 1 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen) { OpenArcadeEconomy(world, screen); return; }
+            bool story = screen >= 13 && screen != ArenaMetaSystem.VoltageScreen && screen != ArenaMetaSystem.ShipScreen;
+            if (screen == 1 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen || screen == ArenaMetaSystem.ShipScreen) { OpenArcadeEconomy(world, screen); return; }
             if (story) PrepareStory(world, key);
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
             {
@@ -149,6 +150,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             record.UnlockedTier = Math.Max(record.UnlockedTier, 4);
             record.SelectedTier = 2;
             record.RecordScore(0, 48210); record.RecordScore(1, 39575); record.RecordScore(2, 27140); record.RecordScore(3, 9860);
+            // Ships: two found, one still locked (ANCHOR), TETHER locked until Act III, NEEDLE flying.
+            if (ArenaShipProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
+            {
+                ArenaShipProgress.Unlock(ArenaShip.Needle);
+                ArenaShipProgress.Unlock(ArenaShip.Echo);
+                ArenaShipProgress.Select(ArenaShip.Needle);
+            }
         }
 
         private static void OpenArcadeEconomy(World world, int screen)
@@ -164,7 +172,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 meta.FrontEndScreen = 0; meta.MenuHistoryCount = 0;
                 ArenaMetaSystem.PushMenuScreen(ref meta, 1);
                 if (screen != 1) ArenaMetaSystem.PushMenuScreen(ref meta, screen);
-                meta.MenuSelection = screen == 1 ? ArenaMetaSystem.LoadoutVoltageEntry : screen == 5 ? 1 : ArenaArcadeProgress.Data.Voltage.SelectedTier;
+                meta.MenuSelection = screen == 1 ? ArenaMetaSystem.LoadoutVoltageEntry : screen == 5 ? 1
+                    : screen == ArenaMetaSystem.ShipScreen ? (int)ArenaShipProgress.Selected : ArenaArcadeProgress.Data.Voltage.SelectedTier;
                 world.AddComponent(entity, meta);
             }
         }

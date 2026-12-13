@@ -46,3 +46,21 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaHeldShapeComponent(bool caged, Color cageColor) { Caged = caged; CageColor = cageColor; }
     }
 }
+
+namespace ECS_Base.Mechanics.VectorArena.Components
+{
+    /// <summary>A rewritten egg cluster still hatching allied Seekers (ArenaObjectRewrites.TickHatcheries).</summary>
+    public struct ArenaAlliedHatcheryComponent
+    {
+        public int Remaining;
+        public float Timer;
+        public ArenaAlliedHatcheryComponent(int remaining, float firstDelay) { Remaining = remaining; Timer = firstDelay; }
+    }
+
+    /// <summary>A captured unit that is a ship (Story): rewriting it unlocks <see cref="Ship"/> (NEEDLE M6).</summary>
+    public struct ArenaShipUnitComponent
+    {
+        public Data.ArenaShip Ship;
+        public ArenaShipUnitComponent(Data.ArenaShip ship) { Ship = ship; }
+    }
+}

@@ -80,6 +80,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     _setFullscreen?.Invoke(VectorSaveService.Settings.Fullscreen);
                     meta.Applied = true;
                     VectorCodex.Prepare(meta, StoryProgress.Save);
+                    ArenaShipProgress.Prepare(StoryProgress.Save, StoryProgress.Campaign); // ships for missions cleared before ships existed
                 }
                 if (meta.HomeOpen)
                 {
@@ -111,7 +112,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
 
                     int itemCount = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? 6 : LoadoutEntryCount) :
+                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutEntryCount) :
+                        meta.FrontEndScreen == ShipScreen ? ArenaShips.Count :
                         meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :
@@ -212,6 +214,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
                                 if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 15);
                                 if (confirm && meta.MenuSelection == 4) PushMenuScreen(ref meta, 16);
+                                if (confirm && meta.MenuSelection == LoadoutShipEntryStory) PushMenuScreen(ref meta, ShipScreen);
                                 if (confirm && meta.MenuSelection == 5)
                                 {
                                     ApplyToPlayer(world, meta);
@@ -226,6 +229,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
                                 if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) PushMenuScreen(ref meta, 4);
                                 if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
+                                if (confirm && meta.MenuSelection == LoadoutShipEntryArcade) PushMenuScreen(ref meta, ShipScreen);
                                 if (confirm && meta.MenuSelection == 9)
                                 {
                                     ArenaVoltageRun.BeginRun(world, ArenaVoltageRun.SelectedTier());
@@ -263,6 +267,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         else if (meta.FrontEndScreen == VoltageScreen)
                         {
                             UpdateVoltageScreen(ref meta, confirm, pointerSelection);
+                        }
+                        else if (meta.FrontEndScreen == ShipScreen)
+                        {
+                            UpdateShipScreen(ref meta, confirm, isStory);
                         }
                         else if (meta.FrontEndScreen == SettingsScreen)
                         {
@@ -394,7 +402,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     cursor.Index = meta.MenuSelection;
                     cursor.Count = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? 6 : LoadoutEntryCount) :
+                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutEntryCount) :
+                        meta.FrontEndScreen == ShipScreen ? ArenaShips.Count :
                         meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :

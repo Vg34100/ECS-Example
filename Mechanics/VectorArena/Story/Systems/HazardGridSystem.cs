@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
@@ -48,7 +49,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Systems
                 var laser = world.GetComponent<HazardLaserComponent>(entity);
                 Advance(ref laser, deltaTime);
 
-                if (laser.IsActive && playerEntity != null && _statsSystem != null &&
+                if (laser.Rewritten)
+                {
+                    if (laser.IsActive) BurnEnemies(world, entity, laser, deltaTime);
+                }
+                else if (laser.IsActive && playerEntity != null && _statsSystem != null &&
                     DistancePointToSegment(playerCenter, laser.Start, laser.End, out Vector2 closest) <= PlayerRadius + laser.Thickness / 2f)
                 {
                     if (_statsSystem.ApplyDamage(world, playerEntity, laser.Damage, entity) > 0f)
@@ -63,6 +68,24 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Systems
                 }
 
                 world.AddComponent(entity, laser);
+            }
+        }
+
+        /// <summary>A rewritten beam: every hostile body it crosses loses <see cref="Data.ArenaRewriteTuning.RewrittenLaserDamagePerSecond"/> a second (boss segments too).</summary>
+        private void BurnEnemies(World world, Entity source, HazardLaserComponent laser, float deltaTime)
+        {
+            if (deltaTime <= 0f) return;
+            float damage = ECS_Base.Mechanics.VectorArena.Data.ArenaRewriteTuning.RewrittenLaserDamagePerSecond * deltaTime;
+            foreach (var enemy in world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaEnemyComponent, PositionComponent, StatsComponent>().ToList())
+            {
+                var stats = world.GetComponent<StatsComponent>(enemy);
+                if (stats.IsDead || stats.IsProtected) continue;
+                if (world.TryGetComponent<ECS_Base.Mechanics.AI.Components.FactionComponent>(enemy, out var faction) && faction.Value != ECS_Base.Mechanics.AI.Components.Faction.Enemy) continue;
+                Vector2 center = ECS_Base.Mechanics.Collision.EntityBounds.Center(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
+                float reach = ECS_Base.Mechanics.Collision.EntityBounds.Radius(world, enemy) * .5f + laser.Thickness * .5f;
+                if (DistancePointToSegment(center, laser.Start, laser.End, out _) > reach) continue;
+                if (_statsSystem != null) _statsSystem.ApplyDamage(world, enemy, damage, source);
+                else { stats.TakeDamage(damage); world.AddComponent(enemy, stats); }
             }
         }
 

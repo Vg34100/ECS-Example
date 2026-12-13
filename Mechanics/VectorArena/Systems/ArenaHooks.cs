@@ -73,7 +73,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return ArenaSandboxTools.IsActive(world) ? hooks.SandboxShape : hooks.ArcadeShape;
         }
 
-        public static bool IsEchoesOn(World world)
+        /// <summary>ECHOES: the switch (never in Story) or the ECHO ship's rule (EARNED).</summary>
+        public static bool IsEchoesOn(World world) => IsEchoesSwitchOn(world) || ArenaShips.Is(world, ArenaShip.Echo);
+
+        private static bool IsEchoesSwitchOn(World world)
         {
             if (!TryGet(world, out _, out var hooks) || ArenaStorySystem.IsInStoryRun(world)) return false;
             return ArenaSandboxTools.IsActive(world) ? hooks.SandboxEchoes : hooks.ArcadeEchoes;
@@ -89,7 +92,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         /// <summary>The ECHOES variant in this world (EARNED when none was chosen).</summary>
-        public static ArenaEchoMode EchoMode(World world) => TryGet(world, out _, out var hooks) ? hooks.EchoMode : ArenaEchoMode.Earned;
+        /// <remarks>The ECHO ship flies EARNED unless the ECHOES switch is on too (then the switch's mode: the two never stack).</remarks>
+        public static ArenaEchoMode EchoMode(World world)
+        {
+            if (!IsEchoesSwitchOn(world) && ArenaShips.Is(world, ArenaShip.Echo)) return ArenaEchoMode.Earned;
+            return TryGet(world, out _, out var hooks) ? hooks.EchoMode : ArenaEchoMode.Earned;
+        }
 
         /// <summary>
         /// The generic spawner each variant uses. WAKE: timed, silent, one replay. EARNED: no timer (a full

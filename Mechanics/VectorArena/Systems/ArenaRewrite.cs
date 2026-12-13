@@ -27,18 +27,37 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     public static class ArenaRewrite
     {
         /// <summary>
-        /// Story: on from the M1 handover onward, whatever the hook toggle says (<see cref="StoryRewrite"/>). Elsewhere:
-        /// the sandbox or Arcade hook switch.
+        /// Story: on from the M1 handover onward, whatever the hook toggle says (<see cref="StoryRewrite"/>). Arcade: always
+        /// on (approved 2026-12-12: REWRITE is the verb every ship has; the ships, ArenaShips, add their rules on top).
+        /// Sandbox: its HOOKS page switch. Worlds without the hook settings entity (bare test worlds): off.
         /// </summary>
         public static bool IsOn(World world)
         {
             if (ArenaStorySystem.IsInStoryRun(world)) return StoryRewrite.IsOn(world);
             if (!ArenaHooks.TryGet(world, out _, out var hooks)) return false;
-            return ArenaSandboxTools.IsActive(world) ? hooks.SandboxRewrite : hooks.ArcadeRewrite;
+            return ArenaSandboxTools.IsActive(world) ? hooks.SandboxRewrite : true;
         }
 
-        /// <summary>Rewritten units allowed at once: the Story mission's cap, else <see cref="ArenaRewriteTuning.MaxAllies"/>.</summary>
-        public static int MaxAllies(World world) => ArenaStorySystem.IsInStoryRun(world) ? StoryRewrite.AllyCap(world) : ArenaRewriteTuning.MaxAllies;
+        /// <summary>
+        /// Rewritten units allowed at once: the Story mission's cap, else <see cref="ArenaRewriteTuning.MaxAllies"/>; the
+        /// TETHER holds one more (4 in the Arcade); on the ECHO each living echo takes a slot (never below one).
+        /// </summary>
+        public static int MaxAllies(World world)
+        {
+            bool story = ArenaStorySystem.IsInStoryRun(world);
+            int cap = story ? StoryRewrite.AllyCap(world) : ArenaRewriteTuning.MaxAllies;
+            var ship = ArenaShips.Of(world);
+            if (ship == ArenaShip.Tether) cap = story ? cap + 1 : ArenaShipTuning.TetherAllyCap;
+            if (ship == ArenaShip.Echo) cap -= EchoSlots(world);
+            return System.Math.Max(1, cap);
+        }
+
+        /// <summary>Slots the ECHO ship's echoes take (one each).</summary>
+        public static int EchoSlots(World world) => world.Query<ArenaEchoComponent>().Count();
+
+        /// <summary>How long allies last: <see cref="ArenaRewriteTuning.AllySeconds"/>, longer on the TETHER.</summary>
+        public static float AllySeconds(World world) =>
+            ArenaRewriteTuning.AllySeconds * (ArenaShips.Is(world, ArenaShip.Tether) ? ArenaShipTuning.TetherAllyLifeMultiplier : 1f);
 
         /// <summary>Rewrites only happen over live play (the hooks' gate: no menus, pause, level-up or game over).</summary>
         public static bool IsSuspended(World world) => ArenaHooks.IsSuspended(world);
@@ -53,6 +72,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (entity == null) return false;
             if (world.HasComponent<RewritableComponent>(entity)) return ObjectRewrite.CanRewrite(world, entity);
+            // A boss with a rewrite finish, pinned at 0 (ECHO): the finishing channel. Never before it is pinned.
+            if (world.HasComponent<RewriteFinishComponent>(entity)) return RewriteFinish.CanFinish(world, entity);
+            // A short split piece of the Divider (the whole piece switches; boss health is the sum of what is left).
+            if (world.HasComponent<ArenaWormSegmentComponent>(entity) && world.HasComponent<HealthPoolMemberComponent>(entity))
+                return ArenaRewriteDivider.CanRewrite(world, entity);
             if (!world.TryGetComponent<ArenaEnemyComponent>(entity, out var enemy) || enemy.IsResolved) return false;
             if (!world.TryGetComponent<StatsComponent>(entity, out var stats) || stats.IsDead) return false;
             if (ArenaRewriteTuning.Fit(enemy.Role) == ArenaRewriteFit.Excluded) return false;
@@ -64,13 +88,38 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return !world.TryGetComponent<FactionComponent>(entity, out var faction) || faction.Value == Faction.Enemy;
         }
 
-        public static IEnumerable<Entity> Candidates(World world, Entity caster) =>
-            world.Query<ArenaEnemyComponent, PositionComponent>().Concat(world.Query<RewritableComponent, PositionComponent>());
+        /// <summary>
+        /// What a channel may lock on. A pinned boss in reach comes first, whatever is nearer (ECHO's Seekers crowd it:
+        /// the finish must not be stolen by them).
+        /// </summary>
+        public static IEnumerable<Entity> Candidates(World world, Entity caster)
+        {
+            if (caster != null && world.TryGetComponent<PositionComponent>(caster, out var position))
+            {
+                Vector2 self = ArenaWorld.GetCenter(world, caster, position.Value);
+                var pinned = world.Query<RewriteFinishComponent, PositionComponent>().Where(e => RewriteFinish.CanFinish(world, e) &&
+                    Vector2.Distance(self, ArenaWorld.GetCenter(world, e, world.GetComponent<PositionComponent>(e).Value)) <= ArenaRewriteTuning.Range).ToList();
+                if (pinned.Count > 0) return pinned;
+            }
+            return world.Query<ArenaEnemyComponent, PositionComponent>().Concat(world.Query<RewritableComponent, PositionComponent>())
+                .Concat(world.Query<RewriteFinishComponent, PositionComponent>()).Distinct();
+        }
         public static bool IsValidTarget(World world, Entity caster, Entity target) => IsOn(world) && IsRewritable(world, target);
 
         /// <summary>Channel seconds for this target: longer the healthier it is (<see cref="ArenaRewriteTuning.ChannelSeconds"/>).</summary>
-        public static float ChannelSeconds(World world, Entity caster, Entity target) => ObjectRewrite.Seconds(world, target,
-            ArenaRewriteTuning.ChannelSeconds(world.TryGetComponent<StatsComponent>(target, out var stats) ? stats.HealthPercentage : 1f));
+        /// <remarks>
+        /// A pinned boss takes its recipe's finish time; an object its own time; a Divider piece a little more per segment.
+        /// The TETHER channels everything at <see cref="ArenaShipTuning.TetherChannelMultiplier"/>.
+        /// </remarks>
+        public static float ChannelSeconds(World world, Entity caster, Entity target)
+        {
+            float seconds;
+            if (world.HasComponent<RewriteFinishComponent>(target)) seconds = RewriteFinish.Seconds(world, target, ArenaRewriteTuning.MaxSeconds);
+            else if (world.HasComponent<ArenaWormSegmentComponent>(target) && world.HasComponent<HealthPoolMemberComponent>(target)) seconds = ArenaRewriteDivider.ChannelSeconds(world, target);
+            else seconds = ObjectRewrite.Seconds(world, target,
+                ArenaRewriteTuning.ChannelSeconds(world.TryGetComponent<StatsComponent>(target, out var stats) ? stats.HealthPercentage : 1f));
+            return ArenaShips.Is(world, ArenaShip.Tether) ? seconds * ArenaShipTuning.TetherChannelMultiplier : seconds;
+        }
 
         /// <summary>Living (or just-killed) rewritten units.</summary>
         public static List<Entity> Allies(World world) => world.Query<ArenaRewrittenComponent>().ToList();
@@ -108,6 +157,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (!IsRewritable(world, target)) return;
             bool story = ArenaStorySystem.IsInStoryRun(world);
+            if (world.HasComponent<RewriteFinishComponent>(target))
+            {
+                // A pinned boss: the finish lands (the Story mission frees it; no slot, no kill).
+                if (RewriteFinish.Finish(world, target))
+                {
+                    System.Console.WriteLine("[rewrite] boss finish: the channel landed");
+                    Burst(world, target, expired: false);
+                    if (story) StoryRewrite.NoteRewrite(world, freedCaptive: false);
+                    Landed(world);
+                }
+                return;
+            }
             if (world.HasComponent<RewritableComponent>(target))
             {
                 // An object: it switches sides for good (no slot, no wear) and its effect runs (ArenaObjectRewrites).
@@ -117,19 +178,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 return;
             }
             bool captive = world.TryGetComponent<ArenaHeldShapeComponent>(target, out var held) && held.Caged;
+            // A captured unit that is a ship (NEEDLE in M6): it joins you, and the ship unlocks.
+            if (world.TryGetComponent<ArenaShipUnitComponent>(target, out var shipUnit)) ArenaObjectRewrites.UnlockShip(world, shipUnit.Ship);
             var members = new List<Entity> { target };
             var partner = SweeperPartner(world, target);
             if (partner != null && IsRewritable(world, partner)) members.Add(partner);
+            // A Divider piece switches whole: its head takes one slot, the segments ride along free.
+            var piece = world.HasComponent<ArenaWormSegmentComponent>(target) ? ArenaRewriteDivider.Piece(world, target) : null;
+            if (piece != null) members = piece;
+            int slots = piece != null ? 1 : members.Count;
 
             int cap = MaxAllies(world);
-            foreach (var group in ConversionRoster.OverCap(world, player.Id, cap, members.Count))
+            foreach (var group in ConversionRoster.OverCap(world, player.Id, cap, slots))
             {
                 System.Console.WriteLine($"[rewrite] cap {cap}: the oldest rewrite ({group.Count} unit(s)) breaks down");
                 foreach (var ally in group) Release(world, ally, "replaced");
             }
 
             int groupId = ConversionRoster.NextGroup(world);
-            foreach (var member in members) Convert(world, player, member, groupId);
+            foreach (var member in members) Convert(world, player, member, groupId, free: piece != null && member != members[0]);
+            if (piece != null) { ArenaRewriteDivider.OnPieceRewritten(world, members); }
             if (story) StoryRewrite.NoteRewrite(world, captive);
             Landed(world);
         }
@@ -164,7 +232,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// all its recipe components swap sides (<see cref="Allegiance.SwitchSides"/>), it is rebuilt tougher at full health and starts
         /// wearing out, and it rams enemies it touches. Escorts guard the player; protection is weaker; a Sweeper beam burns less.
         /// </summary>
-        internal static void Convert(World world, Entity player, Entity entity, int group)
+        internal static void Convert(World world, Entity player, Entity entity, int group, bool free = false)
         {
             var enemy = world.GetComponent<ArenaEnemyComponent>(entity);
             Color color = world.TryGetComponent<ArenaVisualComponent>(entity, out var visual) ? visual.FillColor : Color.White;
@@ -179,6 +247,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             // Story: siege attackers stop heading for the relay; a held shape (cage, damaged Chaser) is released.
             world.RemoveComponent<ArenaStoryRelayTargetComponent>(entity);
             world.RemoveComponent<StoryRelayAssaultComponent>(entity);
+            // A Divider segment leaves the boss: out of its health pool (the bar is the sum of what is left) and its body.
+            world.RemoveComponent<HealthPoolMemberComponent>(entity);
+            world.RemoveComponent<ArenaWormSegmentComponent>(entity);
             bool caged = world.TryGetComponent<ArenaHeldShapeComponent>(entity, out var held) && held.Caged;
             world.RemoveComponent<ArenaHeldShapeComponent>(entity);
             if (world.TryGetComponent<FactionComponent>(entity, out var heldFaction) && heldFaction.Value == Faction.Neutral)
@@ -210,7 +281,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             stats.IsInvulnerable = false;
             stats.InvulnerableOverride = false; // a held shape was unhurtable until now
             world.AddComponent(entity, stats);
-            world.AddComponent(entity, HealthDecayComponent.Over(stats.MaxHealth, ArenaRewriteTuning.AllySeconds));
+            world.AddComponent(entity, HealthDecayComponent.Over(stats.MaxHealth, AllySeconds(world)));
             world.AddComponent(entity, new InvulnerabilityOnHitComponent(ArenaRewriteTuning.AllyHitInvulnerable));
             // Enemies only turn on it when it hunts them or comes close; otherwise they keep coming for you.
             world.AddComponent(entity, new SecondaryTargetComponent(ArenaRewriteTuning.AllyNoticeRange));
@@ -218,7 +289,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
             // The completion flash starts white (ArenaRewriteSystem walks it to cyan, then to the dark ally core).
             if (world.TryGetComponent<ArenaVisualComponent>(entity, out visual)) { visual.FillColor = Color.White; world.AddComponent(entity, visual); }
-            world.AddComponent(entity, new ConvertedComponent(player.Id, group));
+            world.AddComponent(entity, new ConvertedComponent(player.Id, group, free));
             world.AddComponent(entity, new ArenaRewrittenComponent(enemy.Role, color));
             Burst(world, entity, expired: false);
             if (caged && world.TryGetComponent<ArenaVisualComponent>(entity, out var body))

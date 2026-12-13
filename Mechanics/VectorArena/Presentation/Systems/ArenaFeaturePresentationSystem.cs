@@ -231,7 +231,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             }
 
             foreach (var player in world.Query<PlayerComponent, GrazerComponent>())
-                DrawMeter(world, player);
+                if (world.GetComponent<GrazerComponent>(player).MeterMax > 0f) DrawMeter(world, player); // score-only grazers have no meter
             _spriteBatch.End();
         }
 

@@ -30,6 +30,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// graze   GRAZE feature on for the Arcade run: bare graze (or graze:on) = PULSE, the default; graze:overdrive; graze:off = off
     /// wreckage   WRECKAGE feature on for the Arcade run
     /// grazefill  GRAZE meter starts with this many pips (footage: the dodging bots rarely skim shots, so a payoff can take a minute)
+    /// cut     footage: once the Divider is out, break it at segment N (cut:18 = an 18-segment front, an 11-segment back
+    ///         half to rewrite), as a kill there would
+    /// ship    fly this ship (vector, needle, echo, anchor, tether), whether or not it is unlocked (footage only; the
+    ///         sandboxed save store keeps the selection)
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -53,6 +57,11 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private int _grazeFill;
         private bool _grazeFilled;
         private bool _applied;
+        private ArenaShip? _ship;
+        private int _cutAt = -1;
+        private bool _cut;
+        /// <summary>The ship this scenario flies (null = whatever is selected).</summary>
+        public ArenaShip? Ship => _ship;
 
         public bool IsEmpty { get; private set; } = true;
         /// <summary>The run starts with the first-run tutorial (as on a fresh save).</summary>
@@ -114,6 +123,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         break;
                     case "grazefill": scenario._grazeFill = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "wreckage": scenario._wreckage = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase); break;
+                    case "cut": scenario._cutAt = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "ship": if (TryEnum(value, out ArenaShip ship)) scenario._ship = ship; else scenario._problems.Add($"unknown ship {value}"); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
             }
@@ -135,6 +146,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     if (_secondary.HasValue) loadout.Secondary = _secondary.Value;
                     if (_ability.HasValue) loadout.Ability = _ability.Value;
                     world.AddComponent(player, loadout);
+                }
+                if (_ship.HasValue)
+                {
+                    ArenaShipProgress.Unlock(_ship.Value);
+                    ArenaShipProgress.Select(_ship.Value);
+                    ArenaShips.Apply(world, player, _ship.Value);
                 }
                 foreach (var (kind, rank) in _upgrades)
                     for (int i = 0; i < rank; i++) ArenaProgressionSystem.ChangeUpgradeRank(world, player, kind, 1);
@@ -175,6 +192,28 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 grazer.Meter = Math.Min(_grazeFill, grazer.MeterMax - 1f);
                 world.AddComponent(player, grazer);
                 yield return $"scenario graze meter {grazer.Meter:0}";
+            }
+            if (_cutAt > 0 && !_cut)
+            {
+                var head = world.Query<ArenaWormSegmentComponent>().FirstOrDefault(e => !world.HasComponent<ECS_Base.Mechanics.AI.Components.FollowEntityComponent>(e));
+                if (head != null)
+                {
+                    var chain = new List<Entity> { head };
+                    var followers = world.Query<ArenaWormSegmentComponent, ECS_Base.Mechanics.AI.Components.FollowEntityComponent>().ToList();
+                    for (int i = 0; i < chain.Count && chain.Count <= _cutAt; i++)
+                    {
+                        var next = followers.FirstOrDefault(f => world.GetComponent<ECS_Base.Mechanics.AI.Components.FollowEntityComponent>(f).LeaderId == chain[i].Id);
+                        if (next != null) chain.Add(next);
+                    }
+                    if (chain.Count > _cutAt && time > 2f)
+                    {
+                        _cut = true;
+                        var cutStats = world.GetComponent<StatsComponent>(chain[_cutAt]);
+                        cutStats.Health = 0f; cutStats.IsDead = true;
+                        world.AddComponent(chain[_cutAt], cutStats);
+                        yield return $"scenario cut the Divider at segment {_cutAt}";
+                    }
+                }
             }
             if (_bossHealth > 0f)
                 foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>().ToList())

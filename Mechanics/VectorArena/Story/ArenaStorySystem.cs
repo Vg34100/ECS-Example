@@ -44,6 +44,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public bool RewriteUnlocked;
         /// <summary>Rewrites completed this attempt (units and objects), and caged captives freed.</summary>
         public int Rewrites, CaptivesFreed;
+        /// <summary>Ships unlocked this attempt (bit = ArenaShip): the radio says so once.</summary>
+        public int ShipUnlocked;
         /// <summary>Mission scripts' extra scratch counter (reset at every attempt).</summary>
         public int Stage;
 
@@ -304,7 +306,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 story.Spawned = 0; story.SpawnTimer = .7f; story.Elapsed = 0f; story.FiredTriggers = 0;
                 story.FirstEventSent = false; story.HalfEventSent = false; story.FinaleCollapseStarted = false; story.FinaleCollapseRemaining = -1f;
                 story.TitleCardRemaining = 2.6f; story.Remaining = 0f;
-                story.RewriteUnlocked = false; story.Rewrites = 0; story.CaptivesFreed = 0; story.Stage = 0;
+                story.RewriteUnlocked = false; story.Rewrites = 0; story.CaptivesFreed = 0; story.Stage = 0; story.ShipUnlocked = 0;
                 if (!mission.HasRoutes && string.IsNullOrEmpty(mission.RouteFrom)) story.Route = 0;
                 story.Replay = StoryProgress.IsCompleted(StoryProgress.Save, Campaign, story.Mission);
                 story.KillsAtStart = GetRun(world).Kills;
@@ -568,6 +570,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 float maxHp = StoryFirmware.HullAt(story.ShipHullLevel); // 3 hearts (6 HP) base, +1 heart per hull upgrade
                 stats.MaxHealth = maxHp; stats.Health = maxHp; stats.IsDead = false; stats.IsInvulnerable = false;
                 world.AddComponent(player, stats);
+                ArenaShips.Apply(world, player, ArenaShipProgress.Selected); // the ship's rule (and its hull change) on top
 
                 if (world.TryGetComponent<ArenaExperienceComponent>(player, out var experience))
                 {
