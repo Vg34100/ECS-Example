@@ -41,6 +41,10 @@ namespace ECS_Base.Mechanics.Dig.Data
             return f >= DeepStart ? Deep : f >= CavernsStart ? Caverns : Topsoil;
         }
 
+        /// <summary>The biome at row <paramref name="y"/> of this map: a shift level's own biome, else the depth band.</summary>
+        public static DigBiome At(in ECS_Base.Mechanics.Dig.Components.DigWorldComponent map, float y) =>
+            map.FixedBiome ?? At(y, map.SurfaceY, map.Height);
+
         /// <summary>First world row of a band (for generation).</summary>
         public static int BandStartY(float fraction, int surfaceY, int height) => surfaceY + (int)((height - 4 - surfaceY) * fraction);
 

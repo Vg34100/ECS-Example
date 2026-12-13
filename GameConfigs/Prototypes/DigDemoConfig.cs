@@ -96,6 +96,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
             systemManager.AddSystem(new DigRunSystem(statsSystem, meta));
             systemManager.AddSystem(new DigShopSystem(meta));
+            systemManager.AddSystem(new DigShiftSystem(this, meta)); // shift levels: lift panel, pickups, pressure hook
             systemManager.AddSystem(new DigHudSystem(meta));
             systemManager.AddSystem(new DigLightingSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigArtStyleSystem(_artStyle));
@@ -107,6 +108,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             game.WorldOverlaySystems.Add(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem));
             game.WorldOverlaySystems.Add(new DigFxRenderSystem(game.GraphicsDevice, cameraSystem));
             game.ScreenOverlaySystems.Add(new DigScreenRenderSystem(game.GraphicsDevice, game.Content, meta));
+            game.ScreenOverlaySystems.Add(new DigShiftRenderSystem(game.GraphicsDevice, game.Content)); // over the run panel; hides itself under pause
 
             var request = _pending;
             int seed = request.Seed != 0 ? request.Seed : WorldRandom.Get(world).Next(1, int.MaxValue);
@@ -117,7 +119,10 @@ namespace ECS_Base.GameConfigs.Prototypes
                     EditScreen(world, (ref DigScreenComponent s) => s.NextSeed = seed);
                     break;
                 case DigScreen.Run:
-                    DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current, ContractLevel = Math.Max(1, request.Level) });
+                    if (request.Mode == DigMode.Main) // a shift: one world per level, the request carries the rest
+                        DigShiftFactory.BuildLevel(world, request.Shift ?? DigShiftState.New(seed, _scenario.TakeStartLevel()), DigMetaStore.Current);
+                    else
+                        DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current, ContractLevel = Math.Max(1, request.Level) });
                     _scenario.ApplyToRun(world);
                     break;
                 default:

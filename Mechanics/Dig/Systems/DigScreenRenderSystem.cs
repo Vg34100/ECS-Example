@@ -141,11 +141,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var next = new Rectangle(900, 132, 340, 190);
             Rect(next, Panel);
             Text("NEXT SHIFT", new Vector2(next.X + 16, next.Y + 12), Dim, 1f);
-            var objective = DigRunRules.PickObjective(screen.NextSeed);
-            Text(DigRunRules.ObjectiveName(objective), new Vector2(next.X + 16, next.Y + 40), Gold, 1.1f);
-            Text($"Reward on extract: {DigRunRules.ObjectiveReward(objective)}", new Vector2(next.X + 16, next.Y + 66), Ink, 0.85f);
-            Text("Bank gold at relays (75%) or the", new Vector2(next.X + 16, next.Y + 100), Dim, 0.85f);
-            Text("surface lift (100%). Dying loses", new Vector2(next.X + 16, next.Y + 118), Dim, 0.85f);
+            Text($"{DigShiftRules.Biomes.Length} BIOMES x {DigShiftRules.LevelsPerBiome} LEVELS", new Vector2(next.X + 16, next.Y + 40), Gold, 1.1f);
+            Text($"A lift ends each level. +{(int)MathF.Round(DigShiftRules.DepthBonusPerLevel * 100f)}% gold per level.", new Vector2(next.X + 16, next.Y + 66), Ink, 0.8f);
+            Text("CLOCK OUT at any lift banks it all;", new Vector2(next.X + 16, next.Y + 100), Dim, 0.85f);
+            Text("GO DEEPER risks it. Dying loses", new Vector2(next.X + 16, next.Y + 118), Dim, 0.85f);
             Text("everything you carry.", new Vector2(next.X + 16, next.Y + 136), Dim, 0.85f);
             Text($"Seed {screen.NextSeed}", new Vector2(next.X + 16, next.Y + 162), new Color(90, 86, 96), 0.8f);
 
@@ -160,7 +159,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 Text($"Gold banked {report.GoldBanked}   lost {report.GoldLost}", new Vector2(last.X + 16, last.Y + 70), Ink, 0.9f);
                 Text($"Iron {report.IronBanked}   Relics {report.RelicsBanked}", new Vector2(last.X + 16, last.Y + 94), Ink, 0.9f);
                 Text($"Depth {report.DepthMetres} m   Time {Clock(report.Seconds)}", new Vector2(last.X + 16, last.Y + 118), Ink, 0.9f);
-                Text($"{report.Objective} {(report.ObjectiveDone ? "DONE" : "-")}", new Vector2(last.X + 16, last.Y + 146), Dim, 0.8f);
+                Text($"Levels descended {report.LevelsDescended}   Depth bonus {report.DepthBonus}", new Vector2(last.X + 16, last.Y + 146), Dim, 0.8f);
             }
             Text($"Runs {meta.Runs}   Extracted {meta.Extractions}   Died {meta.Deaths}   Best {meta.BestDepthMetres} m", new Vector2(900, 550), Dim, 0.85f);
         }
@@ -175,7 +174,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var dig = world.GetComponent<DigPlayerComponent>(player);
             var pos = world.GetComponent<PositionComponent>(player).Value + new Vector2(3, 5);
             float depth = Math.Max(0f, pos.Y - map.SurfaceY);
-            var biome = DigBiomes.At(pos.Y, map.SurfaceY, map.Height);
+            if (DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel)) depth += shiftLevel.Shift?.DepthOffset ?? 0f; // shift: metres across levels
+            var biome = DigBiomes.At(map, pos.Y);
 
             var panel = new Rectangle(420, 10, 440, run.Mode == DigMode.Main ? 64 : 76);
             Rect(panel, Panel);
@@ -205,6 +205,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     lineColor = left < 20f ? Bad : met ? Mint : Ink;
                     break;
                 }
+                case DigMode.Main:
+                    line = null; // shift: level counter, fuel and the lift panel are drawn by DigShiftRenderSystem
+                    break;
                 default:
                 {
                     string state = run.ObjectiveDone ? "DONE - EXTRACT" : dig.CarryingRelic ? "CARRYING - EXTRACT" : "";
@@ -219,6 +222,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             // Markers: the objective (relic, nest) and, once there is a reason to go home, the surface lift.
             foreach (var e in world.Query<DigRelicComponent, PositionComponent>()) Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(2, 3), Mint, "RELIC");
             foreach (var e in world.Query<DigNestHeartComponent, PositionComponent>()) Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 5), new Color(255, 90, 130), "NEST");
+            foreach (var e in world.Query<DigLiftComponent, PositionComponent>())
+                Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 7), new Color(140, 255, 215), world.GetComponent<DigLiftComponent>(e).Station ? "STATION LIFT" : "LIFT");
             bool goHome = run.Mode != DigMode.Dive && (run.ObjectiveDone || dig.CarryingRelic || dig.Gold >= dig.CarryCap || (run.Mode == DigMode.Contract && DigVariantRules.QuotaMet(run, dig)));
             if (goHome)
                 foreach (var e in world.Query<DigDepositPointComponent, PositionComponent>())
@@ -315,7 +320,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (run.Mode == DigMode.Main) Line("IRON BANKED", run.IronBanked.ToString(), new Color(214, 160, 128));
                 if (run.Mode == DigMode.Contract) Line("QUOTA", $"{run.GoldBanked}/{run.Quota}", Ink);
                 Line("DEPTH REACHED", $"{DigBiomes.Metres(run.MaxDepth)} m", Ink);
-                if (run.Mode == DigMode.Main) Line("OBJECTIVE", run.ObjectiveRewarded ? "DONE  " + DigRunRules.ObjectiveReward(run.Objective) : run.ObjectiveDone ? "DONE, NOT EXTRACTED" : "NOT DONE", run.ObjectiveRewarded ? Mint : Dim);
+                if (run.Mode == DigMode.Main)
+                {
+                    Line("LEVELS DESCENDED", $"{run.LevelsDescended} / {DigShiftRules.LevelCount}", Ink);
+                    Line("DEPTH BONUS", good ? $"+{run.DepthBonusGold}  ({run.LevelsDescended * (int)MathF.Round(DigShiftRules.DepthBonusPerLevel * 100f)}%)" : "-", good && run.DepthBonusGold > 0 ? Mint : Dim);
+                }
             }
             Line("TIME", Clock(run.Time), Ink);
             Line("KILLS", run.Kills.ToString(), Ink);

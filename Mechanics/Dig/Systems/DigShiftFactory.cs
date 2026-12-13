@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
+using ECS_Base.Mechanics.Lighting.Components;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Rendering.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.Dig.Systems
+{
+    /// <summary>
+    /// Builds one level of a shift (entities only, no graphics, so tests build real levels): the room-template map
+    /// from <see cref="DigLevelGenerator"/>, the player (fresh loadout on level 1, the carried snapshot after), the
+    /// lift, pickups, enemies, ore bars, the station shop, relic / nest / rescue detours and the run HUD.
+    /// </summary>
+    public static class DigShiftFactory
+    {
+        public static Entity BuildLevel(World world, DigShiftState shift, DigMetaState meta)
+        {
+            meta ??= new DigMetaState();
+            shift ??= DigShiftState.New(1337);
+            int level = Math.Clamp(shift.Level, 0, DigShiftRules.LevelCount - 1);
+            shift.Level = level;
+            int biome = DigShiftRules.BiomeIndexOf(level);
+            bool station = DigShiftRules.IsStation(level);
+            var map = DigLevelGenerator.Generate(new DigLevelSpec
+            {
+                Seed = shift.LevelSeed,
+                BiomeIndex = biome,
+                Station = station,
+                Richness = DigShiftRules.Richness(level),
+            });
+            float toughness = DigRunRules.SentenceScale(meta.Sentence) * (1f + 0.08f * level);
+            var random = new Random(shift.LevelSeed ^ 0x5bd1e995);
+
+            var run = new DigRunComponent(DigMode.Main, shift.Seed)
+            {
+                Time = shift.Time,
+                Kills = shift.Kills,
+                MaxDepth = shift.DepthOffset,
+                ShiftLevel = level,
+                LevelsDescended = level,
+            };
+            var runEntity = world.CreateEntity();
+            world.AddComponent(runEntity, run);
+            world.AddComponent(runEntity, new DigScreenComponent(DigScreen.Run, DigMode.Main));
+            world.AddComponent(runEntity, new DigLevelComponent
+            {
+                Shift = shift,
+                Level = level,
+                BiomeIndex = biome,
+                Station = station,
+                Last = DigShiftRules.IsLast(level),
+                LevelHeight = map.Height - map.SurfaceY,
+                PanelNotice = string.Empty,
+            });
+
+            var terrain = world.CreateEntity();
+            world.AddComponent(terrain, new DigWorldComponent(map.Width, map.Height, map.SurfaceY, map.Cells, map.Walls, shift.LevelSeed) { FixedBiome = map.Biome });
+            world.AddComponent(world.CreateEntity(), new DigFeedbackStateComponent());
+            DigRunFactory.AddCamera(world, DigRunFactory.DefaultZoom);
+            DigRunFactory.AddModals(world);
+            world.AddComponent(world.CreateEntity(), new DarknessComponent(map.Biome.Darkness, viewerRadius: 30f, viewerMaxDarkness: 0.25f, tint: new Color(6, 4, 10), cellSize: 6f));
+
+            // Player: spawn on the entry floor (no landing hit on the first frame).
+            var spawn = map.Spawn - new Vector2(3, 5);
+            var spawnMap = world.GetComponent<DigWorldComponent>(terrain);
+            for (int i = 0; i < 60 && !DigWorldUtils.CollidesWithTerrain(spawnMap, new Rectangle((int)spawn.X, (int)spawn.Y + 1, 6, 10)); i++) spawn.Y += 1f;
+            var player = DigRunFactory.SpawnPlayer(world, spawn, DigUpgrades.BuildLoadout(meta));
+            var dig = world.GetComponent<DigPlayerComponent>(player);
+            var stats = world.GetComponent<StatsComponent>(player);
+            DigShiftRules.Restore(shift, ref dig, ref stats);
+            world.AddComponent(player, dig);
+            world.AddComponent(player, stats);
+            if (world.TryGetComponent<LightSourceComponent>(player, out var lantern)) { lantern.Radius = dig.LanternRadius; world.AddComponent(player, lantern); }
+
+            SpawnLiftCage(world, map.Spawn + new Vector2(0, 4), arrived: true);
+            SpawnLift(world, map.Lift, station);
+
+            foreach (var p in map.Bats) DigRunFactory.SpawnBat(world, p, toughness);
+            foreach (var p in map.Crawlers) DigRunFactory.SpawnCrawler(world, p, random.Next(2) == 0 ? -1 : 1, toughness);
+            foreach (var p in map.Burrowers) DigRunFactory.SpawnBurrower(world, p, toughness);
+            foreach (var p in map.MagmaGlows)
+            {
+                var glow = world.CreateEntity();
+                world.AddComponent(glow, new PositionComponent(p.X, p.Y));
+                world.AddComponent(glow, new LightSourceComponent(26f, 0.75f, 0.2f));
+            }
+            if (map.Nest.HasValue) DigRunFactory.SpawnNestHeart(world, map.Nest.Value + new Vector2(0, 4), toughness);
+            if (map.Relic.HasValue) DigRunFactory.SpawnRelic(world, map.Relic.Value + new Vector2(0, 2));
+            foreach (var p in map.RescueSpots) SpawnRescueSpot(world, p);
+            foreach (var p in map.FuelCanisters) SpawnPickup(world, p, DigPickupKind.Fuel, DigShiftRules.CanisterFuel);
+            foreach (var p in map.BombCharges) SpawnPickup(world, p, DigPickupKind.BombCharge, DigShiftRules.BombChargePickup);
+
+            foreach (var bar in map.Bars)
+            {
+                var entity = world.CreateEntity();
+                Color color = bar.Type == DigResourceBarType.Gold ? new Color(255, 200, 70) : new Color(170, 120, 95);
+                int goldReward = bar.Type == DigResourceBarType.Gold ? 30 + 6 * level : 0;
+                int ironReward = bar.Type == DigResourceBarType.Iron ? 12 + 2 * level : 0;
+                world.AddComponent(entity, new PositionComponent(bar.Position.X, bar.Position.Y));
+                world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, bar.Size.X, bar.Size.Y), ColliderComponent.ColliderType.Static));
+                world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(bar.Size.X, bar.Size.Y)));
+                world.AddComponent(entity, new DigResourceBarComponent(bar.Type, 4, goldReward, ironReward));
+            }
+
+            // Shop wares: the station's (no canisters there: the refill is free) or a shop nook's.
+            if (map.ShopSlots.Count > 0)
+            {
+                var pool = new List<DigShopItemType>((DigShopItemType[])Enum.GetValues(typeof(DigShopItemType)));
+                if (station) pool.Remove(DigShopItemType.FuelCanister);
+                foreach (var slot in map.ShopSlots)
+                {
+                    if (pool.Count == 0) break;
+                    var type = !station && slot == map.ShopSlots[0] ? DigShopItemType.FuelCanister : pool[random.Next(pool.Count)];
+                    pool.Remove(type);
+                    DigRunFactory.SpawnShopItem(world, slot.X - 2, slot.Y - 6, type, DigRunFactory.ShopCost(type));
+                }
+                var lamp = world.CreateEntity();
+                world.AddComponent(lamp, new PositionComponent(map.ShopSlots[map.ShopSlots.Count / 2].X, map.ShopSlots[0].Y - 20));
+                world.AddComponent(lamp, new LightSourceComponent(56f, 0.9f, 0.4f));
+            }
+
+            DigRunFactory.AddRunHud(world, player);
+            return runEntity;
+        }
+
+        /// <summary>The lift: a cage on the bedrock bay floor, lit. Plain shapes (restyled later by the look pass).</summary>
+        public static Entity SpawnLift(World world, Vector2 floor, bool station)
+        {
+            SpawnLiftCage(world, floor, arrived: false);
+            var lift = world.CreateEntity();
+            world.AddComponent(lift, new PositionComponent(floor.X - 5, floor.Y - 14));
+            world.AddComponent(lift, new ColliderComponent(new Rectangle(0, 0, 10, 14), ColliderComponent.ColliderType.Static));
+            world.AddComponent(lift, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, station ? new Color(120, 230, 180, 120) : new Color(110, 205, 255, 110), new Vector2(10, 14)));
+            world.AddComponent(lift, new DigLiftComponent { Station = station });
+            world.AddComponent(lift, new LightSourceComponent(station ? 70f : 52f, 0.95f, 0.35f));
+            return lift;
+        }
+
+        private static void SpawnLiftCage(World world, Vector2 floor, bool arrived)
+        {
+            var frame = new Color(78, 86, 100);
+            DigRunFactory.SpawnRectangle(world, floor.X - 8, floor.Y - 17, 16, 2, frame);           // roof
+            DigRunFactory.SpawnRectangle(world, floor.X - 8, floor.Y - 15, 1, 15, frame);           // sides
+            DigRunFactory.SpawnRectangle(world, floor.X + 7, floor.Y - 15, 1, 15, frame);
+            DigRunFactory.SpawnRectangle(world, floor.X - 1, floor.Y - 40, 2, 23, new Color(60, 64, 74)); // cable
+            if (!arrived) DigRunFactory.SpawnRectangle(world, floor.X - 8, floor.Y - 1, 16, 1, new Color(150, 160, 175));
+        }
+
+        public static Entity SpawnPickup(World world, Vector2 floor, DigPickupKind kind, float amount)
+        {
+            var e = world.CreateEntity();
+            var size = kind == DigPickupKind.Fuel ? new Vector2(4, 6) : new Vector2(4, 4);
+            var color = kind == DigPickupKind.Fuel ? new Color(120, 230, 255) : new Color(255, 140, 80);
+            world.AddComponent(e, new PositionComponent(floor.X - size.X / 2f, floor.Y - size.Y + 1));
+            world.AddComponent(e, new ColliderComponent(new Rectangle(0, 0, (int)size.X, (int)size.Y), ColliderComponent.ColliderType.Static));
+            world.AddComponent(e, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, size));
+            world.AddComponent(e, new DigPickupComponent(kind, amount));
+            world.AddComponent(e, new LightSourceComponent(18f, 0.7f, 0.2f));
+            return e;
+        }
+
+        private static void SpawnRescueSpot(World world, Vector2 floor)
+        {
+            var e = world.CreateEntity();
+            world.AddComponent(e, new PositionComponent(floor.X - 3, floor.Y - 9));
+            world.AddComponent(e, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(250, 220, 120, 160), new Vector2(6, 10)));
+            world.AddComponent(e, new DigRescueSpotComponent());
+            world.AddComponent(e, new LightSourceComponent(26f, 0.8f, 0.25f));
+        }
+    }
+}

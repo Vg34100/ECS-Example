@@ -11,7 +11,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// Autoplay setup for Dig (--scenario, keys split by '/', values after ':'), e.g. <c>seed:7/skip:hub/iron:200</c>.
     /// Keys: seed:N (run seeds), skip:title (start at the hub) | skip:hub (start in a run), iron:N and relics:N (hub
     /// currency), debtleft:N (debt nearly paid: see the win screen), hp:N, air:N (DIVE air), closeup (start at max zoom),
-    /// divefor:N (bot digs down N s before heading home). The art agent owns style:/zoom:/stylecycle:/map: keys.
+    /// divefor:N (bot digs down N s before heading home), level:N (shift starts at level N), deeper:N (shift bot goes
+    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start). The art agent owns style:/zoom:/stylecycle:/map: keys.
     /// </summary>
     public sealed class DigPlaytestScenario
     {
@@ -19,8 +20,21 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public DigScreen? StartScreen;
         public int? Iron, Relics, DebtLeft;
         public float? Health, Air;
+        /// <summary>Carried gold at the start of a run / shift (key <c>gold:N</c>).</summary>
+        public int? Gold;
+        /// <summary>Drill fuel at the start of a shift (key <c>fuel:N</c>).</summary>
+        public float? Fuel;
         public bool Closeup;
         public float DiveFor = 12f;
+        /// <summary>Shift: start at this level (0-based; key <c>level:N</c> is 1-based), only for the first shift built.</summary>
+        public int StartLevel;
+        /// <summary>Shift bot: how many times it picks GO DEEPER before it clocks out (default 2).</summary>
+        public int Deeper = 2;
+        /// <summary>Shift bot: seconds it mines a level before it heads for the lift.</summary>
+        public float LevelFor = 10f;
+        /// <summary>Footage shortcut (key <c>nearlift</c>): every shift level starts in the lift bay, so one short run can
+        /// show several lift panels, a station and the summary. Never a gameplay setting.</summary>
+        public bool NearLift;
         private bool _metaApplied;
 
         public static DigPlaytestScenario Parse(string text)
@@ -44,9 +58,23 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case "air": s.Air = number; break;
                     case "closeup": s.Closeup = true; break;
                     case "divefor": s.DiveFor = number; break;
+                    case "level": s.StartLevel = Math.Max(0, (int)number - 1); break;
+                    case "deeper": s.Deeper = (int)number; break;
+                    case "levelfor": s.LevelFor = number; break;
+                    case "nearlift": s.NearLift = true; break;
+                    case "gold": s.Gold = (int)number; break;
+                    case "fuel": s.Fuel = number; break;
                 }
             }
             return s;
+        }
+
+        /// <summary>The <c>level:N</c> start, once (later shifts start at level 1).</summary>
+        public int TakeStartLevel()
+        {
+            int level = StartLevel;
+            StartLevel = 0;
+            return level;
         }
 
         /// <summary>Once per process (autoplay saves are a sandbox copy).</summary>
@@ -61,9 +89,20 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public void ApplyToRun(World world)
         {
+            // A shift's later levels carry the player over: hp:/gold: only set up its first level.
+            bool laterLevel = DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel) && shiftLevel.Shift?.Player != null;
+            foreach (var e in world.Query<DigPlayerComponent>())
+            {
+                if ((!Gold.HasValue && !Fuel.HasValue) || laterLevel) break;
+                var dig = world.GetComponent<DigPlayerComponent>(e);
+                if (Gold.HasValue) dig.Gold = Math.Min(dig.CarryCap, Gold.Value);
+                if (Fuel.HasValue && dig.FuelMax > 0f) dig.Fuel = Math.Clamp(Fuel.Value, 0f, dig.FuelMax);
+                world.AddComponent(e, dig);
+                break;
+            }
             foreach (var e in world.Query<DigPlayerComponent, StatsComponent>())
             {
-                if (!Health.HasValue) break;
+                if (!Health.HasValue || laterLevel) break;
                 var stats = world.GetComponent<StatsComponent>(e);
                 stats.Health = Math.Min(stats.MaxHealth, Health.Value);
                 world.AddComponent(e, stats);
@@ -76,6 +115,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (run.Mode == DigMode.Dive) { run.Oxygen = Math.Min(run.OxygenMax, Air.Value); world.AddComponent(e, run); }
                 break;
             }
+            if (NearLift)
+                foreach (var lift in world.Query<DigLiftComponent, ECS_Base.Mechanics.Movement.Components.PositionComponent>())
+                {
+                    var at = world.GetComponent<ECS_Base.Mechanics.Movement.Components.PositionComponent>(lift).Value; // lift top-left (10x14 on the floor)
+                    foreach (var p in world.Query<DigPlayerComponent>())
+                    {
+                        world.AddComponent(p, new ECS_Base.Mechanics.Movement.Components.PositionComponent(at.X - 8, at.Y + 3));
+                        break;
+                    }
+                    break;
+                }
             if (Closeup)
                 foreach (var e in world.Query<DigCameraComponent>())
                 {

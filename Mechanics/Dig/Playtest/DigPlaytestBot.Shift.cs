@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
+using ECS_Base.Mechanics.Dig.Systems;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Playtest;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+
+namespace ECS_Base.Mechanics.Dig.Playtest
+{
+    /// <summary>
+    /// Shift part of the footage bot: digs toward ore near its path for <c>levelfor</c> seconds (drill bursts so
+    /// the fuel gauge moves), follows a cheapest dig-path (air cheap, rock dearer, bedrock / magma never) to the
+    /// lift, presses F, lingers on the panel, refills and patches up at a station, then GO DEEPER until it has
+    /// done that <c>deeper</c> times and CLOCKs OUT.
+    /// </summary>
+    public sealed partial class DigPlaytestBot
+    {
+        private World _shiftWorld;
+        private float _levelStart, _nextPlan, _panelSince, _nextPanelAct;
+        private int _deepersTaken;
+        private bool _refilled, _healed;
+        private readonly List<Vector2> _path = new List<Vector2>();
+        private const int PathCell = 4;
+
+        private void StepShift(World world, float time, float dt, DigLevelComponent level, DigScreenComponent screen, BotInput input)
+        {
+            if (!ReferenceEquals(world, _shiftWorld))
+            {
+                _shiftWorld = world;
+                _levelStart = time;
+                _nextPlan = 0f;
+                _panelSince = -1f;
+                _refilled = _healed = false;
+                _path.Clear();
+            }
+            if (screen.Paused || level.Leaving) return;
+
+            if (level.PanelOpen)
+            {
+                StepPanel(time, level, input);
+                return;
+            }
+            _panelSince = -1f;
+            if (!DigWorldUtils.TryGetWorld(world, out _, out var map)) return;
+            Entity player = null;
+            foreach (var e in world.Query<DigPlayerComponent, PositionComponent, ColliderComponent>()) { player = e; break; }
+            if (player == null) return;
+            var dig = world.GetComponent<DigPlayerComponent>(player);
+            var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(player), world.GetComponent<ColliderComponent>(player));
+            var pos = new Vector2(bounds.Center.X, bounds.Center.Y);
+            Vector2 lift = pos;
+            foreach (var e in world.Query<DigLiftComponent, PositionComponent>()) lift = world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 9);
+
+            float onLevel = time - _levelStart;
+            if (DigShiftSystem.NearLift(world, bounds) && onLevel > _scenario.LevelFor)
+            {
+                if (((int)(time * 4)) % 2 == 0) input.Tap(Keys.F);
+                input.MousePosition = CameraSystem.WorldToScreen(world, lift);
+                return;
+            }
+
+            if (time >= _nextPlan || _stuck > 1.2f)
+            {
+                Plan(map, pos, lift);
+                _nextPlan = time + 1.2f;
+                if (_stuck > 1.2f) _stuck = 0f;
+            }
+            while (_path.Count > 1 && Vector2.Distance(_path[0], pos) < 6f) _path.RemoveAt(0);
+            var target = _path.Count > 0 ? _path[0] : lift;
+
+            // Early on, ore close to the path is worth a detour.
+            bool mining = onLevel < _scenario.LevelFor;
+            var ore = mining ? NearestBar(world, pos, 40f) ?? NearestOre(map, pos, 30) : null;
+            if (ore.HasValue && time >= _ignoreOreUntil) target = ore.Value;
+
+            var aim = target - pos;
+            int walk = Math.Abs(aim.X) > 2f ? Math.Sign(aim.X) : 0;
+            DigToolType tool = DigToolType.Pickaxe;
+            bool hold = false, grapple = false;
+            if (mining && ((int)(onLevel / 2.5f)) % 3 == 1 && dig.Fuel > 0f) { tool = DigToolType.Drill; hold = true; }
+            // Travelling through dirt: the drill (it burns fuel, so the gauge moves); stone needs the pickaxe.
+            var ahead = aim.LengthSquared() > 0.01f ? pos + Vector2.Normalize(aim) * 9f : pos;
+            if (!mining && dig.Fuel > 0f && DigWorldUtils.GetCell(map, (int)ahead.X, (int)ahead.Y) == DigCellType.Dirt) { tool = DigToolType.Drill; hold = true; }
+            if (aim.Y < -14f && !dig.GrappleAttached && time >= _nextGrapple)
+            {
+                var up = aim; up.Normalize();
+                if (DigWorldUtils.TryRaycastSolid(map, pos, up, dig.GrappleRange, out var hit) && hit.Y < pos.Y - 10) { tool = DigToolType.Grapple; grapple = true; }
+            }
+            if (aim.Y < -5f && time >= _nextJump && !dig.GrappleAttached) { input.Tap(Keys.Space); _nextJump = time + 0.45f; }
+
+            float moved = Math.Abs(pos.X - _lastX) + Math.Abs(pos.Y - _lastY);
+            _stuck = moved < 0.15f ? _stuck + dt : 0f;
+            _lastX = pos.X; _lastY = pos.Y;
+            if (_stuck > 2.5f) _ignoreOreUntil = time + 4f;
+
+            if (_stuck > 0.5f && !grapple)
+            {
+                // Wedged on a lip the path squeezed past: chop around the body (side, low side, up, down) and hop.
+                int side = walk != 0 ? walk : (((int)(time * 0.7f)) % 2 == 0 ? 1 : -1);
+                var chops = new[] { new Vector2(side, -0.2f), new Vector2(side, 0.7f), new Vector2(side * 0.3f, -1f), new Vector2(0f, 1f) };
+                aim = chops[((int)(_stuck * 3.5f)) % chops.Length];
+                tool = DigToolType.Pickaxe;
+                hold = false;
+                if (time >= _nextJump) { input.Tap(Keys.Space); _nextJump = time + 0.6f; }
+            }
+            if (aim.LengthSquared() < 0.01f) aim = new Vector2(0f, 1f);
+            aim.Normalize();
+            input.MousePosition = CameraSystem.WorldToScreen(world, pos + aim * 40f);
+            if (dig.SelectedTool != tool && ((int)(time * 10f)) % 2 == 0) input.Tap(Keys.E);
+            if (walk < 0) input.Hold(Keys.A, true);
+            if (walk > 0) input.Hold(Keys.D, true);
+            if (grapple)
+            {
+                bool fire = dig.SelectedTool == DigToolType.Grapple && !dig.GrappleAttached;
+                if (fire) _nextGrapple = time + 1.2f;
+                input.LeftButton = fire;
+            }
+            else input.LeftButton = dig.SelectedTool == tool && (hold || ((int)(time * 6f)) % 2 == 0);
+        }
+
+        private void StepPanel(float time, DigLevelComponent level, BotInput input)
+        {
+            if (_panelSince < 0f) { _panelSince = time; _nextPanelAct = time + 1.6f; } // linger: the panel reads on film
+            var rows = DigLiftPanel.Choices(level);
+            DigLiftChoice want;
+            if (level.Station && !_refilled) want = DigLiftChoice.RefillFuel;
+            else if (level.Station && !_healed) want = DigLiftChoice.Heal;
+            else want = _deepersTaken < _scenario.Deeper && !level.Last ? DigLiftChoice.GoDeeper : DigLiftChoice.ClockOut;
+            int index = Math.Max(0, rows.IndexOf(want));
+            var row = DigLiftPanel.Row(level, index).Center.ToVector2();
+            input.MousePosition = Vector2.Lerp(input.MousePosition, row, 0.2f); // glide onto the row (hover selects it)
+            if (time < _nextPanelAct) return;
+            input.Click(row);
+            _nextPanelAct = time + 1.4f;
+            if (want == DigLiftChoice.RefillFuel) _refilled = true;
+            else if (want == DigLiftChoice.Heal) _healed = true;
+            else if (want == DigLiftChoice.GoDeeper) _deepersTaken++;
+        }
+
+        /// <summary>Cheapest dig-path on a 4-cell grid from the bot to the lift (Dijkstra; air 1, rock up to 9, bedrock/magma never).</summary>
+        private void Plan(DigWorldComponent map, Vector2 from, Vector2 to)
+        {
+            _path.Clear();
+            int gw = map.Width / PathCell, gh = map.Height / PathCell;
+            int Node(Vector2 p) => Math.Clamp((int)p.Y / PathCell, 0, gh - 1) * gw + Math.Clamp((int)p.X / PathCell, 0, gw - 1);
+            int start = Node(from), goal = Node(to);
+            var cost = new float[gw * gh];
+            var prev = new int[gw * gh];
+            Array.Fill(cost, float.MaxValue);
+            var open = new PriorityQueue<int, float>();
+            cost[start] = 0f;
+            open.Enqueue(start, 0f);
+            int[] dx = { 1, -1, 0, 0 }, dy = { 0, 0, 1, -1 };
+            while (open.TryDequeue(out int n, out float c))
+            {
+                if (c > cost[n]) continue;
+                if (n == goal) break;
+                int x = n % gw, y = n / gw;
+                for (int k = 0; k < 4; k++)
+                {
+                    int nx = x + dx[k], ny = y + dy[k];
+                    if (nx < 1 || ny < 1 || nx >= gw - 2 || ny >= gh - 3) continue;
+                    float step = StepCost(map, nx * PathCell, ny * PathCell);
+                    if (step < 0f) continue;
+                    if (dy[k] < 0) step += 1.5f; // climbing is slow
+                    int m = ny * gw + nx;
+                    float nc = c + step;
+                    if (nc >= cost[m]) continue;
+                    cost[m] = nc;
+                    prev[m] = n;
+                    open.Enqueue(m, nc);
+                }
+            }
+            if (cost[goal] == float.MaxValue) return;
+            for (int n = goal; n != start; n = prev[n])
+                _path.Add(new Vector2((n % gw) * PathCell + PathCell / 2f, (n / gw) * PathCell + PathCell / 2f));
+            _path.Reverse();
+        }
+
+        /// <summary>Body-sized box (8x12) at a node: -1 if bedrock or magma is in it, else 1 + 8 x the share of rock (tunnels usually win).</summary>
+        private static float StepCost(DigWorldComponent map, int x, int y)
+        {
+            int solid = 0, total = 0;
+            for (int yy = y - 8; yy <= y + 3; yy++)
+                for (int xx = x - 3; xx <= x + 4; xx++)
+                {
+                    var cell = DigWorldUtils.GetCell(map, xx, yy);
+                    if (cell == DigCellType.Bedrock || cell == DigCellType.Magma) return -1f;
+                    if (cell != DigCellType.Empty) solid++;
+                    total++;
+                }
+            return 1f + 8f * solid / Math.Max(1, total);
+        }
+    }
+}

@@ -28,7 +28,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var player = world.GetComponent<DigPlayerComponent>(e);
                 float y = world.GetComponent<PositionComponent>(e).Value.Y + 5f;
                 float depth = y - map.SurfaceY;
-                target = DigBiomes.At(y, map.SurfaceY, map.Height).Darkness * MathHelper.Clamp(depth / (10f * DigBiomes.PixelsPerMetre), 0f, 1f);
+                target = map.FixedBiome != null ? map.FixedBiome.Darkness // shift level: underground from the first row
+                    : DigBiomes.At(y, map.SurfaceY, map.Height).Darkness * MathHelper.Clamp(depth / (10f * DigBiomes.PixelsPerMetre), 0f, 1f);
                 lantern = player.LanternRadius;
                 if (world.TryGetComponent<LightSourceComponent>(e, out var light) && Math.Abs(light.Radius - lantern) > 0.01f)
                 {

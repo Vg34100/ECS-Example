@@ -62,7 +62,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 player.CarryingRelic = true;
                 world.RemoveEntity(relic);
                 DigFeedbackUtils.TriggerRewardBurst(world, center, new Color(140, 255, 230), 16);
-                DigFeedbackUtils.Announce(world, "RELIC RECOVERED  -  CARRY IT TO THE SURFACE LIFT");
+                DigFeedbackUtils.Announce(world, run.Mode == DigMode.Main ? "RELIC RECOVERED  -  CLOCK OUT WITH IT" : "RELIC RECOVERED  -  CARRY IT TO THE SURFACE LIFT");
             }
 
             // Magma burns on touch.

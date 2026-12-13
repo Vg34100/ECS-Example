@@ -28,6 +28,13 @@ namespace ECS_Base.Mechanics.Dig.Components
         public bool ObjectiveDone;
         public bool ObjectiveRewarded;
 
+        // SHIFT (main loop): which level this world is, and what CLOCK OUT paid.
+        /// <summary>0-based level of the shift this world is.</summary>
+        public int ShiftLevel;
+        /// <summary>Lifts reached this shift when it ended (CLOCK OUT at level n = n + 1).</summary>
+        public int LevelsDescended;
+        public int DepthBonusGold;
+
         // DIVE
         public float Oxygen;
         public float OxygenMax;

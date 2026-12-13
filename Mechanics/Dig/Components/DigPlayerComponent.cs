@@ -56,6 +56,9 @@ namespace ECS_Base.Mechanics.Dig.Components
         public bool SecondWind;
         public bool CarryingRelic;
         public float HazardTimer;
+        /// <summary>Drill fuel (shift only; <see cref="FuelMax"/> 0 = no tank, the drill is free: DIVE, CONTRACT).</summary>
+        public float Fuel;
+        public float FuelMax;
 
         public DigPlayerComponent(Vector2 spawn)
         {
@@ -102,6 +105,8 @@ namespace ECS_Base.Mechanics.Dig.Components
             SecondWind = false;
             CarryingRelic = false;
             HazardTimer = 0f;
+            Fuel = 0f;
+            FuelMax = 0f;
         }
     }
 }

@@ -47,6 +47,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int Seed;
         /// <summary>Chunks the collapse pass must look at next tick (cells changed in or next to them). Separate from the render dirty flags.</summary>
         public bool[] SettleChunks;
+        /// <summary>Shift levels are one biome top to bottom; null = depth bands (DIVE, CONTRACT, title).</summary>
+        public ECS_Base.Mechanics.Dig.Data.DigBiome FixedBiome;
 
         public DigWorldComponent(int width, int height, int surfaceY, byte[] cells, byte[] wallCells, int seed)
         {

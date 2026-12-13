@@ -19,9 +19,10 @@ namespace ECS_Base.Mechanics.Dig.Playtest
     /// down and sideways toward ore it can see (pickaxe, drill bursts, the odd bomb), dropping breadcrumbs; after
     /// <c>divefor</c> seconds (or a full satchel) it walks its own tunnel home and EXTRACTs at the lift (DIVE: keeps
     /// going and picks perks). Summary / win: confirms. Bot <c>abandon</c> pauses mid-run and abandons (death-style
-    /// summary). Not a balance or AI test.
+    /// summary). Main loop = a shift (DigPlaytestBot.Shift.cs): mines, paths to the lift, goes deeper N times, then
+    /// clocks out; at a station it refills and patches up first. Not a balance or AI test.
     /// </summary>
-    public sealed class DigPlaytestBot : IPlaytestBot
+    public sealed partial class DigPlaytestBot : IPlaytestBot
     {
         private readonly string _name;
         private readonly DigPlaytestScenario _scenario;
@@ -100,6 +101,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         private void StepRun(World world, float time, float dt, float runTime, DigScreenComponent screen, BotInput input)
         {
             if (!DigWorldUtils.TryGetRun(world, out _, out var run) || run.Ended) return;
+            if (run.Mode == DigMode.Main && DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel)) { StepShift(world, time, dt, shiftLevel, screen, input); return; }
             if (run.PerkPending) { if (((int)(time * 4)) % 4 == 0) input.Tap(Keys.D1); return; }
 
             if (_name == "abandon" && runTime > _scenario.DiveFor)

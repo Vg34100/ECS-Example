@@ -48,7 +48,7 @@ Rough pacing target: debt paid and THE OLD WORKS reached in about 10-12 hours; e
 - **Daily shift:** one fixed seed per day with a local best.
 
 ## Build order (after the feel and look branches merge)
-1. Room-template level generator + lift choice panel + level flow (shift = list of levels) + fuel/charges.
+1. Room-template level generator + lift choice panel + level flow (shift = list of levels) + fuel/charges. **DONE 2026-12-13 (branch vector/dig-shift):** 34 text room templates + 12 chunks, 4x3 grid per level, 3 biomes x 3 levels, station every 3rd lift, pickaxe route tested over 200 seeds per biome; level pressure left as the `IDigLevelPressure` hook.
 2. Both pressure variants behind a switch; footage of each for the user to pick.
 3. Licenses, debt milestones and starting with the pickaxe only; stations; shortcuts.
 4. Blueprints and item pool, inmates, biome gates, codex.

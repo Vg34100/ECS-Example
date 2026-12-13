@@ -193,7 +193,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     break;
 
                 case DigToolType.Drill:
-                    if (attackHeld && player.DrillTimer <= 0f)
+                    if (attackHeld && player.DrillTimer <= 0f && DigShiftRules.TryBurnFuel(world, ref player, player.DrillInterval)) // shift: fuel gate
                     {
                         if (MineCircle(ref digWorld, target, player.DrillRadius, ref player, world, weakMode: true, player.AimDirection))
                             terrainChanged = true;
@@ -384,7 +384,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     }
 
                     impactMaterial ??= DigFeedbackUtils.MaterialOf(cell);
-                    var biome = DigBiomes.At(y, digWorld.SurfaceY, digWorld.Height);
+                    var biome = DigBiomes.At(digWorld, y);
                     if (cell == DigCellType.Gold) { goldGained += biome.GoldPerCell; oreCount++; oreMaterial = DigImpactMaterial.Gold; }
                     else if (cell == DigCellType.Crystal) { goldGained += biome.CrystalGold; oreCount++; oreMaterial = DigImpactMaterial.Crystal; }
                     else if (cell == DigCellType.Iron) { ironGained += biome.IronPerCell; oreCount++; if (goldGained == 0) oreMaterial = DigImpactMaterial.Iron; }
