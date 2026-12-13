@@ -82,6 +82,87 @@ namespace ECS_Base.Mechanics.Dig.Data
             }
         }
 
+        /// <summary>Every lattice node a body can reach from <paramref name="from"/> without touching bedrock or magma (one
+        /// flood, then O(1) questions: used to place ore pockets that the pickaxe can always get to).</summary>
+        public sealed class ReachMap
+        {
+            internal bool[] Seen;
+            internal int Nw, Nh;
+
+            /// <summary>True if a reached body centre lies within <paramref name="reach"/> of <paramref name="to"/>.</summary>
+            public bool CanReach(Vector2 to, float reach)
+            {
+                if (Seen == null) return false;
+                int r = (int)MathF.Ceiling(reach / Step) + 1;
+                int cx = (int)((to.X - BodyWidth / 2f) / Step), cy = (int)((to.Y - BodyHeight / 2f) / Step);
+                float reachSq = reach * reach;
+                for (int y = Math.Max(0, cy - r); y <= Math.Min(Nh - 1, cy + r); y++)
+                    for (int x = Math.Max(0, cx - r); x <= Math.Min(Nw - 1, cx + r); x++)
+                    {
+                        if (!Seen[y * Nw + x]) continue;
+                        var centre = new Vector2(x * Step + BodyWidth / 2f, y * Step + BodyHeight / 2f);
+                        if (Vector2.DistanceSquared(centre, to) <= reachSq) return true;
+                    }
+                return false;
+            }
+        }
+
+        public static ReachMap Flood(byte[] cells, int width, int height, Vector2 from)
+        {
+            var map = new ReachMap { Nw = width / Step, Nh = height / Step };
+            map.Seen = new bool[map.Nw * map.Nh];
+                        FloodInto(cells, width, height, from, map.Seen);
+            return map;
+        }
+
+        private static void FloodInto(byte[] cells, int width, int height, Vector2 from, bool[] seen)
+        {
+            var sum = new int[(width + 1) * (height + 1)];
+            for (int y = 0; y < height; y++)
+            {
+                int row = 0;
+                for (int x = 0; x < width; x++)
+                {
+                    row += IsBlocking(cells[y * width + x]) ? 1 : 0;
+                    sum[(y + 1) * (width + 1) + x + 1] = sum[y * (width + 1) + x + 1] + row;
+                }
+            }
+            bool Free(int x, int y)
+            {
+                if (x < 0 || y < 0 || x + BodyWidth > width || y + BodyHeight > height) return false;
+                int x1 = x + BodyWidth, y1 = y + BodyHeight, s = width + 1;
+                return sum[y1 * s + x1] - sum[y * s + x1] - sum[y1 * s + x] + sum[y * s + x] == 0;
+            }
+            int nw = width / Step, nh = height / Step;
+            var queue = new Queue<int>();
+            int sx = (int)(from.X - BodyWidth / 2f) / Step, sy = (int)(from.Y - BodyHeight / 2f) / Step;
+            bool started = false;
+            for (int r = 0; r <= 6 && !started; r++)
+                for (int dy = -r; dy <= r && !started; dy++)
+                    for (int dx = -r; dx <= r && !started; dx++)
+                    {
+                        int nx = sx + dx, ny = sy + dy;
+                        if (nx < 0 || ny < 0 || nx >= nw || ny >= nh || !Free(nx * Step, ny * Step)) continue;
+                        seen[ny * nw + nx] = true;
+                        queue.Enqueue(ny * nw + nx);
+                        started = true;
+                    }
+            while (queue.Count > 0)
+            {
+                int n = queue.Dequeue();
+                int x = n % nw, y = n / nw;
+                Visit(x + 1, y); Visit(x - 1, y); Visit(x, y + 1); Visit(x, y - 1);
+            }
+            void Visit(int x, int y)
+            {
+                if (x < 0 || y < 0 || x >= nw || y >= nh) return;
+                int i = y * nw + x;
+                if (seen[i] || !Free(x * Step, y * Step)) return;
+                seen[i] = true;
+                queue.Enqueue(i);
+            }
+        }
+
         /// <summary>What a direct pickaxe route through a level costs (see <see cref="EstimateRoute"/>).</summary>
         public struct RouteEstimate
         {

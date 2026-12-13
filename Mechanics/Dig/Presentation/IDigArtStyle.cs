@@ -40,6 +40,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             Systems.DigImpactMaterial.BarGold => BarGold,
             Systems.DigImpactMaterial.BarIron => BarIron,
             Systems.DigImpactMaterial.Crystal => Crystal,
+            Systems.DigImpactMaterial.Gem => new Color(255, 110, 190),
             Systems.DigImpactMaterial.Magma => Magma,
             _ => Color.White,
         };

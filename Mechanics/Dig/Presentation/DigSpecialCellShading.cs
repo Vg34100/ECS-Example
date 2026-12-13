@@ -9,7 +9,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// </summary>
     public static class DigSpecialCellShading
     {
-        public static bool IsSpecial(DigCellType cell) => cell == DigCellType.Magma || cell == DigCellType.Crystal;
+        public static bool IsSpecial(DigCellType cell) => cell == DigCellType.Magma || cell == DigCellType.Crystal || cell == DigCellType.Gem;
 
         /// <param name="lineLook">SCANNER: outlines only, dark fill.</param>
         public static Color Shade(in DigShadeContext c, DigCellType cell, int x, int y, bool lineLook)
@@ -26,6 +26,16 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 Color hot = DigArtMath.Mix(new Color(170, 30, 16), new Color(255, 150, 40), n);
                 if ((h % 23) == 0) hot = new Color(255, 230, 140);
                 return edge ? new Color(255, 196, 80) : hot;
+            }
+
+            if (cell == DigCellType.Gem)
+            {
+                // GEM: rose facets (diagonal bands), a dark rim and hard white sparkles, so a pocket reads as treasure.
+                if (lineLook)
+                    return edge ? new Color(255, 120, 200) : new Color(50, 8, 34);
+                if (edge) return new Color(150, 30, 96);
+                if ((h % 5) == 0) return new Color(255, 236, 248);
+                return ((x + y) & 3) < 2 ? new Color(255, 96, 176) : new Color(214, 60, 140);
             }
 
             // Crystal

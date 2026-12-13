@@ -61,6 +61,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             Pin(DigHudLayout.IdTag); IdTag(stats, meta); Unpin();
             Pin(DigHudLayout.Satchel); Satchel(dig); Unpin();
             if (run.Mode == DigMode.Main) { Pin(DigHudLayout.Iron); IronPlate(dig); Unpin(); }
+            if (shift) { Pin(DigHudLayout.Haul); Haul(world, dig, shiftLevel); Unpin(); }
             var wrist = shift ? DigHudLayout.WristShift : DigHudLayout.Wrist;
             Pin(wrist); Wrist(world, wrist, run, dig, depth, biome, shift ? shiftLevel : (DigLevelComponent?)null); Unpin();
             Pin(DigHudLayout.Ledger); Ledger(run, dig, meta); Unpin();
@@ -118,6 +119,25 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             _ui.TextRight("IRON", new Vector2(r.Right - 10, r.Y + 14), DigUiPalette.Dim, 1);
         }
 
+        /// <summary>The haul plate: BANK = what CLOCK OUT at the lift would bank now (gold + depth bonus); LOAD = how
+        /// much the satchel slows you (HEAVY POCKETS), or OFF.</summary>
+        private void Haul(World world, DigPlayerComponent dig, DigLevelComponent level)
+        {
+            var r = DigHudLayout.Haul;
+            _ui.Plate(r, rivets: false);
+            int bank = DigReasonsRules.BankValue(dig.Gold, level.Level);
+            _ui.Text("BANK", new Vector2(r.X + 8, r.Y + 6), DigUiPalette.Dim, 1);
+            _ui.Text($"{bank}", new Vector2(r.X + 8, r.Y + 17), DigUiPalette.Gold, 2);
+            bool heavy = DigHeavyPocketsSystem.IsOn(world);
+            float load = DigReasonsRules.Load(dig);
+            int slow = (int)MathF.Round((1f - DigReasonsRules.SpeedFactor(load)) * 100f);
+            _ui.TextRight("LOAD", new Vector2(r.Right - 10, r.Y + 6), DigUiPalette.Dim, 1);
+            if (!heavy) { _ui.TextRight("OFF", new Vector2(r.Right - 10, r.Y + 17), DigUiPalette.Dim, 2); return; }
+            Color c = load >= 0.75f ? DigUiPalette.Bad : load >= 0.4f ? DigUiPalette.Amber : DigUiPalette.Mint;
+            _ui.TextRight(slow > 0 ? $"-{slow}% SPD" : "LIGHT", new Vector2(r.Right - 10, r.Y + 17), c, 2);
+            _ui.Gauge(new Rectangle(r.X + 92, r.Y + 7, 56, 6), load, c, 6);
+        }
+
         private void Wrist(World world, Rectangle r, DigRunComponent run, DigPlayerComponent dig, float depth, DigBiome biome, DigLevelComponent? shift)
         {
             // Strap behind, device body, amber glass.
@@ -150,8 +170,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 _ui.Font.Draw(_ui.Batch, counter, line, amber, 2, glow);
                 string tag = level.Station ? "STATION" : !level.Last && DigShiftRules.IsStation(level.Level + 1) ? "NEXT: STATION" : string.Empty;
                 if (tag.Length > 0) _ui.Font.DrawRight(_ui.Batch, tag, new Vector2(lcd.Right - 10, line.Y), level.Station ? DigUiPalette.Mint : amber, 2, glow);
-                var objective = DigShiftSystem.ObjectiveText(world);
-                bool urgent = dig.CarryingRelic;
+                var tremor = DigTremorPressure.WristText(world);
+                var objective = tremor ?? DigShiftSystem.ObjectiveText(world);
+                bool urgent = dig.CarryingRelic || tremor != null;
                 Color oc = urgent && ((int)(run.Time * 2f) & 1) == 0 ? Color.White : amber;
                 var at = new Vector2(lcd.X + 10, lcd.Y + 60);
                 _ui.Font.Draw(_ui.Batch, objective, at, oc, DigUiPainter.FitScale(objective, lineWidth, 2), glow);

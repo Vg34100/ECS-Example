@@ -92,8 +92,61 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 Glow(pos + new Vector2(0f, -10f), 10f, new Color(255, 140, 70) * (((int)(time * 9f) & 1) == 0 ? 0.5f : 0.35f)); // engine
             }
 
+            DrawReasonsGlow(world, time);
             DrawMagmaGlow(map, view, time);
             _batch.End();
+        }
+
+        /// <summary>
+        /// Ore pockets glint through the dark until mined out (a slow pulse plus a few star twinkles on the rim, so a
+        /// pocket reads from across the room; faint, never hiding terrain), dormant mimics twinkle like ore (the lure),
+        /// fire bats, slugs, slime and globs glow.
+        /// </summary>
+        private void DrawReasonsGlow(World world, float time)
+        {
+            foreach (var e in world.Query<DigOrePocketComponent>())
+            {
+                var p = world.GetComponent<DigOrePocketComponent>(e);
+                if (p.MinedOut) continue;
+                var color = p.Gem ? new Color(255, 110, 190) : new Color(255, 210, 90);
+                float pulse = 0.6f + 0.4f * MathF.Sin(time * 2.1f + p.Center.X * 0.05f);
+                Glow(p.Center, Data.DigReasonsRules.GlintRadius * (0.9f + 0.2f * pulse), color * (Data.DigReasonsRules.GlintAlpha * pulse));
+                for (int k = 0; k < 3; k++)
+                {
+                    float phase = (time * 0.9f + k * 0.37f + e.Id * 0.13f) % 1.4f;
+                    if (phase > 0.35f) continue;
+                    float a = k * 2.1f + MathF.Floor((time * 0.9f + k * 0.37f + e.Id * 0.13f) / 1.4f) * 1.7f;
+                    var at = p.Center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * p.Radius * 0.5f;
+                    float s = MathF.Sin(phase / 0.35f * MathF.PI);
+                    Glow(at, 3.5f * s + 0.5f, Color.White * (0.7f * s));
+                    Glow(at, 7f * s, color * (0.35f * s));
+                }
+            }
+            foreach (var e in world.Query<DigMimicComponent, PositionComponent>())
+            {
+                var m = world.GetComponent<DigMimicComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e).Value;
+                if (m.Awake) continue;
+                float phase = (time * 1.1f + e.Id * 0.31f) % 1.8f;
+                if (phase < 0.3f) Glow(pos + new Vector2(3f, 1f), 3f, new Color(255, 240, 170) * (0.8f * MathF.Sin(phase / 0.3f * MathF.PI)));
+            }
+            foreach (var e in world.Query<DigFireBatComponent, PositionComponent>())
+            {
+                var bat = world.GetComponent<DigFireBatComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e).Value + new Vector2(3f, 2f);
+                bool windup = bat.State == DigFireBatState.Windup;
+                Glow(pos, windup ? 16f + 4f * MathF.Sin(time * 30f) : 9f, new Color(255, 130, 40) * (windup ? 0.6f : 0.3f));
+            }
+            foreach (var e in world.Query<DigSlugComponent, PositionComponent>())
+                Glow(world.GetComponent<PositionComponent>(e).Value + new Vector2(4f, 3f), 8f, new Color(255, 120, 40) * 0.3f);
+            foreach (var e in world.Query<DigHazardSpotComponent, PositionComponent>())
+            {
+                var spot = world.GetComponent<DigHazardSpotComponent>(e);
+                float life = 1f - spot.Age / System.Math.Max(0.01f, spot.Lifetime);
+                Glow(world.GetComponent<PositionComponent>(e).Value + new Vector2(3f, 1f), 5f, new Color(255, 110, 30) * (0.3f * life));
+            }
+            foreach (var e in world.Query<ECS_Base.Mechanics.PixelTerrain.Components.PixelProjectileComponent, DigGlobComponent>())
+                Glow(world.GetComponent<ECS_Base.Mechanics.PixelTerrain.Components.PixelProjectileComponent>(e).Position, 5f, new Color(150, 255, 90) * 0.4f);
         }
 
         /// <summary>Magma on screen breathes a hot glow (sampled on a coarse grid, capped).</summary>

@@ -2,7 +2,10 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Dig.Components
 {
-    public enum DigEnemyKind { Bat, Crawler, Burrower, NestHeart }
+    /// <summary>Bat..NestHeart are the first set; the rest came with the reasons-to-dig pass (DigCritterSystem): TOPSOIL
+    /// Grub (ore guard), Thief (pilferer), Tick (ceiling dropper); CAVERNS Mimic (ore mimic), Spitter (lobs globs), Mole
+    /// (undermines ceilings); DEEP FireBat (dives, burns), Worm (hunts by noise), Slug (burning trail).</summary>
+    public enum DigEnemyKind { Bat, Crawler, Burrower, NestHeart, Grub, Thief, Tick, Mimic, Spitter, Mole, FireBat, Worm, Slug }
 
     /// <summary>
     /// Anything the player's tools can hurt: health, contact damage, a display name (the death cause) and a hit

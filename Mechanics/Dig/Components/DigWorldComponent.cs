@@ -17,7 +17,9 @@ namespace ECS_Base.Mechanics.Dig.Components
         /// <summary>MAGMA DEEP hazard: solid, burns on touch, only bombs clear it.</summary>
         Magma = 10,
         /// <summary>MAGMA DEEP ore: worth the most gold; hard (drill needs a hardened bit).</summary>
-        Crystal = 11
+        Crystal = 11,
+        /// <summary>GEM pocket ore (every biome): worth the most per cell, hard, placed off the route (DigPocketPlanner).</summary>
+        Gem = 12
     }
 
     public enum DigWallType : byte

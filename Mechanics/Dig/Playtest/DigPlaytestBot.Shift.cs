@@ -38,6 +38,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 _panelSince = -1f;
                 _refilled = _healed = false;
                 _path.Clear();
+                ResetReasons();
             }
             if (screen.Paused || level.Leaving) return;
 
@@ -58,32 +59,39 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             foreach (var e in world.Query<DigLiftComponent, PositionComponent>()) lift = world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 9);
 
             float onLevel = time - _levelStart;
-            if (DigShiftSystem.NearLift(world, bounds) && onLevel > _scenario.LevelFor)
+            // Bot "reasons": detour to a visible pocket, mine it, fight its guard, leave when the rock starts to fall.
+            Vector2 goal = lift;
+            bool detour = false, atPocket = false;
+            if (_name == "reasons" && ReasonsGoal(world, map, pos, dig, time, onLevel, out var pocketGoal, out atPocket)) { goal = pocketGoal; detour = true; }
+            bool leaveNow = _name != "reasons" ? onLevel > _scenario.LevelFor : !detour;
+            if (DigShiftSystem.NearLift(world, bounds) && leaveNow)
             {
                 if (((int)(time * 4)) % 2 == 0) input.Tap(Keys.F);
                 input.MousePosition = CameraSystem.WorldToScreen(world, lift);
                 return;
             }
 
-            if (time >= _nextPlan || _stuck > 1.2f)
+            if (time >= _nextPlan || _stuck > 1.2f || Vector2.Distance(goal, _planGoal) > 12f)
             {
-                Plan(map, pos, lift);
+                _planGoal = goal;
+                Plan(map, pos, goal);
                 _nextPlan = time + 1.2f;
                 if (_stuck > 1.2f) _stuck = 0f;
             }
             while (_path.Count > 1 && Vector2.Distance(_path[0], pos) < 6f) _path.RemoveAt(0);
-            var target = _path.Count > 0 ? _path[0] : lift;
+            var target = _path.Count > 0 ? _path[0] : goal;
 
-            // Early on, ore close to the path is worth a detour.
-            bool mining = onLevel < _scenario.LevelFor;
-            var ore = mining ? NearestBar(world, pos, 40f) ?? NearestOre(map, pos, 30) : null;
+            // Early on, ore close to the path is worth a detour (bot reasons: only the pocket it went for).
+            bool mining = _name == "reasons" ? atPocket : onLevel < _scenario.LevelFor;
+            var ore = _name == "reasons" ? (atPocket ? PocketOre(map, pos) : null) : mining ? NearestBar(world, pos, 40f) ?? NearestOre(map, pos, 30) : null;
             if (ore.HasValue && time >= _ignoreOreUntil) target = ore.Value;
+            if (_name == "reasons") target = DodgeRockfall(world, pos, target);
 
             var aim = target - pos;
             int walk = Math.Abs(aim.X) > 2f ? Math.Sign(aim.X) : 0;
             DigToolType tool = DigToolType.Pickaxe;
             bool hold = false, grapple = false;
-            if (mining && ((int)(onLevel / 2.5f)) % 3 == 1 && dig.Fuel > 0f) { tool = DigToolType.Drill; hold = true; }
+            if (mining && _name != "reasons" && ((int)(onLevel / 2.5f)) % 3 == 1 && dig.Fuel > 0f) { tool = DigToolType.Drill; hold = true; }
             // Travelling through dirt: the drill (it burns fuel, so the gauge moves); stone needs the pickaxe.
             var ahead = aim.LengthSquared() > 0.01f ? pos + Vector2.Normalize(aim) * 9f : pos;
             if (!mining && dig.Fuel > 0f && DigWorldUtils.GetCell(map, (int)ahead.X, (int)ahead.Y) == DigCellType.Dirt) { tool = DigToolType.Drill; hold = true; }
@@ -140,6 +148,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
 
         private void StepPanel(float time, DigLevelComponent level, BotInput input)
         {
+            if (_name == "reasons") { StepReasonsPanel(time, level, input); return; }
             if (_panelSince < 0f) { _panelSince = time; _nextPanelAct = time + 1.6f; } // linger: the panel reads on film
             var rows = DigLiftPanel.Choices(level);
             DigLiftChoice want;

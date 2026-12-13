@@ -16,6 +16,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         public static readonly Rectangle Satchel = new Rectangle(16, 90, 236, 38);
         /// <summary>Carried iron (MAIN only).</summary>
         public static readonly Rectangle Iron = new Rectangle(16, 134, 236, 38);
+        /// <summary>Haul (shift only): what CLOCK OUT would bank now, and the HEAVY POCKETS load (under the iron plate).</summary>
+        public static readonly Rectangle Haul = new Rectangle(16, 178, 236, 38);
         /// <summary>Wrist device: depth, biome, bombs, the mode line (top centre).</summary>
         public static readonly Rectangle Wrist = new Rectangle(460, 10, 360, 86);
         /// <summary>Wrist device in a shift: one more LCD line (depth + biome level / LEVEL n/9 / detours).</summary>
@@ -40,6 +42,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         /// clears it at UI scale 1.3).</summary>
         public static readonly Rectangle Prompt = new Rectangle(450, 644, 380, 56);
 
-        public static IReadOnlyList<Rectangle> All => new[] { IdTag, Satchel, Iron, WristShift, Ledger, Belt, Prompt };
+        public static IReadOnlyList<Rectangle> All => new[] { IdTag, Satchel, Iron, Haul, WristShift, Ledger, Belt, Prompt };
     }
 }

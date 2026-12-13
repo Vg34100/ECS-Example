@@ -20,6 +20,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         BarIron,
         Crystal,
         Magma,
+        Gem,
     }
 
     /// <summary>
@@ -64,6 +65,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             DigImpactMaterial.BarGold => new Color(255, 214, 96),
             DigImpactMaterial.BarIron => new Color(168, 120, 94),
             DigImpactMaterial.Crystal => new Color(140, 240, 245),
+            DigImpactMaterial.Gem => new Color(255, 110, 190),
             DigImpactMaterial.Magma => new Color(255, 120, 50),
             _ => Color.White,
         };
@@ -74,6 +76,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             DigCellType.Gold => DigImpactMaterial.Gold,
             DigCellType.Iron => DigImpactMaterial.Iron,
             DigCellType.Crystal => DigImpactMaterial.Crystal,
+            DigCellType.Gem => DigImpactMaterial.Gem,
             DigCellType.Magma => DigImpactMaterial.Magma,
             _ => DigImpactMaterial.Rock,
         };
@@ -325,6 +328,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigImpactMaterial.Gold => _oreHit,
                 DigImpactMaterial.Iron => _oreHit,
                 DigImpactMaterial.Crystal => _oreHit,
+                DigImpactMaterial.Gem => _oreHit,
                 DigImpactMaterial.BarGold => _barHit,
                 DigImpactMaterial.BarIron => _barHit,
                 _ => _dirtHit,
@@ -338,6 +342,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             DigImpactMaterial.Rock => -0.28f,
             DigImpactMaterial.Gold => 0.18f,
             DigImpactMaterial.Crystal => 0.4f,
+            DigImpactMaterial.Gem => 0.55f,
             DigImpactMaterial.Iron => -0.02f,
             DigImpactMaterial.BarGold => -0.08f,
             DigImpactMaterial.BarIron => -0.14f,

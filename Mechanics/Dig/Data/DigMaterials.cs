@@ -33,6 +33,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             DigCellType.Andesite => 12,
             DigCellType.Diorite => 14,
             DigCellType.Crystal => 14,
+            DigCellType.Gem => 14,
             DigCellType.Granite => 16,
             _ => 0, // Empty, Bedrock, Magma
         };
@@ -40,7 +41,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>Hard cells slow the drill (a hardened bit halves the slowdown).</summary>
         public static bool IsHard(DigCellType cell) => cell switch
         {
-            DigCellType.Rock or DigCellType.Stone or DigCellType.Andesite or DigCellType.Diorite or DigCellType.Granite or DigCellType.Crystal => true,
+            DigCellType.Rock or DigCellType.Stone or DigCellType.Andesite or DigCellType.Diorite or DigCellType.Granite or DigCellType.Crystal or DigCellType.Gem => true,
             _ => false,
         };
 

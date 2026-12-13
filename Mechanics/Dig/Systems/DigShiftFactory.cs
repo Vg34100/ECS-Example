@@ -19,9 +19,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// </summary>
     public static class DigShiftFactory
     {
-        public static Entity BuildLevel(World world, DigShiftState shift, DigMetaState meta)
+        public static Entity BuildLevel(World world, DigShiftState shift, DigMetaState meta, DigReasonsPreference reasons = null)
         {
             meta ??= new DigMetaState();
+            reasons ??= new DigReasonsPreference();
             shift ??= DigShiftState.New(1337);
             int level = Math.Clamp(shift.Level, 0, DigShiftRules.LevelCount - 1);
             shift.Level = level;
@@ -58,6 +59,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 LevelHeight = map.Height - map.SurfaceY,
                 PanelNotice = string.Empty,
             });
+            world.AddComponent(runEntity, new DigReasonsSwitchComponent { HeavyPockets = reasons.HeavyPockets });
+            world.AddComponent(runEntity, new DigTremorComponent { StartAt = reasons.TremorStart });
 
             var terrain = world.CreateEntity();
             world.AddComponent(terrain, new DigWorldComponent(map.Width, map.Height, map.SurfaceY, map.Cells, map.Walls, shift.LevelSeed) { FixedBiome = map.Biome });
@@ -92,6 +95,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.AddComponent(glow, new LightSourceComponent(26f, 0.75f, 0.2f));
             }
             if (map.Nest.HasValue) DigRunFactory.SpawnNestHeart(world, map.Nest.Value + new Vector2(0, 4), toughness);
+            foreach (var p in map.ExtraNests) DigRunFactory.SpawnNestHeart(world, p + new Vector2(0, 4), toughness);
+            foreach (var pocket in map.Pockets) DigCritterFactory.SpawnPocket(world, pocket);
+            foreach (var critter in map.Critters) DigCritterFactory.Spawn(world, critter.Kind, critter.At, toughness);
             if (map.Relic.HasValue) DigRunFactory.SpawnRelic(world, map.Relic.Value + new Vector2(0, 2));
             foreach (var p in map.RescueSpots) SpawnRescueSpot(world, p);
             foreach (var p in map.FuelCanisters) SpawnPickup(world, p, DigPickupKind.Fuel, DigShiftRules.CanisterFuel);

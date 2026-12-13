@@ -9,6 +9,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>Gold per mined gold cell (crystal pays <see cref="CrystalGold"/>).</summary>
         public int GoldPerCell { get; init; }
         public int CrystalGold { get; init; }
+        /// <summary>Gold per mined GEM cell (pockets off the route, DigReasonsRules).</summary>
+        public int GemGold { get; init; }
         public int IronPerCell { get; init; }
         /// <summary>Darkness overlay opacity away from light (kept well below 1: far things stay faint outlines).</summary>
         public float Darkness { get; init; }
@@ -27,9 +29,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>World pixels per displayed metre.</summary>
         public const float PixelsPerMetre = 8f;
 
-        public static readonly DigBiome Topsoil = new DigBiome { Name = "TOPSOIL", GoldPerCell = 1, CrystalGold = 4, IronPerCell = 1, Darkness = 0.50f, Accent = new Color(214, 160, 92) };
-        public static readonly DigBiome Caverns = new DigBiome { Name = "STONE CAVERNS", GoldPerCell = 2, CrystalGold = 5, IronPerCell = 2, Darkness = 0.66f, Accent = new Color(140, 178, 205) };
-        public static readonly DigBiome Deep = new DigBiome { Name = "MAGMA DEEP", GoldPerCell = 3, CrystalGold = 6, IronPerCell = 2, Darkness = 0.76f, Accent = new Color(255, 120, 64) };
+        public static readonly DigBiome Topsoil = new DigBiome { Name = "TOPSOIL", GoldPerCell = 1, CrystalGold = 4, GemGold = 7, IronPerCell = 1, Darkness = 0.50f, Accent = new Color(214, 160, 92) };
+        public static readonly DigBiome Caverns = new DigBiome { Name = "STONE CAVERNS", GoldPerCell = 2, CrystalGold = 5, GemGold = 9, IronPerCell = 2, Darkness = 0.66f, Accent = new Color(140, 178, 205) };
+        public static readonly DigBiome Deep = new DigBiome { Name = "MAGMA DEEP", GoldPerCell = 3, CrystalGold = 6, GemGold = 12, IronPerCell = 2, Darkness = 0.76f, Accent = new Color(255, 120, 64) };
 
         /// <summary>0 at the surface, 1 at the bottom of the diggable area.</summary>
         public static float DepthFraction(float y, int surfaceY, int height) =>
