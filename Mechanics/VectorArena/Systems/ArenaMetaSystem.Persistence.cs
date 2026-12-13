@@ -70,6 +70,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 stats.Health = stats.MaxHealth;
                 world.AddComponent(player, weapon);
                 world.AddComponent(player, stats);
+                ArenaShips.Apply(world, player, ArenaShipProgress.Selected); // the ship's rule (and its hull change) on top
                 world.AddComponent(player, new ArenaLoadoutComponent(meta.PrimaryWeapon, meta.SecondaryWeapon, meta.Ability));
                 world.AddComponent(player, new LoadoutSlotsComponent(meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString()));
                 if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = ArenaMetaModules.Resolve(meta, ArenaMetaStats.DashCooldown, .65f); world.AddComponent(player, dash); }

@@ -76,6 +76,26 @@ namespace ECS_Base.Mechanics.CollapsingFloor.Systems
             }
         }
 
+        /// <summary>
+        /// Stops the sections whose centre is within <paramref name="reach"/> (per axis) of <paramref name="center"/> from
+        /// ever falling: a warning one turns solid again; a fallen one stays fallen. Returns how many were held.
+        /// </summary>
+        public static int Hold(World world, Vector2 center, float reach)
+        {
+            int held = 0;
+            foreach (var entity in world.Query<CollapsingFloorTileComponent>().ToList())
+            {
+                var tile = world.GetComponent<CollapsingFloorTileComponent>(entity);
+                if (tile.State == FloorTileState.Fallen || !tile.Falls) continue;
+                Vector2 c = tile.Bounds.Center.ToVector2();
+                if (System.Math.Abs(c.X - center.X) > reach || System.Math.Abs(c.Y - center.Y) > reach) continue;
+                tile.WarnAt = -1f; tile.FallAt = -1f; tile.Wave = -1; tile.State = FloorTileState.Solid; tile.Held = true;
+                world.AddComponent(entity, tile);
+                held++;
+            }
+            return held;
+        }
+
         public static FloorTileState StateAt(CollapsingFloorTileComponent tile, float clock) =>
             !tile.Falls ? FloorTileState.Solid : clock >= tile.FallAt ? FloorTileState.Fallen : clock >= tile.WarnAt ? FloorTileState.Warning : FloorTileState.Solid;
 

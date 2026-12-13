@@ -95,6 +95,13 @@ namespace ECS_Base.Mechanics.Combat.Components
         public BossPatternPhase[] Phases { get; init; } = System.Array.Empty<BossPatternPhase>();
         /// <summary>Phase index the recipe wraps to after the last phase (lets an intro phase run once).</summary>
         public int LoopFrom { get; init; }
+        /// <summary>
+        /// Optional boss "rewrite finish" (Conversion/RewriteFinish): when &gt; 0, the boss is not killed at 0 health but
+        /// pinned there (unhurtable, held) until a channel of this many seconds lands on it.
+        /// </summary>
+        public float RewriteFinishSeconds { get; init; }
+        /// <summary>What the boss does while pinned (the runner switches to this phase alone; e.g. a final volley, no movement).</summary>
+        public BossPatternPhase FinishPhase { get; init; }
 
         /// <summary>Index of the first phase called <paramref name="name"/>, or -1.</summary>
         public int PhaseIndex(string name) => System.Array.FindIndex(Phases, phase => phase.Name == name);

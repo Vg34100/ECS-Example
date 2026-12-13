@@ -47,6 +47,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Components
         public float CycleDuration;
         public float OnDuration;
         public float WarningDuration;
+        /// <summary>REWRITE (Act II): the beam is yours. It no longer hurts the player and burns enemies it crosses while on.</summary>
+        public bool Rewritten;
 
         public HazardLaserComponent(Vector2 start, Vector2 end, float damage = 1f, float thickness = 4f, float sweepSpeed = 0f,
             float cycleDuration = 0f, float onDuration = 0f, float warningDuration = .6f, float phaseOffset = 0f)

@@ -16,6 +16,7 @@ using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
+using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.VectorArena.Story.Components;
 using Microsoft.Xna.Framework;
@@ -45,6 +46,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private readonly Rectangle _arena;
 
         private static readonly System.Collections.Generic.Dictionary<GraphicsDevice, Texture2D[]> _maskCache = new System.Collections.Generic.Dictionary<GraphicsDevice, Texture2D[]>();
+        /// <summary>One silhouette mask per ship (ArenaShips outlines; index = ArenaShip), kept across restarts like the glyphs.</summary>
+        private static readonly System.Collections.Generic.Dictionary<GraphicsDevice, Texture2D[]> _shipMaskCache = new System.Collections.Generic.Dictionary<GraphicsDevice, Texture2D[]>();
+        private readonly Texture2D[] _shipMasks;
 
         public ArenaVisualSystem(GraphicsDevice graphicsDevice, CameraSystem cameraSystem, Rectangle arena)
         {
@@ -72,6 +76,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             _trailBrush = masks[0]; _triangleMask = masks[1]; _diamondMask = masks[2]; _octagonMask = masks[3]; _circleMask = masks[4];
             _pentagonMask = masks[5]; _hexagonMask = masks[6]; _plusMask = masks[7]; _roundedSquareMask = masks[8]; _cornerMask = masks[9];
+            if (!_shipMaskCache.TryGetValue(graphicsDevice, out _shipMasks) || _shipMasks[0].IsDisposed)
+            {
+                _shipMasks = ArenaShips.All.OrderBy(d => (int)d.Ship).Select(d => CreateShipMask(graphicsDevice, d.Outline)).ToArray();
+                _shipMaskCache[graphicsDevice] = _shipMasks;
+            }
             _cameraSystem = cameraSystem;
             _arena = arena;
         }
@@ -243,6 +252,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.HasComponent<PlayerComponent>(entity) && world.TryGetComponent<InvulnerabilityComponent>(entity, out var invuln))
                     visual.FillColor *= InvulnerableOpacity(world, invuln);
                 var pos = world.GetComponent<PositionComponent>(entity).Value + (visual.BaseSize - visual.DisplaySize) * .5f;
+                if (world.HasComponent<PlayerComponent>(entity) && world.TryGetComponent<ArenaShipComponent>(entity, out var ship) && ship.Ship != ArenaShip.Vector)
+                {
+                    DrawShip(world, entity, pos, visual, ship.Ship);
+                    continue;
+                }
                 DrawGlyph(pos, visual);
             }
             DrawHealthBars(world);
@@ -283,7 +297,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         break;
                     }
                     default:
-                        DrawRectOutline(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), tile.Falls ? new Color(62, 48, 80) : new Color(96, 120, 160), 1);
+                        // Held by a rewritten anchor: a faint cyan floor with a firmer outline (it will never fall now).
+                        if (tile.Held) _spriteBatch.Draw(_pixel, r, new Color(120, 232, 255) * .05f);
+                        DrawRectOutline(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4),
+                            tile.Held ? new Color(90, 170, 200) : tile.Falls ? new Color(62, 48, 80) : new Color(96, 120, 160), tile.Held ? 2 : 1);
                         break;
                 }
             }
@@ -479,19 +496,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var laser = world.GetComponent<HazardLaserComponent>(laserEntity);
                 float thickness = Math.Max(2f, laser.Thickness);
+                // Rewritten (Act II): the same beam in the player's cyan (it burns enemies now, not you).
+                Color post = laser.Rewritten ? new Color(120, 232, 255, 200) : new Color(255, 90, 105, 200);
+                Color beam = laser.Rewritten ? new Color(120, 232, 255) : new Color(255, 65, 85);
+                Color tell = laser.Rewritten ? new Color(160, 240, 255) : new Color(255, 120, 130);
                 // Emitter posts at both ends stay visible so the player knows where a beam will be.
-                DrawLine(laser.Start - new Vector2(6, 0), laser.Start + new Vector2(6, 0), new Color(255, 90, 105, 200), 3f);
-                DrawLine(laser.End - new Vector2(6, 0), laser.End + new Vector2(6, 0), new Color(255, 90, 105, 200), 3f);
+                DrawLine(laser.Start - new Vector2(6, 0), laser.Start + new Vector2(6, 0), post, 3f);
+                DrawLine(laser.End - new Vector2(6, 0), laser.End + new Vector2(6, 0), post, 3f);
                 if (laser.IsActive)
                 {
-                    DrawLine(laser.Start, laser.End, new Color(255, 65, 85, 60), thickness * 3f);
-                    DrawLine(laser.Start, laser.End, new Color(255, 65, 85, 230), thickness);
+                    DrawLine(laser.Start, laser.End, new Color(beam.R, beam.G, beam.B, (byte)60), thickness * 3f);
+                    DrawLine(laser.Start, laser.End, new Color(beam.R, beam.G, beam.B, (byte)230), thickness);
                 }
                 else if (laser.IsWarning)
                 {
                     // Telegraph: a thin flickering line before the beam turns on.
                     bool flick = (int)(laser.CycleTimer * 16f) % 2 == 0;
-                    DrawLine(laser.Start, laser.End, new Color(255, 120, 130, flick ? 150 : 70), 1.5f);
+                    DrawLine(laser.Start, laser.End, new Color(tell.R, tell.G, tell.B, (byte)(flick ? 150 : 70)), 1.5f);
                 }
             }
 
@@ -1055,6 +1076,59 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             DrawFilledPolygon(ScalePoints(points, legacyCenter, 0.90f), visual.FillColor);
             if (visual.Glyph == ArenaGlyphType.Octagon)
                 _spriteBatch.Draw(_pixel, new Rectangle((int)legacyCenter.X - 2, (int)legacyCenter.Y - 2, 4, 4), visual.FillColor);
+        }
+
+        /// <summary>
+        /// A ship other than VECTOR: its silhouette (same ink shadow and fill as every glyph), nose toward the aim, sized
+        /// like the hull (the motion stretch still applies through DisplaySize).
+        /// </summary>
+        private void DrawShip(World world, Entity player, Vector2 position, ArenaVisualComponent visual, ArenaShip ship)
+        {
+            int index = (int)ship;
+            if (index < 0 || index >= _shipMasks.Length) { DrawGlyph(position, visual); return; }
+            Vector2 center = position + visual.DisplaySize * .5f;
+            float scale = ArenaShipTuning.DrawSize / Math.Max(1f, visual.BaseSize.X);
+            float width = visual.DisplaySize.X * scale, height = visual.DisplaySize.Y * scale;
+            Vector2 aim = world.TryGetComponent<ArenaAimComponent>(player, out var aimComponent) && aimComponent.HasAim ? aimComponent.Direction : -Vector2.UnitY;
+            float rotation = MathF.Atan2(aim.Y, aim.X) + MathF.PI / 2f;
+            DrawRotatedGlyph(_shipMasks[index], center + new Vector2(2f, 3f), width, height, rotation, new Color(10, 8, 14, 210));
+            DrawRotatedGlyph(_shipMasks[index], center, width, height, rotation, visual.FillColor);
+        }
+
+        /// <summary>A ship silhouette mask from its outline ([-1, 1], any polygon), edges slightly rounded like the glyphs.</summary>
+        private static Texture2D CreateShipMask(GraphicsDevice graphicsDevice, Vector2[] outline)
+        {
+            const int size = 128, supersample = 4;
+            var texture = new Texture2D(graphicsDevice, size, size);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                int coverage = 0;
+                for (int sy = 0; sy < supersample; sy++) for (int sx = 0; sx < supersample; sx++)
+                {
+                    var point = new Vector2(((x + (sx + .5f) / supersample) / size) * 2f - 1f, ((y + (sy + .5f) / supersample) / size) * 2f - 1f);
+                    // Inset a little, then round back out: soft corners, the same weight as the other glyphs.
+                    if (outline.Length > 2 && (InsidePolygon(point, outline, .94f) || DistanceToPolygon(point, Scaled(outline, .94f)) <= .05f)) coverage++;
+                }
+                byte alpha = (byte)(coverage * 255 / (supersample * supersample));
+                pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+            }
+            texture.SetData(pixels);
+            return texture;
+        }
+
+        private static Vector2[] Scaled(Vector2[] points, float scale) => points.Select(p => p * scale).ToArray();
+
+        /// <summary>Even-odd point-in-polygon (works for the concave ship outlines).</summary>
+        private static bool InsidePolygon(Vector2 point, Vector2[] outline, float scale)
+        {
+            bool inside = false;
+            for (int i = 0, j = outline.Length - 1; i < outline.Length; j = i++)
+            {
+                Vector2 a = outline[i] * scale, b = outline[j] * scale;
+                if ((a.Y > point.Y) != (b.Y > point.Y) && point.X < (b.X - a.X) * (point.Y - a.Y) / (b.Y - a.Y) + a.X) inside = !inside;
+            }
+            return inside;
         }
 
         private void DrawRotatedGlyph(Texture2D texture, Vector2 center, float width, float height, float rotation, Color color)

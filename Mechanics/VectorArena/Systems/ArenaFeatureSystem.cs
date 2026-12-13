@@ -41,14 +41,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool live = !ArenaFeatures.IsSuspended(world);
             foreach (var player in world.Query<PlayerComponent>().ToList())
             {
+                bool hasGrazer = world.TryGetComponent<GrazerComponent>(player, out var current);
                 if (!on)
                 {
-                    world.RemoveComponent<GrazerComponent>(player);
+                    // Every ship still scores grazes: a grazer without a meter (and none of the meter's bookkeeping).
+                    if (!hasGrazer || current.MeterMax > 0f) world.AddComponent(player, ArenaFeatures.ScoreOnlyGrazer());
                     world.RemoveComponent<ArenaGrazeWatchComponent>(player);
                     continue;
                 }
                 float health = world.TryGetComponent<StatsComponent>(player, out var stats) ? stats.Health : 0f;
-                if (!world.HasComponent<GrazerComponent>(player)) world.AddComponent(player, ArenaFeatures.NewGrazer());
+                if (!hasGrazer || current.MeterMax <= 0f) world.AddComponent(player, ArenaFeatures.NewGrazer());
                 if (!world.TryGetComponent<ArenaGrazeWatchComponent>(player, out var watch))
                 {
                     world.AddComponent(player, new ArenaGrazeWatchComponent { LastHealth = health, SinceGraze = 99f });

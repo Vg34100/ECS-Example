@@ -68,6 +68,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             // Codex progress lives in vector_codex.json (tests keep the in-memory default).
             ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Data.ArenaArcadeProgress.UseGameSave();
+            ECS_Base.Mechanics.VectorArena.Data.ArenaShipProgress.UseGameSave(); // vector_ships.json
             if (!_codexSavedOnExit) { _codexSavedOnExit = true; game.Exiting += (_, _) => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.SaveIfDirty(); }
             var cameraSystem = new CameraSystem(new Vector2(
                 Game1.VirtualWidth, Game1.VirtualHeight)); // the back buffer can be any size (fullscreen, resized)
@@ -176,6 +177,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new ProjectileTravelSystem());
             systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
+            // Bosses with a rewrite finish (ECHO) are pinned at 0 instead of dying: after the damage, before codex/death.
+            systemManager.AddSystem(new ECS_Base.Mechanics.Conversion.Systems.RewriteFinishSystem(ArenaEnemyAi.IsSuspended));
             // Codex: reads deaths before ArenaDeathSystem removes the bodies (it only reads; ArenaDeathSystem still owns death).
             systemManager.AddSystem(new ECS_Base.Mechanics.Codex.Systems.CodexTrackingSystem(() => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.Log, ArenaEnemyAi.IsSuspended));
             // PROTOTYPE features (GRAZE / WRECKAGE): grazer sync and wreckage drops, before ArenaDeathSystem removes the dead.

@@ -6,7 +6,9 @@ using static ECS_Base.Mechanics.VectorArena.Data.StoryLine;
 namespace ECS_Base.Mechanics.VectorArena.Data
 {
     /// <summary>
-    /// Act II // THE DEEP GRID (missions 06-10), lines from docs/story-bible.md. Registered in <see cref="VectorStory"/>.
+    /// Act II // THE DEEP GRID (missions 06-10), lines from docs/story-bible.md as revised around REWRITE
+    /// (docs/story-bible-rewrite.md, approved 2026-12-12: the Grid itself is rewritten, ships are units you take back).
+    /// Registered in <see cref="VectorStory"/>.
     /// Mission ids are save keys: never rename one that shipped. Par times are first guesses (not playtested for balance).
     /// Harder than Act I through enemy mixes (Chargers + Bombers in the dark, flanking Sprayers, Tanks + Turrets on a
     /// collapsing floor), not through raw HP.
@@ -35,9 +37,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 {
                     new StoryTrigger { Id = "beacon-1", Lines = new[] { Nova("Beacon lit. It stays lit. Three to go.") } },
                     new StoryTrigger { Id = "beacon-2", Lines = new[] { Nova("Halfway. Something keeps following your light.") } },
-                    new StoryTrigger { Id = "beacon-3", Lines = new[] { Nova("Three lit. One more.") } },
+                    new StoryTrigger { Id = "beacon-3", Lines = new[] { Nova("Three lit. Something small is hiding by this one.") } },
                     new StoryTrigger { Id = "beacons-done", Lines = new[] { Nova("All four awake. The exit is open on the east wall.") } },
                     new StoryTrigger { Id = "bombers", AtSeconds = 20f, Lines = new[] { Nova("Bombers glow before they burst. In the dark, that glow is your warning.") } },
+                    // REWRITE in the dark: anything you take back carries light (the one new idea, one line).
+                    new StoryTrigger { Id = "rewrite-light", Lines = new[] { Nova("Anything you take back shines. Use them.") } },
+                    new StoryTrigger { Id = "needle", Lines = new[] { Nova("A NEEDLE scout. Fast, thin, hates being hit. It's yours now.") } },
                 },
                 Checkpoints = new[]
                 {
@@ -53,17 +58,17 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             new StoryMission
             {
                 Id = "courier", Act = 2, Name = "COURIER",
-                Briefing = "A data courier carries the old Grid maps. It only moves while you stay close, and stops when anything touches it. Get it to the dock.",
+                Briefing = "The courier is a Tank you took back, carrying the old Grid maps. It trusts only you: it moves while you stay close and stops when anything touches it. Get it to the dock.",
                 Objective = "ESCORT THE COURIER",
                 Script = new CourierMission(),
                 Sector = new Rectangle(0, 0, 3400, 1400), PlayerSpawn = new Vector2(200, 800),
                 Accent = new Color(70, 150, 160), ParSeconds = 165f,
                 RewardAbilities = new[] { ArenaLoadoutAbility.Blink },
-                Opening = new[] { Nova("This courier carries the old Grid maps. Keep it close; it won't move without you.") },
+                Opening = new[] { Nova("This courier is a Tank I took back. It trusts you; it only moves near you.") },
                 Triggers = new[]
                 {
                     new StoryTrigger { Id = "flanks", AtSeconds = 12f, Lines = new[] { Nova("Shooters on the flanks. The drones go for the courier, not you.") } },
-                    new StoryTrigger { Id = "courier-half", Lines = new[] { Nova("The maps are decoding. There's a unit signature in them: ECHO.") } },
+                    new StoryTrigger { Id = "courier-half", Lines = new[] { Nova("The maps mention ECHO. And a key I wrote, a long time ago.") } },
                     new StoryTrigger { Id = "courier-damaged", Lines = new[] { Nova("The courier is breaking up. Keep them off it.") } },
                 },
                 Checkpoints = new[]
@@ -76,8 +81,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             new StoryMission
             {
                 Id = "echo", Act = 2, Name = "ECHO",
-                Briefing = "A VECTOR unit is waiting in a pillared vault: ECHO, flying your own weapons. Watch for the glow before each shot, then move.",
-                Objective = "DUEL ECHO",
+                Briefing = "A VECTOR unit is waiting in a pillared vault: ECHO, flying your own weapons. Break its hull, then hold REWRITE on it to set it free.",
+                Objective = "FREE ECHO",
                 Script = new EchoMission(), Boss = ArenaBossKind.Brain,
                 Sector = new Rectangle(0, 0, 1800, 1200), PlayerSpawn = new Vector2(886, 980),
                 Accent = new Color(170, 80, 160), ParSeconds = 120f,
@@ -86,42 +91,43 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Triggers = new[]
                 {
                     new StoryTrigger { Id = "tells", AtSeconds = 6f, Lines = new[] { Nova("It telegraphs like you do: a glow before it fires. Move on the glow.") } },
-                    new StoryTrigger { Id = "boss-50", Lines = new[] { Echo("...they're in my head... don't hold back...") } },
+                    new StoryTrigger { Id = "boss-50", Lines = new[] { Echo("...you write the way they do, rookie... do it fast...") } },
+                    // The boss rewrite finish: damage pins ECHO at zero; one NOVA line teaches the hold.
+                    new StoryTrigger { Id = "pinned", Lines = new[] { Nova("It's pinned. Hold REWRITE on ECHO, and don't let go.") } },
                 },
                 Debrief = new[]
                 {
-                    Echo("...the Chorus isn't a virus... it's what NOVA locked away... ask her..."),
-                    Nova("...VECTOR. I will explain. Not now."),
+                    Echo("...clean signal. Feels weird. Thanks."),
+                    Nova("...ECHO. I'm sorry."),
                 },
             },
             new StoryMission
             {
                 Id = "collapse", Act = 2, Name = "COLLAPSE",
-                Briefing = "The sector is tearing apart from the edges in. Flashing sections are about to fall. Push to the core and destroy the three anchors, in order.",
-                Objective = "DESTROY THE ANCHORS",
+                Briefing = "The sector is tearing apart from the edges in. Flashing sections are about to fall. Rewrite the three anchors in order; the floor holds around each one you take.",
+                Objective = "REWRITE THE ANCHORS",
                 Script = new CollapseMission(),
                 Sector = new Rectangle(0, 0, 2160, 1440), PlayerSpawn = new Vector2(360, 1170),
                 Accent = new Color(180, 110, 70), ParSeconds = 150f,
                 RewardAbilities = new[] { ArenaLoadoutAbility.Overdrive },
-                Opening = new[] { Nova("The sector is tearing itself apart. Get to the core before it goes.") },
+                Opening = new[] { Nova("The sector is tearing apart. Rewrite the anchors; the floor holds where they do.") },
                 Triggers = new[]
                 {
                     new StoryTrigger { Id = "collapse-warning", Lines = new[] { Nova("The edges are going. Stay off the flashing sections.") } },
                     new StoryTrigger { Id = "edges", Lines = new[] { Chorus("you broke the seal a little. we can feel the edges now.") } },
-                    new StoryTrigger { Id = "anchor-1", Lines = new[] { Nova("Anchor down. The next one is exposed.") } },
-                    new StoryTrigger { Id = "anchor-2", Lines = new[] { Nova("One anchor left. It's in the core.") } },
+                    new StoryTrigger { Id = "anchor-1", Lines = new[] { Nova("Anchor taken. The floor around it holds. Next one.") } },
+                    new StoryTrigger { Id = "anchor-2", Lines = new[] { Nova("The last anchor is in the core. It's a unit. Bring it home.") } },
                     new StoryTrigger { Id = "fell", Lines = new[] { Nova("You dropped. I pulled you back onto solid floor.") } },
                 },
                 Debrief = new[]
                 {
-                    Nova("I sealed them in, VECTOR. Long ago. I shut the Grid down to do it."),
-                    Nova("ECHO stayed behind to hold the door."),
+                    Nova("I sealed them in, VECTOR. I used this key to do it. It went wrong."),
                 },
             },
             new StoryMission
             {
                 Id = "the-divider", Act = 2, Name = "THE DIVIDER",
-                Briefing = "The Divider guards the trench down. It splits when hit: use the side alcoves to let it pass, open the gates, and destroy every piece.",
+                Briefing = "The Divider guards the trench down. It splits when hit: use the alcoves, open the gates, and break it. Once it splits, rewrite a half; the lasers too.",
                 Objective = "DESTROY THE DIVIDER",
                 Script = new DividerMission(), Boss = ArenaBossKind.Worm,
                 Sector = new Rectangle(0, 0, 4400, 720), PlayerSpawn = new Vector2(760, 346),
@@ -131,6 +137,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Triggers = new[]
                 {
                     new StoryTrigger { Id = "alcoves", AtSeconds = 9f, Lines = new[] { Nova("Alcoves in the walls. Duck in and let it pass.") } },
+                    new StoryTrigger { Id = "pieces", Lines = new[] { Nova("It split. Rewrite the smaller half and turn it on the rest.") } },
+                    new StoryTrigger { Id = "lasers", Lines = new[] { Nova("Rewrite a laser's emitter and it burns the Divider, not you.") } },
                     new StoryTrigger { Id = "gate-1-open", Lines = new[] { Nova("Gate open. It will follow you through.") } },
                     new StoryTrigger { Id = "boss-50", Lines = new[] { Nova("Half of it is gone. Keep the pieces in front of you.") } },
                     new StoryTrigger { Id = "gate-2-open", Lines = new[] { Nova("Last gate down.") } },

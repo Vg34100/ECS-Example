@@ -17,6 +17,17 @@ namespace ECS_Base.Mechanics.UI.Components
         public Color[] EntryPreviewColors;
         /// <summary>Optional rank-aware icons; where one is set it replaces the entry's preview shape.</summary>
         public UIPreviewIcon[] EntryPreviewIcons;
+        /// <summary>
+        /// Optional outlines (closed polygons in a [-1, 1] box, nose up); where one is set it replaces the entry's preview
+        /// shape on grid cards and on the loadout's hero card. The prototype owns the art (e.g. ship silhouettes).
+        /// </summary>
+        public Microsoft.Xna.Framework.Vector2[][] EntryOutlines;
+        /// <summary>
+        /// Loadout layout: the last entry is a hero card above the slots (UIMenuGeometry.LoadoutHero), e.g. the ship:
+        /// kicker <see cref="LoadoutHeroKicker"/>, the entry's name, its Details line, its outline and colour.
+        /// </summary>
+        public bool LoadoutHero;
+        public string LoadoutHeroKicker;
         public int SelectedIndex;
         public bool Visible;
         public bool ShowControls;
@@ -169,6 +180,9 @@ namespace ECS_Base.Mechanics.UI.Components
             EntryKickers = System.Array.Empty<string>();
             Hints = System.Array.Empty<UIKeyHint>();
             GridColumns = 0;
+            EntryOutlines = System.Array.Empty<Microsoft.Xna.Framework.Vector2[]>();
+            LoadoutHero = false;
+            LoadoutHeroKicker = string.Empty;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();
             EntryOfferedRanks = System.Array.Empty<int>();

@@ -16,10 +16,12 @@ namespace ECS_Base.Mechanics.CollapsingFloor.Components
         /// <summary>Which wave it belongs to (presentation / radio); -1 = stable.</summary>
         public int Wave;
         public FloorTileState State;
+        /// <summary>Made stable during play (CollapsingFloorSystem.Hold): it will never fall now. Presentation may mark it.</summary>
+        public bool Held;
 
         public CollapsingFloorTileComponent(Rectangle bounds, float warnAt, float fallAt, int wave)
         {
-            Bounds = bounds; WarnAt = warnAt; FallAt = fallAt; Wave = wave; State = FloorTileState.Solid;
+            Bounds = bounds; WarnAt = warnAt; FallAt = fallAt; Wave = wave; State = FloorTileState.Solid; Held = false;
         }
 
         public bool Falls => WarnAt >= 0f;

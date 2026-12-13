@@ -26,24 +26,29 @@ namespace ECS_Base.Mechanics.Conversion.Data
             return max + 1;
         }
 
-        /// <summary>Entities <paramref name="converterId"/> has won over (every member of every group).</summary>
-        public static int Units(World world, int converterId) => Groups(world, converterId).Sum(g => g.Count);
+        /// <summary>Places a group takes under a cap: its members that are not <see cref="ConvertedComponent.Free"/>.</summary>
+        public static int Weight(World world, List<Entity> group) => group.Count(e => !world.GetComponent<ConvertedComponent>(e).Free);
+
+        /// <summary>Places <paramref name="converterId"/>'s conversions take (every member of every group that is not free).</summary>
+        public static int Units(World world, int converterId) => Groups(world, converterId).Sum(g => Weight(world, g));
 
         /// <summary>
         /// Groups that must go so that <paramref name="incoming"/> more entities fit under <paramref name="cap"/> (oldest
-        /// first). The cap counts entities, not groups: a linked pair converted together takes two places. The caller
+        /// first). The cap counts entities, not groups: a linked pair converted together takes two places (free members take none). The caller
         /// removes them (with its own effect) before converting the new ones.
         /// </summary>
         public static List<List<Entity>> OverCap(World world, int converterId, int cap, int incoming = 1)
         {
             var groups = Groups(world, converterId);
-            int units = groups.Sum(g => g.Count);
+            int units = groups.Sum(g => Weight(world, g));
             var evicted = new List<List<Entity>>();
             foreach (var group in groups)
             {
                 if (units + incoming <= cap) break;
+                int weight = Weight(world, group);
+                if (weight == 0) continue; // free extras never make room
                 evicted.Add(group);
-                units -= group.Count;
+                units -= weight;
             }
             return evicted;
         }

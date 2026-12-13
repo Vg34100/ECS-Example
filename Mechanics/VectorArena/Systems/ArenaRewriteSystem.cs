@@ -69,6 +69,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
             bool live = !ArenaRewrite.IsSuspended(world) && !GameplayPause.IsActive(world);
             if (live) Conversion.Data.ObjectRewrite.Age(world, deltaTime);
+            foreach (var player in world.Query<PlayerComponent>().ToList())
+            {
+                if (live) ArenaObjectRewrites.TickHatcheries(world, player, deltaTime);
+                // ECHO ship: an echo takes a slot, so a new echo over a full roster breaks the oldest rewrite down.
+                foreach (var group in Conversion.Data.ConversionRoster.OverCap(world, player.Id, ArenaRewrite.MaxAllies(world), 0))
+                    foreach (var ally in group) ArenaRewrite.Release(world, ally, "made room for an echo");
+                break;
+            }
             foreach (var ally in ArenaRewrite.Allies(world))
             {
                 if (!world.GetEntities().Contains(ally)) continue; // went with its group this frame
@@ -79,7 +87,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         foreach (var member in world.Query<ConvertedComponent>().ToList())
                             if (member != ally && world.GetComponent<ConvertedComponent>(member).Group == lost.Group) ArenaRewrite.Release(world, member, "lost its partner", quiet: true);
                     float age = world.TryGetComponent<ArenaRewrittenComponent>(ally, out var gone) ? gone.Age : 0f;
-                    ArenaRewrite.Release(world, ally, age >= ArenaRewriteTuning.AllySeconds - .5f ? "wore out" : "killed");
+                    ArenaRewrite.Release(world, ally, age >= ArenaRewrite.AllySeconds(world) - .5f ? "wore out" : "killed");
                     continue;
                 }
                 if (!live) continue;

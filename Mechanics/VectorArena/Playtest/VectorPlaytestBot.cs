@@ -915,7 +915,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 float d = Vector2.Distance(self, ArenaWorld.GetCenter(world, e, world.GetComponent<PositionComponent>(e).Value));
                 if (d <= reach && d < bestDistance) { bestDistance = d; best = e; }
             }
+            // A pinned boss (M8 ECHO's finish) before anything else.
+            foreach (var e in world.Query<ECS_Base.Mechanics.Conversion.Components.RewriteFinishComponent>().ToList()) Consider(e, float.MaxValue);
+            if (best != null) return best;
             foreach (var e in world.Query<ArenaHeldShapeComponent>().ToList()) Consider(e, float.MaxValue);
+            if (best != null) return best;
+            // M10: a short Divider piece close by (turn it on the rest).
+            foreach (var e in world.Query<ArenaWormSegmentComponent>().ToList()) Consider(e, 420f);
             if (best != null) return best;
             foreach (var e in world.Query<ArenaStoryGateGuardComponent>().ToList()) Consider(e, 700f);
             foreach (var e in ECS_Base.Mechanics.Conversion.Data.ObjectRewrite.Rewritable(world).ToList()) Consider(e, 900f);
@@ -1030,11 +1036,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             foreach (var node in world.Query<ArenaStoryDestructibleNodeComponent, PositionComponent, StatsComponent>())
             {
                 var stats = world.GetComponent<StatsComponent>(node);
-                if (stats.IsDead || stats.Health <= 0f || stats.IsInvulnerable) continue; // locked anchors wait their turn
                 if (world.HasComponent<ECS_Base.Mechanics.Conversion.Components.RewrittenObjectComponent>(node)) continue; // already ours
+                // Rewritable nodes (M9 anchors, M10 generators): walk up and rewrite, don't shoot (shot first if not).
+                bool rewrite = ArenaRewrite.IsOn(world) && world.HasComponent<ECS_Base.Mechanics.Conversion.Components.RewritableComponent>(node);
+                if (stats.IsDead || stats.Health <= 0f || (stats.IsProtected && !rewrite)) continue; // locked anchors wait their turn
                 Vector2 c = ArenaWorld.GetCenter(world, node, world.GetComponent<PositionComponent>(node).Value);
                 float d = Vector2.Distance(c, self);
-                if (d < best) { best = d; goal = c; shoot = true; }
+                if (d < best) { best = d; goal = c; shoot = !rewrite; }
             }
             foreach (var pod in world.Query<ArenaStoryCarrierComponent, PositionComponent, StatsComponent>())
             {
@@ -1044,7 +1052,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 float d = Vector2.Distance(c, self);
                 if (d < best) { best = d; goal = c; shoot = true; }
             }
-            if (shoot) return true;
+            if (best < float.MaxValue) return true;
             foreach (var zone in world.Query<UplinkZoneComponent, PositionComponent>())
             {
                 if (world.GetComponent<UplinkZoneComponent>(zone).IsCaptured) continue;
@@ -1086,10 +1094,33 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             // A REWRITE objective far away: travel to it like any goal (pathing, shooting other things), rewrite when close.
             bool rewriteOn = ArenaRewrite.IsOn(world);
             var objectiveTarget = rewriteOn ? StoryRewriteTarget(world, self) : null;
+            int objectiveId = objectiveTarget?.Id ?? -1;
+            if (objectiveId != _lastObjectiveId)
+            {
+                _lastObjectiveId = objectiveId;
+                if (objectiveTarget != null)
+                {
+                    string kind = world.HasComponent<HazardLaserComponent>(objectiveTarget) ? "laser"
+                        : world.HasComponent<ECS_Base.Mechanics.Conversion.Components.RewriteFinishComponent>(objectiveTarget) ? "pinned boss"
+                        : world.HasComponent<ArenaWormSegmentComponent>(objectiveTarget) ? "divider piece"
+                        : world.HasComponent<ArenaHeldShapeComponent>(objectiveTarget) ? "held shape" : "object";
+                    Vector2 c = ArenaWorld.GetCenter(world, objectiveTarget, world.GetComponent<PositionComponent>(objectiveTarget).Value);
+                    Log(world, time, $"rewrite objective: {kind} at ({c.X:0},{c.Y:0}), {Vector2.Distance(c, self):0} px");
+                }
+            }
             bool lockedOn = rewriteOn && CurrentRewriteTarget(world, player) != null;
             if (objectiveTarget != null && !lockedOn)
             {
                 Vector2 at = ArenaWorld.GetCenter(world, objectiveTarget, world.GetComponent<PositionComponent>(objectiveTarget).Value);
+                // A laser emitter sits on a wall: head for a spot beside its beam, a little way out.
+                if (world.TryGetComponent<HazardLaserComponent>(objectiveTarget, out var emitter))
+                {
+                    Vector2 down = emitter.End - emitter.Start;
+                    down = down.LengthSquared() > .01f ? Vector2.Normalize(down) : Vector2.UnitY;
+                    Vector2 side = new Vector2(-down.Y, down.X);
+                    if (Vector2.Dot(self - emitter.Start, side) < 0f) side = -side;
+                    at = emitter.Start + down * 45f + side * 55f;
+                }
                 if (Vector2.Distance(at, self) > 240f) { goal = at; shootGoal = false; objectiveTarget = null; }
             }
             Vector2 move = goal - self;
@@ -1098,10 +1129,21 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             if (move.LengthSquared() > 1f && NavigationFieldSystem.TryGetField(world, out var field))
                 move = field.SteerToward(self, goal, move, 16f);
             // Lasers: if a beam is on (or warning) and close, back off along its normal instead of walking in.
+            var rewritingLaser = CurrentRewriteTarget(world, player) ?? objectiveTarget;
             foreach (var laserEntity in world.Query<HazardLaserComponent>())
             {
                 var laser = world.GetComponent<HazardLaserComponent>(laserEntity);
                 if (!laser.IsActive && !laser.IsWarning) continue;
+                if (laser.Rewritten) continue; // ours: it burns them, not us
+                if (rewritingLaser != null && rewritingLaser.Id == laserEntity.Id)
+                {
+                    // Rewriting its emitter: stay beside it, but never on the beam itself.
+                    Vector2 line = laser.End - laser.Start;
+                    float u = line.LengthSquared() > .01f ? MathHelper.Clamp(Vector2.Dot(self - laser.Start, line) / line.LengthSquared(), 0f, 1f) : 0f;
+                    Vector2 off = self - (laser.Start + line * u);
+                    if (off.Length() < 32f && off.LengthSquared() > .01f) move = Vector2.Normalize(off);
+                    continue;
+                }
                 Vector2 ab = laser.End - laser.Start;
                 float t = ab.LengthSquared() > .01f ? MathHelper.Clamp(Vector2.Dot(self - laser.Start, ab) / ab.LengthSquared(), 0f, 1f) : 0f;
                 Vector2 away = self - (laser.Start + ab * t);
@@ -1134,6 +1176,15 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         Vector2 at = ArenaWorld.GetCenter(world, lockOn, world.GetComponent<PositionComponent>(lockOn).Value);
                         if (Vector2.Distance(at, self) > 90f) move = navigation.SteerToward(self, at, move, 16f);
                     }
+                    // Rewriting a laser's emitter: keep to its side of the beam (the beam is on half the time).
+                    if (lockOn != null && world.TryGetComponent<HazardLaserComponent>(lockOn, out var beam) && !beam.Rewritten)
+                    {
+                        Vector2 line = beam.End - beam.Start;
+                        float u = line.LengthSquared() > .01f ? MathHelper.Clamp(Vector2.Dot(self - beam.Start, line) / line.LengthSquared(), 0f, 1f) : 0f;
+                        Vector2 off = self - (beam.Start + line * u);
+                        if (off.Length() < 40f) move = off.LengthSquared() > .01f ? Vector2.Normalize(off) : new Vector2(-line.Y, line.X) / Math.Max(1f, line.Length());
+                        else if (u > .05f) move += Vector2.Normalize(beam.Start - self) * .6f; // slide up beside it, toward the emitter
+                    }
                 }
             }
             // Nearest enemy (to shoot when the goal is not a target).
@@ -1145,6 +1196,18 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 Vector2 c = ArenaWorld.GetCenter(world, enemy, world.GetComponent<PositionComponent>(enemy).Value);
                 float d = Vector2.Distance(c, self);
                 if (d < nearestDist) { nearestDist = d; nearest = c; }
+            }
+            // A Divider body on top of us (it hunts the ship down the trench): step off it and dash.
+            bool underBody = false;
+            foreach (var segment in world.Query<ArenaWormSegmentComponent, PositionComponent>())
+            {
+                if (world.HasComponent<ArenaRewrittenComponent>(segment)) continue;
+                if (world.TryGetComponent<StatsComponent>(segment, out var ss) && ss.IsDead) continue;
+                Vector2 away = self - ArenaWorld.GetCenter(world, segment, world.GetComponent<PositionComponent>(segment).Value);
+                if (away.Length() >= 46f) continue;
+                underBody = true;
+                move = away.LengthSquared() > .01f ? Vector2.Normalize(away) : Vector2.UnitY;
+                break;
             }
             var controls = VectorControls.Map;
             input.Hold(controls, VectorControls.MoveLeft, move.X < -.3f);
@@ -1160,6 +1223,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 if (world.TryGetComponent<StatsComponent>(boss, out var bs) && bs.IsDead) continue;
                 if (Vector2.Distance(ArenaWorld.GetCenter(world, boss, world.GetComponent<PositionComponent>(boss).Value), self) < 120f) pinned = true;
             }
+            pinned |= underBody;
             _storyDashToggle = pinned && !_storyDashToggle;
             input.Hold(controls, VectorControls.Dash, _storyDashToggle);
             input.Hold(controls, VectorControls.Rewrite, rewriting && _rewriteHold);
@@ -1172,6 +1236,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         }
 
         private bool _storyDashToggle;
+        private int _lastObjectiveId = -1;
 
         private static bool TryGetPlayer(World world, out Entity player, out Vector2 center)
         {

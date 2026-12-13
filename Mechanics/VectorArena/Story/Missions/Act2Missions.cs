@@ -10,6 +10,7 @@ using ECS_Base.Mechanics.CollapsingFloor.Systems;
 using ECS_Base.Mechanics.Collision;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Combat.Components;
+using ECS_Base.Mechanics.Conversion.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Escort.Components;
 using ECS_Base.Mechanics.Lighting.Components;
@@ -31,7 +32,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// <summary>
     /// M06 DARK SECTOR: the sector is dark (Lighting mechanic). Light the four beacons by standing in their rings (each lit
     /// beacon keeps a wide area lit), then reach the exit. Seekers, Chargers and Bombers come out of the dark; enemy shots
-    /// and a Bomber's lit fuse carry their own light. Radio ids: beacon-1..beacon-3, beacons-done.
+    /// and a Bomber's lit fuse carry their own light. REWRITE (Act II): rewritten units carry light (moving lamps), and a
+    /// captured NEEDLE scout waits by beacon 3: rewriting it unlocks the NEEDLE ship (optional; the objective is the
+    /// beacons). Radio ids: beacon-1..beacon-3, beacons-done, rewrite-light, needle.
     /// </summary>
     public sealed class DarkSectorMission : StoryMissionScript
     {
@@ -42,6 +45,10 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         /// <summary>Within this distance of the player the cover never goes above <see cref="NearDarkness"/>.</summary>
         public const float ViewerRadius = 220f, NearDarkness = .5f;
         public const float PlayerLightRadius = 270f, LitBeaconRadius = 420f, UnlitBeaconRadius = 90f;
+        /// <summary>The captured NEEDLE: in beacon C's light once it is lit, off the straight line to it.</summary>
+        public static readonly Vector2 NeedlePoint = new(2170, 470);
+        /// <summary>A faint glow on the captured unit, so it can be found before beacon C is lit.</summary>
+        public const float NeedleGlowRadius = 60f;
 
         public override void Build(World world, StoryBuildContext c)
         {
@@ -83,6 +90,28 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         {
             foreach (var player in world.Query<PlayerComponent>().ToList())
                 world.AddComponent(player, new LightSourceComponent(PlayerLightRadius, 1f, .42f, isViewer: true));
+            SpawnNeedle(world);
+        }
+
+        /// <summary>The captured NEEDLE scout (a held Seeker): rewriting it unlocks the NEEDLE ship.</summary>
+        public static Entity SpawnNeedle(World world)
+        {
+            var needle = StoryRewrite.SpawnHeldShape(world, ArenaEnemyRole.Seeker, NeedlePoint, ArenaRewriteTuning.WaitingShapeHealth, caged: false, Color.White);
+            if (needle == null) return null;
+            world.AddComponent(needle, new ArenaShipUnitComponent(ArenaShip.Needle));
+            world.AddComponent(needle, new LightSourceComponent(NeedleGlowRadius, .55f, .3f));
+            return needle;
+        }
+
+        /// <summary>The captured NEEDLE while it is still held (null once rewritten).</summary>
+        public static Entity Needle(World world) => world.Query<ArenaShipUnitComponent, ArenaHeldShapeComponent>().FirstOrDefault();
+
+        /// <summary>Anything you take back shines: rewritten units carry a light (moving lamps in the dark).</summary>
+        public static void LightTheAllies(World world)
+        {
+            foreach (var ally in world.Query<ArenaRewrittenComponent>().ToList())
+                if (!world.TryGetComponent<LightSourceComponent>(ally, out var light) || light.Radius < ArenaRewriteTuning.AllyLightRadius)
+                    world.AddComponent(ally, new LightSourceComponent(ArenaRewriteTuning.AllyLightRadius, ArenaRewriteTuning.AllyLightIntensity, .35f));
         }
 
         public override CampaignObjectiveComponent CreateObjective(int route) => new(CampaignObjectiveType.Capture, 4);
@@ -118,6 +147,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 StoryKit.SpawnOnTimer(world, ref story, mission, deltaTime, 2.1f, 40, Hostile);
 
             LightTheThreats(world);
+            LightTheAllies(world);
+            if (story.Rewrites >= 1) StoryRadio.Fire(world, ref story, "rewrite-light");
+            if ((story.ShipUnlocked & (1 << (int)ArenaShip.Needle)) != 0) StoryRadio.Fire(world, ref story, "needle");
             bool exit = StoryKit.HasExit(world);
             StoryObjective.Set(world, exit ? CampaignObjectiveType.ReachExit : CampaignObjectiveType.Capture, captured, Math.Max(1, total));
             return exit && StoryKit.PlayerReachedExit(world) ? StoryUpdate.Complete : StoryUpdate.Continue;
@@ -140,13 +172,19 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             }
         }
 
-        public override MissionObjective Objective(World world, ArenaStoryComponent story) => StoryKit.HasExit(world)
-            ? new MissionObjective("REACH THE EXIT").Exit(world)
-            : new MissionObjective("LIGHT THE BEACONS").Zones(world, "BEACONS");
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
+        {
+            var objective = StoryKit.HasExit(world)
+                ? new MissionObjective("REACH THE EXIT").Exit(world)
+                : new MissionObjective("LIGHT THE BEACONS").Zones(world, "BEACONS");
+            // The optional NEEDLE: pointed at once beacon C is lit (one quiet note, gone once it is yours).
+            bool beaconC = world.Query<ArenaStoryBeaconComponent, ArenaStoryPylonComponent>().Any(b => world.GetComponent<ArenaStoryPylonComponent>(b).Beat == 2 && world.GetComponent<ArenaStoryPylonComponent>(b).Lit);
+            return beaconC && Needle(world) != null ? objective.Note("CAPTURED UNIT", "NEAR BEACON C", MissionObjective.Calm) : objective;
+        }
     }
 
     /// <summary>
-    /// M07 COURIER: escort a slow data courier along a winding path. It only moves while the player is within 200 px and
+    /// M07 COURIER: escort a slow data courier (a Tank you rewrote: it trusts you) along a winding path. It only moves while the player is within 200 px and
     /// stops while an enemy touches it; touching enemies and stray enemy shots damage it. Chasers and Seekers hunt the
     /// courier, Shooters and Sprayers open up from the flanks, Shielders cover them. Fails when the courier is destroyed.
     /// Radio ids: courier-half, courier-damaged.
@@ -210,7 +248,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             world.AddComponent(courier, new EscortPayloadComponent(Path, CourierSpeed, LeashRadius, TouchRadius));
             world.AddComponent(courier, new ArenaHealthBarComponent("COURIER"));
             world.AddComponent(courier, new DamageFlashOnHitComponent(Color.White, .12f));
-            world.AddComponent(courier, new ArenaVisualComponent(new Vector2(CourierSize), new Color(110, 230, 245), Color.Black, 3f, ArenaGlyphType.Diamond));
+            // A rewritten Tank (approved revision): the Tank's octagon in your cyan.
+            world.AddComponent(courier, new ArenaVisualComponent(new Vector2(CourierSize), ArenaRewriteTuning.AllyColor, Color.Black, 3f, ArenaArchetypes.Enemy(ArenaEnemyRole.Tank).Glyph));
             world.AddComponent(courier, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .08f, pulseFrequency: 2.6f));
             return courier;
         }
@@ -338,7 +377,10 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// <summary>
     /// M08 ECHO: a duel with a rival VECTOR unit in a small pillared arena. ECHO runs <see cref="ArenaBossRecipes.Echo"/>
     /// (strafe, Spread Shot, telegraphed dash, Piercer, Ray Gun; faster below 50%). At 50% it calls four Seekers.
-    /// Radio ids: boss-50.
+    /// Approved revision: damage alone cannot win. At 0 ECHO is pinned (the generic boss rewrite finish,
+    /// Conversion/RewriteFinish, driven by the recipe): unhurtable, still, a final volley going, until you hold REWRITE on
+    /// it for <see cref="ArenaRewriteTuning.EchoFinishSeconds"/>. Letting go or drifting out of reach resets the channel.
+    /// The finish frees ECHO (it leaves in a cyan burst, no kill) and unlocks the ECHO ship. Radio ids: boss-50, pinned.
     /// </summary>
     public sealed class EchoMission : StoryMissionScript
     {
@@ -384,14 +426,32 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             world.AddComponent(echo, new ArenaVisualComponent(new Vector2(size), EchoColor, Color.Black, 2.5f));
             world.AddComponent(echo, new ArenaVisualMotionComponent(ArenaVisualMotionMode.MovementBank, bankAngle: .2f));
             var arena = new Rectangle(sector.X + 24, sector.Y + 24, sector.Width - 48, sector.Height - 48);
-            world.AddComponent(echo, new BossPatternRunnerComponent(ArenaBossRecipes.Echo(), arena, 1.6f));
+            var recipe = ArenaBossRecipes.Echo();
+            world.AddComponent(echo, new BossPatternRunnerComponent(recipe, arena, 1.6f));
+            if (ECS_Base.Mechanics.Conversion.Data.RewriteFinish.FromRecipe(recipe) is { } finish) world.AddComponent(echo, finish);
             world.AddComponent(echo, new ECS_Base.Mechanics.Codex.Components.CodexSubjectComponent(
                 Codex.VectorCodexIds.Boss(Codex.VectorCodexBoss.Echo), countsKill: true, tracksTime: true, discoverOnSpawn: true));
             return echo;
         }
 
+        /// <summary>ECHO (living, pinned or not; null once freed).</summary>
+        public static Entity Echo(World world) =>
+            world.Query<ArenaBossComponent, ECS_Base.Mechanics.Conversion.Components.RewriteFinishComponent>().FirstOrDefault();
+
         public override StoryUpdate Update(World world, ref ArenaStoryComponent story, StoryMission mission, float deltaTime)
         {
+            // Pin first: damage dealt after this frame's pin check must never read as a kill here.
+            ECS_Base.Mechanics.Conversion.Data.RewriteFinish.Update(world, 0f);
+            var echo = Echo(world);
+            if (echo != null && ECS_Base.Mechanics.Conversion.Data.RewriteFinish.IsFinished(world, echo))
+            {
+                Free(world, echo);
+                StoryObjective.Set(world, CampaignObjectiveType.Boss, 1, 1);
+                return StoryUpdate.Complete;
+            }
+            // The boss bar already reads PINNED (the finish phase's name): one NOVA line and a cue.
+            if (echo != null && ECS_Base.Mechanics.Conversion.Data.RewriteFinish.IsPinned(world, echo) && StoryRadio.Fire(world, ref story, "pinned"))
+                VectorAudioService.PlayWarning();
             bool alive = false;
             foreach (var boss in world.Query<ArenaBossComponent, StatsComponent, PositionComponent>().ToList())
             {
@@ -406,8 +466,22 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                     SpawnSeekers(world, mission.Sector, center);
                 }
             }
-            StoryObjective.Set(world, CampaignObjectiveType.Boss, alive ? 0 : 1, 1);
-            return alive ? StoryUpdate.Continue : StoryUpdate.Complete;
+            StoryObjective.Set(world, CampaignObjectiveType.Boss, 0, 1);
+            // ECHO cannot die (it is pinned instead); a missing ECHO without a finish is not a win either.
+            return StoryUpdate.Continue;
+        }
+
+        /// <summary>
+        /// The finish landed: ECHO's signal comes back clean. It leaves in the rewrite flash (ArenaRewrite drew it as the
+        /// channel landed; no kill, no explosion), its last shots vanish, and the ECHO ship unlocks.
+        /// </summary>
+        public static void Free(World world, Entity echo)
+        {
+            world.RemoveEntity(echo);
+            foreach (var shot in world.Query<ArenaProjectileComponent>().ToList())
+                if (!world.GetComponent<ArenaProjectileComponent>(shot).IsPlayerOwned) world.RemoveEntity(shot);
+            ArenaObjectRewrites.UnlockShip(world, ArenaShip.Echo);
+            StoryKit.Explosion(1.2f);
         }
 
         /// <summary>ECHO calls in the Seekers at 50% (a ring around it, kept inside the arena).</summary>
@@ -426,15 +500,22 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             VectorAudioService.PlayWarning();
         }
 
-        public override MissionObjective Objective(World world, ArenaStoryComponent story) =>
-            new MissionObjective("DEFEAT ECHO").Note(story.HalfEventSent ? "CLEAR THE SEEKERS OR IGNORE THEM" : "READ THE WIND-UP, THEN MOVE");
+        public override MissionObjective Objective(World world, ArenaStoryComponent story)
+        {
+            var echo = Echo(world);
+            if (echo != null && ECS_Base.Mechanics.Conversion.Data.RewriteFinish.IsPinned(world, echo))
+                return new MissionObjective("FREE ECHO").Note("HOLD REWRITE ON ECHO", string.Empty, MissionObjective.Calm);
+            return new MissionObjective("BREAK ECHO'S HULL").Note(story.HalfEventSent ? "CLEAR THE SEEKERS OR IGNORE THEM" : "READ THE WIND-UP, THEN MOVE");
+        }
     }
 
     /// <summary>
     /// M09 COLLAPSE: a 12x8 grid of floor sections falls away in waves from the edges (each wave flashes 3.5 s first).
-    /// Falling costs 1 HP and puts you back on the nearest solid section. Destroy the three anchor nodes in order (only the
-    /// lowest one is exposed), working inward, while Tanks press and Turrets hold the core. Radio ids: collapse-warning,
-    /// edges, anchor-1, anchor-2, fell.
+    /// Falling costs 1 HP and puts you back on the nearest solid section. Approved revision: the three anchor nodes are
+    /// rewritten, not destroyed (they cannot be broken), in order (only the lowest one is exposed and rewritable), working
+    /// inward, while Tanks press and Turrets hold the core. Each anchor taken holds the floor round it (a 5x5 block of
+    /// sections never falls). The last anchor is the ANCHOR unit: rewriting it unlocks the ANCHOR ship and ends the
+    /// mission. Radio ids: collapse-warning, edges, anchor-1, anchor-2, fell.
     /// </summary>
     public sealed class CollapseMission : StoryMissionScript
     {
@@ -463,17 +544,29 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             // Cover in the core.
             StoryKit.AddWall(world, new Rectangle(960, 560, 50, 40), wall);
             StoryKit.AddWall(world, new Rectangle(1150, 840, 50, 40), wall);
-            for (int i = 0; i < Anchors.Length; i++)
-            {
-                StoryKit.AddNode(world, Anchors[i], AnchorKind, i, AnchorHealth, i == 0 ? ExposedColor : LockedColor, size: 50f, glyph: ArenaGlyphType.Hexagon);
-                foreach (var node in world.Query<ArenaStoryDestructibleNodeComponent>().ToList())
-                {
-                    var n = world.GetComponent<ArenaStoryDestructibleNodeComponent>(node);
-                    if (n.NodeKind == AnchorKind && n.Index == i && !world.HasComponent<ArenaStoryAnchorComponent>(node))
-                        world.AddComponent(node, new ArenaStoryAnchorComponent(i));
-                }
-            }
+            for (int i = 0; i < Anchors.Length; i++) AddAnchor(world, i);
         }
+
+        /// <summary>An anchor node: unbreakable (it is rewritten, not destroyed); the last one is bigger (the ANCHOR unit).</summary>
+        public static Entity AddAnchor(World world, int order)
+        {
+            bool unit = order == Anchors.Length - 1;
+            var node = StoryKit.AddNode(world, Anchors[order], AnchorKind, order, AnchorHealth, order == 0 ? ExposedColor : LockedColor, size: unit ? 58f : 50f, glyph: ArenaGlyphType.Hexagon);
+            world.AddComponent(node, new ArenaStoryAnchorComponent(order));
+            var stats = world.GetComponent<StatsComponent>(node);
+            stats.InvulnerableOverride = true; // your shots do nothing: take it back instead
+            world.AddComponent(node, stats);
+            return node;
+        }
+
+        /// <summary>The rewrite each anchor takes (the last is the ANCHOR unit: it unlocks the ship).</summary>
+        public static RewritableComponent RewriteFor(int order) => order == Anchors.Length - 1
+            ? new RewritableComponent(ArenaObjectRewrites.AnchorUnit, ArenaRewriteTuning.AnchorUnitSeconds)
+            : new RewritableComponent(ArenaObjectRewrites.Anchor, ArenaRewriteTuning.AnchorSeconds);
+
+        /// <summary>Anchors rewritten so far.</summary>
+        public static int Taken(World world) =>
+            world.Query<ArenaStoryAnchorComponent, RewrittenObjectComponent>().Count();
 
         /// <summary>The floor: ring r (tiles from the nearest edge) warns at 10 + 22r s and falls 3.5 s later; rings &gt;= 3 are the stable core.</summary>
         public static IEnumerable<CollapsingFloorTileComponent> BuildTiles(Rectangle sector)
@@ -523,27 +616,25 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (clock >= FirstWarning) StoryRadio.Fire(world, ref story, "collapse-warning");
             if (clock >= FirstWarning + WarningSeconds) StoryRadio.Fire(world, ref story, "edges");
 
-            // Anchors: only the lowest living one is exposed.
-            var anchors = world.Query<ArenaStoryAnchorComponent, StatsComponent>().ToList();
+            // Anchors: only the lowest one not yet rewritten is exposed (and rewritable).
+            var anchors = world.Query<ArenaStoryAnchorComponent>().ToList();
             int destroyed = 0, exposed = int.MaxValue;
             foreach (var a in anchors)
             {
-                var stats = world.GetComponent<StatsComponent>(a);
-                if (stats.IsDead || stats.Health <= 0f) { destroyed++; continue; }
+                if (world.HasComponent<RewrittenObjectComponent>(a)) { destroyed++; continue; }
                 exposed = Math.Min(exposed, world.GetComponent<ArenaStoryAnchorComponent>(a).Order);
             }
             foreach (var a in anchors)
             {
-                var stats = world.GetComponent<StatsComponent>(a);
-                if (stats.IsDead) continue;
-                bool open = world.GetComponent<ArenaStoryAnchorComponent>(a).Order == exposed;
-                if (stats.IsInvulnerable == !open) continue;
-                stats.IsInvulnerable = !open;
-                world.AddComponent(a, stats);
+                if (world.HasComponent<RewrittenObjectComponent>(a)) continue;
+                int order = world.GetComponent<ArenaStoryAnchorComponent>(a).Order;
+                bool open = order == exposed;
+                if (open == world.HasComponent<RewritableComponent>(a)) continue;
+                if (open) world.AddComponent(a, RewriteFor(order)); else world.RemoveComponent<RewritableComponent>(a);
                 if (world.TryGetComponent<ArenaVisualComponent>(a, out var visual)) { visual.FillColor = open ? ExposedColor : LockedColor; world.AddComponent(a, visual); }
             }
-            if (destroyed >= 1 && StoryRadio.Fire(world, ref story, "anchor-1")) StoryKit.Explosion(1.2f);
-            if (destroyed >= 2 && StoryRadio.Fire(world, ref story, "anchor-2")) StoryKit.Explosion(1.2f);
+            if (destroyed >= 1) StoryRadio.Fire(world, ref story, "anchor-1");
+            if (destroyed >= 2) StoryRadio.Fire(world, ref story, "anchor-2");
 
             var tiles = Tiles(world);
             // Respawns (after a lost ship) land on solid floor near where the player was.
@@ -588,10 +679,10 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
 
         public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
-            var (living, total) = StoryKit.Nodes(world, AnchorKind);
+            int total = world.Query<ArenaStoryAnchorComponent>().Count();
             float clock = 0f;
             foreach (var e in world.Query<CollapsingFloorClockComponent>()) { clock = world.GetComponent<CollapsingFloorClockComponent>(e).Elapsed; break; }
-            var objective = new MissionObjective("DESTROY THE ANCHORS").Counter("ANCHORS", total - living, total);
+            var objective = new MissionObjective("REWRITE THE ANCHORS").Counter("ANCHORS", Taken(world), total);
             for (int ring = 0; ring < StableRing; ring++)
             {
                 float warn = FirstWarning + ring * WaveInterval;
@@ -603,9 +694,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     }
 
     /// <summary>
-    /// M10 THE DIVIDER: a 4400 px trench with side alcoves and two blast gates (shoot their generators). The Divider
-    /// (the Arcade boss, 30 segments that split into independent heads) emerges behind the player and hunts them east.
-    /// Destroy it, then reach the way down at the far end. Radio ids: gate-1-open, gate-2-open, boss-50, divider-down.
+    /// M10 THE DIVIDER: a 4400 px trench with side alcoves and two blast gates (shoot or rewrite their generators). The
+    /// Divider (the Arcade boss, 30 segments that split into independent heads) emerges behind the player and hunts them
+    /// east. Approved revision: its short split pieces are rewritable (ArenaRewriteDivider: a piece turns on the rest; the
+    /// boss bar is the sum of the hostile pieces, so rewriting the last ones also brings it down), and two blinking trench
+    /// lasers can be rewritten to burn the Divider instead of you. Destroy it, then reach the way down at the far end.
+    /// Radio ids: gate-1-open, gate-2-open, boss-50, divider-down, pieces, lasers.
     /// </summary>
     public sealed class DividerMission : StoryMissionScript
     {
@@ -616,6 +710,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         public static readonly int[] TopAlcoves = { 700, 1900, 3200 }, BottomAlcoves = { 1250, 2500, 3700 };
         public const int AlcoveWidth = 180;
         public static readonly Rectangle SpawnArea = new(140, 160, 400, 400);
+        /// <summary>The two trench lasers (x), emitters on the top wall.</summary>
+        public static readonly int[] LaserColumns = { 2420, 3820 };
 
         public override void Build(World world, StoryBuildContext c)
         {
@@ -628,13 +724,24 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             AddBand(world, sector, CorridorBottom, sector.Bottom - 24, BottomAlcoves, band);
             // Gate 1 and its generator.
             StoryKit.AddBlastGate(world, new Rectangle(1600, CorridorTop, 40, CorridorBottom - CorridorTop), 1, new Color(255, 130, 90));
-            StoryKit.AddNode(world, new Vector2(1530, 200), nodeKind: 0, index: 1, maxHealth: 50f, new Color(255, 110, 90));
+            AddGenerator(world, new Vector2(1530, 200), 1, 50f);
             // Gate 2 and its generator.
             StoryKit.AddBlastGate(world, new Rectangle(3000, CorridorTop, 40, CorridorBottom - CorridorTop), 2, new Color(255, 130, 90));
-            StoryKit.AddNode(world, new Vector2(2930, 520), nodeKind: 0, index: 2, maxHealth: 60f, new Color(255, 110, 90));
+            AddGenerator(world, new Vector2(2930, 520), 2, 60f);
+            // Trench lasers across the corridor, out of phase; their emitters on the top wall can be rewritten.
+            for (int i = 0; i < LaserColumns.Length; i++)
+                StoryKit.AddRewritableLaser(world, new Vector2(LaserColumns[i], CorridorTop + 4), new Vector2(LaserColumns[i], CorridorBottom - 4), 3.0f, 1.3f, damage: 1f, phaseOffset: i * 1.5f);
             // A few pillars to break line of sight.
             StoryKit.AddWall(world, new Rectangle(2200, 330, 60, 60), wall);
             StoryKit.AddWall(world, new Rectangle(3550, 300, 60, 120), wall);
+        }
+
+        /// <summary>A gate generator: shoot it, or rewrite it (ArenaObjectRewrites.Gate) and its gate opens.</summary>
+        private static Entity AddGenerator(World world, Vector2 at, int gate, float health)
+        {
+            var node = StoryKit.AddNode(world, at, nodeKind: 0, index: gate, maxHealth: health, new Color(255, 110, 90));
+            world.AddComponent(node, new RewritableComponent(ArenaObjectRewrites.Gate, ArenaRewriteTuning.GateSeconds));
+            return node;
         }
 
         /// <summary>A wall band between y0 and y1 along the trench, with gaps (alcoves) at the given x positions.</summary>
@@ -685,8 +792,17 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                     if (world.GetComponent<ArenaStoryBlastGateComponent>(gateEntity).GateId != node.Index) continue;
                     world.RemoveEntity(gateEntity);
                     StoryKit.Explosion(1.2f);
-                    StoryRadio.Fire(world, ref story, $"gate-{node.Index}-open");
                 }
+            }
+            // However a gate went (shot or rewritten generator), say so once.
+            var shut = world.Query<ArenaStoryBlastGateComponent>().Select(g => world.GetComponent<ArenaStoryBlastGateComponent>(g).GateId).ToHashSet();
+            for (int gate = 1; gate <= 2; gate++) if (!shut.Contains(gate)) StoryRadio.Fire(world, ref story, $"gate-{gate}-open");
+            if (StoryKit.PlayerCenter(world).X > LaserColumns[0] - 260f) StoryRadio.Fire(world, ref story, "lasers");
+            // The first rewritable piece: one NOVA line (checked until it is said).
+            if (story.Stage == 0 && world.Query<ArenaWormSegmentComponent>().ToList().Any(e => ArenaRewriteDivider.CanRewrite(world, e)))
+            {
+                story.Stage = 1;
+                StoryRadio.Fire(world, ref story, "pieces");
             }
 
             if (!story.FirstEventSent)

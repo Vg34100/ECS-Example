@@ -923,7 +923,8 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 30), new Color(225, 237, 255), 2.3f, TextAlignment.Center);
             DrawText(spriteBatch, font, menu.Kicker, new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 92), isStory ? SettingsMuted : new Color(246, 220, 146), .82f, TextAlignment.Center);
             Vector2 playerCenter = new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 178);
-            DrawPreviewShape(spriteBatch, playerCenter, UIPreviewShape.RoundedSquare, Color.White, 3.1f);
+            if (menu.LoadoutHero && menu.Entries != null && menu.Entries.Length > 0) DrawLoadoutHero(spriteBatch, font, menu, menu.Entries.Length - 1);
+            else DrawPreviewShape(spriteBatch, playerCenter, UIPreviewShape.RoundedSquare, Color.White, 3.1f);
 
             for (int i = 0; i < 3; i++)
                 DrawLoadoutCard(spriteBatch, font, menu, i, UIMenuGeometry.LoadoutSlot(menu.Bounds, i), 1.1f, .72f);
@@ -966,6 +967,38 @@ namespace ECS_Base.Mechanics.UI.Systems
                     DrawLoadoutStepper(spriteBatch, font, menu, 10, UIMenuGeometry.LoadoutStepper(menu.Bounds));
             }
             DrawHintRow(spriteBatch, font, menu.Hints, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 32), TextAlignment.Center);
+        }
+
+        /// <summary>The loadout's hero card (the ship): its outline on the left, a kicker, the name and a one-line rule.</summary>
+        private void DrawLoadoutHero(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, int index)
+        {
+            var rect = UIMenuGeometry.LoadoutHero(menu.Bounds);
+            bool selected = menu.SelectedIndex == index;
+            bool hover = rect.Contains(UIScaling.MenuPointer(InputDevices.Mouse().Position));
+            Color accent = menu.EntryPreviewColors != null && index < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[index] : Color.White;
+            DrawPanel(spriteBatch, rect, selected || hover ? new Color(42, 65, 96, 250) : new Color(24, 29, 42, 235), selected ? new Color(206, 232, 255) : new Color(85, 96, 114));
+            if (selected) spriteBatch.Draw(_pixel, new Rectangle(rect.X, rect.Y, 3, rect.Height), new Color(137, 218, 255));
+            var outline = menu.EntryOutlines != null && index < menu.EntryOutlines.Length ? menu.EntryOutlines[index] : null;
+            Vector2 icon = new Vector2(rect.X + 64, rect.Center.Y);
+            if (outline != null && outline.Length > 2) DrawOutline(spriteBatch, icon, outline, 40f, accent, 3f);
+            else DrawPreviewShape(spriteBatch, icon, UIPreviewShape.RoundedSquare, Color.White, 2.2f);
+            int textX = rect.X + 124;
+            DrawText(spriteBatch, font, string.IsNullOrEmpty(menu.LoadoutHeroKicker) ? "SHIP" : menu.LoadoutHeroKicker, new Vector2(textX, rect.Y + 16), SettingsMuted, .7f);
+            DrawText(spriteBatch, font, menu.Entries[index], new Vector2(textX, rect.Y + 34), selected ? Color.White : accent, 1.15f);
+            if (menu.Details != null && index < menu.Details.Length)
+                DrawWrappedText(spriteBatch, font, menu.Details[index], new Rectangle(textX, rect.Y + 70, rect.Right - 14 - textX, rect.Height - 74), new Color(176, 186, 204), .64f);
+        }
+
+        /// <summary>A closed outline (points in a [-1, 1] box) centred on <paramref name="center"/>, <paramref name="half"/> px to each side, with an ink shadow.</summary>
+        private void DrawOutline(SpriteBatch spriteBatch, Vector2 center, Microsoft.Xna.Framework.Vector2[] points, float half, Color color, float thickness)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Vector2 offset = pass == 0 ? new Vector2(2f, 3f) : Vector2.Zero;
+                Color tint = pass == 0 ? new Color(8, 7, 13, 210) : color;
+                for (int i = 0; i < points.Length; i++)
+                    DrawLine(spriteBatch, center + offset + points[i] * half, center + offset + points[(i + 1) % points.Length] * half, tint, thickness);
+            }
         }
 
         /// <summary>A left/right stepper card: arrows at both ends (a lock instead of the right arrow when the next value is locked).</summary>
@@ -1147,14 +1180,22 @@ namespace ECS_Base.Mechanics.UI.Systems
                 {
                     // Tall cards (a single row, e.g. the Codex hub): a big centred icon, name and description, not a strip at the top.
                     Color tint = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White;
-                    if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[i] != UIPreviewShape.None)
+                    var tallOutline = menu.EntryOutlines != null && i < menu.EntryOutlines.Length ? menu.EntryOutlines[i] : null;
+                    if (tallOutline != null && tallOutline.Length > 2)
+                        DrawOutline(spriteBatch, new Vector2(card.Center.X, card.Center.Y - 70), tallOutline, 36f, tint, 3f);
+                    else if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[i] != UIPreviewShape.None)
                         DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Center.Y - 70), menu.EntryPreviewShapes[i], tint, 3.2f);
+                    string tallBadge = menu.EntryBadges != null && i < menu.EntryBadges.Length ? menu.EntryBadges[i] : null;
+                    if (!string.IsNullOrEmpty(tallBadge)) DrawBadge(spriteBatch, font, new Vector2(card.Right - 10, card.Y + 10), tallBadge, TextAlignment.Right);
                     DrawText(spriteBatch, font, menu.Entries[i], new Vector2(card.Center.X, card.Center.Y + 10), selected ? Color.White : new Color(214, 218, 226), 1.4f, TextAlignment.Center);
                     if (menu.Details != null && i < menu.Details.Length)
                         DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 30, card.Center.Y + 52, card.Width - 60, 80), selected ? new Color(225, 231, 241) : new Color(166, 174, 188), .85f);
                     continue;
                 }
-                if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[i] != UIPreviewShape.None)
+                var outline = menu.EntryOutlines != null && i < menu.EntryOutlines.Length ? menu.EntryOutlines[i] : null;
+                if (outline != null && outline.Length > 2)
+                    DrawOutline(spriteBatch, new Vector2(card.Center.X, card.Y + 26), outline, 17f, menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White, 2f);
+                else if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[i] != UIPreviewShape.None)
                     DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Y + 28), menu.EntryPreviewShapes[i], menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White);
                 else if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
                     _iconSystem.DrawSingle(spriteBatch, menu.EntryIcons[i], new Vector2(card.Center.X - 14, card.Y + 8), selected ? Color.White : new Color(205, 210, 220), 3);

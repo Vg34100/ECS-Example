@@ -9,6 +9,11 @@ namespace ECS_Base.Mechanics.Conversion.Components
         public int ConverterId;
         public int Group;
         public float Age;
-        public ConvertedComponent(int converterId, int group) { ConverterId = converterId; Group = group; Age = 0f; }
+        /// <summary>
+        /// Rides along with its group without taking a place under the cap (the body segments of a unit converted whole:
+        /// only its head counts), or a short-lived extra the game does not want to count.
+        /// </summary>
+        public bool Free;
+        public ConvertedComponent(int converterId, int group, bool free = false) { ConverterId = converterId; Group = group; Age = 0f; Free = free; }
     }
 }

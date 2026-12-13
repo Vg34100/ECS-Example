@@ -129,11 +129,33 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static float CageSize(Vector2 body) => System.Math.Max(body.X, body.Y) + 22f;
         /// <summary>
         /// M5: damage per second a rewritten shield pylon's beam deals the Watcher. It is the shield's own power turned
-        /// round, so it burns through the shell even while the other pylon still shields it. Two beams at 3/s take 6 HP a
-        /// second off a 550-700 HP Watcher: meant as a strong option, not the only way
-        /// (balance untested by hand).
+        /// round, so it burns through the shell even while the other pylon still shields it. 3/s barely moved the bar in
+        /// footage (2026-12-12); at 12/s two beams take 24 HP a second: a 550 HP Watcher loses ~45% in 10 s (700 on the
+        /// rescue route: ~35%). A strong option, still not required (you can break the pylons and shoot).
         /// </summary>
-        public const float PylonBeamDamagePerSecond = 3f;
+        public const float PylonBeamDamagePerSecond = 12f;
+
+        // ---------------- Story (Act II, 2026-12-12) ----------------
+        /// <summary>
+        /// Divider pieces of at most this many segments (half of its 30) can be rewritten, whole, for one slot, once it
+        /// has split ("turn the halves on each other"). A 15-segment half takes 1.6 + 14 x 0.15 = 3.7 s to channel.
+        /// </summary>
+        public const int DividerPieceMaxSegments = 15;
+        /// <summary>M10: a piece's channel takes this much longer per segment after the head.</summary>
+        public const float DividerSecondsPerSegment = .15f;
+        /// <summary>Channel seconds for rewritable objects: a gate generator, a hazard laser's emitter, an anchor node.</summary>
+        public const float GateSeconds = 1.2f, LaserSeconds = 1f, AnchorSeconds = 1.4f, AnchorUnitSeconds = 1.6f, ClusterSeconds = 1.5f;
+        /// <summary>M6: rewritten units carry light in the dark (radius, intensity).</summary>
+        public const float AllyLightRadius = 150f, AllyLightIntensity = .9f;
+        /// <summary>M8: ECHO's finishing channel (its recipe's RewriteFinishSeconds; long, under its final volley).</summary>
+        public const float EchoFinishSeconds = 3f;
+        /// <summary>M9: tiles within this many tiles (Chebyshev) of a rewritten anchor never fall (a 5x5 block).</summary>
+        public const int AnchorHoldTiles = 2;
+        /// <summary>A rewritten hazard laser burns enemies it crosses while on (per second; boss segments too).</summary>
+        public const float RewrittenLaserDamagePerSecond = 14f;
+        /// <summary>A rewritten egg cluster hatches allied Seekers: this many, this far apart, each lasting this long.</summary>
+        public const int ClusterHatches = 3;
+        public const float ClusterHatchInterval = 1.4f, ClusterAllySeconds = 8f;
 
         /// <summary>
         /// Per role: what REWRITE makes of it (also the table in the report). Recipes keep running; Allegiance swaps the

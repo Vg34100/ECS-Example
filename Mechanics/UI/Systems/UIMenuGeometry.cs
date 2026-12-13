@@ -182,6 +182,8 @@ namespace ECS_Base.Mechanics.UI.Systems
         public static Rectangle HomeEntry(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 220, bounds.Y + 232 + index * 58, 440, 48);
         public static Rectangle HomeSandbox(Rectangle bounds) => new Rectangle(bounds.Right - 185, bounds.Bottom - 80, 150, 55);
 
+        /// <summary>Loadout: the hero card above the slots (the ship), where the player preview used to sit.</summary>
+        public static Rectangle LoadoutHero(Rectangle bounds) => new Rectangle(bounds.Center.X - 190, bounds.Y + 122, 380, 128);
         /// <summary>Loadout: the three equipped slots.</summary>
         public static Rectangle LoadoutSlot(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 433 + index * 298, bounds.Y + 270, 270, 112);
         /// <summary>Story loadout: Firmware Updater (0) and Unit Printer (1).</summary>

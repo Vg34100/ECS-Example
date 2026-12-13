@@ -47,17 +47,33 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(entity, change(features));
         }
 
-        /// <summary>The GRAZE payoff in play right now (Off outside the switches, and always Off in Story).</summary>
+        /// <summary>
+        /// The GRAZE payoff in play right now: the sandbox/Arcade switch when it is on (never in Story), else the NEEDLE's
+        /// rule (PULSE). A ship rule and its switch never stack: one meter, one payoff.
+        /// </summary>
         public static ArenaGrazeMode GrazeMode(World world)
         {
-            if (!TryGet(world, out _, out var features) || ArenaStorySystem.IsInStoryRun(world)) return ArenaGrazeMode.Off;
-            return ArenaSandboxTools.IsActive(world) ? features.SandboxGraze : features.ArcadeGraze;
+            var toggle = ArenaGrazeMode.Off;
+            if (TryGet(world, out _, out var features) && !ArenaStorySystem.IsInStoryRun(world))
+                toggle = ArenaSandboxTools.IsActive(world) ? features.SandboxGraze : features.ArcadeGraze;
+            if (toggle != ArenaGrazeMode.Off) return toggle;
+            return ArenaShips.Is(world, ArenaShip.Needle) ? ArenaGrazeMode.Pulse : ArenaGrazeMode.Off;
         }
 
+        /// <summary>WRECKAGE: the switch (never in Story) or the ANCHOR's rule.</summary>
         public static bool IsWreckageOn(World world)
         {
+            if (ArenaShips.Is(world, ArenaShip.Anchor)) return true;
             if (!TryGet(world, out _, out var features) || ArenaStorySystem.IsInStoryRun(world)) return false;
             return ArenaSandboxTools.IsActive(world) ? features.SandboxWreckage : features.ArcadeWreckage;
+        }
+
+        /// <summary>A grazer with no meter (every ship: a graze is worth <see cref="ArenaShipTuning.GrazeScore"/>, nothing fills).</summary>
+        public static GrazerComponent ScoreOnlyGrazer()
+        {
+            var grazer = NewGrazer();
+            grazer.MeterMax = 0f;
+            return grazer;
         }
 
         /// <summary>Same gate as the hooks and the weapons: live play only.</summary>
@@ -96,6 +112,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>A graze: a spark where the shot passed, a tick that rises with the meter.</summary>
         public static void OnGraze(World world, GrazeEvent graze)
         {
+            // Every ship: a graze that counts is worth a little score (no meter unless the ship or switch has one).
+            if (graze.Counted)
+                foreach (var entity in world.Query<ArenaStyleChainComponent>().ToList())
+                {
+                    var chain = world.GetComponent<ArenaStyleChainComponent>(entity);
+                    chain.BonusScore += ArenaShipTuning.GrazeScore;
+                    world.AddComponent(entity, chain);
+                    break;
+                }
+            bool hasMeter = world.TryGetComponent<GrazerComponent>(graze.Grazer, out var meter) && meter.MeterMax > 0f;
+            if (!hasMeter) return; // score-only grazes: no spark, no tick (low noise)
             var spark = world.CreateEntity();
             Vector2 center = ArenaHooks.Center(world, graze.Grazer);
             Vector2 away = graze.Point - center;
