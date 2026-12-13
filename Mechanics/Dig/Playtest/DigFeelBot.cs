@@ -24,6 +24,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         private int _beat = -1;
         private float _beatStart;
         private bool _jumped, _grappled;
+        private float _jumpUntil; // jumps are held 0.3 s (a one-frame tap is a short hop)
 
         public void Step(World world, float runTime, float dt, BotInput input)
         {
@@ -72,12 +73,12 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                     if (t < 1.5f)
                     {
                         // Right two columns under the lip's corner: jump straight up.
-                        if (t > 0.3f && !_jumped) { input.Tap(Keys.Space); _jumped = true; }
+                        if (t > 0.3f && !_jumped) { _jumpUntil = runTime + 0.3f; _jumped = true; }
                     }
                     else if (t < 2.9f)
                     {
                         if (t < 1.55f) { DigFeelCourse.Warp(world, player, DigFeelCourse.Stand(87, DigFeelCourse.HallFloor, h)); _jumped = false; }
-                        else if (t > 1.8f && !_jumped) { input.Tap(Keys.Space); _jumped = true; }
+                        else if (t > 1.8f && !_jumped) { _jumpUntil = runTime + 0.3f; _jumped = true; }
                     }
                     else
                     {
@@ -86,7 +87,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                         {
                             input.Hold(Keys.D, true);
                             // A late jump: two pixels from the ledge face.
-                            if (!_jumped && bounds.Right >= origin.X + 138) { input.Tap(Keys.Space); _jumped = true; }
+                            if (!_jumped && bounds.Right >= origin.X + 138) { _jumpUntil = runTime + 0.3f; _jumped = true; }
                         }
                     }
                     break;
@@ -111,10 +112,11 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                     aim = anchor - pos;
                     if (t > 0.5f && !_grappled && dig.SelectedTool == DigToolType.Grapple) { input.LeftButton = true; _grappled = true; }
                     if (t > 0.9f && t < 3.2f) input.Hold(Keys.A, true);
-                    if (t > 2.4f && t < 2.5f) input.Tap(Keys.Space);
+                    if (t > 2.4f && t < 2.5f) _jumpUntil = runTime + 0.3f;
                     break;
             }
 
+            if (runTime < _jumpUntil) input.Hold(Keys.Space, true);
             if (dig.SelectedTool != tool && ((int)(runTime * 10f)) % 2 == 0) input.Tap(Keys.E);
             if (aim.LengthSquared() < 0.01f) aim = Vector2.UnitY;
             aim.Normalize();

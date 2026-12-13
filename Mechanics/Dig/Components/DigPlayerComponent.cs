@@ -10,6 +10,20 @@ namespace ECS_Base.Mechanics.Dig.Components
         Bomb
     }
 
+    /// <summary>What the player is doing, for animation (DigPlayerMotion sets it every frame).</summary>
+    public enum DigPlayerAnim
+    {
+        Idle,
+        Run,
+        Jump,
+        Fall,
+        Land,
+        WallSlide,
+        Dig,
+        Drill,
+        Grapple,
+    }
+
     public struct DigPlayerComponent
     {
         public float MoveSpeed;
@@ -57,12 +71,73 @@ namespace ECS_Base.Mechanics.Dig.Components
         public bool CarryingRelic;
         public float HazardTimer;
 
+        // ---- Feel (2026-12-12, DigPlayerMotion / PixelTerrain mover). Speeds in px/s, accelerations px/s^2, times s. ----
+        public float Acceleration;
+        public float Deceleration;
+        public float TurnAcceleration;
+        public float AirAcceleration;
+        public float AirDeceleration;
+        /// <summary>Gravity multiplier while falling (snappier descent than ascent).</summary>
+        public float FallGravityMultiplier;
+        /// <summary>Gravity multiplier near the top of a held jump (a little hang).</summary>
+        public float ApexGravityMultiplier;
+        public float ApexThreshold;
+        /// <summary>Releasing jump while rising multiplies the upward speed by this (variable jump height).</summary>
+        public float JumpCutMultiplier;
+        public bool JumpCutAvailable;
+        public float CoyoteTime;
+        public float CoyoteTimer;
+        public float JumpBufferTime;
+        public float JumpBufferTimer;
+        public float WallSlideSpeed;
+        public float WallJumpSpeedX;
+        public float WallJumpSpeedY;
+        public float WallJumpLockTime;
+        public float WallJumpLockTimer;
+        /// <summary>Grace after leaving a wall during which a wall jump still works.</summary>
+        public float WallContactTimer;
+        /// <summary>Side of the wall last touched (-1 left, 1 right, 0 none).</summary>
+        public int WallDirection;
+        public bool IsWallSliding;
+        public int AirStepUp;
+        public int SnapDown;
+        public int CornerCorrection;
+        /// <summary>Highest point (smallest y) since the player last stood, slid a wall or hung on the grapple.</summary>
+        public float FallStartY;
+        /// <summary>A drop of this many pixels or more costs 1 HP (replaces the old FallDamageThreshold speed check).</summary>
+        public float FallDamageHeight;
+        /// <summary>0..1 landing hardness, set on touchdown and decaying over ~0.25 s (art: squash).</summary>
+        public float LandImpact;
+        public float LandTimer;
+        /// <summary>A tool bit into something within the last moment (art: dig pose).</summary>
+        public bool IsDigging;
+        public float DigActiveTimer;
+        /// <summary>Direction of the last bite.</summary>
+        public Vector2 DigDirection;
+        /// <summary>1 on a pickaxe hit, decays to 0 before the next (art: swing rhythm).</summary>
+        public float DigPulse;
+        public DigPlayerAnim AnimState;
+        /// <summary>Velocity after the last move (art: lean, dust).</summary>
+        public Vector2 LastVelocity;
+        public float PickReach;
+        public float DrillReach;
+        public float DrillMoveMultiplier;
+        public bool SwingQueued;
+        public float GrappleLength;
+        public float GrappleReelSpeed;
+        public float GrappleSwingAcceleration;
+        public float GrappleMinLength;
+        public float GrappleMaxSpeed;
+        /// <summary>Keyboard digging (dig key + direction) set the aim recently: it wins over the mouse until the mouse moves.</summary>
+        public float KeyboardAimTimer;
+        public Vector2 KeyboardAim;
+
         public DigPlayerComponent(Vector2 spawn)
         {
-            MoveSpeed = 28f;
-            JumpSpeed = 76f;
-            Gravity = 220f;
-            MaxFallSpeed = 160f;
+            MoveSpeed = 36f;
+            JumpSpeed = 100f;
+            Gravity = 330f;
+            MaxFallSpeed = 190f;
             MiningReach = 8f;
             MiningRadius = 5;
             SwingCooldown = 0f;
@@ -85,7 +160,7 @@ namespace ECS_Base.Mechanics.Dig.Components
             DrillRadius = 3;
             BombRadius = 11;
             PreviousVelocityY = 0f;
-            FallDamageThreshold = 135f; // a drop of ~5 m (41 px) or more costs 1 HP; never more than 1 per fall
+            FallDamageThreshold = 135f; // legacy (speed-based, old gravity); falls now use FallDamageHeight
             GrapplePullSpeed = 155f;
             StepHeight = 3;
             HasDrillMod = false;
@@ -102,6 +177,53 @@ namespace ECS_Base.Mechanics.Dig.Components
             SecondWind = false;
             CarryingRelic = false;
             HazardTimer = 0f;
+
+            Acceleration = 420f;
+            Deceleration = 560f;
+            TurnAcceleration = 900f;
+            AirAcceleration = 280f;
+            AirDeceleration = 140f;
+            FallGravityMultiplier = 1.45f;
+            ApexGravityMultiplier = 0.6f;
+            ApexThreshold = 18f;
+            JumpCutMultiplier = 0.45f;
+            JumpCutAvailable = false;
+            CoyoteTime = 0.1f;
+            CoyoteTimer = 0f;
+            JumpBufferTime = 0.1f;
+            JumpBufferTimer = 0f;
+            WallSlideSpeed = 38f;
+            WallJumpSpeedX = 62f;
+            WallJumpSpeedY = 96f;
+            WallJumpLockTime = 0.12f;
+            WallJumpLockTimer = 0f;
+            WallContactTimer = 0f;
+            WallDirection = 0;
+            IsWallSliding = false;
+            AirStepUp = 2;
+            SnapDown = 4;
+            CornerCorrection = 3;
+            FallStartY = spawn.Y;
+            FallDamageHeight = 41f;
+            LandImpact = 0f;
+            LandTimer = 0f;
+            IsDigging = false;
+            DigActiveTimer = 0f;
+            DigDirection = Vector2.UnitY;
+            DigPulse = 0f;
+            AnimState = DigPlayerAnim.Idle;
+            LastVelocity = Vector2.Zero;
+            PickReach = 5f;
+            DrillReach = 4f;
+            DrillMoveMultiplier = 0.7f;
+            SwingQueued = false;
+            GrappleLength = 0f;
+            GrappleReelSpeed = 125f;
+            GrappleSwingAcceleration = 260f;
+            GrappleMinLength = 7f;
+            GrappleMaxSpeed = 230f;
+            KeyboardAimTimer = 0f;
+            KeyboardAim = Vector2.UnitX;
         }
     }
 }

@@ -73,6 +73,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 player.BombCooldown = Math.Max(0f, player.BombCooldown - deltaTime);
                 player.DrillTimer = Math.Max(0f, player.DrillTimer - deltaTime);
                 player.InvulnerabilityTimer = Math.Max(0f, player.InvulnerabilityTimer - deltaTime);
+                player.DigActiveTimer = Math.Max(0f, player.DigActiveTimer - deltaTime);
+                player.DigPulse = Math.Max(0f, player.DigPulse - deltaTime / Math.Max(0.05f, player.SwingInterval));
+                player.KeyboardAimTimer = Math.Max(0f, player.KeyboardAimTimer - deltaTime);
 
                 HandleToolSelection(ref player, keyboard, gamePad);
 
@@ -81,59 +84,101 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     inputX -= 1f;
                 if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right))
                     inputX += 1f;
-                if (gamePad.IsConnected && MathF.Abs(gamePad.ThumbSticks.Left.X) > 0.18f)
-                    inputX = gamePad.ThumbSticks.Left.X;
-
-                if (!player.GrappleAttached)
-                    velocity.Value.X = inputX * player.MoveSpeed;
-
-                if (inputX < -0.05f)
-                    player.Facing = -1;
-                else if (inputX > 0.05f)
-                    player.Facing = 1;
-
-                player.AimDirection = GetAimDirection(world, GetPlayerCenter(position, collider), player, mouse, gamePad);
-                player.IsGrounded = CollidesWithBlockingTerrain(digWorld, OffsetBounds(position, collider, 0, 1));
+                float inputY = 0f;
+                if (keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up))
+                    inputY -= 1f;
+                if (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down))
+                    inputY += 1f;
+                Vector2 leftStick = Vector2.Zero;
+                if (gamePad.IsConnected)
+                {
+                    leftStick = new Vector2(gamePad.ThumbSticks.Left.X, -gamePad.ThumbSticks.Left.Y);
+                    if (MathF.Abs(leftStick.X) > 0.18f) inputX = leftStick.X;
+                    if (MathF.Abs(leftStick.Y) > 0.5f) inputY = MathF.Sign(leftStick.Y);
+                }
 
                 bool jumpPressed = Pressed(keyboard, _previousKeyboard, Keys.Space) || Pressed(keyboard, _previousKeyboard, Keys.W) || Pressed(keyboard, _previousKeyboard, Keys.Up);
                 jumpPressed |= gamePad.IsConnected && gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released;
+                bool jumpHeld = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)
+                    || (gamePad.IsConnected && gamePad.Buttons.A == ButtonState.Pressed);
+
+                // Tool use: mouse (aims at the cursor), the dig key J (aims where you hold: A/D sideways, S down,
+                // W up, nothing = facing), pad right trigger (right stick, else the left stick's direction).
+                bool mousePressed = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
+                bool mouseHeld = mouse.LeftButton == ButtonState.Pressed;
+                bool keyPressed = Pressed(keyboard, _previousKeyboard, DigKey);
+                bool keyHeld = keyboard.IsKeyDown(DigKey);
+                bool padPressed = gamePad.IsConnected && gamePad.Triggers.Right > 0.45f && _previousGamePad.Triggers.Right <= 0.45f;
+                bool padHeld = gamePad.IsConnected && gamePad.Triggers.Right > 0.45f;
+                if (keyHeld || keyPressed)
+                {
+                    player.KeyboardAim = DirectionFromKeys(inputX, inputY, player.Facing);
+                    player.KeyboardAimTimer = 0.6f;
+                }
+                if (mousePressed || Math.Abs(mouse.X - _previousMouse.X) + Math.Abs(mouse.Y - _previousMouse.Y) > 2)
+                    player.KeyboardAimTimer = 0f;
+                bool attackPressed = mousePressed || keyPressed || padPressed;
+                bool attackHeld = mouseHeld || keyHeld || padHeld;
+
+                var colliderBounds = collider.Bounds;
+                player.AimDirection = GetAimDirection(world, GetPlayerCenter(position, collider), player, mouse, gamePad, padHeld ? leftStick : Vector2.Zero);
+
+                // Jump while on the rope: let go with a hop (keeps the swing's momentum).
                 if (jumpPressed && player.GrappleAttached)
                 {
                     player.GrappleAttached = false;
-                    velocity.Value = new Vector2(velocity.Value.X * 0.55f, -player.JumpSpeed * 0.9f);
+                    velocity.Value = new Vector2(velocity.Value.X + inputX * 20f, Math.Min(velocity.Value.Y, -player.JumpSpeed * 0.85f));
+                    player.JumpCutAvailable = true;
+                    jumpPressed = false;
                 }
-                else if (player.IsGrounded && jumpPressed && !player.GrappleAttached)
-                {
-                    velocity.Value.Y = -player.JumpSpeed;
-                    player.IsGrounded = false;
-                }
-
-                bool attackPressed = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
-                bool attackHeld = mouse.LeftButton == ButtonState.Pressed;
-                bool padAttackPressed = gamePad.IsConnected && gamePad.Triggers.Right > 0.45f && _previousGamePad.Triggers.Right <= 0.45f;
-                bool padAttackHeld = gamePad.IsConnected && gamePad.Triggers.Right > 0.45f;
-                attackPressed |= padAttackPressed;
-                attackHeld |= padAttackHeld;
 
                 HandleToolUsage(world, entity, ref digWorld, ref player, ref position, ref velocity, collider, attackPressed, attackHeld, ref terrainChanged);
 
+                if (player.GrappleAttached && !DigWorldUtils.IsSolid(digWorld, (int)player.GrappleAnchor.X, (int)player.GrappleAnchor.Y))
+                    player.GrappleAttached = false; // the rock it hooked was dug away
+
+                var motionInput = new DigMotionInput
+                {
+                    MoveX = inputX,
+                    JumpPressed = jumpPressed,
+                    JumpHeld = jumpHeld,
+                    Down = inputY > 0f,
+                    Drilling = attackHeld && player.SelectedTool == DigToolType.Drill,
+                };
                 player.PreviousVelocityY = velocity.Value.Y;
-                if (!player.GrappleAttached)
-                    velocity.Value.Y = Math.Min(velocity.Value.Y + (player.Gravity * deltaTime), player.MaxFallSpeed);
+                var events = DigPlayerMotion.Step(ref player, ref position.Value, ref velocity.Value, colliderBounds, digWorld, motionInput, deltaTime);
 
-                ResolveEmbedded(ref position, ref velocity, ref player, collider, digWorld);
-                MoveAxisX(ref position, ref velocity, ref player, collider, digWorld, deltaTime);
-                MoveAxisY(ref position, ref velocity, ref player, collider, digWorld, deltaTime);
+                if (events.Buried)
+                {
+                    // Nowhere free within 8 px: the cells inside the body crumble (never stuck in rock).
+                    var b = DigWorldUtils.GetBounds(position, collider);
+                    for (int y = b.Top; y < b.Bottom; y++)
+                        for (int x = b.Left; x < b.Right; x++)
+                            DigWorldUtils.SetCell(ref digWorld, x, y, DigCellType.Empty);
+                    terrainChanged = true;
+                    DigFeedbackUtils.TriggerCollapseDust(world, GetPlayerCenter(position, collider), 4);
+                }
 
-                bool wasGrounded = player.IsGrounded;
-                player.IsGrounded = CollidesWithBlockingTerrain(digWorld, OffsetBounds(position, collider, 0, 1));
+                // Reached the anchor: let go with a small hop, so climbing onto the ledge above works.
+                if (player.GrappleAttached && player.GrappleLength <= player.GrappleMinLength + 0.01f
+                    && Vector2.Distance(GetPlayerCenter(position, collider), player.GrappleAnchor) <= player.GrappleMinLength + 3f)
+                {
+                    player.GrappleAttached = false;
+                    velocity.Value.Y = Math.Min(velocity.Value.Y, -player.JumpSpeed * 0.7f);
+                }
+
                 UpdateAimVisual(world, entity, position, collider, player);
                 world.AddComponent(entity, player);
                 world.AddComponent(entity, position);
                 world.AddComponent(entity, velocity);
 
-                if (!wasGrounded && player.IsGrounded && player.PreviousVelocityY > player.FallDamageThreshold)
-                    DigCombat.HurtPlayer(world, _statsSystem, entity, 1f, "a long fall");
+                if (events.Landed)
+                {
+                    var b = DigWorldUtils.GetBounds(position, collider);
+                    DigFeedbackUtils.TriggerLanding(world, new Vector2(b.Center.X, b.Bottom), player.LandImpact);
+                    if (events.FallDistance >= player.FallDamageHeight)
+                        DigCombat.HurtPlayer(world, _statsSystem, entity, 1f, "a long fall");
+                }
             }
 
             DigCombat.RemoveDead(world);
@@ -144,6 +189,18 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _previousKeyboard = keyboard;
             _previousMouse = mouse;
             _previousGamePad = gamePad;
+        }
+
+        /// <summary>Keyboard dig key: digs toward the held direction (see Update).</summary>
+        public const Keys DigKey = Keys.J;
+
+        /// <summary>8-way direction from held keys; nothing held = straight ahead.</summary>
+        public static Vector2 DirectionFromKeys(float x, float y, int facing)
+        {
+            var dir = new Vector2(MathF.Sign(x), MathF.Sign(y));
+            if (dir == Vector2.Zero) return new Vector2(facing < 0 ? -1f : 1f, 0f);
+            dir.Normalize();
+            return dir;
         }
 
         private void HandleToolSelection(ref DigPlayerComponent player, KeyboardState keyboard, GamePadState gamePad)
@@ -178,16 +235,23 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private void HandleToolUsage(World world, Entity playerEntity, ref DigWorldComponent digWorld, ref DigPlayerComponent player, ref PositionComponent position, ref VelocityComponent velocity, ColliderComponent collider, bool attackPressed, bool attackHeld, ref bool terrainChanged)
         {
             Vector2 playerCenter = GetPlayerCenter(position, collider);
-            Vector2 target = playerCenter + (player.AimDirection * player.MiningReach);
+            var bounds = DigWorldUtils.GetBounds(position, collider);
+            Vector2 aim = player.AimDirection;
+            // Digging sideways on foot keeps the floor (at most a one-pixel dip), so the tunnel stays walkable.
+            int floorGuard = player.IsGrounded && MathF.Abs(aim.Y) < 0.45f ? bounds.Bottom : int.MaxValue;
 
             switch (player.SelectedTool)
             {
                 case DigToolType.Pickaxe:
-                    if (attackPressed && player.SwingCooldown <= 0f)
+                    // Hold to keep swinging on the rhythm; a click during the cooldown is remembered.
+                    if (attackPressed && player.SwingCooldown > 0f) player.SwingQueued = true;
+                    if ((attackHeld || attackPressed || player.SwingQueued) && player.SwingCooldown <= 0f)
                     {
-                        if (MineCircle(ref digWorld, target, player.MiningRadius, ref player, world, weakMode: false, player.AimDirection))
+                        if (Bite(world, ref digWorld, ref player, playerCenter, aim, player.PickReach, player.MiningRadius, drill: false, floorGuard))
                             terrainChanged = true;
                         player.SwingCooldown = player.SwingInterval;
+                        player.SwingQueued = false;
+                        player.DigPulse = 1f;
                     }
                     player.GrappleAttached = false;
                     break;
@@ -195,7 +259,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 case DigToolType.Drill:
                     if (attackHeld && player.DrillTimer <= 0f)
                     {
-                        if (MineCircle(ref digWorld, target, player.DrillRadius, ref player, world, weakMode: true, player.AimDirection))
+                        if (Bite(world, ref digWorld, ref player, playerCenter, aim, player.DrillReach, player.DrillRadius + 2, drill: true, floorGuard))
                             terrainChanged = true;
                         player.DrillTimer = player.DrillInterval;
                     }
@@ -209,25 +273,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         {
                             player.GrappleAttached = false;
                         }
-                        else if (DigWorldUtils.TryRaycastSolid(digWorld, playerCenter, player.AimDirection, player.GrappleRange, out var hit))
+                        else if (DigWorldUtils.TryRaycastSolid(digWorld, playerCenter, aim, player.GrappleRange, out var hit))
                         {
                             player.GrappleAttached = true;
-                            player.GrappleAnchor = hit.ToVector2();
-                        }
-                    }
-
-                    if (player.GrappleAttached)
-                    {
-                        Vector2 toAnchor = player.GrappleAnchor - playerCenter;
-                        if (toAnchor.LengthSquared() < 4f)
-                        {
-                            player.GrappleAttached = false;
-                            velocity.Value *= 0.35f;
-                        }
-                        else
-                        {
-                            toAnchor.Normalize();
-                            velocity.Value = toAnchor * player.GrapplePullSpeed;
+                            player.GrappleAnchor = new Vector2(hit.X + 0.5f, hit.Y + 0.5f);
+                            player.GrappleLength = Vector2.Distance(playerCenter, player.GrappleAnchor);
                         }
                     }
                     break;
@@ -259,31 +309,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
             world.AddComponent(bomb, new DigBombComponent(1.1f, player.BombRadius, owner, throwVelocity));
         }
 
-        private static void ResolveEmbedded(ref PositionComponent position, ref VelocityComponent velocity, ref DigPlayerComponent player, ColliderComponent collider, DigWorldComponent digWorld)
-        {
-            var bounds = DigWorldUtils.GetBounds(position, collider);
-            if (!CollidesWithBlockingTerrain(digWorld, bounds))
-                return;
-
-            if (DigWorldUtils.TryFindNearestFreeSpot(digWorld, bounds, 8, true, out var offset))
-            {
-                position.Value += offset.ToVector2();
-                velocity.Value = Vector2.Zero;
-                player.Remainder = Vector2.Zero;
-            }
-        }
-
-        private static Rectangle OffsetBounds(PositionComponent position, ColliderComponent collider, int offsetX, int offsetY)
-        {
-            var bounds = DigWorldUtils.GetBounds(position, collider);
-            bounds.Offset(offsetX, offsetY);
-            return bounds;
-        }
-
+        /// <summary>The hitbox's true centre (pixel edges: a 6 px wide box at x spans x..x+6, centre x+3).</summary>
         private static Vector2 GetPlayerCenter(PositionComponent position, ColliderComponent collider)
         {
             var bounds = DigWorldUtils.GetBounds(position, collider);
-            return new Vector2(bounds.Center.X, bounds.Center.Y);
+            return new Vector2(bounds.X + bounds.Width / 2f, bounds.Y + bounds.Height / 2f);
         }
 
         private static bool Pressed(KeyboardState current, KeyboardState previous, Keys key)
@@ -291,7 +321,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return current.IsKeyDown(key) && previous.IsKeyUp(key);
         }
 
-        private static Vector2 GetAimDirection(World world, Vector2 playerCenter, DigPlayerComponent player, MouseState mouse, GamePadState gamePad)
+        private static Vector2 GetAimDirection(World world, Vector2 playerCenter, DigPlayerComponent player, MouseState mouse, GamePadState gamePad, Vector2 padMoveStick)
         {
             if (gamePad.IsConnected)
             {
@@ -301,7 +331,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     stick.Normalize();
                     return stick;
                 }
+                // Trigger held, right stick idle: dig where the left stick points (8-way), else straight ahead.
+                if (padMoveStick.LengthSquared() >= 0.12f)
+                    return DirectionFromKeys(MathF.Abs(padMoveStick.X) > 0.4f ? padMoveStick.X : 0f, MathF.Abs(padMoveStick.Y) > 0.4f ? padMoveStick.Y : 0f, player.Facing);
+                // A pad owns aim (findings: no mouse fallback).
+                return player.KeyboardAimTimer > 0f ? player.KeyboardAim : new Vector2(player.Facing, 0f);
             }
+
+            if (player.KeyboardAimTimer > 0f)
+                return player.KeyboardAim;
 
             // The camera's real transform (position, zoom, kick, shake); the mouse is already in the 1280x720 frame
             // (InputDevices undoes the letterbox), and RenderResolution only exists during Draw.
@@ -315,99 +353,78 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return delta;
         }
 
-        /// <summary>Hard cells: the drill needs a hardened bit (DRILL BIT rank 2, DIVE HARD BIT) to cut them; the pickaxe always can.</summary>
-        public static bool IsHard(DigCellType cell) => DigWorldUtils.IsStoneLike(cell) || cell == DigCellType.Crystal;
+        /// <summary>Hard cells: the drill grinds through them slowly (a hardened bit, DRILL BIT rank 2 / DIVE HARD BIT, doubles that); the pickaxe cracks them over a few bites.</summary>
+        public static bool IsHard(DigCellType cell) => DigMaterials.IsHard(cell);
 
         /// <summary>Cells no tool cuts (bombs clear magma).</summary>
-        public static bool IsUncuttable(DigCellType cell) => cell == DigCellType.Bedrock || cell == DigCellType.Magma;
+        public static bool IsUncuttable(DigCellType cell) => !DigMaterials.IsCuttable(cell) && cell != DigCellType.Empty;
 
         private static float _spillNoticeCooldown;
 
-        private static bool MineCircle(ref DigWorldComponent digWorld, Vector2 center, int radius, ref DigPlayerComponent player, World world, bool weakMode, Vector2 aimDirection)
+        /// <summary>
+        /// One tool hit: a resource bar under the bite takes it; else the terrain gets a round bite swept from the
+        /// player's centre along the aim (DigDigging: multi-hit progress, clean edges), enemies in it are hurt, and the
+        /// feedback fires (break: chunks, ring, stop, kick; crack only: a clink; too hard: sparks).
+        /// </summary>
+        private static bool Bite(World world, ref DigWorldComponent digWorld, ref DigPlayerComponent player, Vector2 from, Vector2 aimDirection, float reach, int radius, bool drill, int floorGuard)
         {
-            int cx = (int)MathF.Round(center.X);
-            int cy = (int)MathF.Round(center.Y);
-            int radiusSq = radius * radius;
-            int removedCount = 0;
-            int blockedCount = 0;
-            int goldGained = 0;
-            int ironGained = 0;
-            int oreCount = 0;
-            DigImpactMaterial? impactMaterial = null;
-            DigImpactMaterial oreMaterial = DigImpactMaterial.Gold;
+            if (aimDirection.LengthSquared() < 0.0001f) aimDirection = Vector2.UnitY;
+            aimDirection.Normalize();
+            Vector2 to = from + aimDirection * reach;
+            Vector2 impact = to + aimDirection * (radius * 0.5f);
+            player.DigDirection = aimDirection;
+            if (MathF.Abs(aimDirection.X) > 0.3f) player.Facing = aimDirection.X < 0f ? -1 : 1;
 
             foreach (var entity in world.Query<DigResourceBarComponent, PositionComponent, ColliderComponent>().ToList())
             {
                 var bar = world.GetComponent<DigResourceBarComponent>(entity);
-                var pos = world.GetComponent<PositionComponent>(entity);
-                var col = world.GetComponent<ColliderComponent>(entity);
-                var bounds = DigWorldUtils.GetBounds(pos, col);
-                if (!bounds.Contains(cx, cy))
+                var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
+                if (!bounds.Contains((int)MathF.Floor(to.X), (int)MathF.Floor(to.Y)) && !bounds.Contains((int)MathF.Floor(impact.X), (int)MathF.Floor(impact.Y)))
                     continue;
 
-                bar.HitPoints -= weakMode ? 1 : 2;
+                bar.HitPoints -= drill ? 1 : 2;
                 bar.HitFlashTimer = 0.14f;
-                impactMaterial = bar.Type == DigResourceBarType.Gold ? DigImpactMaterial.BarGold : DigImpactMaterial.BarIron;
+                var barMaterial = bar.Type == DigResourceBarType.Gold ? DigImpactMaterial.BarGold : DigImpactMaterial.BarIron;
                 if (bar.HitPoints <= 0)
                 {
                     int kept = DigRunRules.CollectGold(ref player, bar.GoldReward);
                     DigRunRules.CollectIron(ref player, bar.IronReward);
                     world.RemoveEntity(entity);
-                    DigFeedbackUtils.TriggerMiningImpact(world, center, aimDirection, impactMaterial.Value, 6, 2, weakMode);
-                    DigFeedbackUtils.TriggerOrePop(world, center, DigFeedbackUtils.MaterialColor(impactMaterial.Value), 8);
+                    DigFeedbackUtils.TriggerMiningImpact(world, impact, aimDirection, barMaterial, 6, 2, drill);
+                    DigFeedbackUtils.TriggerOrePop(world, impact, DigFeedbackUtils.MaterialColor(barMaterial), 8);
                     if (kept < bar.GoldReward) SatchelFull(world);
                 }
                 else
                 {
                     world.AddComponent(entity, bar);
-                    DigFeedbackUtils.TriggerMiningImpact(world, center, aimDirection, impactMaterial.Value, 3, 0, weakMode);
+                    DigFeedbackUtils.TriggerMiningImpact(world, impact, aimDirection, barMaterial, 3, 0, drill);
                 }
+                player.DigActiveTimer = 0.2f;
                 return true;
             }
 
-            for (int y = cy - radius; y <= cy + radius; y++)
+            var result = DigDigging.Bite(ref digWorld, from, to, radius, drill, player.DrillCutsStone, floorGuard);
+            int keptGold = DigRunRules.CollectGold(ref player, result.Gold);
+            DigRunRules.CollectIron(ref player, result.Iron);
+            if (keptGold < result.Gold) SatchelFull(world);
+
+            int hits = DigCombat.DamageEnemiesInRadius(world, to, radius + 2f, drill ? DigCombat.DrillDamage : DigCombat.PickDamage, aimDirection);
+            var material = DigFeedbackUtils.MaterialOf(result.Material);
+
+            if (result.Removed > 0)
+                DigFeedbackUtils.TriggerMiningImpact(world, impact, aimDirection, material, result.Removed, result.OreCount, drill);
+            else if (result.Cracked > 0)
             {
-                for (int x = cx - radius; x <= cx + radius; x++)
-                {
-                    int dx = x - cx;
-                    int dy = y - cy;
-                    if ((dx * dx) + (dy * dy) > radiusSq)
-                        continue;
-
-                    DigCellType cell = DigWorldUtils.GetCell(digWorld, x, y);
-                    if (cell == DigCellType.Empty)
-                        continue;
-                    if (IsUncuttable(cell) || (weakMode && IsHard(cell) && !player.DrillCutsStone))
-                    {
-                        blockedCount++;
-                        continue;
-                    }
-
-                    impactMaterial ??= DigFeedbackUtils.MaterialOf(cell);
-                    var biome = DigBiomes.At(y, digWorld.SurfaceY, digWorld.Height);
-                    if (cell == DigCellType.Gold) { goldGained += biome.GoldPerCell; oreCount++; oreMaterial = DigImpactMaterial.Gold; }
-                    else if (cell == DigCellType.Crystal) { goldGained += biome.CrystalGold; oreCount++; oreMaterial = DigImpactMaterial.Crystal; }
-                    else if (cell == DigCellType.Iron) { ironGained += biome.IronPerCell; oreCount++; if (goldGained == 0) oreMaterial = DigImpactMaterial.Iron; }
-
-                    DigWorldUtils.SetCell(ref digWorld, x, y, DigCellType.Empty);
-                    removedCount++;
-                }
+                if (drill) DigFeedbackUtils.TriggerMiningImpact(world, impact, aimDirection, material, 0, 0, true); // grinding
+                else DigFeedbackUtils.TriggerCrackHit(world, impact, aimDirection, material);
             }
+            else if (result.Blocked > 0)
+                DigFeedbackUtils.EmitSparks(world, impact, aimDirection, drill ? 4 : 7, new Color(255, 236, 190)); // clink: no tool cuts this
+            if (result.Gold + result.Iron > 0)
+                DigFeedbackUtils.TriggerOrePop(world, impact, DigFeedbackUtils.MaterialColor(result.OreMaterial), result.Gold + result.Iron);
 
-            int keptGold = DigRunRules.CollectGold(ref player, goldGained);
-            DigRunRules.CollectIron(ref player, ironGained);
-            if (keptGold < goldGained) SatchelFull(world);
-
-            int hits = DigCombat.DamageEnemiesInRadius(world, center, radius + 2f, weakMode ? DigCombat.DrillDamage : DigCombat.PickDamage, aimDirection);
-
-            if (removedCount > 0 && impactMaterial.HasValue)
-                DigFeedbackUtils.TriggerMiningImpact(world, center, aimDirection, impactMaterial.Value, removedCount, oreCount, weakMode);
-            else if (blockedCount > 0)
-                DigFeedbackUtils.EmitSparks(world, center, aimDirection, weakMode ? 4 : 7, new Color(255, 236, 190)); // clink: too hard for this tool
-            if (goldGained + ironGained > 0)
-                DigFeedbackUtils.TriggerOrePop(world, center, DigFeedbackUtils.MaterialColor(oreMaterial), goldGained + ironGained);
-
-            return removedCount > 0 || hits > 0;
+            if (result.Touched || hits > 0) player.DigActiveTimer = drill ? 0.12f : 0.2f;
+            return result.Removed > 0 || result.Cracked > 0 || hits > 0;
         }
 
         private static void SatchelFull(World world)
@@ -415,69 +432,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (_spillNoticeCooldown > 0f) return;
             _spillNoticeCooldown = 3f;
             DigFeedbackUtils.Announce(world, "SATCHEL FULL  -  BANK AT A TERMINAL");
-        }
-
-        private static void MoveAxisX(ref PositionComponent position, ref VelocityComponent velocity, ref DigPlayerComponent player, ColliderComponent collider, DigWorldComponent digWorld, float deltaTime)
-        {
-            player.Remainder.X += velocity.Value.X * deltaTime;
-            int move = (int)MathF.Round(player.Remainder.X);
-            if (move == 0)
-                return;
-
-            player.Remainder.X -= move;
-            int step = Math.Sign(move);
-            while (move != 0)
-            {
-                position.Value.X += step;
-                if (CollidesWithBlockingTerrain(digWorld, DigWorldUtils.GetBounds(position, collider)))
-                {
-                    bool stepped = false;
-                    if (player.IsGrounded)
-                    {
-                        for (int i = 1; i <= player.StepHeight; i++)
-                        {
-                            position.Value.Y -= 1f;
-                            if (!CollidesWithBlockingTerrain(digWorld, DigWorldUtils.GetBounds(position, collider)))
-                            {
-                                stepped = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (!stepped)
-                    {
-                        position.Value.X -= step;
-                        velocity.Value.X = 0f;
-                        player.Remainder.X = 0f;
-                        break;
-                    }
-                }
-                move -= step;
-            }
-        }
-
-        private static void MoveAxisY(ref PositionComponent position, ref VelocityComponent velocity, ref DigPlayerComponent player, ColliderComponent collider, DigWorldComponent digWorld, float deltaTime)
-        {
-            player.Remainder.Y += velocity.Value.Y * deltaTime;
-            int move = (int)MathF.Round(player.Remainder.Y);
-            if (move == 0)
-                return;
-
-            player.Remainder.Y -= move;
-            int step = Math.Sign(move);
-            while (move != 0)
-            {
-                position.Value.Y += step;
-                if (CollidesWithBlockingTerrain(digWorld, DigWorldUtils.GetBounds(position, collider)))
-                {
-                    position.Value.Y -= step;
-                    velocity.Value.Y = 0f;
-                    player.Remainder.Y = 0f;
-                    break;
-                }
-                move -= step;
-            }
         }
 
         private static void UpdateAimVisual(World world, Entity playerEntity, PositionComponent position, ColliderComponent collider, DigPlayerComponent player)
@@ -525,11 +479,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 : playerCenter + (player.AimDirection * (reach + anticipationOffset));
 
             world.AddComponent(playerEntity, new RotatedRectComponent(center, size, rotation, color));
-        }
-
-        private static bool CollidesWithBlockingTerrain(DigWorldComponent digWorld, Rectangle bounds)
-        {
-            return DigWorldUtils.CollidesWithTerrain(digWorld, bounds, ignoreLooseDebris: true);
         }
     }
 }

@@ -89,6 +89,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             dig.Remainder = Vector2.Zero;
             dig.GrappleAttached = false;
             dig.PreviousVelocityY = 0f;
+            dig.FallStartY = at.Y;
             world.AddComponent(player, dig);
             foreach (var e in world.Query<DigCameraComponent>())
             {

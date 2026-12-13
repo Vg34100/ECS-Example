@@ -36,6 +36,10 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         private int _bought;
         private bool _paused;
         private DigFeelBot _feel;
+        private float _jumpHoldUntil;
+
+        /// <summary>Jumps are held for 0.3 s (a one-frame tap is a short hop since the variable jump height).</summary>
+        private void Jump(float time) => _jumpHoldUntil = time + 0.3f;
 
         public DigPlaytestBot(string name = "default", DigPlaytestScenario scenario = null)
         {
@@ -172,7 +176,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                     }
                     aim = up;
                 }
-                if (toTarget.Y < -5f && time >= _nextJump && !dig.GrappleAttached) { input.Tap(Keys.Space); _nextJump = time + 0.45f; }
+                if (toTarget.Y < -5f && time >= _nextJump && !dig.GrappleAttached) { Jump(time); _nextJump = time + 0.45f; }
             }
             else
             {
@@ -184,7 +188,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 {
                     _sideFlip = -_sideFlip; _stuck = 0f; _bestYTime = time;
                     _ignoreOreUntil = time + 4f; // the ore it was chasing is out of reach
-                    if (time >= _nextJump) { input.Tap(Keys.Space); _nextJump = time + 0.5f; }
+                    if (time >= _nextJump) { Jump(time); _nextJump = time + 0.5f; }
                 }
                 int side = (((int)(runTime / (run.Mode == DigMode.Dive ? 7f : 5f))) % 2 == 0 ? 1 : -1) * _sideFlip;
                 Vector2? relay = null;
@@ -200,7 +204,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 {
                     aim = relay.Value - pos;
                     walk = Math.Abs(aim.X) > 2f ? Math.Sign(aim.X) : 0;
-                    if (aim.Y < -5f && time >= _nextJump) { input.Tap(Keys.Space); _nextJump = time + 0.45f; }
+                    if (aim.Y < -5f && time >= _nextJump) { Jump(time); _nextJump = time + 0.45f; }
                     if (aim.Length() < 14f && ((int)(time * 4)) % 2 == 0) input.Tap(Keys.F);
                 }
                 else
@@ -221,8 +225,9 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             float moved = Math.Abs(pos.X - _lastX) + Math.Abs(pos.Y - _lastY);
             _stuck = moved < 0.15f ? _stuck + dt : 0f;
             _lastX = pos.X; _lastY = pos.Y;
-            if (_stuck > 0.4f && time >= _nextJump && !_returning) { input.Tap(Keys.Space); _nextJump = time + 0.5f; _stuck = 0f; }
+            if (_stuck > 0.4f && time >= _nextJump && !_returning) { Jump(time); _nextJump = time + 0.5f; _stuck = 0f; }
 
+            if (time < _jumpHoldUntil) input.Hold(Keys.Space, true);
             if (aim.LengthSquared() < 0.01f) aim = new Vector2(0f, 1f);
             aim.Normalize();
             input.MousePosition = CameraSystem.WorldToScreen(world, pos + aim * 40f);

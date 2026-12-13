@@ -245,6 +245,20 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** `ArenaRewrite.Candidates` puts throne guards in reach right after pinned bosses (the prompt follows).
 - **Guardrail:** A rewrite objective that escorts or is escorted needs candidate priority, not distance.
 
+### Dig: the grapple hung the player under the ceiling forever (2026-12-12)
+
+- **Symptom:** Grappling straight up into a roof, the player stuck under it, rope attached, until they jumped (feel bot footage, beat 6). The old autoplay bot never jumps while attached.
+- **Cause:** The old grapple pulled at a fixed speed and only let go within 2 px of the anchor, but the anchor is inside the roof and the hitbox stops 5+ px from it (half the body height), so it never got that close.
+- **Fix:** The grapple is a rope (`DigPlayerMotion.StepRope`: gravity, swing, reel to `GrappleMinLength`); it lets go with a hop once reeled in and within `GrappleMinLength + 3` px, or when its anchor cell is dug away.
+- **Guardrail:** Any "arrived" check toward a point inside terrain must allow for the body's half-size, never a fixed couple of pixels.
+
+### Dig: one-frame jump taps became tiny hops (2026-12-12)
+
+- **Symptom:** After the variable jump height, the autoplay bots barely left the ground.
+- **Cause:** Bots tapped Space for one frame; releasing jump while rising now cuts the jump.
+- **Fix:** Dig bots hold jump for 0.3 s (`DigPlaytestBot.Jump`, `DigFeelBot`).
+- **Guardrail:** Bot input for a held action (jump, dig) must hold, not tap.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

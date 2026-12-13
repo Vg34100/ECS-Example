@@ -54,6 +54,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 return;
 
             world.Cells[index] = (byte)value;
+            if (world.CellDamage != null) world.CellDamage[index] = 0; // a new cell starts uncracked
             world.MarkChunkDirty(x, y);
             world.MarkSettle(x, y);
         }
