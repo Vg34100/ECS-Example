@@ -50,7 +50,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             var dig = world.GetComponent<DigPlayerComponent>(player);
             var pos = world.GetComponent<PositionComponent>(player).Value + new Vector2(3, 5);
             float depth = Math.Max(0f, pos.Y - map.SurfaceY);
-            var biome = DigBiomes.At(pos.Y, map.SurfaceY, map.Height);
+            if (ECS_Base.Mechanics.Dig.Systems.DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel)) depth += shiftLevel.Shift?.DepthOffset ?? 0f; // shift: metres across levels
+            var biome = DigBiomes.At(map, pos.Y);
             world.TryGetComponent<StatsComponent>(player, out var stats);
 
             Markers(world, run, dig);

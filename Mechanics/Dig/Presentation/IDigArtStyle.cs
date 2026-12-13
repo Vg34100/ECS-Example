@@ -102,9 +102,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         public readonly int Height;
         public readonly int SurfaceY;
         public readonly int Seed;
+        /// <summary>A shift level's own biome (null = depth bands): use <see cref="BiomeAt"/>, never the bands directly.</summary>
+        public readonly ECS_Base.Mechanics.Dig.Data.DigBiome FixedBiome;
 
-        public DigShadeContext(byte[] cells, byte[] walls, byte[] field, int width, int height, int surfaceY, int seed)
+        public DigShadeContext(byte[] cells, byte[] walls, byte[] field, int width, int height, int surfaceY, int seed, ECS_Base.Mechanics.Dig.Data.DigBiome fixedBiome = null)
         {
+            FixedBiome = fixedBiome;
             Cells = cells;
             Walls = walls;
             Field = field;
@@ -113,6 +116,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             SurfaceY = surfaceY;
             Seed = seed;
         }
+
+        public ECS_Base.Mechanics.Dig.Data.DigBiome BiomeAt(float y) =>
+            FixedBiome ?? ECS_Base.Mechanics.Dig.Data.DigBiomes.At(y, SurfaceY, Height);
 
         /// <summary>Outside the map counts as stone, like DigWorldUtils.GetCell.</summary>
         public DigCellType Cell(int x, int y)

@@ -3,7 +3,7 @@ namespace ECS_Base.Mechanics.Dig.Data
     /// <summary>Which game loop a Dig world runs: the main debt loop or one of the variant prototypes.</summary>
     public enum DigMode
     {
-        /// <summary>Main loop: dive, bank gold at terminals, extract at the surface lift; iron buys upgrades in the hub; pay the debt.</summary>
+        /// <summary>Main loop: a shift of room-template levels; at every lift CLOCK OUT (bank) or GO DEEPER; iron buys upgrades in the hub; pay the debt.</summary>
         Main,
         /// <summary>Variant DIVE: oxygen drains, score = depth, a perk pick every 25 m. No hub.</summary>
         Dive,
@@ -26,8 +26,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         public int Seed;
         /// <summary>CONTRACT: contract number in the chain.</summary>
         public int Level;
+        /// <summary>Main loop: the shift so far (null = a fresh shift starting at level 1).</summary>
+        public DigShiftState Shift;
 
-        public DigScreenRequest(DigScreen screen, DigMode mode, int seed = 0, int level = 1) { Screen = screen; Mode = mode; Seed = seed; Level = level; }
+        public DigScreenRequest(DigScreen screen, DigMode mode, int seed = 0, int level = 1) { Screen = screen; Mode = mode; Seed = seed; Level = level; Shift = null; }
     }
 
     /// <summary>What the Dig flow asks of the game (Game1 in the real game, a fake in tests).</summary>

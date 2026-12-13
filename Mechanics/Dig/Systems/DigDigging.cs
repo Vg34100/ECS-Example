@@ -93,7 +93,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         private static void Remove(ref DigWorldComponent world, Point p, DigCellType cell, ref DigBiteResult result)
         {
-            var biome = DigBiomes.At(p.Y, world.SurfaceY, world.Height);
+            var biome = DigBiomes.At(world, p.Y); // shift levels use their fixed biome
             if (cell == DigCellType.Gold) { result.Gold += biome.GoldPerCell; result.OreCount++; result.OreMaterial = DigImpactMaterial.Gold; }
             else if (cell == DigCellType.Crystal) { result.Gold += biome.CrystalGold; result.OreCount++; result.OreMaterial = DigImpactMaterial.Crystal; }
             else if (cell == DigCellType.Iron) { result.Iron += biome.IronPerCell; result.OreCount++; if (result.Gold == 0) result.OreMaterial = DigImpactMaterial.Iron; }

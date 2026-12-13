@@ -101,7 +101,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 }
             }
 
-            var context = new DigShadeContext(world.Cells, world.WallCells, _field.Values, world.Width, world.Height, world.SurfaceY, world.Seed);
+            var context = new DigShadeContext(world.Cells, world.WallCells, _field.Values, world.Width, world.Height, world.SurfaceY, world.Seed, world.FixedBiome);
             LastContext = context;
             int chunks = 0, pixels = 0;
             for (int i = 0; i < _shadeRects.Length; i++)

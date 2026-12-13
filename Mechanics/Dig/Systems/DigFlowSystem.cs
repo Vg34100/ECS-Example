@@ -187,7 +187,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             foreach (var e in world.Query<UIModalStateComponent>())
             {
                 var modal = world.GetComponent<UIModalStateComponent>(e);
-                if (modal.ScreenId == "Shop" && modal.IsOpen) shopOpen = true;
+                if ((modal.ScreenId == "Shop" || modal.ScreenId == DigShiftSystem.LiftModalId) && modal.IsOpen) shopOpen = true;
             }
 
             if (!screen.Paused)
@@ -254,7 +254,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             int surface = DigWorldUtils.TryGetWorld(world, out _, out var map) ? map.SurfaceY : 0;
             var report = DigRunRules.Report(run, surface);
-            Console.WriteLine($"[dig] run ended: {run.Mode} {report.Outcome} cause='{report.Cause}' depth={report.DepthMetres}m time={report.Seconds:0.0}s banked={report.GoldBanked} lost={report.GoldLost} iron={report.IronBanked} objective={report.Objective} done={report.ObjectiveDone}");
+            Console.WriteLine($"[dig] run ended: {run.Mode} {report.Outcome} levels={report.LevelsDescended} cause='{report.Cause}' depth={report.DepthMetres}m time={report.Seconds:0.0}s banked={report.GoldBanked} lost={report.GoldLost} iron={report.IronBanked} objective={report.Objective} done={report.ObjectiveDone}");
             if (run.Mode == DigMode.Main)
             {
                 meta.LastRun = report;

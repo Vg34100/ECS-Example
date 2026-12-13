@@ -59,7 +59,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             foreach (var e in world.Query<DigPlayerComponent, PositionComponent>())
             {
                 float y = world.GetComponent<PositionComponent>(e).Value.Y;
-                var biome = DigBiomes.At(y, map.SurfaceY, map.Height);
+                var biome = DigBiomes.At(map, y);
                 tint = biome == DigBiomes.Deep ? new Color(16, 3, 3) : biome == DigBiomes.Caverns ? new Color(3, 7, 14) : new Color(10, 6, 5);
                 break;
             }

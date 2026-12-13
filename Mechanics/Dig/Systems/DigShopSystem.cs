@@ -326,6 +326,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 case DigShopItemType.SatchelStrap:
                     player.CarryCap += 80;
                     break;
+                case DigShopItemType.FuelCanister:
+                    DigShiftRules.AddFuel(ref player, DigShiftRules.ShopCanisterFuel);
+                    break;
             }
         }
 
@@ -349,6 +352,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigShopItemType.PatchKit => new Color(255, 110, 120),
                 DigShopItemType.LanternOil => new Color(255, 236, 140),
                 DigShopItemType.SatchelStrap => new Color(200, 160, 110),
+                DigShopItemType.FuelCanister => new Color(120, 230, 255),
                 _ => Color.White
             };
 
@@ -369,6 +373,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigShopItemType.PatchKit => "Patch Kit",
                 DigShopItemType.LanternOil => "Lantern Oil",
                 DigShopItemType.SatchelStrap => "Satchel Strap",
+                DigShopItemType.FuelCanister => "Fuel Canister",
                 _ => type.ToString()
             };
         }
@@ -386,6 +391,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigShopItemType.PatchKit => $"{item.Cost}g\nHeal 2",
                 DigShopItemType.LanternOil => $"{item.Cost}g\nWider light",
                 DigShopItemType.SatchelStrap => $"{item.Cost}g\nCarry +80",
+                DigShopItemType.FuelCanister => $"{item.Cost}g\nDrill fuel +{(int)DigShiftRules.ShopCanisterFuel}",
                 _ => "No description."
             };
         }
@@ -400,6 +406,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigShopItemType.PatchKit => UIIconType.Star,
                 DigShopItemType.LanternOil => UIIconType.Star,
                 DigShopItemType.SatchelStrap => UIIconType.Coin,
+                DigShopItemType.FuelCanister => UIIconType.Drill,
                 _ => UIIconType.Star
             };
         }

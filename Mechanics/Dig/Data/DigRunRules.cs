@@ -231,6 +231,8 @@ namespace ECS_Base.Mechanics.Dig.Data
                 Seconds = run.Time,
                 Objective = run.Mode == DigMode.Main ? ObjectiveName(run.Objective) : string.Empty,
                 ObjectiveDone = run.ObjectiveDone,
+                LevelsDescended = run.LevelsDescended,
+                DepthBonus = run.DepthBonusGold,
                 Score = run.Mode == DigMode.Dive ? metres : run.Mode == DigMode.Contract ? run.ContractLevel : run.GoldBanked,
             };
         }

@@ -7,7 +7,9 @@ namespace ECS_Base.Mechanics.Dig.Components
         ReinforcedSuit,
         PatchKit,
         LanternOil,
-        SatchelStrap
+        SatchelStrap,
+        /// <summary>Shift only: drill fuel.</summary>
+        FuelCanister
     }
 
     public struct DigShopItemComponent

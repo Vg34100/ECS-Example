@@ -51,6 +51,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         public string Objective { get; set; }
         public bool ObjectiveDone { get; set; }
         public int Score { get; set; }
+        /// <summary>Shift: lifts reached (0 if it died on level 1).</summary>
+        public int LevelsDescended { get; set; }
+        public int DepthBonus { get; set; }
     }
 
     /// <summary>Loads and saves <see cref="DigMetaState"/>. Memory store by default (tests); the game calls <see cref="UseGameSave"/>.</summary>

@@ -287,7 +287,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         }
 
         /// <summary>Cuts an elliptical room with a flat bedrock floor (so it never collapses away under the objective).</summary>
-        private static void CarveChamber(byte[] cells, int width, int height, int cx, int cy, int halfWidth, int halfHeight)
+        internal static void CarveChamber(byte[] cells, int width, int height, int cx, int cy, int halfWidth, int halfHeight)
         {
             for (int y = cy - halfHeight; y <= cy + halfHeight + 2; y++)
                 for (int x = cx - halfWidth; x <= cx + halfWidth; x++)
@@ -300,7 +300,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                 }
         }
 
-        private static Vector2 DropToFloor(byte[] cells, int width, int height, Vector2 point, int maxDrop)
+        internal static Vector2 DropToFloor(byte[] cells, int width, int height, Vector2 point, int maxDrop)
         {
             int x = (int)point.X, y = (int)point.Y;
             for (int i = 0; i < maxDrop && y < height - 2; i++, y++)
@@ -647,7 +647,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             }
         }
 
-        private static void CleanStrayPixels(byte[] cells, int width, int height, int surfaceY, int passes)
+        internal static void CleanStrayPixels(byte[] cells, int width, int height, int surfaceY, int passes)
         {
             for (int pass = 0; pass < passes; pass++)
             {
@@ -830,7 +830,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                         walls[(yy * width) + xx] = (byte)DigWallType.Shop;
         }
 
-        private static void PreSettleTerrain(byte[] cells, int width, int height, int surfaceY, int maxPasses)
+        internal static void PreSettleTerrain(byte[] cells, int width, int height, int surfaceY, int maxPasses)
         {
             bool leftToRight = true;
             for (int pass = 0; pass < maxPasses; pass++)
@@ -923,7 +923,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             return count;
         }
 
-        private static bool IsStoneLike(DigCellType cell)
+        internal static bool IsStoneLike(DigCellType cell)
         {
             return cell == DigCellType.Rock ||
                    cell == DigCellType.Stone ||
@@ -932,7 +932,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                    cell == DigCellType.Granite;
         }
 
-        private static bool TryFindOpenPocket(byte[] cells, int width, int height, Random random, int minY, int maxY, int halfWidth, int halfHeight, out Vector2 point)
+        internal static bool TryFindOpenPocket(byte[] cells, int width, int height, Random random, int minY, int maxY, int halfWidth, int halfHeight, out Vector2 point)
         {
             for (int attempt = 0; attempt < 80; attempt++)
             {
@@ -948,7 +948,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             return false;
         }
 
-        private static bool HasAdjacentOpen(byte[] cells, int width, int height, int x, int y)
+        internal static bool HasAdjacentOpen(byte[] cells, int width, int height, int x, int y)
         {
             for (int oy = -1; oy <= 1; oy++)
             {
@@ -1025,7 +1025,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             }
         }
 
-        private static bool IsOpenPocket(byte[] cells, int width, int height, int cx, int cy, int halfWidth, int halfHeight)
+        internal static bool IsOpenPocket(byte[] cells, int width, int height, int cx, int cy, int halfWidth, int halfHeight)
         {
             for (int y = cy - halfHeight; y <= cy + halfHeight; y++)
             {
@@ -1040,7 +1040,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             return true;
         }
 
-        private static float FractalNoise(float x, float y, int seed, int octaves, float persistence)
+        internal static float FractalNoise(float x, float y, int seed, int octaves, float persistence)
         {
             float total = 0f;
             float amplitude = 1f;

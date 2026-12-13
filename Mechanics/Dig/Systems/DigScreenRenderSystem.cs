@@ -204,7 +204,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _ui.Font.Draw(_batch, objectiveName, new Vector2(next.X + 50, next.Y + 32), DigUiPalette.PaperInk, DigUiPainter.FitScale(objectiveName, next.Width - 54, 2));
             string reward = "REWARD: " + DigRunRules.ObjectiveReward(objective);
             _ui.Font.Draw(_batch, reward, new Vector2(next.X + 50, next.Y + 56), DigUiPalette.PaperInk, DigUiPainter.FitScale(reward, next.Width - 54, 2));
-            var rules = DigPixelFont.Wrap("BANK GOLD AT RELAYS (75%) OR THE SURFACE LIFT (100%). DYING LOSES EVERYTHING YOU CARRY.", next.Width - 60, 2);
+            var rules = DigPixelFont.Wrap($"{DigShiftRules.LevelCount} LEVELS. LIFTS: CLOCK OUT TO BANK, GO DEEPER FOR MORE. DYING LOSES WHAT YOU CARRY.", next.Width - 60, 2);
             for (int i = 0; i < rules.Count && i < 4; i++) _ui.Font.Draw(_batch, rules[i], new Vector2(next.X + 50, next.Y + 90 + i * 24), new Color(100, 86, 74), 2);
             _ui.Font.Draw(_batch, $"SEED {screen.NextSeed}", new Vector2(next.X + 50, next.Bottom - 16), new Color(130, 116, 100), 1);
 
@@ -221,6 +221,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 _ui.Font.Draw(_batch, $"{report.DepthMetres}M  {Clock(report.Seconds)}", new Vector2(last.X + 50, last.Y + 82), DigUiPalette.PaperInk, 2);
                 string cause = (string.IsNullOrEmpty(report.Cause) ? report.Objective + (report.ObjectiveDone ? " DONE" : "") : report.Cause).ToUpperInvariant();
                 _ui.Font.Draw(_batch, cause, new Vector2(last.X + 50, last.Y + 106), new Color(100, 86, 74), DigUiPainter.FitScale(cause, last.Width - 60, 2));
+                if (report.LevelsDescended > 0 || report.DepthBonus > 0)
+                    _ui.Font.Draw(_batch, $"LEVELS {report.LevelsDescended}  BONUS +{report.DepthBonus}", new Vector2(last.X + 50, last.Y + 130), DigUiPalette.PaperInk, 2);
                 bool good = report.Outcome == "EXTRACTED";
                 string stamp = good ? "EXTRACTED" : report.Outcome == "DIED" ? "DECEASED" : report.Outcome;
                 _ui.Stamp(stamp, new Vector2(last.Center.X + 20, last.Y + 168), 3, -0.12f, (good ? DigUiPalette.StampGreen : DigUiPalette.Stamp) * 0.85f);
@@ -303,6 +305,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (run.Mode == DigMode.Contract) Line("QUOTA", $"{run.GoldBanked}/{run.Quota}", ink);
                 Line("DEPTH REACHED", $"{DigBiomes.Metres(run.MaxDepth)}M", ink);
                 if (run.Mode == DigMode.Main) Line("OBJECTIVE", run.ObjectiveRewarded ? "DONE " + DigRunRules.ObjectiveReward(run.Objective) : run.ObjectiveDone ? "NOT EXTRACTED" : "NOT DONE", run.ObjectiveRewarded ? green : ink);
+                if (run.Mode == DigMode.Main)
+                {
+                    Line("LEVELS DESCENDED", $"{run.LevelsDescended} / {DigShiftRules.LevelCount}", ink);
+                    Line("DEPTH BONUS", run.DepthBonusGold > 0 ? $"+{run.DepthBonusGold}" : "-", run.DepthBonusGold > 0 ? green : ink);
+                }
             }
             Line("TIME", Clock(run.Time), ink);
             Line("KILLS", run.Kills.ToString(), ink);

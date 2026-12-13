@@ -21,7 +21,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             for (int y = y0; y < y1; y++)
             {
                 int row = y * c.Width;
-                var biome = DigBiomes.At(y, c.SurfaceY, c.Height);
+                var biome = c.BiomeAt(y);
                 for (int x = x0; x < x1; x++)
                 {
                     byte cell = c.Cells[row + x];

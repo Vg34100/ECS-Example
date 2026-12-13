@@ -257,7 +257,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     break;
 
                 case DigToolType.Drill:
-                    if (attackHeld && player.DrillTimer <= 0f)
+                    if (attackHeld && player.DrillTimer <= 0f && DigShiftRules.TryBurnFuel(world, ref player, player.DrillInterval)) // shift: fuel gate
                     {
                         if (Bite(world, ref digWorld, ref player, playerCenter, aim, player.DrillReach, player.DrillRadius + 2, drill: true, floorGuard))
                             terrainChanged = true;

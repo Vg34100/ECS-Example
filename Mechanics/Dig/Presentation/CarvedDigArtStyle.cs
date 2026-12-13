@@ -81,7 +81,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         private static Biome BiomeAt(in DigShadeContext c, int x, int y)
         {
             int jitter = (c.Hash(x >> 1, y, 5) % 7) - 3;
-            var biome = DigBiomes.At(y + jitter, c.SurfaceY, c.Height);
+            var biome = c.BiomeAt(y + jitter);
             return biome == DigBiomes.Deep ? Deep : biome == DigBiomes.Caverns ? Caverns : Topsoil;
         }
 

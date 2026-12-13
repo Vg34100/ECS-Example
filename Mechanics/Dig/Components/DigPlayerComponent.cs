@@ -70,6 +70,9 @@ namespace ECS_Base.Mechanics.Dig.Components
         public bool SecondWind;
         public bool CarryingRelic;
         public float HazardTimer;
+        /// <summary>Drill fuel (shift only; <see cref="FuelMax"/> 0 = no tank, the drill is free: DIVE, CONTRACT).</summary>
+        public float Fuel;
+        public float FuelMax;
 
         // ---- Feel (2026-12-12, DigPlayerMotion / PixelTerrain mover). Speeds in px/s, accelerations px/s^2, times s. ----
         public float Acceleration;
@@ -224,6 +227,8 @@ namespace ECS_Base.Mechanics.Dig.Components
             GrappleMaxSpeed = 230f;
             KeyboardAimTimer = 0f;
             KeyboardAim = Vector2.UnitX;
+            Fuel = 0f;
+            FuelMax = 0f;
         }
     }
 }

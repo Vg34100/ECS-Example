@@ -54,6 +54,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public byte[] CellDamage;
         /// <summary>Indices of cells that took damage (may hold stale entries whose damage went back to 0): the crack overlay walks this, never the whole map.</summary>
         public System.Collections.Generic.List<int> DamagedCells;
+        /// <summary>Shift levels are one biome top to bottom; null = depth bands (DIVE, CONTRACT, title).</summary>
+        public ECS_Base.Mechanics.Dig.Data.DigBiome FixedBiome;
 
         public DigWorldComponent(int width, int height, int surfaceY, byte[] cells, byte[] wallCells, int seed)
         {

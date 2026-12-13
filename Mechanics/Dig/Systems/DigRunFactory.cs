@@ -53,6 +53,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public static Entity BuildRun(World world, DigRunSetup setup)
         {
+            // The main loop is a shift of room-template levels (no relays, no climb back to the surface).
+            if (setup.Mode == DigMode.Main)
+                return DigShiftFactory.BuildLevel(world, DigShiftState.New(setup.Seed), setup.Meta);
             var meta = setup.Meta ?? new DigMetaState();
             var size = MapSize(setup.Mode);
             var objective = setup.Mode == DigMode.Main ? DigRunRules.PickObjective(setup.Seed) : DigObjectiveType.None;
@@ -135,6 +138,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             var pool = new List<DigShopItemType>((DigShopItemType[])Enum.GetValues(typeof(DigShopItemType)));
+            pool.Remove(DigShopItemType.FuelCanister); // no fuel tank outside a shift
             foreach (var shop in generated.Shops)
             {
                 var keeper = world.CreateEntity();
@@ -189,10 +193,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
             DigShopItemType.PatchKit => 15,
             DigShopItemType.LanternOil => 14,
             DigShopItemType.SatchelStrap => 20,
+            DigShopItemType.FuelCanister => DigShiftRules.ShopCanisterCost,
             _ => 20,
         };
 
-        private static void AddCamera(World world, float zoom)
+        internal static void AddCamera(World world, float zoom)
         {
             var cameraEntity = world.CreateEntity();
             world.AddComponent(cameraEntity, new CameraComponent(Vector2.Zero, 0.82f, Vector2.Zero, zoom, 2f));
@@ -201,9 +206,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
             world.AddComponent(cameraEntity, new CameraShakeComponent(maxOffset: 3f, decayRate: 3.5f));
         }
 
-        private static void AddModals(World world)
+        internal static void AddModals(World world)
         {
             world.AddComponent(world.CreateEntity(), new UIModalStateComponent("Shop", false, true));
+            world.AddComponent(world.CreateEntity(), new UIModalStateComponent(DigShiftSystem.LiftModalId, false, true));
             // Pause, summary and the other full screens block gameplay through this one (DigFlowSystem keeps it in sync).
             world.AddComponent(world.CreateEntity(), new UIModalStateComponent(DigFlowSystem.ScreenModalId, false, true));
         }
@@ -291,7 +297,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return relic;
         }
 
-        private static void AddRunHud(World world, Entity player)
+        internal static void AddRunHud(World world, Entity player)
         {
             var healthBar = world.CreateEntity();
             world.AddComponent(healthBar, new UISegmentedBarComponent(new Vector2(16, 16), player.Id, (int)world.GetComponent<StatsComponent>(player).MaxHealth));
@@ -320,7 +326,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.AddComponent(e, new UICustomDrawnComponent());
         }
 
-        private static void SpawnShopItem(World world, float x, float y, DigShopItemType type, int cost)
+        internal static void SpawnShopItem(World world, float x, float y, DigShopItemType type, int cost)
         {
             SpawnRectangle(world, x - 2, y + 4, 8, 2, new Color(78, 70, 58));
             SpawnRectangle(world, x - 1, y + 2, 6, 2, new Color(108, 96, 82));
@@ -359,7 +365,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             SpawnRectangle(world, left + 34, surfaceY - 16, 18, 6, new Color(52, 58, 68));
         }
 
-        private static void SpawnRectangle(World world, float x, float y, int width, int height, Color color)
+        internal static void SpawnRectangle(World world, float x, float y, int width, int height, Color color)
         {
             var entity = world.CreateEntity();
             world.AddComponent(entity, new PositionComponent(x, y));
