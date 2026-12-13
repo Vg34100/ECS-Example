@@ -36,6 +36,25 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public static bool IsHitStopActive(World world) => HitStop.IsActive(world);
 
+        /// <summary>Particle colours of the world's active art style (CLASSIC keeps the original fixed colours).</summary>
+        public static ECS_Base.Mechanics.Dig.Presentation.DigFxPalette Fx(World world) =>
+            ECS_Base.Mechanics.Dig.Presentation.DigArtStyles.GetActive(world).Fx;
+
+        /// <summary>Style colour of a material (callers that pass <see cref="MaterialColor(DigImpactMaterial)"/> get restyled too).</summary>
+        public static Color MaterialColor(World world, DigImpactMaterial material) => Fx(world).Material(material);
+
+        /// <summary>Maps a legacy fixed material colour to the active style's colour for that material; other colours pass through.</summary>
+        public static Color Restyle(World world, Color color)
+        {
+            foreach (DigImpactMaterial m in Enum.GetValues(typeof(DigImpactMaterial)))
+                if (MaterialColor(m) == color) return Fx(world).Material(m);
+            return color;
+        }
+
+        /// <summary>One tumbling chunk (presentation effects such as the burrower's dirt spray).</summary>
+        public static void EmitChunk(World world, Vector2 center, Vector2 velocity, Color color, float size, float life) =>
+            EmitOne(world, center, velocity, color, size, life, true);
+
         public static Color MaterialColor(DigImpactMaterial material) => material switch
         {
             DigImpactMaterial.Dirt => new Color(150, 98, 60),
@@ -66,7 +85,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static void TriggerMiningImpact(World world, Vector2 center, Vector2 direction, DigImpactMaterial material, int removedCount, int oreCount, bool isDrill)
         {
             if (direction.LengthSquared() > 0.0001f) direction.Normalize(); else direction = Vector2.UnitY;
-            Color color = MaterialColor(material);
+            var fx = Fx(world);
+            Color color = fx.Material(material);
 
             if (isDrill)
             {
@@ -74,7 +94,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 CameraShakeSystem.TriggerShake(world, 0.045f);
                 DigCameraSystem.Kick(world, direction, 0.18f);
                 EmitDebris(world, center, direction, color, Math.Clamp(removedCount / 6 + 1, 1, 4), 0.8f);
-                EmitSparks(world, center, direction, 3, material is DigImpactMaterial.Rock or DigImpactMaterial.Crystal ? new Color(255, 230, 170) : new Color(255, 200, 120));
+                EmitSparks(world, center, direction, 3, material is DigImpactMaterial.Rock or DigImpactMaterial.Crystal ? fx.SparkStone : fx.Spark);
             }
             else
             {
@@ -82,14 +102,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 CameraShakeSystem.TriggerShake(world, 0.16f);
                 DigCameraSystem.Kick(world, direction, 0.95f);
                 EmitDebris(world, center, direction, color, Math.Clamp(removedCount / 6 + 4, 4, 12), 1.25f); // fewer since bites are bigger: chunks must not hide the player
-                EmitRing(world, center, 7f, Color.White * 0.9f, 0.16f);
+                EmitRing(world, center, 7f, fx.ImpactRing * 0.9f, 0.16f);
                 EmitDust(world, center, color, 3);
             }
 
             if (oreCount > 0)
             {
-                Color glint = material is DigImpactMaterial.Gold or DigImpactMaterial.BarGold ? new Color(255, 244, 150)
-                    : material == DigImpactMaterial.Crystal ? new Color(200, 255, 255) : new Color(230, 215, 205);
+                Color glint = material is DigImpactMaterial.Gold or DigImpactMaterial.BarGold ? fx.GlintGold
+                    : material == DigImpactMaterial.Crystal ? fx.GlintCrystal : fx.Glint;
                 EmitSparks(world, center, -direction, 5, glint);
             }
 
@@ -103,13 +123,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static void TriggerCrackHit(World world, Vector2 center, Vector2 direction, DigImpactMaterial material)
         {
             if (direction.LengthSquared() > 0.0001f) direction.Normalize(); else direction = Vector2.UnitY;
-            Color color = MaterialColor(material);
+            var fx = Fx(world);
+            Color color = fx.Material(material);
             HitStop.Trigger(world, 0.03f, minGap: 0.08f);
             CameraShakeSystem.TriggerShake(world, 0.12f);
             DigCameraSystem.Kick(world, direction, 0.6f);
             EmitDebris(world, center, direction, color, 3, 0.8f);
-            EmitSparks(world, center, direction, 6, new Color(255, 236, 190));
-            EmitRing(world, center, 4.5f, Color.White * 0.7f, 0.12f);
+            EmitSparks(world, center, direction, 6, fx.SparkStone);
+            EmitRing(world, center, 4.5f, fx.ImpactRing * 0.7f, 0.12f);
             PlayMaterialSound(world, center, material, false, false);
         }
 
@@ -117,13 +138,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static void TriggerLanding(World world, Vector2 feet, float impact)
         {
             if (impact <= 0.15f) return;
-            EmitDust(world, feet, new Color(120, 104, 92), 1 + (int)(impact * 4f));
+            EmitDust(world, feet, Fx(world).Dust, 1 + (int)(impact * 4f));
             if (impact > 0.5f) CameraShakeSystem.TriggerShake(world, 0.1f * impact);
         }
 
         /// <summary>Ore collected: a little pop of glints rising off the cut and the pickup chime (pitch up for richer ore).</summary>
         public static void TriggerOrePop(World world, Vector2 center, Color color, int amount)
         {
+            color = Restyle(world, color);
             for (int i = 0; i < Math.Clamp(amount, 2, 8); i++)
             {
                 float angle = -MathF.PI / 2f + ((float)Random.NextDouble() - 0.5f) * 1.6f;
@@ -153,15 +175,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
             HitStop.Trigger(world, 0.06f);
             CameraShakeSystem.TriggerShake(world, 0.45f);
             DigCameraSystem.Kick(world, new Vector2(0f, -1f), strength);
-            var ember = new Color(255, 176, 92);
+            var fx = Fx(world);
+            var ember = fx.Ember;
             for (int i = 0; i < 16; i++)
             {
                 float angle = (float)Random.NextDouble() * MathF.Tau;
-                EmitOne(world, center, new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (30f + (float)Random.NextDouble() * 50f), new Color(110, 98, 90), 2.6f, 0.7f, true);
+                EmitOne(world, center, new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (30f + (float)Random.NextDouble() * 50f), fx.Smoke, 2.6f, 0.7f, true);
             }
             EmitSparks(world, center, -Vector2.UnitY, 12, ember, spread: MathF.PI);
             EmitRing(world, center, 20f, ember, 0.3f);
-            EmitDust(world, center, new Color(98, 88, 82), 8);
+            EmitDust(world, center, fx.Dust, 8);
             EnsureSounds();
             SpawnAudio(world, center, _explosion, 0.3f, -0.18f);
         }
@@ -171,8 +194,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
             Vector2 center = world.TryGetComponent<PositionComponent>(player, out var pos) ? pos.Value + new Vector2(3f, 5f) : Vector2.Zero;
             HitStop.Trigger(world, 0.07f);
             CameraShakeSystem.TriggerShake(world, 0.4f);
-            EmitSparks(world, center, -Vector2.UnitY, 8, new Color(255, 90, 90), spread: MathF.PI);
-            EmitRing(world, center, 12f, new Color(255, 90, 90), 0.2f);
+            var hurt = Fx(world).Hurt;
+            EmitSparks(world, center, -Vector2.UnitY, 8, hurt, spread: MathF.PI);
+            EmitRing(world, center, 12f, hurt, 0.2f);
             EnsureSounds();
             SpawnAudio(world, center, _hurt, 0.3f, 0f);
         }
@@ -194,7 +218,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <summary>Cave-in dust where unsupported dirt is falling.</summary>
         public static void TriggerCollapseDust(World world, Vector2 center, int amount)
         {
-            EmitDust(world, center, new Color(130, 100, 76), Math.Clamp(amount, 1, 6));
+            EmitDust(world, center, Fx(world).Collapse, Math.Clamp(amount, 1, 6));
             if (amount >= 4) CameraShakeSystem.TriggerShake(world, 0.08f);
         }
 
@@ -203,12 +227,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             HitStop.Trigger(world, 0.2f);
             CameraShakeSystem.TriggerShake(world, 0.8f);
+            var fx = Fx(world);
             for (int i = 0; i < 26; i++)
             {
                 float angle = (float)Random.NextDouble() * MathF.Tau;
-                EmitOne(world, center, new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (30f + (float)Random.NextDouble() * 70f), new Color(208, 226, 245), 2.2f, 0.9f, true);
+                EmitOne(world, center, new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (30f + (float)Random.NextDouble() * 70f), fx.Death, 2.2f, 0.9f, true);
             }
-            EmitRing(world, center, 34f, new Color(255, 120, 120), 0.5f);
+            EmitRing(world, center, 34f, fx.Hurt, 0.5f);
         }
 
         /// <summary>A line of text across the top of the screen for a moment (DigScreenRenderSystem).</summary>
@@ -231,7 +256,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 float angle = baseAngle + ((float)Random.NextDouble() - 0.5f) * 2f * spread;
                 float speed = 70f + (float)Random.NextDouble() * 70f;
-                Spawn(world, new DigFxParticleComponent { Kind = DigFxKind.Spark, Position = center, Velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed, Gravity = 140f, Drag = 3f, Lifetime = 0.12f + (float)Random.NextDouble() * 0.12f, StartSize = 1f, EndSize = 0.5f, StartColor = color, EndColor = new Color(255, 120, 40, 0) });
+                Spawn(world, new DigFxParticleComponent { Kind = DigFxKind.Spark, Position = center, Velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed, Gravity = 140f, Drag = 3f, Lifetime = 0.12f + (float)Random.NextDouble() * 0.12f, StartSize = 1f, EndSize = 0.5f, StartColor = color, EndColor = Fx(world).SparkEnd });
             }
         }
 

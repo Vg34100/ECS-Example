@@ -24,7 +24,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         {
             foreach (var entity in world.Query<UISegmentedBarComponent>())
             {
-                if (!world.TryGetComponent<UISegmentedBarComponent>(entity, out var bar))
+                if (!world.TryGetComponent<UISegmentedBarComponent>(entity, out var bar) || world.HasComponent<UICustomDrawnComponent>(entity))
                     continue;
 
                 if (!TryGetStats(world, bar.TargetEntityId, out var stats))

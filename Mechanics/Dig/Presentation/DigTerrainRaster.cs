@@ -18,7 +18,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     {
         public const int ChunkSize = DigWorldComponent.ChunkSize;
         /// <summary>How far from its own cell a style may read the field or cells (see DigShadeContext.MaxAirDistanceNear).</summary>
-        public const int StyleReadRadius = 3;
+        public const int StyleReadRadius = DigCarvedProps.ReadRadius; // CARVED props look up to 7 cells away (MaxAirDistanceNear: 3)
 
         private readonly DigTerrainField _field = new DigTerrainField();
         private readonly List<int> _pending = new List<int>();
@@ -35,6 +35,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         public int ChunkColumns { get; private set; }
         public int ChunkRows { get; private set; }
         public DigTerrainField Field => _field;
+        /// <summary>The shading context of the last sync (live cell and field arrays): the sprite pass reads props from it.</summary>
+        public DigShadeContext LastContext { get; private set; }
+        public bool HasContext => LastContext.Cells != null;
 
         /// <summary>Milliseconds the last <see cref="Sync"/> took, how many chunks and pixels it re-shaded.</summary>
         public double LastSyncMs { get; private set; }
@@ -99,6 +102,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             }
 
             var context = new DigShadeContext(world.Cells, world.WallCells, _field.Values, world.Width, world.Height, world.SurfaceY, world.Seed);
+            LastContext = context;
             int chunks = 0, pixels = 0;
             for (int i = 0; i < _shadeRects.Length; i++)
             {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Core;
@@ -139,6 +140,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var keeper = world.CreateEntity();
                 world.AddComponent(keeper, new PositionComponent(shop.RoomTopLeft.X + 5, shop.RoomTopLeft.Y + 10));
                 world.AddComponent(keeper, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(65, 85, 100), new Vector2(5, 8)));
+                world.AddComponent(keeper, new DigShopkeeperComponent());
                 var lamp = world.CreateEntity();
                 world.AddComponent(lamp, new PositionComponent(shop.RoomTopLeft.X + shop.RoomSize.X / 2f, shop.RoomTopLeft.Y + shop.RoomSize.Y / 2f));
                 world.AddComponent(lamp, new LightSourceComponent(42f, 0.9f, 0.4f));
@@ -311,6 +313,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
             world.AddComponent(world.CreateEntity(), new UIContextPromptComponent(new Rectangle(430, 628, 420, 44)));
             world.AddComponent(world.CreateEntity(), new UISelectionMenuComponent(new Rectangle(320, 188, 640, 220), "Shop") { HorizontalLayout = true });
             world.AddComponent(world.CreateEntity(), new UISelectionMenuComponent(new Rectangle(884, 404, 356, 224), "Inventory") { ShowControls = false });
+            // Dig draws its own HUD (Presentation/Ui/DigHudRenderer): the shared UI keeps the data but skips drawing it.
+            foreach (var e in world.Query<UISegmentedBarComponent>().Concat(world.Query<UIResourceDisplayComponent>())
+                         .Concat(world.Query<UIToolPaletteComponent>()).Concat(world.Query<UIContextPromptComponent>())
+                         .Concat(world.Query<UISelectionMenuComponent>()).ToList())
+                world.AddComponent(e, new UICustomDrawnComponent());
         }
 
         private static void SpawnShopItem(World world, float x, float y, DigShopItemType type, int cost)
@@ -342,6 +349,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private static void BuildSurfaceOutpost(World world, float spawnX, float surfaceY)
         {
             float left = spawnX - 30;
+            var outpost = world.CreateEntity();
+            world.AddComponent(outpost, new PositionComponent(left, surfaceY));
+            world.AddComponent(outpost, new DigOutpostComponent { Width = 64 });
             SpawnRectangle(world, left, surfaceY - 10, 64, 3, new Color(68, 74, 86));
             SpawnRectangle(world, left + 3, surfaceY - 18, 4, 8, new Color(74, 82, 96));
             SpawnRectangle(world, left + 56, surfaceY - 18, 4, 8, new Color(74, 82, 96));
@@ -354,6 +364,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var entity = world.CreateEntity();
             world.AddComponent(entity, new PositionComponent(x, y));
             world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(width, height)));
+            world.AddComponent(entity, new DigDecorComponent());
         }
     }
 }

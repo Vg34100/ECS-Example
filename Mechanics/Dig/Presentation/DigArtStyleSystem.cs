@@ -13,6 +13,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     public struct DigArtStyleLabelComponent
     {
         public float TimeLeft;
+        public string Text;
     }
 
     /// <summary>Art style chosen this session, kept by the config across world rebuilds. Null = the default.</summary>
@@ -55,7 +56,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             }
             _wasDown = down;
 
-            SyncShapeVisibility(world, DigArtStyles.GetActive(world).UsesStyledRenderer);
+            bool styled = DigArtStyles.GetActive(world).UsesStyledRenderer;
+            SyncShapeVisibility(world, styled);
+            if (styled) HideAimRectangle(world);
             TickLabel(world, deltaTime);
         }
 
@@ -64,9 +67,15 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         {
             var actors = world.Query<DigPlayerComponent>()
                 .Concat(world.Query<DigBatComponent>())
+                .Concat(world.Query<DigEnemyComponent>())
+                .Concat(world.Query<DigRelicComponent>())
                 .Concat(world.Query<DigResourceBarComponent>())
                 .Concat(world.Query<DigDepositPointComponent>())
                 .Concat(world.Query<DigBombComponent>())
+                .Concat(world.Query<DigShopItemComponent>())
+                .Concat(world.Query<DigShopkeeperComponent>())
+                .Concat(world.Query<DigDecorComponent>())
+                .Distinct()
                 .ToList();
 
             foreach (var e in actors)
@@ -84,13 +93,22 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             foreach (var e in world.Query<DigArtStyleLabelComponent>().ToList())
                 world.RemoveEntity(e);
 
+            // Drawn by Dig's own HUD (Ui/DigHudRenderer) in the Dig UI style.
             var label = world.CreateEntity();
-            world.AddComponent(label, new UITextComponent(null, $"ART STYLE: {DigArtStyles.Get(kind).Name}   (F6)", new Vector2(520, 20))
+            world.AddComponent(label, new DigArtStyleLabelComponent { TimeLeft = LabelSeconds, Text = $"ART STYLE: {DigArtStyles.Get(kind).Name}   (F6)" });
+        }
+
+        /// <summary>The sprite miner holds its tool and draws its own dig bracket: the plain aim rectangle (written by
+        /// DigPlayerSystem every frame, before this system) goes transparent while a styled renderer is active.</summary>
+        public static void HideAimRectangle(World world)
+        {
+            foreach (var e in world.Query<DigAimVisualComponent, RotatedRectComponent>().ToList())
             {
-                Color = new Color(255, 236, 200),
-                Scale = 1f
-            });
-            world.AddComponent(label, new DigArtStyleLabelComponent { TimeLeft = LabelSeconds });
+                var rect = world.GetComponent<RotatedRectComponent>(e);
+                if (rect.Color.A == 0) continue;
+                rect.Color = Color.Transparent;
+                world.AddComponent(e, rect);
+            }
         }
 
         private static void TickLabel(World world, float deltaTime)
