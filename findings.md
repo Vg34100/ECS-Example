@@ -259,6 +259,20 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** Dig bots hold jump for 0.3 s (`DigPlaytestBot.Jump`, `DigFeelBot`).
 - **Guardrail:** Bot input for a held action (jump, dig) must hold, not tap.
 
+### Dig: the shift bot regressed to one-frame jump taps (2026-12-13)
+
+- **Symptom:** The shift footage bot got stuck on lips in STONE CAVERNS.
+- **Cause:** `DigPlaytestBot.Shift.cs` tapped Space again and returned before the main step's held-jump line ran.
+- **Fix:** The shift step uses `Jump(time)` and holds Space itself while `_jumpHoldUntil` runs.
+- **Guardrail:** Every bot step that returns early must apply the held-input timers it relies on.
+
+### Dig: short drops on the shift route chipped the player to death (2026-12-13)
+
+- **Symptom:** A default-bot shift died to "a long fall" in TOPSOIL level 1 within 9 s.
+- **Cause:** Any drop of 41 px or more cost 1 HP, and the guaranteed route's straight drops are 90-214 px (median ~100), several per level.
+- **Fix:** `DigRunRules.FallDamage`: free under 96 px (half a room), 1 HP up to 271 px, +1 HP per further 176 px (a room). `DigShiftTests` checks every estimated route drop costs at most 1 HP over 120 levels.
+- **Guardrail:** Fall rules are judged against the measured route drops (`DigLevelSolver.EstimateRoute(...).LongestDrop`), not against a single jump.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

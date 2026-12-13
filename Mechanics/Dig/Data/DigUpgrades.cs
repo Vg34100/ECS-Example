@@ -33,6 +33,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         public int Bombs = 2;
         public int BombRadius = 11;
         public float RelayRate = 0.75f;
+        /// <summary>Extra drill fuel tank (FUEL TANK upgrade), added to <see cref="DigShiftRules.FuelTank"/> in a shift.</summary>
+        public float FuelTankBonus;
         public bool SecondWind;
     }
 
@@ -42,6 +44,11 @@ namespace ECS_Base.Mechanics.Dig.Data
     /// </summary>
     public static class DigUpgrades
     {
+        public const string FuelTankId = "fueltank";
+        /// <summary>RELAY LINK's id (removed 2026-12-13: shifts have no relays). Old saves map its ranks to FUEL TANK.</summary>
+        public const string RetiredRelayLinkId = "relay";
+        public const float FuelPerRank = 40f;
+
         public static readonly IReadOnlyList<DigUpgrade> All = new List<DigUpgrade>
         {
             new DigUpgrade { Id = "pick", Name = "PICK HEAD", Description = "Bigger, faster pickaxe bites", Costs = new[] { 25, 60, 110 },
@@ -58,11 +65,28 @@ namespace ECS_Base.Mechanics.Dig.Data
                 Apply = (l, r) => l.CarryCap += 100 * r },
             new DigUpgrade { Id = "bombs", Name = "CHARGE RACK", Description = "+2 bombs per run, bigger blast", Costs = new[] { 20, 50, 90 },
                 Apply = (l, r) => { l.Bombs += 2 * r; l.BombRadius += 2 * r; } },
-            new DigUpgrade { Id = "relay", Name = "RELAY LINK", Description = "Relays bank 85% / 95%", Costs = new[] { 40, 90 },
-                Apply = (l, r) => l.RelayRate += 0.10f * r },
+            new DigUpgrade { Id = FuelTankId, Name = "FUEL TANK", Description = $"+{(int)FuelPerRank} drill fuel per rank", Costs = new[] { 40, 90, 150 },
+                Apply = (l, r) => l.FuelTankBonus += FuelPerRank * r },
             new DigUpgrade { Id = "secondwind", Name = "SECOND WIND", Description = "Once per run, survive a lethal hit", Currency = DigCurrency.Relic, Costs = new[] { 1 },
                 Apply = (l, r) => l.SecondWind = r > 0 },
         };
+
+        /// <summary>Save migration: owned RELAY LINK ranks become FUEL TANK ranks one for one (its first two ranks cost
+        /// the same iron, 40 and 90), on top of any FUEL TANK ranks already owned, capped at FUEL TANK's max; the iron
+        /// of ranks over the cap is refunded. True if the save changed.</summary>
+        public static bool MigrateRetiredUpgrades(DigMetaState meta)
+        {
+            if (meta?.Ranks == null || !meta.Ranks.TryGetValue(RetiredRelayLinkId, out int relay)) return false;
+            meta.Ranks.Remove(RetiredRelayLinkId);
+            if (relay <= 0) return true;
+            var tank = Get(FuelTankId);
+            int owned = meta.RankOf(FuelTankId);
+            int target = Math.Min(tank.MaxRank, owned + relay);
+            meta.Ranks[FuelTankId] = target;
+            int[] relayCosts = { 40, 90 };
+            for (int r = target - owned; r < relay; r++) meta.Iron += r < relayCosts.Length ? relayCosts[r] : relayCosts[^1];
+            return true;
+        }
 
         public static DigUpgrade Get(string id)
         {

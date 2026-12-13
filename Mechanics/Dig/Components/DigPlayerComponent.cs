@@ -1,5 +1,7 @@
 using Microsoft.Xna.Framework;
 
+using ECS_Base.Mechanics.Dig.Data;
+
 namespace ECS_Base.Mechanics.Dig.Components
 {
     public enum DigToolType
@@ -107,8 +109,11 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int CornerCorrection;
         /// <summary>Highest point (smallest y) since the player last stood, slid a wall or hung on the grapple.</summary>
         public float FallStartY;
-        /// <summary>A drop of this many pixels or more costs 1 HP (replaces the old FallDamageThreshold speed check).</summary>
+        /// <summary>A drop of this many pixels or more costs 1 HP (replaces the old FallDamageThreshold speed check);
+        /// every further <see cref="FallDamageStep"/> pixels costs 1 more (DigRunRules.FallDamage).</summary>
         public float FallDamageHeight;
+        /// <summary>Extra drop per extra HP of fall damage (one room height: a whole drop room costs 1 HP, not a life).</summary>
+        public float FallDamageStep;
         /// <summary>0..1 landing hardness, set on touchdown and decaying over ~0.25 s (art: squash).</summary>
         public float LandImpact;
         public float LandTimer;
@@ -207,7 +212,8 @@ namespace ECS_Base.Mechanics.Dig.Components
             SnapDown = 4;
             CornerCorrection = 3;
             FallStartY = spawn.Y;
-            FallDamageHeight = 41f;
+            FallDamageHeight = DigRunRules.FallSafeHeight;
+            FallDamageStep = DigRunRules.FallHpStep;
             LandImpact = 0f;
             LandTimer = 0f;
             IsDigging = false;

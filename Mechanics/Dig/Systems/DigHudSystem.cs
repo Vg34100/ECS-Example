@@ -130,6 +130,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (modalOpen)
                 return string.Empty;
 
+            // Shift lift (DigShiftSystem opens its panel on F).
+            if (DigShiftSystem.TryGetLevel(world, out _, out var level))
+            {
+                if (level.PanelOpen || level.Leaving) return string.Empty;
+                if (DigShiftSystem.NearLift(world, playerBounds))
+                    return level.Last ? "SHIFT LIFT\nCLOCK OUT: SHIFT COMPLETE"
+                        : level.Station ? "STATION LIFT\nCLOCK OUT, GO DEEPER, REFUEL, PATCH UP"
+                        : "SHAFT LIFT\nCLOCK OUT OR GO DEEPER";
+            }
+
             // Same priority as DigShopSystem: banking first, then the shop.
             foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent>())
             {

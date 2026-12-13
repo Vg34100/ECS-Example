@@ -252,6 +252,27 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             }
         }
 
+        /// <summary>Menu row: a riveted plate; the selected one turns into a prison-orange tag with hazard ends.</summary>
+        public void MenuRow(Rectangle r, string label, bool selected, float alpha = 1f)
+        {
+            if (selected)
+            {
+                Rect(new Rectangle(r.X + 3, r.Y + 3, r.Width, r.Height), DigUiPalette.Shadow * (0.6f * alpha));
+                Rect(r, DigUiPalette.OrangeDark * alpha);
+                Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), DigUiPalette.Orange * alpha);
+                Hazard(new Rectangle(r.X + 2, r.Y + 2, 10, r.Height - 4), alpha);
+                Hazard(new Rectangle(r.Right - 12, r.Y + 2, 10, r.Height - 4), alpha);
+                string text = "> " + label.ToUpperInvariant() + " <";
+                Font.DrawCentered(Batch, text, r.Center.ToVector2(), DigUiPalette.HazardDark * alpha, FitScale(text, r.Width - 30, 2));
+            }
+            else
+            {
+                Plate(r, alpha, rivets: true);
+                string text = label.ToUpperInvariant();
+                TextCentered(text, r.Center.ToVector2(), DigUiPalette.Ink * alpha, FitScale(text, r.Width - 30, 2));
+            }
+        }
+
         public void Text(string text, Vector2 at, Color color, int scale = 2, bool shadow = true) =>
             Font.Draw(Batch, text, at, color, scale, shadow ? DigUiPalette.Shadow * (color.A / 255f) : (Color?)null);
 

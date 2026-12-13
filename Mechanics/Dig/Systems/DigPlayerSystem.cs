@@ -176,8 +176,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 {
                     var b = DigWorldUtils.GetBounds(position, collider);
                     DigFeedbackUtils.TriggerLanding(world, new Vector2(b.Center.X, b.Bottom), player.LandImpact);
-                    if (events.FallDistance >= player.FallDamageHeight)
-                        DigCombat.HurtPlayer(world, _statsSystem, entity, 1f, "a long fall");
+                    int fallDamage = DigRunRules.FallDamage(events.FallDistance, player.FallDamageHeight, player.FallDamageStep);
+                    if (fallDamage > 0)
+                        DigCombat.HurtPlayer(world, _statsSystem, entity, fallDamage, "a long fall");
                 }
             }
 

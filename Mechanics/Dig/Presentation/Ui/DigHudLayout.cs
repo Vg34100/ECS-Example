@@ -18,13 +18,28 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         public static readonly Rectangle Iron = new Rectangle(16, 134, 236, 38);
         /// <summary>Wrist device: depth, biome, bombs, the mode line (top centre).</summary>
         public static readonly Rectangle Wrist = new Rectangle(460, 10, 360, 86);
+        /// <summary>Wrist device in a shift: one more LCD line (depth + biome level / LEVEL n/9 / detours).</summary>
+        public static readonly Rectangle WristShift = new Rectangle(460, 10, 360, 106);
         /// <summary>Debt ledger / quota / best (top right).</summary>
         public static readonly Rectangle Ledger = new Rectangle(984, 16, 280, 62);
-        /// <summary>Tool belt (bottom left).</summary>
-        public static readonly Rectangle Belt = new Rectangle(16, 632, 252, 72);
-        /// <summary>Work-order prompt for the thing in reach (bottom centre).</summary>
-        public static readonly Rectangle Prompt = new Rectangle(420, 644, 440, 56);
 
-        public static IReadOnlyList<Rectangle> All => new[] { IdTag, Satchel, Iron, Wrist, Ledger, Belt, Prompt };
+        public const int BeltSlotSize = 40, BeltSlotGap = 4, BeltKeyMargin = 32, BeltHeader = 22;
+        public static int BeltWidth(int tools) => BeltKeyMargin * 2 + tools * BeltSlotSize + (tools - 1) * BeltSlotGap;
+        /// <summary>Tool belt (bottom left): a header row (name tag of the tool in hand, fuel gauge) over the slots.</summary>
+        public static Rectangle Belt => new Rectangle(16, 632, BeltWidth(DigToolBelt.Count), 72);
+        /// <summary>Drill fuel gauge: right end of the belt's header row, above the drill side of the belt.</summary>
+        public static Rectangle FuelGauge
+        {
+            get
+            {
+                var belt = Belt;
+                return new Rectangle(belt.Right - 104, belt.Y + 1, 100, BeltHeader - 2);
+            }
+        }
+        /// <summary>Work-order prompt for the thing in reach (bottom centre; narrow enough that a five-tool belt still
+        /// clears it at UI scale 1.3).</summary>
+        public static readonly Rectangle Prompt = new Rectangle(450, 644, 380, 56);
+
+        public static IReadOnlyList<Rectangle> All => new[] { IdTag, Satchel, Iron, WristShift, Ledger, Belt, Prompt };
     }
 }

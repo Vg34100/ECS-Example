@@ -62,6 +62,23 @@ namespace ECS_Base.Mechanics.Dig.Data
         public const int HealCost = 15;
         public const float HealAmount = 1f;
 
+        /// <summary>Iron a nest heart pays when destroyed in a shift level (carried: banked at a lift, lost on death).</summary>
+        public const int NestIron = 50;
+
+        /// <summary>The wrist display's objective line in a shift (see DigShiftSystem.ObjectiveText).</summary>
+        public static string ObjectiveText(bool carryingRelic, bool relicInLevel, bool nestInLevel, bool shopNook)
+        {
+            if (carryingRelic) return "BANK THE RELIC AT A LIFT";
+            var detours = new System.Collections.Generic.List<string>();
+            if (relicInLevel) detours.Add("RELIC");
+            if (nestInLevel) detours.Add("NEST");
+            if (shopNook) detours.Add("SHOP");
+            return detours.Count == 0 ? "FIND THE LIFT BELOW" : "DETOURS: " + string.Join(" ", detours);
+        }
+
+        /// <summary>The drill's tank for a loadout: the base tank plus FUEL TANK ranks.</summary>
+        public static float TankSize(DigLoadout loadout) => FuelTank + Math.Max(0f, loadout?.FuelTankBonus ?? 0f);
+
         public static DigBiome BiomeOf(int level) => Biomes[BiomeIndexOf(level)];
         public static int BiomeIndexOf(int level) => Math.Clamp(level / LevelsPerBiome, 0, Biomes.Length - 1);
         /// <summary>1, 2 or 3: which level of its biome.</summary>
@@ -134,13 +151,13 @@ namespace ECS_Base.Mechanics.Dig.Data
 
         /// <summary>The new level's player: the fresh loadout's body, then the carried snapshot on top (position-bound
         /// state like grapple, spawn and sub-pixel remainder starts over).</summary>
-        public static void Restore(DigShiftState shift, ref DigPlayerComponent player, ref StatsComponent stats)
+        public static void Restore(DigShiftState shift, ref DigPlayerComponent player, ref StatsComponent stats, float tank = FuelTank)
         {
             if (shift?.Player is not DigPlayerComponent carried)
             {
                 player.CarryCap *= CarryCapMultiplier;
-                player.FuelMax = FuelTank;
-                player.Fuel = FuelTank;
+                player.FuelMax = tank;
+                player.Fuel = tank;
                 return;
             }
             var spawn = player.Spawn;

@@ -50,7 +50,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             var dig = world.GetComponent<DigPlayerComponent>(player);
             var pos = world.GetComponent<PositionComponent>(player).Value + new Vector2(3, 5);
             float depth = Math.Max(0f, pos.Y - map.SurfaceY);
-            if (ECS_Base.Mechanics.Dig.Systems.DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel)) depth += shiftLevel.Shift?.DepthOffset ?? 0f; // shift: metres across levels
+            bool shift = DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel);
+            if (shift) depth += shiftLevel.Shift?.DepthOffset ?? 0f; // shift: metres across levels
             var biome = DigBiomes.At(map, pos.Y);
             world.TryGetComponent<StatsComponent>(player, out var stats);
 
@@ -60,7 +61,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             Pin(DigHudLayout.IdTag); IdTag(stats, meta); Unpin();
             Pin(DigHudLayout.Satchel); Satchel(dig); Unpin();
             if (run.Mode == DigMode.Main) { Pin(DigHudLayout.Iron); IronPlate(dig); Unpin(); }
-            Pin(DigHudLayout.Wrist); Wrist(run, dig, depth, biome); Unpin();
+            var wrist = shift ? DigHudLayout.WristShift : DigHudLayout.Wrist;
+            Pin(wrist); Wrist(world, wrist, run, dig, depth, biome, shift ? shiftLevel : (DigLevelComponent?)null); Unpin();
             Pin(DigHudLayout.Ledger); Ledger(run, dig, meta); Unpin();
             Pin(DigHudLayout.Belt); Belt(world, dig); Unpin();
             Pin(DigHudLayout.Prompt); Prompt(world); Unpin();
@@ -116,9 +118,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             _ui.TextRight("IRON", new Vector2(r.Right - 10, r.Y + 14), DigUiPalette.Dim, 1);
         }
 
-        private void Wrist(DigRunComponent run, DigPlayerComponent dig, float depth, DigBiome biome)
+        private void Wrist(World world, Rectangle r, DigRunComponent run, DigPlayerComponent dig, float depth, DigBiome biome, DigLevelComponent? shift)
         {
-            var r = DigHudLayout.Wrist;
             // Strap behind, device body, amber glass.
             var strap = new Color(46, 34, 30);
             _ui.Rect(new Rectangle(r.X - 14, r.Y + 22, r.Width + 28, r.Height - 44), strap);
@@ -131,15 +132,31 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             var glow = DigUiPalette.AmberDim;
 
             string metres = $"{DigBiomes.Metres(depth)}M";
-            _ui.Font.Draw(_ui.Batch, metres, new Vector2(lcd.X + 10, lcd.Y + 8), amber, 3, glow);
-            string place = depth < 4f ? "SURFACE" : biome.Name;
-            int placeScale = DigUiPainter.FitScale(place, lcd.Width - 160, 2);
-            _ui.Font.Draw(_ui.Batch, place, new Vector2(lcd.X + 22 + DigPixelFont.Measure(metres, 3).X, lcd.Y + 14), amber, placeScale, glow);
+            string place = shift is DigLevelComponent lv ? $"{lv.Biome.Name} {DigShiftRules.LevelInBiome(lv.Level)}" : depth < 4f ? "SURFACE" : biome.Name;
+            // The depth shrinks to scale 2 before a long place name ("STONE CAVERNS 1") would drop to scale 1.
+            int metresScale = DigUiPainter.FitScale(place, lcd.Width - 32 - DigPixelFont.Measure(metres, 3).X - 58, 2) >= 2 ? 3 : 2;
+            int placeScale = DigUiPainter.FitScale(place, lcd.Width - 32 - DigPixelFont.Measure(metres, metresScale).X - 58, 2);
+            _ui.Font.Draw(_ui.Batch, metres, new Vector2(lcd.X + 10, lcd.Y + 8 + (3 - metresScale) * 3), amber, metresScale, glow);
+            _ui.Font.Draw(_ui.Batch, place, new Vector2(lcd.X + 22 + DigPixelFont.Measure(metres, metresScale).X, lcd.Y + 14), amber, placeScale, glow);
             _ui.Icon(DigSprites.IconBomb, "bomb", new Vector2(lcd.Right - 50, lcd.Y + 6), 2, amber);
             _ui.Font.Draw(_ui.Batch, $"{dig.Bombs}", new Vector2(lcd.Right - 30, lcd.Y + 9), amber, 2, glow);
 
             var line = new Vector2(lcd.X + 10, lcd.Y + 38);
             float lineWidth = lcd.Width - 20;
+            if (shift is DigLevelComponent level)
+            {
+                // LEVEL n/9 with the station tag, then the level's objective / detours (DigShiftSystem.ObjectiveText).
+                string counter = $"LEVEL {level.Level + 1}/{DigShiftRules.LevelCount}";
+                _ui.Font.Draw(_ui.Batch, counter, line, amber, 2, glow);
+                string tag = level.Station ? "STATION" : !level.Last && DigShiftRules.IsStation(level.Level + 1) ? "NEXT: STATION" : string.Empty;
+                if (tag.Length > 0) _ui.Font.DrawRight(_ui.Batch, tag, new Vector2(lcd.Right - 10, line.Y), level.Station ? DigUiPalette.Mint : amber, 2, glow);
+                var objective = DigShiftSystem.ObjectiveText(world);
+                bool urgent = dig.CarryingRelic;
+                Color oc = urgent && ((int)(run.Time * 2f) & 1) == 0 ? Color.White : amber;
+                var at = new Vector2(lcd.X + 10, lcd.Y + 60);
+                _ui.Font.Draw(_ui.Batch, objective, at, oc, DigUiPainter.FitScale(objective, lineWidth, 2), glow);
+                return;
+            }
             switch (run.Mode)
             {
                 case DigMode.Dive:
@@ -205,38 +222,57 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             for (int t = 1; t < 10; t++) _ui.Rect(new Rectangle(inner.X + inner.Width * t / 10, inner.Y, 1, inner.Height), DigUiPalette.Edge * 0.6f);
         }
 
-        private static readonly string[][] ToolIcons = { DigSprites.IconPick, DigSprites.IconDrill, DigSprites.IconGrapple, DigSprites.IconBomb };
-        private static readonly string[] ToolNames = { "PICKAXE", "DRILL", "GRAPPLE", "BOMB" };
-
         private void Belt(World world, DigPlayerComponent dig)
         {
             var r = DigHudLayout.Belt;
-            int selected = dig.SelectedTool switch { DigToolType.Drill => 1, DigToolType.Grapple => 2, DigToolType.Bomb => 3, _ => 0 };
-            var belt = new Rectangle(r.X, r.Y + 22, r.Width, r.Height - 22);
+            var tools = DigToolBelt.Tools;
+            int selected = DigToolBelt.IndexOf(dig.SelectedTool);
+            var belt = new Rectangle(r.X, r.Y + DigHudLayout.BeltHeader, r.Width, r.Height - DigHudLayout.BeltHeader);
             _ui.Plate(belt, rivets: false);
             // Name tag of the tool in hand, clipped to the belt.
-            string name = ToolNames[selected];
+            string name = tools[selected].Name;
             var size = DigPixelFont.Measure(name, 2);
-            var tag = new Rectangle(r.X + 6, r.Y, (int)size.X + 30, 22);
+            var tag = new Rectangle(r.X + 6, r.Y, (int)size.X + 30, DigHudLayout.BeltHeader);
             _ui.Tag(tag);
             _ui.Font.Draw(_ui.Batch, name, new Vector2(tag.X + 20, tag.Y + 4), DigUiPalette.HazardDark, 2);
+            if (dig.FuelMax > 0f) FuelGauge(dig, tools[selected].Type == DigToolType.Drill);
 
-            _ui.Key(new Rectangle(belt.X + 6, belt.Y + 12, 22, 24), "Q");
-            _ui.Key(new Rectangle(belt.Right - 28, belt.Y + 12, 22, 24), "E");
-            int slotSize = 44, gap = 4;
-            int start = belt.X + 34;
-            for (int i = 0; i < 4; i++)
+            _ui.Key(new Rectangle(belt.X + 5, belt.Y + 12, 22, 24), "Q");
+            _ui.Key(new Rectangle(belt.Right - 27, belt.Y + 12, 22, 24), "E");
+            int start = belt.X + DigHudLayout.BeltKeyMargin;
+            for (int i = 0; i < tools.Length; i++)
             {
-                var slot = new Rectangle(start + i * (slotSize + gap), belt.Y + 3, slotSize, belt.Height - 6);
+                var tool = tools[i];
+                var slot = new Rectangle(start + i * (DigHudLayout.BeltSlotSize + DigHudLayout.BeltSlotGap), belt.Y + 3, DigHudLayout.BeltSlotSize, belt.Height - 6);
                 bool on = i == selected;
+                bool empty = tool.Empty?.Invoke(dig) ?? false;
                 _ui.Rect(slot, DigUiPalette.Edge);
                 _ui.Rect(new Rectangle(slot.X + 2, slot.Y + 2, slot.Width - 4, slot.Height - 4), on ? new Color(70, 52, 36) : DigUiPalette.SteelDark);
-                if (on) _ui.Frame(slot, DigUiPalette.Orange, 2);
+                if (on) _ui.Frame(slot, empty ? DigUiPalette.Bad : DigUiPalette.Orange, 2);
                 Color iconColor = on ? Color.White : new Color(150, 150, 160);
-                Color main = i switch { 0 => new Color(200, 204, 216), 1 => new Color(238, 188, 60), 2 => new Color(200, 196, 180), _ => new Color(255, 140, 70) };
-                _ui.Icon(ToolIcons[i], "tool-" + i, new Vector2(slot.Center.X - 12, slot.Center.Y - 12), 3, on ? main : DigArtMath.Mix(main, Color.Black, 0.45f));
-                if (i == 3) _ui.TextRight($"{dig.Bombs}", new Vector2(slot.Right - 3, slot.Bottom - 11), dig.Bombs > 0 ? iconColor : DigUiPalette.Bad, 1);
+                Color main = empty ? DigArtMath.Mix(tool.Main, Color.Black, 0.6f) : on ? tool.Main : DigArtMath.Mix(tool.Main, Color.Black, 0.45f);
+                _ui.Icon(tool.Icon, "tool-" + tool.Type, new Vector2(slot.Center.X - 12, slot.Center.Y - 12), 3, main);
+                string count = tool.Count?.Invoke(dig);
+                if (count != null) _ui.TextRight(count, new Vector2(slot.Right - 3, slot.Bottom - 11), empty ? DigUiPalette.Bad : iconColor, 1);
+                else if (empty) _ui.TextRight("0", new Vector2(slot.Right - 3, slot.Bottom - 11), DigUiPalette.Bad, 1);
             }
+        }
+
+        /// <summary>Drill fuel: "FUEL" stencil and a segmented gauge in the belt's header row (amber, red under a
+        /// quarter, blinking when empty); brighter while the drill is in hand.</summary>
+        private void FuelGauge(DigPlayerComponent dig, bool drillInHand)
+        {
+            var r = DigHudLayout.FuelGauge;
+            float f = dig.FuelMax <= 0f ? 0f : MathHelper.Clamp(dig.Fuel / dig.FuelMax, 0f, 1f);
+            bool empty = f <= 0f;
+            bool blink = empty && ((int)(Environment.TickCount64 / 300) & 1) == 0;
+            _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width, r.Height), DigUiPalette.Shadow * 0.6f);
+            _ui.Rect(r, DigUiPalette.Edge);
+            _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), drillInHand ? new Color(58, 44, 30) : DigUiPalette.HazardDark);
+            Color label = empty ? (blink ? DigUiPalette.Bad : DigUiPalette.Dim) : drillInHand ? DigUiPalette.Amber : DigUiPalette.Dim;
+            _ui.Font.Draw(_ui.Batch, "FUEL", new Vector2(r.X + 6, r.Y + 6), label, 1);
+            Color lit = f < 0.25f ? DigUiPalette.Bad : drillInHand ? DigUiPalette.Amber : DigArtMath.Mix(DigUiPalette.Amber, Color.Black, 0.25f);
+            _ui.Gauge(new Rectangle(r.X + 33, r.Y + 4, r.Width - 38, r.Height - 8), f, lit, 8);
         }
 
         private void Prompt(World world)
@@ -335,6 +371,67 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 string line = menu.Entries[i].ToUpperInvariant();
                 _ui.Font.Draw(_ui.Batch, line, new Vector2(r.X + 50, r.Y + 44 + i * 26), DigUiPalette.PaperInk, DigUiPainter.FitScale(line, r.Width - 60, 2));
             }
+        }
+
+        // ---------------- lift panel ----------------
+
+        /// <summary>The CLOCK OUT / GO DEEPER panel at a lift: a riveted plate with a hazard header, the level band, a
+        /// work order on ledger paper (carried, depth bonus, what clocking out banks, what's next; fuel and suit at a
+        /// station, stamped STATION) and the choice rows. Geometry from <see cref="DigLiftPanel"/> (= DigShiftSystem's
+        /// hit tests), so it is drawn in plain frame space, not under the menu scale.</summary>
+        public void LiftPanel(World world)
+        {
+            if (!DigShiftSystem.TryGetLevel(world, out _, out var level) || !level.PanelOpen) return;
+            Entity player = null;
+            foreach (var e in world.Query<DigPlayerComponent, StatsComponent>()) { player = e; break; }
+            if (player == null) return;
+            var dig = world.GetComponent<DigPlayerComponent>(player);
+            var stats = world.GetComponent<StatsComponent>(player);
+
+            _ui.Rect(new Rectangle(0, 0, 1280, 720), new Color(0, 0, 0, 130));
+            var f = DigLiftPanel.Frame(level);
+            _ui.HeaderPlate(f, level.Station ? "STATION LIFT" : "SHAFT LIFT", 1f, 3);
+            // Level band: the biome's accent on a dark strip.
+            var band = DigLiftPanel.Band(level);
+            _ui.Rect(band, DigUiPalette.Edge);
+            _ui.Rect(new Rectangle(band.X + 2, band.Y + 2, band.Width - 4, band.Height - 4), DigUiPalette.HazardDark);
+            string bandText = $"LEVEL {level.Level + 1}/{DigShiftRules.LevelCount}   {level.Biome.Name} {DigShiftRules.LevelInBiome(level.Level)}";
+            _ui.TextCentered(bandText, band.Center.ToVector2(), level.Biome.Accent, DigUiPainter.FitScale(bandText, band.Width - 16, 2));
+
+            // Work order.
+            var paper = DigLiftPanel.Paper(level);
+            _ui.Paper(paper, 1f, DigLiftPanel.InfoLine);
+            int descended = level.Level + 1;
+            int bonus = DigShiftRules.DepthBonus(dig.Gold, descended);
+            int y = paper.Y + 7;
+            var labelInk = new Color(110, 96, 84);
+            var gold = new Color(170, 110, 20);
+            var green = new Color(30, 120, 70);
+            var blue = new Color(40, 90, 150);
+            void Line(string label, string value, Color c)
+            {
+                _ui.Font.Draw(_ui.Batch, label, new Vector2(paper.X + 50, y), labelInk, 2);
+                int scale = DigUiPainter.FitScale(value, paper.Width - 64 - DigPixelFont.Measure(label, 2).X - 20, 2);
+                _ui.Font.DrawRight(_ui.Batch, value, new Vector2(paper.Right - 14, y + (scale == 1 ? 4 : 0)), c, scale);
+                y += DigLiftPanel.InfoLine;
+            }
+            Line("CARRYING", $"{dig.Gold} GOLD  {dig.Iron} IRON{(dig.CarryingRelic ? "  RELIC" : "")}", gold);
+            Line($"DEPTH BONUS {descended}X{(int)MathF.Round(DigShiftRules.DepthBonusPerLevel * 100f)}%", $"+{bonus} GOLD", bonus > 0 ? green : DigUiPalette.PaperInk);
+            Line("CLOCK OUT BANKS", $"{dig.Gold + bonus} GOLD", green);
+            if (level.Last) Line("NEXT", "THE OLD WORKS: LOCKED", labelInk);
+            else
+            {
+                int next = level.Level + 1;
+                Line("NEXT", $"LEVEL {next + 1} {DigShiftRules.BiomeOf(next).Name}{(DigShiftRules.IsStation(next) ? " STATION" : "")}", DigUiPalette.PaperInk);
+            }
+            if (level.Station) Line("FUEL / SUIT", $"{(int)dig.Fuel}/{(int)dig.FuelMax}  {stats.Health:0}/{stats.MaxHealth:0} HP", blue);
+
+            var rows = DigLiftPanel.Choices(level);
+            for (int i = 0; i < rows.Count; i++)
+                _ui.MenuRow(DigLiftPanel.Row(level, i), DigLiftPanel.Label(rows[i], level), i == level.PanelIndex);
+            _ui.TextCentered("W/S  ENTER TO CHOOSE    ESC TO CLOSE", new Vector2(f.Center.X, f.Bottom - 16), DigUiPalette.Dim, 1);
+            if (level.PanelNoticeTime > 0f && !string.IsNullOrEmpty(level.PanelNotice))
+                Notice(level.PanelNotice.ToUpperInvariant(), f.Bottom + 24, Math.Min(1f, level.PanelNoticeTime * 2f));
         }
 
         // ---------------- world markers, notices, labels ----------------

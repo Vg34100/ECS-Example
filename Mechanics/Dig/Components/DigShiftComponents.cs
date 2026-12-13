@@ -32,6 +32,14 @@ namespace ECS_Base.Mechanics.Dig.Components
         public bool Station;
     }
 
+    /// <summary>A lift cage drawn by the styled painter (the arrival cage at the entry, the lift's cage at the bottom).</summary>
+    public struct DigLiftCageComponent
+    {
+        /// <summary>The cage the player arrived in (open gate, no beacon).</summary>
+        public bool Arrived;
+        public bool Station;
+    }
+
     public enum DigPickupKind { Fuel, BombCharge }
 
     /// <summary>Something lying in a level, taken on touch: a fuel canister or a bomb charge.</summary>

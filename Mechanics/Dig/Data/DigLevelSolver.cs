@@ -82,6 +82,120 @@ namespace ECS_Base.Mechanics.Dig.Data
             }
         }
 
+        /// <summary>What a direct pickaxe route through a level costs (see <see cref="EstimateRoute"/>).</summary>
+        public struct RouteEstimate
+        {
+            public bool Found;
+            /// <summary>Length of the cheapest route in world pixels.</summary>
+            public float Pixels;
+            /// <summary>Estimated seconds for a player who knows the way (run, fall, dig with the pickaxe).</summary>
+            public float Seconds;
+            /// <summary>Pixels of the route that go through solid cells (digging).</summary>
+            public float DugPixels;
+            /// <summary>The longest straight drop through open air along the route (a free fall, in pixels).</summary>
+            public float LongestDrop;
+        }
+
+        // Route time model (tuned to DigPlayerComponent / DigMaterials): run 36 px/s; falling ~150 px/s; climbing open
+        // air (wall jumps, steps, short hops) ~22 px/s; digging = a pickaxe bite every 0.18 s, each bite opens about
+        // 5 px of tunnel per ceil(toughness / PickPower) bites.
+        public const float RunSpeed = 36f, FallSpeed = 150f, ClimbSpeed = 22f, TunnelPerBite = 5f, BiteSeconds = 0.18f;
+
+        public static RouteEstimate EstimateRoute(DigLevelResult level) =>
+            EstimateRoute(level.Cells, level.Width, level.Height, level.Spawn, level.Lift + new Vector2(0, -6), 10f);
+
+        /// <summary>
+        /// Dijkstra over the same 2-cell lattice as <see cref="CanReach"/>: the cheapest time from the spawn to the
+        /// lift for the 6x10 body, where open moves cost run / fall / climb time and moves into solid cells cost the
+        /// pickaxe's tunnelling time for the toughest cell in the body box. Bedrock and magma block. Gravity is only
+        /// modelled as cheap falls and dear climbs, so it is an estimate of a player who knows the way, not a bot run.
+        /// </summary>
+        public static RouteEstimate EstimateRoute(byte[] cells, int width, int height, Vector2 from, Vector2 to, float reach)
+        {
+            int nw = width / Step, nh = height / Step;
+            // Toughest cell (0 = open, -1 = blocked) per body box at each lattice node.
+            var box = new int[nw * nh];
+            for (int ny = 0; ny < nh; ny++)
+                for (int nx = 0; nx < nw; nx++)
+                {
+                    int x0 = nx * Step, y0 = ny * Step, worst = 0;
+                    if (x0 + BodyWidth > width || y0 + BodyHeight > height) { box[ny * nw + nx] = -1; continue; }
+                    for (int y = y0; y < y0 + BodyHeight && worst >= 0; y++)
+                        for (int x = x0; x < x0 + BodyWidth; x++)
+                        {
+                            byte c = cells[y * width + x];
+                            if (c == 0) continue;
+                            if (IsBlocking(c)) { worst = -1; break; }
+                            worst = Math.Max(worst, DigMaterials.Toughness((DigCellType)c));
+                        }
+                    box[ny * nw + nx] = worst;
+                }
+
+            var cost = new float[nw * nh];
+            var prev = new int[nw * nh];
+            for (int i = 0; i < cost.Length; i++) { cost[i] = float.MaxValue; prev[i] = -1; }
+            var queue = new PriorityQueue<int, float>();
+            int sx = (int)(from.X - BodyWidth / 2f) / Step, sy = (int)(from.Y - BodyHeight / 2f) / Step;
+            for (int r = 0; r <= 6; r++)
+            {
+                bool any = false;
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        int nx = sx + dx, ny = sy + dy;
+                        if (nx < 0 || ny < 0 || nx >= nw || ny >= nh || box[ny * nw + nx] != 0) continue;
+                        cost[ny * nw + nx] = 0f;
+                        queue.Enqueue(ny * nw + nx, 0f);
+                        any = true;
+                    }
+                if (any) break;
+            }
+            float reachSq = reach * reach;
+            int goal = -1;
+            while (queue.TryDequeue(out int n, out float c))
+            {
+                if (c > cost[n]) continue;
+                int x = n % nw, y = n / nw;
+                if (Vector2.DistanceSquared(new Vector2(x * Step + BodyWidth / 2f, y * Step + BodyHeight / 2f), to) <= reachSq) { goal = n; break; }
+                Relax(n, x + 1, y, 0); Relax(n, x - 1, y, 0); Relax(n, x, y + 1, 1); Relax(n, x, y - 1, -1);
+            }
+            var result = new RouteEstimate();
+            if (goal < 0) return result;
+            result.Found = true;
+            result.Seconds = cost[goal];
+            float run = 0f;
+            for (int n = goal; prev[n] >= 0; n = prev[n])
+            {
+                int p = prev[n];
+                result.Pixels += Step;
+                if (box[n] > 0) result.DugPixels += Step;
+                bool fall = n - p == nw && box[n] == 0;
+                run = fall ? run + Step : 0f;
+                result.LongestDrop = Math.Max(result.LongestDrop, run);
+            }
+            return result;
+
+            void Relax(int from, int x, int y, int vertical)
+            {
+                if (x < 0 || y < 0 || x >= nw || y >= nh) return;
+                int i = y * nw + x;
+                int tough = box[i];
+                if (tough < 0) return;
+                float step;
+                if (tough == 0) step = Step / (vertical > 0 ? FallSpeed : vertical < 0 ? ClimbSpeed : RunSpeed);
+                else
+                {
+                    int bites = (tough + DigMaterials.PickPower - 1) / DigMaterials.PickPower;
+                    step = Step / (TunnelPerBite / (bites * BiteSeconds));
+                }
+                float next = cost[from] + step;
+                if (next >= cost[i]) return;
+                cost[i] = next;
+                prev[i] = from;
+                queue.Enqueue(i, next);
+            }
+        }
+
         /// <summary>Template-level check (chars): every listed exit and the E / L marker connect through chars that
         /// are not B or m, with a 2x2-char opening everywhere (room for the body after the edge noise).</summary>
         public static bool TemplateExitsConnect(DigRoomTemplate t, out string problem)

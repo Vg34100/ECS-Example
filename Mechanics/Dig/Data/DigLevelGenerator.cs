@@ -71,6 +71,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         public const int Ceiling = 72;
         public const float WarpCells = 6f;
         public const float HardWarpCells = 2f;
+        /// <summary>The clear bay around the lift (room for the cage, its sign and a station's lamp posts).</summary>
+        public const int LiftBayHeight = 34, LiftBayHalfWidth = 20;
 
         public static Point LevelSize(int columns = DefaultColumns, int rows = DefaultRows) =>
             new Point(Border * 2 + columns * DigRoomTemplates.RoomCellsX, Ceiling + rows * DigRoomTemplates.RoomCellsY + Border);
@@ -485,10 +487,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         private static void ClearLiftAndEntry(DigLevelResult level)
         {
             int lx = (int)level.Lift.X, ly = (int)level.Lift.Y;
-            for (int y = ly - 18; y < ly; y++)
-                for (int x = lx - 14; x <= lx + 14; x++)
+            for (int y = ly - LiftBayHeight; y < ly; y++)
+                for (int x = lx - LiftBayHalfWidth; x <= lx + LiftBayHalfWidth; x++)
                     if (InArea(level, x, y)) level.Cells[y * level.Width + x] = (byte)DigCellType.Empty;
-            Paint(level, lx - 16, ly, 33, 6, DigCellType.Bedrock);
+            Paint(level, lx - LiftBayHalfWidth - 2, ly, LiftBayHalfWidth * 2 + 5, 6, DigCellType.Bedrock);
             CarveBox(level, (int)level.Spawn.X - 7, (int)level.Spawn.Y - 8, 14, 16);
             foreach (var slot in level.ShopSlots)
             {

@@ -90,6 +90,18 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         run.ObjectiveDone = true;
                         DigFeedbackUtils.Announce(world, "NEST HEART DESTROYED  -  EXTRACT TO GET PAID");
                     }
+                    else if (enemy.Kind == DigEnemyKind.NestHeart && DigShiftSystem.TryGetLevel(world, out _, out _))
+                    {
+                        // Shift detour: the nest pays iron into the satchel (banked at a lift, lost on death).
+                        foreach (var p in world.Query<DigPlayerComponent>().ToList())
+                        {
+                            var player = world.GetComponent<DigPlayerComponent>(p);
+                            player.Iron += DigShiftRules.NestIron;
+                            world.AddComponent(p, player);
+                            break;
+                        }
+                        DigFeedbackUtils.Announce(world, $"NEST HEART DESTROYED  +{DigShiftRules.NestIron} IRON");
+                    }
                     world.AddComponent(r, run);
                 }
                 world.RemoveEntity(e);
