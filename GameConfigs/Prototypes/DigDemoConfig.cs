@@ -18,9 +18,12 @@ using ECS_Base.Mechanics.Combat.Systems;
 
 namespace ECS_Base.GameConfigs.Prototypes
 {
-    public class DigDemoConfig : IGameConfig
+    public class DigDemoConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
     {
         public string Name => "Dig";
+
+        /// <summary>Autoplay footage bot (tools\playtest.cmd name 30 default dig).</summary>
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot();
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

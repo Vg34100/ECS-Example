@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using ECS_Base.Mechanics.Input;
 using System.Collections.Generic;
@@ -49,7 +50,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             bool terrainChanged = false;
             var batsToRemove = new List<Entity>();
 
-            foreach (var entity in world.Query<DigPlayerComponent, PositionComponent, VelocityComponent, ColliderComponent>())
+            foreach (var entity in world.Query<DigPlayerComponent, PositionComponent, VelocityComponent, ColliderComponent>().ToList())
             {
                 var player = world.GetComponent<DigPlayerComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
