@@ -57,6 +57,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 case DigScreen.Hub: DrawHub(screen, meta); break;
                 case DigScreen.Run:
                     _hud.DrawRun(world, run, meta, showPanels: true);
+                    if (!screen.Paused && !run.Ended) _hud.LiftPanel(world);
                     if (run.PerkPending) DrawPerks(run);
                     if (screen.Paused) DrawPause(screen);
                     break;
@@ -199,13 +200,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var next = new Rectangle(900, 96, 356, 220);
             _ui.Paper(next, 1f, 24);
             _ui.Font.Draw(_batch, "WORK ORDER", new Vector2(next.X + 50, next.Y + 6), DigUiPalette.Stamp, 2);
-            var objective = DigRunRules.PickObjective(screen.NextSeed);
-            string objectiveName = DigRunRules.ObjectiveName(objective);
-            _ui.Font.Draw(_batch, objectiveName, new Vector2(next.X + 50, next.Y + 32), DigUiPalette.PaperInk, DigUiPainter.FitScale(objectiveName, next.Width - 54, 2));
-            string reward = "REWARD: " + DigRunRules.ObjectiveReward(objective);
-            _ui.Font.Draw(_batch, reward, new Vector2(next.X + 50, next.Y + 56), DigUiPalette.PaperInk, DigUiPainter.FitScale(reward, next.Width - 54, 2));
-            var rules = DigPixelFont.Wrap($"{DigShiftRules.LevelCount} LEVELS. LIFTS: CLOCK OUT TO BANK, GO DEEPER FOR MORE. DYING LOSES WHAT YOU CARRY.", next.Width - 60, 2);
-            for (int i = 0; i < rules.Count && i < 4; i++) _ui.Font.Draw(_batch, rules[i], new Vector2(next.X + 50, next.Y + 90 + i * 24), new Color(100, 86, 74), 2);
+            // A shift's goal is the lift; detours are side bets that pay at clock-out (DigShiftRules.ObjectiveText).
+            _ui.Font.Draw(_batch, $"SHIFT: {DigShiftRules.LevelCount} LEVELS, 3 BIOMES", new Vector2(next.X + 50, next.Y + 32), DigUiPalette.PaperInk, 2);
+            string detours = "DETOURS PAY: RELIC, NEST";
+            _ui.Font.Draw(_batch, detours, new Vector2(next.X + 50, next.Y + 56), DigUiPalette.PaperInk, DigUiPainter.FitScale(detours, next.Width - 54, 2));
+            var rules = DigPixelFont.Wrap("LIFTS: CLOCK OUT TO BANK OR GO DEEPER FOR A DEPTH BONUS. EVERY 3RD LIFT IS A STATION. DYING LOSES WHAT YOU CARRY.", next.Width - 60, 2);
+            for (int i = 0; i < rules.Count && i < 5; i++) _ui.Font.Draw(_batch, rules[i], new Vector2(next.X + 50, next.Y + 86 + i * 22), new Color(100, 86, 74), 2);
             _ui.Font.Draw(_batch, $"SEED {screen.NextSeed}", new Vector2(next.X + 50, next.Bottom - 16), new Color(130, 116, 100), 1);
 
             // Last shift: an incident report with a stamp.
@@ -304,7 +304,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (run.Mode == DigMode.Main) Line("IRON BANKED", run.IronBanked.ToString(), green);
                 if (run.Mode == DigMode.Contract) Line("QUOTA", $"{run.GoldBanked}/{run.Quota}", ink);
                 Line("DEPTH REACHED", $"{DigBiomes.Metres(run.MaxDepth)}M", ink);
-                if (run.Mode == DigMode.Main) Line("OBJECTIVE", run.ObjectiveRewarded ? "DONE " + DigRunRules.ObjectiveReward(run.Objective) : run.ObjectiveDone ? "NOT EXTRACTED" : "NOT DONE", run.ObjectiveRewarded ? green : ink);
+                if (run.Mode == DigMode.Main && run.Objective == DigObjectiveType.None) Line("RELICS BANKED", run.RelicsBanked.ToString(), run.RelicsBanked > 0 ? green : ink);
+                else if (run.Mode == DigMode.Main) Line("OBJECTIVE", run.ObjectiveRewarded ? "DONE " + DigRunRules.ObjectiveReward(run.Objective) : run.ObjectiveDone ? "NOT EXTRACTED" : "NOT DONE", run.ObjectiveRewarded ? green : ink);
                 if (run.Mode == DigMode.Main)
                 {
                     Line("LEVELS DESCENDED", $"{run.LevelsDescended} / {DigShiftRules.LevelCount}", ink);
@@ -351,26 +352,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             for (int i = 0; i < rows.Length; i++) Row(DigMenus.Row(screen, i), rows[i], selected == i);
         }
 
-        /// <summary>Menu row: a riveted plate; the selected one turns into a prison-orange tag with hazard ends.</summary>
-        private void Row(Rectangle r, string label, bool selected, float alpha = 1f)
-        {
-            if (selected)
-            {
-                _ui.Rect(new Rectangle(r.X + 3, r.Y + 3, r.Width, r.Height), DigUiPalette.Shadow * (0.6f * alpha));
-                _ui.Rect(r, DigUiPalette.OrangeDark * alpha);
-                _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), DigUiPalette.Orange * alpha);
-                _ui.Hazard(new Rectangle(r.X + 2, r.Y + 2, 10, r.Height - 4), alpha);
-                _ui.Hazard(new Rectangle(r.Right - 12, r.Y + 2, 10, r.Height - 4), alpha);
-                string text = "> " + label.ToUpperInvariant() + " <";
-                _ui.Font.DrawCentered(_batch, text, r.Center.ToVector2(), DigUiPalette.HazardDark * alpha, DigUiPainter.FitScale(text, r.Width - 30, 2));
-            }
-            else
-            {
-                _ui.Plate(r, alpha, rivets: true);
-                string text = label.ToUpperInvariant();
-                _ui.TextCentered(text, r.Center.ToVector2(), DigUiPalette.Ink * alpha, DigUiPainter.FitScale(text, r.Width - 30, 2));
-            }
-        }
+        private void Row(Rectangle r, string label, bool selected, float alpha = 1f) => _ui.MenuRow(r, label, selected, alpha);
 
         private static string Clock(float seconds)
         {

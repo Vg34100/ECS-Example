@@ -92,7 +92,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 var up = aim; up.Normalize();
                 if (DigWorldUtils.TryRaycastSolid(map, pos, up, dig.GrappleRange, out var hit) && hit.Y < pos.Y - 10) { tool = DigToolType.Grapple; grapple = true; }
             }
-            if (aim.Y < -5f && time >= _nextJump && !dig.GrappleAttached) { input.Tap(Keys.Space); _nextJump = time + 0.45f; }
+            if (aim.Y < -5f && time >= _nextJump && !dig.GrappleAttached) { Jump(time); _nextJump = time + 0.45f; }
 
             float moved = Math.Abs(pos.X - _lastX) + Math.Abs(pos.Y - _lastY);
             _stuck = moved < 0.15f ? _stuck + dt : 0f;
@@ -107,7 +107,20 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 aim = chops[((int)(_stuck * 3.5f)) % chops.Length];
                 tool = DigToolType.Pickaxe;
                 hold = false;
-                if (time >= _nextJump) { input.Tap(Keys.Space); _nextJump = time + 0.6f; }
+                if (time >= _nextJump) { Jump(time); _nextJump = time + 0.6f; }
+            }
+            // Something that bites is in reach: turn and swing the pickaxe at it (bats otherwise chip the bot to death).
+            bool fighting = false;
+            foreach (var e in world.Query<DigEnemyComponent, PositionComponent>())
+            {
+                var enemyAt = world.GetComponent<PositionComponent>(e).Value + new Vector2(3, 3);
+                if (Vector2.Distance(enemyAt, pos) > 16f) continue;
+                aim = enemyAt - pos;
+                tool = DigToolType.Pickaxe;
+                hold = false;
+                grapple = false;
+                fighting = true;
+                break;
             }
             if (aim.LengthSquared() < 0.01f) aim = new Vector2(0f, 1f);
             aim.Normalize();
@@ -121,7 +134,8 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 if (fire) _nextGrapple = time + 1.2f;
                 input.LeftButton = fire;
             }
-            else input.LeftButton = dig.SelectedTool == tool && (hold || ((int)(time * 6f)) % 2 == 0);
+            else input.LeftButton = dig.SelectedTool == tool && (hold || fighting || ((int)(time * 6f)) % 2 == 0);
+            if (time < _jumpHoldUntil) input.Hold(Keys.Space, true); // held jumps (a tap is a short hop)
         }
 
         private void StepPanel(float time, DigLevelComponent level, BotInput input)

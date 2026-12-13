@@ -227,6 +227,24 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
         }
 
+        /// <summary>
+        /// The shift's objective line for the wrist display. A shift's goal is the lift (CLOCK OUT or GO DEEPER); the
+        /// level's detours are side bets that pay at clock-out: a relic vault (+1 relic, iron), a nest heart (iron,
+        /// carried), a shop nook. Carrying a relic says to bank it. Never "SURVIVE".
+        /// </summary>
+        public static string ObjectiveText(World world)
+        {
+            bool relic = false, carrying = false, nest = false, shop = false, station = false;
+            if (TryGetLevel(world, out _, out var level)) station = level.Station;
+            foreach (var _ in world.Query<DigRelicComponent>()) { relic = true; break; }
+            foreach (var e in world.Query<DigEnemyComponent>())
+                if (world.GetComponent<DigEnemyComponent>(e).Kind == DigEnemyKind.NestHeart) { nest = true; break; }
+            foreach (var e in world.Query<DigShopItemComponent>())
+                if (!world.GetComponent<DigShopItemComponent>(e).Purchased) { shop = true; break; }
+            foreach (var e in world.Query<DigPlayerComponent>()) { carrying = world.GetComponent<DigPlayerComponent>(e).CarryingRelic; break; }
+            return DigShiftRules.ObjectiveText(carrying, relic, nest, shop && !station);
+        }
+
         public static bool NearLift(World world, Rectangle playerBounds)
         {
             foreach (var e in world.Query<DigLiftComponent, PositionComponent, ColliderComponent>())

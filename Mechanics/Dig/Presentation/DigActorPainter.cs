@@ -59,6 +59,24 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 else DrawRelay(style, (int)pos.X, (int)pos.Y, time, deposit.ConversionRate);
             }
 
+            foreach (var e in world.Query<DigLiftCageComponent, PositionComponent>())
+            {
+                var cage = world.GetComponent<DigLiftCageComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e).Value;
+                DrawShiftLift((int)pos.X, (int)pos.Y, cage.Arrived, cage.Station, time);
+            }
+
+            foreach (var e in world.Query<DigPickupComponent, PositionComponent>())
+            {
+                var pickup = world.GetComponent<DigPickupComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e).Value;
+                if (pickup.Kind == DigPickupKind.Fuel) DrawFuelCan((int)pos.X, (int)pos.Y, time);
+                else DrawChargeCrate((int)pos.X, (int)pos.Y, time);
+            }
+
+            foreach (var e in world.Query<DigRescueSpotComponent, PositionComponent>())
+                DrawRescueCell(world.GetComponent<PositionComponent>(e).Value, time);
+
             foreach (var e in world.Query<DigShopkeeperComponent, PositionComponent>())
                 DrawKeeper(style, world.GetComponent<PositionComponent>(e).Value, time, e.Id);
 
@@ -371,6 +389,108 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             bool blink = ((int)(time * 2.5f) & 1) == 0;
             FillAir(x + 2, top - 1, 1, 1, blink ? style.Actors.DepositCore : style.Actors.DepositGlow);
             _font.Draw(_batch, "LIFT", new Vector2(left - 7, gantry - 10), new Color(140, 255, 215), 1, new Color(10, 20, 18));
+        }
+
+        /// <summary>A shift lift cage standing on <paramref name="floor"/>: cable up to a pulley in the rock, steel cage with
+        /// mesh, hazard sill. The bottom lift blinks an amber beacon under a LIFT plate; a STATION lift adds lamp posts
+        /// with green lamps, chasing roof lights and a lit STATION sign. The arrival cage stands open and dark.</summary>
+        private void DrawShiftLift(int x, int floor, bool arrived, bool station, float time)
+        {
+            var steel = new Color(120, 128, 146);
+            var steelLight = new Color(168, 176, 192);
+            var steelDark = new Color(62, 66, 80);
+            var mesh = new Color(78, 84, 100);
+            var hazard = new Color(236, 182, 40);
+            var mint = new Color(120, 240, 200);
+            int left = x - 8, right = x + 8, top = floor - 18;
+
+            // Cable up into the rock, pulley block where it meets it.
+            int ceiling = top - 1;
+            for (int k = 0; k < 90 && IsAirAt(x, ceiling - 1); k++) ceiling--;
+            FillAir(x, ceiling + 3, 1, top - ceiling - 3, new Color(176, 170, 152));
+            FillAir(x - 2, ceiling, 5, 3, steelDark);
+            FillAir(x - 1, ceiling + 1, 3, 1, ((int)(time * 6f) & 1) == 0 && !arrived ? steelLight : steel);
+
+            // Cage: roof beam, posts, mesh, sill.
+            FillAir(left - 1, top - 2, right - left + 3, 2, steel);
+            FillAir(left - 1, top - 2, right - left + 3, 1, steelLight);
+            FillAir(left, top, 1, floor - top, steel);
+            FillAir(right, top, 1, floor - top, steel);
+            FillAir(left + 1, top, 1, floor - top, steelDark);
+            int meshTop = arrived ? top + 1 : top + 1, meshBottom = arrived ? top + 6 : floor - 1; // arrived: the gate is up
+            for (int gx = left + 3; gx < right; gx += 3) FillAir(gx, meshTop, 1, meshBottom - meshTop, mesh);
+            FillAir(left + 1, top + 6, right - left - 1, 1, steelDark); // gate rail
+            for (int fx = left; fx <= right; fx += 2) { FillAir(fx, floor - 1, 1, 1, hazard); FillAir(fx + 1, floor - 1, 1, 1, new Color(30, 28, 26)); }
+            if (arrived) return;
+
+            if (!station)
+            {
+                bool blink = ((int)(time * 2.5f) & 1) == 0;
+                FillAir(x - 1, top - 4, 3, 2, steelDark);
+                FillAir(x, top - 4, 1, 1, blink ? new Color(255, 190, 70) : new Color(120, 70, 20));
+                // LIFT plate hung over the cage.
+                int px0 = x - 10, py0 = top - 15;
+                FillAir(px0, py0, 21, 9, new Color(30, 32, 40));
+                FillAir(px0, py0, 21, 1, steel);
+                FillAir(x - 6, py0 + 9, 1, 4, steelDark);
+                FillAir(x + 6, py0 + 9, 1, 4, steelDark);
+                if (IsAirAt(px0 + 2, py0 + 2)) _font.Draw(_batch, "LIFT", new Vector2(px0 + 2, py0 + 1), new Color(255, 190, 70), 1);
+                return;
+            }
+
+            // STATION: chasing roof lights, lamp posts with green lamps, lit sign above.
+            int chase = (int)(time * 8f) % 5;
+            for (int i = 0; i < 5; i++)
+                FillAir(left + 1 + i * 3, top - 3, 2, 1, i == chase ? Color.White : mint);
+            foreach (int px in new[] { left - 7, right + 6 })
+            {
+                FillAir(px, floor - 22, 2, 22, steelDark);
+                FillAir(px, floor - 22, 1, 22, steel);
+                FillAir(px - 1, floor - 25, 4, 3, new Color(40, 60, 54));
+                FillAir(px, floor - 24, 2, 1, ((int)(time * 1.5f + px) & 1) == 0 ? Color.White : mint);
+            }
+            int sw = 41, sx = x - sw / 2, sy = top - 15;
+            FillAir(sx, sy, sw, 10, new Color(18, 44, 38));
+            FillAir(sx, sy, sw, 1, mint);
+            FillAir(sx, sy + 9, sw, 1, new Color(40, 110, 90));
+            if (IsAirAt(sx + 2, sy + 2)) _font.Draw(_batch, "STATION", new Vector2(sx + 2, sy + 2), mint, 1, new Color(6, 20, 16));
+        }
+
+        /// <summary>Fuel canister (4x6 box at its position): an amber jerrycan with a dark handle and a travelling glint.</summary>
+        private void DrawFuelCan(int x, int y, float time)
+        {
+            var body = new Color(236, 162, 40);
+            var shade = new Color(160, 96, 24);
+            Fill(x + 1, y - 1, 2, 1, new Color(50, 44, 40));      // handle
+            Fill(x, y, 4, 6, shade);
+            Fill(x, y, 3, 5, body);
+            Fill(x + 3, y, 1, 1, new Color(50, 44, 40));          // spout
+            Fill(x + 1, y + 2, 1, 2, new Color(255, 230, 150));   // stamped cross
+            if (((int)(time * 2f + x) % 4) == 0) Fill(x, y, 1, 1, Color.White);
+        }
+
+        /// <summary>Bomb charge (4x4 box): a small crate with a charge and a sparking fuse on top.</summary>
+        private void DrawChargeCrate(int x, int y, float time)
+        {
+            var wood = new Color(130, 88, 52);
+            var woodDark = new Color(80, 52, 32);
+            Fill(x - 1, y + 1, 6, 3, woodDark);
+            Fill(x - 1, y + 1, 6, 1, wood);
+            Fill(x, y + 2, 4, 1, wood);
+            Fill(x + 1, y - 1, 2, 2, new Color(60, 56, 64));       // charge
+            Fill(x + 2, y - 2, 1, 1, ((int)(time * 10f) & 1) == 0 ? new Color(255, 200, 80) : new Color(255, 120, 60));
+        }
+
+        /// <summary>Rescue spot (placeholder until inmates): a barred cell niche with a slumped figure and a warning lamp.</summary>
+        private void DrawRescueCell(Vector2 pos, float time)
+        {
+            int x = (int)pos.X, y = (int)pos.Y; // 6x10 box
+            var bar = new Color(130, 136, 150);
+            FillAir(x - 2, y - 2, 10, 1, bar);
+            FillAir(x + 1, y + 4, 3, 6, new Color(236, 112, 38)); // inmate in prison orange
+            FillAir(x + 1, y + 2, 3, 2, new Color(220, 180, 150));
+            for (int bx = x - 2; bx <= x + 7; bx += 2) FillAir(bx, y - 1, 1, 11, bar);
+            if (((int)(time * 2f) & 1) == 0) FillAir(x + 2, y - 4, 2, 1, new Color(255, 80, 60));
         }
 
         private void DrawRelay(IDigArtStyle style, int x, int y, float time, float rate)

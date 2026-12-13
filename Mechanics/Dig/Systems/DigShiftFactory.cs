@@ -70,15 +70,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var spawn = map.Spawn - new Vector2(3, 5);
             var spawnMap = world.GetComponent<DigWorldComponent>(terrain);
             for (int i = 0; i < 60 && !DigWorldUtils.CollidesWithTerrain(spawnMap, new Rectangle((int)spawn.X, (int)spawn.Y + 1, 6, 10)); i++) spawn.Y += 1f;
-            var player = DigRunFactory.SpawnPlayer(world, spawn, DigUpgrades.BuildLoadout(meta));
+            var loadout = DigUpgrades.BuildLoadout(meta);
+            var player = DigRunFactory.SpawnPlayer(world, spawn, loadout);
             var dig = world.GetComponent<DigPlayerComponent>(player);
             var stats = world.GetComponent<StatsComponent>(player);
-            DigShiftRules.Restore(shift, ref dig, ref stats);
+            DigShiftRules.Restore(shift, ref dig, ref stats, DigShiftRules.TankSize(loadout));
             world.AddComponent(player, dig);
             world.AddComponent(player, stats);
             if (world.TryGetComponent<LightSourceComponent>(player, out var lantern)) { lantern.Radius = dig.LanternRadius; world.AddComponent(player, lantern); }
 
-            SpawnLiftCage(world, map.Spawn + new Vector2(0, 4), arrived: true);
+            SpawnLiftCage(world, map.Spawn + new Vector2(0, 4), arrived: true, station: false);
             SpawnLift(world, map.Lift, station);
 
             foreach (var p in map.Bats) DigRunFactory.SpawnBat(world, p, toughness);
@@ -120,6 +121,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     pool.Remove(type);
                     DigRunFactory.SpawnShopItem(world, slot.X - 2, slot.Y - 6, type, DigRunFactory.ShopCost(type));
                 }
+                var keeper = world.CreateEntity(); // stands left of the first ware, under the SHOP board
+                world.AddComponent(keeper, new PositionComponent(map.ShopSlots[0].X - 15, map.ShopSlots[0].Y - 12));
+                world.AddComponent(keeper, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(65, 85, 100), new Vector2(5, 8)));
+                world.AddComponent(keeper, new DigShopkeeperComponent());
                 var lamp = world.CreateEntity();
                 world.AddComponent(lamp, new PositionComponent(map.ShopSlots[map.ShopSlots.Count / 2].X, map.ShopSlots[0].Y - 20));
                 world.AddComponent(lamp, new LightSourceComponent(56f, 0.9f, 0.4f));
@@ -129,10 +134,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return runEntity;
         }
 
-        /// <summary>The lift: a cage on the bedrock bay floor, lit. Plain shapes (restyled later by the look pass).</summary>
+        /// <summary>The lift: a cage on the bedrock bay floor, lit. Styled looks draw it from <see cref="DigLiftCageComponent"/>
+        /// (a STATION lift gets lamp posts, running lights and a sign); CLASSIC keeps the plain shapes.</summary>
         public static Entity SpawnLift(World world, Vector2 floor, bool station)
         {
-            SpawnLiftCage(world, floor, arrived: false);
+            SpawnLiftCage(world, floor, arrived: false, station);
             var lift = world.CreateEntity();
             world.AddComponent(lift, new PositionComponent(floor.X - 5, floor.Y - 14));
             world.AddComponent(lift, new ColliderComponent(new Rectangle(0, 0, 10, 14), ColliderComponent.ColliderType.Static));
@@ -142,8 +148,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return lift;
         }
 
-        private static void SpawnLiftCage(World world, Vector2 floor, bool arrived)
+        private static void SpawnLiftCage(World world, Vector2 floor, bool arrived, bool station)
         {
+            // Styled looks draw the cage from this marker (DigActorPainter); the rectangles below are CLASSIC's.
+            var cage = world.CreateEntity();
+            world.AddComponent(cage, new PositionComponent(floor.X, floor.Y));
+            world.AddComponent(cage, new DigLiftCageComponent { Arrived = arrived, Station = station });
             var frame = new Color(78, 86, 100);
             DigRunFactory.SpawnRectangle(world, floor.X - 8, floor.Y - 17, 16, 2, frame);           // roof
             DigRunFactory.SpawnRectangle(world, floor.X - 8, floor.Y - 15, 1, 15, frame);           // sides

@@ -87,6 +87,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             state.Ranks ??= new Dictionary<string, int>();
             if (state.DebtTotal <= 0) state.DebtTotal = DigMetaState.FirstSentenceDebt;
             if (state.Sentence <= 0) state.Sentence = 1;
+            DigUpgrades.MigrateRetiredUpgrades(state);
             return state;
         }
 

@@ -119,6 +119,23 @@ namespace ECS_Base.Mechanics.Dig.Data
 
         public const int DepthGoldBonus = 60;
 
+        /// <summary>Falls shorter than this (about 10 body heights, half a room) cost nothing.</summary>
+        public const float FallSafeHeight = 96f;
+        /// <summary>Each further drop of this much (a room height, 176 px) costs 1 more HP.</summary>
+        public const float FallHpStep = 176f;
+
+        /// <summary>
+        /// Fall damage for a drop of <paramref name="distance"/> pixels: 0 under <paramref name="safeHeight"/>, then 1 HP,
+        /// +1 per further <paramref name="step"/> pixels. With the defaults a drop of 96-271 px costs 1 HP (every
+        /// straight drop on a shift's guaranteed route is under that, DigShiftTests), 272-447 px costs 2. A wall slide or
+        /// the grapple breaks a fall (DigPlayerMotion resets the fall start).
+        /// </summary>
+        public static int FallDamage(float distance, float safeHeight = FallSafeHeight, float step = FallHpStep)
+        {
+            if (distance < safeHeight || safeHeight <= 0f) return 0;
+            return 1 + (step > 0f ? (int)((distance - safeHeight) / step) : 0);
+        }
+
         public static int ObjectiveIron(DigObjectiveType type) => type switch
         {
             DigObjectiveType.Relic => 30,
@@ -229,7 +246,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                 RelicsBanked = run.RelicsBanked,
                 DepthMetres = metres,
                 Seconds = run.Time,
-                Objective = run.Mode == DigMode.Main ? ObjectiveName(run.Objective) : string.Empty,
+                Objective = run.Mode != DigMode.Main ? string.Empty : run.Objective == DigObjectiveType.None ? "SHIFT" : ObjectiveName(run.Objective),
                 ObjectiveDone = run.ObjectiveDone,
                 LevelsDescended = run.LevelsDescended,
                 DepthBonus = run.DepthBonusGold,

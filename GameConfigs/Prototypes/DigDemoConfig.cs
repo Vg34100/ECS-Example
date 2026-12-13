@@ -116,7 +116,6 @@ namespace ECS_Base.GameConfigs.Prototypes
             game.WorldOverlaySystems.Add(new ECS_Base.Mechanics.Dig.Presentation.DigGlowRenderSystem(game.GraphicsDevice, cameraSystem));
             game.WorldOverlaySystems.Add(new DigFxRenderSystem(game.GraphicsDevice, cameraSystem));
             game.ScreenOverlaySystems.Add(new DigScreenRenderSystem(game.GraphicsDevice, game.Content, meta));
-            game.ScreenOverlaySystems.Add(new DigShiftRenderSystem(game.GraphicsDevice, game.Content)); // over the run panel; hides itself under pause
 
             var request = _pending;
             int seed = request.Seed != 0 ? request.Seed : WorldRandom.Get(world).Next(1, int.MaxValue);

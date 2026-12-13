@@ -126,13 +126,18 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
             if (Feel)
                 ECS_Base.Mechanics.Dig.Playtest.DigFeelCourse.Build(world);
-            if (NearLift)
+            bool nearLift = NearLift && !laterLevel;
+            if (nearLift) NearLift = false; // the first level only: later levels (and later shifts) are walked
+            if (nearLift)
                 foreach (var lift in world.Query<DigLiftComponent, ECS_Base.Mechanics.Movement.Components.PositionComponent>())
                 {
                     var at = world.GetComponent<ECS_Base.Mechanics.Movement.Components.PositionComponent>(lift).Value; // lift top-left (10x14 on the floor)
                     foreach (var p in world.Query<DigPlayerComponent>())
                     {
                         world.AddComponent(p, new ECS_Base.Mechanics.Movement.Components.PositionComponent(at.X - 8, at.Y + 3));
+                        var moved = world.GetComponent<DigPlayerComponent>(p);
+                        moved.FallStartY = at.Y + 3; // a teleport is not a fall
+                        world.AddComponent(p, moved);
                         break;
                     }
                     break;
