@@ -45,13 +45,24 @@ namespace ECS_Base.Mechanics.Dig.Components
         public bool HasBombPack;
         public bool HasReinforcedSuit;
         public bool InventoryOpen;
+        // Run loadout (DigLoadout, from hub upgrades) and run state.
+        public float SwingInterval;
+        public float DrillInterval;
+        public bool DrillCutsStone;
+        public float LanternRadius;
+        public int CarryCap;
+        public int Bombs;
+        public float RelayRate;
+        public bool SecondWind;
+        public bool CarryingRelic;
+        public float HazardTimer;
 
         public DigPlayerComponent(Vector2 spawn)
         {
             MoveSpeed = 28f;
             JumpSpeed = 76f;
             Gravity = 220f;
-            MaxFallSpeed = 120f;
+            MaxFallSpeed = 150f;
             MiningReach = 8f;
             MiningRadius = 5;
             SwingCooldown = 0f;
@@ -74,13 +85,23 @@ namespace ECS_Base.Mechanics.Dig.Components
             DrillRadius = 3;
             BombRadius = 11;
             PreviousVelocityY = 0f;
-            FallDamageThreshold = 84f;
+            FallDamageThreshold = 115f; // ~4 m drop hurts 1, ~6 m+ hurts 2
             GrapplePullSpeed = 155f;
             StepHeight = 3;
             HasDrillMod = false;
             HasBombPack = false;
             HasReinforcedSuit = false;
             InventoryOpen = false;
+            SwingInterval = 0.18f;
+            DrillInterval = 0.05f;
+            DrillCutsStone = false;
+            LanternRadius = 46f;
+            CarryCap = 150;
+            Bombs = 2;
+            RelayRate = 0.75f;
+            SecondWind = false;
+            CarryingRelic = false;
+            HazardTimer = 0f;
         }
     }
 }

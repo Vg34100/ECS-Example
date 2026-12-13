@@ -24,6 +24,19 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return false;
         }
 
+        public static bool TryGetRun(World world, out Entity entity, out DigRunComponent run)
+        {
+            foreach (var e in world.Query<DigRunComponent>())
+            {
+                entity = e;
+                run = world.GetComponent<DigRunComponent>(e);
+                return true;
+            }
+            entity = null;
+            run = default;
+            return false;
+        }
+
         public static DigCellType GetCell(in DigWorldComponent world, int x, int y)
         {
             if (x < 0 || y < 0 || x >= world.Width || y >= world.Height)
@@ -42,6 +55,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             world.Cells[index] = (byte)value;
             world.MarkChunkDirty(x, y);
+            world.MarkSettle(x, y);
         }
 
         public static bool IsSolid(in DigWorldComponent world, int x, int y)

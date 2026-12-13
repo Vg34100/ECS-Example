@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Combat.Components;
@@ -29,7 +30,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (DigFeedbackUtils.IsHitStopActive(world))
                 return;
 
-            if (UIStateUtils.IsGameplayBlocked(world))
+            if (DigFlowSystem.BlocksGameplay(world))
                 return;
 
             if (!DigWorldUtils.TryGetWorld(world, out var worldEntity, out var digWorld))
@@ -41,7 +42,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var barsToRemove = new List<Entity>();
             var pendingExplosions = new List<PendingExplosion>();
 
-            foreach (var entity in world.Query<DigBombComponent, PositionComponent, ColliderComponent, ShapeComponent>())
+            foreach (var entity in world.Query<DigBombComponent, PositionComponent, ColliderComponent, ShapeComponent>().ToList())
             {
                 var bomb = world.GetComponent<DigBombComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
@@ -69,12 +70,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             foreach (var bar in barsToRemove)
                 world.RemoveEntity(bar);
-            foreach (var bat in batsToRemove)
-                world.RemoveEntity(bat);
+            DigCombat.RemoveDead(world);
             foreach (var bomb in bombsToRemove)
                 world.RemoveEntity(bomb);
             foreach (var explosion in pendingExplosions)
+            {
                 SpawnExplosionVisual(world, explosion.Center, explosion.Radius);
+                DigFeedbackUtils.TriggerExplosionBurst(world, explosion.Center);
+            }
 
             if (terrainChanged)
                 world.AddComponent(worldEntity, digWorld);
@@ -118,15 +121,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
             }
 
-            foreach (var bat in world.Query<DigBatComponent, PositionComponent, ColliderComponent>())
-            {
-                var batPos = world.GetComponent<PositionComponent>(bat);
-                var batCollider = world.GetComponent<ColliderComponent>(bat);
-                var batBounds = DigWorldUtils.GetBounds(batPos, batCollider);
-                Vector2 batCenter = new Vector2(batBounds.Center.X, batBounds.Center.Y);
-                if (Vector2.DistanceSquared(batCenter, center) <= radiusSq)
-                    batsToRemove.Add(bat);
-            }
+            DigCombat.DamageEnemiesInRadius(world, center, radius, DigCombat.BombDamage, Vector2.Zero);
 
             pendingExplosions.Add(new PendingExplosion(center, radius));
         }

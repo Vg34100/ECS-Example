@@ -7,6 +7,8 @@ using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.UI.Components;
 using System.Collections.Generic;
+using System.Linq;
+using ECS_Base.Mechanics.Dig.Data;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
@@ -14,6 +16,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
     {
         private KeyboardState _previousKeyboard;
         private GamePadState _previousGamePad;
+        private readonly System.Func<DigMetaState> _meta;
+
+        public DigHudSystem(System.Func<DigMetaState> meta = null) { _meta = meta; }
 
         public void Update(World world)
         {
@@ -22,8 +27,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             int gold = 0;
             int iron = 0;
             int depth = 0;
-            int debtPaid = 0;
-            int debtTarget = 0;
+            int carryCap = 0;
             DigToolType tool = DigToolType.Pickaxe;
             bool inventoryOpen = false;
             string inventoryText = string.Empty;
@@ -45,8 +49,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                 gold = player.Gold;
                 iron = player.Iron;
-                debtPaid = player.DebtPaid;
-                debtTarget = player.DebtTarget;
+                carryCap = player.CarryCap;
                 depth = (int)position.Value.Y;
                 tool = player.SelectedTool;
                 inventoryOpen = player.InventoryOpen;
@@ -58,6 +61,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             foreach (var entity in world.Query<UIModalStateComponent>())
             {
                 var modal = world.GetComponent<UIModalStateComponent>(entity);
+                if (modal.ScreenId != "Shop") continue;
                 modalOpen = modal.IsOpen;
                 break;
             }
@@ -98,7 +102,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.AddComponent(entity, text);
             }
 
-            UpdateResourceDisplays(world, gold, iron, debtPaid, debtTarget);
+            UpdateResourceDisplays(world, gold, iron, carryCap);
             UpdateToolPalette(world, tool);
             UpdateContextPrompt(world, contextText, modalOpen);
             UpdateMenuAndInventory(world, inventoryOpen, inventoryText, modalOpen);
@@ -109,13 +113,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         private static string BuildInventoryText(DigPlayerComponent player)
         {
-            string drill = player.HasDrillMod ? "owned" : "none";
+            string drill = player.DrillCutsStone ? "hardened" : (player.HasDrillMod ? "modded" : "basic");
             string bombs = player.HasBombPack ? "owned" : "none";
             string suit = player.HasReinforcedSuit ? "owned" : "none";
             return "+--------------------+\n" +
                    "| Inventory          |\n" +
                    $"| Drill Mod: {drill,-7} |\n" +
-                   $"| Bomb Pack: {bombs,-7} |\n" +
+                   $"| Bombs: {player.Bombs,-7} |\n" +
                    $"| Reinforced: {suit,-7} |\n" +
                    $"| Gold: {player.Gold,-4} Iron: {player.Iron,-4} |\n" +
                    "+--------------------+";
@@ -148,27 +152,41 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (!interactionBounds.Intersects(playerBounds))
                     continue;
 
-                return deposit.IsSurface ? "Deposit carried gold\nSurface terminal" : "Deposit carried gold\nRelay terminal pays 80%";
+                DigWorldUtils.TryGetRun(world, out _, out var run);
+                if (deposit.IsSurface)
+                    return run.Mode switch
+                    {
+                        DigMode.Dive => "Surface lift\nNo way back in a dive",
+                        DigMode.Contract => "EXTRACT\nNeeds the gold quota",
+                        _ => "EXTRACT  (end shift)\nBanks 100% + objective reward",
+                    };
+                return $"Bank gold and iron\nRelay pays {(int)System.MathF.Round(deposit.ConversionRate * 100f)}% of gold";
             }
 
             return string.Empty;
         }
 
-        private static void UpdateResourceDisplays(World world, int gold, int iron, int debtPaid, int debtTarget)
+        private void UpdateResourceDisplays(World world, int gold, int iron, int carryCap)
         {
-            foreach (var entity in world.Query<UIResourceDisplayComponent>())
+            DigWorldUtils.TryGetRun(world, out _, out var run);
+            var meta = _meta?.Invoke();
+            foreach (var entity in world.Query<UIResourceDisplayComponent>().ToList())
             {
                 var display = world.GetComponent<UIResourceDisplayComponent>(entity);
-                switch (display.Label)
+                switch (display.Icon)
                 {
-                    case "Gold":
-                        display.Value = gold.ToString();
+                    case UIIconType.Coin:
+                        display.Value = $"{gold}/{carryCap}";
+                        display.AccentColor = gold >= carryCap && carryCap > 0 ? new Color(255, 120, 90) : new Color(232, 190, 82);
                         break;
-                    case "Iron":
+                    case UIIconType.Iron:
                         display.Value = iron.ToString();
+                        display.Visible = run.Mode == DigMode.Main;
                         break;
-                    case "Debt":
-                        display.Value = $"{debtPaid}/{debtTarget}";
+                    case UIIconType.Debt:
+                        if (run.Mode == DigMode.Contract) { display.Label = "Quota"; display.Value = $"{run.GoldBanked}/{run.Quota}"; }
+                        else if (run.Mode == DigMode.Dive) { display.Label = "Best"; display.Value = $"{meta?.DiveBestMetres ?? 0} m"; }
+                        else { display.Label = "Debt"; display.Value = meta != null ? $"{meta.DebtPaid}/{meta.DebtTotal}" : "0/0"; }
                         break;
                 }
                 world.AddComponent(entity, display);
