@@ -12,11 +12,12 @@ using Microsoft.Xna.Framework.Input;
 namespace ECS_Base.Mechanics.Dig.Playtest
 {
     /// <summary>
-    /// Feel footage on <see cref="DigFeelCourse"/> (bot <c>feel</c> with scenario <c>skip:hub/feel/zoom:5</c>): six
+    /// Feel footage on <see cref="DigFeelCourse"/> (bot <c>feel</c> with scenario <c>skip:hub/feel/zoom:5</c>): eight
     /// 5-second beats, each starting with a warp so a failed move never derails the next one. 1 walk the bumps and the
     /// hill and back; 2 jump into the lip corner, into the stalactite, then a late jump onto the 12 px ledge; 3 pickaxe
     /// sideways through the dirt wall; 4 pickaxe straight down; 5 drill into stone; 6 grapple up and swing to the
-    /// ledge. Mouse aim and clicks only (works on old and new builds), so before/after clips match. Footage only.
+    /// ledge (the first 30 s use mouse aim and clicks only, so they film the same on old and new builds); then 7 wall
+    /// jumps up a ledge face and 8 keyboard digging (J + S, then J + D). Footage only.
     /// </summary>
     public sealed class DigFeelBot
     {
@@ -40,7 +41,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 _beat = beat;
                 _beatStart = runTime;
                 _jumped = _grappled = false;
-                Vector2? at = (beat % 6) switch
+                Vector2? at = (beat % 8) switch
                 {
                     0 => DigFeelCourse.Stand(8, DigFeelCourse.HallFloor, h),
                     1 => DigFeelCourse.Stand(106 - w, DigFeelCourse.HallFloor, h),
@@ -48,6 +49,8 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                     3 => DigFeelCourse.Stand(226, DigFeelCourse.Room3Floor, h),
                     4 => DigFeelCourse.Stand(234 - w, DigFeelCourse.LowerFloor, h),
                     5 => DigFeelCourse.Stand(186, DigFeelCourse.LowerFloor, h),
+                    6 => DigFeelCourse.Stand(168, DigFeelCourse.LowerFloor, h),
+                    7 => DigFeelCourse.Stand(214, DigFeelCourse.Room3Floor, h),
                     _ => null,
                 };
                 if (at.HasValue) DigFeelCourse.Warp(world, player, at.Value);
@@ -61,9 +64,9 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             var origin = DigFeelCourse.Origin;
             DigToolType tool = DigToolType.Pickaxe;
             Vector2 aim = new Vector2(dig.Facing, 0f);
-            bool click = false, hold = false;
+            bool click = false, hold = false, keyboardDig = false;
 
-            switch (beat % 6)
+            switch (beat % 8)
             {
                 case 0: // bumps and hill: right, then back left
                     if (t < 3.1f) input.Hold(Keys.D, true);
@@ -114,6 +117,19 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                     if (t > 0.9f && t < 3.2f) input.Hold(Keys.A, true);
                     if (t > 2.4f && t < 2.5f) _jumpUntil = runTime + 0.3f;
                     break;
+                case 6: // wall jumps up the 20 px ledge face on the left, then onto the ledge
+                    // Jump from the floor; then kick off the face whenever touching it near the top of a jump,
+                    // steering back into it between kicks.
+                    input.Hold(Keys.A, true);
+                    bool ready = runTime >= _jumpUntil + 0.06f;
+                    if (t > 0.3f && ready && dig.IsGrounded && !_jumped) { _jumpUntil = runTime + 0.3f; _jumped = true; }
+                    else if (ready && !dig.IsGrounded && dig.WallContactTimer > 0f && dig.LastVelocity.Y > -25f) _jumpUntil = runTime + 0.22f;
+                    break;
+                case 7: // keyboard digging: hold the dig key J with S (down), then with D (sideways)
+                    keyboardDig = true;
+                    input.Hold(Keys.J, true);
+                    input.Hold(t < 2.2f ? Keys.S : Keys.D, true);
+                    break;
             }
 
             if (runTime < _jumpUntil) input.Hold(Keys.Space, true);
@@ -121,7 +137,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             if (aim.LengthSquared() < 0.01f) aim = Vector2.UnitY;
             aim.Normalize();
             input.MousePosition = CameraSystem.WorldToScreen(world, pos + aim * 30f);
-            if (dig.SelectedTool == tool)
+            if (dig.SelectedTool == tool && !keyboardDig)
             {
                 if (hold) input.LeftButton = true;
                 else if (click) input.LeftButton = ((int)(runTime * 8f)) % 2 == 0; // a press every 0.25 s

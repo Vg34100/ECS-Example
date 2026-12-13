@@ -181,7 +181,7 @@ namespace ECS_Base.Mechanics.Dig.Components
             Acceleration = 420f;
             Deceleration = 560f;
             TurnAcceleration = 900f;
-            AirAcceleration = 280f;
+            AirAcceleration = 320f;
             AirDeceleration = 140f;
             FallGravityMultiplier = 1.45f;
             ApexGravityMultiplier = 0.6f;
@@ -193,9 +193,9 @@ namespace ECS_Base.Mechanics.Dig.Components
             JumpBufferTime = 0.1f;
             JumpBufferTimer = 0f;
             WallSlideSpeed = 38f;
-            WallJumpSpeedX = 62f;
+            WallJumpSpeedX = 48f;
             WallJumpSpeedY = 96f;
-            WallJumpLockTime = 0.12f;
+            WallJumpLockTime = 0.08f;
             WallJumpLockTimer = 0f;
             WallContactTimer = 0f;
             WallDirection = 0;

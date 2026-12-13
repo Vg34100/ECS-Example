@@ -117,6 +117,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 p.JumpCutAvailable = false;
             }
             p.IsGrounded = move.Grounded;
+            if (move.Grounded && velocity.Y > 0f) { velocity.Y = 0f; p.Remainder.Y = 0f; } // resting: no creeping fall speed
             if (move.HitCeiling) p.JumpCutAvailable = false;
             p.LastVelocity = velocity;
             p.IsDigging = p.DigActiveTimer > 0f;
@@ -135,7 +136,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 accel = !steering ? p.Deceleration : (velocity.X != 0f && MathF.Sign(target) != MathF.Sign(velocity.X)) ? p.TurnAcceleration : p.Acceleration;
             else
                 accel = !steering ? p.AirDeceleration : MathF.Abs(velocity.X) > p.MoveSpeed && MathF.Sign(target) == MathF.Sign(velocity.X) ? p.AirDeceleration : p.AirAcceleration;
-            if (p.WallJumpLockTimer > 0f) accel *= 0.2f;
+            if (p.WallJumpLockTimer > 0f) accel *= 0.35f; // the kick reads, then you can steer back to the same wall (SteamWorld Dig climbing)
             velocity.X = MoveTowards(velocity.X, target, accel * dt);
             if (steering) p.Facing = input.MoveX < 0f ? -1 : 1;
 

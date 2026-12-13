@@ -115,8 +115,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     player.KeyboardAim = DirectionFromKeys(inputX, inputY, player.Facing);
                     player.KeyboardAimTimer = 0.6f;
                 }
-                if (mousePressed || Math.Abs(mouse.X - _previousMouse.X) + Math.Abs(mouse.Y - _previousMouse.Y) > 2)
-                    player.KeyboardAimTimer = 0f;
+                else if (mousePressed || Math.Abs(mouse.X - _previousMouse.X) + Math.Abs(mouse.Y - _previousMouse.Y) > 2)
+                    player.KeyboardAimTimer = 0f; // the mouse moved: it aims again
                 bool attackPressed = mousePressed || keyPressed || padPressed;
                 bool attackHeld = mouseHeld || keyHeld || padHeld;
 
