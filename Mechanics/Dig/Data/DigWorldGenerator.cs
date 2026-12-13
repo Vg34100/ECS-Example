@@ -27,16 +27,48 @@ namespace ECS_Base.Mechanics.Dig.Data
         public List<DigResourceBarSpawn> ResourceBars { get; init; } = new();
         public List<DigShopSpawn> Shops { get; init; } = new();
         public List<Vector2> RelayDeposits { get; init; } = new();
+        /// <summary>Floor spots for crawlers (CAVERNS and below).</summary>
+        public List<Vector2> CrawlerSpawns { get; init; } = new();
+        /// <summary>Points inside rock for burrowers (MAGMA DEEP).</summary>
+        public List<Vector2> BurrowerSpawns { get; init; } = new();
+        /// <summary>Magma pocket centres (they glow in the dark).</summary>
+        public List<Vector2> MagmaPockets { get; init; } = new();
+        public Vector2? NestHeart { get; init; }
+        public Vector2? Relic { get; init; }
     }
 
+    /// <summary>What to generate: size, seed, mode and objective (which decides whether a nest or relic chamber is cut).</summary>
+    public sealed class DigWorldSpec
+    {
+        public int Width { get; init; } = 640;
+        public int Height { get; init; } = 1440;
+        public int SurfaceY { get; init; } = 28;
+        public int Seed { get; init; } = 1337;
+        public DigMode Mode { get; init; } = DigMode.Main;
+        public DigObjectiveType Objective { get; init; } = DigObjectiveType.None;
+    }
+
+    /// <summary>
+    /// Procedural Dig map. One world pixel = one cell. Three depth biomes (DigBiomes): TOPSOIL dirt, STONE CAVERNS,
+    /// MAGMA DEEP (granite, magma pockets, crystal). Same seed = same map (System.Random from the seed, never shared).
+    /// </summary>
     public static class DigWorldGenerator
     {
-        public static DigWorldGenerationResult Generate(int width, int height, int surfaceY, int seed)
+        public static DigWorldGenerationResult Generate(int width, int height, int surfaceY, int seed) =>
+            Generate(new DigWorldSpec { Width = width, Height = height, SurfaceY = surfaceY, Seed = seed });
+
+        public static DigWorldGenerationResult Generate(DigWorldSpec spec)
         {
+            int width = spec.Width, height = spec.Height, surfaceY = spec.SurfaceY, seed = spec.Seed;
             var random = new Random(seed);
             var cells = new byte[width * height];
             var wallCells = new byte[width * height];
-            int dirtDepth = Math.Min(height - 32, surfaceY + 220);
+            int cavernsY = DigBiomes.BandStartY(DigBiomes.CavernsStart, surfaceY, height);
+            int deepY = DigBiomes.BandStartY(DigBiomes.DeepStart, surfaceY, height);
+            int dirtDepth = Math.Min(height - 32, cavernsY);
+            // Counts were tuned on the old 960x520 map; scale them with the area.
+            float scale = (width * (float)height) / (960f * 520f);
+            int Scaled(int count) => Math.Max(1, (int)MathF.Round(count * scale));
 
             for (int y = surfaceY; y < height; y++)
             {
@@ -45,6 +77,14 @@ namespace ECS_Base.Mechanics.Dig.Data
             }
 
             AssignStoneRegions(cells, width, height, surfaceY, dirtDepth, seed);
+            // MAGMA DEEP is mostly granite.
+            for (int y = deepY; y < height; y++)
+                for (int x = 1; x < width - 1; x++)
+                {
+                    int i = (y * width) + x;
+                    if (IsStoneLike((DigCellType)cells[i]) && FractalNoise(x * 0.02f, y * 0.02f, seed + 991, 2, 0.5f) > 0.32f)
+                        cells[i] = (byte)DigCellType.Granite;
+                }
 
             int caveStartY = surfaceY + 10;
             bool[] open = new bool[width * height];
@@ -62,17 +102,17 @@ namespace ECS_Base.Mechanics.Dig.Data
             for (int i = 0; i < 5; i++)
                 open = Smooth(open, width, height, caveStartY);
 
-            for (int i = 0; i < 34; i++)
+            for (int i = 0; i < Scaled(34); i++)
             {
                 CarveWorm(open, width, height, random,
                     random.Next(22, width - 22),
-                    random.Next(surfaceY + 18, dirtDepth - 12),
+                    random.Next(surfaceY + 18, Math.Max(surfaceY + 19, dirtDepth - 12)),
                     random.Next(72, 148),
                     5, 10,
                     0.76f);
             }
 
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < Scaled(20); i++)
             {
                 CarveWorm(open, width, height, random,
                     random.Next(22, width - 22),
@@ -90,14 +130,49 @@ namespace ECS_Base.Mechanics.Dig.Data
             ApplyOpenMap(cells, open);
             CleanStrayPixels(cells, width, height, surfaceY, 2);
             AddBedrockBounds(cells, width, height, surfaceY);
-            AddBedrockVeins(cells, width, height, random, surfaceY + 18, 26);
-            PreSettleTerrain(cells, width, height, surfaceY, 160);
+            AddBedrockVeins(cells, width, height, random, surfaceY + 18, Scaled(26));
+
+            // Magma pockets: replace rock (not air) in MAGMA DEEP; their centres glow.
+            var magma = new List<Vector2>();
+            for (int i = 0; i < Scaled(12) && deepY < height - 20; i++)
+            {
+                int cx = random.Next(16, width - 16);
+                int cy = random.Next(deepY + 6, height - 14);
+                int r = random.Next(4, 9);
+                bool touchesAir = false;
+                for (int yy = cy - r - 1; yy <= cy + r + 1 && !touchesAir; yy++)
+                    for (int xx = cx - r - 1; xx <= cx + r + 1; xx++)
+                        if (xx > 0 && yy > 0 && xx < width && yy < height && cells[(yy * width) + xx] == (byte)DigCellType.Empty) { touchesAir = true; break; }
+                if (!touchesAir) continue;
+                PaintMaterialCircle(cells, width, height, cx, cy, r, DigCellType.Magma);
+                magma.Add(new Vector2(cx, cy));
+            }
+
+            // Objective chambers (cut before settling so they settle with the rest).
+            Vector2? nest = null, relic = null;
+            if (spec.Mode == DigMode.Main && spec.Objective == DigObjectiveType.NestHeart && deepY < height - 40)
+            {
+                int nx = random.Next(60, width - 60), ny = random.Next(deepY + 20, Math.Max(deepY + 21, height - 50));
+                CarveChamber(cells, width, height, nx, ny, 26, 12);
+                nest = new Vector2(nx, ny + 6);
+            }
+            if (spec.Mode == DigMode.Main && spec.Objective == DigObjectiveType.Relic)
+            {
+                int bottomBand = height - 4 - (int)((height - 4 - surfaceY) * 0.16f);
+                int rx = random.Next(40, width - 40), ry = random.Next(bottomBand, Math.Max(bottomBand + 1, height - 24));
+                CarveChamber(cells, width, height, rx, ry, 9, 6);
+                relic = new Vector2(rx, ry + 2);
+            }
+
+            PreSettleTerrain(cells, width, height, surfaceY, 70);
 
             var shops = new List<DigShopSpawn>();
-            for (int i = 0; i < 2; i++)
-                TryAddShop(cells, wallCells, width, height, random, surfaceY + 40, height - 90, shops);
+            // One shop around the TOPSOIL / CAVERNS line, more below.
+            TryAddShop(cells, wallCells, width, height, random, Math.Max(surfaceY + 40, cavernsY - 60), Math.Min(height - 90, cavernsY + 60), shops);
+            for (int i = 1; i < Math.Max(2, Scaled(2)); i++)
+                TryAddShop(cells, wallCells, width, height, random, cavernsY, height - 90, shops);
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < Scaled(4); i++)
                 TryAddOreVault(cells, width, height, random, surfaceY + 54, height - 70);
 
             GenerateWallLayer(wallCells, cells, width, height, surfaceY, dirtDepth, seed, shops);
@@ -105,24 +180,31 @@ namespace ECS_Base.Mechanics.Dig.Data
             var relayDeposits = new List<Vector2>();
             foreach (var shop in shops)
                 relayDeposits.Add(new Vector2(shop.RoomTopLeft.X + shop.RoomSize.X - 10, shop.RoomTopLeft.Y + shop.RoomSize.Y - 7));
-            while (relayDeposits.Count < 4)
+            int relayTarget = relayDeposits.Count + Math.Max(2, Scaled(2));
+            for (int attempt = 0; attempt < 12 && relayDeposits.Count < relayTarget; attempt++)
             {
-                if (TryFindOpenPocket(cells, width, height, random, surfaceY + 40, height - 40, 8, 5, out var point))
-                    relayDeposits.Add(point);
+                // Spread the extra relays over the depth (one per band slice), on a floor.
+                float slice = (relayDeposits.Count + 0.5f) / relayTarget;
+                int minY = surfaceY + 40 + (int)((height - 80 - surfaceY) * slice * 0.8f);
+                if (TryFindOpenPocket(cells, width, height, random, minY, Math.Min(height - 40, minY + 140), 8, 5, out var point))
+                    relayDeposits.Add(DropToFloor(cells, width, height, point, 10));
                 else
                     break;
             }
 
-            for (int i = 0; i < 132; i++)
+            for (int i = 0; i < Scaled(132); i++)
             {
                 int cx = random.Next(12, width - 12);
                 int cy = random.Next(surfaceY + 20, height - 14);
+                // Iron is richer in the CAVERNS band.
+                bool inCaverns = cy >= cavernsY && cy < deepY;
+                if (!inCaverns && random.NextDouble() < 0.35) continue;
                 if (!HasAdjacentOpen(cells, width, height, cx, cy))
                     continue;
                 PaintOreCluster(cells, width, height, cx, cy, random.Next(3, 7), random, DigCellType.Iron, 0.93);
             }
 
-            for (int i = 0; i < 196; i++)
+            for (int i = 0; i < Scaled(196); i++)
             {
                 int cx = random.Next(12, width - 12);
                 int cy = random.Next(surfaceY + 16, height - 14);
@@ -131,17 +213,26 @@ namespace ECS_Base.Mechanics.Dig.Data
                 PaintOreCluster(cells, width, height, cx, cy, random.Next(3, 8), random, DigCellType.Gold, 0.90);
             }
 
+            for (int i = 0; i < Scaled(40) && deepY < height - 20; i++)
+            {
+                int cx = random.Next(12, width - 12);
+                int cy = random.Next(deepY, height - 14);
+                if (!HasAdjacentOpen(cells, width, height, cx, cy))
+                    continue;
+                PaintOreCluster(cells, width, height, cx, cy, random.Next(2, 5), random, DigCellType.Crystal, 0.85);
+            }
+
             var resourceBars = new List<DigResourceBarSpawn>();
-            AddResourceBars(cells, width, height, random, surfaceY + 22, resourceBars, DigResourceBarType.Gold, 18);
-            AddResourceBars(cells, width, height, random, surfaceY + 28, resourceBars, DigResourceBarType.Iron, 14);
+            AddResourceBars(cells, width, height, random, surfaceY + 22, resourceBars, DigResourceBarType.Gold, Scaled(18));
+            AddResourceBars(cells, width, height, random, surfaceY + 28, resourceBars, DigResourceBarType.Iron, Scaled(14));
 
             var bats = new List<Vector2>();
-            for (int i = 0; i < 22; i++)
+            for (int i = 0; i < Scaled(22); i++)
             {
                 for (int attempt = 0; attempt < 80; attempt++)
                 {
                     int x = random.Next(18, width - 18);
-                    int y = random.Next(surfaceY + 14, height - 12);
+                    int y = random.Next(surfaceY + 40, Math.Max(surfaceY + 41, deepY));
                     if (IsOpenPocket(cells, width, height, x, y, 10, 6))
                     {
                         bats.Add(new Vector2(x, y));
@@ -149,6 +240,20 @@ namespace ECS_Base.Mechanics.Dig.Data
                     }
                 }
             }
+
+            var crawlers = new List<Vector2>();
+            for (int i = 0; i < Scaled(14); i++)
+            {
+                if (TryFindOpenPocket(cells, width, height, random, cavernsY, height - 20, 4, 4, out var point))
+                    crawlers.Add(DropToFloor(cells, width, height, point, 40));
+            }
+            if (nest.HasValue)
+                for (int i = 0; i < 3; i++)
+                    crawlers.Add(nest.Value + new Vector2(-14 + i * 14, 0));
+
+            var burrowers = new List<Vector2>();
+            for (int i = 0; i < Scaled(6) && deepY < height - 20; i++)
+                burrowers.Add(new Vector2(random.Next(20, width - 20), random.Next(deepY + 10, height - 16)));
 
             return new DigWorldGenerationResult
             {
@@ -158,8 +263,49 @@ namespace ECS_Base.Mechanics.Dig.Data
                 BatSpawns = bats,
                 ResourceBars = resourceBars,
                 Shops = shops,
-                RelayDeposits = relayDeposits
+                RelayDeposits = relayDeposits,
+                CrawlerSpawns = crawlers,
+                BurrowerSpawns = burrowers,
+                MagmaPockets = magma,
+                NestHeart = nest,
+                Relic = relic,
             };
+        }
+
+        private static void PaintMaterialCircle(byte[] cells, int width, int height, int cx, int cy, int radius, DigCellType type)
+        {
+            for (int y = cy - radius; y <= cy + radius; y++)
+                for (int x = cx - radius; x <= cx + radius; x++)
+                {
+                    if (x < 9 || y < 1 || x >= width - 9 || y >= height - 4) continue;
+                    int dx = x - cx, dy = y - cy;
+                    if (dx * dx + dy * dy > radius * radius) continue;
+                    int i = (y * width) + x;
+                    var cell = (DigCellType)cells[i];
+                    if (cell != DigCellType.Empty && cell != DigCellType.Bedrock) cells[i] = (byte)type;
+                }
+        }
+
+        /// <summary>Cuts an elliptical room with a flat bedrock floor (so it never collapses away under the objective).</summary>
+        private static void CarveChamber(byte[] cells, int width, int height, int cx, int cy, int halfWidth, int halfHeight)
+        {
+            for (int y = cy - halfHeight; y <= cy + halfHeight + 2; y++)
+                for (int x = cx - halfWidth; x <= cx + halfWidth; x++)
+                {
+                    if (x < 9 || y < 2 || x >= width - 9 || y >= height - 4) continue;
+                    float nx = (x - cx) / (float)halfWidth, ny = (y - cy) / (float)halfHeight;
+                    int i = (y * width) + x;
+                    if (y >= cy + halfHeight - 1) { if (nx * nx < 1f) cells[i] = (byte)DigCellType.Bedrock; }
+                    else if (nx * nx + ny * ny <= 1f) cells[i] = (byte)DigCellType.Empty;
+                }
+        }
+
+        private static Vector2 DropToFloor(byte[] cells, int width, int height, Vector2 point, int maxDrop)
+        {
+            int x = (int)point.X, y = (int)point.Y;
+            for (int i = 0; i < maxDrop && y < height - 2; i++, y++)
+                if (cells[((y + 1) * width) + x] != (byte)DigCellType.Empty) break;
+            return new Vector2(x, y);
         }
 
         private static bool[] Smooth(bool[] open, int width, int height, int caveStartY)
