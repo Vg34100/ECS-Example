@@ -14,7 +14,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 {
     /// <summary>
     /// REWRITE in Story (approved revision, docs/story-bible-rewrite.md): always on from the M1 handover onward,
-    /// whatever the Arcade hook toggle says. Before the handover mission it is off; in it, off until the script calls
+    /// like the Arcade. Before the handover mission it is off; in it, off until the script calls
     /// <see cref="Unlock"/> (a replay has it from the start); after it, on from the first frame. Each mission sets its
     /// own ally cap (<see cref="StoryMission.RewriteAllyCap"/>). Rewrites are counted per attempt for objectives.
     /// </summary>

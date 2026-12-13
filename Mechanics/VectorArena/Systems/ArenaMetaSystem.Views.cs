@@ -71,7 +71,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 isStory = ArenaStorySystem.IsInStoryRun(world);
                 menu.Title = isStory ? "STORY LOADOUT" : "ARCADE LOADOUT";
                 menu.Kicker = isStory ? "SELECT EQUIPMENT" : $"{meta.Currency} META CORE";
-                menu.Hints = isStory ? LoadoutHints() : LoadoutHints().Append(ArenaHooks.LoadoutHint(world)).ToArray(); // PROTOTYPE hooks (H / Y)
+                menu.Hints = LoadoutHints();
                 if (isStory)
                 {
                     foreach (var s in world.Query<ArenaStoryComponent>())

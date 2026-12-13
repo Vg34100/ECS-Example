@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     {
         public const string MoveUp = "MoveUp", MoveDown = "MoveDown", MoveLeft = "MoveLeft", MoveRight = "MoveRight";
         public const string Fire = "Fire", Secondary = "Secondary", Ability = "Ability", Dash = "Dash", Pause = "Pause";
-        /// <summary>PROTOTYPE hook REWRITE: hold next to an enemy to switch it to your side (only does anything while REWRITE is on).</summary>
+        /// <summary>REWRITE: hold next to an enemy to switch it to your side (only does anything while REWRITE is on).</summary>
         public const string Rewrite = "Rewrite";
 
         private static InputBindingMap _map;

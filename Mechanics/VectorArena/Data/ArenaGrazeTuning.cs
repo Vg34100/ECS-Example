@@ -6,13 +6,13 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// GRAZE (2026-12-05 prototype, general feature, off by default, never in Story): enemy shots that pass close to the
     /// ship without hitting it fill a segmented meter under the ship (above it near the bottom edge); dashing through a
     /// shot counts too (worth <see cref="DashPhaseWorth"/>). A full meter fires a payoff on its own (no button).
-    /// PULSE (the default, the user's pick) clears every enemy shot and hurts enemies near you; OVERDRIVE (sandbox
-    /// option) speeds up your weapons for a few seconds. Switched on in the sandbox (HOOKS page, GRAZE row: first stop is
-    /// PULSE) or by the autoplay scenario key graze (= graze:pulse) / graze:overdrive.
+    /// The payoff is PULSE: it clears every enemy shot and hurts enemies near you (the OVERDRIVE payoff was cut
+    /// 2026-12-12). The NEEDLE ship's rule; also switched on in the sandbox (FEATURES page, GRAZE row) or by the
+    /// autoplay scenario key graze (= graze:pulse).
     /// </summary>
     public static class ArenaGrazeTuning
     {
-        public static readonly string[] ModeNames = { "OFF", "PULSE", "OVERDRIVE" };
+        public static readonly string[] ModeNames = { "OFF", "PULSE" };
 
         /// <summary>
         /// Centre-to-centre distances. The ship is a 28 px box and an enemy shot a 10 px box, so they touch at 19 px
@@ -50,11 +50,6 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const float PulseExpandSeconds = .14f;
         public const float PulseRingSeconds = .5f;
 
-        // OVERDRIVE
-        public const float OverdriveSeconds = 6f;
-        /// <summary>Weapon cooldowns are multiplied by this (.55 = ~80% more shots).</summary>
-        public const float OverdriveCooldownScale = .55f;
-
         // Feedback
         public const float SparkSeconds = .2f;
         /// <summary>The meter row sits this far below the ship's centre (the EARNED echo meter rings the ship at 25 px).</summary>
@@ -68,6 +63,5 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 
         public static readonly Color GrazeColor = new Color(255, 226, 150);
         public static readonly Color PulseColor = new Color(255, 244, 214);
-        public static readonly Color OverdriveColor = new Color(255, 168, 72);
     }
 }

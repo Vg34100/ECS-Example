@@ -2,8 +2,8 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Components
 {
-    /// <summary>GRAZE payoff when the meter fills: none (feature off), a shot-clearing PULSE, or a burst of OVERDRIVE.</summary>
-    public enum ArenaGrazeMode { Off = 0, Pulse = 1, Overdrive = 2 }
+    /// <summary>GRAZE payoff when the meter fills: none (feature off) or a shot-clearing PULSE (OVERDRIVE was cut 2026-12-12).</summary>
+    public enum ArenaGrazeMode { Off = 0, Pulse = 1 }
 
     /// <summary>
     /// PROTOTYPE general features switched on in this world (one entity; none = all off): GRAZE and WRECKAGE. The sandbox
@@ -20,12 +20,11 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int GrazePayoffs, WreckBlocks;
     }
 
-    /// <summary>GRAZE bookkeeping on the player: health last seen (a hit drains the meter), last graze time, overdrive left.</summary>
+    /// <summary>GRAZE bookkeeping on the player: health last seen (a hit drains the meter), last graze time.</summary>
     public struct ArenaGrazeWatchComponent
     {
         public float LastHealth;
         public float SinceGraze;
-        public float OverdriveLeft;
         /// <summary>1 when the meter fills, fading: the pips break apart.</summary>
         public float Break;
         public Color BreakColor;

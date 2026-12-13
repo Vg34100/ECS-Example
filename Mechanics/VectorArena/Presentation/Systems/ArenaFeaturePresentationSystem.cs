@@ -20,8 +20,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
     /// thin crisp line in its dimmed colour over a faint glow, a barely-there fill), flashing on a shot, dimming with
     /// wear, flickering out crisply at the end. Over the world: shot impacts, a wreck shattering (its edges snap apart and
     /// are gone in ~.3 s), graze sparks, the PULSE ring (snaps out to the damage radius), and the GRAZE meter (a row of
-    /// pips under the ship, above it near the bottom HUD cards, that breaks apart when it fires; during OVERDRIVE it
-    /// drains as the timer).
+    /// pips under the ship, above it near the bottom HUD cards, that breaks apart when it fires).
     /// </summary>
     public class ArenaFeaturePresentationSystem
     {
@@ -237,7 +236,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 
         /// <summary>
         /// The GRAZE meter: <see cref="ArenaGrazeTuning.MeterPips"/> small pips in a row under the ship, lit one per graze.
-        /// It fades out when empty and idle. Full: the pips break apart. OVERDRIVE: the row is the timer, draining.
+        /// It fades out when empty and idle. Full: the pips break apart.
         /// </summary>
         private void DrawMeter(World world, Entity player)
         {
@@ -251,10 +250,9 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             float cardsTop = UIScaling.HudPoint(new Vector2(VectorHudLayout.PrimaryCard.X, VectorHudLayout.PrimaryCard.Top), UIScaling.Scale).Y;
             if (ArenaHooks.WorldToScreen(world, origin + new Vector2(0f, ArenaGrazeTuning.PipHeight)).Y > cardsTop - ArenaGrazeTuning.MeterFlipMargin)
                 origin.Y = head.Y - ArenaGrazeTuning.MeterOffsetY - ArenaGrazeTuning.PipHeight;
-            bool overdrive = watch.OverdriveLeft > 0f;
-            int lit = overdrive ? (int)MathF.Ceiling(watch.OverdriveLeft / ArenaGrazeTuning.OverdriveSeconds * pips) : (int)MathF.Floor(grazer.Meter + 1e-4f);
-            float presence = lit > 0 || overdrive ? 1f : Math.Clamp(1f - (watch.SinceGraze - ArenaGrazeTuning.MeterIdleFadeSeconds) / .6f, 0f, 1f);
-            Color litColor = overdrive ? ArenaGrazeTuning.OverdriveColor : ArenaGrazeTuning.GrazeColor;
+            int lit = (int)MathF.Floor(grazer.Meter + 1e-4f);
+            float presence = lit > 0 ? 1f : Math.Clamp(1f - (watch.SinceGraze - ArenaGrazeTuning.MeterIdleFadeSeconds) / .6f, 0f, 1f);
+            Color litColor = ArenaGrazeTuning.GrazeColor;
 
             if (watch.Break > 0f)
             {
@@ -277,7 +275,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 float x = origin.X + i * (ArenaGrazeTuning.PipWidth + ArenaGrazeTuning.PipGap);
                 bool on = i < lit;
                 Color color = on ? litColor * .95f : new Color(150, 140, 160) * .22f;
-                if (on && i == lit - 1 && !overdrive && watch.SinceGraze < .15f) color = Color.Lerp(color, Color.White, .6f);
+                if (on && i == lit - 1 && watch.SinceGraze < .15f) color = Color.Lerp(color, Color.White, .6f);
                 _spriteBatch.Draw(_pixel, new Rectangle((int)MathF.Round(x), (int)MathF.Round(origin.Y), (int)ArenaGrazeTuning.PipWidth, (int)ArenaGrazeTuning.PipHeight), color * presence);
             }
         }

@@ -20,7 +20,7 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     /// <summary>
-    /// PROTOTYPE general features, Vector side: GRAZE (enemy shots passing close fill a meter; full = PULSE or OVERDRIVE)
+    /// PROTOTYPE general features, Vector side: GRAZE (enemy shots passing close fill a meter; full = PULSE)
     /// and WRECKAGE (a killed enemy leaves its whole outline as a hollow wreck that stops enemy shots). The generic halves are
     /// <see cref="GrazeSystem"/> and <see cref="DebrisSystem"/>; per-frame sync and drops are <see cref="ArenaFeatureSystem"/>,
     /// drawing ArenaFeaturePresentationSystem. Tuning: <see cref="ArenaGrazeTuning"/>, <see cref="ArenaWreckageTuning"/>.
@@ -146,12 +146,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var mode = GrazeMode(world);
             Set(world, f => { f.GrazePayoffs++; return f; });
-            var result = mode == ArenaGrazeMode.Overdrive ? Overdrive(world, player) : mode == ArenaGrazeMode.Pulse ? Pulse(world, player, statsSystem) : default;
+            var result = mode == ArenaGrazeMode.Pulse ? Pulse(world, player, statsSystem) : default;
             if (world.TryGetComponent<ArenaGrazeWatchComponent>(player, out var watch))
             {
                 watch.Break = 1f;
-                watch.BreakColor = mode == ArenaGrazeMode.Overdrive ? ArenaGrazeTuning.OverdriveColor : ArenaGrazeTuning.PulseColor;
-                if (mode == ArenaGrazeMode.Overdrive) watch.OverdriveLeft = ArenaGrazeTuning.OverdriveSeconds;
+                watch.BreakColor = ArenaGrazeTuning.PulseColor;
                 world.AddComponent(player, watch);
             }
             return result;
@@ -197,31 +196,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return result;
         }
 
-        /// <summary>OVERDRIVE: weapon cooldowns shrink for a few seconds (stacks with the Overdrive ability as the stronger of the two). The meter is locked meanwhile.</summary>
-        public static PayoffResult Overdrive(World world, Entity player)
-        {
-            float seconds = ArenaGrazeTuning.OverdriveSeconds, scale = ArenaGrazeTuning.OverdriveCooldownScale;
-            if (world.TryGetComponent<TimedCombatModifierComponent>(player, out var current))
-            {
-                seconds = Math.Max(seconds, current.Remaining);
-                scale = Math.Min(scale, current.FireRateMultiplier);
-            }
-            world.AddComponent(player, new TimedCombatModifierComponent(seconds, scale));
-            if (world.TryGetComponent<GrazerComponent>(player, out var grazer))
-            {
-                grazer.MeterLock = ArenaGrazeTuning.OverdriveSeconds;
-                world.AddComponent(player, grazer);
-            }
-            VectorFeatureSounds.Overdrive();
-            Popup(world, ArenaHooks.Center(world, player), "OVERDRIVE", ArenaGrazeTuning.OverdriveColor);
-            return new PayoffResult { Mode = ArenaGrazeMode.Overdrive };
-        }
-
-        /// <summary>A short text over a world point (moved and faded by ArenaHookPresentationSystem, like the SHAPE popups).</summary>
+        /// <summary>A short text over a world point (moved and faded by ArenaHookPresentationSystem).</summary>
         private static void Popup(World world, Vector2 at, string text, Color color)
         {
             var popup = world.CreateEntity();
-            world.AddComponent(popup, new ArenaShapePopupComponent { WorldPosition = at, Duration = ArenaHookTuning.PopupSeconds, Color = color });
+            world.AddComponent(popup, new ArenaWorldPopupComponent { WorldPosition = at, Duration = ArenaHookTuning.PopupSeconds, Color = color });
             world.AddComponent(popup, new UITextComponent(null, text, Presentation.Systems.ArenaHookPresentationSystem.ClampOnScreen(ArenaHooks.WorldToScreen(world, at), text, 1.3f)) { Color = color, Scale = 1.1f, Alignment = TextAlignment.Center });
         }
 

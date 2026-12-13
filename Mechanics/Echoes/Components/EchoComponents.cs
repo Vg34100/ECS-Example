@@ -95,34 +95,6 @@ namespace ECS_Base.Mechanics.Echoes.Components
         public float Progress => Threshold > 0f ? System.Math.Clamp(Charge / Threshold, 0f, 1f) : 0f;
     }
 
-    /// <summary>
-    /// A damaging body: whatever the game's candidate list puts within <see cref="Radius"/> (plus the target's own
-    /// radius) of the entity's position + <see cref="Offset"/> is touched (<see cref="Systems.EchoHullSystem"/>), at
-    /// most once per <see cref="TickInterval"/> seconds per target. Create with <see cref="Create"/> (the map is a reference).
-    /// </summary>
-    public struct EchoHullComponent
-    {
-        public float Radius;
-        public float Damage;
-        public float TickInterval;
-        public Vector2 Offset;
-        /// <summary>Time this hull has existed (the tick clock).</summary>
-        public float Clock;
-        /// <summary>Target id to the clock time it can next be touched.</summary>
-        public Dictionary<int, float> NextTouch;
-        /// <summary>Touches so far (the game can flash on change).</summary>
-        public int Touches;
-
-        public static EchoHullComponent Create(float radius, float damage, float tickInterval, Vector2 offset) => new EchoHullComponent
-        {
-            Radius = radius,
-            Damage = damage,
-            TickInterval = tickInterval,
-            Offset = offset,
-            NextTouch = new Dictionary<int, float>()
-        };
-    }
-
     /// <summary>An echo replaying a recording: it moves along the recorded path and fires where the source fired.</summary>
     public struct EchoPlaybackComponent
     {

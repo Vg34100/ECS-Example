@@ -13,7 +13,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     /// <summary>
     /// PROTOTYPE general features, per frame: gives the player a grazer (and its bookkeeping) while GRAZE is on, drains
-    /// the meter on a hit, counts OVERDRIVE down; drops WRECKAGE for enemies that died this frame (it runs just before
+    /// the meter on a hit; drops WRECKAGE for enemies that died this frame (it runs just before
     /// ArenaDeathSystem, which removes them) and clears all wreckage when the feature is off (or in Story).
     /// </summary>
     public class ArenaFeatureSystem
@@ -61,7 +61,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (live && deltaTime > 0f)
                 {
                     watch.SinceGraze += deltaTime;
-                    watch.OverdriveLeft = Math.Max(0f, watch.OverdriveLeft - deltaTime);
                     watch.Break = Math.Max(0f, watch.Break - deltaTime / ArenaGrazeTuning.BreakSeconds);
                 }
                 world.AddComponent(player, watch);
