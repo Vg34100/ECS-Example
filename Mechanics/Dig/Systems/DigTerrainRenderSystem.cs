@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Dig.Presentation;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
@@ -21,6 +22,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private int _chunkRows;
         private int _worldWidth;
         private int _worldHeight;
+        private DigStyledTerrainRenderer _styled;
 
         public DigTerrainRenderSystem(GraphicsDevice graphicsDevice, CameraSystem cameraSystem)
         {
@@ -30,6 +32,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public void Update(World world, float deltaTime)
         {
+            // Art styles other than CLASSIC draw through the styled renderer (Presentation/).
+            var style = DigArtStyles.GetActive(world);
+            if (style.UsesStyledRenderer)
+            {
+                (_styled ??= new DigStyledTerrainRenderer(_spriteBatch.GraphicsDevice)).Sync(world, style);
+                return;
+            }
+
             if (!DigWorldUtils.TryGetWorld(world, out var worldEntity, out var digWorld))
                 return;
 
@@ -38,6 +48,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public void Draw(World world)
         {
+            var style = DigArtStyles.GetActive(world);
+            if (style.UsesStyledRenderer)
+            {
+                (_styled ??= new DigStyledTerrainRenderer(_spriteBatch.GraphicsDevice)).Draw(world, style, _spriteBatch, _cameraSystem.GetViewMatrix(world));
+                return;
+            }
+
             if (!DigWorldUtils.TryGetWorld(world, out var worldEntity, out var digWorld))
                 return;
 
