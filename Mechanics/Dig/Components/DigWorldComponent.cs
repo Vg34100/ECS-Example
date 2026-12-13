@@ -13,7 +13,11 @@ namespace ECS_Base.Mechanics.Dig.Components
         Stone = 6,
         Andesite = 7,
         Diorite = 8,
-        Granite = 9
+        Granite = 9,
+        /// <summary>MAGMA DEEP hazard: solid, burns on touch, only bombs clear it.</summary>
+        Magma = 10,
+        /// <summary>MAGMA DEEP ore: worth the most gold; hard (drill needs a hardened bit).</summary>
+        Crystal = 11
     }
 
     public enum DigWallType : byte
@@ -41,6 +45,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int ChunkRows;
         public float SettleTimer;
         public int Seed;
+        /// <summary>Chunks the collapse pass must look at next tick (cells changed in or next to them). Separate from the render dirty flags.</summary>
+        public bool[] SettleChunks;
 
         public DigWorldComponent(int width, int height, int surfaceY, byte[] cells, byte[] wallCells, int seed)
         {
@@ -56,6 +62,20 @@ namespace ECS_Base.Mechanics.Dig.Components
             Array.Fill(DirtyChunks, true);
             SettleTimer = 0f;
             Seed = seed;
+            SettleChunks = new bool[ChunkColumns * ChunkRows];
+            Array.Fill(SettleChunks, true);
+        }
+
+        /// <summary>A cell changed at (x, y): the collapse pass re-checks the chunks around it (support reaches 4 cells).</summary>
+        public void MarkSettle(int x, int y)
+        {
+            if (SettleChunks == null || SettleChunks.Length != ChunkColumns * ChunkRows)
+                SettleChunks = new bool[ChunkColumns * ChunkRows];
+            int c0 = Math.Clamp((x - 4) / ChunkSize, 0, ChunkColumns - 1), c1 = Math.Clamp((x + 4) / ChunkSize, 0, ChunkColumns - 1);
+            int r0 = Math.Clamp((y - 4) / ChunkSize, 0, ChunkRows - 1), r1 = Math.Clamp((y + 1) / ChunkSize, 0, ChunkRows - 1);
+            for (int r = r0; r <= r1; r++)
+                for (int c = c0; c <= c1; c++)
+                    SettleChunks[r * ChunkColumns + c] = true;
         }
 
         public int Index(int x, int y) => (y * Width) + x;

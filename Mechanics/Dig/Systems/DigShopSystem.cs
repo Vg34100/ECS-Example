@@ -3,22 +3,38 @@ using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.UI.Components;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
+    /// <summary>
+    /// Terminals and shops. Surface lift: EXTRACT (bank 100%, objective reward, end the run; CONTRACT only once the
+    /// quota is met). Relays: bank carried gold at their rate and iron at 100% without ending the run. Shops: three
+    /// wares each, paid with carried gold (gold spent here is gold not banked).
+    /// </summary>
     public class DigShopSystem
     {
         private KeyboardState _previousKeyboard;
         private GamePadState _previousGamePad;
+        private readonly System.Func<DigMetaState> _meta;
+
+        public DigShopSystem(System.Func<DigMetaState> meta = null) { _meta = meta; }
 
         public void Update(World world)
         {
+            if (!DigWorldUtils.TryGetRun(world, out var runEntity, out var run) || run.Ended || ScreenBlocked(world))
+            {
+                _previousKeyboard = InputDevices.Keyboard();
+                _previousGamePad = InputDevices.GamePad();
+                return;
+            }
             var keyboard = InputDevices.Keyboard();
             var gamePad = InputDevices.GamePad();
             bool interactPressed = (keyboard.IsKeyDown(Keys.F) && _previousKeyboard.IsKeyUp(Keys.F)) ||
@@ -36,7 +52,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             DigPlayerComponent player = default;
             StatsComponent stats = default;
             Rectangle playerBounds = Rectangle.Empty;
-            foreach (var entity in world.Query<DigPlayerComponent, PositionComponent, ColliderComponent, StatsComponent>())
+            foreach (var entity in world.Query<DigPlayerComponent, PositionComponent, ColliderComponent, StatsComponent>().ToList())
             {
                 playerEntity = entity;
                 player = world.GetComponent<DigPlayerComponent>(entity);
@@ -54,8 +70,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             Entity modalEntity = null;
             UIModalStateComponent modalState = default;
-            foreach (var entity in world.Query<UIModalStateComponent>())
+            foreach (var entity in world.Query<UIModalStateComponent>().ToList())
             {
+                if (world.GetComponent<UIModalStateComponent>(entity).ScreenId != "Shop")
+                    continue;
                 modalEntity = entity;
                 modalState = world.GetComponent<UIModalStateComponent>(entity);
                 break;
@@ -63,7 +81,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             Entity menuEntity = null;
             UISelectionMenuComponent shopMenu = default;
-            foreach (var entity in world.Query<UISelectionMenuComponent>())
+            foreach (var entity in world.Query<UISelectionMenuComponent>().ToList())
             {
                 var candidate = world.GetComponent<UISelectionMenuComponent>(entity);
                 if (candidate.Title != "Shop")
@@ -96,7 +114,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     if (interactPressed && shopMenu.EntryEntityIds != null && shopMenu.SelectedIndex < shopMenu.EntryEntityIds.Length)
                     {
                         int targetId = shopMenu.EntryEntityIds[shopMenu.SelectedIndex];
-                        foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent, ShapeComponent>())
+                        foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent, ShapeComponent>().ToList())
                         {
                             if (entity.Id != targetId)
                                 continue;
@@ -107,7 +125,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                             {
                                 player.Gold -= item.Cost;
                                 item.Purchased = true;
-                                ApplyUpgrade(ref player, ref stats, item.Type);
+                                ApplyItem(ref player, ref stats, item.Type);
                                 shape.Color = GetItemColor(item.Type, true, false);
                                 DigFeedbackUtils.TriggerRewardBurst(world, GetEntityCenter(world, entity), GetItemColor(item.Type, false, false), 9);
                                 world.AddComponent(playerEntity, player);
@@ -127,7 +145,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 return;
             }
 
-            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent, ShapeComponent>())
+            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent, ShapeComponent>().ToList())
             {
                 var item = world.GetComponent<DigShopItemComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
@@ -143,7 +161,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.AddComponent(entity, shape);
             }
 
-            if (interactPressed && modalEntity != null && menuEntity != null)
+            // Banking wins over browsing: a relay in reach with something to bank (or the lift) takes the F press.
+            bool depositAction = false;
+            foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent>())
+            {
+                var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
+                var reach = new Rectangle(bounds.X - 10, bounds.Y - 10, bounds.Width + 20, bounds.Height + 20);
+                if (reach.Intersects(playerBounds) && (world.GetComponent<DigDepositPointComponent>(entity).IsSurface || player.Gold > 0 || player.Iron > 0))
+                    depositAction = true;
+            }
+
+            if (interactPressed && !depositAction && modalEntity != null && menuEntity != null)
             {
                 var nearbyShopItems = GetNearbyShopItems(world, playerBounds);
                 if (nearbyShopItems.Count > 0)
@@ -159,7 +187,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
             }
 
-            foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent, ShapeComponent>())
+            foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent, ShapeComponent>().ToList())
             {
                 var deposit = world.GetComponent<DigDepositPointComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
@@ -170,14 +198,34 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 bool near = interactionBounds.Intersects(playerBounds);
                 shape.Color = near ? new Color(180, 255, 220) : new Color(90, 220, 170);
 
-                if (near && interactPressed && player.Gold > 0)
+                if (near && interactPressed)
                 {
-                    int carried = player.Gold;
-                    int paid = System.Math.Max(1, (int)System.MathF.Floor(player.Gold * deposit.ConversionRate));
-                    player.DebtPaid = System.Math.Min(player.DebtTarget, player.DebtPaid + paid);
-                    player.Gold = 0;
-                    DigFeedbackUtils.TriggerRewardBurst(world, new Vector2(bounds.Center.X, bounds.Y - 2), deposit.IsSurface ? new Color(140, 255, 215) : new Color(145, 215, 255), System.Math.Clamp(6 + (carried / 8), 8, 18));
-                    world.AddComponent(playerEntity, player);
+                    var center = new Vector2(bounds.Center.X, bounds.Y - 2);
+                    var meta = run.Mode == DigMode.Main ? _meta?.Invoke() : null;
+                    if (deposit.IsSurface)
+                    {
+                        if (run.Mode == DigMode.Dive)
+                            DigFeedbackUtils.Announce(world, "NO WAY BACK UP  -  DIVE!");
+                        else if (run.Mode == DigMode.Contract && !DigVariantRules.QuotaMet(run, player))
+                            DigFeedbackUtils.Announce(world, $"QUOTA NOT MET  -  {run.GoldBanked + player.Gold}/{run.Quota} GOLD");
+                        else
+                        {
+                            int carried = player.Gold + player.Iron;
+                            DigRunRules.Extract(meta, ref player, ref run);
+                            DigFeedbackUtils.TriggerRewardBurst(world, center, new Color(140, 255, 215), System.Math.Clamp(8 + carried / 8, 10, 24));
+                            world.AddComponent(playerEntity, player);
+                            world.AddComponent(runEntity, run);
+                        }
+                    }
+                    else if (player.Gold > 0 || player.Iron > 0)
+                    {
+                        int carried = player.Gold;
+                        var result = DigRunRules.Deposit(meta, ref player, ref run, deposit.ConversionRate);
+                        DigFeedbackUtils.TriggerRewardBurst(world, center, new Color(145, 215, 255), System.Math.Clamp(6 + (carried / 8), 8, 18));
+                        DigFeedbackUtils.Announce(world, $"BANKED {result.DebtPaid} GOLD ({(int)System.MathF.Round(deposit.ConversionRate * 100f)}%)  +{result.IronIn} IRON");
+                        world.AddComponent(playerEntity, player);
+                        world.AddComponent(runEntity, run);
+                    }
                 }
 
                 world.AddComponent(entity, shape);
@@ -190,7 +238,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private static List<Entity> GetNearbyShopItems(World world, Rectangle playerBounds)
         {
             var anchorItems = new List<(Entity entity, Rectangle bounds)>();
-            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
+            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>().ToList())
             {
                 var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
                 var interactionBounds = new Rectangle(bounds.X - 12, bounds.Y - 12, bounds.Width + 24, bounds.Height + 24);
@@ -203,7 +251,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 return items;
 
             var anchor = anchorItems[0].bounds;
-            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
+            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>().ToList())
             {
                 var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
                 if (System.Math.Abs(bounds.Center.Y - anchor.Center.Y) <= 8 &&
@@ -249,38 +297,58 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return new Vector2(bounds.Center.X, bounds.Center.Y);
         }
 
-        private static void ApplyUpgrade(ref DigPlayerComponent player, ref StatsComponent stats, DigShopItemType type)
+        public static void ApplyItem(ref DigPlayerComponent player, ref StatsComponent stats, DigShopItemType type)
         {
             switch (type)
             {
                 case DigShopItemType.DrillMod:
                     player.HasDrillMod = true;
                     player.DrillTimer = 0f;
+                    player.DrillInterval *= 0.75f;
                     player.DrillRadius = System.Math.Min(player.DrillRadius + 1, 5);
                     break;
                 case DigShopItemType.BombPack:
                     player.HasBombPack = true;
-                    player.BombRadius = System.Math.Min(player.BombRadius + 2, 16);
+                    player.Bombs += 3;
                     player.BombCooldown = 0f;
                     break;
                 case DigShopItemType.ReinforcedSuit:
-                    if (!player.HasReinforcedSuit)
-                    {
-                        player.HasReinforcedSuit = true;
-                        stats.MaxHealth += 1f;
-                        stats.Health = System.Math.Min(stats.Health + 1f, stats.MaxHealth);
-                    }
+                    player.HasReinforcedSuit = true;
+                    stats.MaxHealth += 1f;
+                    stats.Health = System.Math.Min(stats.Health + 1f, stats.MaxHealth);
+                    break;
+                case DigShopItemType.PatchKit:
+                    stats.Health = System.Math.Min(stats.Health + 2f, stats.MaxHealth);
+                    break;
+                case DigShopItemType.LanternOil:
+                    player.LanternRadius += 20f;
+                    break;
+                case DigShopItemType.SatchelStrap:
+                    player.CarryCap += 80;
                     break;
             }
         }
 
-        private static Color GetItemColor(DigShopItemType type, bool purchased, bool near)
+        private static bool ScreenBlocked(World world)
+        {
+            foreach (var e in world.Query<DigScreenComponent>())
+            {
+                var screen = world.GetComponent<DigScreenComponent>(e);
+                return screen.Screen != DigScreen.Run || screen.Paused;
+            }
+            return false;
+        }
+
+        public static Color GetItemColor(DigShopItemType type, bool purchased, bool near)
         {
             Color baseColor = type switch
             {
                 DigShopItemType.DrillMod => new Color(100, 180, 255),
                 DigShopItemType.BombPack => new Color(255, 140, 80),
                 DigShopItemType.ReinforcedSuit => new Color(160, 220, 120),
+                DigShopItemType.PatchKit => new Color(255, 110, 120),
+                DigShopItemType.LanternOil => new Color(255, 236, 140),
+                DigShopItemType.SatchelStrap => new Color(200, 160, 110),
                 _ => Color.White
             };
 
@@ -298,6 +366,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigShopItemType.DrillMod => "Drill Mod",
                 DigShopItemType.BombPack => "Bomb Pack",
                 DigShopItemType.ReinforcedSuit => "Reinforced Suit",
+                DigShopItemType.PatchKit => "Patch Kit",
+                DigShopItemType.LanternOil => "Lantern Oil",
+                DigShopItemType.SatchelStrap => "Satchel Strap",
                 _ => type.ToString()
             };
         }
@@ -312,6 +383,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigShopItemType.DrillMod => $"{item.Cost}g\nFaster cuts",
                 DigShopItemType.BombPack => $"{item.Cost}g\nLarger blast",
                 DigShopItemType.ReinforcedSuit => $"{item.Cost}g\nExtra hit",
+                DigShopItemType.PatchKit => $"{item.Cost}g\nHeal 2",
+                DigShopItemType.LanternOil => $"{item.Cost}g\nWider light",
+                DigShopItemType.SatchelStrap => $"{item.Cost}g\nCarry +80",
                 _ => "No description."
             };
         }
@@ -323,6 +397,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigShopItemType.DrillMod => UIIconType.Drill,
                 DigShopItemType.BombPack => UIIconType.Bomb,
                 DigShopItemType.ReinforcedSuit => UIIconType.Mushroom,
+                DigShopItemType.PatchKit => UIIconType.Star,
+                DigShopItemType.LanternOil => UIIconType.Star,
+                DigShopItemType.SatchelStrap => UIIconType.Coin,
                 _ => UIIconType.Star
             };
         }

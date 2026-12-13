@@ -56,6 +56,16 @@ namespace ECS_Base
         public SpriteSystem SpriteSystem { get; set; }
         public GraphicsDeviceManager GraphicsDeviceManager => _graphics;
 
+        /// <summary>
+        /// Draw-order hooks for configs that use the standard render stack (set <see cref="CameraSystem"/>): systems here
+        /// are added after the world layers (shapes, sprites, icons, rotated rects) and before the UI, e.g. a darkness
+        /// overlay that must cover entities but not the HUD. Cleared on restart; fill them in Initialize.
+        /// </summary>
+        public System.Collections.Generic.List<object> WorldOverlaySystems { get; } = new System.Collections.Generic.List<object>();
+
+        /// <summary>Like <see cref="WorldOverlaySystems"/>, but added after the UI (full-screen menus over the HUD).</summary>
+        public System.Collections.Generic.List<object> ScreenOverlaySystems { get; } = new System.Collections.Generic.List<object>();
+
         public Game1(IGameConfig config, PlaytestSession playtest = null)
         {
             _config = config;
@@ -174,6 +184,8 @@ namespace ECS_Base
             }
 
             CameraSystem = null;
+            WorldOverlaySystems.Clear();
+            ScreenOverlaySystems.Clear();
             LevelManagerSystem = null;
             CollisionSystem = null;
             SpriteSystem = null;
@@ -263,9 +275,12 @@ namespace ECS_Base
                 _systemManager.AddSystem(new WorldIconSystem(_spriteBatch, GraphicsDevice, CameraSystem));
                 _systemManager.AddSystem(new RotatedRectSystem(_spriteBatch, GraphicsDevice, CameraSystem));
 
+                foreach (var overlay in WorldOverlaySystems) _systemManager.AddSystem(overlay);
+
                 // UI should render after world systems
                 _uiSystem = new UISystem(GraphicsDevice, _spriteBatch, _font);
                 _systemManager.AddSystem(_uiSystem);
+                foreach (var overlay in ScreenOverlaySystems) _systemManager.AddSystem(overlay);
             }
 
             // Load levels if level manager exists (platformer config)

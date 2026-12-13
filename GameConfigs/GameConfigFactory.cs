@@ -25,6 +25,8 @@ namespace ECS_Base.GameConfigs
                 "pikmin" => new Pikmin3DConfig(),
                 "pikmin3d" => new Pikmin3DConfig(),
                 "dig" => new DigDemoConfig(),
+                "dig-dive" => new DigDemoConfig(ECS_Base.Mechanics.Dig.Data.DigMode.Dive),
+                "dig-contract" => new DigDemoConfig(ECS_Base.Mechanics.Dig.Data.DigMode.Contract),
                 "platform" => new PlatformerPrototypeConfig(),
                 "topdown" => new TopDownShooterConfig(),
                 "hike" => new HikeConfig(),

@@ -41,6 +41,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 return new Color(8, 26, 40);
             }
 
+            if (DigSpecialCellShading.IsSpecial(cell))
+                return DigSpecialCellShading.Shade(c, cell, x, y, lineLook: true);
+
             if (cell == DigCellType.Gold || cell == DigCellType.Iron)
             {
                 bool gold = cell == DigCellType.Gold;

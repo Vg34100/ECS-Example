@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
@@ -23,7 +24,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (DigFeedbackUtils.IsHitStopActive(world))
                 return;
 
-            if (UIStateUtils.IsGameplayBlocked(world))
+            if (DigFlowSystem.BlocksGameplay(world))
                 return;
 
             if (!DigWorldUtils.TryGetWorld(world, out var _, out var digWorld))
@@ -42,7 +43,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 break;
             }
 
-            foreach (var entity in world.Query<DigBatComponent, PositionComponent, VelocityComponent, ColliderComponent>())
+            foreach (var entity in world.Query<DigBatComponent, PositionComponent, VelocityComponent, ColliderComponent>().ToList())
             {
                 var bat = world.GetComponent<DigBatComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
@@ -84,7 +85,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     var batBounds = DigWorldUtils.GetBounds(position, collider);
                     if (batBounds.Intersects(playerBounds))
                     {
-                        float damage = _statsSystem.ApplyDamage(world, playerEntity, 1f, entity);
+                        float damage = DigCombat.HurtPlayer(world, _statsSystem, playerEntity, 1f, "a cave bat", entity);
                         if (damage > 0f)
                         {
                             Vector2 away = playerCenter - new Vector2(batBounds.Center.X, batBounds.Center.Y);

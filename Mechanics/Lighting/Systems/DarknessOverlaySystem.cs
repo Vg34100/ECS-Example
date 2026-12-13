@@ -41,7 +41,7 @@ namespace ECS_Base.Mechanics.Lighting.Systems
             Matrix inverse = Matrix.Invert(view);
             Vector2 a = Vector2.Transform(Vector2.Zero, inverse);
             Vector2 b = Vector2.Transform(new Vector2(viewport.Width, viewport.Height), inverse);
-            float cell = Math.Max(8f, darkness.CellSize);
+            float cell = Math.Max(2f, darkness.CellSize); // Dig uses small cells at its close zoom (Vector keeps its 24)
             float left = MathF.Floor(Math.Min(a.X, b.X) / cell) * cell - cell;
             float top = MathF.Floor(Math.Min(a.Y, b.Y) / cell) * cell - cell;
             int columns = Math.Clamp((int)MathF.Ceiling((Math.Abs(b.X - a.X) + cell * 2f) / cell) + 1, 2, 180);

@@ -1,0 +1,82 @@
+using ECS_Base.Mechanics.Dig.Data;
+
+namespace ECS_Base.Mechanics.Dig.Components
+{
+    /// <summary>
+    /// One run (world singleton): mode, seed, clock, deepest point, what was banked, the objective and how it ended.
+    /// Variant loops keep their clocks here too (DIVE oxygen and perks, CONTRACT quota and timer).
+    /// </summary>
+    public struct DigRunComponent
+    {
+        public DigMode Mode;
+        public int Seed;
+        public float Time;
+        public float MaxDepth;
+        public DigRunOutcome Outcome;
+        public string Cause;
+        /// <summary>Who hurt the player last (the death cause if that hit kills).</summary>
+        public string LastHurtCause;
+        public int GoldBanked;
+        public int IronBanked;
+        public int RelicsBanked;
+        public int GoldLost;
+        public int Kills;
+
+        public DigObjectiveType Objective;
+        /// <summary>Depth objective: the target depth in world pixels below the surface.</summary>
+        public float ObjectiveDepth;
+        public bool ObjectiveDone;
+        public bool ObjectiveRewarded;
+
+        // DIVE
+        public float Oxygen;
+        public float OxygenMax;
+        public float NextPerkDepth;
+        public int PerkOptionA, PerkOptionB, PerkOptionC;
+        public bool PerkPending;
+        public int PerksTaken;
+
+        // CONTRACT
+        public int Quota;
+        public float TimeLimit;
+        public int ContractLevel;
+
+        public bool Ended => Outcome != DigRunOutcome.None;
+
+        public DigRunComponent(DigMode mode, int seed)
+        {
+            this = default;
+            Mode = mode;
+            Seed = seed;
+            Cause = string.Empty;
+            LastHurtCause = "the dark";
+            ContractLevel = 1;
+        }
+    }
+
+    /// <summary>Screen flow state (world singleton): which screen is up, menu cursor, pause.</summary>
+    public struct DigScreenComponent
+    {
+        public DigScreen Screen;
+        public DigMode Mode;
+        public int MenuIndex;
+        public bool Paused;
+        public int PauseIndex;
+        /// <summary>Seconds on the current screen (ignores input for the first moment after a switch).</summary>
+        public float ScreenTime;
+        public string Notice;
+        public float NoticeTime;
+        /// <summary>Hub: the seed of the next run (its objective is previewed).</summary>
+        public int NextSeed;
+        /// <summary>CONTRACT chain position for the next run.</summary>
+        public int Level;
+
+        public DigScreenComponent(DigScreen screen, DigMode mode)
+        {
+            this = default;
+            Screen = screen;
+            Mode = mode;
+            Notice = string.Empty;
+        }
+    }
+}

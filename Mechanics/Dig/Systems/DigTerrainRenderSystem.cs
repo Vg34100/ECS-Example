@@ -250,6 +250,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigCellType.Gold => new Color(212 + (shade * 2), 166 + shade, 45),
                 DigCellType.Iron => new Color(142 + shade, 105 + shade, 84 + shade),
                 DigCellType.Bedrock => new Color(28, 30, 38),
+                DigCellType.Magma => new Color(236 + shade * 2, 92 + shade * 4, 34),
+                DigCellType.Crystal => new Color(120 + shade * 3, 230, 236),
                 _ => Color.Magenta
             };
 

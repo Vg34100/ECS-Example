@@ -33,29 +33,13 @@ namespace ECS_Base.Mechanics.Camera.Systems
 
             if (targetEntity != null && world.TryGetComponent<PositionComponent>(targetEntity, out var targetPos))
             {
-                // Dynamic Camera Zoom Calculation:
-                // Do NOT zoom on vertical jumps/falls! ONLY zoom during sustained high horizontal speed or summit lookout.
-                float targetZoom = 0.95f;
-                float horizontalSpeed = 0f;
-
-                if (world.TryGetComponent<VelocityComponent>(targetEntity, out var playerVel))
+                // Dynamic zoom is opt-in (Hike adds CameraAutoZoomComponent); other cameras keep their zoom.
+                if (world.TryGetComponent<CameraAutoZoomComponent>(cameraEntity, out var autoZoom))
                 {
-                    horizontalSpeed = MathF.Abs(playerVel.Value.X);
+                    float horizontalSpeed = world.TryGetComponent<VelocityComponent>(targetEntity, out var playerVel) ? MathF.Abs(playerVel.Value.X) : 0f;
+                    float targetZoom = autoZoom.TargetFor(targetPos.Value.X, targetPos.Value.Y, horizontalSpeed);
+                    camera.Zoom = MathHelper.Lerp(camera.Zoom, targetZoom, deltaTime * autoZoom.Rate);
                 }
-
-                if (horizontalSpeed > 460f || targetPos.Value.Y < -1200f)
-                {
-                    // Gentle Zoom OUT for sustained high horizontal launch or summit lookout
-                    targetZoom = 0.78f;
-                }
-                else if (targetPos.Value.X > 1700f && targetPos.Value.Y > -300f && targetPos.Value.Y < 380f)
-                {
-                    // Gentle Zoom IN inside crystal cavern
-                    targetZoom = 1.10f;
-                }
-
-                // Ultra-smooth, slow zoom transition (eliminates jarring jump jerks)
-                camera.Zoom = MathHelper.Lerp(camera.Zoom, targetZoom, deltaTime * 0.9f);
 
                 // Smooth floaty camera lag tracking
                 camera.TargetPosition = targetPos.Value - (_screenCenter / camera.Zoom) + (camera.Offset / camera.Zoom);
@@ -70,6 +54,39 @@ namespace ECS_Base.Mechanics.Camera.Systems
 
                 world.AddComponent(cameraEntity, camera);
             }
+        }
+
+        /// <summary>
+        /// Game-frame point (1280x720 virtual pixels, what <see cref="Input.InputDevices.Mouse"/> returns) to world
+        /// coordinates through the active camera's real transform (position, zoom and shake). Use it for mouse aim.
+        /// </summary>
+        public static Vector2 ScreenToWorld(World world, Vector2 screen)
+        {
+            if (!TryGetView(world, out var view, out float zoom)) return screen;
+            return screen / zoom + view;
+        }
+
+        /// <summary>World point to game-frame point (inverse of <see cref="ScreenToWorld"/>).</summary>
+        public static Vector2 WorldToScreen(World world, Vector2 point)
+        {
+            if (!TryGetView(world, out var view, out float zoom)) return point;
+            return (point - view) * zoom;
+        }
+
+        private static bool TryGetView(World world, out Vector2 view, out float zoom)
+        {
+            foreach (var entity in world.Query<CameraComponent>())
+            {
+                var camera = world.GetComponent<CameraComponent>(entity);
+                if (!camera.IsActive) continue;
+                view = camera.Position;
+                if (world.TryGetComponent<CameraShakeComponent>(entity, out var shake)) view += shake.Offset;
+                zoom = camera.Zoom <= 0.0001f ? 1f : camera.Zoom;
+                return true;
+            }
+            view = Vector2.Zero;
+            zoom = 1f;
+            return false;
         }
 
         public Matrix GetViewMatrix(World world)

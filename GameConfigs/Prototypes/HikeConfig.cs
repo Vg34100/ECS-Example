@@ -98,6 +98,8 @@ namespace ECS_Base.GameConfigs.Prototypes
                 dampeningThreshold: 2f
             ));
             world.AddComponent(camera, new CameraShakeComponent(maxOffset: 16f, decayRate: 2.5f));
+            // Hike's dynamic zoom (wide on fast launches / the summit, close in the crystal cavern): opt-in per camera.
+            world.AddComponent(camera, CameraAutoZoomComponent.Hike);
 
             // Register UI & Presentation Systems
             SpriteFont font = null;

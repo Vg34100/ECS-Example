@@ -51,6 +51,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             if (cell == DigCellType.Empty)
                 return Air(c, x, y, d, h);
 
+            if (DigSpecialCellShading.IsSpecial(cell))
+                return DigSpecialCellShading.Shade(c, cell, x, y, lineLook: false);
+
             if (cell == DigCellType.Gold || cell == DigCellType.Iron)
             {
                 bool gold = cell == DigCellType.Gold;

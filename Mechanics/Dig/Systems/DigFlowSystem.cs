@@ -1,0 +1,330 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
+using ECS_Base.Mechanics.Input;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.UI.Components;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+
+namespace ECS_Base.Mechanics.Dig.Systems
+{
+    /// <summary>
+    /// Dig's screen flow: title, prison hub (upgrades), run (pause), run summary, win (sentence served).
+    /// Screens that need a different world (title, hub, a new run) go through <see cref="IDigHost.Request"/>, which
+    /// rebuilds the world; pause, summary, win and the DIVE perk pick are overlays on the run world. Gameplay is
+    /// blocked through a UIModalStateComponent (<see cref="ScreenModalId"/>) kept in sync here. Real time.
+    /// </summary>
+    public class DigFlowSystem : IRealtimeSystem
+    {
+        public const string ScreenModalId = "DigScreen";
+        private readonly IDigHost _host;
+        private readonly Func<DigMetaState> _meta;
+        private readonly Action _save;
+        private KeyboardState _previousKeyboard;
+        private MouseState _previousMouse;
+        private GamePadState _previousGamePad;
+        private bool _hasPrevious;
+
+        public DigFlowSystem(IDigHost host, Func<DigMetaState> meta, Action save)
+        {
+            _host = host;
+            _meta = meta;
+            _save = save;
+        }
+
+        public static bool BlocksGameplay(World world)
+        {
+            foreach (var e in world.Query<DigScreenComponent>())
+            {
+                var screen = world.GetComponent<DigScreenComponent>(e);
+                if (screen.Screen != DigScreen.Run || screen.Paused) return true;
+            }
+            foreach (var e in world.Query<DigRunComponent>())
+                if (world.GetComponent<DigRunComponent>(e).PerkPending) return true;
+            return ECS_Base.Mechanics.UI.Systems.UIStateUtils.IsGameplayBlocked(world);
+        }
+
+        public void Update(World world, float deltaTime)
+        {
+            var keyboard = InputDevices.Keyboard();
+            var mouse = InputDevices.Mouse();
+            var pad = InputDevices.GamePad();
+            if (!_hasPrevious) { _previousKeyboard = keyboard; _previousMouse = mouse; _previousGamePad = pad; _hasPrevious = true; }
+
+            Entity screenEntity = null;
+            foreach (var e in world.Query<DigScreenComponent>()) { screenEntity = e; break; }
+            if (screenEntity != null)
+            {
+                var screen = world.GetComponent<DigScreenComponent>(screenEntity);
+                screen.ScreenTime += deltaTime;
+                screen.NoticeTime = Math.Max(0f, screen.NoticeTime - deltaTime);
+                var input = new MenuInput(keyboard, _previousKeyboard, mouse, _previousMouse, pad, _previousGamePad, screen.ScreenTime > 0.25f);
+                Step(world, ref screen, input);
+                world.AddComponent(screenEntity, screen);
+                SyncModal(world, screen);
+            }
+
+            _previousKeyboard = keyboard;
+            _previousMouse = mouse;
+            _previousGamePad = pad;
+        }
+
+        /// <summary>Menu input for one frame (edge-triggered), from keyboard, mouse or pad.</summary>
+        public readonly struct MenuInput
+        {
+            public readonly bool Up, Down, Left, Right, Confirm, Back, Pause, PointerMoved, Click;
+            public readonly Point Pointer;
+            public readonly int Number;
+
+            public MenuInput(KeyboardState k, KeyboardState pk, MouseState m, MouseState pm, GamePadState g, GamePadState pg, bool enabled)
+            {
+                bool P(Keys key) => enabled && k.IsKeyDown(key) && pk.IsKeyUp(key);
+                bool B(Buttons b) => enabled && g.IsConnected && g.IsButtonDown(b) && pg.IsButtonUp(b);
+                Up = P(Keys.W) || P(Keys.Up) || B(Buttons.DPadUp) || B(Buttons.LeftThumbstickUp);
+                Down = P(Keys.S) || P(Keys.Down) || B(Buttons.DPadDown) || B(Buttons.LeftThumbstickDown);
+                Left = P(Keys.A) || P(Keys.Left) || B(Buttons.DPadLeft);
+                Right = P(Keys.D) || P(Keys.Right) || B(Buttons.DPadRight);
+                Confirm = P(Keys.Enter) || P(Keys.Space) || B(Buttons.A);
+                Back = P(Keys.Escape) || B(Buttons.B);
+                Pause = P(Keys.Escape) || P(Keys.P) || B(Buttons.Start);
+                Pointer = new Point(m.X, m.Y);
+                PointerMoved = m.X != pm.X || m.Y != pm.Y;
+                Click = enabled && m.LeftButton == ButtonState.Pressed && pm.LeftButton == ButtonState.Released;
+                Number = P(Keys.D1) ? 1 : P(Keys.D2) ? 2 : P(Keys.D3) ? 3 : 0;
+            }
+        }
+
+        public void Step(World world, ref DigScreenComponent screen, MenuInput input)
+        {
+            var meta = _meta();
+            switch (screen.Screen)
+            {
+                case DigScreen.Title: StepTitle(ref screen, input); break;
+                case DigScreen.Hub: StepHub(ref screen, input, meta); break;
+                case DigScreen.Run: StepRun(world, ref screen, input, meta); break;
+                case DigScreen.Summary: StepSummary(world, ref screen, input, meta); break;
+                case DigScreen.Win: StepWin(ref screen, input, meta); break;
+            }
+        }
+
+        private static int Navigate(ref DigScreenComponent screen, MenuInput input, int count, Func<int, Rectangle> row, out bool clicked)
+        {
+            clicked = false;
+            if (count <= 0) return -1;
+            if (input.Up) screen.MenuIndex = (screen.MenuIndex - 1 + count) % count;
+            if (input.Down) screen.MenuIndex = (screen.MenuIndex + 1) % count;
+            screen.MenuIndex = Math.Clamp(screen.MenuIndex, 0, count - 1);
+            int hover = DigMenus.HitTest(Enumerable.Range(0, count).Select(row), input.Pointer);
+            if (hover >= 0 && input.PointerMoved) screen.MenuIndex = hover;
+            if (input.Click && hover >= 0) { screen.MenuIndex = hover; clicked = true; }
+            return screen.MenuIndex;
+        }
+
+        private void StepTitle(ref DigScreenComponent screen, MenuInput input)
+        {
+            int index = Navigate(ref screen, input, DigMenus.Title.Length, i => DigMenus.Row(DigScreen.Title, i), out bool clicked);
+            if (!(input.Confirm || clicked)) return;
+            switch (index)
+            {
+                case 0: _host.Request(new DigScreenRequest(DigScreen.Hub, DigMode.Main)); break;
+                case 1: _host.Request(new DigScreenRequest(DigScreen.Run, DigMode.Dive)); break;
+                case 2: _host.Request(new DigScreenRequest(DigScreen.Run, DigMode.Contract, 0, 1)); break;
+                case 3: _host.Quit(); break;
+            }
+        }
+
+        private void StepHub(ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
+        {
+            if (meta.SentenceServed) { screen.Screen = DigScreen.Win; screen.MenuIndex = 0; screen.ScreenTime = 0f; return; }
+            int index = Navigate(ref screen, input, DigMenus.HubCount, i => DigMenus.Row(DigScreen.Hub, i), out bool clicked);
+            if (input.Back) { _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Main)); return; }
+            if (!(input.Confirm || clicked)) return;
+            if (index < DigMenus.HubStartIndex)
+            {
+                var upgrade = DigUpgrades.All[index];
+                int cost = DigRunRules.NextCost(meta, upgrade);
+                if (cost < 0) Notice(ref screen, $"{upgrade.Name} IS MAXED");
+                else if (DigRunRules.BuyUpgrade(meta, upgrade.Id)) { Notice(ref screen, $"{upgrade.Name} RANK {meta.RankOf(upgrade.Id)}"); _save(); }
+                else Notice(ref screen, upgrade.Currency == DigCurrency.Iron ? "NOT ENOUGH IRON" : "NOT ENOUGH RELICS");
+            }
+            else if (index == DigMenus.HubStartIndex)
+                _host.Request(new DigScreenRequest(DigScreen.Run, DigMode.Main, screen.NextSeed));
+            else
+                _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Main));
+        }
+
+        private static void Notice(ref DigScreenComponent screen, string text)
+        {
+            screen.Notice = text;
+            screen.NoticeTime = 1.6f;
+        }
+
+        private void StepRun(World world, ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
+        {
+            if (!TryGetRun(world, out var runEntity, out var run)) return;
+
+            if (run.Ended)
+            {
+                FinishRun(world, run, meta);
+                screen.Screen = DigScreen.Summary;
+                screen.Paused = false;
+                screen.MenuIndex = 0;
+                screen.ScreenTime = 0f;
+                return;
+            }
+
+            if (run.PerkPending)
+            {
+                StepPerkPick(world, runEntity, ref run, input);
+                return;
+            }
+
+            bool shopOpen = false;
+            foreach (var e in world.Query<UIModalStateComponent>())
+            {
+                var modal = world.GetComponent<UIModalStateComponent>(e);
+                if (modal.ScreenId == "Shop" && modal.IsOpen) shopOpen = true;
+            }
+
+            if (!screen.Paused)
+            {
+                if (input.Pause && !shopOpen) { screen.Paused = true; screen.PauseIndex = 0; }
+                return;
+            }
+
+            if (input.Back) { screen.Paused = false; return; }
+            int count = DigMenus.Pause.Length;
+            if (input.Up) screen.PauseIndex = (screen.PauseIndex - 1 + count) % count;
+            if (input.Down) screen.PauseIndex = (screen.PauseIndex + 1) % count;
+            int hover = DigMenus.HitTest(Enumerable.Range(0, count).Select(DigMenus.PauseRow), input.Pointer);
+            if (hover >= 0 && input.PointerMoved) screen.PauseIndex = hover;
+            bool clicked = input.Click && hover >= 0;
+            if (clicked) screen.PauseIndex = hover;
+            if (!(input.Confirm || clicked)) return;
+            switch (screen.PauseIndex)
+            {
+                case 0: screen.Paused = false; break;
+                case 1:
+                case 2:
+                    Abandon(world, runEntity, ref run, meta);
+                    if (screen.PauseIndex == 2) { FinishRun(world, run, meta); _host.Request(new DigScreenRequest(DigScreen.Title, run.Mode)); }
+                    else screen.Paused = false; // the summary takes over next frame
+                    break;
+            }
+        }
+
+        private static void Abandon(World world, Entity runEntity, ref DigRunComponent run, DigMetaState meta)
+        {
+            foreach (var p in world.Query<DigPlayerComponent>().ToList())
+            {
+                var player = world.GetComponent<DigPlayerComponent>(p);
+                DigRunRules.Die(run.Mode == DigMode.Main ? meta : null, ref player, ref run, "walked away");
+                world.AddComponent(p, player);
+                break;
+            }
+            run.Outcome = DigRunOutcome.Abandoned;
+            world.AddComponent(runEntity, run);
+        }
+
+        private void StepPerkPick(World world, Entity runEntity, ref DigRunComponent run, MenuInput input)
+        {
+            int choice = input.Number;
+            int hover = DigMenus.HitTest(Enumerable.Range(0, 3).Select(DigMenus.PerkCard), input.Pointer);
+            if (input.Click && hover >= 0) choice = hover + 1;
+            if (choice == 0) return;
+            var perk = (DigPerk)(choice == 1 ? run.PerkOptionA : choice == 2 ? run.PerkOptionB : run.PerkOptionC);
+            foreach (var p in world.Query<DigPlayerComponent, StatsComponent>().ToList())
+            {
+                var player = world.GetComponent<DigPlayerComponent>(p);
+                var stats = world.GetComponent<StatsComponent>(p);
+                DigVariantRules.ApplyPerk(perk, ref player, ref stats, ref run);
+                world.AddComponent(p, player);
+                world.AddComponent(p, stats);
+                break;
+            }
+            world.AddComponent(runEntity, run);
+        }
+
+        /// <summary>Records the run in the meta save (report, records) and saves.</summary>
+        private void FinishRun(World world, DigRunComponent run, DigMetaState meta)
+        {
+            int surface = DigWorldUtils.TryGetWorld(world, out _, out var map) ? map.SurfaceY : 0;
+            var report = DigRunRules.Report(run, surface);
+            Console.WriteLine($"[dig] run ended: {run.Mode} {report.Outcome} cause='{report.Cause}' depth={report.DepthMetres}m time={report.Seconds:0.0}s banked={report.GoldBanked} lost={report.GoldLost} iron={report.IronBanked} objective={report.Objective} done={report.ObjectiveDone}");
+            if (run.Mode == DigMode.Main)
+            {
+                meta.LastRun = report;
+                meta.BestDepthMetres = Math.Max(meta.BestDepthMetres, report.DepthMetres);
+            }
+            else if (run.Mode == DigMode.Dive) meta.DiveBestMetres = Math.Max(meta.DiveBestMetres, report.DepthMetres);
+            else if (run.Mode == DigMode.Contract && run.Outcome == DigRunOutcome.Extracted) meta.ContractBest = Math.Max(meta.ContractBest, run.ContractLevel);
+            _save();
+        }
+
+        private void StepSummary(World world, ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
+        {
+            if (!TryGetRun(world, out _, out var run)) return;
+            var rows = DigMenus.Summary(run, meta);
+            int index = Navigate(ref screen, input, rows.Length, i => DigMenus.Row(DigScreen.Summary, i), out bool clicked);
+            if (!(input.Confirm || clicked) || screen.ScreenTime < 0.8f) return;
+            switch (run.Mode)
+            {
+                case DigMode.Dive:
+                    _host.Request(index == 0 ? new DigScreenRequest(DigScreen.Run, DigMode.Dive) : new DigScreenRequest(DigScreen.Title, DigMode.Dive));
+                    break;
+                case DigMode.Contract:
+                    int next = run.Outcome == DigRunOutcome.Extracted ? run.ContractLevel + 1 : 1;
+                    _host.Request(index == 0 ? new DigScreenRequest(DigScreen.Run, DigMode.Contract, 0, next) : new DigScreenRequest(DigScreen.Title, DigMode.Contract));
+                    break;
+                default:
+                    if (meta.SentenceServed) { screen.Screen = DigScreen.Win; screen.MenuIndex = 0; screen.ScreenTime = 0f; }
+                    else _host.Request(new DigScreenRequest(DigScreen.Hub, DigMode.Main));
+                    break;
+            }
+        }
+
+        private void StepWin(ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
+        {
+            int index = Navigate(ref screen, input, DigMenus.Win.Length, i => DigMenus.Row(DigScreen.Win, i), out bool clicked);
+            if (!(input.Confirm || clicked) || screen.ScreenTime < 1f) return;
+            if (index == 0)
+            {
+                DigRunRules.StartNextSentence(meta);
+                _save();
+                _host.Request(new DigScreenRequest(DigScreen.Hub, DigMode.Main));
+            }
+            else _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Main));
+        }
+
+        private static bool TryGetRun(World world, out Entity entity, out DigRunComponent run)
+        {
+            foreach (var e in world.Query<DigRunComponent>())
+            {
+                entity = e;
+                run = world.GetComponent<DigRunComponent>(e);
+                return true;
+            }
+            entity = null;
+            run = default;
+            return false;
+        }
+
+        private static void SyncModal(World world, DigScreenComponent screen)
+        {
+            bool blocked = screen.Screen != DigScreen.Run || screen.Paused;
+            foreach (var e in world.Query<DigRunComponent>())
+                blocked |= world.GetComponent<DigRunComponent>(e).PerkPending;
+            foreach (var e in world.Query<UIModalStateComponent>())
+            {
+                var modal = world.GetComponent<UIModalStateComponent>(e);
+                if (modal.ScreenId != ScreenModalId || modal.IsOpen == blocked) continue;
+                modal.IsOpen = blocked;
+                world.AddComponent(e, modal);
+            }
+        }
+    }
+}

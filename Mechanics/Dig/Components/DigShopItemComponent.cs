@@ -4,7 +4,10 @@ namespace ECS_Base.Mechanics.Dig.Components
     {
         DrillMod,
         BombPack,
-        ReinforcedSuit
+        ReinforcedSuit,
+        PatchKit,
+        LanternOil,
+        SatchelStrap
     }
 
     public struct DigShopItemComponent

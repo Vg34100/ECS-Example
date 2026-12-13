@@ -59,6 +59,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 return body;
             }
 
+            if (DigSpecialCellShading.IsSpecial(cell))
+                return DigSpecialCellShading.Shade(c, cell, x, y, lineLook: false);
+
             if (cell == DigCellType.Gold || cell == DigCellType.Iron)
                 return Ore(c, cell, x, y, d, h);
 

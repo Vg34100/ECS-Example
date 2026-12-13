@@ -74,13 +74,15 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     {
         private readonly DigArtScenario _scenario;
         private readonly IPlaytestBot _inner;
+        private readonly DigArtStylePreference _preference;
         private bool _applied;
         private float _nextCycle = -1f;
 
-        public DigArtScenarioBot(string scenario, IPlaytestBot inner)
+        public DigArtScenarioBot(string scenario, IPlaytestBot inner, DigArtStylePreference preference = null)
         {
             _scenario = DigArtScenario.Parse(scenario);
             _inner = inner;
+            _preference = preference;
         }
 
         public void Step(World world, float time, float deltaTime, BotInput input)
@@ -93,6 +95,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 if (_scenario.Style.HasValue)
                 {
                     DigArtStyles.Set(world, _scenario.Style.Value);
+                    if (_preference != null) _preference.Kind = _scenario.Style.Value;
                     Console.WriteLine($"[dig-art] scenario style {DigArtStyles.Get(_scenario.Style.Value).Name}");
                 }
             }
@@ -105,6 +108,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     var camera = world.GetComponent<CameraComponent>(e);
                     camera.Zoom = zoom.Value;
                     world.AddComponent(e, camera);
+                    // Dig's own camera eases toward its target: pin that too, or it pulls the zoom back.
+                    if (world.HasComponent<DigCameraComponent>(e))
+                    {
+                        var dig = world.GetComponent<DigCameraComponent>(e);
+                        dig.TargetZoom = zoom.Value;
+                        world.AddComponent(e, dig);
+                    }
                 }
             }
 
