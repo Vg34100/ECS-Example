@@ -104,6 +104,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigTerrainRenderSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new DamageFlashSystem());
             // Over the world layers (shapes), under the HUD: darkness, then the feel particles (sparks read in the dark).
+            game.WorldOverlaySystems.Add(new DigCrackOverlaySystem(game.GraphicsDevice, cameraSystem)); // dig progress cracks, under the darkness
             game.WorldOverlaySystems.Add(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem));
             game.WorldOverlaySystems.Add(new DigFxRenderSystem(game.GraphicsDevice, cameraSystem));
             game.ScreenOverlaySystems.Add(new DigScreenRenderSystem(game.GraphicsDevice, game.Content, meta));

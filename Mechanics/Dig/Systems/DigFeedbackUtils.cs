@@ -81,7 +81,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 HitStop.Trigger(world, 0.045f, minGap: 0.08f);
                 CameraShakeSystem.TriggerShake(world, 0.16f);
                 DigCameraSystem.Kick(world, direction, 0.95f);
-                EmitDebris(world, center, direction, color, Math.Clamp(removedCount / 5 + 5, 5, 16), 1.25f);
+                EmitDebris(world, center, direction, color, Math.Clamp(removedCount / 6 + 4, 4, 12), 1.25f); // fewer since bites are bigger: chunks must not hide the player
                 EmitRing(world, center, 7f, Color.White * 0.9f, 0.16f);
                 EmitDust(world, center, color, 3);
             }
@@ -94,6 +94,31 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             PlayMaterialSound(world, center, material, oreCount > 0, isDrill);
+        }
+
+        /// <summary>
+        /// A pickaxe bite that only cracked hard material (no cell broke yet): a shorter stop, a clink of sparks, a few
+        /// chips and a small ring, so each hit on stone reads even before it gives way.
+        /// </summary>
+        public static void TriggerCrackHit(World world, Vector2 center, Vector2 direction, DigImpactMaterial material)
+        {
+            if (direction.LengthSquared() > 0.0001f) direction.Normalize(); else direction = Vector2.UnitY;
+            Color color = MaterialColor(material);
+            HitStop.Trigger(world, 0.03f, minGap: 0.08f);
+            CameraShakeSystem.TriggerShake(world, 0.12f);
+            DigCameraSystem.Kick(world, direction, 0.6f);
+            EmitDebris(world, center, direction, color, 3, 0.8f);
+            EmitSparks(world, center, direction, 6, new Color(255, 236, 190));
+            EmitRing(world, center, 4.5f, Color.White * 0.7f, 0.12f);
+            PlayMaterialSound(world, center, material, false, false);
+        }
+
+        /// <summary>A hard landing: a puff of dust at the feet and a little shake (<paramref name="impact"/> 0..1).</summary>
+        public static void TriggerLanding(World world, Vector2 feet, float impact)
+        {
+            if (impact <= 0.15f) return;
+            EmitDust(world, feet, new Color(120, 104, 92), 1 + (int)(impact * 4f));
+            if (impact > 0.5f) CameraShakeSystem.TriggerShake(world, 0.1f * impact);
         }
 
         /// <summary>Ore collected: a little pop of glints rising off the cut and the pickup chime (pitch up for richer ore).</summary>

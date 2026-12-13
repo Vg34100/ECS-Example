@@ -47,6 +47,13 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int Seed;
         /// <summary>Chunks the collapse pass must look at next tick (cells changed in or next to them). Separate from the render dirty flags.</summary>
         public bool[] SettleChunks;
+        /// <summary>
+        /// Dig progress per cell in dig points (DigMaterials.Toughness), allocated on the first hit. Reset whenever the
+        /// cell changes (DigWorldUtils.SetCell). Read it to draw cracks: damage / toughness = how broken.
+        /// </summary>
+        public byte[] CellDamage;
+        /// <summary>Indices of cells that took damage (may hold stale entries whose damage went back to 0): the crack overlay walks this, never the whole map.</summary>
+        public System.Collections.Generic.List<int> DamagedCells;
 
         public DigWorldComponent(int width, int height, int surfaceY, byte[] cells, byte[] wallCells, int seed)
         {
@@ -79,6 +86,36 @@ namespace ECS_Base.Mechanics.Dig.Components
         }
 
         public int Index(int x, int y) => (y * Width) + x;
+
+        public int DamageAt(int x, int y)
+        {
+            if (CellDamage == null || x < 0 || y < 0 || x >= Width || y >= Height) return 0;
+            return CellDamage[Index(x, y)];
+        }
+
+        /// <summary>Sets a cell's dig progress (allocates the damage map on first use).</summary>
+        public void SetDamage(int x, int y, int damage)
+        {
+            if (x < 0 || y < 0 || x >= Width || y >= Height) return;
+            if (CellDamage == null || CellDamage.Length != Width * Height) CellDamage = new byte[Width * Height];
+            DamagedCells ??= new System.Collections.Generic.List<int>();
+            int index = Index(x, y);
+            byte value = (byte)Math.Clamp(damage, 0, 255);
+            if (CellDamage[index] == 0 && value > 0)
+            {
+                DamagedCells.Add(index);
+                if (DamagedCells.Count >= 4096 && DamagedCells.Count % 1024 == 0) CompactDamagedCells();
+            }
+            CellDamage[index] = value;
+        }
+
+        /// <summary>Drops stale entries (cells whose damage is back to 0).</summary>
+        public void CompactDamagedCells()
+        {
+            if (DamagedCells == null || CellDamage == null) return;
+            var damage = CellDamage;
+            DamagedCells.RemoveAll(i => damage[i] == 0);
+        }
 
         public void MarkChunkDirty(int x, int y)
         {
