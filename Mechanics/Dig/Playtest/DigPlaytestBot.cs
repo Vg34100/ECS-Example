@@ -19,7 +19,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
     /// down and sideways toward ore it can see (pickaxe, drill bursts, the odd bomb), dropping breadcrumbs; after
     /// <c>divefor</c> seconds (or a full satchel) it walks its own tunnel home and EXTRACTs at the lift (DIVE: keeps
     /// going and picks perks). Summary / win: confirms. Bot <c>abandon</c> pauses mid-run and abandons (death-style
-    /// summary). Not a balance or AI test.
+    /// summary). Bot <c>feel</c> runs <see cref="DigFeelBot"/> on the feel course (scenario key <c>feel</c>). Not a balance or AI test.
     /// </summary>
     public sealed class DigPlaytestBot : IPlaytestBot
     {
@@ -35,6 +35,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         private float _bestY, _bestYTime, _ignoreOreUntil, _bestUpY, _bestUpTime, _bombUntil, _grappleUntil;
         private int _bought;
         private bool _paused;
+        private DigFeelBot _feel;
 
         public DigPlaytestBot(string name = "default", DigPlaytestScenario scenario = null)
         {
@@ -110,6 +111,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 return;
             }
             if (screen.Paused) return;
+            if (_name == "feel") { (_feel ??= new DigFeelBot()).Step(world, runTime, dt, input); return; }
             if (!DigWorldUtils.TryGetWorld(world, out _, out var map)) return;
 
             Entity player = null;
