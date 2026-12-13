@@ -27,11 +27,11 @@ namespace ECS_Base.GameConfigs.Prototypes
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {
-            var cameraSystem = new CameraSystem(new Vector2(
-                game.GraphicsDeviceManager.PreferredBackBufferWidth,
-                game.GraphicsDeviceManager.PreferredBackBufferHeight));
-            systemManager.AddSystem(cameraSystem);
+            // Sharp text/HUD at any window size; the shared CameraSystem only supplies the view matrix (DigCameraSystem moves the camera).
+            ECS_Base.Mechanics.Rendering.RenderResolution.Enabled = true;
+            var cameraSystem = new CameraSystem(new Vector2(Game1.VirtualWidth, Game1.VirtualHeight));
             game.CameraSystem = cameraSystem;
+            systemManager.AddSystem(new DigCameraSystem(new Vector2(Game1.VirtualWidth, Game1.VirtualHeight)));
 
             var statsSystem = new StatsSystem();
             systemManager.AddSystem(statsSystem);
@@ -52,6 +52,8 @@ namespace ECS_Base.GameConfigs.Prototypes
 
             var cameraEntity = world.CreateEntity();
             world.AddComponent(cameraEntity, new CameraComponent(Vector2.Zero, 0.82f, Vector2.Zero, 4.2f, 2f));
+            world.AddComponent(cameraEntity, new FixedCameraZoomComponent()); // Game1's generic wheel zoom off: DigCameraSystem owns it
+            world.AddComponent(cameraEntity, new DigCameraComponent(defaultZoom: 4.2f, maxZoom: 6f));
 
             const int worldWidth = 960;
             const int worldHeight = 520;

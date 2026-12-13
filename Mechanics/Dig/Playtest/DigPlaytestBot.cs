@@ -69,14 +69,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
 
             aim.Normalize();
             Vector2 worldTarget = pos + aim * 40f;
-            Vector2 screen = worldTarget;
-            foreach (var e in world.Query<CameraComponent>())
-            {
-                var cam = world.GetComponent<CameraComponent>(e);
-                if (!cam.IsActive) continue;
-                screen = (worldTarget - cam.Position) * cam.Zoom;
-                break;
-            }
+            Vector2 screen = ECS_Base.Mechanics.Camera.Systems.CameraSystem.WorldToScreen(world, worldTarget);
             input.MousePosition = screen;
             // Pickaxe and bomb are edge-triggered: pulse the button.
             input.LeftButton = hold || ((int)(time * 6f)) % 2 == 0;

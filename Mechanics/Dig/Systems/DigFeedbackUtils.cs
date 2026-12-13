@@ -59,6 +59,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             feedback.CameraKickStrength = isDrill ? 0.55f : 0.95f;
             feedback.CameraKickDirection = direction;
             world.AddComponent(feedbackEntity, feedback);
+            DigCameraSystem.Kick(world, direction, isDrill ? 0.55f : 0.95f);
 
             EmitMaterialBurst(world, center, material, removedCount, oreCount, isDrill);
             PlayMaterialSound(world, center, material, oreCount > 0);
@@ -88,6 +89,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             feedback.CameraKickStrength = Math.Max(feedback.CameraKickStrength, strength);
             feedback.CameraKickDirection = new Vector2(0f, -1f);
             world.AddComponent(feedbackEntity, feedback);
+            DigCameraSystem.Kick(world, new Vector2(0f, -1f), strength);
 
             Color smoke = new Color(98, 88, 82);
             Color ember = new Color(255, 176, 92);

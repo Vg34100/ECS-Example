@@ -302,16 +302,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
             }
 
-            Vector2 worldMouse = new Vector2(mouse.X, mouse.Y);
-            foreach (var entity in world.Query<CameraComponent>())
-            {
-                var camera = world.GetComponent<CameraComponent>(entity);
-                if (!camera.IsActive)
-                    continue;
-
-                worldMouse = (new Vector2(mouse.X, mouse.Y) / camera.Zoom) + camera.Position;
-                break;
-            }
+            // The camera's real transform (position, zoom, kick, shake); the mouse is already in the 1280x720 frame
+            // (InputDevices undoes the letterbox), and RenderResolution only exists during Draw.
+            Vector2 worldMouse = ECS_Base.Mechanics.Camera.Systems.CameraSystem.ScreenToWorld(world, new Vector2(mouse.X, mouse.Y));
 
             Vector2 delta = worldMouse - playerCenter;
             if (delta.LengthSquared() < 2f)

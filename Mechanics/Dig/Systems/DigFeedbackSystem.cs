@@ -28,8 +28,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 feedback.HitStopTimer = Math.Max(0f, feedback.HitStopTimer - deltaTime);
                 feedback.CameraKickTimer = Math.Max(0f, feedback.CameraKickTimer - deltaTime);
 
-                ApplyCameraOffset(world, ref feedback);
-
                 world.AddComponent(entity, feedback);
                 break;
             }
