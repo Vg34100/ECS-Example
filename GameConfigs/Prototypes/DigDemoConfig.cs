@@ -23,7 +23,8 @@ namespace ECS_Base.GameConfigs.Prototypes
         public string Name => "Dig";
 
         /// <summary>Autoplay footage bot (tools\playtest.cmd name 30 default dig).</summary>
-        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot();
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) =>
+            new ECS_Base.Mechanics.Dig.Presentation.DigArtScenarioBot(scenario, new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot());
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {
@@ -47,6 +48,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
             systemManager.AddSystem(new DigShopSystem());
             systemManager.AddSystem(new DigHudSystem());
+            systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigArtStyleSystem());
             systemManager.AddSystem(new DigTerrainRenderSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new DamageFlashSystem());
 

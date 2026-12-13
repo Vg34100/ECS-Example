@@ -32,7 +32,8 @@ namespace ECS_Base.Mechanics.Rendering.Systems
             foreach (var entity in world.GetEntities())
             {
                 if (world.TryGetComponent<PositionComponent>(entity, out var position) &&
-                    world.TryGetComponent<ShapeComponent>(entity, out var shape))
+                    world.TryGetComponent<ShapeComponent>(entity, out var shape) &&
+                    !world.HasComponent<ShapeHiddenComponent>(entity))
                 {
                     DrawShape(position, shape);
                 }
