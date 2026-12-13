@@ -9,7 +9,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
     /// state (bomb charges, an empty fuel tank).</summary>
     public sealed class DigBeltTool
     {
-        public DigToolType Type { get; init; }
+        /// <summary>The tool Q/E selects (null = not selectable, e.g. PROP, placed with its own key).</summary>
+        public DigToolType? Type { get; init; }
+        /// <summary>Own key drawn in the slot corner (tools placed directly, not selected).</summary>
+        public string KeyHint { get; init; }
         public string Name { get; init; }
         public string[] Icon { get; init; }
         public Color Main { get; init; }
@@ -33,6 +36,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             new DigBeltTool { Type = DigToolType.Grapple, Name = "GRAPPLE", Icon = DigSprites.IconGrapple, Main = new Color(200, 196, 180) },
             new DigBeltTool { Type = DigToolType.Bomb, Name = "BOMB", Icon = DigSprites.IconBomb, Main = new Color(255, 140, 70),
                 Count = p => p.Bombs.ToString(), Empty = p => p.Bombs <= 0 },
+            new DigBeltTool { Type = null, Name = "PROP", Icon = DigSprites.IconProp, Main = new Color(236, 196, 64), KeyHint = "R",
+                Count = p => p.Supports.ToString(), Empty = p => p.Supports <= 0 },
         };
 
         public static int Count => Tools.Length;

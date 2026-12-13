@@ -251,10 +251,11 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 if (on) _ui.Frame(slot, empty ? DigUiPalette.Bad : DigUiPalette.Orange, 2);
                 Color iconColor = on ? Color.White : new Color(150, 150, 160);
                 Color main = empty ? DigArtMath.Mix(tool.Main, Color.Black, 0.6f) : on ? tool.Main : DigArtMath.Mix(tool.Main, Color.Black, 0.45f);
-                _ui.Icon(tool.Icon, "tool-" + tool.Type, new Vector2(slot.Center.X - 12, slot.Center.Y - 12), 3, main);
+                _ui.Icon(tool.Icon, "tool-" + tool.Name, new Vector2(slot.Center.X - 12, slot.Center.Y - 12), 3, main);
                 string count = tool.Count?.Invoke(dig);
                 if (count != null) _ui.TextRight(count, new Vector2(slot.Right - 3, slot.Bottom - 11), empty ? DigUiPalette.Bad : iconColor, 1);
                 else if (empty) _ui.TextRight("0", new Vector2(slot.Right - 3, slot.Bottom - 11), DigUiPalette.Bad, 1);
+                if (tool.KeyHint != null) _ui.Font.Draw(_ui.Batch, tool.KeyHint, new Vector2(slot.X + 4, slot.Y + 3), DigUiPalette.Orange, 1);
             }
         }
 

@@ -309,6 +309,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
         public static readonly string[] IconDrill = { "........", "AAAAa...", "AWAAaW..", "AAAAaWWW", "AAAAaW..", "aaaaa...", ".II.....", ".II....." };
         public static readonly string[] IconGrapple = { "...W....", "..WAW...", ".W.A.W..", "...A....", "...I....", "...I....", "..I.....", ".I......" };
         public static readonly string[] IconBomb = { ".....W..", "....I...", "..AAA...", ".AWAAA..", "AAAAAAa.", "AAAAAAa.", ".aaaaa..", "........" };
+        public static readonly string[] IconProp = { "AAAAAAA.", "...I....", "...A....", "...I....", "...A....", "...I....", "aaaaaaa.", "........" };
         public static readonly string[] IconGold = { "........", "..WAA...", ".WAAAA..", "AAAAAAa.", "AAAAAaa.", ".aaaaa..", "........", "........" };
         public static readonly string[] IconIron = { "........", "...WA...", "..WAAA..", ".AAAAAa.", "AAAAAAaa", ".aaaaaa.", "........", "........" };
         public static readonly string[] IconSuit = { ".AA.AA..", "AWAAAAa.", "AAAAAAa.", "AAAAAAa.", ".AAAAa..", "..AAa...", "...a....", "........" };
