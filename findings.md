@@ -231,6 +231,20 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** `ArenaRewrite.Candidates` returns only pinned bosses (`RewriteFinish.CanFinish`) when one is within `ArenaRewriteTuning.Range`; the prompt follows the same list.
 - **Guardrail:** Any objective channel target that sits among adds (the Chorus finish next) must take priority in the candidate list, not rely on distance.
 
+### The Chorus finish could not be held: the ship was shoved out of channel range (2026-12-12)
+
+- **Symptom:** In M15 the pinned Chorus core needs a 5 s REWRITE, but the channel kept cancelling (bot log: target 136-147 px away, break range 130). Leftover CHOIR ghost cores also hit the ship and looked like the core.
+- **Cause:** The finish phase kept the CHOIR shockwave, whose ring knocks the ship back; CHOIR's shockwaves and ghost cores outlived the pin; flying straight into the big core also knocked the ship off on contact.
+- **Fix:** The PINNED phase is slow aimed 3-shot fans only (no shockwave); on the pin, `ChorusMission` removes shockwave rings and shatters the ghost cores. The bot stands off big targets (radius + 40 px).
+- **Guardrail:** Any long finishing channel: nothing in the finish phase may displace the player, and the pin must clear displacing leftovers from the previous phase.
+
+### Throne guards could never be rewritten (2026-12-12)
+
+- **Symptom:** In M14 holding REWRITE beside a guard always rewrote the shape it was guarding.
+- **Cause:** Guards are Shielders (`EscortAllyComponent.GuardInFront`), so the guarded shape always sits nearer the ship, and `ChannelSystem` locks the nearest candidate.
+- **Fix:** `ArenaRewrite.Candidates` puts throne guards in reach right after pinned bosses (the prompt follows).
+- **Guardrail:** A rewrite objective that escorts or is escorted needs candidate priority, not distance.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

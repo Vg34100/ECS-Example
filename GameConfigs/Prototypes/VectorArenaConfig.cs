@@ -87,7 +87,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             // PROTOTYPE REWRITE (ArenaRewriteTuning): input -> generic channel, before movement (a channel slows the ship).
             systemManager.AddSystem(new ArenaRewriteSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Conversion.Systems.ChannelSystem(ArenaRewrite.IsSuspended, ArenaRewrite.Candidates,
-                ArenaRewrite.IsValidTarget, ArenaRewrite.ChannelSeconds, ArenaRewrite.Complete));
+                ArenaRewrite.IsValidTarget, ArenaRewrite.ChannelSeconds, ArenaRewrite.Complete, ArenaRewriteCasters.OnRejected));
             systemManager.AddSystem(new ArenaProgressionSystem());
             systemManager.AddSystem(new TopDownMovementSystem());
             systemManager.AddSystem(new ArenaDashSystem());
@@ -177,6 +177,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new ProjectileTravelSystem());
             systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
+            // Act III: the Chorus writes your allies back (enemy channel); right after CombatSystem, whose hit events break it.
+            systemManager.AddSystem(new ECS_Base.Mechanics.Conversion.Systems.RewriteCasterSystem(ArenaRewriteCasters.IsSuspended,
+                ArenaRewriteCasters.TakeBack, ArenaRewriteCasters.OnBroken));
             // Bosses with a rewrite finish (ECHO) are pinned at 0 instead of dying: after the damage, before codex/death.
             systemManager.AddSystem(new ECS_Base.Mechanics.Conversion.Systems.RewriteFinishSystem(ArenaEnemyAi.IsSuspended));
             // Codex: reads deaths before ArenaDeathSystem removes the bodies (it only reads; ArenaDeathSystem still owns death).

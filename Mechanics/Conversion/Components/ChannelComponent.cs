@@ -23,11 +23,13 @@ namespace ECS_Base.Mechanics.Conversion.Components
         public bool AwaitRelease;
         public int Completions;
         public int Cancels;
+        /// <summary>Channels a target refused partway (<see cref="RewriteRejectComponent"/>).</summary>
+        public int Rejections;
 
         public ChannelComponent(float range, float breakRange, float moveMultiplier = 1f)
         {
             Held = false; Range = range; BreakRange = breakRange; MoveMultiplier = moveMultiplier;
-            TargetId = -1; Progress = 0f; Duration = 0f; AwaitRelease = false; Completions = 0; Cancels = 0;
+            TargetId = -1; Progress = 0f; Duration = 0f; AwaitRelease = false; Completions = 0; Cancels = 0; Rejections = 0;
         }
 
         public readonly bool IsChanneling => TargetId >= 0;

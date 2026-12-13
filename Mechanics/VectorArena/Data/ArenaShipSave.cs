@@ -11,7 +11,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// vector_ships.json (version 1): which ships are unlocked and which one is selected. Its own small file because a
     /// ship is shared by Story (where it is unlocked) and the Arcade (where it is used too): the story save is campaign
     /// progress and the arcade save is Arcade-only, and vector-arena-meta.json's format is pinned.
-    /// { "Version": 1, "Unlocked": ["Needle", ...], "Selected": "Vector", "StoryChecked": true }. Names are ArenaShip
+    /// { "Version": 1, "Unlocked": ["Needle", ...], "Selected": "Vector", "StoryChecked": true,
+    /// "StoryShipsChecked": ["Needle", "Echo", "Anchor", "Tether"] }. Names are ArenaShip
     /// names; unknown names are dropped on load.
     /// </summary>
     public sealed class ArenaShipSaveData
@@ -22,6 +23,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public string Selected { get; set; } = nameof(ArenaShip.Vector);
         /// <summary>Old Story progress has been looked at once (ships for missions already cleared).</summary>
         public bool StoryChecked { get; set; }
+        /// <summary>
+        /// Ships whose Story mission has been looked at (TETHER came with Act III, after StoryChecked saves existed; a save
+        /// with StoryChecked and no list has had NEEDLE, ECHO and ANCHOR looked at).
+        /// </summary>
+        public List<string> StoryShipsChecked { get; set; }
 
         public void Normalize()
         {
@@ -53,11 +59,14 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     {
         public const string FileName = "vector_ships.json";
 
-        /// <summary>The Story mission whose captured unit unlocks each ship (TETHER's M12 beat is a later Act III build).</summary>
+        /// <summary>The Story mission whose captured unit unlocks each ship.</summary>
         public static readonly (ArenaShip ship, string missionId)[] StoryUnlocks =
         {
-            (ArenaShip.Needle, "dark-sector"), (ArenaShip.Echo, "echo"), (ArenaShip.Anchor, "collapse"),
+            (ArenaShip.Needle, "dark-sector"), (ArenaShip.Echo, "echo"), (ArenaShip.Anchor, "collapse"), (ArenaShip.Tether, "hive"),
         };
+
+        /// <summary>The ships the first migration (StoryChecked, Act II) looked at.</summary>
+        private static readonly ArenaShip[] FirstChecked = { ArenaShip.Needle, ArenaShip.Echo, ArenaShip.Anchor };
 
         private static readonly object Gate = new();
         private static ITextSaveStore _store = new MemoryTextSaveStore();
@@ -121,14 +130,19 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// </summary>
         public static bool MigrateFromStory(ArenaShipSaveData data, VectorStorySaveData story, StoryCampaign campaign)
         {
-            if (data.StoryChecked || story == null || campaign == null) return false;
+            if (story == null || campaign == null) return false;
+            var looked = data.StoryShipsChecked ??= data.StoryChecked ? FirstChecked.Select(s => s.ToString()).ToList() : new List<string>();
+            bool changed = !data.StoryChecked;
             data.StoryChecked = true;
             foreach (var (ship, missionId) in StoryUnlocks)
             {
+                if (looked.Contains(ship.ToString())) continue;
+                looked.Add(ship.ToString());
+                changed = true;
                 int index = campaign.IndexOf(missionId);
                 if (index >= 0 && StoryProgress.IsCompleted(story, campaign, index) && !data.IsUnlocked(ship)) data.Unlocked.Add(ship.ToString());
             }
-            return true;
+            return changed;
         }
 
         /// <summary>Called once the saves are loaded (ArenaMetaSystem).</summary>

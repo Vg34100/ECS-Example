@@ -89,7 +89,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             new ArenaShipDefinition
             {
                 Ship = ArenaShip.Tether, Name = "TETHER", Rule = "REWRITE specialist: 4 allies, faster channel, allies last longer.",
-                UnlockHint = "REWRITE IT IN STORY M12", Accent = new Color(150, 240, 150), Unreleased = true,
+                UnlockHint = "REWRITE IT IN STORY M12", Accent = new Color(150, 240, 150),
                 // A four-point star (the threads it holds).
                 Outline = new[] { new Vector2(0f, -.96f), new Vector2(.26f, -.26f), new Vector2(.96f, 0f), new Vector2(.26f, .26f), new Vector2(0f, .96f), new Vector2(-.26f, .26f), new Vector2(-.96f, 0f), new Vector2(-.26f, -.26f) },
             },

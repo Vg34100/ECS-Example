@@ -32,6 +32,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Rotation;
         /// <summary>Colour of the pieces (default: the ally cyan).</summary>
         public Color Tint;
+        /// <summary>A refused rewrite (M11): a cross over the target instead of a ring (it steps out, never fades).</summary>
+        public bool Cross;
     }
 
     /// <summary>
@@ -63,4 +65,39 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public Data.ArenaShip Ship;
         public ArenaShipUnitComponent(Data.ArenaShip ship) { Ship = ship; }
     }
+}
+
+namespace ECS_Base.Mechanics.VectorArena.Components
+{
+    /// <summary>What a rewritten piece does when it reaches its target (ArenaObjectRewrites.TickStrikes).</summary>
+    public enum ArenaStrikeKind
+    {
+        /// <summary>M11: a False Mind clone dives into the real Mind (a share of its health, never the last hit).</summary>
+        MindClone,
+        /// <summary>M15 RING: a Chorus fragment turns and breaks another fragment of the ring.</summary>
+        ChorusFragment
+    }
+
+    /// <summary>A rewritten piece flying at its old side (M11 clones, M15 ring fragments). Spent on contact.</summary>
+    public struct ArenaRewriteStrikeComponent
+    {
+        public ArenaStrikeKind Kind;
+        public int TargetId;
+        public float Speed;
+        /// <summary>Seconds left before it gives up and shatters (nothing to hit).</summary>
+        public float Remaining;
+        public ArenaRewriteStrikeComponent(ArenaStrikeKind kind, int targetId, float speed, float remaining = 4f) { Kind = kind; TargetId = targetId; Speed = speed; Remaining = remaining; }
+    }
+
+    /// <summary>M12: an allied Seeker hatched by a rewritten egg cluster (brief, free of the ally cap, capped on its own).</summary>
+    public struct ArenaHatchlingComponent { }
+
+    /// <summary>M14: one of the King's guards (rewriting it shoves the closing walls back once: <see cref="Pushed"/>).</summary>
+    public struct ArenaThroneGuardComponent
+    {
+        public bool Pushed;
+    }
+
+    /// <summary>M12: the clusters' keeper, the TETHER unit (threads to each living cluster are drawn while it is theirs).</summary>
+    public struct ArenaClusterKeeperComponent { }
 }

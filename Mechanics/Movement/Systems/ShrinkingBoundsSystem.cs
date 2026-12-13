@@ -61,6 +61,25 @@ namespace ECS_Base.Mechanics.Movement.Systems
             }
         }
 
+        /// <summary>
+        /// Shoves the walls back out: every edge of the current area moves up to <paramref name="outX"/> /
+        /// <paramref name="outY"/> outward, never past <paramref name="limit"/> (the starting area). A step that was being
+        /// telegraphed or closing is called off and the wait starts again (<see cref="ShrinkingBoundsComponent.Interval"/>);
+        /// a finished area starts closing again later. Returns true when the area grew.
+        /// </summary>
+        public static bool PushBack(ref ShrinkingBoundsComponent bounds, int outX, int outY, Rectangle limit)
+        {
+            Rectangle current = bounds.Current;
+            int left = Math.Max(limit.Left, current.Left - outX), top = Math.Max(limit.Top, current.Top - outY);
+            int right = Math.Min(limit.Right, current.Right + outX), bottom = Math.Min(limit.Bottom, current.Bottom + outY);
+            var grown = new Rectangle(Math.Min(left, current.Left), Math.Min(top, current.Top),
+                Math.Max(right, current.Right) - Math.Min(left, current.Left), Math.Max(bottom, current.Bottom) - Math.Min(top, current.Top));
+            if (grown == current) return false;
+            bounds.Current = grown; bounds.From = grown; bounds.Next = grown;
+            if (bounds.State != ShrinkingBoundsState.Waiting) { bounds.State = ShrinkingBoundsState.Waiting; bounds.Timer = bounds.Interval; }
+            return true;
+        }
+
         /// <summary>Moves every edge of <paramref name="current"/> up to the step toward <paramref name="minimum"/> (never past it).</summary>
         public static Rectangle NextStep(Rectangle current, Rectangle minimum, int insetX, int insetY)
         {

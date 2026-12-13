@@ -34,6 +34,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     ///         half to rewrite), as a kill there would
     /// ship    fly this ship (vector, needle, echo, anchor, tether), whether or not it is unlocked (footage only; the
     ///         sandboxed save store keeps the selection)
+    /// bossphase  footage: skip the boss's pattern ahead N phases (bossphase:2), optionally from second T (bossphase:2@6), one
+    ///         skip a second; after the last skip the boss's shield links are cleared and bosshp (if given) applies then
+    ///         instead of at spawn (Story M11: past the False Mind's creepers; M15: straight to the CHOIR and the finish)
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -60,6 +63,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private ArenaShip? _ship;
         private int _cutAt = -1;
         private bool _cut;
+        private int _bossPhases;
+        private float _bossPhaseAt, _nextBossPhase;
         /// <summary>The ship this scenario flies (null = whatever is selected).</summary>
         public ArenaShip? Ship => _ship;
 
@@ -124,6 +129,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     case "grazefill": scenario._grazeFill = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "wreckage": scenario._wreckage = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase); break;
                     case "cut": scenario._cutAt = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "bossphase":
+                    {
+                        string[] bits = value.Split('@');
+                        scenario._bossPhases = int.Parse(bits[0], CultureInfo.InvariantCulture);
+                        if (bits.Length > 1) scenario._bossPhaseAt = float.Parse(bits[1], CultureInfo.InvariantCulture);
+                        break;
+                    }
                     case "ship": if (TryEnum(value, out ArenaShip ship)) scenario._ship = ship; else scenario._problems.Add($"unknown ship {value}"); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
@@ -215,7 +227,20 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     }
                 }
             }
-            if (_bossHealth > 0f)
+            if (_bossPhases > 0 && time >= _bossPhaseAt && time >= _nextBossPhase)
+            {
+                var boss = world.Query<ArenaBossComponent, ECS_Base.Mechanics.Combat.Components.BossPatternRunnerComponent>().FirstOrDefault();
+                if (boss != null && ECS_Base.Mechanics.Combat.Systems.BossPatternSystem.SkipToNextPhase(world, boss))
+                {
+                    _bossPhases--;
+                    _nextBossPhase = time + 1f;
+                    yield return $"scenario skipped a boss phase ({_bossPhases} to go)";
+                    if (_bossPhases == 0)
+                        foreach (var link in world.Query<ECS_Base.Mechanics.Combat.Components.ShieldLinkComponent>().ToList())
+                            if (world.GetComponent<ECS_Base.Mechanics.Combat.Components.ShieldLinkComponent>(link).OwnerId == boss.Id) world.RemoveEntity(link); // gone, not killed (no splits)
+                }
+            }
+            if (_bossHealth > 0f && _bossPhases <= 0)
                 foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>().ToList())
                 {
                     if (!_scaledBosses.Add(boss.Id)) continue;

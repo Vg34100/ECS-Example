@@ -708,7 +708,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             if (circling) move += crowd * 1.4f + dodge; // still sidestep shots and bodies: a hit wipes the trail
             if (ArenaRewrite.IsOn(world)) TrackRewriteAllies(world, time, player);
             // PROTOTYPE REWRITE: walk up to a rewritable enemy (without shooting it) and hold REWRITE until it switches.
-            bool rewriting = enemies > 0 && !_reckless && !circling && ArenaRewrite.IsOn(world) && RewriteStep(world, time, player, self, dodge, ref move);
+            // Story boss fights (M14 guards, M15 ring fragments and the pinned core): the mission's rewrite objective first.
+            Entity storyTarget = IsStoryBot && ArenaStorySystem.IsActive(world) && ArenaRewrite.IsOn(world) ? StoryRewriteTarget(world, self) : null;
+            bool rewriting = (enemies > 0 || storyTarget != null) && !_reckless && !circling && ArenaRewrite.IsOn(world) && RewriteStep(world, time, player, self, dodge, ref move, storyTarget);
+            // An enemy channel on one of our allies (M15 SPLIT core): shoot the caster to break it.
+            var fightCaster = IsStoryBot ? ChannelingCaster(world) : null;
+            if (fightCaster != null && !_casterLogged) { _casterLogged = true; Log(world, time, "enemy channel on an ally: shooting the caster"); }
 
             // PROTOTYPE GRAZE: now and then dash straight through a shot coming at us (it counts as a graze), so the
             // meter fills naturally in the footage. Overrides the walk for the dash itself.
@@ -730,12 +735,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             input.Hold(controls, VectorControls.MoveDown, move.Y > .3f);
 
             if (enemies > 0) input.MousePosition = WorldToScreen(world, nearest);
+            if (fightCaster != null) input.MousePosition = WorldToScreen(world, ArenaWorld.GetCenter(world, fightCaster, world.GetComponent<PositionComponent>(fightCaster).Value));
             // Every few seconds fire the secondary instead (holding primary blocks it), so its recharge shows on the HUD.
             bool secondary = enemies > 0 && !_passive && time % 6f > 5.3f;
             bool fire = enemies > 0 && (!_passive || time % 3f < 1.1f) && !secondary;
             // Circling: let the shape do the killing; only shoot what is about to hit us.
             if (circling) { secondary = false; fire = nearestDist < 90f; }
             if (rewriting) { secondary = false; fire = false; }
+            if (fightCaster != null && !(rewriting && _rewriteHold)) { secondary = false; fire = true; }
             input.Hold(controls, VectorControls.Rewrite, rewriting && _rewriteHold);
             input.Hold(controls, VectorControls.Fire, fire);
             input.Hold(controls, VectorControls.Secondary, secondary);
@@ -771,7 +778,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             if (time >= _nextReport)
             {
                 _nextReport = time + 5f;
-                Log(world, time, $"enemies={enemies} nearest={(enemies > 0 ? nearestDist : 0):0} hp={_lastHealth:0.#}");
+                Log(world, time, $"enemies={enemies} nearest={(enemies > 0 ? nearestDist : 0):0} hp={_lastHealth:0.#}" +
+                                 (storyTarget != null ? $" story rewrite target #{storyTarget.Id} {Vector2.Distance(self, ArenaWorld.GetCenter(world, storyTarget, world.GetComponent<PositionComponent>(storyTarget).Value)):0} px" : ""));
                 if (ArenaFeatures.TryGet(world, out _, out var features) && (ArenaFeatures.GrazeMode(world) != ArenaGrazeMode.Off || ArenaFeatures.IsWreckageOn(world)))
                 {
                     int grazes = 0; float meter = 0f;
@@ -844,6 +852,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private float _rewriteInRangeSince = -1f;
         private float _nextRewrite, _rewriteGiveUp = -1f;
         private int _rewritesLogged, _rewriteCancelsLogged;
+        private string _channelNote = "none";
 
         /// <summary>
         /// REWRITE bot: picks the nearest rewritable enemy within reach, closes to ~70 px (sidestepping shots), holds
@@ -860,7 +869,18 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                               $" objects {ECS_Base.Mechanics.Conversion.Data.ObjectRewrite.Rewritten(world).Count}";
                 Log(world, time, $"rewrite #{_rewritesLogged} complete: in play {what} (allies {ArenaRewrite.Allies(world).Count}, rewrites in play {ArenaRewrite.RewriteCount(world, player)})");
             }
-            if (channel.Cancels != _rewriteCancelsLogged) { _rewriteCancelsLogged = channel.Cancels; Log(world, time, $"rewrite cancelled ({_rewriteCancelsLogged} so far)"); }
+            if (channel.Cancels != _rewriteCancelsLogged)
+            {
+                _rewriteCancelsLogged = channel.Cancels;
+                Log(world, time, $"rewrite cancelled ({_rewriteCancelsLogged} so far; last target {_channelNote})");
+            }
+            if (channel.IsChanneling)
+            {
+                var locked = ECS_Base.Mechanics.Core.EntityLookup.Find(world, channel.TargetId);
+                _channelNote = locked == null || !world.HasComponent<PositionComponent>(locked) ? "gone"
+                    : $"#{locked.Id} {(world.TryGetComponent<ArenaEnemyComponent>(locked, out var le) ? le.Role.ToString() : "object")} " +
+                      $"{Vector2.Distance(self, ArenaWorld.GetCenter(world, locked, world.GetComponent<PositionComponent>(locked).Value)):0} px, held {_rewriteHold}";
+            }
             if (channel.AwaitRelease) { _rewriteHold = false; _nextRewrite = time + 2.5f; _rewriteGiveUp = -1f; return false; }
 
             Entity target = channel.IsChanneling ? ECS_Base.Mechanics.Core.EntityLookup.Find(world, channel.TargetId) : null;
@@ -889,7 +909,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             Vector2 offset = at - self;
             float distance = offset.Length();
             Vector2 toward = distance > .01f ? offset / distance : Vector2.UnitX;
-            move = (distance > 70f ? toward * 1.3f : distance < 45f ? -toward : new Vector2(-toward.Y, toward.X) * .4f) + dodge;
+            // Stand off a big body (the Chorus core) instead of ramming it: contact knocks the ship out of range.
+            float radius = world.TryGetComponent<ArenaVisualComponent>(target, out var targetVisual) ? MathF.Max(targetVisual.BaseSize.X, targetVisual.BaseSize.Y) * .5f : 14f;
+            float far = MathF.Max(70f, radius + 40f), near = MathF.Max(45f, radius + 22f);
+            move = (distance > far ? toward * 1.3f : distance < near ? -toward : new Vector2(-toward.Y, toward.X) * .4f) + dodge;
             // In range: wait a beat before holding (a player reads the prompt first, and the footage shows it).
             bool inRange = distance < ArenaRewriteTuning.Range - 6f;
             if (!inRange) _rewriteInRangeSince = -1f;
@@ -906,7 +929,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         /// Story rewrite objectives, nearest first: a held shape (M1's waiting Chaser, M4's captives), a gate Shielder (M2) within 700 px,
         /// a rewritable object (M5's pylons) within 900 px. Null: rewrite opportunistically.
         /// </summary>
-        private static Entity StoryRewriteTarget(World world, Vector2 self)
+        private Entity StoryRewriteTarget(World world, Vector2 self)
         {
             Entity best = null; float bestDistance = float.MaxValue;
             void Consider(Entity e, float reach)
@@ -920,12 +943,44 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             if (best != null) return best;
             foreach (var e in world.Query<ArenaHeldShapeComponent>().ToList()) Consider(e, float.MaxValue);
             if (best != null) return best;
+            // M11: FALSE NOVA said "the left one": until something refused us, try the leftmost body (it is the real one:
+            // the refusal is the beat), then only copies.
+            var mind = world.Query<ECS_Base.Mechanics.Conversion.Components.RewriteRejectComponent, PositionComponent>().FirstOrDefault();
+            if (mind != null && _rejected.Count == 0)
+            {
+                var cells = world.Query<ArenaBrainGhostComponent>().Where(g => world.HasComponent<ECS_Base.Mechanics.Conversion.Components.RewritableComponent>(g)).Append(mind).ToList();
+                if (cells.Count > 1)
+                {
+                    var left = cells.OrderBy(e => ArenaWorld.GetCenter(world, e, world.GetComponent<PositionComponent>(e).Value).X).First();
+                    Consider(left, 700f);
+                    if (best != null) return best;
+                }
+            }
+            foreach (var e in world.Query<ArenaBrainGhostComponent>().ToList()) if (_rejected.Count > 0) Consider(e, 500f);
+            if (best != null) return best;
+            // M14: the King's guards (each one pushes the walls back).
+            foreach (var e in world.Query<ArenaThroneGuardComponent>().ToList()) Consider(e, 1200f);
+            if (best != null) return best;
             // M10: a short Divider piece close by (turn it on the rest).
             foreach (var e in world.Query<ArenaWormSegmentComponent>().ToList()) Consider(e, 420f);
             if (best != null) return best;
             foreach (var e in world.Query<ArenaStoryGateGuardComponent>().ToList()) Consider(e, 700f);
-            foreach (var e in ECS_Base.Mechanics.Conversion.Data.ObjectRewrite.Rewritable(world).ToList()) Consider(e, 900f);
+            foreach (var e in ECS_Base.Mechanics.Conversion.Data.ObjectRewrite.Rewritable(world).ToList())
+                if (!world.HasComponent<ArenaBrainGhostComponent>(e) || _rejected.Count > 0) Consider(e, 900f);
+            if (best != null && _rejected.Contains(best.Id)) best = null;
             return best;
+        }
+
+        /// <summary>M11: bodies that refused our channel (shoot them, never rewrite them again).</summary>
+        private readonly HashSet<int> _rejected = new();
+        private int _rejectionsSeen;
+
+        /// <summary>The enemy channel on one of our allies (M13 casters, M15 SPLIT core), or null.</summary>
+        private static Entity ChannelingCaster(World world)
+        {
+            foreach (var caster in world.Query<ECS_Base.Mechanics.Conversion.Components.RewriteCasterComponent, PositionComponent>())
+                if (world.GetComponent<ECS_Base.Mechanics.Conversion.Components.RewriteCasterComponent>(caster).IsChanneling) return caster;
+            return null;
         }
 
         /// <summary>Sidestep enemy shots heading at us (the Arcade fight's dodge).</summary>
@@ -1091,6 +1146,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 if (_lastHealth >= 0f && stats.Health < _lastHealth) Log(world, time, $"player hit: {stats.Health:0.#}/{stats.MaxHealth:0.#}");
                 _lastHealth = stats.Health;
             }
+            // M11: a refused channel marks that body as the real one.
+            if (world.TryGetComponent<ECS_Base.Mechanics.Conversion.Components.ChannelComponent>(player, out var seen) && seen.Rejections != _rejectionsSeen)
+            {
+                _rejectionsSeen = seen.Rejections;
+                foreach (var e in world.Query<ECS_Base.Mechanics.Conversion.Components.RewriteRejectComponent>()) _rejected.Add(e.Id);
+                Log(world, time, "rewrite REJECTED: that one is the real False Mind, shooting it");
+            }
             // A REWRITE objective far away: travel to it like any goal (pathing, shooting other things), rewrite when close.
             bool rewriteOn = ArenaRewrite.IsOn(world);
             var objectiveTarget = rewriteOn ? StoryRewriteTarget(world, self) : null;
@@ -1214,6 +1276,25 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             input.Hold(controls, VectorControls.MoveRight, move.X > .3f);
             input.Hold(controls, VectorControls.MoveUp, move.Y < -.3f);
             input.Hold(controls, VectorControls.MoveDown, move.Y > .3f);
+            // The Chorus writing one of ours back: shoot the caster first (one hit breaks it).
+            var caster = ChannelingCaster(world);
+            if (caster != null)
+            {
+                Vector2 casterAt = ArenaWorld.GetCenter(world, caster, world.GetComponent<PositionComponent>(caster).Value);
+                if (Vector2.Distance(casterAt, self) < 600f)
+                {
+                    if (!_casterLogged) { _casterLogged = true; Log(world, time, $"enemy channel on an ally: shooting the caster at ({casterAt.X:0},{casterAt.Y:0})"); }
+                    nearest = casterAt; nearestDist = 0f; rewriting = false;
+                }
+            }
+            // M11: once refused, the real Mind is the target.
+            foreach (var id in _rejected)
+            {
+                var real = ECS_Base.Mechanics.Core.EntityLookup.Find(world, id);
+                if (real == null || !world.HasComponent<PositionComponent>(real) || rewriting) continue;
+                Vector2 realAt = ArenaWorld.GetCenter(world, real, world.GetComponent<PositionComponent>(real).Value);
+                if (Vector2.Distance(realAt, self) < 600f) { nearest = realAt; nearestDist = 0f; }
+            }
             Vector2 aim = shootGoal && goalDistance < 420f ? goal : nearestDist < 420f ? nearest : goal;
             input.MousePosition = WorldToScreen(world, aim);
             // A boss sitting on us (the Watcher drifts onto the ship and pins it to a wall): dash out toward the goal.
@@ -1235,7 +1316,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
         }
 
-        private bool _storyDashToggle;
+        private bool _storyDashToggle, _casterLogged;
         private int _lastObjectiveId = -1;
 
         private static bool TryGetPlayer(World world, out Entity player, out Vector2 center)

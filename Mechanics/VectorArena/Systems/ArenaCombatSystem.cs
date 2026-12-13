@@ -109,6 +109,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var ghostEntity in world.Query<ArenaBrainGhostComponent, PositionComponent, ColliderComponent>())
             {
                 var ghost = world.GetComponent<ArenaBrainGhostComponent>(ghostEntity);
+                if (world.HasComponent<ECS_Base.Mechanics.Conversion.Components.RewrittenObjectComponent>(ghostEntity)) continue; // yours now (M11)
                 if (ghost.ContactCooldown > 0f || !playerBounds.Intersects(Bounds(world, ghostEntity))) continue;
                 Vector2 nudge = playerBounds.Center.ToVector2() - Bounds(world, ghostEntity).Center.ToVector2();
                 if (_stats.ApplyDamage(world, player, 1f, ghostEntity) > 0f)
@@ -131,6 +132,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Rectangle projectileBounds = SweptBounds(world, projectileEntity, projectile.PreviousPosition);
                 foreach (var ghostEntity in world.Query<ArenaBrainGhostComponent, PositionComponent, ColliderComponent>())
                 {
+                    if (world.HasComponent<ECS_Base.Mechanics.Conversion.Components.RewrittenObjectComponent>(ghostEntity)) continue;
                     if (!projectileBounds.Intersects(Bounds(world, ghostEntity))) continue;
                     lunges.Add(ghostEntity);
                     removals.Add(projectileEntity);

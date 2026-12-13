@@ -48,6 +48,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public int ShipUnlocked;
         /// <summary>Mission scripts' extra scratch counter (reset at every attempt).</summary>
         public int Stage;
+        /// <summary>Act III, this attempt: allies the Chorus wrote back, enemy channels you broke, rewrites refused (M11).</summary>
+        public int TakenBack, ChannelsBroken, Rejections;
 
         // Story-exclusive upgrades & currency (saved in vector_story.json, never wiped by a replay).
         public int SkillPoints;
@@ -307,6 +309,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 story.FirstEventSent = false; story.HalfEventSent = false; story.FinaleCollapseStarted = false; story.FinaleCollapseRemaining = -1f;
                 story.TitleCardRemaining = 2.6f; story.Remaining = 0f;
                 story.RewriteUnlocked = false; story.Rewrites = 0; story.CaptivesFreed = 0; story.Stage = 0; story.ShipUnlocked = 0;
+                story.TakenBack = 0; story.ChannelsBroken = 0; story.Rejections = 0;
                 if (!mission.HasRoutes && string.IsNullOrEmpty(mission.RouteFrom)) story.Route = 0;
                 story.Replay = StoryProgress.IsCompleted(StoryProgress.Save, Campaign, story.Mission);
                 story.KillsAtStart = GetRun(world).Kills;

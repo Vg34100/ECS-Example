@@ -59,7 +59,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         {
             if (_spriteBatch == null || ArenaMetaSystem.IsHomeOpen(world)) return;
             bool any = world.Query<ArenaRewrittenComponent>().Any() || world.Query<ArenaRewriteBurstComponent>().Any() || world.Query<ChannelComponent>().Any() ||
-                       world.Query<ArenaHeldShapeComponent>().Any() || world.Query<RewritableComponent>().Any() || world.Query<RewrittenObjectComponent>().Any();
+                       world.Query<ArenaHeldShapeComponent>().Any() || world.Query<RewritableComponent>().Any() || world.Query<RewrittenObjectComponent>().Any() ||
+                       world.Query<RewriteCasterComponent>().Any();
             if (!any) return;
             bool steady = ArenaImpactFeedback.ReducedFlashing(world);
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
@@ -143,6 +144,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 }
             }
 
+            DrawEnemyChannels(world, steady);
+
             foreach (var entity in world.Query<ArenaRewriteBurstComponent>())
             {
                 var burst = world.GetComponent<ArenaRewriteBurstComponent>(entity);
@@ -152,9 +155,19 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 {
                     DrawShatter(burst, t, steady);
                 }
+                else if (burst.Cross)
+                {
+                    // REJECTED: a magenta cross that holds, then steps out (two steps, no fade).
+                    float r = burst.Radius * .75f;
+                    float crossAlpha = t < .6f ? 1f : t < .8f ? .55f : .2f;
+                    Color crossColor = burst.Tint * crossAlpha;
+                    DrawLine(burst.Center + new Vector2(-r, -r), burst.Center + new Vector2(r, r), crossColor, 4f);
+                    DrawLine(burst.Center + new Vector2(-r, r), burst.Center + new Vector2(r, -r), crossColor, 4f);
+                }
                 else
                 {
-                    DrawRing(burst.Center, burst.Radius + 6f + 26f * t, ArenaRewriteTuning.AllyColor * alpha, 2.5f);
+                    Color ring = burst.Tint == default ? ArenaRewriteTuning.AllyColor : burst.Tint;
+                    DrawRing(burst.Center, burst.Radius + 6f + 26f * t, ring * alpha, 2.5f);
                     DrawRing(burst.Center, burst.Radius + 2f + 10f * t, Color.White * (alpha * .6f), 1.5f);
                 }
             }
@@ -208,12 +221,77 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 else DrawLine(from, to, ECS_Base.Mechanics.VectorArena.Story.Missions.WatcherMission.PylonColor * .3f, 1.5f);
             }
 
+            // M12: the keeper's threads, one straight line to each cluster it still holds (gone once it is yours).
+            foreach (var keeper in world.Query<ArenaClusterKeeperComponent, ArenaHeldShapeComponent, PositionComponent>())
+            {
+                Vector2 from = ArenaWorld.GetCenter(world, keeper, world.GetComponent<PositionComponent>(keeper).Value);
+                foreach (var cluster in world.Query<ECS_Base.Mechanics.VectorArena.Story.Components.ArenaStoryDestructibleNodeComponent, PositionComponent, StatsComponent>())
+                {
+                    if (world.GetComponent<ECS_Base.Mechanics.VectorArena.Story.Components.ArenaStoryDestructibleNodeComponent>(cluster).NodeKind != ECS_Base.Mechanics.VectorArena.Story.Missions.HiveMission.ClusterKind) continue;
+                    var cs = world.GetComponent<StatsComponent>(cluster);
+                    if (cs.IsDead || cs.Health <= 0f || world.HasComponent<RewrittenObjectComponent>(cluster)) continue;
+                    Vector2 to = ArenaWorld.GetCenter(world, cluster, world.GetComponent<PositionComponent>(cluster).Value);
+                    Vector2 dir = to - from;
+                    if (dir.LengthSquared() < 1f) continue;
+                    dir.Normalize();
+                    DrawLine(from + dir * (Radius(world, keeper) + 6f), to - dir * (Radius(world, cluster) + 6f), new Color(150, 240, 150) * .22f, 1.5f);
+                }
+            }
+
             foreach (var thing in world.Query<RewrittenObjectComponent, PositionComponent, ArenaVisualComponent>())
             {
                 if (world.TryGetComponent<StatsComponent>(thing, out var stats) && stats.IsDead) continue;
                 var visual = world.GetComponent<ArenaVisualComponent>(thing);
                 Vector2 center = ArenaWorld.GetCenter(world, thing, world.GetComponent<PositionComponent>(thing).Value);
                 DrawOutline(center, visual.DisplaySize == Vector2.Zero ? visual.BaseSize : visual.DisplaySize, visual.Rotation, visual.Glyph, ArenaRewriteTuning.AllyColor, 2f);
+            }
+        }
+
+        /// <summary>
+        /// The Chorus writing back (RewriteCasterComponent): a dashed magenta tether from the caster to your ally and a
+        /// segmented magenta ring round the ally that lights segment by segment, thicker than yours (it is a threat). An
+        /// idle caster wears three small magenta pips above it, so you know which one to shoot.
+        /// </summary>
+        private void DrawEnemyChannels(World world, bool steady)
+        {
+            Color magenta = ArenaRewriteTuning.ChorusColor;
+            foreach (var caster in world.Query<RewriteCasterComponent, PositionComponent>())
+            {
+                if (world.TryGetComponent<StatsComponent>(caster, out var casterStats) && (casterStats.IsDead || casterStats.Health <= 0f)) continue;
+                var c = world.GetComponent<RewriteCasterComponent>(caster);
+                Vector2 self = ArenaWorld.GetCenter(world, caster, world.GetComponent<PositionComponent>(caster).Value);
+                float selfRadius = Radius(world, caster);
+                // Caster mark: three pips over it (lit while it channels).
+                for (int i = 0; i < 3; i++)
+                {
+                    Vector2 pip = self + new Vector2((i - 1) * 8f, -selfRadius - 10f);
+                    DrawDiamond(pip, 2.5f, magenta * (c.IsChanneling ? .95f : .5f), c.IsChanneling);
+                }
+                if (!c.IsChanneling) continue;
+                var target = EntityLookup.Find(world, c.TargetId);
+                if (target == null || !world.HasComponent<PositionComponent>(target)) continue;
+                Vector2 center = ArenaWorld.GetCenter(world, target, world.GetComponent<PositionComponent>(target).Value);
+                float radius = Radius(world, target) + ArenaRewriteTuning.ChannelRingRadiusPad + 3f;
+                Vector2 toTarget = center - self;
+                float length = toTarget.Length();
+                if (length > radius + selfRadius + 4f)
+                {
+                    // Dashed tether: even dashes, no wobble.
+                    Vector2 dir = toTarget / length;
+                    Vector2 from = self + dir * (selfRadius + 4f), to = center - dir * radius;
+                    float span = Vector2.Distance(from, to);
+                    const float dash = 10f, gap = 7f;
+                    for (float d = 0f; d < span; d += dash + gap)
+                        DrawLine(from + dir * d, from + dir * Math.Min(span, d + dash), magenta * .7f, 2f);
+                }
+                int segments = ArenaRewriteTuning.ChannelSegments;
+                int done = (int)MathF.Floor(c.Fraction * segments + 1e-4f);
+                for (int i = 0; i < segments; i++)
+                {
+                    bool on = i < done;
+                    float alpha = on ? 1f : i == done && !steady ? .35f + .3f * MathF.Sin(c.Progress * 16f) : .25f;
+                    DrawSegment(center, radius, i, segments, magenta * alpha, on ? 4f : 2f);
+                }
             }
         }
 

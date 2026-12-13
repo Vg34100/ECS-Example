@@ -157,6 +157,37 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const int ClusterHatches = 3;
         public const float ClusterHatchInterval = 1.4f, ClusterAllySeconds = 8f;
 
+        // ---------------- Story (Act III, 2026-12-12) ----------------
+        /// <summary>
+        /// The Chorus writes back (generic RewriteCasterComponent). A caster locks the nearest of your allies within
+        /// <see cref="CasterRange"/>, fills for <see cref="CasterSeconds"/> (a magenta segmented ring round the ally and a
+        /// dashed tether to the caster), and the ally switches back. One hit on the caster breaks it; then it rests
+        /// <see cref="CasterCooldown"/> s (also after a completion). 2.4 s is time to notice, turn and land one shot;
+        /// a Shooter caster keeps its distance (~200 px) so the 260 px reach covers allies fighting near you.
+        /// </summary>
+        public const float CasterRange = 260f, CasterBreakRange = 330f, CasterSeconds = 2.4f, CasterCooldown = 3.5f, CasterFirstDelay = 1.5f;
+        /// <summary>The Chorus core in SPLIT: reaches the whole hall, a little slower to land, longer rest.</summary>
+        public const float ChorusCasterRange = 900f, ChorusCasterSeconds = 3f, ChorusCasterCooldown = 4.5f;
+        /// <summary>The Chorus's colour for its channel and for an ally written back.</summary>
+        public static readonly Color ChorusColor = new Color(236, 92, 214);
+        /// <summary>M13: the role that carries a caster (a Shooter: keeps range, so it channels from behind its friends).</summary>
+        public const ArenaEnemyRole CasterRole = ArenaEnemyRole.Shooter;
+        /// <summary>M11: the real False Mind refuses REWRITE: the channel breaks after this long (clones take <see cref="CloneSeconds"/>).</summary>
+        public const float RejectAfter = .55f, CloneSeconds = .7f;
+        /// <summary>M11: a rewritten clone lunges into the real Mind for this share of its max health (never the last hit).</summary>
+        public const float CloneStrikeShare = .08f;
+        /// <summary>M12: living allied hatchlings from rewritten clusters at once (they ride free of the ally cap: they are brief).</summary>
+        public const int ClusterAllyCap = 4;
+        /// <summary>M14: a rewritten guard shoves every closing wall back out this far (half a step), once.</summary>
+        public const int GuardPushX = 70, GuardPushY = 50;
+        /// <summary>M15 RING: a rewritten fragment's channel, and its dash into the ring.</summary>
+        public const float FragmentSeconds = .9f, FragmentStrikeSpeed = 520f;
+        /// <summary>
+        /// M15: the Chorus's finishing channel (its recipe's RewriteFinishSeconds), under the CHOIR's last song. ECHO's is 3 s;
+        /// letting go or drifting out of reach resets it, like ECHO's (being hit does not).
+        /// </summary>
+        public const float ChorusFinishSeconds = 5f;
+
         /// <summary>
         /// Per role: what REWRITE makes of it (also the table in the report). Recipes keep running; Allegiance swaps the
         /// factions in them.
