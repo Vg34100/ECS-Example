@@ -53,3 +53,13 @@ Rough pacing target: debt paid and THE OLD WORKS reached in about 10-12 hours; e
 3. Licenses, debt milestones and starting with the pickaxe only; stations; shortcuts.
 4. Blueprints and item pool, inmates, biome gates, codex.
 5. Ending, sentence modifiers, endless deep, daily shift.
+
+## Novel hook candidates (PROPOSED, 2026-12-12; user to pick)
+Plain Spelunky-plus-digging is not new on its own. Candidates for what makes Dig its own thing:
+1. **Load-bearing mine:** every hole changes what holds the rock up. Stress shows as cracks that spread; ceilings sag, then fall. You place props (supports) as a resource, collapse the ceiling on enemies, and drop rock to open routes. The danger is what you dug. This also settles the pressure question in favour of cave-ins. Overlaps: Mr. Driller (falling blocks), Teardown (structural destruction), Dwarf Fortress cave-ins.
+2. **Two ways out:** work the mine for the Warden to pay the debt (legal), or secretly dig an escape tunnel that persists across shifts. Time spent on it is time not spent on the quota; smuggle tools and supports past lift scans; guards inspect tunnels. Both paths reach an ending. Overlap: The Escapists (prison escape, digging), but not as a dig-action roguelite.
+3. **Heavy pockets:** carried ore has weight, so you jump lower and move slower as you get richer. Push-your-luck you can feel; it pairs with lifts. Overlap: Lethal Company (carry weight).
+4. **Noise:** digging is loud (drill loudest, pickaxe quieter), and creatures in the dark hunt by sound. Mining becomes stealth.
+5. **Persistent corpse satchel:** dying leaves your satchel where you fell; recover it next shift if the level still exists. Overlap: Hollow Knight, Dark Souls.
+6. **Asteroid levels:** radial gravity toward each asteroid's core; dig through to the far side. Biggest tech change.
+Recommendation: 1 as the moment-to-moment hook, 2 as the campaign spine, 3 as a smaller rule.
