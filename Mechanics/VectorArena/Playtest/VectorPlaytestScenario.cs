@@ -24,10 +24,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     ///         whose defeat opens HARD MODE: wave:25/bosshp:0.05)
     /// tutorial  queue the Arcade first-run tutorial (bots other than "tutorial" then skip it with [TAB])
     /// levelup open a level-up card every N seconds (fills the XP bar; for filming the upgrade cards)
-    /// hook    PROTOTYPE hooks on for the Arcade run: shape, echo, both (hook:shape+echo), or rewrite (the bot then rewrites enemies)
-    /// echoevery  CLASSIC echoes: seconds between echoes (and length replayed) instead of the default 20
-    /// echomode   ECHOES variant: wake (default), earned or classic
-    /// graze   GRAZE feature on for the Arcade run: bare graze (or graze:on) = PULSE, the default; graze:overdrive; graze:off = off
+    /// graze   GRAZE feature on for the Arcade run: bare graze (or graze:on / graze:pulse) = PULSE; graze:off = off
     /// wreckage   WRECKAGE feature on for the Arcade run
     /// grazefill  GRAZE meter starts with this many pips (footage: the dodging bots rarely skim shots, so a payoff can take a minute)
     /// cut     footage: once the Divider is out, break it at segment N (cut:18 = an 18-segment front, an 11-segment back
@@ -41,8 +38,6 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// </summary>
     public sealed class VectorPlaytestScenario
     {
-        /// <summary>CLOSE THE SHAPE is on in this scenario (the bot then circles groups of enemies).</summary>
-        public bool HookShape => _hookShape;
         private readonly List<ArenaEnemyRole> _spawns = new List<ArenaEnemyRole>();
         private readonly List<(ArenaUpgradeKind kind, int rank)> _upgrades = new List<(ArenaUpgradeKind, int)>();
         private readonly List<string> _problems = new List<string>();
@@ -52,9 +47,6 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private int _health, _wave;
         private float _bossHealth;
         private readonly HashSet<int> _scaledBosses = new HashSet<int>();
-        private bool _hookShape, _hookEcho, _hookRewrite;
-        private float _echoEvery;
-        private ArenaEchoMode? _echoMode;
         private ArenaGrazeMode? _graze;
         private bool _wreckage;
         private int _grazeFill;
@@ -105,21 +97,6 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     case "wave": scenario._wave = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "bosshp": scenario._bossHealth = Math.Clamp(float.Parse(value, CultureInfo.InvariantCulture), .001f, 1f); break;
                     case "tutorial": scenario.QueueTutorial = true; break;
-                    case "hook":
-                        foreach (string hook in value.ToLowerInvariant().Split('+', StringSplitOptions.RemoveEmptyEntries))
-                        {
-                            if (hook == "shape") scenario._hookShape = true;
-                            else if (hook == "echo" || hook == "echoes") scenario._hookEcho = true;
-                            else if (hook == "both") scenario._hookShape = scenario._hookEcho = true;
-                            else if (hook == "rewrite") scenario._hookRewrite = true;
-                            else scenario._problems.Add($"unknown hook {hook}");
-                        }
-                        break;
-                    case "echoevery": scenario._echoEvery = float.Parse(value, CultureInfo.InvariantCulture); break;
-                    case "echomode":
-                        int mode = Array.FindIndex(ArenaHookTuning.EchoModeNames, n => string.Equals(n, value, StringComparison.OrdinalIgnoreCase));
-                        if (mode >= 0) scenario._echoMode = (ArenaEchoMode)mode; else scenario._problems.Add($"unknown echo mode {value}");
-                        break;
                     case "graze":
                         // Bare "graze" (or graze:on) = PULSE, the default payoff.
                         int grazeMode = value.Length == 0 || string.Equals(value, "on", StringComparison.OrdinalIgnoreCase) ? (int)ArenaGrazeMode.Pulse
@@ -172,14 +149,6 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     stats.MaxHealth = _health; stats.Health = _health;
                     world.AddComponent(player, stats);
                 }
-                if (_hookShape || _hookEcho || _hookRewrite || _echoEvery > 0f || _echoMode.HasValue)
-                    ArenaHooks.Set(world, hooks =>
-                    {
-                        hooks.ArcadeShape |= _hookShape; hooks.ArcadeEchoes |= _hookEcho; hooks.ArcadeRewrite |= _hookRewrite;
-                        if (_echoEvery > 0f) hooks.EchoIntervalOverride = _echoEvery;
-                        if (_echoMode.HasValue) hooks.EchoMode = _echoMode.Value;
-                        return hooks;
-                    });
                 if (_graze.HasValue || _wreckage)
                     ArenaFeatures.Set(world, features =>
                     {
@@ -198,7 +167,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 _nextSpawn = time;
                 _nextLevelUp = time + _levelUpEvery;
             }
-            if (_grazeFill > 0 && !_grazeFilled && world.TryGetComponent<ECS_Base.Mechanics.Graze.Components.GrazerComponent>(player, out var grazer))
+            // Wait for a grazer with a meter (every ship starts with a meterless, score-only one until GRAZE syncs).
+            if (_grazeFill > 0 && !_grazeFilled && world.TryGetComponent<ECS_Base.Mechanics.Graze.Components.GrazerComponent>(player, out var grazer) && grazer.MeterMax > 0f)
             {
                 _grazeFilled = true;
                 grazer.Meter = Math.Min(_grazeFill, grazer.MeterMax - 1f);

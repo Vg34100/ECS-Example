@@ -18,7 +18,7 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     /// <summary>
-    /// PROTOTYPE hook REWRITE, Vector side: is it on, what can be rewritten, how long it takes, and what rewriting does to
+    /// REWRITE, Vector side: is it on, what can be rewritten, how long it takes, and what rewriting does to
     /// an enemy. The generic halves are <see cref="Conversion.Systems.ChannelSystem"/> (hold to channel),
     /// <see cref="Allegiance"/> (switch sides), <see cref="ConversionRoster"/> (cap) and the shared AI/Combat systems,
     /// which keep running the rewritten unit's recipe for its new side. Per frame: <see cref="ArenaRewriteSystem"/>;
@@ -27,16 +27,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     public static class ArenaRewrite
     {
         /// <summary>
-        /// Story: on from the M1 handover onward, whatever the hook toggle says (<see cref="StoryRewrite"/>). Arcade: always
-        /// on (approved 2026-12-12: REWRITE is the verb every ship has; the ships, ArenaShips, add their rules on top).
-        /// Sandbox: its HOOKS page switch. Worlds without the hook settings entity (bare test worlds): off.
+        /// Story: on from the M1 handover onward (<see cref="StoryRewrite"/>). Arcade and sandbox: always on (approved
+        /// 2026-12-12: REWRITE is the verb every ship has; the ships, ArenaShips, add their rules on top).
         /// </summary>
-        public static bool IsOn(World world)
-        {
-            if (ArenaStorySystem.IsInStoryRun(world)) return StoryRewrite.IsOn(world);
-            if (!ArenaHooks.TryGet(world, out _, out var hooks)) return false;
-            return ArenaSandboxTools.IsActive(world) ? hooks.SandboxRewrite : true;
-        }
+        public static bool IsOn(World world) => ArenaStorySystem.IsInStoryRun(world) ? StoryRewrite.IsOn(world) : true;
 
         /// <summary>
         /// Rewritten units allowed at once: the Story mission's cap, else <see cref="ArenaRewriteTuning.MaxAllies"/>; the

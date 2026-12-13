@@ -13,8 +13,7 @@ namespace ECS_Base.Mechanics.Echoes.Systems
     /// a spawner turns the last N seconds into an echo entity every N seconds; each echo replays its frames exactly
     /// (same path, same shots, through the game's fire callback with a damage multiplier; silent echoes only move), loops
     /// a set number of times (or until removed) and is removed. Echoes can also be earned instead of timed
-    /// (<see cref="EchoChargeComponent"/>, <see cref="AddCharge"/>, <see cref="Shatter"/>), and given a damaging body
-    /// (<see cref="EchoHullComponent"/>, <see cref="EchoHullSystem"/>). Echoes have only a position and their playback: the game adds visuals in the spawn callback, and
+    /// (<see cref="EchoChargeComponent"/>, <see cref="AddCharge"/>, <see cref="Shatter"/>). Echoes have only a position and their playback: the game adds visuals in the spawn callback, and
     /// they can neither be hit nor deal contact damage unless the game gives them those components.
     /// </summary>
     public class EchoSystem

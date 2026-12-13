@@ -8,7 +8,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// enemies are filled shapes; wrecks are empty outlines. Enemy shots stop on its edge (a spark); after
     /// <see cref="HitsPerWreck"/> it shatters. Player shots and the player pass through; enemies steer round it (local
     /// avoidance: it does not block line of sight). Bosses and tiny enemies leave none; a wreck dropped on top of another
-    /// is skipped. Sandbox HOOKS page (WRECKAGE row) or the scenario key wreckage.
+    /// is skipped. Sandbox FEATURES page (WRECKAGE row) or the scenario key wreckage.
     /// (2026-12-06: was 2-4 flying pieces of the outline, up to 24 in play: the user found it noisy.)
     /// </summary>
     public static class ArenaWreckageTuning

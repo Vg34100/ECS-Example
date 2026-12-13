@@ -10,7 +10,7 @@ namespace ECS_Base.Mechanics.Audio
     public static class VectorFeatureSounds
     {
         private const int SampleRate = 44100;
-        private static SoundEffect _tick, _pulse, _overdrive, _block, _shatter;
+        private static SoundEffect _tick, _pulse, _block, _shatter;
         private static bool _built, _failed;
         private static double _lastTick = -1, _lastBlock = -1;
 
@@ -22,7 +22,6 @@ namespace ECS_Base.Mechanics.Audio
         }
 
         public static void Pulse() { if (Ready()) VectorAudioService.PlayEffect(_pulse, .8f); }
-        public static void Overdrive() { if (Ready()) VectorAudioService.PlayEffect(_overdrive, .7f); }
 
         /// <summary>An enemy shot stopping on wreckage.</summary>
         public static void WreckBlock() { if (Ready() && Gap(ref _lastBlock, .06)) VectorAudioService.PlayEffect(_block, .35f, (float)(Random.Shared.NextDouble() * .2 - .1)); }
@@ -46,8 +45,6 @@ namespace ECS_Base.Mechanics.Audio
                 _tick = Make(.045f, t => Sine(t, 2600f, 2900f) * .7f + Sine(t, 5200f, 5800f) * .18f, decay: 5f);
                 // Pulse: a falling sweep with a noise shell (a "whump" with air on top).
                 _pulse = Make(.42f, t => Sine(t, 520f, 70f) * .8f + Noise() * .25f * (1f - t), decay: 2.2f);
-                // Overdrive: a rising two-note charge.
-                _overdrive = Make(.3f, t => Square(t, t < .45f ? 330f : 495f) * .35f + Sine(t, 660f, 990f) * .35f, decay: 1.4f);
                 // Wreck block: a dull metallic tink.
                 _block = Make(.06f, t => Sine(t, 1250f, 900f) * .6f + Noise() * .2f * (1f - t), decay: 4f);
                 // Shatter: bright noise burst over a short high sweep.
@@ -66,7 +63,6 @@ namespace ECS_Base.Mechanics.Audio
 
         /// <summary>Sine sweeping from <paramref name="from"/> to <paramref name="to"/> Hz across the sound (t is 0-1).</summary>
         private static float Sine(float t, float from, float to) => MathF.Sin(Phase(from + (to - from) * t));
-        private static float Square(float t, float hz) => MathF.Sin(Phase(hz)) >= 0f ? 1f : -1f;
 
         // One oscillator phase per generator call keeps the sweeps continuous enough for these short blips.
         private static float Phase(float hz) => (float)(2.0 * Math.PI * hz * _sample / SampleRate);

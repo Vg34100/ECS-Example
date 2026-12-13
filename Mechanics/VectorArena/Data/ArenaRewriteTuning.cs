@@ -15,9 +15,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     }
 
     /// <summary>
-    /// Hook REWRITE (2026-12-05): hold REWRITE (R / pad X) next to an enemy to switch it to your side. In the Arcade it is
-    /// off unless switched on in the sandbox (HOOKS page), on the Arcade loadout (H / Y cycles), or by an autoplay scenario
-    /// (hook:rewrite). In Story it is always on from the M1 handover (StoryRewrite). Every number REWRITE uses lives here.
+    /// REWRITE (2026-12-05 prototype, approved 2026-12-12 as the core verb): hold REWRITE (R / pad X) next to an enemy to
+    /// switch it to your side. Always on in the Arcade and the sandbox; in Story from the M1 handover (StoryRewrite).
+    /// Every number REWRITE uses lives here.
     /// </summary>
     public static class ArenaRewriteTuning
     {
@@ -71,7 +71,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// ally (it was closer than you) and small allies died in 2-4 s.
         /// </summary>
         public const float AllyNoticeRange = 90f;
-        /// <summary>Score for each completed rewrite (added to the style bonus, like CLOSE THE SHAPE's).</summary>
+        /// <summary>Score for each completed rewrite (added to the style bonus).</summary>
         public const float RewriteScore = 50f;
         /// <summary>
         /// Allies flash briefly when hit (and are protected meanwhile) so enemy beams do not melt them in one frame.

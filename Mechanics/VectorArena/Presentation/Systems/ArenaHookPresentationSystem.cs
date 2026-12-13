@@ -7,8 +7,6 @@ using ECS_Base.Mechanics.Echoes.Components;
 using ECS_Base.Mechanics.Echoes.Systems;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
-using ECS_Base.Mechanics.TrailLoop.Components;
-using ECS_Base.Mechanics.TrailLoop.Data;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
@@ -19,10 +17,9 @@ using Microsoft.Xna.Framework.Graphics;
 namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 {
     /// <summary>
-    /// PROTOTYPE hooks, drawn: the CLOSE THE SHAPE trail (a thin line fading with age) and the flash of a closed shape;
-    /// ECHO ships (translucent pale ghost outlines that blink at the loop seam; WAKE echoes add their hull ring), the
-    /// segmented ring round the player that fills up to the next echo (EARNED: one pip per kill; timed modes: 8 steps) and EARNED echoes shattering. Also moves
-    /// and fades the "x3 SHAPE" popups (UI texts). Drawn after the world (ArenaVisualSystem), outlines only.
+    /// ECHOES, drawn: echo ships (translucent pale ghost outlines that blink at the loop seam), the segmented ring round
+    /// the player that fills up to the next echo (EARNED: one pip per kill) and echoes shattering. Also moves and fades
+    /// the world popups ("PULSE", UI texts). Drawn after the world (ArenaVisualSystem), outlines only.
     /// </summary>
     public class ArenaHookPresentationSystem
     {
@@ -51,21 +48,15 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             return new Vector2(Math.Clamp(position.X, halfWidth, 1280f - halfWidth), Math.Clamp(position.Y, halfHeight, 720f - halfHeight));
         }
 
-        /// <summary>Ages flashes, popups and echoes (static for tests).</summary>
+        /// <summary>Ages popups and echoes (static for tests).</summary>
         internal static void Tick(World world, float deltaTime)
         {
-            foreach (var entity in world.Query<ArenaShapeFlashComponent>().ToList())
-            {
-                var flash = world.GetComponent<ArenaShapeFlashComponent>(entity);
-                flash.Time += deltaTime;
-                if (flash.Time >= flash.Duration) world.RemoveEntity(entity); else world.AddComponent(entity, flash);
-            }
-            // World popups (SHAPE, PULSE...) are screen text: hide them while a level-up card, pause or the home screen
+            // World popups (PULSE) are screen text: hide them while a level-up card, pause or the home screen
             // is over the arena (they used to print over the upgrade cards), and hold their clock meanwhile.
             bool covered = ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaPauseSystem.IsPaused(world) || ArenaMetaSystem.IsHomeOpen(world);
-            foreach (var entity in world.Query<ArenaShapePopupComponent, UITextComponent>().ToList())
+            foreach (var entity in world.Query<ArenaWorldPopupComponent, UITextComponent>().ToList())
             {
-                var popup = world.GetComponent<ArenaShapePopupComponent>(entity);
+                var popup = world.GetComponent<ArenaWorldPopupComponent>(entity);
                 if (covered)
                 {
                     var hidden = world.GetComponent<UITextComponent>(entity);
@@ -87,7 +78,6 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             {
                 var echo = world.GetComponent<ArenaEchoComponent>(entity);
                 echo.Age += deltaTime;
-                echo.HitFlash = Math.Max(0f, echo.HitFlash - deltaTime / ArenaHookTuning.EchoHitFlashSeconds);
                 world.AddComponent(entity, echo);
             }
             foreach (var entity in world.Query<ArenaEchoShatterComponent>().ToList())
@@ -101,14 +91,13 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         public void Draw(World world)
         {
             if (_spriteBatch == null) return;
-            bool any = world.Query<TrailLoopComponent>().Any() || world.Query<ArenaShapeFlashComponent>().Any() ||
-                       world.Query<EchoPlaybackComponent>().Any() || world.Query<EchoSpawnerComponent>().Any() ||
+            bool any = world.Query<EchoPlaybackComponent>().Any() || world.Query<EchoChargeComponent>().Any() ||
                        world.Query<ArenaEchoShatterComponent>().Any();
             if (!any || ArenaMetaSystem.IsHomeOpen(world)) return;
             bool steady = ArenaImpactFeedback.ReducedFlashing(world);
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
 
-            // Echo ships first (under the live trail and the player's own ship marker). An echo crossing the player's ship
+            // Echo ships first (under the player's own ship marker). An echo crossing the player's ship
             // dims so it never muddies the real silhouette.
             Vector2? playerCenter = ArenaWorld.TryGetPlayer(world, out _, out var livePlayer) ? livePlayer : null;
             foreach (var entity in world.Query<EchoPlaybackComponent, PositionComponent, ArenaEchoComponent>())
@@ -121,16 +110,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 float size = echo.HalfSize.X * MathHelper.Lerp(.6f, 1f, alpha);
                 if (playerCenter.HasValue)
                     alpha *= MathHelper.Lerp(.35f, 1f, Math.Clamp((Vector2.Distance(center, playerCenter.Value) - 20f) / 40f, 0f, 1f));
-                if (world.TryGetComponent<EchoHullComponent>(entity, out var hull))
-                {
-                    // WAKE: the hull as a ring, the ship pointing the way it moves (no path line ahead: it showed how
-                    // jittery your own flying is). A touch flashes it.
-                    Vector2 heading = Heading(playback, echo.HalfSize, center);
-                    float flash = echo.HitFlash;
-                    DrawArc(center, hull.Radius, 1f, ArenaHookTuning.EchoColor * ((.22f + .5f * flash) * alpha), 1.5f + flash);
-                    DrawShip(center, heading, size, Color.Lerp(ArenaHookTuning.EchoColor, Color.White, flash) * ((.6f + .35f * flash) * alpha));
-                }
-                else DrawShip(center, playback.Aim, size, ArenaHookTuning.EchoColor * (.62f * alpha));
+                DrawShip(center, playback.Aim, size, ArenaHookTuning.EchoColor * (.62f * alpha));
             }
             foreach (var entity in world.Query<ArenaEchoShatterComponent>())
             {
@@ -148,42 +128,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             }
 
             foreach (var player in world.Query<PlayerComponent, PositionComponent>())
-            {
-                Vector2 head = ArenaHooks.Center(world, player);
-                if (world.TryGetComponent<TrailLoopComponent>(player, out var trail) && trail.Points != null && trail.Points.Count > 0)
-                {
-                    float maxAge = Math.Max(.01f, trail.Settings.MaxAge);
-                    for (int i = 1; i < trail.Points.Count; i++)
-                    {
-                        float fade = 1f - Math.Clamp(trail.Ages[i] / maxAge, 0f, 1f);
-                        DrawLine(trail.Points[i - 1], trail.Points[i], ArenaHookTuning.TrailColor * (.15f + .7f * fade), 2f);
-                    }
-                    DrawLine(trail.Points[trail.Points.Count - 1], head, ArenaHookTuning.TrailColor * .85f, 2f);
-                }
                 if (world.TryGetComponent<EchoChargeComponent>(player, out var charge))
-                    DrawChargeMeter(world, player, head, charge);
-                else if (world.TryGetComponent<EchoSpawnerComponent>(player, out var spawner))
-                    DrawPips(head, ArenaHookTuning.EchoTimerSegments, TimerSegmentsLit(spawner.Progress), false);
-            }
-
-            foreach (var entity in world.Query<ArenaShapeFlashComponent>())
-            {
-                var flash = world.GetComponent<ArenaShapeFlashComponent>(entity);
-                if (flash.Polygon == null || flash.Polygon.Length < 3) continue;
-                float t = flash.Duration > 0f ? flash.Time / flash.Duration : 1f;
-                float alpha = (1f - t) * (steady ? .55f : 1f);
-                Vector2 centroid = TrailLoopGeometry.Centroid(flash.Polygon);
-                float grow = 1f + t * .12f;
-                for (int i = 0; i < flash.Polygon.Length; i++)
-                {
-                    Vector2 a = flash.Polygon[i], b = flash.Polygon[(i + 1) % flash.Polygon.Length];
-                    DrawLine(a, b, ArenaHookTuning.ShapeColor * alpha, 3f);
-                    DrawLine(centroid + (a - centroid) * grow, centroid + (b - centroid) * grow, Color.White * (alpha * .5f), 1.5f);
-                }
-                // Faint spokes: reads as a filled vector shape without a solid fill hiding what is inside.
-                for (int i = 0; i < flash.Polygon.Length; i += Math.Max(1, flash.Polygon.Length / 14))
-                    DrawLine(centroid, flash.Polygon[i], ArenaHookTuning.ShapeColor * (alpha * .22f), 1f);
-            }
+                    DrawChargeMeter(world, player, ArenaHooks.Center(world, player), charge);
             _spriteBatch.End();
         }
 
@@ -198,11 +144,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             DrawPips(head, pips, live ? pips : (int)MathF.Floor(charge.Charge + 1e-4f), live);
         }
 
-        /// <summary>Lit segments of the timed modes' ring (WAKE, CLASSIC): it fills a whole segment at a time.</summary>
-        internal static int TimerSegmentsLit(float progress) =>
-            Math.Clamp((int)MathF.Floor(progress * ArenaHookTuning.EchoTimerSegments + 1e-4f), 0, ArenaHookTuning.EchoTimerSegments);
-
-        /// <summary>The ring of segments every ECHOES mode shares (EARNED's look): <paramref name="lit"/> of <paramref name="pips"/> bright.</summary>
+        /// <summary>The ring of segments round the ship: <paramref name="lit"/> of <paramref name="pips"/> bright.</summary>
         private void DrawPips(Vector2 head, int pips, int lit, bool live)
         {
             const float radius = 25f, gap = .12f;
@@ -234,21 +176,6 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             return alpha;
         }
 
-        /// <summary>WAKE: the way the echo is about to move (a few frames ahead on its replay).</summary>
-        private static Vector2 Heading(EchoPlaybackComponent playback, Vector2 half, Vector2 center)
-        {
-            var frames = playback.Frames;
-            if (frames == null || frames.Length == 0 || playback.SampleInterval <= 0f) return Vector2.Zero;
-            int start = Math.Clamp(playback.NextFrame, 0, frames.Length - 1);
-            int end = Math.Min(frames.Length - 1, start + (int)(.5f / playback.SampleInterval));
-            for (int i = start; i <= end; i += 2)
-            {
-                Vector2 point = frames[i].Position + half;
-                if (Vector2.DistanceSquared(point, center) > 9f) return point - center;
-            }
-            return Vector2.Zero;
-        }
-
         /// <summary>The ship as an outline: a square turned to the aim with a short nose.</summary>
         private void DrawShip(Vector2 center, Vector2 aim, float half, Color color)
         {
@@ -262,17 +189,6 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             };
             for (int i = 0; i < 4; i++) DrawLine(corners[i], corners[(i + 1) % 4], color, 2f);
             DrawLine(center + aim * half * .9f, center + aim * half * 1.6f, color, 2f);
-        }
-
-        private void DrawArc(Vector2 center, float radius, float fraction, Color color, float thickness)
-        {
-            int segments = Math.Max(1, (int)(40 * fraction));
-            float start = -MathF.PI / 2f;
-            for (int i = 0; i < segments; i++)
-            {
-                float a0 = start + MathF.Tau * fraction * i / segments, a1 = start + MathF.Tau * fraction * (i + 1) / segments;
-                DrawLine(center + new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * radius, center + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * radius, color, thickness);
-            }
         }
 
         private void DrawLine(Vector2 start, Vector2 end, Color color, float thickness)

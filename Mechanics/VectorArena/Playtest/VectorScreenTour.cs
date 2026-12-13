@@ -26,7 +26,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
-        public static readonly string[] InPlay = { "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena" };
+        public static readonly string[] InPlay = { "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena", "sandbox-features" };
 
         /// <summary>The sandbox menu page each sandbox key opens.</summary>
         public static int SandboxPage(string key) => key switch
@@ -36,6 +36,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "sandbox-spawn" => ArenaDebugSystem.SpawnPage,
             "sandbox-player" => ArenaDebugSystem.PlayerPage,
             "sandbox-arena" => ArenaDebugSystem.ArenaPage,
+            "sandbox-features" => ArenaDebugSystem.FeaturesPage,
             _ => ArenaDebugSystem.HubPage,
         };
 
@@ -98,6 +99,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 case "sandbox-spawn":
                 case "sandbox-player":
                 case "sandbox-arena":
+                case "sandbox-features":
                     foreach (var entity in world.Query<ArenaDebugSandboxComponent>().ToList())
                     {
                         var sandbox = world.GetComponent<ArenaDebugSandboxComponent>(entity);

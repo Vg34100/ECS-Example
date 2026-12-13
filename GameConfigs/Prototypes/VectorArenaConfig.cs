@@ -130,13 +130,10 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaProjectileRequestSystem());
             systemManager.AddSystem(new ProtectionSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Stats.Systems.HealthDecaySystem(ArenaEnemyAi.IsSuspended)); // REWRITE allies wear out
-            // PROTOTYPE hooks (ArenaHookTuning): sync before the weapons, which report shots to the ECHOES recorder.
+            // ECHOES (the ECHO ship's EARNED echoes, ArenaHookTuning): sync before the weapons, which report shots to the recorder.
             systemManager.AddSystem(new ArenaHookSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Echoes.Systems.EchoSystem(ArenaHooks.IsSuspended, ArenaHooks.AimOf, ArenaHooks.FireEcho, ArenaHooks.OnEchoSpawned));
-            // ECHOES WAKE: an echo's hull hurts what it passes through (before StatsSystem / ArenaDeathSystem: kills credited this frame).
-            systemManager.AddSystem(new ECS_Base.Mechanics.Echoes.Systems.EchoHullSystem(ArenaHooks.IsSuspended, ArenaHooks.HullCandidates,
-                (w, hull, target, damage) => ArenaHooks.OnHullTouch(w, hull, target, damage, statsSystem)));
             // Reflective Coil (Story attachment): a dash turns enemy shots around.
             systemManager.AddSystem(new ProjectileReflectSystem(ArenaReflection.IsDashing, ArenaReflection.HostileShots, ArenaReflection.TurnAround));
             systemManager.AddSystem(new RadialImpulseSystem());
@@ -166,9 +163,6 @@ namespace ECS_Base.GameConfigs.Prototypes
                 (w, walker) => w.TryGetComponent<ArenaDashComponent>(walker, out var dash) && dash.IsDashing));
             systemManager.AddSystem(new ArenaSpikeRicochetSystem(arena));
             systemManager.AddSystem(new ArenaTrailSystem());
-            // CLOSE THE SHAPE: before CombatSystem / ArenaDeathSystem, so loop kills are credited this frame.
-            systemManager.AddSystem(new ECS_Base.Mechanics.TrailLoop.Systems.TrailLoopSystem(ArenaHooks.IsSuspended, ArenaHooks.Center, ArenaHooks.ShapeCandidates,
-                (w, loop) => ArenaHooks.OnLoopClosed(w, loop, statsSystem), ArenaHooks.ShouldBreakTrail));
             // REWRITE allies: ram enemies (both take damage) and take enemy shots. Before StatsSystem / ArenaDeathSystem: kills credited this frame.
             systemManager.AddSystem(new ContactClashSystem(statsSystem, ArenaRewrite.IsSuspended, ArenaRewrite.BodyDamageOf));
             systemManager.AddSystem(new ArenaRewriteShotSystem(statsSystem));
@@ -219,7 +213,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new CameraShakeSystem());
             var featurePresentation = new ArenaFeaturePresentationSystem(game.GraphicsDevice, cameraSystem); // PROTOTYPE features: wreckage, graze
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena) { FloorLayer = featurePresentation.DrawFloor });
-            systemManager.AddSystem(new ArenaHookPresentationSystem(game.GraphicsDevice, cameraSystem)); // PROTOTYPE hooks: trail, shape flash, echoes
+            systemManager.AddSystem(new ArenaHookPresentationSystem(game.GraphicsDevice, cameraSystem)); // echoes, their meter, world popups
             systemManager.AddSystem(featurePresentation);
             systemManager.AddSystem(new ArenaRewritePresentationSystem(game.GraphicsDevice, cameraSystem, game.Content)); // PROTOTYPE REWRITE: allies, channel ring
             systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
@@ -240,9 +234,6 @@ namespace ECS_Base.GameConfigs.Prototypes
             var story = world.CreateEntity();
             world.AddComponent(story, new ArenaStoryComponent { AwaitingBriefing = true });
             world.AddComponent(story, new CampaignRunComponent("vector-pilot"));
-
-            // PROTOTYPE hooks: off unless chosen on the Arcade loadout (kept for the session) or in the sandbox.
-            world.AddComponent(world.CreateEntity(), ArenaHooks.FromChoice(ArenaHooks.SessionArcadeChoice));
 
             var gameplayPause = world.CreateEntity();
             world.AddComponent(gameplayPause, new GameplayPauseComponent());

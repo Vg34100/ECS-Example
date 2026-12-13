@@ -39,20 +39,20 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     public class ArenaDebugSystem
     {
         internal const int HubPage = 0, SpawnGridPage = 1, UpgradesPage = 2, LoadoutPage = 3, PrimaryPage = 4, SecondaryPage = 5, AbilityPage = 6,
-            SpawnPage = 7, PlayerPage = 8, ArenaPage = 9, HooksPage = 10;
+            SpawnPage = 7, PlayerPage = 8, ArenaPage = 9, FeaturesPage = 10;
         /// <summary>Hub rows, in order, and the page each opens.</summary>
-        internal static readonly string[] HubEntries = { "SPAWN", "PLAYER", "RUN UPGRADES", "LOADOUT", "ARENA", "HOOKS" };
-        internal static readonly int[] HubTargets = { SpawnPage, PlayerPage, UpgradesPage, LoadoutPage, ArenaPage, HooksPage };
+        internal static readonly string[] HubEntries = { "SPAWN", "PLAYER", "RUN UPGRADES", "LOADOUT", "ARENA", "FEATURES" };
+        internal static readonly int[] HubTargets = { SpawnPage, PlayerPage, UpgradesPage, LoadoutPage, ArenaPage, FeaturesPage };
 
         /// <summary>A row of the SPAWN / PLAYER / ARENA tool pages.</summary>
-        internal enum Tool { SpawnCount, SpawnAt, HardMode, ChooseSpawn, Invincible, NoCooldowns, RefillHealth, Recharge, FreezeEnemies, ClearHostiles, NextPhase, Wave, HookShape, HookEchoes, EchoEvery, EchoMode, HookRewrite, Graze, Wreckage }
+        internal enum Tool { SpawnCount, SpawnAt, HardMode, ChooseSpawn, Invincible, NoCooldowns, RefillHealth, Recharge, FreezeEnemies, ClearHostiles, NextPhase, Wave, Graze, Wreckage }
 
         internal static Tool[] ToolRows(int page) => page switch
         {
             SpawnPage => new[] { Tool.SpawnCount, Tool.SpawnAt, Tool.HardMode, Tool.ChooseSpawn },
             PlayerPage => new[] { Tool.Invincible, Tool.NoCooldowns, Tool.RefillHealth, Tool.Recharge },
             ArenaPage => new[] { Tool.FreezeEnemies, Tool.ClearHostiles, Tool.NextPhase, Tool.Wave },
-            HooksPage => new[] { Tool.HookShape, Tool.HookEchoes, Tool.EchoMode, Tool.EchoEvery, Tool.HookRewrite, Tool.Graze, Tool.Wreckage },
+            FeaturesPage => new[] { Tool.Graze, Tool.Wreckage },
             _ => Array.Empty<Tool>()
         };
 
@@ -61,11 +61,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             SpawnPage => new[] { "OPTIONS", null, null, "SPAWN" },
             PlayerPage => new[] { "TOGGLES", null, "RIGHT NOW", null },
             ArenaPage => new[] { "ENEMIES", null, "BOSS", "RUN" },
-            HooksPage => new[] { "PROTOTYPE", null, null, null, null, "FEATURES", null },
+            FeaturesPage => new[] { "SHIP RULES", null },
             _ => Array.Empty<string>()
         };
 
-        internal static bool IsToolPage(int page) => page == SpawnPage || page == PlayerPage || page == ArenaPage || page == HooksPage;
+        internal static bool IsToolPage(int page) => page == SpawnPage || page == PlayerPage || page == ArenaPage || page == FeaturesPage;
 
         /// <summary>Where BACK goes from <paramref name="page"/>, and which row is selected there.</summary>
         internal static (int Page, int Selection) Parent(int page) => page switch
@@ -287,17 +287,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (direction != 0) break;
                     ArenaSandboxTools.SetStatus(ref sandbox, ArenaSandboxTools.NextBossPhase(world));
                     break;
-                case Tool.HookShape: ArenaHooks.Set(world, h => { h.SandboxShape = !h.SandboxShape; return h; }); break;
-                case Tool.HookEchoes: ArenaHooks.Set(world, h => { h.SandboxEchoes = !h.SandboxEchoes; return h; }); break;
-                case Tool.HookRewrite: ArenaHooks.Set(world, h => { h.SandboxRewrite = !h.SandboxRewrite; return h; }); break;
-                case Tool.EchoMode:
-                    int modes = ArenaHookTuning.EchoModeNames.Length;
-                    ArenaHooks.Set(world, h => { h.EchoMode = (ArenaEchoMode)((((int)h.EchoMode + forward) % modes + modes) % modes); return h; });
-                    break;
-                case Tool.EchoEvery:
-                    int choices = ArenaHookTuning.EchoIntervals.Length;
-                    ArenaHooks.Set(world, h => { h.SandboxEchoIntervalIndex = ((h.SandboxEchoIntervalIndex + forward) % choices + choices) % choices; return h; });
-                    break;
                 case Tool.Graze:
                     int grazeModes = ArenaGrazeTuning.ModeNames.Length;
                     ArenaFeatures.Set(world, f => { f.SandboxGraze = (ArenaGrazeMode)((((int)f.SandboxGraze + forward) % grazeModes + grazeModes) % grazeModes); return f; });
@@ -323,11 +312,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.FreezeEnemies => "FREEZE ENEMIES",
             Tool.ClearHostiles => "CLEAR ENEMIES AND SHOTS",
             Tool.NextPhase => "NEXT BOSS PHASE",
-            Tool.HookShape => "CLOSE THE SHAPE",
-            Tool.HookEchoes => "ECHOES",
-            Tool.EchoEvery => "CLASSIC ECHO EVERY",
-            Tool.EchoMode => "ECHO MODE",
-            Tool.HookRewrite => "REWRITE",
             Tool.Graze => "GRAZE",
             Tool.Wreckage => "WRECKAGE",
             _ => "WAVE"
@@ -346,13 +330,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.FreezeEnemies => "Enemies and bosses stop moving and attacking. Shots already in the air keep flying.",
             Tool.ClearHostiles => "Removes every enemy, boss, queued spawn, hostile shot and boss telegraph. No score or experience.",
             Tool.NextPhase => "Moves the boss on to its next phase now. A phase that ends at a health mark drops the boss to that mark.",
-            Tool.HookShape => "Prototype. Your trail is a line: cross it to close a shape. Enemies inside are destroyed, bosses take heavy damage, enemy shots inside vanish. Getting hit breaks the trail.",
-            Tool.HookEchoes => "Prototype. Your recent flying comes back as a ghost echo of your ship. What it does depends on ECHO MODE.",
-            Tool.EchoMode => "EARNED (default): 10 kills without a hit earn one ghost that loops your last 10 s, shooting at half damage, until you are hit. WAKE: every 8 s a ghost flies your last 7 s again without shooting; it hurts enemies it passes through and erases enemy shots. CLASSIC: the original (timed, shooting, up to 3).",
-            Tool.EchoEvery => "CLASSIC mode only: how often an echo spawns, and how long a stretch it replays.",
-            Tool.HookRewrite => "Prototype. Hold REWRITE next to an enemy to switch it to your side; healthier enemies take longer. It keeps fighting the way it did, for you. Up to 3 at once, and they wear out.",
-            Tool.Graze => "Prototype. Enemy shots that pass close without hitting fill the pips under your ship; dashing through a shot fills 2. A full row fires on its own. PULSE (default): clears every enemy shot and hurts enemies near you. OVERDRIVE: faster weapons for 6 s.",
-            Tool.Wreckage => "Prototype. A destroyed enemy leaves its hollow outline for 8 s. Enemy shots stop on it (it shatters after 4), your shots and your ship pass through, enemies steer round it.",
+            Tool.Graze => "The NEEDLE's rule, on any ship. Near misses fill the pips under your ship (a dash through a shot fills 2). A full row fires a PULSE: it clears every enemy shot and hurts enemies near you.",
+            Tool.Wreckage => "The ANCHOR's rule, on any ship. A destroyed enemy leaves its hollow outline for 8 s: enemy shots stop on it (it shatters after 4), you pass through, enemies steer round it.",
             _ => "The wave counter (HUD and music). Waves do not run in the sandbox."
         };
 
@@ -368,23 +347,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case Tool.NoCooldowns: kind = UISettingKind.Toggle; value = sandbox.NoCooldowns ? 1f : 0f; text = sandbox.NoCooldowns ? "ON" : "OFF"; break;
                 case Tool.FreezeEnemies: kind = UISettingKind.Toggle; value = sandbox.FreezeEnemies ? 1f : 0f; text = sandbox.FreezeEnemies ? "ON" : "OFF"; break;
                 case Tool.Wave: kind = UISettingKind.Choice; text = $"WAVE {ArenaSandboxTools.CurrentWave(world)}"; break;
-                case Tool.HookShape:
-                    bool shapeOn = ArenaHooks.TryGet(world, out _, out var shapeHooks) && shapeHooks.SandboxShape;
-                    kind = UISettingKind.Toggle; value = shapeOn ? 1f : 0f; text = shapeOn ? "ON" : "OFF"; break;
-                case Tool.HookEchoes:
-                    bool echoesOn = ArenaHooks.TryGet(world, out _, out var echoHooks) && echoHooks.SandboxEchoes;
-                    kind = UISettingKind.Toggle; value = echoesOn ? 1f : 0f; text = echoesOn ? "ON" : "OFF"; break;
-                case Tool.HookRewrite:
-                    bool rewriteOn = ArenaHooks.TryGet(world, out _, out var rewriteHooks) && rewriteHooks.SandboxRewrite;
-                    kind = UISettingKind.Toggle; value = rewriteOn ? 1f : 0f; text = rewriteOn ? "ON" : "OFF"; break;
-                case Tool.EchoMode:
-                    kind = UISettingKind.Choice;
-                    text = ArenaHookTuning.EchoModeNames[Math.Clamp((int)ArenaHooks.EchoMode(world), 0, ArenaHookTuning.EchoModeNames.Length - 1)]; break;
-                case Tool.EchoEvery:
-                    ArenaHooks.TryGet(world, out _, out var everyHooks);
-                    kind = UISettingKind.Choice;
-                    disabled = everyHooks.EchoMode != ArenaEchoMode.Classic;
-                    text = $"{ArenaHookTuning.EchoIntervals[Math.Clamp(everyHooks.SandboxEchoIntervalIndex, 0, ArenaHookTuning.EchoIntervals.Length - 1)]:0} S"; break;
                 case Tool.Graze:
                     kind = UISettingKind.Choice;
                     ArenaFeatures.TryGet(world, out _, out var grazeFeatures);
@@ -438,13 +400,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     "Inspect and change every in-run upgrade rank.",
                     "Swap equipped weapons and abilities while testing.",
                     "Freeze enemies, clear the arena, next boss phase, wave number.",
-                    "Prototype gameplay hooks: CLOSE THE SHAPE and ECHOES."
+                    "Ship rules on any ship: GRAZE (NEEDLE) and WRECKAGE (ANCHOR)."
                 };
             }
             else if (IsToolPage(sandbox.Page))
             {
                 var tools = ToolRows(sandbox.Page);
-                menu.Title = sandbox.Page == SpawnPage ? "SPAWN" : sandbox.Page == PlayerPage ? "PLAYER" : sandbox.Page == HooksPage ? "HOOKS" : "ARENA";
+                menu.Title = sandbox.Page == SpawnPage ? "SPAWN" : sandbox.Page == PlayerPage ? "PLAYER" : sandbox.Page == FeaturesPage ? "FEATURES" : "ARENA";
                 menu.UseSettingsLayout = true;
                 menu.Entries = tools.Select(ToolLabel).ToArray();
                 menu.Details = tools.Select(ToolDetail).ToArray();
@@ -560,9 +522,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (sandbox.Invincible) { tags.Add("INVINCIBLE"); colors.Add(new Color(255, 214, 114)); }
                     if (sandbox.NoCooldowns) { tags.Add("NO COOLDOWNS"); colors.Add(new Color(126, 229, 246)); }
                     if (sandbox.FreezeEnemies) { tags.Add("ENEMIES FROZEN"); colors.Add(new Color(135, 218, 255)); }
-                    if (ArenaHooks.IsShapeOn(world)) { tags.Add("CLOSE THE SHAPE"); colors.Add(ArenaHookTuning.ShapeColor); }
-                    if (ArenaHooks.IsEchoesOn(world)) { tags.Add("ECHOES " + ArenaHookTuning.EchoModeNames[(int)ArenaHooks.EchoMode(world)]); colors.Add(ArenaHookTuning.EchoColor); }
-                    if (ArenaRewrite.IsOn(world)) { tags.Add("REWRITE"); colors.Add(ArenaRewriteTuning.AllyColor); }
+                    if (ArenaHooks.IsEchoesOn(world)) { tags.Add("ECHOES"); colors.Add(ArenaHookTuning.EchoColor); }
                     if (ArenaFeatures.GrazeMode(world) != ArenaGrazeMode.Off) { tags.Add("GRAZE " + ArenaGrazeTuning.ModeNames[(int)ArenaFeatures.GrazeMode(world)]); colors.Add(ArenaGrazeTuning.GrazeColor); }
                     if (ArenaFeatures.IsWreckageOn(world)) { tags.Add("WRECKAGE"); colors.Add(new Color(196, 170, 210)); }
                     // The Arcade HUD's HARD MODE tag is for the second boss loop only, so the sandbox toggle gets its own chip.
@@ -612,7 +572,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 HubPage or LoadoutPage => UIMenuGeometry.FindListRow(bounds, count, point),
                 SpawnGridPage => UIMenuGeometry.FindGridCard(bounds, count, UIMenuGeometry.SandboxSpawnColumns, point),
                 UpgradesPage => UIMenuGeometry.FindUpgradeTableRow(bounds, sandbox.Selection, count, point),
-                SpawnPage or PlayerPage or ArenaPage or HooksPage => UIMenuGeometry.FindSettingsRow(bounds, ToolSections(sandbox.Page), count, point),
+                SpawnPage or PlayerPage or ArenaPage or FeaturesPage => UIMenuGeometry.FindSettingsRow(bounds, ToolSections(sandbox.Page), count, point),
                 _ => UIMenuGeometry.FindGridCard(bounds, count, 3, point),
             };
         }
