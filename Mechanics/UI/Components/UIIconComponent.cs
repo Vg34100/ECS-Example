@@ -35,6 +35,8 @@ namespace ECS_Base.Mechanics.UI.Components
         Pickaxe,
         Drill,
         Grapple,
-        Debt
+        Debt,
+        /// <summary>A mine prop: a post with head and foot plates.</summary>
+        Prop
     }
 }

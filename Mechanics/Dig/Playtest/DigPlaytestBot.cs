@@ -20,7 +20,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
     /// <c>divefor</c> seconds (or a full satchel) it walks its own tunnel home and EXTRACTs at the lift (DIVE: keeps
     /// going and picks perks). Summary / win: confirms. Bot <c>abandon</c> pauses mid-run and abandons (death-style
     /// summary). Main loop = a shift (DigPlaytestBot.Shift.cs): mines, paths to the lift, goes deeper N times, then
-    /// clocks out; at a station it refills and patches up first. Bot <c>feel</c> runs <see cref="DigFeelBot"/> on the feel course (scenario key <c>feel</c>). Not a balance or AI test.
+    /// clocks out; at a station it refills and patches up first. Bot <c>feel</c> runs <see cref="DigFeelBot"/> on the feel course (scenario key <c>feel</c>), bot <c>collapse</c> runs <see cref="DigCollapseBot"/> on the cave-in course (key <c>collapse</c>). Not a balance or AI test.
     /// </summary>
     public sealed partial class DigPlaytestBot : IPlaytestBot
     {
@@ -37,6 +37,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         private int _bought;
         private bool _paused;
         private DigFeelBot _feel;
+        private DigCollapseBot _collapse;
         private float _jumpHoldUntil;
 
         /// <summary>Jumps are held for 0.3 s (a one-frame tap is a short hop since the variable jump height).</summary>
@@ -118,6 +119,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             }
             if (screen.Paused) return;
             if (_name == "feel") { (_feel ??= new DigFeelBot()).Step(world, runTime, dt, input); return; }
+            if (_name == "collapse") { (_collapse ??= new DigCollapseBot()).Step(world, runTime, dt, input); return; }
             if (!DigWorldUtils.TryGetWorld(world, out _, out var map)) return;
 
             Entity player = null;

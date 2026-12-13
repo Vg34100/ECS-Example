@@ -30,6 +30,8 @@ namespace ECS_Base.GameConfigs.Prototypes
         private DigPlaytestScenario _scenario = new DigPlaytestScenario();
         /// <summary>F6 art style, kept across the per-screen world rebuilds (session only).</summary>
         private readonly ECS_Base.Mechanics.Dig.Presentation.DigArtStylePreference _artStyle = new ECS_Base.Mechanics.Dig.Presentation.DigArtStylePreference();
+        /// <summary>LOAD-BEARING rock on/off (F7, scenario stress:off), kept across world rebuilds (session only).</summary>
+        private readonly DigCollapsePreference _collapse = new DigCollapsePreference();
 
         public DigDemoConfig() : this(DigMode.Main) { }
 
@@ -52,6 +54,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             _scenario = DigPlaytestScenario.Parse(scenario);
             if (_scenario.Seed != 0) _pending.Seed = _scenario.Seed;
             if (_scenario.StartScreen.HasValue) _pending.Screen = _scenario.StartScreen.Value;
+            if (_scenario.LoadBearing.HasValue) _collapse.LoadBearing = _scenario.LoadBearing.Value;
             return new ECS_Base.Mechanics.Dig.Presentation.DigArtScenarioBot(scenario, new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot(name, _scenario), _artStyle);
         }
 
@@ -87,13 +90,14 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new DigFeedbackSystem());
-            systemManager.AddSystem(new DigTerrainSystem(statsSystem));
+            systemManager.AddSystem(new DigTerrainSystem(statsSystem, _collapse));
             systemManager.AddSystem(new DigResourceBarSystem());
             systemManager.AddSystem(new DigBombSystem());
             systemManager.AddSystem(new ExplosionSystem());
             systemManager.AddSystem(new DigBatSystem(statsSystem));
             systemManager.AddSystem(new DigEnemySystem(statsSystem));
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
+            systemManager.AddSystem(new DigSupportSystem(_collapse));
             systemManager.AddSystem(new DigRunSystem(statsSystem, meta));
             systemManager.AddSystem(new DigShopSystem(meta));
             systemManager.AddSystem(new DigShiftSystem(this, meta)); // shift levels: lift panel, pickups, pressure hook
@@ -106,6 +110,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigTerrainRenderSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new DamageFlashSystem());
             // Over the world layers (shapes), under the HUD: darkness, then the feel particles (sparks read in the dark).
+            game.WorldOverlaySystems.Add(new ECS_Base.Mechanics.Dig.Presentation.DigCollapseRenderSystem(game.GraphicsDevice, cameraSystem)); // props and falling rubble
             game.WorldOverlaySystems.Add(new DigCrackOverlaySystem(game.GraphicsDevice, cameraSystem)); // dig progress cracks, under the darkness
             game.WorldOverlaySystems.Add(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem));
             game.WorldOverlaySystems.Add(new ECS_Base.Mechanics.Dig.Presentation.DigGlowRenderSystem(game.GraphicsDevice, cameraSystem));

@@ -273,7 +273,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
         }
 
-        private static void EmitOne(World world, Vector2 center, Vector2 velocity, Color color, float size, float life, bool collides)
+        internal static void EmitOne(World world, Vector2 center, Vector2 velocity, Color color, float size, float life, bool collides)
         {
             Spawn(world, new DigFxParticleComponent
             {
@@ -288,7 +288,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             Spawn(world, new DigFxParticleComponent { Kind = DigFxKind.Ring, Position = center, Lifetime = life, StartSize = radius * 0.35f, EndSize = radius, StartColor = color, EndColor = new Color(color, 0), Rotation = (float)Random.NextDouble() });
         }
 
-        private static void EmitDust(World world, Vector2 center, Color color, int count)
+        internal static void EmitDust(World world, Vector2 center, Color color, int count)
         {
             for (int i = 0; i < count; i++)
             {
@@ -299,7 +299,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         private static int _particleCount;
 
-        private static void Spawn(World world, DigFxParticleComponent particle)
+        internal static void Spawn(World world, DigFxParticleComponent particle)
         {
             if (_particleCount >= MaxParticles) return;
             var entity = world.CreateEntity();
@@ -344,7 +344,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _ => 0f,
         };
 
-        private static void SpawnAudio(World world, Vector2 position, SoundEffect sound, float volume, float pitch)
+        internal static void SpawnAudio(World world, Vector2 position, SoundEffect sound, float volume, float pitch)
         {
             if (sound == null || AudioOutput.Silent)
                 return;
@@ -367,7 +367,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _drill ??= CreateNoiseHit(900f, 0.03f, 0.1f);
         }
 
-        private static SoundEffect CreateNoiseHit(float lowpass, float duration, float volume)
+        internal static SoundEffect CreateNoiseHit(float lowpass, float duration, float volume)
         {
             const int sampleRate = 22050;
             int samples = (int)(sampleRate * duration);
@@ -386,7 +386,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return new SoundEffect(buffer, sampleRate, AudioChannels.Mono);
         }
 
-        private static SoundEffect CreateToneHit(float startFreq, float endFreq, float duration, float volume)
+        internal static SoundEffect CreateToneHit(float startFreq, float endFreq, float duration, float volume)
         {
             const int sampleRate = 22050;
             int samples = (int)(sampleRate * duration);

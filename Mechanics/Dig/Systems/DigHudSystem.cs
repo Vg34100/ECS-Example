@@ -29,6 +29,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             int depth = 0;
             int carryCap = 0;
             DigToolType tool = DigToolType.Pickaxe;
+            int bombs = 0, props = 0;
             bool inventoryOpen = false;
             string inventoryText = string.Empty;
             string contextText = string.Empty;
@@ -52,6 +53,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 carryCap = player.CarryCap;
                 depth = (int)position.Value.Y;
                 tool = player.SelectedTool;
+                bombs = player.Bombs;
+                props = player.Supports;
                 inventoryOpen = player.InventoryOpen;
                 playerBounds = DigWorldUtils.GetBounds(position, collider);
                 inventoryText = BuildInventoryText(player);
@@ -103,7 +106,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             UpdateResourceDisplays(world, gold, iron, carryCap);
-            UpdateToolPalette(world, tool);
+            UpdateToolPalette(world, tool, bombs, props);
             UpdateContextPrompt(world, contextText, modalOpen);
             UpdateMenuAndInventory(world, inventoryOpen, inventoryText, modalOpen);
 
@@ -194,7 +197,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
         }
 
-        private static void UpdateToolPalette(World world, DigToolType selectedTool)
+        private static void UpdateToolPalette(World world, DigToolType selectedTool, int bombs, int props)
         {
             foreach (var entity in world.Query<UIToolPaletteComponent>())
             {
@@ -207,6 +210,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     DigToolType.Bomb => 3,
                     _ => 0
                 };
+                // Counts in the slot corners: bombs, and props (the prop slot is not a tool: R puts one up).
+                if (palette.Icons != null && palette.Icons.Length >= 5)
+                {
+                    palette.Badges ??= new string[palette.Icons.Length];
+                    palette.Badges[3] = bombs.ToString();
+                    palette.Badges[4] = props.ToString();
+                }
                 world.AddComponent(entity, palette);
             }
         }

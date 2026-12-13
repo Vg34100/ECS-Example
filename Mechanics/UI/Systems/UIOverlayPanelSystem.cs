@@ -569,6 +569,8 @@ namespace ECS_Base.Mechanics.UI.Systems
                     bool selected = i == palette.SelectedIndex;
                     DrawPanel(spriteBatch, slot, selected ? new Color(44, 60, 86, 255) : new Color(24, 28, 36, 210), selected ? new Color(178, 205, 255) : new Color(68, 74, 84));
                     _iconSystem.DrawSingle(spriteBatch, palette.Icons[i], new Vector2(slot.X + 4, slot.Y + 4), selected ? Color.White : new Color(165, 170, 184, 150), 2);
+                    if (palette.Badges != null && i < palette.Badges.Length && !string.IsNullOrEmpty(palette.Badges[i]))
+                        DrawText(spriteBatch, font, palette.Badges[i], new Vector2(slot.Right + 1, slot.Bottom - 11), new Color(255, 214, 120), 0.6f, TextAlignment.Right);
                 }
 
                 if (palette.SelectedIndex >= 0 && palette.Labels != null && palette.SelectedIndex < palette.Labels.Length)
