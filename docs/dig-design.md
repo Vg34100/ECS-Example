@@ -1,5 +1,7 @@
 # Dig - Game Design Doc
 
+> **2026-12-12:** the run structure and progression are now in `dig-loop-plan.md` (shifts of short levels with a CLOCK OUT / GO DEEPER choice at each lift). It replaces the Core Loop, Run Structure and Deposit Rules sections below.
+
 ## Premise
 `Dig` is a 2D mining-action roguelite set in a space prison mining operation.
 The player is forced underground to work off a large debt.
