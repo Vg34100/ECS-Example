@@ -99,12 +99,14 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigHudSystem(meta));
             systemManager.AddSystem(new DigLightingSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigArtStyleSystem(_artStyle));
+            systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigLookSystem()); // miner animation state, biome tint, burrower spray
             systemManager.AddSystem(new DigCameraSystem(screenSize)); // after the player moved: no lag
             systemManager.AddSystem(new CameraShakeSystem());
             systemManager.AddSystem(new DigTerrainRenderSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new DamageFlashSystem());
             // Over the world layers (shapes), under the HUD: darkness, then the feel particles (sparks read in the dark).
             game.WorldOverlaySystems.Add(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem));
+            game.WorldOverlaySystems.Add(new ECS_Base.Mechanics.Dig.Presentation.DigGlowRenderSystem(game.GraphicsDevice, cameraSystem));
             game.WorldOverlaySystems.Add(new DigFxRenderSystem(game.GraphicsDevice, cameraSystem));
             game.ScreenOverlaySystems.Add(new DigScreenRenderSystem(game.GraphicsDevice, game.Content, meta));
 

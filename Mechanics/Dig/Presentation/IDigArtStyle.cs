@@ -19,6 +19,50 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         Color ShadeCell(in DigShadeContext context, int x, int y);
 
         DigActorPalette Actors { get; }
+
+        /// <summary>Particle colours (debris, sparks, dust, rings). Default: derived from the actor palette.</summary>
+        DigFxPalette Fx => DigFxPalette.Derive(Actors);
+    }
+
+    /// <summary>Colours of Dig's feel particles in one style (DigFeedbackUtils reads the active style's palette).</summary>
+    public struct DigFxPalette
+    {
+        public Color Dirt, Rock, Gold, Iron, BarGold, BarIron, Crystal, Magma;
+        public Color Spark, SparkStone, SparkEnd, Glint, GlintGold, GlintCrystal;
+        public Color Dust, Collapse, Smoke, Ember, Hurt, Death, ImpactRing;
+
+        public Color Material(Systems.DigImpactMaterial material) => material switch
+        {
+            Systems.DigImpactMaterial.Dirt => Dirt,
+            Systems.DigImpactMaterial.Rock => Rock,
+            Systems.DigImpactMaterial.Gold => Gold,
+            Systems.DigImpactMaterial.Iron => Iron,
+            Systems.DigImpactMaterial.BarGold => BarGold,
+            Systems.DigImpactMaterial.BarIron => BarIron,
+            Systems.DigImpactMaterial.Crystal => Crystal,
+            Systems.DigImpactMaterial.Magma => Magma,
+            _ => Color.White,
+        };
+
+        /// <summary>The original fixed colours (CLASSIC keeps them).</summary>
+        public static DigFxPalette Legacy => new DigFxPalette
+        {
+            Dirt = new Color(150, 98, 60), Rock = new Color(120, 124, 136), Gold = new Color(255, 210, 90), Iron = new Color(176, 128, 100),
+            BarGold = new Color(255, 214, 96), BarIron = new Color(168, 120, 94), Crystal = new Color(140, 240, 245), Magma = new Color(255, 120, 50),
+            Spark = new Color(255, 200, 120), SparkStone = new Color(255, 230, 170), SparkEnd = new Color(255, 120, 40, 0),
+            Glint = new Color(230, 215, 205), GlintGold = new Color(255, 244, 150), GlintCrystal = new Color(200, 255, 255),
+            Dust = new Color(98, 88, 82), Collapse = new Color(130, 100, 76), Smoke = new Color(110, 98, 90), Ember = new Color(255, 176, 92),
+            Hurt = new Color(255, 90, 90), Death = new Color(208, 226, 245), ImpactRing = Color.White,
+        };
+
+        /// <summary>Legacy colours with ore, sparks and the miner's death burst taken from the style's actor palette.</summary>
+        public static DigFxPalette Derive(DigActorPalette a)
+        {
+            var p = Legacy;
+            p.Gold = a.Gold; p.BarGold = a.GoldLight; p.Iron = a.Iron; p.BarIron = a.IronLight;
+            p.GlintGold = a.GoldLight; p.Death = a.Suit; p.Spark = a.Lamp;
+            return p;
+        }
     }
 
     /// <summary>Colours the actor painter uses for the sprites (see DigActorSprites for the masks).</summary>

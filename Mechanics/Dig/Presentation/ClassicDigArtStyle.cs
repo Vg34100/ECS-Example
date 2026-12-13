@@ -26,6 +26,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             BombBody = new Color(32, 32, 32), BombFuse = new Color(255, 160, 80)
         };
 
+        public DigFxPalette Fx => DigFxPalette.Legacy;
+
         public Color ShadeCell(in DigShadeContext c, int x, int y)
         {
             var cell = c.Cell(x, y);

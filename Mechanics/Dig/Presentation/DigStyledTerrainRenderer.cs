@@ -72,7 +72,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 if (!rect.Intersects(visible)) continue;
                 batch.Draw(_textures[i], new Vector2(rect.X, rect.Y), Color.White);
             }
-            _actors.Draw(batch, world, style);
+            _actors.Draw(batch, world, style, _raster.LastContext, visible);
             batch.End();
 
             _drawTotal += timer.Elapsed.TotalMilliseconds;

@@ -26,7 +26,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// <summary>Style registry and per-world helpers. The style objects are stateless, so sharing them is safe.</summary>
     public static class DigArtStyles
     {
-        public const DigArtStyleKind Default = DigArtStyleKind.Classic;
+        /// <summary>CARVED is the default look (the user's pick); F6 still cycles CLASSIC / STRATA / SCANNER.</summary>
+        public const DigArtStyleKind Default = DigArtStyleKind.Carved;
 
         private static readonly IDigArtStyle[] All =
         {

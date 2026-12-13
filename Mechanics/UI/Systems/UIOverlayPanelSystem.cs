@@ -539,7 +539,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             foreach (var entity in world.Query<UIResourceDisplayComponent>())
             {
                 var display = world.GetComponent<UIResourceDisplayComponent>(entity);
-                if (!display.Visible)
+                if (!display.Visible || world.HasComponent<UICustomDrawnComponent>(entity))
                     continue;
 
                 DrawPanel(spriteBatch, display.Bounds, new Color(18, 22, 30, 220), display.AccentColor);
@@ -554,7 +554,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             foreach (var entity in world.Query<UIToolPaletteComponent>())
             {
                 var palette = world.GetComponent<UIToolPaletteComponent>(entity);
-                if (!palette.Visible || palette.Icons == null || palette.Icons.Length == 0)
+                if (!palette.Visible || world.HasComponent<UICustomDrawnComponent>(entity) || palette.Icons == null || palette.Icons.Length == 0)
                     continue;
 
                 DrawPanel(spriteBatch, palette.Bounds, new Color(16, 18, 24, 220), new Color(82, 92, 110));
@@ -581,7 +581,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             foreach (var entity in world.Query<UIContextPromptComponent>())
             {
                 var prompt = world.GetComponent<UIContextPromptComponent>(entity);
-                if (!prompt.Visible)
+                if (!prompt.Visible || world.HasComponent<UICustomDrawnComponent>(entity))
                     continue;
 
                 DrawPanel(spriteBatch, prompt.Bounds, new Color(18, 18, 24, 232), new Color(124, 138, 160));
@@ -597,7 +597,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             foreach (var entity in world.Query<UISelectionMenuComponent>())
             {
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
-                if (!menu.Visible)
+                if (!menu.Visible || world.HasComponent<UICustomDrawnComponent>(entity))
                     continue;
 
                 // Menus are laid out edge to edge, so the UI scale can only shrink them (about the centre).

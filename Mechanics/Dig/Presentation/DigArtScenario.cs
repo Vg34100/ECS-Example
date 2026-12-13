@@ -77,11 +77,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         private readonly DigArtStylePreference _preference;
         private bool _applied;
         private float _nextCycle = -1f;
+        private readonly DigLookScenario _look;
+        private World _warpedWorld;
 
         public DigArtScenarioBot(string scenario, IPlaytestBot inner, DigArtStylePreference preference = null)
         {
             _scenario = DigArtScenario.Parse(scenario);
-            _inner = inner;
+            _look = DigLookScenario.Parse(scenario);
+            _inner = _look.UiTour ? new DigUiTourBot(inner) : inner;
             _preference = preference;
         }
 
@@ -98,6 +101,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     if (_preference != null) _preference.Kind = _scenario.Style.Value;
                     Console.WriteLine($"[dig-art] scenario style {DigArtStyles.Get(_scenario.Style.Value).Name}");
                 }
+            }
+
+            if (_look.WarpBiome != null && !ReferenceEquals(_warpedWorld, world) && DigWorldUtils.TryGetRun(world, out _, out _))
+            {
+                _warpedWorld = world;
+                DigLookScenario.Warp(world, _look.WarpBiome);
             }
 
             float? zoom = _scenario.ZoomAt(time);
