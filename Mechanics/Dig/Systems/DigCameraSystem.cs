@@ -29,6 +29,25 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return MathF.Min(screen.X / Math.Max(1, worldWidth), screen.Y / Math.Max(1f, visibleHeight));
         }
 
+        /// <summary>Zoom steps from "whole map fits" (<paramref name="min"/>) to <paramref name="max"/>: every whole number in between, plus min itself if it is not whole.</summary>
+        public static float[] ZoomLevels(float min, float max)
+        {
+            var levels = new System.Collections.Generic.List<float>();
+            float first = MathF.Ceiling(min - 0.001f);
+            if (first - min > 0.001f) levels.Add(min);
+            for (float z = Math.Max(1f, first); z <= max + 0.001f; z += 1f) levels.Add(z);
+            if (levels.Count == 0) levels.Add(Math.Max(min, max));
+            return levels.ToArray();
+        }
+
+        public static int NearestLevel(float[] levels, float zoom)
+        {
+            int best = 0;
+            for (int i = 1; i < levels.Length; i++)
+                if (MathF.Abs(levels[i] - zoom) < MathF.Abs(levels[best] - zoom)) best = i;
+            return best;
+        }
+
         /// <summary>Pushes the camera along <paramref name="direction"/> for a moment (a hit's weight).</summary>
         public static void Kick(World world, Vector2 direction, float strength)
         {
@@ -65,11 +84,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
             int width = 1280, height = 720, surfaceY = 0;
             if (DigWorldUtils.TryGetWorld(world, out _, out var map)) { width = map.Width; height = map.Height; surfaceY = map.SurfaceY; }
             dig.MinZoom = Math.Min(dig.MaxZoom, FitZoom(_screen, width, height, surfaceY));
+            dig.MaxZoom = MathF.Floor(dig.MaxZoom); // whole
 
+            // Point-sampled pixel art: the zoom rests on whole steps (1x, 2x, 3x...), plus "whole map fits" as the
+            // lowest step when that is not whole. Each wheel notch moves one step; the camera tweens between them.
+            var levels = ZoomLevels(dig.MinZoom, dig.MaxZoom);
+            int current = NearestLevel(levels, dig.TargetZoom);
             if (wheelEnabled && wheelDelta != 0)
-                dig.TargetZoom *= MathF.Pow(WheelStep, wheelDelta / 120f);
-            dig.TargetZoom = MathHelper.Clamp(dig.TargetZoom, dig.MinZoom, dig.MaxZoom);
-
+                current = Math.Clamp(current + Math.Sign(wheelDelta) * Math.Max(1, Math.Abs(wheelDelta) / 120), 0, levels.Length - 1);
+            dig.TargetZoom = levels[current];
             float zoomBlend = dig.Initialized ? 1f - MathF.Exp(-deltaTime * 9f) : 1f;
             // Ease in log space so zooming in and out feel the same speed.
             camera.Zoom = MathF.Exp(MathHelper.Lerp(MathF.Log(Math.Max(0.01f, camera.Zoom)), MathF.Log(dig.TargetZoom), zoomBlend));
