@@ -95,6 +95,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             int cx = (int)center.X;
             int cy = (int)center.Y;
             int radiusSq = radius * radius;
+            ECS_Base.Mechanics.Noise.Systems.NoiseEvents.Emit(world, center, ECS_Base.Mechanics.Dig.Data.DigReasonsRules.BombNoise, 2.5f); // bombs are very loud
 
             foreach (var entity in world.Query<DigResourceBarComponent, PositionComponent, ColliderComponent>())
             {

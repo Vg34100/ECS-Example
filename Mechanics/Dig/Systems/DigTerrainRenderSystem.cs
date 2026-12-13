@@ -252,6 +252,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigCellType.Bedrock => new Color(28, 30, 38),
                 DigCellType.Magma => new Color(236 + shade * 2, 92 + shade * 4, 34),
                 DigCellType.Crystal => new Color(120 + shade * 3, 230, 236),
+                DigCellType.Gem => new Color(236 + shade * 2, 90 + shade * 3, 170),
                 _ => Color.Magenta
             };
 

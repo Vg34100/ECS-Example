@@ -50,6 +50,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         public Vector2? Relic, Nest;
         /// <summary>Hook for level pressure (cave-ins next): spots where the ceiling is thin enough to come down.</summary>
         public List<Vector2> PressurePoints = new();
+        /// <summary>Ore pockets worth a detour (DigPocketPlanner) and the biome's new enemies, extra nests (pocket nests).</summary>
+        public List<DigPocketSpawn> Pockets = new();
+        public List<DigCritterSpawn> Critters = new();
+        public List<Vector2> ExtraNests = new();
     }
 
     /// <summary>
@@ -106,6 +110,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             ClearLiftAndEntry(level);
             DigWorldGenerator.PreSettleTerrain(level.Cells, level.Width, level.Height, level.SurfaceY, 70);
             ClearLiftAndEntry(level); // settling may have dropped dirt into them
+            DigPocketPlanner.Place(level, spec.Seed); // pockets worth a detour + the biome's new enemies (own random)
             PaintWalls(level, spec.Seed);
             PlaceEnemiesAndPickups(level, random);
             return level;
@@ -375,11 +380,11 @@ namespace ECS_Base.Mechanics.Dig.Data
             {
                 case 'd': return DigCellType.Dirt;
                 case 's': return HardStone(biome);
-                case 'g': return CellNoise(x, y, seed + 61, 0.22f) > 0.44f ? DigCellType.Gold : Fill(x, y, biome, seed);
-                case 'i': return CellNoise(x, y, seed + 67, 0.22f) > 0.44f ? DigCellType.Iron : Fill(x, y, biome, seed);
-                case 'c': return CellNoise(x, y, seed + 71, 0.22f) > 0.46f ? (biome == 2 ? DigCellType.Crystal : DigCellType.Gold) : Fill(x, y, biome, seed);
+                case 'g': return CellNoise(x, y, seed + 61, 0.22f) > TemplateOre ? DigCellType.Gold : Fill(x, y, biome, seed);
+                case 'i': return CellNoise(x, y, seed + 67, 0.22f) > TemplateOre ? DigCellType.Iron : Fill(x, y, biome, seed);
+                case 'c': return CellNoise(x, y, seed + 71, 0.22f) > TemplateOre + 0.02f ? (biome == 2 ? DigCellType.Crystal : DigCellType.Gold) : Fill(x, y, biome, seed);
                 case 'o':
-                    if (CellNoise(x, y, seed + 73, 0.22f) <= 0.44f) return Fill(x, y, biome, seed);
+                    if (CellNoise(x, y, seed + 73, 0.22f) <= TemplateOre) return Fill(x, y, biome, seed);
                     float pick = CellNoise(x, y, seed + 79, 0.05f);
                     return biome switch
                     {
@@ -390,6 +395,10 @@ namespace ECS_Base.Mechanics.Dig.Data
                 default: return Fill(x, y, biome, seed);
             }
         }
+
+        /// <summary>Noise threshold for the templates' ore chars (higher = sparser veins; 0.44 before the reasons pass,
+        /// which moved most of a level's value into the pockets).</summary>
+        public const float TemplateOre = 0.62f;
 
         public static DigCellType HardStone(int biome) => biome switch { 0 => DigCellType.Stone, 1 => DigCellType.Andesite, _ => DigCellType.Granite };
 
@@ -504,12 +513,12 @@ namespace ECS_Base.Mechanics.Dig.Data
         private static void ScatterOre(DigLevelResult level, Random random, float richness, int seed)
         {
             int area = (level.Width - Border * 2) * (level.Height - level.SurfaceY - Border);
-            float scale = area / (1280f * 528f) * Math.Max(0.5f, richness);
+            float scale = area / (1280f * 528f) * Math.Max(0.5f, richness) * DigReasonsRules.RouteOreShare; // pockets carry the value now
             int Count(int n) => Math.Max(1, (int)MathF.Round(n * scale));
             int gold = level.BiomeIndex switch { 0 => 70, 1 => 50, _ => 44 };
             int iron = level.BiomeIndex switch { 0 => 24, 1 => 52, _ => 26 };
             int crystal = level.BiomeIndex == 2 ? 26 : 0;
-            Scatter(level, random, Count(gold), DigCellType.Gold, 3, 7, 0.9);
+            Scatter(level, random, Count(gold), DigCellType.Gold, 2, 5, 0.85); // sparse route specks (was 3-7)
             Scatter(level, random, Count(iron), DigCellType.Iron, 3, 6, 0.92);
             if (crystal > 0) Scatter(level, random, Count(crystal), DigCellType.Crystal, 2, 5, 0.85);
         }

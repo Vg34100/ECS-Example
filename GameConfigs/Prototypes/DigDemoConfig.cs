@@ -32,6 +32,8 @@ namespace ECS_Base.GameConfigs.Prototypes
         private readonly ECS_Base.Mechanics.Dig.Presentation.DigArtStylePreference _artStyle = new ECS_Base.Mechanics.Dig.Presentation.DigArtStylePreference();
         /// <summary>LOAD-BEARING rock on/off (F7, scenario stress:off), kept across world rebuilds (session only).</summary>
         private readonly DigCollapsePreference _collapse = new DigCollapsePreference();
+        /// <summary>HEAVY POCKETS on/off (F8, scenario heavy:) and the tremor start (scenario tremor:), kept across level rebuilds.</summary>
+        private readonly DigReasonsPreference _reasons = new DigReasonsPreference();
 
         public DigDemoConfig() : this(DigMode.Main) { }
 
@@ -55,6 +57,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             if (_scenario.Seed != 0) _pending.Seed = _scenario.Seed;
             if (_scenario.StartScreen.HasValue) _pending.Screen = _scenario.StartScreen.Value;
             if (_scenario.LoadBearing.HasValue) _collapse.LoadBearing = _scenario.LoadBearing.Value;
+            if (_scenario.HeavyPockets.HasValue) _reasons.HeavyPockets = _scenario.HeavyPockets.Value;
+            if (_scenario.TremorStart.HasValue) _reasons.TremorStart = _scenario.TremorStart.Value;
             return new ECS_Base.Mechanics.Dig.Presentation.DigArtScenarioBot(scenario, new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot(name, _scenario), _artStyle);
         }
 
@@ -96,11 +100,14 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ExplosionSystem());
             systemManager.AddSystem(new DigBatSystem(statsSystem));
             systemManager.AddSystem(new DigEnemySystem(statsSystem));
+            systemManager.AddSystem(new DigCritterSystem(statsSystem)); // reasons-to-dig enemies, globs, slime, pocket recount
+            systemManager.AddSystem(new ECS_Base.Mechanics.Noise.Systems.NoiseSystem());
+            systemManager.AddSystem(new DigHeavyPocketsSystem(_reasons)); // before the player moves: load slows walk and jump
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
             systemManager.AddSystem(new DigSupportSystem(_collapse));
             systemManager.AddSystem(new DigRunSystem(statsSystem, meta));
             systemManager.AddSystem(new DigShopSystem(meta));
-            systemManager.AddSystem(new DigShiftSystem(this, meta)); // shift levels: lift panel, pickups, pressure hook
+            systemManager.AddSystem(new DigShiftSystem(this, meta) { Pressure = new DigTremorPressure() }); // shift levels: lift panel, pickups, tremors
             systemManager.AddSystem(new DigHudSystem(meta));
             systemManager.AddSystem(new DigLightingSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigArtStyleSystem(_artStyle));
@@ -127,7 +134,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                     break;
                 case DigScreen.Run:
                     if (request.Mode == DigMode.Main) // a shift: one world per level, the request carries the rest
-                        DigShiftFactory.BuildLevel(world, request.Shift ?? DigShiftState.New(seed, _scenario.TakeStartLevel()), DigMetaStore.Current);
+                        DigShiftFactory.BuildLevel(world, request.Shift ?? DigShiftState.New(seed, _scenario.TakeStartLevel()), DigMetaStore.Current, _reasons);
                     else
                         DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current, ContractLevel = Math.Max(1, request.Level) });
                     _scenario.ApplyToRun(world);

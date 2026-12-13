@@ -1,0 +1,732 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ECS_Base.Mechanics.Collision.Components;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Noise.Systems;
+using ECS_Base.Mechanics.PixelTerrain.Components;
+using ECS_Base.Mechanics.PixelTerrain.Systems;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Stats.Systems;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.Dig.Systems
+{
+    /// <summary>
+    /// The reasons-to-dig enemies, each with a job (numbers in DigReasonsRules):
+    /// TOPSOIL ore grub (guards a pocket: digging near it wakes it, it hop-lunges while you stay near its home),
+    /// pilferer (steals a share of carried gold and runs; kill it to get the gold back, or it digs out with it),
+    /// drop tick (clings to a ceiling, drops on a miner passing under, then hops after them);
+    /// CAVERNS ore mimic (looks like a vein, bites when touched or hit, pays gold), spitter (keeps its distance, lobs
+    /// globs in an arc), mole (tunnels to the rock over a miner and hollows it, so the slab under it falls);
+    /// DEEP fire bat (stalks, flares up, dives in a line, burns for 2), listener worm (still until it hears digging:
+    /// drill loud, pickaxe quiet, bombs very loud), magma slug (leaves burning slime). Also glob flight, slime spots and
+    /// the ore pockets' recount. Contact damage, hit flash and death stay in DigEnemySystem / DigCombat.
+    /// </summary>
+    public class DigCritterSystem
+    {
+        public const float Gravity = 260f;
+        private readonly StatsSystem _stats;
+
+        public DigCritterSystem(StatsSystem stats) { _stats = stats; }
+
+        /// <summary>The player as the critters see them.</summary>
+        public struct Target
+        {
+            public Entity Entity;
+            public Rectangle Bounds;
+            public Vector2 Center;
+            public bool Digging;
+            public bool Exists => Entity != null;
+        }
+
+        public void Update(World world, float deltaTime)
+        {
+            if (DigFlowSystem.BlocksGameplay(world) || deltaTime <= 0f) return;
+            if (DigFeedbackUtils.IsHitStopActive(world)) return;
+            if (!DigWorldUtils.TryGetWorld(world, out var mapEntity, out var map)) return;
+            if (DigWorldUtils.TryGetRun(world, out _, out var run) && run.Ended) return;
+            Step(world, ref map, deltaTime, _stats, out bool carved);
+            if (carved) world.AddComponent(mapEntity, map);
+        }
+
+        public static Target FindTarget(World world)
+        {
+            foreach (var e in world.Query<DigPlayerComponent, PositionComponent, ColliderComponent>())
+            {
+                if (world.TryGetComponent<StatsComponent>(e, out var st) && (st.IsDead || st.Health <= 0f)) break;
+                var b = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(e), world.GetComponent<ColliderComponent>(e));
+                return new Target { Entity = e, Bounds = b, Center = new Vector2(b.Center.X, b.Center.Y), Digging = world.GetComponent<DigPlayerComponent>(e).DigActiveTimer > 0f };
+            }
+            return default;
+        }
+
+        /// <summary>One frame of every critter (public for tests).</summary>
+        public static void Step(World world, ref DigWorldComponent map, float dt, StatsSystem stats, out bool carved)
+        {
+            carved = false;
+            var target = FindTarget(world);
+            StepGrubs(world, map, target, dt);
+            StepThieves(world, map, target, dt);
+            StepTicks(world, map, target, dt);
+            StepMimics(world, map, target, dt, stats);
+            StepSpitters(world, map, target, dt);
+            StepGlobs(world, map, target, dt, stats);
+            carved |= StepMoles(world, ref map, target, dt);
+            StepFireBats(world, map, target, dt, stats);
+            carved |= StepWorms(world, ref map, target, dt);
+            StepSlugs(world, map, target, dt);
+            StepHazards(world, target, dt, stats);
+            StepPockets(world, map, dt);
+        }
+
+        // ---------------- helpers ----------------
+
+        private static Rectangle Bounds(World world, Entity e) => DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(e), world.GetComponent<ColliderComponent>(e));
+        private static Vector2 Center(Rectangle b) => new Vector2(b.Center.X, b.Center.Y);
+
+        private static bool Hit(World world, Entity e, ref float lastHealth)
+        {
+            var enemy = world.GetComponent<DigEnemyComponent>(e);
+            bool hit = enemy.Health < lastHealth - 0.001f;
+            lastHealth = enemy.Health;
+            return hit;
+        }
+
+        /// <summary>A small body with gravity on the pixel grid: steps up 2 px, stops at walls. Returns grounded.</summary>
+        public static bool MoveBody(in DigWorldComponent map, ref Vector2 position, Rectangle collider, ref Vector2 velocity, ref Vector2 remainder, float gravity, float dt, out bool hitWall)
+        {
+            hitWall = false;
+            velocity.Y = Math.Min(velocity.Y + gravity * dt, 170f);
+            remainder += velocity * dt;
+            int mx = (int)remainder.X, my = (int)remainder.Y;
+            remainder.X -= mx;
+            remainder.Y -= my;
+            Rectangle At(Vector2 p) => new Rectangle((int)p.X + collider.X, (int)p.Y + collider.Y, collider.Width, collider.Height);
+            while (mx != 0)
+            {
+                int s = Math.Sign(mx);
+                var next = position + new Vector2(s, 0);
+                if (DigWorldUtils.CollidesWithTerrain(map, At(next)))
+                {
+                    bool stepped = false;
+                    for (int up = 1; up <= 2 && !stepped; up++)
+                        if (!DigWorldUtils.CollidesWithTerrain(map, At(next - new Vector2(0, up)))) { next.Y -= up; stepped = true; }
+                    if (!stepped) { hitWall = true; velocity.X = 0f; remainder.X = 0f; break; }
+                }
+                position = next;
+                mx -= s;
+            }
+            bool grounded = false;
+            while (my != 0)
+            {
+                int s = Math.Sign(my);
+                var next = position + new Vector2(0, s);
+                if (DigWorldUtils.CollidesWithTerrain(map, At(next)))
+                {
+                    if (s > 0) grounded = true;
+                    velocity.Y = 0f;
+                    remainder.Y = 0f;
+                    break;
+                }
+                position = next;
+                my -= s;
+            }
+            if (!grounded) grounded = DigWorldUtils.CollidesWithTerrain(map, At(position + new Vector2(0, 1)));
+            return grounded;
+        }
+
+        private static void Hurt(World world, StatsSystem stats, Target target, float damage, string cause, Vector2 from)
+        {
+            if (!target.Exists || stats == null) return;
+            float dealt = DigCombat.HurtPlayer(world, stats, target.Entity, damage, cause);
+            if (dealt <= 0f) return;
+            var away = target.Center - from;
+            if (away.LengthSquared() > 0.001f) world.AddComponent(target.Entity, new KnockbackComponent(Vector2.Normalize(away) * 7f, 10f));
+        }
+
+        // ---------------- TOPSOIL ----------------
+
+        private static void StepGrubs(World world, in DigWorldComponent map, Target target, float dt)
+        {
+            foreach (var e in world.Query<DigGrubComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var grub = world.GetComponent<DigGrubComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e);
+                var col = world.GetComponent<ColliderComponent>(e).Bounds;
+                var enemy = world.GetComponent<DigEnemyComponent>(e);
+                var c = Center(Bounds(world, e));
+                float d = target.Exists ? Vector2.Distance(c, target.Center) : float.MaxValue;
+                bool provoked = enemy.HitFlash > 0f || (target.Exists && (d < DigReasonsRules.GrubWakeRadius || (target.Digging && d < DigReasonsRules.GrubDigWakeRadius)));
+                if (!grub.Awake && provoked)
+                {
+                    grub.Awake = true;
+                    grub.HopTimer = 0.25f;
+                    grub.CalmTimer = 0f;
+                    DigFeedbackUtils.EmitDust(world, c, new Color(200, 170, 110), 3);
+                }
+                if (grub.Awake)
+                {
+                    bool away = !target.Exists || Vector2.Distance(target.Center, grub.Home) > DigReasonsRules.GrubLeash;
+                    grub.CalmTimer = away ? grub.CalmTimer + dt : 0f;
+                    if (grub.CalmTimer > 2.5f && Vector2.Distance(c, grub.Home) < 8f) grub.Awake = false;
+                    grub.HopTimer -= dt;
+                    if (grub.Grounded && grub.HopTimer <= 0f)
+                    {
+                        var goal = away ? grub.Home : target.Center;
+                        float dx = goal.X - c.X;
+                        grub.Velocity = new Vector2(Math.Sign(dx) * Math.Min(48f, 18f + MathF.Abs(dx) * 1.2f), away ? -55f : -90f);
+                        grub.HopTimer = DigReasonsRules.GrubHopInterval;
+                    }
+                }
+                if (grub.Grounded && grub.Velocity.Y >= 0f) grub.Velocity.X *= MathF.Max(0f, 1f - dt * 10f);
+                grub.Grounded = MoveBody(map, ref pos.Value, col, ref grub.Velocity, ref grub.Remainder, Gravity, dt, out _);
+                world.AddComponent(e, pos);
+                world.AddComponent(e, grub);
+            }
+        }
+
+        private static void StepThieves(World world, in DigWorldComponent map, Target target, float dt)
+        {
+            List<Entity> escaped = null;
+            foreach (var e in world.Query<DigThiefComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var thief = world.GetComponent<DigThiefComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e);
+                var col = world.GetComponent<ColliderComponent>(e);
+                var b = Bounds(world, e);
+                var c = Center(b);
+                int gold = target.Exists ? world.GetComponent<DigPlayerComponent>(target.Entity).Gold : 0;
+                var d = target.Exists ? target.Center - c : new Vector2(9999f, 0f);
+                thief.TurnLock = Math.Max(0f, thief.TurnLock - dt);
+                switch (thief.State)
+                {
+                    case DigThiefState.Wander:
+                        thief.Walk.Speed = 11f;
+                        if (gold > 0 && d.Length() < DigReasonsRules.ThiefNoticeRadius && MathF.Abs(d.Y) < 30f) thief.State = DigThiefState.Chase;
+                        break;
+                    case DigThiefState.Chase:
+                        thief.Walk.Speed = DigReasonsRules.ThiefSpeed;
+                        if (thief.TurnLock <= 0f) thief.Walk.Direction = d.X < 0 ? -1 : 1;
+                        if (gold <= 0 || d.Length() > DigReasonsRules.ThiefNoticeRadius * 1.6f) { thief.State = DigThiefState.Wander; break; }
+                        var touch = target.Bounds; touch.Inflate(2, 2);
+                        if (touch.Intersects(b))
+                        {
+                            var player = world.GetComponent<DigPlayerComponent>(target.Entity);
+                            int take = Steal(ref player, ref thief);
+                            world.AddComponent(target.Entity, player);
+                            if (take > 0)
+                            {
+                                DigFeedbackUtils.Announce(world, $"A PILFERER TOOK {take} GOLD  -  CATCH IT");
+                                DigFeedbackUtils.TriggerOrePop(world, target.Center, new Color(255, 210, 90), Math.Min(20, take));
+                            }
+                            thief.State = DigThiefState.Flee;
+                            thief.FleeTimer = 0f;
+                        }
+                        break;
+                    case DigThiefState.Flee:
+                        thief.Walk.Speed = DigReasonsRules.ThiefFleeSpeed;
+                        if (thief.TurnLock <= 0f) thief.Walk.Direction = d.X < 0 ? 1 : -1;
+                        thief.FleeTimer += dt;
+                        if (thief.FleeTimer > DigReasonsRules.ThiefEscapeAfter && d.Length() > 110f) (escaped ??= new List<Entity>()).Add(e);
+                        break;
+                }
+                int wanted = thief.Walk.Direction;
+                DigEnemySystem.StepCrawler(map, ref thief.Walk, ref pos, col, null, dt);
+                if (thief.Walk.Direction != wanted) thief.TurnLock = 0.8f;
+                world.AddComponent(e, pos);
+                world.AddComponent(e, thief);
+            }
+            if (escaped == null) return;
+            foreach (var e in escaped)
+            {
+                var thief = world.GetComponent<DigThiefComponent>(e);
+                var c = Center(Bounds(world, e));
+                DigFeedbackUtils.TriggerCollapseDust(world, c, 4);
+                if (thief.Stolen > 0) DigFeedbackUtils.Announce(world, $"THE PILFERER GOT AWAY WITH {thief.Stolen} GOLD");
+                world.RemoveEntity(e);
+            }
+        }
+
+        /// <summary>Takes the pilferer's share of carried gold (public for tests).</summary>
+        public static int Steal(ref DigPlayerComponent player, ref DigThiefComponent thief)
+        {
+            if (player.Gold <= 0) return 0;
+            int take = Math.Min(player.Gold, (int)(player.Gold * DigReasonsRules.ThiefTakeShare) + DigReasonsRules.ThiefTakeFlat);
+            player.Gold -= take;
+            thief.Stolen += take;
+            return take;
+        }
+
+        private static void StepTicks(World world, in DigWorldComponent map, Target target, float dt)
+        {
+            foreach (var e in world.Query<DigTickComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var tick = world.GetComponent<DigTickComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e);
+                var col = world.GetComponent<ColliderComponent>(e).Bounds;
+                var c = Center(Bounds(world, e));
+                var enemy = world.GetComponent<DigEnemyComponent>(e);
+                if (!tick.Dropped)
+                {
+                    if (enemy.HitFlash > 0f || ShouldDrop(c, target)) { tick.Dropped = true; tick.HopTimer = 0.5f; }
+                    else { world.AddComponent(e, tick); continue; }
+                }
+                tick.HopTimer -= dt;
+                if (tick.Grounded && tick.HopTimer <= 0f && target.Exists && Vector2.Distance(target.Center, c) < 140f)
+                {
+                    tick.Velocity = new Vector2(Math.Sign(target.Center.X - c.X) * 36f, -78f);
+                    tick.HopTimer = DigReasonsRules.TickHopInterval;
+                }
+                if (tick.Grounded && tick.Velocity.Y >= 0f) tick.Velocity.X *= MathF.Max(0f, 1f - dt * 10f);
+                tick.Grounded = MoveBody(map, ref pos.Value, col, ref tick.Velocity, ref tick.Remainder, Gravity, dt, out _);
+                world.AddComponent(e, pos);
+                world.AddComponent(e, tick);
+            }
+        }
+
+        /// <summary>A clinging tick lets go when the miner is under it (public for tests).</summary>
+        public static bool ShouldDrop(Vector2 tick, Target target)
+        {
+            if (!target.Exists) return false;
+            float dx = MathF.Abs(target.Center.X - tick.X), dy = target.Center.Y - tick.Y;
+            return dx < DigReasonsRules.TickDropRange && dy > 0f && dy < DigReasonsRules.TickDropDepth;
+        }
+
+        // ---------------- CAVERNS ----------------
+
+        private static void StepMimics(World world, in DigWorldComponent map, Target target, float dt, StatsSystem stats)
+        {
+            foreach (var e in world.Query<DigMimicComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var mimic = world.GetComponent<DigMimicComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e);
+                var col = world.GetComponent<ColliderComponent>(e).Bounds;
+                var c = Center(Bounds(world, e));
+                float d = target.Exists ? Vector2.Distance(target.Center, c) : float.MaxValue;
+                bool hit = Hit(world, e, ref mimic.LastHealth);
+                var enemy = world.GetComponent<DigEnemyComponent>(e);
+                if (!mimic.Awake && (hit || d < DigReasonsRules.MimicWakeRadius))
+                {
+                    mimic.Awake = true;
+                    mimic.AwakeTimer = DigReasonsRules.MimicAwakeTime;
+                    mimic.HopTimer = 0.35f;
+                    enemy.ContactDamage = 1f;
+                    world.AddComponent(e, enemy);
+                    if (d < 14f) Hurt(world, stats, target, 1f, "an ore mimic", c); // the bite
+                    DigFeedbackUtils.EmitSparks(world, c, -Vector2.UnitY, 6, new Color(255, 214, 96), MathF.PI);
+                }
+                if (mimic.Awake)
+                {
+                    mimic.AwakeTimer = d < 40f ? DigReasonsRules.MimicAwakeTime : mimic.AwakeTimer - dt;
+                    mimic.HopTimer -= dt;
+                    if (mimic.Grounded && mimic.HopTimer <= 0f && target.Exists)
+                    {
+                        mimic.Velocity = new Vector2(Math.Sign(target.Center.X - c.X) * 42f, -82f);
+                        mimic.HopTimer = 0.75f;
+                    }
+                    if (mimic.AwakeTimer <= 0f)
+                    {
+                        mimic.Awake = false;
+                        enemy.ContactDamage = 0f;
+                        world.AddComponent(e, enemy);
+                    }
+                }
+                if (mimic.Grounded && mimic.Velocity.Y >= 0f) mimic.Velocity.X *= MathF.Max(0f, 1f - dt * 10f);
+                mimic.Grounded = MoveBody(map, ref pos.Value, col, ref mimic.Velocity, ref mimic.Remainder, Gravity, dt, out _);
+                world.AddComponent(e, pos);
+                world.AddComponent(e, mimic);
+            }
+        }
+
+        private static void StepSpitters(World world, in DigWorldComponent map, Target target, float dt)
+        {
+            foreach (var e in world.Query<DigSpitterComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var spitter = world.GetComponent<DigSpitterComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e);
+                var col = world.GetComponent<ColliderComponent>(e);
+                var b = Bounds(world, e);
+                var c = Center(b);
+                var d = target.Exists ? target.Center - c : new Vector2(9999f, 0f);
+                float dist = d.Length();
+                // Keep range: back off when close, close in when far (on the same level), else hold and shoot.
+                float speed = spitter.Walk.Speed;
+                if (dist < DigReasonsRules.SpitterMinRange) spitter.Walk.Direction = d.X < 0 ? 1 : -1;
+                else if (dist > DigReasonsRules.SpitterMaxRange && dist < 200f && MathF.Abs(d.Y) < 40f) spitter.Walk.Direction = d.X < 0 ? -1 : 1;
+                else spitter.Walk.Speed = 0f;
+                if (spitter.Windup > 0f) spitter.Walk.Speed = 0f;
+                DigEnemySystem.StepCrawler(map, ref spitter.Walk, ref pos, col, null, dt);
+                spitter.Walk.Speed = speed;
+
+                spitter.ShotTimer -= dt;
+                if (spitter.Windup > 0f)
+                {
+                    spitter.Windup -= dt;
+                    if (spitter.Windup <= 0f && target.Exists)
+                    {
+                        var mouth = new Vector2(c.X, b.Top);
+                        float time = Math.Clamp(dist / 85f, 0.55f, 1.3f);
+                        DigCritterFactory.SpawnGlob(world, mouth, PixelProjectileComponent.LobVelocity(mouth, target.Center, DigReasonsRules.GlobGravity, time));
+                        DigFeedbackUtils.EmitSparks(world, mouth, new Vector2(-Math.Sign(d.X), 1f), 4, new Color(170, 255, 110));
+                    }
+                }
+                else if (spitter.ShotTimer <= 0f && target.Exists && dist < 170f && dist > 24f)
+                {
+                    spitter.Windup = 0.4f; // the tell: it rears up (art) before it spits
+                    spitter.ShotTimer = DigReasonsRules.SpitterInterval;
+                }
+                world.AddComponent(e, pos);
+                world.AddComponent(e, spitter);
+            }
+        }
+
+        private static void StepGlobs(World world, in DigWorldComponent map, Target target, float dt, StatsSystem stats)
+        {
+            var grid = new DigSolidGrid(map);
+            List<Entity> done = null;
+            foreach (var e in world.Query<PixelProjectileComponent, DigGlobComponent>().ToList())
+            {
+                var p = world.GetComponent<PixelProjectileComponent>(e);
+                bool ended = PixelProjectiles.Step(ref p, grid, dt, out var hit);
+                if (target.Exists && p.Bounds.Intersects(target.Bounds))
+                {
+                    Hurt(world, stats, target, world.GetComponent<DigGlobComponent>(e).Damage, "a spitter's glob", p.Position - p.Velocity * 0.02f);
+                    ended = true;
+                }
+                if (ended)
+                {
+                    DigFeedbackUtils.EmitSparks(world, p.Position, -Vector2.UnitY, 5, new Color(150, 240, 90), MathF.PI * 0.8f);
+                    (done ??= new List<Entity>()).Add(e);
+                }
+                else world.AddComponent(e, p);
+            }
+            if (done != null) foreach (var e in done) world.RemoveEntity(e);
+        }
+
+        private static bool StepMoles(World world, ref DigWorldComponent map, Target target, float dt)
+        {
+            bool carved = false;
+            foreach (var e in world.Query<DigMoleComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var mole = world.GetComponent<DigMoleComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e);
+                var b = Bounds(world, e);
+                var c = Center(b);
+                mole.RestTimer = Math.Max(0f, mole.RestTimer - dt);
+                if (!mole.Digging)
+                {
+                    if (mole.RestTimer <= 0f && target.Exists && Vector2.Distance(c, target.Center) < DigReasonsRules.MoleAggro && TryCeilingOver(map, target.Center, out var ceiling))
+                    {
+                        mole.Target = ceiling;
+                        mole.Digging = true;
+                        mole.DigTimer = 0f;
+                    }
+                    world.AddComponent(e, mole);
+                    continue;
+                }
+                var to = mole.Target - c;
+                if (to.Length() > 3f)
+                {
+                    // Tunnel toward the rock over the miner.
+                    var move = Vector2.Normalize(to) * DigReasonsRules.MoleSpeed * dt + mole.Remainder;
+                    var whole = new Vector2(MathF.Truncate(move.X), MathF.Truncate(move.Y));
+                    mole.Remainder = move - whole;
+                    var next = pos.Value + whole;
+                    var nb = new Rectangle((int)next.X, (int)next.Y, b.Width, b.Height);
+                    if (DigRunSystem.Touches(map, nb, DigCellType.Bedrock) || DigRunSystem.Touches(map, nb, DigCellType.Magma) || nb.Top < map.SurfaceY + 4)
+                    {
+                        mole.Digging = false;
+                        mole.RestTimer = DigReasonsRules.MoleRest * 0.5f;
+                    }
+                    else
+                    {
+                        pos.Value = next;
+                        carved |= Carve(ref map, nb.Center.X, nb.Center.Y, 3, target.Bounds);
+                    }
+                }
+                else
+                {
+                    // Hollow out the rock over the ceiling: the slab under the hollow loses its hold (DigCollapse).
+                    mole.DigTimer += dt;
+                    int span = (int)(4 + mole.DigTimer * 9f);
+                    int y = (int)mole.Target.Y;
+                    for (int x = (int)mole.Target.X - span; x <= mole.Target.X + span; x++)
+                        for (int yy = y - 3; yy <= y + 2; yy++)
+                        {
+                            var cell = DigWorldUtils.GetCell(map, x, yy);
+                            if (cell == DigCellType.Empty || DigLevelSolver.IsBlocking((byte)cell)) continue;
+                            if (target.Exists && target.Bounds.Contains(x, yy)) continue;
+                            DigWorldUtils.SetCell(ref map, x, yy, DigCellType.Empty);
+                            carved = true;
+                        }
+                    mole.RumbleTimer -= dt;
+                    if (mole.RumbleTimer <= 0f)
+                    {
+                        mole.RumbleTimer = 0.18f;
+                        DigCollapseFeedback.Trickle(world, new Vector2(mole.Target.X + (float)(mole.DigTimer * 7 % 9) - 4, mole.Target.Y + 8), DigCellType.Stone, Math.Min(1f, mole.DigTimer));
+                    }
+                    if (mole.DigTimer > 1.6f)
+                    {
+                        mole.Digging = false;
+                        mole.RestTimer = DigReasonsRules.MoleRest;
+                    }
+                }
+                world.AddComponent(e, pos);
+                world.AddComponent(e, mole);
+            }
+            return carved;
+        }
+
+        /// <summary>The spot a mole hollows: inside the rock about 8 px over the first ceiling above the miner (public for tests).</summary>
+        public static bool TryCeilingOver(in DigWorldComponent map, Vector2 player, out Vector2 spot)
+        {
+            spot = Vector2.Zero;
+            int x = (int)player.X;
+            for (int y = (int)player.Y - 6; y > player.Y - 70 && y > map.SurfaceY + 6; y--)
+            {
+                var cell = DigWorldUtils.GetCell(map, x, y);
+                if (cell == DigCellType.Empty) continue;
+                if (DigLevelSolver.IsBlocking((byte)cell)) return false;
+                // Needs rock above the ceiling to dig into (not a thin skin with a cave over it).
+                int solid = 0;
+                for (int k = 1; k <= 12; k++) if (DigWorldUtils.IsSolid(map, x, y - k)) solid++;
+                if (solid < 9) return false;
+                spot = new Vector2(x, y - 7);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Clears a disc of cuttable cells (never inside <paramref name="keepOut"/>).</summary>
+        private static bool Carve(ref DigWorldComponent map, int cx, int cy, int r, Rectangle keepOut)
+        {
+            bool any = false;
+            for (int y = cy - r; y <= cy + r; y++)
+                for (int x = cx - r; x <= cx + r; x++)
+                {
+                    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
+                    var cell = DigWorldUtils.GetCell(map, x, y);
+                    if (cell == DigCellType.Empty || DigLevelSolver.IsBlocking((byte)cell)) continue;
+                    if (keepOut.Contains(x, y)) continue;
+                    if (x < 9 || x >= map.Width - 9 || y >= map.Height - 9) continue;
+                    DigWorldUtils.SetCell(ref map, x, y, DigCellType.Empty);
+                    any = true;
+                }
+            return any;
+        }
+
+        // ---------------- DEEP ----------------
+
+        private static void StepFireBats(World world, in DigWorldComponent map, Target target, float dt, StatsSystem stats)
+        {
+            foreach (var e in world.Query<DigFireBatComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var bat = world.GetComponent<DigFireBatComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e);
+                var col = world.GetComponent<ColliderComponent>(e).Bounds;
+                var b = Bounds(world, e);
+                var c = Center(b);
+                float dist = target.Exists ? Vector2.Distance(c, target.Center) : float.MaxValue;
+                var enemy = world.GetComponent<DigEnemyComponent>(e);
+                if (enemy.HitFlash > 0f && bat.State == DigFireBatState.Perch) bat.State = DigFireBatState.Stalk;
+                bat.Timer += dt;
+                Vector2 velocity = Vector2.Zero;
+                switch (bat.State)
+                {
+                    case DigFireBatState.Perch:
+                        velocity = (bat.Home + new Vector2(0f, MathF.Sin(bat.Timer * 3f) * 3f) - c) * 2f;
+                        if (dist < 110f) { bat.State = DigFireBatState.Stalk; bat.Timer = 0f; }
+                        break;
+                    case DigFireBatState.Stalk:
+                    {
+                        bat.Orbit += dt * 1.3f;
+                        var goal = target.Center + new Vector2(MathF.Cos(bat.Orbit), -MathF.Abs(MathF.Sin(bat.Orbit)) * 0.8f - 0.3f) * DigReasonsRules.FireBatStalk;
+                        var to = goal - c;
+                        if (to.LengthSquared() > 1f) velocity = Vector2.Normalize(to) * 42f;
+                        if (dist > 170f) { bat.State = DigFireBatState.Perch; bat.Home = c; bat.Timer = 0f; }
+                        else if (bat.Timer > 2.2f && ClearLine(map, c, target.Center)) { bat.State = DigFireBatState.Windup; bat.Timer = 0f; }
+                        break;
+                    }
+                    case DigFireBatState.Windup:
+                        if (bat.Timer > DigReasonsRules.FireBatWindup && target.Exists)
+                        {
+                            var to = target.Center - c;
+                            bat.DiveDirection = to.LengthSquared() > 0.01f ? Vector2.Normalize(to) : Vector2.UnitY;
+                            bat.State = DigFireBatState.Dive;
+                            bat.Timer = 0f;
+                            bat.HitThisDive = false;
+                        }
+                        else if (((int)(bat.Timer * 20f) & 1) == 0)
+                            DigFeedbackUtils.EmitSparks(world, c, Vector2.UnitY, 1, new Color(255, 170, 60), MathF.PI);
+                        break;
+                    case DigFireBatState.Dive:
+                        velocity = bat.DiveDirection * DigReasonsRules.FireBatDiveSpeed;
+                        if (!bat.HitThisDive && target.Exists && b.Intersects(target.Bounds))
+                        {
+                            Hurt(world, stats, target, DigReasonsRules.FireBatDamage, "a fire bat", c);
+                            bat.HitThisDive = true;
+                            DigFeedbackUtils.EmitSparks(world, target.Center, -bat.DiveDirection, 8, new Color(255, 150, 50), MathF.PI);
+                            bat.State = DigFireBatState.Recover;
+                            bat.Timer = 0f;
+                        }
+                        else if (bat.Timer > DigReasonsRules.FireBatDiveTime) { bat.State = DigFireBatState.Recover; bat.Timer = 0f; }
+                        break;
+                    case DigFireBatState.Recover:
+                        if (target.Exists) { var away = c - target.Center; if (away.LengthSquared() > 0.01f) velocity = Vector2.Normalize(away + new Vector2(0, -20)) * 30f; }
+                        if (bat.Timer > DigReasonsRules.FireBatRecover) { bat.State = DigFireBatState.Stalk; bat.Timer = 0f; }
+                        break;
+                }
+                var v = velocity;
+                MoveBody(map, ref pos.Value, col, ref v, ref bat.Remainder, 0f, dt, out bool wall);
+                if (bat.State == DigFireBatState.Dive && velocity.LengthSquared() > 1f && (wall || (v.Y == 0f && MathF.Abs(velocity.Y) > 1f)))
+                {
+                    bat.State = DigFireBatState.Recover; // smacked into rock
+                    bat.Timer = 0f;
+                    DigFeedbackUtils.EmitDust(world, c, new Color(150, 110, 90), 2);
+                }
+                world.AddComponent(e, pos);
+                world.AddComponent(e, bat);
+            }
+        }
+
+        private static bool ClearLine(in DigWorldComponent map, Vector2 from, Vector2 to)
+        {
+            float length = Vector2.Distance(from, to);
+            for (float d = 4f; d < length - 4f; d += 2f)
+            {
+                var p = Vector2.Lerp(from, to, d / length);
+                if (DigWorldUtils.IsSolid(map, (int)p.X, (int)p.Y)) return false;
+            }
+            return true;
+        }
+
+        private static bool StepWorms(World world, ref DigWorldComponent map, Target target, float dt)
+        {
+            bool carved = false;
+            foreach (var e in world.Query<DigWormComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var worm = world.GetComponent<DigWormComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e);
+                var b = Bounds(world, e);
+                var c = Center(b);
+                var enemy = world.GetComponent<DigEnemyComponent>(e);
+                if (NoiseEvents.TryHear(world, c, out var heard, out _)) { worm.LastHeard = heard; worm.Interest = 4f; }
+                if (enemy.HitFlash > 0f && target.Exists) { worm.LastHeard = target.Center; worm.Interest = 4f; }
+                worm.Interest = Math.Max(0f, worm.Interest - dt);
+                if (worm.Interest > 0f)
+                {
+                    var to = worm.LastHeard - c;
+                    if (to.LengthSquared() > 4f) worm.Heading = Vector2.Normalize(Vector2.Lerp(worm.Heading, Vector2.Normalize(to), MathHelper.Clamp(dt * 3f, 0f, 1f)));
+                    var move = worm.Heading * DigReasonsRules.WormSpeed * dt + worm.Remainder;
+                    var whole = new Vector2(MathF.Truncate(move.X), MathF.Truncate(move.Y));
+                    worm.Remainder = move - whole;
+                    var next = pos.Value + whole;
+                    var nb = new Rectangle((int)next.X, (int)next.Y, b.Width, b.Height);
+                    if (nb.Left < 10 || nb.Right > map.Width - 10 || nb.Bottom > map.Height - 9 || nb.Top < map.SurfaceY + 6
+                        || DigRunSystem.Touches(map, nb, DigCellType.Bedrock) || DigRunSystem.Touches(map, nb, DigCellType.Magma))
+                    {
+                        worm.Heading = -worm.Heading;
+                        worm.Interest = Math.Min(worm.Interest, 1f);
+                    }
+                    else
+                    {
+                        pos.Value = next;
+                        if (whole != Vector2.Zero) carved |= Carve(ref map, nb.Center.X, nb.Center.Y, 3, Rectangle.Empty);
+                    }
+                    worm.RumbleTimer -= dt;
+                    if (worm.RumbleTimer <= 0f && target.Exists && Vector2.Distance(c, target.Center) < 130f)
+                    {
+                        worm.RumbleTimer = 0.4f;
+                        DigFeedbackUtils.TriggerCollapseDust(world, c, 2);
+                        Camera.Systems.CameraShakeSystem.TriggerShake(world, 0.05f);
+                    }
+                }
+                worm.TrailTimer -= dt;
+                if (worm.TrailTimer <= 0f && worm.Trail != null && worm.Trail.Length > 0)
+                {
+                    worm.TrailTimer = 0.07f;
+                    if (worm.Trail[worm.TrailHead] != new Vector2(pos.Value.X + b.Width / 2f, pos.Value.Y + b.Height / 2f))
+                    {
+                        worm.TrailHead = (worm.TrailHead + 1) % worm.Trail.Length;
+                        worm.Trail[worm.TrailHead] = new Vector2(pos.Value.X + b.Width / 2f, pos.Value.Y + b.Height / 2f);
+                    }
+                }
+                world.AddComponent(e, pos);
+                world.AddComponent(e, worm);
+            }
+            return carved;
+        }
+
+        private static void StepSlugs(World world, in DigWorldComponent map, Target target, float dt)
+        {
+            int spots = world.Query<DigHazardSpotComponent>().Count();
+            foreach (var e in world.Query<DigSlugComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var slug = world.GetComponent<DigSlugComponent>(e);
+                var pos = world.GetComponent<PositionComponent>(e);
+                var col = world.GetComponent<ColliderComponent>(e);
+                DigEnemySystem.StepCrawler(map, ref slug.Walk, ref pos, col, target.Exists ? target.Center : (Vector2?)null, dt);
+                slug.TrailTimer -= dt;
+                var b = DigWorldUtils.GetBounds(pos, col);
+                bool grounded = DigWorldUtils.CollidesWithTerrain(map, new Rectangle(b.X, b.Y + 1, b.Width, b.Height));
+                if (slug.TrailTimer <= 0f && grounded && spots < 80)
+                {
+                    slug.TrailTimer = DigReasonsRules.SlugTrailEvery;
+                    DigCritterFactory.SpawnHazardSpot(world, new Vector2(b.Center.X, b.Bottom), DigReasonsRules.SlugTrailLife, DigReasonsRules.SlugTrailDamage, "magma slime");
+                    spots++;
+                }
+                world.AddComponent(e, pos);
+                world.AddComponent(e, slug);
+            }
+        }
+
+        private static void StepHazards(World world, Target target, float dt, StatsSystem stats)
+        {
+            List<Entity> faded = null;
+            foreach (var e in world.Query<DigHazardSpotComponent, PositionComponent, ColliderComponent>().ToList())
+            {
+                var spot = world.GetComponent<DigHazardSpotComponent>(e);
+                spot.Age += dt;
+                if (spot.Age >= spot.Lifetime) { (faded ??= new List<Entity>()).Add(e); continue; }
+                world.AddComponent(e, spot);
+                if (!target.Exists || stats == null) continue;
+                var b = Bounds(world, e);
+                if (b.Intersects(target.Bounds) && spot.Age < spot.Lifetime - 0.3f)
+                    DigCombat.HurtPlayer(world, stats, target.Entity, spot.Damage, spot.Cause ?? "magma slime");
+            }
+            if (faded != null) foreach (var e in faded) world.RemoveEntity(e);
+        }
+
+        // ---------------- pockets ----------------
+
+        private static void StepPockets(World world, in DigWorldComponent map, float dt)
+        {
+            foreach (var e in world.Query<DigOrePocketComponent>().ToList())
+            {
+                var pocket = world.GetComponent<DigOrePocketComponent>(e);
+                pocket.RecountTimer -= dt;
+                if (pocket.RecountTimer > 0f) continue;
+                pocket.RecountTimer = 0.5f;
+                pocket.OreCellsLeft = CountOre(map, pocket.Center, pocket.Radius + 8);
+                world.AddComponent(e, pocket);
+            }
+        }
+
+        public static int CountOre(in DigWorldComponent map, Vector2 center, int r)
+        {
+            int n = 0;
+            int cx = (int)center.X, cy = (int)center.Y;
+            for (int y = cy - r; y <= cy + r; y++)
+                for (int x = cx - r; x <= cx + r; x++)
+                {
+                    var cell = DigWorldUtils.GetCell(map, x, y);
+                    if (cell == DigCellType.Gem || cell == DigCellType.Gold || cell == DigCellType.Crystal) n++;
+                }
+            return n;
+        }
+    }
+}

@@ -1,0 +1,180 @@
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.Dig.Components
+{
+    public enum DigPocketKind
+    {
+        /// <summary>A gem core and gold ring sealed in hard rock (slow to open).</summary>
+        HardShell,
+        /// <summary>The vein is the thin ceiling of a chamber with air above it: mine it and the rest comes down.</summary>
+        ThinCeiling,
+        /// <summary>An open chamber with a vein in its wall and something living on it (grub, mimic, fire bat...).</summary>
+        Guarded,
+        /// <summary>A chamber with a vein and a nest heart that keeps spawning until destroyed.</summary>
+        Nest,
+    }
+
+    /// <summary>
+    /// An ore pocket worth a detour (one entity per pocket, from DigPocketPlanner): where it is, its kind, what it was
+    /// worth when made and how much ore is still in it (DigPocketSystem recounts now and then). The glint
+    /// (DigGlowRenderSystem) reads from a distance until it is mined out.
+    /// </summary>
+    public struct DigOrePocketComponent
+    {
+        public Vector2 Center;
+        public int Radius;
+        public DigPocketKind Kind;
+        public int Value;
+        public int OreCells;
+        public int OreCellsLeft;
+        public float RecountTimer;
+        public bool Gem;
+
+        public bool MinedOut => OreCellsLeft <= OreCells / 6;
+    }
+
+    /// <summary>TOPSOIL ORE GRUB: sleeps on a pocket; digging near it (or touching it) wakes it, it hop-lunges at you while you stay near its home, then curls up again.</summary>
+    public struct DigGrubComponent
+    {
+        public Vector2 Home;
+        public bool Awake;
+        public float HopTimer;
+        public float CalmTimer;
+        public Vector2 Velocity;
+        public Vector2 Remainder;
+        public bool Grounded;
+    }
+
+    public enum DigThiefState { Wander, Chase, Flee }
+
+    /// <summary>TOPSOIL PILFERER: walks the floor; spots a miner with gold, runs in, steals a share, flees and digs out with it. Kill it to get the gold back.</summary>
+    public struct DigThiefComponent
+    {
+        public DigThiefState State;
+        public int Stolen;
+        public float FleeTimer;
+        /// <summary>After a wall or ledge turned it round, it keeps the new way this long.</summary>
+        public float TurnLock;
+        public DigCrawlerComponent Walk;
+    }
+
+    /// <summary>TOPSOIL DROP TICK: clings to a ceiling; a miner passing under makes it drop, then it hops after them.</summary>
+    public struct DigTickComponent
+    {
+        public bool Dropped;
+        public float HopTimer;
+        public Vector2 Velocity;
+        public Vector2 Remainder;
+        public bool Grounded;
+    }
+
+    /// <summary>CAVERNS ORE MIMIC: looks like a gold vein; touch it or hit it and it bites, chases a while, then sits still again (pays gold when killed).</summary>
+    public struct DigMimicComponent
+    {
+        public bool Awake;
+        public float AwakeTimer;
+        public float HopTimer;
+        public Vector2 Velocity;
+        public Vector2 Remainder;
+        public bool Grounded;
+        public float LastHealth;
+    }
+
+    /// <summary>CAVERNS SPITTER: keeps its distance on the floor and lobs burning globs in an arc.</summary>
+    public struct DigSpitterComponent
+    {
+        public float ShotTimer;
+        public float Windup;
+        public DigCrawlerComponent Walk;
+    }
+
+    /// <summary>A spitter's glob in flight (a PixelProjectileComponent carries the motion).</summary>
+    public struct DigGlobComponent
+    {
+        public float Damage;
+    }
+
+    /// <summary>CAVERNS MOLE: tunnels through rock to the ceiling over a miner and hollows it out, so the slab under its tunnel comes down on them; rests between digs.</summary>
+    public struct DigMoleComponent
+    {
+        public Vector2 Target;
+        public bool Digging;
+        public float RestTimer;
+        public float DigTimer;
+        public float RumbleTimer;
+        public Vector2 Remainder;
+    }
+
+    public enum DigFireBatState { Perch, Stalk, Windup, Dive, Recover }
+
+    /// <summary>DEEP FIRE BAT: stalks at range, flares up (tell), then dives in a straight line; a hit burns for 2.</summary>
+    public struct DigFireBatComponent
+    {
+        public DigFireBatState State;
+        public float Timer;
+        public Vector2 Home;
+        public Vector2 DiveDirection;
+        public Vector2 Remainder;
+        public float Orbit;
+        public bool HitThisDive;
+    }
+
+    /// <summary>DEEP LISTENER WORM: lies still in the rock until it hears digging (drill loud, pickaxe quiet, bombs very loud), then tunnels to the sound.</summary>
+    public struct DigWormComponent
+    {
+        public Vector2 Heading;
+        public Vector2 Remainder;
+        public Vector2 LastHeard;
+        public float Interest;
+        public float RumbleTimer;
+        /// <summary>Recent head positions (the body is drawn along them).</summary>
+        public Vector2[] Trail;
+        public int TrailHead;
+        public float TrailTimer;
+    }
+
+    /// <summary>DEEP MAGMA SLUG: crawls slowly and leaves burning slime that hurts for a few seconds.</summary>
+    public struct DigSlugComponent
+    {
+        public float TrailTimer;
+        public DigCrawlerComponent Walk;
+    }
+
+    /// <summary>A burning patch (slug slime): hurts the player on touch until it fades.</summary>
+    public struct DigHazardSpotComponent
+    {
+        public float Age;
+        public float Lifetime;
+        public float Damage;
+        public string Cause;
+    }
+
+    public enum DigTremorPhase { Calm, Warning, Falling }
+
+    /// <summary>
+    /// Per-level tremor state (on the level entity, DigTremorPressure): calm until the start time, a warning, then
+    /// rock drops from ceilings near the player, each cracked and trickling first, heavier as time goes on.
+    /// </summary>
+    public struct DigTremorComponent
+    {
+        public DigTremorPhase Phase;
+        /// <summary>Level time the warning starts (scenario tremor:N; float.MaxValue = off).</summary>
+        public float StartAt;
+        public float SinceStart;
+        public float NextDrop;
+        public int[] PendingCells;
+        public float PendingTimer;
+        public Vector2 PendingAt;
+        public int Drops;
+        public float RumbleTimer;
+    }
+
+    /// <summary>
+    /// The shift's "reasons" switches for this level (on the level entity): HEAVY POCKETS (hook 3) on/off. Set from
+    /// the session preference when the level is built; F8 (dev) flips it.
+    /// </summary>
+    public struct DigReasonsSwitchComponent
+    {
+        public bool HeavyPockets;
+    }
+}

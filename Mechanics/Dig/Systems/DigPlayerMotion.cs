@@ -129,13 +129,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
             bool grounded, DigMotionInput input, float dt, ref DigMotionEvents events)
         {
             // Run: accelerate toward the input speed (turning is quicker than starting, stopping quicker still).
-            float target = input.MoveX * p.MoveSpeed * (input.Drilling ? p.DrillMoveMultiplier : 1f);
+            float moveSpeed = p.MoveSpeed * (1f - Math.Clamp(p.LoadSlow, 0f, 0.9f)); // heavy pockets (hook 3): 0 = unloaded
+            float target = input.MoveX * moveSpeed * (input.Drilling ? p.DrillMoveMultiplier : 1f);
             bool steering = MathF.Abs(input.MoveX) > 0.05f;
             float accel;
             if (grounded)
                 accel = !steering ? p.Deceleration : (velocity.X != 0f && MathF.Sign(target) != MathF.Sign(velocity.X)) ? p.TurnAcceleration : p.Acceleration;
             else
-                accel = !steering ? p.AirDeceleration : MathF.Abs(velocity.X) > p.MoveSpeed && MathF.Sign(target) == MathF.Sign(velocity.X) ? p.AirDeceleration : p.AirAcceleration;
+                accel = !steering ? p.AirDeceleration : MathF.Abs(velocity.X) > moveSpeed && MathF.Sign(target) == MathF.Sign(velocity.X) ? p.AirDeceleration : p.AirAcceleration;
             if (p.WallJumpLockTimer > 0f) accel *= 0.35f; // the kick reads, then you can steer back to the same wall (SteamWorld Dig climbing)
             velocity.X = MoveTowards(velocity.X, target, accel * dt);
             if (steering) p.Facing = input.MoveX < 0f ? -1 : 1;
@@ -153,7 +154,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 if (grounded || p.CoyoteTimer > 0f)
                 {
-                    velocity.Y = -p.JumpSpeed;
+                    velocity.Y = -p.JumpSpeed * (1f - Math.Clamp(p.LoadJumpLoss, 0f, 0.9f));
                     p.JumpBufferTimer = 0f;
                     p.CoyoteTimer = 0f;
                     p.JumpCutAvailable = true;
@@ -161,7 +162,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
                 else if (p.WallContactTimer > 0f && p.WallDirection != 0)
                 {
-                    velocity.Y = -p.WallJumpSpeedY;
+                    velocity.Y = -p.WallJumpSpeedY * (1f - Math.Clamp(p.LoadJumpLoss, 0f, 0.9f));
                     velocity.X = -p.WallDirection * p.WallJumpSpeedX;
                     p.Facing = -p.WallDirection;
                     p.WallJumpLockTimer = p.WallJumpLockTime;

@@ -18,7 +18,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// bombs and the animated miner with the tool in hand, grapple line and dig bracket. Structures only paint air
     /// cells, so nothing drawn here ever covers rock or ore. The ShapeComponent rectangles are hidden meanwhile.
     /// </summary>
-    public sealed class DigActorPainter
+    public sealed partial class DigActorPainter
     {
         private readonly Texture2D _pixel;
         private readonly DigSpriteBank _bank;
@@ -154,8 +154,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     case DigEnemyKind.NestHeart:
                         DrawNestHeart(pos, time, flash, enemy.Health / Math.Max(0.01f, enemy.MaxHealth));
                         break;
+                    default:
+                        DrawCritter(world, e, enemy, pos, style, time, flash);
+                        break;
                 }
             }
+            DrawCritterExtras(world, time);
 
             foreach (var e in world.Query<DigBombComponent, PositionComponent>())
             {

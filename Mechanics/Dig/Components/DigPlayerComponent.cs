@@ -77,6 +77,10 @@ namespace ECS_Base.Mechanics.Dig.Components
         /// <summary>Drill fuel (shift only; <see cref="FuelMax"/> 0 = no tank, the drill is free: DIVE, CONTRACT).</summary>
         public float Fuel;
         public float FuelMax;
+        /// <summary>Heavy pockets (hook 3): share of walk speed lost to the load (0 = none; DigHeavyPocketsSystem sets it each frame).</summary>
+        public float LoadSlow;
+        /// <summary>Heavy pockets: share of jump take-off speed lost to the load (0 = none).</summary>
+        public float LoadJumpLoss;
 
         // ---- Feel (2026-12-12, DigPlayerMotion / PixelTerrain mover). Speeds in px/s, accelerations px/s^2, times s. ----
         public float Acceleration;

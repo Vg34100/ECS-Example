@@ -96,6 +96,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var biome = DigBiomes.At(world, p.Y); // shift levels use their fixed biome
             if (cell == DigCellType.Gold) { result.Gold += biome.GoldPerCell; result.OreCount++; result.OreMaterial = DigImpactMaterial.Gold; }
             else if (cell == DigCellType.Crystal) { result.Gold += biome.CrystalGold; result.OreCount++; result.OreMaterial = DigImpactMaterial.Crystal; }
+            else if (cell == DigCellType.Gem) { result.Gold += biome.GemGold; result.OreCount++; result.OreMaterial = DigImpactMaterial.Gem; }
             else if (cell == DigCellType.Iron) { result.Iron += biome.IronPerCell; result.OreCount++; if (result.Gold == 0) result.OreMaterial = DigImpactMaterial.Iron; }
             DigWorldUtils.SetCell(ref world, p.X, p.Y, DigCellType.Empty);
             result.Removed++;

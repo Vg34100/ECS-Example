@@ -405,6 +405,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             var result = DigDigging.Bite(ref digWorld, from, to, radius, drill, player.DrillCutsStone, floorGuard);
+            if (result.Touched) // the drill is loud, the pickaxe quiet (listener worms hunt by sound)
+                ECS_Base.Mechanics.Noise.Systems.NoiseEvents.Emit(world, to, drill ? DigReasonsRules.DrillNoise : DigReasonsRules.PickNoise, DigReasonsRules.NoiseLife);
             int keptGold = DigRunRules.CollectGold(ref player, result.Gold);
             DigRunRules.CollectIron(ref player, result.Iron);
             if (keptGold < result.Gold) SatchelFull(world);

@@ -6,7 +6,7 @@ using ECS_Base.Mechanics.Dig.Components;
 namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
 {
     /// <summary>Sprite families: each has its own mask legend (see DigSprites).</summary>
-    public enum DigSpriteFamily { Miner, Bat, Crawler, Burrower, Bomb, Relic, Relay, Keeper, Crate, Lantern, Ware, Icon }
+    public enum DigSpriteFamily { Miner, Bat, Crawler, Burrower, Bomb, Relic, Relay, Keeper, Crate, Lantern, Ware, Icon, Mob }
 
     /// <summary>
     /// Mask char to colour per style and sprite family. The miner, bat, bomb and terminal colours come from the
@@ -104,6 +104,19 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
                     var shade = DigArtMath.Mix(main, Color.Black, 0.4f);
                     var light = DigArtMath.Mix(main, Color.White, 0.55f);
                     return ch => ch switch { 'I' => new Color(60, 56, 66), 'a' => shade, 'W' => light, _ => main };
+                }
+                case DigSpriteFamily.Mob:
+                {
+                    // Reasons-to-dig enemies (DigCritterSprites): variant = packed main colour.
+                    var main = new Color((uint)variant | 0xff000000u);
+                    var shade = DigArtMath.Mix(main, Color.Black, 0.4f);
+                    var light = DigArtMath.Mix(main, Color.White, 0.55f);
+                    return ch => ch switch
+                    {
+                        'a' => shade, 'W' => light, 'E' => new Color(255, 236, 150), 'K' => new Color(34, 18, 26), 'T' => new Color(255, 246, 220),
+                        'R' => new Color(255, 120, 40), 'O' => new Color(255, 214, 96), 'o' => new Color(176, 124, 40), 'G' => new Color(170, 255, 110),
+                        'P' => new Color(255, 110, 190), _ => main,
+                    };
                 }
                 default:
                 {

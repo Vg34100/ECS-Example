@@ -64,6 +64,28 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return hits;
         }
 
+        /// <summary>
+        /// What some enemies give back when they die: a pilferer drops the gold it stole back into the satchel, an ore
+        /// mimic pays out like the vein it pretended to be.
+        /// </summary>
+        public static int PayOnDeath(World world, Entity e, DigEnemyComponent enemy, Vector2 at)
+        {
+            int gold = 0;
+            if (world.TryGetComponent<DigThiefComponent>(e, out var thief) && thief.Stolen > 0) gold = thief.Stolen;
+            else if (enemy.Kind == DigEnemyKind.Mimic) gold = DigReasonsRules.MimicGold;
+            if (gold <= 0) return 0;
+            foreach (var p in world.Query<DigPlayerComponent>().ToList())
+            {
+                var player = world.GetComponent<DigPlayerComponent>(p);
+                int kept = DigRunRules.CollectGold(ref player, gold);
+                world.AddComponent(p, player);
+                DigFeedbackUtils.TriggerOrePop(world, at, new Color(255, 210, 90), Math.Min(20, kept));
+                DigFeedbackUtils.Announce(world, enemy.Kind == DigEnemyKind.Thief ? $"GOLD RECOVERED  +{kept}" : $"THE MIMIC WAS RICH  +{kept} GOLD");
+                return kept;
+            }
+            return 0;
+        }
+
         /// <summary>Removes dead enemies (call outside queries): burst, sound, kill count, NEST HEART objective.</summary>
         public static void RemoveDead(World world)
         {
@@ -81,6 +103,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     center = new Vector2(b.Center.X, b.Center.Y);
                 }
                 DigFeedbackUtils.TriggerKill(world, center, enemy.BaseColor, enemy.Kind == DigEnemyKind.NestHeart);
+                PayOnDeath(world, e, enemy, center);
                 foreach (var r in world.Query<DigRunComponent>().ToList())
                 {
                     var run = world.GetComponent<DigRunComponent>(r);
@@ -93,14 +116,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     else if (enemy.Kind == DigEnemyKind.NestHeart && DigShiftSystem.TryGetLevel(world, out _, out _))
                     {
                         // Shift detour: the nest pays iron into the satchel (banked at a lift, lost on death).
+                        int gold = 0;
                         foreach (var p in world.Query<DigPlayerComponent>().ToList())
                         {
                             var player = world.GetComponent<DigPlayerComponent>(p);
                             player.Iron += DigShiftRules.NestIron;
+                            gold = DigRunRules.CollectGold(ref player, DigReasonsRules.NestGold);
                             world.AddComponent(p, player);
                             break;
                         }
-                        DigFeedbackUtils.Announce(world, $"NEST HEART DESTROYED  +{DigShiftRules.NestIron} IRON");
+                        DigFeedbackUtils.Announce(world, $"NEST HEART DESTROYED  +{DigShiftRules.NestIron} IRON  +{gold} GOLD");
                     }
                     world.AddComponent(r, run);
                 }

@@ -31,7 +31,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     bool airAbove = c.Cells[row - c.Width + x] == 0;
 
                     // Ore that touches a tunnel glints now and then.
-                    if ((type == DigCellType.Gold || type == DigCellType.Crystal || type == DigCellType.Iron) && (airAbove || airBelow || c.IsAir(x - 1, y) || c.IsAir(x + 1, y)))
+                    if ((type == DigCellType.Gold || type == DigCellType.Crystal || type == DigCellType.Gem || type == DigCellType.Iron) && (airAbove || airBelow || c.IsAir(x - 1, y) || c.IsAir(x + 1, y)))
                     {
                         int h = DigArtMath.Hash(x, y, c.Seed + 503);
                         float period = 2.2f + (h % 100) / 40f;

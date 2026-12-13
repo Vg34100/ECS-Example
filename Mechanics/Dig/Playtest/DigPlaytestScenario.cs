@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// Keys: seed:N (run seeds), skip:title (start at the hub) | skip:hub (start in a run), iron:N and relics:N (hub
     /// currency), debtleft:N (debt nearly paid: see the win screen), hp:N, air:N (DIVE air), closeup (start at max zoom),
     /// divefor:N (bot digs down N s before heading home), level:N (shift starts at level N), deeper:N (shift bot goes
-    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule). The art agent owns style:/zoom:/stylecycle:/map: keys.
+    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket). The art agent owns style:/zoom:/stylecycle:/map: keys.
     /// </summary>
     public sealed class DigPlaytestScenario
     {
@@ -41,6 +41,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <summary>Footage shortcut (key <c>nearlift</c>): every shift level starts in the lift bay, so one short run can
         /// show several lift panels, a station and the summary. Never a gameplay setting.</summary>
         public bool NearLift;
+        /// <summary>heavy:off|on (null = session default, on).</summary>
+        public bool? HeavyPockets;
+        /// <summary>tremor:N seconds on a level before tremors; tremor:off = never (float.MaxValue).</summary>
+        public float? TremorStart;
+        /// <summary>Footage: the biome's new enemies spawn a short walk from the start (every level).</summary>
+        public bool Critters;
+        /// <summary>Footage: the first level starts beside its nearest ore pocket.</summary>
+        public bool NearPocket;
         private bool _metaApplied;
 
         public static DigPlaytestScenario Parse(string text)
@@ -73,6 +81,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case "nearlift": s.NearLift = true; break;
                     case "gold": s.Gold = (int)number; break;
                     case "fuel": s.Fuel = number; break;
+                    case "heavy": s.HeavyPockets = value != "off"; break;
+                    case "tremor": s.TremorStart = value == "off" ? float.MaxValue : Math.Max(0f, number); break;
+                    case "critters": s.Critters = true; break;
+                    case "nearpocket": s.NearPocket = true; break;
                 }
             }
             return s;
@@ -144,6 +156,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
             if (Collapse)
                 ECS_Base.Mechanics.Dig.Playtest.DigCollapseCourse.Build(world);
+            if (Critters) ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.SpawnBiomeCritters(world);
+            if (NearPocket && !laterLevel) { NearPocket = false; ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.MoveNearPocket(world); }
             if (Closeup)
                 foreach (var e in world.Query<DigCameraComponent>())
                 {
