@@ -303,9 +303,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             var toolPalette = world.CreateEntity();
             world.AddComponent(toolPalette, new UIToolPaletteComponent(
-                new Rectangle(16, 628, 188, 52),
-                new[] { UIIconType.Pickaxe, UIIconType.Drill, UIIconType.Grapple, UIIconType.Bomb },
-                new[] { "Pickaxe", "Drill", "Grapple", "Bomb" },
+                new Rectangle(16, 628, 216, 52),
+                new[] { UIIconType.Pickaxe, UIIconType.Drill, UIIconType.Grapple, UIIconType.Bomb, UIIconType.Prop },
+                new[] { "Pickaxe", "Drill", "Grapple", "Bomb", "Prop (R)" },
                 0, "Q", "E"));
 
             world.AddComponent(world.CreateEntity(), new UIContextPromptComponent(new Rectangle(430, 628, 420, 44)));

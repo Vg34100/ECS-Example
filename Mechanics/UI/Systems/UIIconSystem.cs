@@ -132,6 +132,18 @@ namespace ECS_Base.Mechanics.UI.Systems
             "01000010"
         };
 
+        private static readonly string[] PropMask =
+        {
+            "11111111",
+            "00011000",
+            "00011000",
+            "00011000",
+            "00011000",
+            "00011000",
+            "00011000",
+            "01111110"
+        };
+
         private static readonly string[] DebtMask =
         {
             "01111110",
@@ -170,6 +182,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                     UIIconType.Drill => DrillMask,
                     UIIconType.Grapple => GrappleMask,
                     UIIconType.Debt => DebtMask,
+                    UIIconType.Prop => PropMask,
                     _ => CoinMask
                 };
 
@@ -192,6 +205,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 UIIconType.Drill => DrillMask,
                 UIIconType.Grapple => GrappleMask,
                 UIIconType.Debt => DebtMask,
+                UIIconType.Prop => PropMask,
                 _ => CoinMask
             };
 

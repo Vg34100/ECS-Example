@@ -11,7 +11,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// Autoplay setup for Dig (--scenario, keys split by '/', values after ':'), e.g. <c>seed:7/skip:hub/iron:200</c>.
     /// Keys: seed:N (run seeds), skip:title (start at the hub) | skip:hub (start in a run), iron:N and relics:N (hub
     /// currency), debtleft:N (debt nearly paid: see the win screen), hp:N, air:N (DIVE air), closeup (start at max zoom),
-    /// divefor:N (bot digs down N s before heading home), feel (stamp the feel test course; use with bot feel). The art agent owns style:/zoom:/stylecycle:/map: keys.
+    /// divefor:N (bot digs down N s before heading home), feel (stamp the feel test course; use with bot feel), collapse
+    /// (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule). The art agent owns style:/zoom:/stylecycle:/map: keys.
     /// </summary>
     public sealed class DigPlaytestScenario
     {
@@ -22,6 +23,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public bool Closeup;
         /// <summary>Stamp the movement/digging test course (DigFeelCourse) into the run map.</summary>
         public bool Feel;
+        /// <summary>Stamp the cave-in test course (DigCollapseCourse) into the run map.</summary>
+        public bool Collapse;
+        /// <summary>stress:off|on: the LOAD-BEARING hook (null = leave the session preference alone).</summary>
+        public bool? LoadBearing;
         public float DiveFor = 12f;
         private bool _metaApplied;
 
@@ -46,6 +51,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case "air": s.Air = number; break;
                     case "closeup": s.Closeup = true; break;
                     case "feel": s.Feel = true; break;
+                    case "collapse": s.Collapse = true; break;
+                    case "stress": s.LoadBearing = value != "off"; break;
                     case "divefor": s.DiveFor = number; break;
                 }
             }
@@ -81,6 +88,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
             if (Feel)
                 ECS_Base.Mechanics.Dig.Playtest.DigFeelCourse.Build(world);
+            if (Collapse)
+                ECS_Base.Mechanics.Dig.Playtest.DigCollapseCourse.Build(world);
             if (Closeup)
                 foreach (var e in world.Query<DigCameraComponent>())
                 {

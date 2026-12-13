@@ -66,6 +66,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float LanternRadius;
         public int CarryCap;
         public int Bombs;
+        /// <summary>Props (steel struts) carried: R / pad Y puts one up (DigSupportSystem).</summary>
+        public int Supports;
         public float RelayRate;
         public bool SecondWind;
         public bool CarryingRelic;
@@ -173,6 +175,7 @@ namespace ECS_Base.Mechanics.Dig.Components
             LanternRadius = 46f;
             CarryCap = 150;
             Bombs = 2;
+            Supports = ECS_Base.Mechanics.Dig.Data.DigStressTable.StartingSupports;
             RelayRate = 0.75f;
             SecondWind = false;
             CarryingRelic = false;
