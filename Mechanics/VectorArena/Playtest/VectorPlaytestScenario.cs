@@ -34,6 +34,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// bossphase  footage: skip the boss's pattern ahead N phases (bossphase:2), optionally from second T (bossphase:2@6), one
     ///         skip a second; after the last skip the boss's shield links are cleared and bosshp (if given) applies then
     ///         instead of at spawn (Story M11: past the False Mind's creepers; M15: straight to the CHOIR and the finish)
+    /// zoom    footage: hold the camera at this zoom (the game's is 1.5; zoom:2.4 = a close follow on the ship for REWRITE
+    ///         close-ups). Camera only, gameplay is untouched.
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -57,6 +59,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _cut;
         private int _bossPhases;
         private float _bossPhaseAt, _nextBossPhase;
+        /// <summary>Footage camera zoom (0 = the game's own).</summary>
+        public float Zoom { get; private set; }
         /// <summary>The ship this scenario flies (null = whatever is selected).</summary>
         public ArenaShip? Ship => _ship;
 
@@ -113,6 +117,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         if (bits.Length > 1) scenario._bossPhaseAt = float.Parse(bits[1], CultureInfo.InvariantCulture);
                         break;
                     }
+                    case "zoom": scenario.Zoom = Math.Clamp(float.Parse(value, CultureInfo.InvariantCulture), .5f, 6f); break;
                     case "ship": if (TryEnum(value, out ArenaShip ship)) scenario._ship = ship; else scenario._problems.Add($"unknown ship {value}"); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
@@ -124,6 +129,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         public IEnumerable<string> Step(World world, Entity player, Vector2 playerCenter, float time)
         {
             if (IsEmpty) yield break;
+            if (Zoom > 0f)
+                foreach (var cameraEntity in world.Query<ECS_Base.Mechanics.Camera.Components.CameraComponent>().ToList())
+                {
+                    var camera = world.GetComponent<ECS_Base.Mechanics.Camera.Components.CameraComponent>(cameraEntity);
+                    if (camera.Zoom == Zoom) continue;
+                    camera.Zoom = Zoom;
+                    world.AddComponent(cameraEntity, camera);
+                }
             if (!_applied)
             {
                 _applied = true;
