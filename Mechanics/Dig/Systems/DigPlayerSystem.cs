@@ -133,7 +133,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.AddComponent(entity, velocity);
 
                 if (!wasGrounded && player.IsGrounded && player.PreviousVelocityY > player.FallDamageThreshold)
-                    DigCombat.HurtPlayer(world, _statsSystem, entity, MathF.Ceiling((player.PreviousVelocityY - player.FallDamageThreshold) / 20f), "a long fall");
+                    DigCombat.HurtPlayer(world, _statsSystem, entity, 1f, "a long fall");
             }
 
             DigCombat.RemoveDead(world);

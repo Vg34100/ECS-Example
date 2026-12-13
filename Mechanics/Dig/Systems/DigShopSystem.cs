@@ -161,7 +161,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.AddComponent(entity, shape);
             }
 
-            if (interactPressed && modalEntity != null && menuEntity != null)
+            // Banking wins over browsing: a relay in reach with something to bank (or the lift) takes the F press.
+            bool depositAction = false;
+            foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent>())
+            {
+                var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
+                var reach = new Rectangle(bounds.X - 10, bounds.Y - 10, bounds.Width + 20, bounds.Height + 20);
+                if (reach.Intersects(playerBounds) && (world.GetComponent<DigDepositPointComponent>(entity).IsSurface || player.Gold > 0 || player.Iron > 0))
+                    depositAction = true;
+            }
+
+            if (interactPressed && !depositAction && modalEntity != null && menuEntity != null)
             {
                 var nearbyShopItems = GetNearbyShopItems(world, playerBounds);
                 if (nearbyShopItems.Count > 0)

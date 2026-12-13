@@ -46,7 +46,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public const float DiveOxygen = 75f;
         public const float DivePerkEvery = 25f * DigBiomes.PixelsPerMetre;
         // CONTRACT
-        public static int ContractQuota(int level) => 80 + 40 * (Math.Max(1, level) - 1);
+        // More than one satchel (150): every contract needs at least one trip to a terminal or the lift.
+        public static int ContractQuota(int level) => 220 + 110 * (Math.Max(1, level) - 1);
         public static float ContractTime(int level) => Math.Max(90f, 160f - 10f * (Math.Max(1, level) - 1));
 
         public static Entity BuildRun(World world, DigRunSetup setup)

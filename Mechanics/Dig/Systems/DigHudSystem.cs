@@ -66,7 +66,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 break;
             }
 
-            contextText = FindContextText(world, playerBounds, modalOpen);
+            contextText = FindContextText(world, playerBounds, modalOpen, gold > 0 || iron > 0);
 
             foreach (var entity in world.Query<DigHudLabelComponent, UITextComponent>())
             {
@@ -125,10 +125,30 @@ namespace ECS_Base.Mechanics.Dig.Systems
                    "+--------------------+";
         }
 
-        private static string FindContextText(World world, Rectangle playerBounds, bool modalOpen)
+        private static string FindContextText(World world, Rectangle playerBounds, bool modalOpen, bool carrying)
         {
             if (modalOpen)
                 return string.Empty;
+
+            // Same priority as DigShopSystem: banking first, then the shop.
+            foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent>())
+            {
+                var deposit = world.GetComponent<DigDepositPointComponent>(entity);
+                var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
+                var interactionBounds = new Rectangle(bounds.X - 10, bounds.Y - 10, bounds.Width + 20, bounds.Height + 20);
+                if (!interactionBounds.Intersects(playerBounds) || (!deposit.IsSurface && !carrying))
+                    continue; // an empty-handed player at a relay inside a shop outpost browses the shop
+
+                DigWorldUtils.TryGetRun(world, out _, out var run);
+                if (deposit.IsSurface)
+                    return run.Mode switch
+                    {
+                        DigMode.Dive => "Surface lift\nNo way back in a dive",
+                        DigMode.Contract => "EXTRACT\nNeeds the gold quota",
+                        _ => "EXTRACT  (end shift)\nBanks 100% + objective reward",
+                    };
+                return $"Bank gold and iron\nRelay pays {(int)System.MathF.Round(deposit.ConversionRate * 100f)}% of gold";
+            }
 
             foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
             {
@@ -142,25 +162,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     return $"Browse wares\n{GetItemName(item.Type)} is sold";
 
                 return $"Browse wares\n{GetItemName(item.Type)}  {item.Cost} gold";
-            }
-
-            foreach (var entity in world.Query<DigDepositPointComponent, PositionComponent, ColliderComponent>())
-            {
-                var deposit = world.GetComponent<DigDepositPointComponent>(entity);
-                var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
-                var interactionBounds = new Rectangle(bounds.X - 10, bounds.Y - 10, bounds.Width + 20, bounds.Height + 20);
-                if (!interactionBounds.Intersects(playerBounds))
-                    continue;
-
-                DigWorldUtils.TryGetRun(world, out _, out var run);
-                if (deposit.IsSurface)
-                    return run.Mode switch
-                    {
-                        DigMode.Dive => "Surface lift\nNo way back in a dive",
-                        DigMode.Contract => "EXTRACT\nNeeds the gold quota",
-                        _ => "EXTRACT  (end shift)\nBanks 100% + objective reward",
-                    };
-                return $"Bank gold and iron\nRelay pays {(int)System.MathF.Round(deposit.ConversionRate * 100f)}% of gold";
             }
 
             return string.Empty;

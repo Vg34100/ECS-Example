@@ -130,7 +130,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             ApplyOpenMap(cells, open);
             CleanStrayPixels(cells, width, height, surfaceY, 2);
             AddBedrockBounds(cells, width, height, surfaceY);
-            AddBedrockVeins(cells, width, height, random, surfaceY + 18, Scaled(26));
+            AddBedrockVeins(cells, width, height, random, surfaceY + 120, Scaled(18)); // none in the first ~15 m
 
             // Magma pockets: replace rock (not air) in MAGMA DEEP; their centres glow.
             var magma = new List<Vector2>();
@@ -993,7 +993,9 @@ namespace ECS_Base.Mechanics.Dig.Data
                 float x = random.Next(24, width - 24);
                 float y = random.Next(startY, height - 24);
                 float angle = (float)(random.NextDouble() * Math.PI * 2.0);
-                int steps = random.Next(44, 92);
+                // Short enough that a vein never walls off a narrow map (DIVE is 360 px wide).
+                int maxSteps = Math.Max(14, width / 12);
+                int steps = random.Next(maxSteps / 2, maxSteps);
                 for (int step = 0; step < steps; step++)
                 {
                     PaintSolidCircle(cells, width, height, (int)x, (int)y, random.Next(3, 6), DigCellType.Bedrock);

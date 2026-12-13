@@ -62,7 +62,7 @@ namespace ECS_Base.Mechanics.Dig.Components
             MoveSpeed = 28f;
             JumpSpeed = 76f;
             Gravity = 220f;
-            MaxFallSpeed = 150f;
+            MaxFallSpeed = 160f;
             MiningReach = 8f;
             MiningRadius = 5;
             SwingCooldown = 0f;
@@ -81,11 +81,11 @@ namespace ECS_Base.Mechanics.Dig.Components
             InvulnerabilityTimer = 0f;
             GrappleAttached = false;
             GrappleAnchor = Vector2.Zero;
-            GrappleRange = 84f;
+            GrappleRange = 110f;
             DrillRadius = 3;
             BombRadius = 11;
             PreviousVelocityY = 0f;
-            FallDamageThreshold = 115f; // ~4 m drop hurts 1, ~6 m+ hurts 2
+            FallDamageThreshold = 135f; // a drop of ~5 m (41 px) or more costs 1 HP; never more than 1 per fall
             GrapplePullSpeed = 155f;
             StepHeight = 3;
             HasDrillMod = false;

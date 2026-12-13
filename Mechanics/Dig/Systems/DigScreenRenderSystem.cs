@@ -67,7 +67,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 case DigScreen.Summary: DrawRunHud(world, run, meta); DrawSummary(screen, run, meta); break;
                 case DigScreen.Win: DrawWin(screen, meta); break;
             }
-            if (screen.NoticeTime > 0f && !string.IsNullOrEmpty(screen.Notice))
+            if (screen.NoticeTime > 0f && !string.IsNullOrEmpty(screen.Notice) && (screen.Screen == DigScreen.Hub || (screen.Screen == DigScreen.Run && !screen.Paused)))
             {
                 float a = Math.Min(1f, screen.NoticeTime * 2f);
                 float y = screen.Screen == DigScreen.Hub ? 668f : 104f;
@@ -193,7 +193,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     var bar = new Rectangle(panel.X + 14, panel.Y + 44, panel.Width - 28, 14);
                     Rect(bar, new Color(30, 30, 40));
                     Rect(new Rectangle(bar.X, bar.Y, (int)(bar.Width * f), bar.Height), f < 0.25f ? Bad : new Color(110, 200, 255));
-                    TextCentered($"AIR {run.Oxygen:0} s   NEXT PERK {DigBiomes.Metres(run.NextPerkDepth)} m", new Vector2(bar.Center.X, bar.Y - 1), Ink, 0.85f);
+                    TextCentered($"AIR {run.Oxygen:0} s   NEXT PERK {DigBiomes.Metres(run.NextPerkDepth)} m", new Vector2(bar.Center.X, bar.Y - 1), new Color(8, 10, 18), 0.85f);
                     line = null;
                     break;
                 }
@@ -201,7 +201,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 {
                     float left = DigVariantRules.ContractTimeLeft(run);
                     bool met = DigVariantRules.QuotaMet(run, dig);
-                    line = $"CONTRACT {run.ContractLevel}   TIME {Clock(left)}   QUOTA {run.GoldBanked + dig.Gold}/{run.Quota}{(met ? "  -  GET TO THE LIFT" : "")}";
+                    line = $"CONTRACT {run.ContractLevel}   TIME {Clock(left)}   BANKED {run.GoldBanked}/{run.Quota}{(dig.Gold > 0 ? $" +{dig.Gold}" : "")}{(met ? "  -  TO THE LIFT" : "")}";
                     lineColor = left < 20f ? Bad : met ? Mint : Ink;
                     break;
                 }
@@ -290,7 +290,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
             };
             TextCentered(title, new Vector2(640, panel.Y + 24), (good || run.Mode == DigMode.Dive ? Mint : Bad) * fade, 2f);
             if (!good && !string.IsNullOrEmpty(run.Cause))
-                TextCentered(run.Mode == DigMode.Dive && run.Cause == "no air" ? "Out of air" : $"Killed by {run.Cause}", new Vector2(640, panel.Y + 74), Dim * fade, 1.1f);
+                TextCentered(run.Outcome == DigRunOutcome.Abandoned ? "Walked away: everything carried is lost"
+                    : run.Outcome == DigRunOutcome.TimeUp ? "The contract clock ran out"
+                    : run.Mode == DigMode.Dive && run.Cause == "no air" ? "Out of air" : $"Killed by {run.Cause}", new Vector2(640, panel.Y + 74), Dim * fade, 1.1f);
 
             int y = panel.Y + 116;
             void Line(string label, string value, Color c)

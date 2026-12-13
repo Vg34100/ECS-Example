@@ -30,7 +30,9 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         private float _runStart;
         private readonly List<Vector2> _crumbs = new List<Vector2>();
         private bool _returning;
-        private float _lastX, _lastY, _stuck, _nextJump, _nextBomb;
+        private float _lastX, _lastY, _stuck, _nextJump, _nextBomb, _nextGrapple, _digUntil;
+        private int _sideFlip = 1;
+        private float _bestY, _bestYTime, _ignoreOreUntil, _bestUpY, _bestUpTime, _bombUntil, _grappleUntil;
         private int _bought;
         private bool _paused;
 
@@ -51,7 +53,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             {
                 _lastScreen = screen.Screen;
                 _screenStart = time;
-                if (screen.Screen == DigScreen.Run) { _runStart = time; _crumbs.Clear(); _returning = false; _paused = false; }
+                if (screen.Screen == DigScreen.Run) { _runStart = time; _bestY = 0f; _bestYTime = time; _crumbs.Clear(); _returning = false; _paused = false; }
             }
             float onScreen = time - _screenStart;
 
@@ -119,13 +121,15 @@ namespace ECS_Base.Mechanics.Dig.Playtest
 
             if (!_returning && (_crumbs.Count == 0 || Vector2.Distance(_crumbs[^1], pos) > 6f)) _crumbs.Add(pos);
             bool full = dig.Gold >= dig.CarryCap;
-            bool homeward = run.Mode != DigMode.Dive && (runTime > _scenario.DiveFor || full || dig.CarryingRelic);
-            if (homeward && !_returning) _returning = true;
+            bool homeward = run.Mode != DigMode.Dive && (runTime > _scenario.DiveFor || full || dig.CarryingRelic
+                || (run.Mode == DigMode.Contract && DigVariantRules.QuotaMet(run, dig)));
+            if (homeward && !_returning) { _returning = true; _bestUpY = pos.Y; _bestUpTime = time; }
 
             Vector2 aim;
             int walk;
             DigToolType tool = DigToolType.Pickaxe;
             bool hold = false;
+            bool grapple = false;
             if (_returning)
             {
                 while (_crumbs.Count > 1 && Vector2.Distance(_crumbs[^1], pos) < 7f) _crumbs.RemoveAt(_crumbs.Count - 1);
@@ -137,20 +141,75 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 if (lift.HasValue && (_crumbs.Count <= 1 || Vector2.Distance(lift.Value, pos) < 24f)) target = lift.Value;
                 if (lift.HasValue && Vector2.Distance(lift.Value, pos) < 14f && ((int)(time * 4)) % 2 == 0) input.Tap(Keys.F);
                 aim = target - pos;
+                var toTarget = aim;
                 walk = Math.Abs(aim.X) > 2f ? Math.Sign(aim.X) : 0;
-                if (aim.Y < -5f && time >= _nextJump) { input.Tap(Keys.Space); _nextJump = time + 0.45f; }
+                // Pickaxe straight at the next breadcrumb (digs through whatever filled the tunnel); grapple
+                // when it is too high to jump to; if neither gets anywhere for a while, dig for a bit.
+                if (pos.Y < _bestUpY - 4f) { _bestUpY = pos.Y; _bestUpTime = time; }
+                bool nearLift = lift.HasValue && Vector2.Distance(lift.Value, pos) < 14f;
+                if ((_stuck > 1.0f || time - _bestUpTime > 2.5f) && time >= _digUntil) { _digUntil = time + 1.6f; _bestUpTime = time + 1.6f; }
+                if (time < _digUntil) { /* pickaxe toward the target */ }
+                else if (aim.Y < -10f && !nearLift)
+                {
+                    tool = DigToolType.Grapple;
+                    grapple = true;
+                    var up = aim; up.Normalize();
+                    up += new Vector2(0f, -0.5f); up.Normalize();
+                    if (!DigWorldUtils.TryRaycastSolid(map, pos, up, dig.GrappleRange, out _))
+                    {
+                        // Nothing that way: sweep the upper half-circle for the highest anchor in reach.
+                        float bestScore = float.MaxValue;
+                        for (int i = 0; i <= 12; i++)
+                        {
+                            float angle = MathF.PI + MathF.PI * i / 12f;
+                            var dir = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                            if (!DigWorldUtils.TryRaycastSolid(map, pos, dir, dig.GrappleRange, out var hit) || hit.Y > pos.Y - 8) continue;
+                            float score = hit.Y + Math.Abs(hit.X - target.X) * 0.3f;
+                            if (score < bestScore) { bestScore = score; up = dir; }
+                        }
+                    }
+                    aim = up;
+                }
+                if (toTarget.Y < -5f && time >= _nextJump && !dig.GrappleAttached) { input.Tap(Keys.Space); _nextJump = time + 0.45f; }
             }
             else
             {
-                // Ore in sight: go for it; else a staircase down, alternating sides every few seconds.
-                var ore = NearestOre(map, pos, 34);
-                int side = ((int)(runTime / 5f)) % 2 == 0 ? 1 : -1;
-                if (run.Mode == DigMode.Dive) side = ((int)(runTime / 7f)) % 2 == 0 ? 1 : -1;
-                aim = ore.HasValue ? ore.Value - pos : new Vector2(side * 0.7f, 0.8f);
-                walk = Math.Abs(aim.X) > 3f ? Math.Sign(aim.X) : side;
+                // A relay close by and gold in the satchel: bank it. Else ore in sight; else a staircase down,
+                // alternating sides every few seconds (and turning round when stuck on a wall).
+                if (pos.Y > _bestY + 4f) { _bestY = pos.Y; _bestYTime = time; }
+                bool onBedrock = DigWorldUtils.GetCell(map, (int)pos.X, (int)pos.Y + 7) == DigCellType.Bedrock;
+                if (_stuck > 1.5f || time - _bestYTime > (onBedrock ? 7f : 3f)) // on a bedrock vein: walk on to its end
+                {
+                    _sideFlip = -_sideFlip; _stuck = 0f; _bestYTime = time;
+                    _ignoreOreUntil = time + 4f; // the ore it was chasing is out of reach
+                    if (time >= _nextJump) { input.Tap(Keys.Space); _nextJump = time + 0.5f; }
+                }
+                int side = (((int)(runTime / (run.Mode == DigMode.Dive ? 7f : 5f))) % 2 == 0 ? 1 : -1) * _sideFlip;
+                Vector2? relay = null;
+                if (dig.Gold >= 20 && run.Mode != DigMode.Dive)
+                    foreach (var e in world.Query<DigDepositPointComponent, PositionComponent>())
+                    {
+                        if (world.GetComponent<DigDepositPointComponent>(e).IsSurface) continue;
+                        var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(3, 5);
+                        if (Vector2.Distance(at, pos) < 70f) relay = at;
+                    }
+                var ore = time < _ignoreOreUntil ? null : NearestBar(world, pos, 60f) ?? NearestOre(map, pos, 48);
+                if (relay.HasValue)
+                {
+                    aim = relay.Value - pos;
+                    walk = Math.Abs(aim.X) > 2f ? Math.Sign(aim.X) : 0;
+                    if (aim.Y < -5f && time >= _nextJump) { input.Tap(Keys.Space); _nextJump = time + 0.45f; }
+                    if (aim.Length() < 14f && ((int)(time * 4)) % 2 == 0) input.Tap(Keys.F);
+                }
+                else
+                {
+                    aim = ore.HasValue ? ore.Value - pos : new Vector2(side * (run.Mode == DigMode.Dive ? 0.35f : 0.7f), 0.8f);
+                    walk = Math.Abs(aim.X) > 3f ? Math.Sign(aim.X) : side;
+                }
                 // A burst of drill now and then (the feel reads differently), a bomb once in a while.
                 if (((int)(runTime / 3f)) % 3 == 2) { tool = DigToolType.Drill; hold = true; }
-                if (runTime > 4f && time >= _nextBomb && dig.Bombs > 0 && _name != "abandon") { tool = DigToolType.Bomb; _nextBomb = time + 9f; }
+                if (runTime > 4f && time >= _nextBomb && dig.Bombs > 0 && _name != "abandon") { _bombUntil = time + 1.5f; _nextBomb = time + 9f; }
+                if (time < _bombUntil) tool = DigToolType.Bomb;
             }
 
             if (dig.SelectedTool != tool && ((int)(time * 10f)) % 2 == 0) input.Tap(Keys.E);
@@ -160,12 +219,52 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             float moved = Math.Abs(pos.X - _lastX) + Math.Abs(pos.Y - _lastY);
             _stuck = moved < 0.15f ? _stuck + dt : 0f;
             _lastX = pos.X; _lastY = pos.Y;
-            if (_stuck > 0.4f && time >= _nextJump) { input.Tap(Keys.Space); _nextJump = time + 0.5f; _stuck = 0f; }
+            if (_stuck > 0.4f && time >= _nextJump && !_returning) { input.Tap(Keys.Space); _nextJump = time + 0.5f; _stuck = 0f; }
 
             if (aim.LengthSquared() < 0.01f) aim = new Vector2(0f, 1f);
             aim.Normalize();
             input.MousePosition = CameraSystem.WorldToScreen(world, pos + aim * 40f);
-            input.LeftButton = hold || ((int)(time * 6f)) % 2 == 0;
+            if (grapple)
+            {
+                // One click to fire; leave the button up while the line pulls.
+                bool fire = dig.SelectedTool == DigToolType.Grapple && !dig.GrappleAttached && time >= _nextGrapple;
+                if (fire) _nextGrapple = time + 0.5f;
+                input.LeftButton = fire;
+            }
+            else if (tool == DigToolType.Bomb)
+            {
+                // One throw, then back to digging.
+                input.LeftButton = dig.SelectedTool == DigToolType.Bomb;
+                if (input.LeftButton) _bombUntil = 0f;
+            }
+            else input.LeftButton = dig.SelectedTool == tool && (hold || ((int)(time * 6f)) % 2 == 0);
+        }
+
+        private static bool ClearLine(DigWorldComponent map, Vector2 from, Vector2 to)
+        {
+            float length = Vector2.Distance(from, to);
+            for (float d = 6f; d < length; d += 2f)
+            {
+                var p = Vector2.Lerp(from, to, d / length);
+                if (DigWorldUtils.GetCell(map, (int)p.X, (int)p.Y) != DigCellType.Empty) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Gold / iron bars (hit them with the pick) close by and not above the bot.</summary>
+        private static Vector2? NearestBar(World world, Vector2 pos, float radius)
+        {
+            Vector2? best = null;
+            float bestD = radius * radius;
+            foreach (var e in world.Query<DigResourceBarComponent, PositionComponent, ColliderComponent>())
+            {
+                var b = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(e), world.GetComponent<ColliderComponent>(e));
+                var c = new Vector2(b.Center.X, b.Center.Y);
+                if (c.Y < pos.Y - 12) continue;
+                float d = Vector2.DistanceSquared(c, pos);
+                if (d < bestD) { bestD = d; best = c; }
+            }
+            return best;
         }
 
         private static Vector2? NearestOre(DigWorldComponent map, Vector2 pos, int radius)

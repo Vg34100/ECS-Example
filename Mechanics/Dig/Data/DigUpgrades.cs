@@ -28,7 +28,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         public int DrillRadius = 3;
         public bool DrillCutsStone;
         public float LanternRadius = 46f;
-        public float GrappleRange = 84f;
+        public float GrappleRange = 110f; // Main caves can be taller than the old 84 px
         public int CarryCap = 150;
         public int Bombs = 2;
         public int BombRadius = 11;

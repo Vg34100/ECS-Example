@@ -21,7 +21,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public const float Tick = 0.05f;
         public const int DirtSupport = 11;
         public const int StoneSupport = 18;
-        public const int CrushCells = 3;
+        public const int CrushCells = 6; // cells breaking on the player in one tick to hurt (1 HP, then the usual 0.9 s i-frames)
         private readonly StatsSystem _stats;
         private bool _leftToRight = true;
         private bool[] _scan = Array.Empty<bool>();
@@ -119,11 +119,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         int tx = x, ty = y + 1;
                         if (!belowEmpty)
                             tx = (leftEmpty && lowerLeftEmpty) ? x - 1 : x + 1;
-                        DigWorldUtils.SetCell(ref digWorld, tx, ty, cell);
+                        // A cell landing on the player breaks into dust on them (counted as crush load):
+                        // nobody gets buried inside the terrain, and a resting pile can't keep hurting.
+                        bool intoPlayer = playerBounds.Contains(tx, ty);
+                        if (!intoPlayer) DigWorldUtils.SetCell(ref digWorld, tx, ty, cell);
                         DigWorldUtils.SetCell(ref digWorld, x, y, DigCellType.Empty);
                         result.Moved++;
                         result.LastMoved = new Vector2(tx, ty);
-                        if (playerBounds.Contains(tx, ty)) result.IntoPlayer++;
+                        if (intoPlayer) result.IntoPlayer++;
                     }
                 }
             }
