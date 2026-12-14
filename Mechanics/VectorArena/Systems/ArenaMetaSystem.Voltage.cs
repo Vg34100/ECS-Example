@@ -26,7 +26,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int direction = command.Left ? -1 : command.Right ? 1 : 0;
             if (click.HasValue)
             {
-                var stepper = UIMenuGeometry.LoadoutStepper(Screen);
+                var stepper = LoadoutPartRect(UILoadoutPart.Stepper);
                 direction = click.Value.X < stepper.X + UIMenuGeometry.StepperArrowWidth ? -1 : click.Value.X > stepper.Right - UIMenuGeometry.StepperArrowWidth ? 1 : 0;
                 if (direction == 0) confirm = true;
                 else confirm = false;

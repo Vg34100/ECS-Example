@@ -110,6 +110,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     FillLoadoutMode(ref menu); // entry 13, the MODE stepper left of VOLTAGE (also names the launch button)
                 }
                 menu.SelectedIndex = meta.MenuSelection;
+                menu.LayoutVariant = UsesLoadoutVariant(isStory) ? VectorUiVariants.Loadout : 0;
+                menu.LayoutState = LoadoutVariantState(menu.LayoutVariant);
+                if (menu.LayoutVariant == 1 && _runSetupOpen)
+                    menu.Hints = new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "CHANGE"), UIKeyHints.Back("DONE") };
                 menu.ShowControls = false;
                 menu.HorizontalLayout = false;
                 menu.GridColumns = 0;
@@ -139,6 +143,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseSettingsLayout = false;
                 menu.UseLadderLayout = false;
                 menu.UseUpgradeTableLayout = false;
+                menu.LayoutVariant = UsesInventoryVariant(meta.FrontEndScreen) ? VectorUiVariants.Inventory : 0;
+                menu.ShopEquipMode = false;
                 menu.EntryCurrentRanks = Array.Empty<int>();
                 menu.EntryMaxRanks = Array.Empty<int>();
                 menu.EntryOfferedRanks = Array.Empty<int>();
@@ -189,6 +195,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
                     if (!storyLocks) ApplyArcadeLocks(ref menu, abilities.Select(ArenaChallenges.Reward).ToArray(), i => ArenaChallengeProgress.IsUnlocked(abilities[i]));
                 }
+                else if (meta.FrontEndScreen == 4 && menu.LayoutVariant > 0)
+                {
+                    FillModuleTable(ref menu, meta);
+                    menu.ShopEquipMode = true;
+                    menu.Hints = new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("EQUIP / UNEQUIP") }; // BACK is a button
+                }
                 else if (meta.FrontEndScreen == 4)
                 {
                     menu.Title = "META INVENTORY";
@@ -218,6 +230,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.Details = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ShopRankLine(meta, ranks, i)).ToArray();
                     menu.SideTitle = "CURRENT LOADOUT";
                     menu.SideDetails = "Modules stay owned between runs. Buy ranks to make them stronger; equip them in the loadout.";
+                    menu.EntryBadges = MetaBadges(meta);
+                    if (menu.LayoutVariant > 0) menu.Hints = new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("BUY RANK") }; // BACK is a button
                     menu.SidePreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability) };
                     menu.SidePreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability) };
                 }
@@ -521,6 +535,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.ShowControls = false;
                 menu.UseLargeCardLayout = false;
                 menu.UseRunCompleteLayout = true;
+                menu.LayoutVariant = VectorUiVariants.Results;
                 world.AddComponent(entity, menu);
             }
         }

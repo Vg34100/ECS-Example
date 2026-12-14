@@ -90,13 +90,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var mouse = InputDevices.Mouse();
             if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world))
             {
-                bool restart = (keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R)) ||
+                // Layout variants make NEW RUN the focused action: ENTER / A take it too.
+                int variant = VectorUiVariants.Results;
+                bool focusConfirm = variant > 0 && ((keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) ||
+                                    (gamePad.IsConnected && gamePad.Buttons.A == ButtonState.Pressed && _previousGamePad.Buttons.A == ButtonState.Released));
+                bool restart = focusConfirm || (keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R)) ||
                                (gamePad.IsConnected && gamePad.Buttons.Start == ButtonState.Pressed && _previousGamePad.Buttons.Start == ButtonState.Released) ||
-                               (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && UIMenuGeometry.RunCompleteButton(new Rectangle(0, 0, 1280, 720), 0).Contains(UIScaling.MenuPointer(mouse.Position)));
+                               (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && UIMenuVariantGeometry.RunCompleteButton(variant, new Rectangle(0, 0, 1280, 720), 0).Contains(UIScaling.MenuPointer(mouse.Position)));
                 bool mainMenu = (keyboard.IsKeyDown(Keys.M) && _previousKeyboard.IsKeyUp(Keys.M)) ||
                                 (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||
                                 (gamePad.IsConnected && gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released) ||
-                                (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && UIMenuGeometry.RunCompleteButton(new Rectangle(0, 0, 1280, 720), 1).Contains(UIScaling.MenuPointer(mouse.Position)));
+                                (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed && UIMenuVariantGeometry.RunCompleteButton(variant, new Rectangle(0, 0, 1280, 720), 1).Contains(UIScaling.MenuPointer(mouse.Position)));
                 if (restart)
                 {
                     bool sandbox = world.Query<ArenaDebugSandboxComponent>().Any(entity => world.GetComponent<ArenaDebugSandboxComponent>(entity).Active);

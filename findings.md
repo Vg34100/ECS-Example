@@ -320,3 +320,10 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Cause:** `DigHudRenderer.IdTag` clamped the pip width to at least 6 px and drew one pip per HP with no limit.
 - **Fix:** `Ui/DigMeterLayout` + `DigUiPainter.Meter`: pips up to 12 while they stay >= 8 px, otherwise a segmented bar (a tick every 1/2/5/10... HP) with "hp/max" beside it. Used by all three HUD looks.
 - **Guardrail:** `DigUiTests.SuitMeterStaysInsideItsSlotForAnyMaximum` checks every rectangle for max 1..999 in each HUD's meter slot. Any new count row goes through `Meter` or `FitScale`.
+
+### NEEDLE and PRISM icons looked stretched on the ships screen
+
+- **Symptom (2026-12-14):** On SHIPS (and the loadout's ship card) NEEDLE and PRISM looked pulled upward next to the other ships.
+- **Cause:** Not a non-uniform scale: every outline draw already used one scale for both axes. The outlines themselves were slivers: NEEDLE 0.68 wide by 1.92 tall, PRISM 1.32 by 1.88, while VECTOR, ECHO, ANCHOR and TETHER fill their [-1, 1] box both ways, so the two read as stretched. PRISM was also off-centre (its bounds were not centred on 0).
+- **Fix:** New NEEDLE (long nose, swept fins, split tail) and PRISM (point-up cut gem) outlines with natural proportions (also the in-game silhouettes, which use the same outline). Every outline icon is drawn through `UI/Systems/UIOutlineFit.Fit` (centred on its bounds, one scale, longer side = 2). `UiVariantTests.ShipOutlines_AreNotSlivers` keeps every ship's height/width within 0.75-1.6, `OutlineFit_KeepsTheAspectRatio_AndCentresTheShape` pins the fit.
+- **Guardrail:** Draw outline icons with one scale for both axes (`UIOutlineFit`), never fitted to a rectangle per axis; check a new ship outline's aspect against the others.
