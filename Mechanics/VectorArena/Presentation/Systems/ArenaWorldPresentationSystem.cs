@@ -1,4 +1,5 @@
 using ECS_Base.Mechanics.Rendering;
+using ECS_Base.Mechanics.VectorArena.Presentation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -86,6 +87,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         private float _clock;
+        /// <summary>The world batch's transform this frame (DrawShip reopens the batch with a stretch on top of it).</summary>
+        private Matrix _view = Matrix.Identity;
 
         public void Update(World world, float deltaTime)
         {
@@ -95,6 +98,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
                 Vector2 target = visual.BaseSize;
                 bool isPlayer = world.HasComponent<PlayerComponent>(entity);
+                // Ships other than VECTOR are rotated silhouettes: they stretch along the motion (ArenaHullStretch), not by width/height.
+                ArenaShip hullShip = isPlayer && world.TryGetComponent<ArenaShipComponent>(entity, out var shipComponent) ? shipComponent.Ship : ArenaShip.Vector;
+                bool hullStretch = isPlayer && ArenaHullStretch.UsesHullStretch(hullShip);
                 if (isPlayer && world.TryGetComponent<VelocityComponent>(entity, out var velocity))
                 {
                     float speed = velocity.Value.Length();
@@ -102,8 +108,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (MathF.Abs(speedDelta) > 24f) visual.AccelerationPulse = MathHelper.Clamp(MathF.Abs(speedDelta) / 170f, 0f, .22f);
                     visual.AccelerationPulse = Math.Max(0f, visual.AccelerationPulse - deltaTime * 2.8f);
                     float accelerationPulse = MathHelper.Clamp(speedDelta / 260f + visual.AccelerationPulse, -0.10f, 0.24f);
-                    float stretch = MathHelper.Clamp(speed / 180f + accelerationPulse, 0f, 0.32f);
-                    if (MathF.Abs(velocity.Value.Y) > MathF.Abs(velocity.Value.X))
+                    float stretch = ArenaHullStretch.MotionStretch(speed, accelerationPulse);
+                    if (hullStretch)
+                        ArenaHullStretch.Step(ref visual, hullShip, velocity.Value, stretch, deltaTime);
+                    else if (MathF.Abs(velocity.Value.Y) > MathF.Abs(velocity.Value.X))
                         target = new Vector2(visual.BaseSize.X * (1f - stretch * .45f), visual.BaseSize.Y * (1f + stretch));
                     else
                         target = new Vector2(visual.BaseSize.X * (1f + stretch), visual.BaseSize.Y * (1f - stretch * .45f));
@@ -113,6 +121,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     visual.AccelerationPulse = Math.Max(0f, visual.AccelerationPulse - deltaTime * 2.8f);
                     visual.LastMotionSpeed = 0f;
+                    if (hullStretch) ArenaHullStretch.Step(ref visual, hullShip, Vector2.Zero, 0f, deltaTime);
                 }
                 if (isPlayer && world.TryGetComponent<ArenaHurtFeedbackComponent>(entity, out var hurt))
                 {
@@ -123,7 +132,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (visual.RecoilTimer > 0f)
                 {
                     visual.RecoilTimer = Math.Max(0f, visual.RecoilTimer - deltaTime);
-                    target *= new Vector2(0.86f, 1.15f);
+                    // A rotated hull's DisplaySize is in its own frame (Y = nose): a small kick back along the nose.
+                    target *= hullStretch ? new Vector2(1.08f, .9f) : new Vector2(0.86f, 1.15f);
                 }
                 if (world.TryGetComponent<ArenaVisualMotionComponent>(entity, out var motion))
                 {
@@ -208,7 +218,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 break;
             }
 
-            _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
+            _view = _cameraSystem.GetViewMatrix(world);
+            _spriteBatch.Begin(transformMatrix: _view, samplerState: SamplerState.LinearClamp);
             _spriteBatch.Draw(_pixel, activeArena, new Color(34, 24, 42));
             DrawCollapsingFloor(world);
             FloorLayer?.Invoke(world, _spriteBatch);
@@ -1093,8 +1104,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float width = visual.DisplaySize.X * scale, height = visual.DisplaySize.Y * scale;
             Vector2 aim = world.TryGetComponent<ArenaAimComponent>(player, out var aimComponent) && aimComponent.HasAim ? aimComponent.Direction : -Vector2.UnitY;
             float rotation = MathF.Atan2(aim.Y, aim.X) + MathF.PI / 2f;
+            // Motion stretch along the travel direction, area kept (SquashStretch): a sprite can only scale on its own
+            // axes, so the batch is reopened for this one ship with the stretch about its centre on top of the view.
+            bool stretched = ArenaHullStretch.IsVisible(visual);
+            if (stretched)
+            {
+                _spriteBatch.End();
+                _spriteBatch.Begin(transformMatrix: SquashStretch.TransformAbout(center, visual.HullStretchAngle, visual.HullStretch) * _view, samplerState: SamplerState.LinearClamp);
+            }
             DrawRotatedGlyph(_shipMasks[index], center + new Vector2(2f, 3f), width, height, rotation, new Color(10, 8, 14, 210));
             DrawRotatedGlyph(_shipMasks[index], center, width, height, rotation, visual.FillColor);
+            if (stretched)
+            {
+                _spriteBatch.End();
+                _spriteBatch.Begin(transformMatrix: _view, samplerState: SamplerState.LinearClamp);
+            }
         }
 
         /// <summary>A ship silhouette mask from its outline ([-1, 1], any polygon), edges slightly rounded like the glyphs.</summary>

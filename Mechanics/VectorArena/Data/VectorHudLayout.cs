@@ -14,6 +14,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     {
         // Weapons bottom-left (anchored to the bottom-left corner: every centre stays left of x = 426).
         public static readonly Rectangle PrimaryCard = new Rectangle(18, 604, 200, 58);
+        /// <summary>BLITZ "+10s": left-aligned right of the clock (it starts at x 652; "04:59" ends ~701, ~712 while it pops).</summary>
+        public static readonly Vector2 TimeBonusText = new Vector2(722, 19);
+        public static readonly Color TimeBonusColor = new Color(132, 246, 168);
         public static readonly Rectangle SecondaryCard = new Rectangle(226, 604, 200, 58);
         // Movement and ability bottom-right (centres right of x = 853, anchored to the bottom-right corner).
         public static readonly Rectangle DashCard = new Rectangle(1010, 604, 64, 58);

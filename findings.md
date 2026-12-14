@@ -280,6 +280,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix (2026-12-13):** write the component back before `continue`; the recount also stores `ValueLeft` (live gold value, `DigBiomes.At` prices) and `ValueStart`. `DigClarityTests.PocketHint_*` checks the value drops and the hint moves on to the next pocket.
 - **Guardrail:** Struct components: every early `continue` after a field change still needs `world.AddComponent(e, c)`.
 
+### Rotated ship hulls warped when they squashed and stretched (2026-12-14)
+
+- **Symptom:** The user found the movement squash/stretch "off" on the DAILY footage's ANCHOR (a hexagon): it looked sheared, while the same effect on VECTOR's rectangle looked right.
+- **Cause:** `ArenaVisualSystem` stretched the player by scaling `DisplaySize` along the dominant screen axis. VECTOR's square is never rotated, so that is a clean rectangle stretch. The other ships are silhouettes rotated to the aim (`DrawShip`), and a sprite's scale is applied in its own frame before rotation: the screen-axis stretch landed on the ship's local axes, so a ship aiming diagonally stretched diagonally whatever way it moved, and unevenly across the hexagon.
+- **Fix:** Generic `Rendering/SquashStretch` (rotate the motion axis onto X, scale (1+s, 1/(1+s)), rotate back: area kept). Ships other than VECTOR step `ArenaHullStretch` (axis follows the velocity as a line, spring 240/17 for a short springy settle, amount per hull `ArenaShipDefinition.StretchAmount`) and `DrawShip` reopens the batch for that one ship with the stretch about its centre on top of the view matrix. VECTOR keeps its original screen-axis stretch. `ShipStretchTests`.
+- **Guardrail:** Never stretch a rotated sprite through its width/height to follow motion: a SpriteBatch scale is in the sprite's frame. Use a batch transform (`SquashStretch.TransformAbout`) or a mesh.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

@@ -45,14 +45,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static readonly int[] HubTargets = { SpawnPage, PlayerPage, UpgradesPage, LoadoutPage, ArenaPage, FeaturesPage };
 
         /// <summary>A row of the SPAWN / PLAYER / ARENA tool pages.</summary>
-        internal enum Tool { SpawnCount, SpawnAt, HardMode, ChooseSpawn, Invincible, NoCooldowns, RefillHealth, Recharge, FreezeEnemies, ClearHostiles, NextPhase, Wave, Graze, Wreckage }
+        internal enum Tool { SpawnCount, SpawnAt, HardMode, ChooseSpawn, Invincible, NoCooldowns, RefillHealth, Recharge, FreezeEnemies, ClearHostiles, NextPhase, Wave, Graze, Wreckage, HealthDrops }
 
         internal static Tool[] ToolRows(int page) => page switch
         {
             SpawnPage => new[] { Tool.SpawnCount, Tool.SpawnAt, Tool.HardMode, Tool.ChooseSpawn },
             PlayerPage => new[] { Tool.Invincible, Tool.NoCooldowns, Tool.RefillHealth, Tool.Recharge },
             ArenaPage => new[] { Tool.FreezeEnemies, Tool.ClearHostiles, Tool.NextPhase, Tool.Wave },
-            FeaturesPage => new[] { Tool.Graze, Tool.Wreckage },
+            FeaturesPage => new[] { Tool.HealthDrops, Tool.Graze, Tool.Wreckage },
             _ => Array.Empty<Tool>()
         };
 
@@ -61,7 +61,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             SpawnPage => new[] { "OPTIONS", null, null, "SPAWN" },
             PlayerPage => new[] { "TOGGLES", null, "RIGHT NOW", null },
             ArenaPage => new[] { "ENEMIES", null, "BOSS", "RUN" },
-            FeaturesPage => new[] { "SHIP RULES", null },
+            FeaturesPage => new[] { "PROTOTYPE", "SHIP RULES", null },
             _ => Array.Empty<string>()
         };
 
@@ -303,6 +303,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ArenaFeatures.Set(world, f => { f.SandboxGraze = (ArenaGrazeMode)((((int)f.SandboxGraze + forward) % grazeModes + grazeModes) % grazeModes); return f; });
                     break;
                 case Tool.Wreckage: ArenaFeatures.Set(world, f => { f.SandboxWreckage = !f.SandboxWreckage; return f; }); break;
+                case Tool.HealthDrops: ArenaFeatures.Set(world, f => { f.SandboxHealth = !f.SandboxHealth; return f; }); break;
                 case Tool.Wave:
                     int wave = ArenaSandboxTools.SetWave(world, ArenaSandboxTools.CurrentWave(world) + forward);
                     ArenaSandboxTools.SetStatus(ref sandbox, $"WAVE {wave}");
@@ -325,6 +326,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.NextPhase => "NEXT BOSS PHASE",
             Tool.Graze => "GRAZE",
             Tool.Wreckage => "WRECKAGE",
+            Tool.HealthDrops => "HEALTH DROPS",
             _ => "WAVE"
         };
 
@@ -342,6 +344,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Tool.ClearHostiles => "Removes every enemy, boss, queued spawn, hostile shot and boss telegraph. No score or experience.",
             Tool.NextPhase => "Moves the boss on to its next phase now. A phase that ends at a health mark drops the boss to that mark.",
             Tool.Graze => "The NEEDLE's rule, on any ship. Near misses fill the pips under your ship (a dash through a shot fills 2). A full row fires a PULSE: it clears every enemy shot and hurts enemies near you.",
+            Tool.HealthDrops => "Prototype, off in ranked runs. Elites and escorts sometimes drop a repair capsule (bosses always do): +1 HP, gone after 8 s, it blinks before it goes. A full ship leaves it for later.",
             Tool.Wreckage => "The ANCHOR's rule, on any ship. A destroyed enemy leaves its hollow outline for 8 s: enemy shots stop on it (it shatters after 4), you pass through, enemies steer round it.",
             _ => "The wave counter (HUD and music). Waves do not run in the sandbox."
         };
@@ -365,6 +368,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case Tool.Wreckage:
                     bool wreckOn = ArenaFeatures.TryGet(world, out _, out var wreckFeatures) && wreckFeatures.SandboxWreckage;
                     kind = UISettingKind.Toggle; value = wreckOn ? 1f : 0f; text = wreckOn ? "ON" : "OFF"; break;
+                case Tool.HealthDrops:
+                    bool healthOn = ArenaFeatures.TryGet(world, out _, out var healthFeatures) && healthFeatures.SandboxHealth;
+                    kind = UISettingKind.Toggle; value = healthOn ? 1f : 0f; text = healthOn ? "ON" : "OFF"; break;
                 case Tool.ChooseSpawn: kind = UISettingKind.Link; text = "OPEN  >"; break;
                 case Tool.RefillHealth: kind = UISettingKind.Link; text = "REFILL"; break;
                 case Tool.Recharge: kind = UISettingKind.Link; text = "RECHARGE"; break;
@@ -412,7 +418,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     "Inspect and change every in-run upgrade rank.",
                     "Swap equipped weapons and abilities while testing.",
                     "Freeze enemies, clear the arena, next boss phase, wave number.",
-                    "Ship rules on any ship: GRAZE (NEEDLE) and WRECKAGE (ANCHOR)."
+                    "HEALTH DROPS prototype; ship rules on any ship: GRAZE, WRECKAGE."
                 };
             }
             else if (IsToolPage(sandbox.Page))
@@ -549,6 +555,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (ArenaHooks.IsEchoesOn(world)) { tags.Add("ECHOES"); colors.Add(ArenaHookTuning.EchoColor); }
                     if (ArenaFeatures.GrazeMode(world) != ArenaGrazeMode.Off) { tags.Add("GRAZE " + ArenaGrazeTuning.ModeNames[(int)ArenaFeatures.GrazeMode(world)]); colors.Add(ArenaGrazeTuning.GrazeColor); }
                     if (ArenaFeatures.IsWreckageOn(world)) { tags.Add("WRECKAGE"); colors.Add(new Color(196, 170, 210)); }
+                    if (ArenaHealthDrops.IsOn(world)) { tags.Add("HEALTH DROPS"); colors.Add(ArenaHealthDropTuning.Color); }
                     // The Arcade HUD's HARD MODE tag is for the second boss loop only, so the sandbox toggle gets its own chip.
                     if (sandbox.HardMode) { tags.Add("HARD BOSSES"); colors.Add(new Color(255, 96, 92)); }
                     if (sandbox.Placing && !sandbox.MenuOpen)

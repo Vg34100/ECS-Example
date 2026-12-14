@@ -27,5 +27,20 @@ namespace ECS_Base.Mechanics.RunModes.Systems
             }
             return expired;
         }
+
+        /// <summary>
+        /// Puts <paramref name="seconds"/> back on <paramref name="entity"/>'s countdown, never above <paramref name="cap"/>
+        /// (0 = no cap) and never on one that already expired. Returns the seconds actually added.
+        /// </summary>
+        public static float AddTime(World world, Entity entity, float seconds, float cap = 0f)
+        {
+            if (seconds <= 0f || !world.TryGetComponent<RunCountdownComponent>(entity, out var countdown) || countdown.Expired) return 0f;
+            float before = countdown.Remaining;
+            float after = before + seconds;
+            if (cap > 0f) after = Math.Min(after, Math.Max(cap, before));
+            countdown.Remaining = after;
+            world.AddComponent(entity, countdown);
+            return after - before;
+        }
     }
 }

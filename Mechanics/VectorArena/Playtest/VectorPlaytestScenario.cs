@@ -26,6 +26,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// levelup open a level-up card every N seconds (fills the XP bar; for filming the upgrade cards)
     /// graze   GRAZE feature on for the Arcade run: bare graze (or graze:on / graze:pulse) = PULSE; graze:off = off
     /// wreckage   WRECKAGE feature on for the Arcade run
+    /// health  HEALTH DROPS prototype on for the Arcade run (health:on; health:off = off, the default)
+    /// healthdrop  footage: a repair capsule 110 px from the ship every N s (healthdrop:7), so the pickup is easy to film
+    ///         (needs health:on; the real drops are rare)
+    /// hurt    footage: start the run this much health below max (hurt:4), so a repair capsule has something to heal
     /// grazefill  GRAZE meter starts with this many pips (footage: the dodging bots rarely skim shots, so a payoff can take a minute)
     /// cut     footage: once the Divider is out, break it at segment N (cut:18 = an 18-segment front, an 11-segment back
     ///         half to rewrite), as a kill there would
@@ -64,6 +68,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private readonly HashSet<int> _scaledBosses = new HashSet<int>();
         private ArenaGrazeMode? _graze;
         private bool _wreckage;
+        private bool _healthDrops;
+        private float _hurt;
+        private float _healthDropEvery, _nextHealthDrop = 2f;
         private int _grazeFill;
         private bool _grazeFilled;
         private bool _applied;
@@ -136,6 +143,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         if (grazeMode >= 0) scenario._graze = (ArenaGrazeMode)grazeMode; else scenario._problems.Add($"unknown graze payoff {value}");
                         break;
                     case "grazefill": scenario._grazeFill = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "healthdrop": scenario._healthDropEvery = Math.Max(1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
+                    case "hurt": scenario._hurt = Math.Max(0f, float.Parse(value, CultureInfo.InvariantCulture)); break;
+                    case "health": scenario._healthDrops = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase); break;
                     case "wreckage": scenario._wreckage = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase); break;
                     case "cut": scenario._cutAt = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "bossphase":
@@ -245,11 +255,17 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     stats.MaxHealth = _health; stats.Health = _health;
                     world.AddComponent(player, stats);
                 }
-                if (_graze.HasValue || _wreckage)
+                if (_hurt > 0f && world.TryGetComponent<StatsComponent>(player, out var hurtStats))
+                {
+                    hurtStats.Health = Math.Max(1f, hurtStats.Health - _hurt);
+                    world.AddComponent(player, hurtStats);
+                }
+                if (_graze.HasValue || _wreckage || _healthDrops)
                     ArenaFeatures.Set(world, features =>
                     {
                         if (_graze.HasValue) features.ArcadeGraze = _graze.Value;
                         features.ArcadeWreckage |= _wreckage;
+                        features.ArcadeHealth |= _healthDrops;
                         return features;
                     });
                 if (_timer > 0f)
@@ -347,6 +363,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 for (int i = Math.Max(0, experience.Required - experience.Current); i > 0; i--) ArenaPickupSystem.AddExperience(world, player);
                 _nextLevelUp = time + _levelUpEvery;
                 yield return "scenario level-up";
+            }
+            if (_healthDropEvery > 0f && time >= _nextHealthDrop && ArenaHealthDrops.IsOn(world))
+            {
+                _nextHealthDrop = time + _healthDropEvery;
+                float side = time * 1.7f;
+                ArenaHealthDrops.Spawn(world, playerCenter + new Vector2(MathF.Cos(side), MathF.Sin(side)) * 110f, "scenario");
+                yield return "scenario health capsule";
             }
             if (_spawns.Count > 0 && time >= _nextSpawn)
             {

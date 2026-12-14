@@ -58,6 +58,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         ArenaCombatSystem.SpawnPickup(world, center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (drops == 1 ? 0f : 22f), enemy.Role);
                     }
                 }
+                // HEALTH DROPS prototype (off unless switched on; never in Story): elites and escorts may leave a capsule.
+                if (!selfDestructed) ArenaHealthDrops.OnEnemyKilled(world, entity, center, enemy.Role);
                 var visual = world.TryGetComponent<ArenaVisualComponent>(entity, out var existingVisual)
                     ? existingVisual : new ArenaVisualComponent(new Vector2(24f), Color.White, Color.Black);
                 SpawnDeathBurst(world, center, visual.FillColor, visual.Glyph, enemy.Role, entity.Id);

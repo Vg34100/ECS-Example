@@ -41,6 +41,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public int XpPerPickup { get; init; } = 1;
         /// <summary>Seconds on the run clock (0 = none): the run ends when it runs out.</summary>
         public float TimeLimit { get; init; }
+        /// <summary>Timed runs: seconds a cleared wave puts back on the clock (0 = none), and a cleared boss wave instead.</summary>
+        public float WaveTimeBonus { get; init; }
+        public float BossWaveTimeBonus { get; init; }
+        /// <summary>Timed runs: the clock never goes above this (a bonus past it is lost). 0 = no cap.</summary>
+        public float MaxClock { get; init; }
 
         /// <summary>Share of the Arcade CORE formula a ranked run pays (practice runs pay nothing).</summary>
         public float CoreScale { get; init; } = 1f;
@@ -94,9 +99,10 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             },
             new ArenaModeDefinition
             {
-                Mode = ArenaMode.Blitz, Key = "blitz", Name = "BLITZ", Text = "Five minutes. Faster waves, double XP.",
+                Mode = ArenaMode.Blitz, Key = "blitz", Name = "BLITZ", Text = "Each cleared wave adds 10 seconds. Double XP.",
                 Accent = new Color(176, 136, 255), LaunchLabel = "BEGIN BLITZ",
                 SpawnInterval = .6f, WaveBreak = .4f, XpPerPickup = 2, TimeLimit = 300f,
+                WaveTimeBonus = BlitzWaveBonus, BossWaveTimeBonus = BlitzBossWaveBonus, MaxClock = BlitzMaxClock,
                 CoreScale = .6f, UnlockReward = Reward(ArenaMode.Blitz), UnlockHint = "REACH WAVE 15",
             },
         };
@@ -157,5 +163,13 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         // ---------------- BLITZ ----------------
         /// <summary>The HUD clock turns red under this many seconds.</summary>
         public const float BlitzWarningSeconds = 30f;
+        /// <summary>
+        /// Seconds back on the BLITZ clock for clearing a wave, and for clearing a boss wave (the boss is the wave's last
+        /// enemy). The clock is capped at the starting 5:00: early waves clear in ~10 s at BLITZ pace, so without a cap a
+        /// good start would bank minutes and the clock would stop mattering; with it the pressure returns as waves grow.
+        /// </summary>
+        public const float BlitzWaveBonus = 10f, BlitzBossWaveBonus = 20f, BlitzMaxClock = 300f;
+        /// <summary>How long the "+10s" beside the clock shows, and how long the clock flashes, after a bonus.</summary>
+        public const float BlitzBonusShowSeconds = 1.6f, BlitzBonusFlashSeconds = .6f;
     }
 }
