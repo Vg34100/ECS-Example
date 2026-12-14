@@ -34,6 +34,8 @@ namespace ECS_Base.GameConfigs.Prototypes
         private readonly DigCollapsePreference _collapse = new DigCollapsePreference();
         /// <summary>HEAVY POCKETS on/off (F8, scenario heavy:) and the tremor start (scenario tremor:), kept across level rebuilds.</summary>
         private readonly DigReasonsPreference _reasons = new DigReasonsPreference();
+        /// <summary>HUD / ambience / background variants (scenario hud:/ambient:/bg:, dev keys F9/F10/F12), kept across rebuilds.</summary>
+        private readonly ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference _presentation = new ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference();
 
         public DigDemoConfig() : this(DigMode.Main) { }
 
@@ -59,7 +61,11 @@ namespace ECS_Base.GameConfigs.Prototypes
             if (_scenario.LoadBearing.HasValue) _collapse.LoadBearing = _scenario.LoadBearing.Value;
             if (_scenario.HeavyPockets.HasValue) _reasons.HeavyPockets = _scenario.HeavyPockets.Value;
             if (_scenario.TremorStart.HasValue) _reasons.TremorStart = _scenario.TremorStart.Value;
-            return new ECS_Base.Mechanics.Dig.Presentation.DigArtScenarioBot(scenario, new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot(name, _scenario), _artStyle);
+            _presentation.ApplyScenario(scenario);
+            ECS_Base.Mechanics.Playtest.IPlaytestBot bot = new ECS_Base.Mechanics.Dig.Presentation.DigArtScenarioBot(scenario, new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot(name, _scenario), _artStyle);
+            if (ECS_Base.Mechanics.Dig.Presentation.DigPresentationCycleBot.Wants(scenario))
+                bot = new ECS_Base.Mechanics.Dig.Presentation.DigPresentationCycleBot(scenario, bot, _presentation);
+            return bot;
         }
 
         public void Request(DigScreenRequest request)
@@ -112,9 +118,11 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigHudSystem(meta));
             systemManager.AddSystem(new DigLightingSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigArtStyleSystem(_artStyle));
+            systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigPresentationSystem(_presentation)); // HUD / ambience / background variants
             systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigLookSystem()); // miner animation state, biome tint, burrower spray
             systemManager.AddSystem(new DigCameraSystem(screenSize)); // after the player moved: no lag
             systemManager.AddSystem(new CameraShakeSystem());
+            systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigBackdropRenderSystem(game.GraphicsDevice, cameraSystem)); // far layers behind the terrain (bg:B|C)
             systemManager.AddSystem(new DigTerrainRenderSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new DamageFlashSystem());
             // Over the world layers (shapes), under the HUD: darkness, then the feel particles (sparks read in the dark).
@@ -122,6 +130,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             game.WorldOverlaySystems.Add(new DigCrackOverlaySystem(game.GraphicsDevice, cameraSystem)); // dig progress cracks, under the darkness
             game.WorldOverlaySystems.Add(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem));
             game.WorldOverlaySystems.Add(new ECS_Base.Mechanics.Dig.Presentation.DigGlowRenderSystem(game.GraphicsDevice, cameraSystem));
+            game.WorldOverlaySystems.Add(new ECS_Base.Mechanics.Dig.Presentation.DigAmbientSystem(game.GraphicsDevice, cameraSystem)); // ambient motes / drips / glow (ambient:)
             game.WorldOverlaySystems.Add(new DigFxRenderSystem(game.GraphicsDevice, cameraSystem));
             game.ScreenOverlaySystems.Add(new DigScreenRenderSystem(game.GraphicsDevice, game.Content, meta));
 

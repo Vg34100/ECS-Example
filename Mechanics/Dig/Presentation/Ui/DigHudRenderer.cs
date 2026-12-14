@@ -55,10 +55,43 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             var biome = DigBiomes.At(map, pos.Y);
             world.TryGetComponent<StatsComponent>(player, out var stats);
 
-            Markers(world, run, dig);
+            var variant = DigPresentation.Get(world).Hud;
+            Markers(world, run, dig, variant);
             if (!showPanels) return;
             Clarity(world, run, pos);
 
+            var frame = new RunFrame { World = world, Run = run, Meta = meta, Dig = dig, Stats = stats, Depth = depth, Biome = biome, Shift = shift ? shiftLevel : (DigLevelComponent?)null, Player = player, PlayerCenter = pos };
+            if (variant == DigHudVariant.B) { DrawRunB(frame); Menus(world, dig); StyleLabel(world); return; }
+            if (variant == DigHudVariant.C) { DrawRunC(frame); Menus(world, dig); StyleLabel(world); return; }
+            DrawPanelsA(frame);
+            Menus(world, dig);
+            StyleLabel(world);
+        }
+
+        /// <summary>What one frame of the run HUD reads (shared by the three looks).</summary>
+        private struct RunFrame
+        {
+            public World World;
+            public DigRunComponent Run;
+            public DigMetaState Meta;
+            public DigPlayerComponent Dig;
+            public StatsComponent Stats;
+            public float Depth;
+            public DigBiome Biome;
+            public DigLevelComponent? Shift;
+            public Entity Player;
+            public Vector2 PlayerCenter;
+            public int Hp => Math.Max(0, (int)MathF.Ceiling(Stats.Health));
+            public int MaxHp => Math.Max(1, (int)MathF.Ceiling(Stats.MaxHealth));
+        }
+
+        /// <summary>HUD A: riveted plates pinned to the corners (the original layout, cleaned up).</summary>
+        private void DrawPanelsA(RunFrame f)
+        {
+            var world = f.World; var run = f.Run; var meta = f.Meta; var dig = f.Dig; var stats = f.Stats;
+            bool shift = f.Shift.HasValue;
+            var shiftLevel = f.Shift ?? default;
+            float depth = f.Depth; var biome = f.Biome;
             Pin(DigHudLayout.IdTag); IdTag(stats, meta); Unpin();
             Pin(DigHudLayout.Satchel); Satchel(dig); Unpin();
             if (run.Mode == DigMode.Main) { Pin(DigHudLayout.Iron); IronPlate(dig); Unpin(); }
@@ -68,8 +101,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             Pin(DigHudLayout.Ledger); Ledger(run, dig, meta); Unpin();
             Pin(DigHudLayout.Belt); Belt(world, dig); Unpin();
             Pin(DigHudLayout.Prompt); Prompt(world); Unpin();
-            Menus(world, dig);
-            StyleLabel(world);
         }
 
         // ---------------- panels ----------------
@@ -87,16 +118,18 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             int max = Math.Max(1, (int)MathF.Ceiling(stats.MaxHealth));
             int hp = Math.Max(0, (int)MathF.Ceiling(stats.Health));
             _ui.Text("SUIT", new Vector2(tag.Right + 10, r.Y + 10), DigUiPalette.Dim, 1);
-            int area = r.Right - tag.Right - 20;
-            int cell = Math.Clamp((area - (max - 1) * 3) / max, 6, 18);
-            for (int i = 0; i < max; i++)
+            // Pips while they stay readable, else a segmented bar with the number (never past the plate: DigUiTests).
+            _ui.Meter(SuitMeterArea, hp, max, hp <= 1 ? DigUiPalette.Bad : DigUiPalette.Health, DigUiPalette.SteelDark);
+        }
+
+        /// <summary>Where HUD A's suit meter goes inside the ID tag plate.</summary>
+        public static Rectangle SuitMeterArea
+        {
+            get
             {
-                var pip = new Rectangle(tag.Right + 10 + i * (cell + 3), r.Y + 24, cell, 28);
-                _ui.Rect(pip, DigUiPalette.Edge);
-                Color lit = hp <= 1 ? DigUiPalette.Bad : DigUiPalette.Health;
-                var inner = new Rectangle(pip.X + 2, pip.Y + 2, pip.Width - 4, pip.Height - 4);
-                _ui.Rect(inner, i < hp ? lit : DigUiPalette.SteelDark);
-                if (i < hp) _ui.Rect(new Rectangle(inner.X, inner.Y, inner.Width, 2), Color.White * 0.4f);
+                var r = DigHudLayout.IdTag;
+                int tagRight = r.X + 6 + 112;
+                return new Rectangle(tagRight + 10, r.Y + 24, r.Right - tagRight - 20, 28);
             }
         }
 
@@ -148,8 +181,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             // Strap behind, device body, amber glass.
             var strap = new Color(46, 34, 30);
             _ui.Rect(new Rectangle(r.X - 14, r.Y + 22, r.Width + 28, r.Height - 44), strap);
-            for (int x = r.X - 12; x < r.X; x += 4) _ui.Rect(new Rectangle(x, r.Y + 24, 1, r.Height - 48), new Color(80, 60, 50));
-            for (int x = r.Right + 2; x < r.Right + 14; x += 4) _ui.Rect(new Rectangle(x, r.Y + 24, 1, r.Height - 48), new Color(80, 60, 50));
+            // Stitching: dots along the strap's edges (the old 1 px vertical lines read as stray stripes).
+            var stitch = new Color(80, 60, 50);
+            for (int x = r.X - 11; x < r.X - 1; x += 4) { _ui.Rect(new Rectangle(x, r.Y + 25, 2, 2), stitch); _ui.Rect(new Rectangle(x, r.Bottom - 27, 2, 2), stitch); }
+            for (int x = r.Right + 3; x < r.Right + 13; x += 4) { _ui.Rect(new Rectangle(x, r.Y + 25, 2, 2), stitch); _ui.Rect(new Rectangle(x, r.Bottom - 27, 2, 2), stitch); }
             _ui.Plate(r);
             var lcd = new Rectangle(r.X + 12, r.Y + 10, r.Width - 24, r.Height - 20);
             _ui.Lcd(lcd);
@@ -251,7 +286,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             _ui.Rect(inner, DigUiPalette.SteelDark);
             int filled = (int)(inner.Width * MathHelper.Clamp(fraction, 0f, 1f));
             _ui.Hazard(new Rectangle(inner.X, inner.Y, filled, inner.Height));
-            for (int t = 1; t < 10; t++) _ui.Rect(new Rectangle(inner.X + inner.Width * t / 10, inner.Y, 1, inner.Height), DigUiPalette.Edge * 0.6f);
+            for (int t = 1; t < 10; t++)
+                if (inner.Width * t / 10 < filled) _ui.Rect(new Rectangle(inner.X + inner.Width * t / 10, inner.Y, 1, inner.Height), DigUiPalette.Edge * 0.6f);
         }
 
         private void Belt(World world, DigPlayerComponent dig)
@@ -420,6 +456,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             if (player == null) return;
             var dig = world.GetComponent<DigPlayerComponent>(player);
             var stats = world.GetComponent<StatsComponent>(player);
+            var variant = DigPresentation.Get(world).Hud;
+            if (variant == DigHudVariant.B) { LiftPanelB(world, level, dig, stats); return; }
+            if (variant == DigHudVariant.C) { LiftPanelC(world, level, dig, stats); return; }
 
             _ui.Rect(new Rectangle(0, 0, 1280, 720), new Color(0, 0, 0, 130));
             var f = DigLiftPanel.Frame(level);
@@ -474,8 +513,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 
         // ---------------- world markers, notices, labels ----------------
 
-        private void Markers(World world, DigRunComponent run, DigPlayerComponent dig)
+        private Rectangle _markerArea = new Rectangle(30, 110, 1220, 500);
+
+        private void Markers(World world, DigRunComponent run, DigPlayerComponent dig, DigHudVariant variant)
         {
+            // Edge arrows and their labels stay in the band between the top and bottom panels (they used to tuck a
+            // label like RELIC under the satchel plate).
+            var safe = DigHudLayouts.SafeArea(variant, UIScaling.Scale);
+            _markerArea = new Rectangle(safe.X + 24, safe.Y + 28, safe.Width - 48, Math.Max(40, safe.Height - 40));
             foreach (var e in world.Query<DigRelicComponent, PositionComponent>()) Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(2, 3), DigUiPalette.Mint, "RELIC");
             foreach (var e in world.Query<DigNestHeartComponent, PositionComponent>()) Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 5), new Color(255, 90, 130), "NEST");
             bool goHome = run.Mode != DigMode.Dive && (run.ObjectiveDone || dig.CarryingRelic || dig.Gold >= dig.CarryCap || (run.Mode == DigMode.Contract && DigVariantRules.QuotaMet(run, dig)));
@@ -488,7 +533,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         private void Marker(World world, Vector2 worldPoint, Color color, string label)
         {
             var screen = CameraSystem.WorldToScreen(world, worldPoint);
-            var area = new Rectangle(30, 110, 1220, 500);
+            var area = _markerArea;
             if (area.Contains(screen.ToPoint()))
             {
                 int bob = (int)MathF.Round((float)Math.Sin(Environment.TickCount64 / 180.0) * 3f);
@@ -497,7 +542,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 _ui.TextCentered(label, at + new Vector2(0, -18), color, 2);
                 return;
             }
-            var center = new Vector2(640, 360);
+            var center = area.Center.ToVector2();
             var dir = screen - center;
             if (dir.LengthSquared() < 1f) return;
             dir.Normalize();

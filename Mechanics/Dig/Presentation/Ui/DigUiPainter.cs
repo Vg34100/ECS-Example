@@ -88,9 +88,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             Rect(new Rectangle(inner.X, inner.Y, 2, inner.Height), DigUiPalette.SteelLight * (0.7f * alpha));
             Rect(new Rectangle(inner.X, inner.Bottom - 2, inner.Width, 2), DigUiPalette.SteelDark * alpha);
             Rect(new Rectangle(inner.Right - 2, inner.Y, 2, inner.Height), DigUiPalette.SteelDark * alpha);
-            // Brushed lines.
-            for (int y = inner.Y + 6; y < inner.Bottom - 4; y += 7)
-                Rect(new Rectangle(inner.X + 4, y, inner.Width - 8, 1), DigUiPalette.SteelDark * (0.35f * alpha));
+            // Clean face (2026-12-14: the brushed 1 px lines read as stray stripes): one soft inner shade along the
+            // bottom third, no lines.
+            int shade = Math.Max(0, (inner.Height - 4) / 3);
+            Rect(new Rectangle(inner.X + 2, inner.Bottom - 2 - shade, inner.Width - 4, shade), DigUiPalette.SteelDark * (0.22f * alpha));
             if (rivets && r.Width >= 30 && r.Height >= 24)
             {
                 Rivet(new Point(inner.X + 4, inner.Y + 4), alpha);
@@ -98,6 +99,40 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 Rivet(new Point(inner.X + 4, inner.Bottom - 8), alpha);
                 Rivet(new Point(inner.Right - 8, inner.Bottom - 8), alpha);
             }
+        }
+
+        /// <summary>A count meter that never leaves <paramref name="area"/>: pips while they stay readable, else a
+        /// segmented bar with "value/max" beside it (DigMeterLayout).</summary>
+        public void Meter(Rectangle area, int value, int max, Color lit, Color off, float alpha = 1f, int preferredScale = 2)
+        {
+            max = Math.Max(1, max);
+            value = Math.Clamp(value, 0, max);
+            var fit = DigMeterLayout.Fit(max, area.Width);
+            if (fit.Mode == DigMeterMode.Pips)
+            {
+                for (int i = 0; i < max; i++)
+                {
+                    var pip = DigMeterLayout.Pip(area, fit, i);
+                    Rect(pip, DigUiPalette.Edge * alpha);
+                    var inner = new Rectangle(pip.X + 2, pip.Y + 2, pip.Width - 4, pip.Height - 4);
+                    Rect(inner, (i < value ? lit : off) * alpha);
+                    if (i < value) Rect(new Rectangle(inner.X, inner.Y, inner.Width, Math.Min(2, inner.Height / 3)), Color.White * (0.4f * alpha));
+                }
+                return;
+            }
+            var numberRect = DigMeterLayout.NumberRect(area, max, preferredScale);
+            int scale = DigMeterLayout.NumberScale(area, max, preferredScale);
+            var bar = DigMeterLayout.Bar(area, numberRect.Width);
+            Rect(bar, DigUiPalette.Edge * alpha);
+            var face = new Rectangle(bar.X + 2, bar.Y + 2, bar.Width - 4, bar.Height - 4);
+            Rect(face, off * alpha);
+            int filled = (int)((long)face.Width * value / max);
+            Rect(new Rectangle(face.X, face.Y, filled, face.Height), lit * alpha);
+            if (filled > 0) Rect(new Rectangle(face.X, face.Y, filled, Math.Min(2, face.Height / 3)), Color.White * (0.35f * alpha));
+            int per = DigMeterLayout.Fit(max, face.Width, maxPips: 0).PerTick;
+            for (int p = per; p < max; p += per)
+                Rect(new Rectangle(DigMeterLayout.TickX(face, max, p), face.Y, 1, face.Height), DigUiPalette.Edge * (0.55f * alpha));
+            Font.DrawRight(Batch, DigMeterLayout.Number(value, max), new Vector2(area.Right, numberRect.Y), lit * alpha, scale, DigUiPalette.Shadow * alpha);
         }
 
         public void Rivet(Point at, float alpha = 1f)

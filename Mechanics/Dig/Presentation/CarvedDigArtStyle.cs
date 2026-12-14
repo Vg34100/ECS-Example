@@ -162,6 +162,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 return b.InnerBand;
             var wall = c.Wall(x, y);
             Color body = wall == DigWallType.Empty ? b.Void : BackWall(c, b, set, x, y);
+            // Background treatments (DigBackdrops); the stone-brick walls (cavern slate blocks, shop planks) stay as they are.
+            if (c.Backdrop != DigBackdropVariant.Off && wall != DigWallType.Shop && !(set == PropSet.Caverns && wall != DigWallType.Empty))
+                body = DigBackdrops.Wall(c, x, y, d, body);
             if (wall == DigWallType.Shop)
                 body = ((x / 4 + y / 3) & 1) == 0 ? new Color(48, 42, 56) : new Color(42, 36, 50); // plank floor tiles of a shop room
             if (d <= 5)
