@@ -21,12 +21,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         public static readonly string[] FrontEnd =
         {
             "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
-            "loadout", "voltage", "shop", "ships", // Arcade: before the Story screens (they leave a Story run open)
+            "loadout", "voltage", "shop", "ships", "challenges", "weapons", "abilities", // Arcade: before the Story screens (they leave a Story run open)
             "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed",
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
-        public static readonly string[] InPlay = { "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena", "sandbox-features" };
+        public static readonly string[] InPlay = { "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-weapons", "sandbox-abilities", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena", "sandbox-features" };
 
         /// <summary>The sandbox menu page each sandbox key opens.</summary>
         public static int SandboxPage(string key) => key switch
@@ -37,6 +37,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "sandbox-player" => ArenaDebugSystem.PlayerPage,
             "sandbox-arena" => ArenaDebugSystem.ArenaPage,
             "sandbox-features" => ArenaDebugSystem.FeaturesPage,
+            "sandbox-weapons" => ArenaDebugSystem.PrimaryPage,
+            "sandbox-abilities" => ArenaDebugSystem.AbilityPage,
             _ => ArenaDebugSystem.HubPage,
         };
 
@@ -56,6 +58,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "voltage" => ArenaMetaSystem.VoltageScreen,
             "shop" => 5,
             "ships" => ArenaMetaSystem.ShipScreen,
+            "challenges" => ArenaMetaSystem.ChallengeScreen,
+            "weapons" => 2,
+            "abilities" => 3,
             _ => -1,
         };
 
@@ -100,6 +105,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 case "sandbox-player":
                 case "sandbox-arena":
                 case "sandbox-features":
+                case "sandbox-weapons":
+                case "sandbox-abilities":
                     foreach (var entity in world.Query<ArenaDebugSandboxComponent>().ToList())
                     {
                         var sandbox = world.GetComponent<ArenaDebugSandboxComponent>(entity);
@@ -116,8 +123,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private static void OpenFrontEnd(World world, string key)
         {
             int screen = FrontEndScreen(key);
-            bool story = screen >= 13 && screen != ArenaMetaSystem.VoltageScreen && screen != ArenaMetaSystem.ShipScreen;
-            if (screen == 1 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen || screen == ArenaMetaSystem.ShipScreen) { OpenArcadeEconomy(world, screen); return; }
+            bool arcade = screen == 1 || screen == 2 || screen == 3 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen || screen == ArenaMetaSystem.ShipScreen || screen == ArenaMetaSystem.ChallengeScreen;
+            bool story = screen >= 13 && !arcade;
+            if (arcade) { OpenArcadeEconomy(world, screen); return; }
             if (story) PrepareStory(world, key);
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
             {
@@ -152,6 +160,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             record.UnlockedTier = Math.Max(record.UnlockedTier, 4);
             record.SelectedTier = 2;
             record.RecordScore(0, 48210); record.RecordScore(1, 39575); record.RecordScore(2, 27140); record.RecordScore(3, 9860);
+            PrepareChallenges();
             // Ships: two found, one still locked (ANCHOR), TETHER locked until Act III, NEEDLE flying.
             if (ArenaShipProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
             {
@@ -159,6 +168,28 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 ArenaShipProgress.Unlock(ArenaShip.Echo);
                 ArenaShipProgress.Select(ArenaShip.Needle);
             }
+        }
+
+        /// <summary>
+        /// Challenge screens with a plausible early player (sandboxed save): four challenges done, some lifetime and best-run
+        /// progress, nothing kept from before challenges, so locked cards show.
+        /// </summary>
+        private static void PrepareChallenges()
+        {
+            if (ArenaChallengeProgress.Store is not ECS_Base.Mechanics.SaveLoad.FileTextSaveStore) return;
+            ArenaChallengeProgress.ResetToFresh();
+            var data = ArenaChallengeProgress.Data;
+            foreach (var id in new[] { "spread-60-kills", "burst-wave-4", "repulse-clean-wave", "ricochet-watcher" }) data.Completed.Add(id);
+            void Set(string key, int value) => data.Lifetime[key] = value;
+            Set(ArenaChallenges.Counters.Kills, 184); Set(ArenaChallenges.Counters.Hits, 9); Set(ArenaChallenges.Counters.Grazes, 64);
+            Set(ArenaChallenges.Counters.Bosses, 1);
+            string Best(string counter) => ECS_Base.Mechanics.Challenges.Data.ChallengeRecord.BestKey(counter);
+            Set(Best(ArenaChallenges.Counters.Dashes), 26); Set(Best(ArenaChallenges.Counters.AbilityUses), 5); Set(Best(ArenaChallenges.Counters.Grazes), 11);
+            Set(Best(ArenaChallenges.Counters.Rewrites), 2); Set(Best(ArenaChallenges.Counters.CleanWaves), 3); Set(Best(ArenaChallenges.Counters.AlliesAtOnce), 2);
+            Set(Best(ArenaChallenges.Counters.Kills), 71); Set(Best(ArenaChallenges.Counters.Wave), 9);
+            Set(ECS_Base.Mechanics.Challenges.Data.ChallengeRecord.LevelKey(Best(ArenaChallenges.Counters.Kills), 1), 96);
+            Set(ECS_Base.Mechanics.Challenges.Data.ChallengeRecord.LevelKey(Best(ArenaChallenges.Counters.Wave), 1), 9);
+            ArenaChallengeProgress.Persist();
         }
 
         private static void OpenArcadeEconomy(World world, int screen)
@@ -174,8 +205,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 meta.FrontEndScreen = 0; meta.MenuHistoryCount = 0;
                 ArenaMetaSystem.PushMenuScreen(ref meta, 1);
                 if (screen != 1) ArenaMetaSystem.PushMenuScreen(ref meta, screen);
+                if (screen == 1 || screen == 2 || screen == 3 || screen == ArenaMetaSystem.ChallengeScreen)
+                {
+                    // Starters on (the rest of the kit is still locked on this demo save).
+                    meta.PrimaryWeapon = ArenaLoadoutWeapon.SingleShot; meta.SecondaryWeapon = ArenaLoadoutWeapon.RayGun; meta.Ability = ArenaLoadoutAbility.Bomb;
+                }
+                if (screen == 2 || screen == 3) meta.InventorySlot = 0;
                 meta.MenuSelection = screen == 1 ? ArenaMetaSystem.LoadoutVoltageEntry : screen == 5 ? 1
-                    : screen == ArenaMetaSystem.ShipScreen ? (int)ArenaShipProgress.Selected : ArenaArcadeProgress.Data.Voltage.SelectedTier;
+                    : screen == ArenaMetaSystem.ShipScreen ? (int)ArenaShipProgress.Selected
+                    : screen == 2 ? (int)ArenaLoadoutWeapon.Piercer : screen == 3 ? (int)ArenaLoadoutAbility.Shield
+                    : screen == ArenaMetaSystem.ChallengeScreen ? 0 : ArenaArcadeProgress.Data.Voltage.SelectedTier;
                 world.AddComponent(entity, meta);
             }
         }

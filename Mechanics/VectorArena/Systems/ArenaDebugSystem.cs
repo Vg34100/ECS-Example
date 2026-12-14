@@ -175,7 +175,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int page = sandbox.Page;
             int count = EntryCount(page);
             bool grid = page == SpawnGridPage || page >= PrimaryPage && page <= AbilityPage;
-            int columns = page == SpawnGridPage ? UIMenuGeometry.SandboxSpawnColumns : 3;
+            int columns = page == SpawnGridPage ? UIMenuGeometry.SandboxSpawnColumns : UIMenuGeometry.SandboxLoadoutColumns;
             int step = grid ? columns : 1;
             Point pointer = UIScaling.MenuPointer(new Point(mouse.X, mouse.Y));
             int mouseSelection = FindDebugPointerSelection(sandbox, count, pointer);
@@ -471,7 +471,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Details = weapons.Select(w => ArenaLoadouts.Weapon(w).Description).ToArray();
                 menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
                 menu.EntryPreviewColors = weapons.Select(w => ArenaLoadouts.Weapon(w).Color).ToArray();
-                menu.GridColumns = 3;
+                menu.GridColumns = UIMenuGeometry.SandboxLoadoutColumns;
             }
             else
             {
@@ -481,7 +481,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Details = abilities.Select(a => ArenaLoadouts.Ability(a).Description).ToArray();
                 menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
                 menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
-                menu.GridColumns = 3;
+                menu.GridColumns = UIMenuGeometry.SandboxLoadoutColumns;
             }
         }
 
@@ -573,7 +573,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 SpawnGridPage => UIMenuGeometry.FindGridCard(bounds, count, UIMenuGeometry.SandboxSpawnColumns, point),
                 UpgradesPage => UIMenuGeometry.FindUpgradeTableRow(bounds, sandbox.Selection, count, point),
                 SpawnPage or PlayerPage or ArenaPage or FeaturesPage => UIMenuGeometry.FindSettingsRow(bounds, ToolSections(sandbox.Page), count, point),
-                _ => UIMenuGeometry.FindGridCard(bounds, count, 3, point),
+                _ => UIMenuGeometry.FindGridCard(bounds, count, UIMenuGeometry.SandboxLoadoutColumns, point),
             };
         }
 

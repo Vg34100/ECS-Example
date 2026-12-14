@@ -69,6 +69,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Data.ArenaArcadeProgress.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Data.ArenaShipProgress.UseGameSave(); // vector_ships.json
+            ECS_Base.Mechanics.VectorArena.Data.ArenaChallengeProgress.UseGameSave(); // vector_challenges.json
             if (!_codexSavedOnExit) { _codexSavedOnExit = true; game.Exiting += (_, _) => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.SaveIfDirty(); }
             var cameraSystem = new CameraSystem(new Vector2(
                 Game1.VirtualWidth, Game1.VirtualHeight)); // the back buffer can be any size (fullscreen, resized)
@@ -196,6 +197,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaTutorialSystem(arena));
             systemManager.AddSystem(new ArenaRunSystem(arena));
             systemManager.AddSystem(new ArenaBossSystem(arena));
+            systemManager.AddSystem(new ArenaChallengeSystem()); // Arcade challenges: after the boss system (boss defeated = it was up and is gone)
             systemManager.AddSystem(new ScaleWithHealthSystem());
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
             systemManager.AddSystem(new CampaignDialogueSystem());

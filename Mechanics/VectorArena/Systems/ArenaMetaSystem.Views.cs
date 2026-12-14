@@ -90,6 +90,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.None };
                     menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(126, 225, 246), new Color(255, 214, 114), Color.White };
                     AppendShipHero(ref menu, LoadoutShipEntryStory); // entry 6
+                    menu.LoadoutCornerLabel = string.Empty; // challenges are Arcade only
                 }
                 else
                 {
@@ -103,6 +104,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White, new Color(255, 176, 84) };
                     FillLoadoutVoltage(ref menu); // entry 10
                     AppendShipHero(ref menu, LoadoutShipEntryArcade); // entry 11
+                    FillLoadoutChallenges(ref menu); // entry 12, the corner button
                 }
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
@@ -114,14 +116,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         /// <summary>Grid screens: inventories, shop, settings, codex, story debrief/firmware/printer.</summary>
-        private static void SyncInventoryMenu(World world)
+        internal static void SyncInventoryMenu(World world)
         {
             foreach (var entity in world.Query<UISelectionMenuComponent, ArenaInventoryMenuComponent>())
             {
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 6) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen || meta.FrontEndScreen == VoltageScreen || meta.FrontEndScreen == ShipScreen);
+                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 6) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen || meta.FrontEndScreen == VoltageScreen || meta.FrontEndScreen == ShipScreen || meta.FrontEndScreen == ChallengeScreen);
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
@@ -133,6 +135,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseBindingsLayout = false;
                 menu.UseSettingsLayout = false;
                 menu.UseLadderLayout = false;
+                menu.UseUpgradeTableLayout = false;
+                menu.EntryCurrentRanks = Array.Empty<int>();
+                menu.EntryMaxRanks = Array.Empty<int>();
+                menu.EntryOfferedRanks = Array.Empty<int>();
+                menu.Footnote = string.Empty;
                 menu.EntryKickers = Array.Empty<string>();
                 menu.StatusText = string.Empty;
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
@@ -154,10 +161,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = weapons.Select(WeaponPreview).ToArray();
                     menu.EntryPreviewColors = weapons.Select(weapon => ArenaLoadouts.Weapon(weapon).Color).ToArray();
+                    if (!storyLocks) ApplyArcadeLocks(ref menu, weapons.Select(ArenaChallenges.Reward).ToArray(), i => ArenaChallengeProgress.IsUnlocked(weapons[i]));
                 }
                 else if (meta.FrontEndScreen == ShipScreen)
                 {
                     FillShipMenu(ref menu);
+                }
+                else if (meta.FrontEndScreen == ChallengeScreen)
+                {
+                    FillChallengeMenu(ref menu);
                 }
                 else if (meta.FrontEndScreen == 3)
                 {
@@ -172,6 +184,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.GridColumns = 3;
                     menu.EntryPreviewShapes = abilities.Select(AbilityPreview).ToArray();
                     menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
+                    if (!storyLocks) ApplyArcadeLocks(ref menu, abilities.Select(ArenaChallenges.Reward).ToArray(), i => ArenaChallengeProgress.IsUnlocked(abilities[i]));
                 }
                 else if (meta.FrontEndScreen == 4)
                 {
@@ -470,7 +483,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Title = "GAME OVER";
                 menu.Footnote = EndRunFootnote(world);
                 int unlockedNow = ArenaVoltageRun.UnlockedThisRun(world);
-                menu.Banner = unlockedNow > 0 ? $"{ArenaVoltage.TierName(unlockedNow)} UNLOCKED" : null;
+                string tierLine = unlockedNow > 0 ? $"{ArenaVoltage.TierName(unlockedNow)} UNLOCKED" : null;
+                string challengeLine = ChallengeBanner(ArenaChallengeSystem.CompletedThisRun(world));
+                menu.Banner = tierLine != null && challengeLine != null ? $"{tierLine}  \u00B7  {challengeLine}" : tierLine ?? challengeLine;
                 menu.Entries = new[] { run.Score.ToString("N0"), $"WAVE {run.Wave:00}", $"{run.Kills} KILLS", $"{run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}", $"PEAK x{GetPeakStyle(world)}", $"+{meta.LastRunReward} CORE", "NEW RUN", "MAIN MENU" };
                 int endTier = ArenaVoltageRun.ActiveTier(world);
                 int tierBest = ArenaArcadeProgress.Data.Voltage.Best(endTier);

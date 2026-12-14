@@ -74,6 +74,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (command.Down) return 9;
                 return selected;
             }
+            // CHALLENGES: the corner button right of the selector, under the last modules.
+            if (selected == LoadoutChallengesEntry)
+            {
+                if (command.Up) return 7;
+                if (command.Down) return 9;
+                if (command.Left) return LoadoutVoltageEntry;
+                return selected;
+            }
             if (command.Left)
             {
                 if (selected == 1) return 0; if (selected == 2) return 1;
@@ -89,6 +97,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (command.Down)
             {
                 if (selected <= 2) return selected + 3;
+                if (selected == 6 || selected == 7) return LoadoutChallengesEntry;
                 if (selected >= 3 && selected <= 8) return LoadoutVoltageEntry;
             }
             if (command.Up)
@@ -165,6 +174,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (UIMenuGeometry.LoadoutShop(Screen).Contains(point)) return 8;
                 for (int i = 0; i < 5; i++) if (UIMenuGeometry.LoadoutMeta(Screen, i).Contains(point)) return i + 3;
                 if (UIMenuGeometry.LoadoutStepper(Screen).Contains(point)) return LoadoutVoltageEntry;
+                if (UIMenuGeometry.LoadoutCorner(Screen).Contains(point)) return LoadoutChallengesEntry;
                 return UIMenuGeometry.LoadoutLaunch(Screen).Contains(point) ? 9 : -1;
             }
             if (screen == 11 || screen == 13)
@@ -221,6 +231,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             if (screen == SettingsScreen || screen == ControlsScreen)
                 return FindSettingsPointer(screen, point);
+            if (screen == ChallengeScreen)
+                return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, ChallengeCount, point);
             if (IsGridScreen(screen))
                 return FindGridPointer(point, MenuItemCount(screen), GridColumns(screen));
             return -1;

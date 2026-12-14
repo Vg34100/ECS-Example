@@ -58,6 +58,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.EntryPreviewShapes = ships.Select(s => s.Ship == ArenaShip.Vector ? UIPreviewShape.RoundedSquare : UIPreviewShape.None).ToArray();
             menu.EntryOutlines = ships.Select(s => s.Ship == ArenaShip.Vector ? null : s.Outline).ToArray();
             menu.GridColumns = 3;
+            // A locked ship can be earned in the Arcade too: its challenge, Story route and progress pips.
+            menu.EntryCurrentRanks = new int[ships.Length];
+            menu.EntryMaxRanks = new int[ships.Length];
+            for (int i = 0; i < ships.Length; i++)
+            {
+                var challenge = ArenaChallenges.For(ships[i].Ship);
+                if (challenge == null || ArenaShipProgress.IsUnlocked(ships[i].Ship) || ships[i].Unreleased) continue;
+                menu.Details[i] = ChallengeLine(challenge);
+                (menu.EntryCurrentRanks[i], menu.EntryMaxRanks[i]) = ChallengePips(challenge);
+            }
         }
 
         /// <summary>Screen 23 confirm: an unlocked ship is selected (saved) and the screen closes; a locked one only buzzes.</summary>

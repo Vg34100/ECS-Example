@@ -875,7 +875,8 @@ namespace ECS_Base.Mechanics.UI.Systems
             int maxStart = Math.Max(0, menu.Entries.Length - visibleRows);
             int first = UIMenuGeometry.UpgradeTableFirst(menu.Bounds, menu.SelectedIndex, menu.Entries.Length);
             int nameX = menu.Bounds.X + 62;
-            int descriptionX = menu.Bounds.X + 220;
+            // Kickers ("FIRST RUNS · WEAPON") need a wider name column.
+            int descriptionX = menu.Bounds.X + (menu.EntryKickers != null && menu.EntryKickers.Length > 0 ? 330 : 220);
             int barX = menu.Bounds.Right - 155;
 
             for (int local = 0; local < visibleRows; local++)
@@ -894,7 +895,15 @@ namespace ECS_Base.Mechanics.UI.Systems
                     float height = lines * (font.LineSpacing * TextScale(scale) + 3f) - 3f;
                     return Math.Max(4, (int)((row.Height - height) / 2f));
                 }
-                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(nameX, row.Y + VerticalOffset(menu.Entries[i], 145, .70f), 145, row.Height - 8), selected ? Color.White : new Color(220, 225, 233), .70f);
+                string tableKicker = menu.EntryKickers != null && i < menu.EntryKickers.Length ? menu.EntryKickers[i] : null;
+                if (!string.IsNullOrEmpty(tableKicker))
+                {
+                    // Kicker over a one-line name (e.g. "FIRST RUNS · WEAPON" over "SPREAD SHOT").
+                    DrawFittedText(spriteBatch, font, tableKicker, new Vector2(nameX, row.Y + 9), descriptionX - nameX - 10, SettingsMuted, .6f);
+                    DrawFittedText(spriteBatch, font, menu.Entries[i], new Vector2(nameX, row.Y + 28), descriptionX - nameX - 10, selected ? Color.White : new Color(220, 225, 233), .78f);
+                }
+                else
+                    DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(nameX, row.Y + VerticalOffset(menu.Entries[i], 145, .70f), 145, row.Height - 8), selected ? Color.White : new Color(220, 225, 233), .70f);
                 if (menu.Details != null && i < menu.Details.Length)
                 {
                     int descriptionWidth = barX - descriptionX - 12;
@@ -902,7 +911,15 @@ namespace ECS_Base.Mechanics.UI.Systems
                 }
 
                 Color pipColor = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : new Color(164, 211, 246);
-                DrawRankPips(spriteBatch, font, menu, i, new Point(barX + 66, row.Center.Y), 20, 16, 4, pipColor);
+                string tableBadge = menu.EntryBadges != null && i < menu.EntryBadges.Length ? menu.EntryBadges[i] : null;
+                if (!string.IsNullOrEmpty(tableBadge))
+                {
+                    // Status pill on top, the pips under it (a lock beside a LOCKED pill).
+                    float pill = DrawBadge(spriteBatch, font, new Vector2(barX + 66, row.Y + 7), tableBadge, TextAlignment.Center);
+                    if (tableBadge == "LOCKED") DrawLock(spriteBatch, new Vector2(barX + 66 - pill / 2f - 14, row.Y + 16), new Color(150, 158, 176));
+                    DrawRankPips(spriteBatch, font, menu, i, new Point(barX + 66, row.Y + 38), 18, 12, 4, pipColor);
+                }
+                else DrawRankPips(spriteBatch, font, menu, i, new Point(barX + 66, row.Center.Y), 20, 16, 4, pipColor);
             }
 
             if (menu.Entries.Length > visibleRows)
@@ -913,7 +930,11 @@ namespace ECS_Base.Mechanics.UI.Systems
                 int thumbY = menu.Bounds.Y + headerHeight + (int)((trackHeight - thumbHeight) * (first / (float)Math.Max(1, maxStart)));
                 spriteBatch.Draw(_pixel, new Rectangle(menu.Bounds.Right - 7, thumbY, 3, thumbHeight), new Color(166, 194, 225, 190));
             }
-            DrawHintRow(spriteBatch, font, new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Horizontal("CHANGE RANK") }, new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 22), TextAlignment.Left);
+            // A footnote (e.g. how challenges count) replaces the rank hints; the header row already shows the menu's own hints.
+            if (!string.IsNullOrEmpty(menu.Footnote))
+                DrawFittedText(spriteBatch, font, menu.Footnote, new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 22), menu.Bounds.Width - 28, SettingsMuted, .66f);
+            else
+                DrawHintRow(spriteBatch, font, new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Horizontal("CHANGE RANK") }, new Vector2(menu.Bounds.X + 14, menu.Bounds.Bottom - 22), TextAlignment.Left);
         }
 
         private void DrawLoadoutLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
@@ -967,6 +988,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 // Optional 11th entry: a stepper centred above the launch button (Vector: VOLTAGE tier).
                 if (menu.Entries != null && menu.Entries.Length > 10)
                     DrawLoadoutStepper(spriteBatch, font, menu, 10, UIMenuGeometry.LoadoutStepper(menu.Bounds));
+                if (!string.IsNullOrEmpty(menu.LoadoutCornerLabel)) DrawLoadoutCorner(spriteBatch, font, menu);
             }
             DrawHintRow(spriteBatch, font, menu.Hints, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 32), TextAlignment.Center);
         }
@@ -1024,6 +1046,19 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (width > room && width > 0f) scale *= room / width;
                 DrawText(spriteBatch, font, detail, new Vector2(rect.Center.X, rect.Y + 34), new Color(176, 186, 204), scale, TextAlignment.Center);
             }
+        }
+
+        /// <summary>The loadout's corner button (e.g. CHALLENGES): a label and a dim line under it.</summary>
+        private void DrawLoadoutCorner(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
+        {
+            var rect = UIMenuGeometry.LoadoutCorner(menu.Bounds);
+            bool selected = menu.SelectedIndex == menu.LoadoutCornerIndex;
+            bool hover = rect.Contains(UIScaling.MenuPointer(InputDevices.Mouse().Position));
+            DrawPanel(spriteBatch, rect, selected || hover ? new Color(46, 66, 97, 250) : new Color(25, 28, 39, 232), selected ? Color.White : hover ? new Color(211, 235, 255) : new Color(90, 100, 116));
+            if (selected) spriteBatch.Draw(_pixel, new Rectangle(rect.X, rect.Y, 3, rect.Height), new Color(137, 218, 255));
+            DrawFittedText(spriteBatch, font, menu.LoadoutCornerLabel, new Vector2(rect.Center.X, rect.Y + 8), rect.Width - 16, selected ? Color.White : new Color(220, 232, 248), .9f, TextAlignment.Center);
+            if (!string.IsNullOrEmpty(menu.LoadoutCornerDetail))
+                DrawFittedText(spriteBatch, font, menu.LoadoutCornerDetail, new Vector2(rect.Center.X, rect.Y + 33), rect.Width - 16, new Color(255, 204, 92), .64f, TextAlignment.Center);
         }
 
         /// <summary>A small padlock glyph centred on <paramref name="center"/>.</summary>
@@ -1089,7 +1124,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             if (string.IsNullOrEmpty(text) || font == null) return 0f;
             Color color = text switch
             {
-                "EQUIPPED" or "ON" or "SECONDARY" => new Color(117, 240, 160),
+                "EQUIPPED" or "ON" or "SECONDARY" or "UNLOCKED" => new Color(117, 240, 160),
                 "OWNED" or "PRINTED" => new Color(126, 225, 246),
                 "LOCKED" => new Color(120, 128, 146),
                 _ => new Color(255, 215, 115)
@@ -1192,20 +1227,34 @@ namespace ECS_Base.Mechanics.UI.Systems
                     DrawText(spriteBatch, font, menu.Entries[i], new Vector2(card.Center.X, card.Center.Y + 10), selected ? Color.White : new Color(214, 218, 226), 1.4f, TextAlignment.Center);
                     if (menu.Details != null && i < menu.Details.Length)
                         DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 30, card.Center.Y + 52, card.Width - 60, 80), selected ? new Color(225, 231, 241) : new Color(166, 174, 188), .85f);
+                    if (tallBadge == "LOCKED") DrawLock(spriteBatch, new Vector2(card.X + 22, card.Y + 22), new Color(150, 158, 176));
+                    int tallPips = menu.EntryMaxRanks != null && i < menu.EntryMaxRanks.Length ? menu.EntryMaxRanks[i] : 0;
+                    if (tallPips > 0)
+                        DrawRankPips(spriteBatch, font, menu, i, new Point(card.Center.X, card.Bottom - 26), 22, 10, 5, Color.Lerp(tint, Color.White, .35f));
                     continue;
                 }
                 var outline = menu.EntryOutlines != null && i < menu.EntryOutlines.Length ? menu.EntryOutlines[i] : null;
+                string badge = menu.EntryBadges != null && i < menu.EntryBadges.Length ? menu.EntryBadges[i] : null;
+                bool locked = badge == "LOCKED";
+                int pipCount = menu.EntryMaxRanks != null && i < menu.EntryMaxRanks.Length ? menu.EntryMaxRanks[i] : 0;
+                if (locked) DrawLock(spriteBatch, new Vector2(card.X + 18, card.Y + 19), new Color(150, 158, 176));
                 if (outline != null && outline.Length > 2)
                     DrawOutline(spriteBatch, new Vector2(card.Center.X, card.Y + 26), outline, 17f, menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White, 2f);
                 else if (menu.EntryPreviewShapes != null && i < menu.EntryPreviewShapes.Length && menu.EntryPreviewShapes[i] != UIPreviewShape.None)
                     DrawPreviewShape(spriteBatch, new Vector2(card.Center.X, card.Y + 28), menu.EntryPreviewShapes[i], menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White);
                 else if (menu.EntryIcons != null && i < menu.EntryIcons.Length)
                     _iconSystem.DrawSingle(spriteBatch, menu.EntryIcons[i], new Vector2(card.Center.X - 14, card.Y + 8), selected ? Color.White : new Color(205, 210, 220), 3);
-                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 6, card.Y + 43, card.Width - 12, 20), selected ? Color.White : new Color(214, 218, 226), .72f);
-                string badge = menu.EntryBadges != null && i < menu.EntryBadges.Length ? menu.EntryBadges[i] : null;
+                DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 6, card.Y + 43, card.Width - 12, 20), locked && !selected ? new Color(150, 156, 170) : selected ? Color.White : new Color(214, 218, 226), .72f);
                 if (!string.IsNullOrEmpty(badge)) DrawBadge(spriteBatch, font, new Vector2(card.Right - 8, card.Y + 8), badge, TextAlignment.Right);
-                if (menu.Details != null && i < menu.Details.Length && card.Height >= 84)
-                    DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 7, card.Y + 64, card.Width - 14, card.Height - 70), selected ? new Color(225, 231, 241) : new Color(166, 174, 188), .68f);
+                // Progress pips along the bottom (e.g. a locked item's challenge); the description keeps clear of them.
+                int pipRoom = pipCount > 0 ? 18 : 0;
+                if (menu.Details != null && i < menu.Details.Length && card.Height - 70 - pipRoom >= 14)
+                    DrawFittedLines(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 7, card.Y + 64, card.Width - 14, card.Height - 70 - pipRoom), selected ? new Color(225, 231, 241) : new Color(166, 174, 188), .68f);
+                if (pipCount > 0)
+                {
+                    Color pipColor = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : new Color(164, 211, 246);
+                    DrawRankPips(spriteBatch, font, menu, i, new Point(card.Center.X, card.Bottom - 13), 16, 8, 4, Color.Lerp(pipColor, Color.White, .35f));
+                }
             }
         }
 
@@ -1285,6 +1334,8 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawPreviewIcon(spriteBatch, center, menu.EntryPreviewIcons[index], color, size);
                 return;
             }
+            var outline = menu.EntryOutlines != null && index < menu.EntryOutlines.Length ? menu.EntryOutlines[index] : null;
+            if (outline != null && outline.Length > 2) { DrawOutline(spriteBatch, center, outline, 13f * size, color, 2f); return; }
             UIPreviewShape shape = menu.EntryPreviewShapes != null && index < menu.EntryPreviewShapes.Length ? menu.EntryPreviewShapes[index] : fallback;
             if (shape != UIPreviewShape.None) DrawPreviewShape(spriteBatch, center, shape, color, size);
         }
@@ -2128,6 +2179,21 @@ namespace ECS_Base.Mechanics.UI.Systems
             int maxLines = Math.Max(1, (int)((bounds.Height + 3f) / lineHeight));
             float y = bounds.Y;
             foreach (var line in WrapLines(font, text, bounds.Width, scale, maxLines)) { DrawText(spriteBatch, font, line, new Vector2(bounds.X, y), color, scale); y += lineHeight; }
+        }
+
+        /// <summary>Centred wrapped text that never leaves <paramref name="bounds"/>: as many lines as fit, the last one ellipsized.</summary>
+        private static void DrawFittedLines(SpriteBatch spriteBatch, SpriteFont font, string text, Rectangle bounds, Color color, float scale)
+        {
+            if (font == null || string.IsNullOrWhiteSpace(text)) return;
+            float lineHeight = font.LineSpacing * TextScale(scale) + 3f;
+            int maxLines = UIMenuGeometry.LinesThatFit(bounds.Height, font.LineSpacing * TextScale(scale));
+            if (maxLines < 1) return;
+            float y = bounds.Y;
+            foreach (var line in WrapLines(font, text, bounds.Width, scale, maxLines))
+            {
+                DrawText(spriteBatch, font, line, new Vector2(bounds.Center.X, y), color, scale, TextAlignment.Center);
+                y += lineHeight;
+            }
         }
 
         private static void DrawWrappedText(SpriteBatch spriteBatch, SpriteFont font, string text, Rectangle bounds, Color color, float scale)
