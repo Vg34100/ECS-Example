@@ -145,6 +145,22 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 bool warning = timeLeft.HasValue && timeLeft.Value <= ArenaModes.BlitzWarningSeconds;
                 text.Color = warning ? new Color(255, 110, 104) : timeLeft.HasValue ? new Color(226, 234, 246) : new Color(150, 166, 192);
                 text.Scale = warning && !reducedFlashing ? .9f + .12f * MathF.Max(0f, MathF.Sin(_hudTime * 6.283f)) : timeLeft.HasValue ? 1f : .9f;
+                // BLITZ time bonus: the clock flashes the bonus colour and pops (Reduced Flashing: a steady tint, no pop).
+                float flash = arcadeHud ? TimeBonusFlash(world) : 0f;
+                if (flash > 0f)
+                {
+                    text.Color = Color.Lerp(text.Color, VectorHudLayout.TimeBonusColor, reducedFlashing ? .7f : flash);
+                    if (!reducedFlashing) text.Scale = 1f + .22f * flash;
+                }
+                world.AddComponent(entity, text);
+            }
+            foreach (var entity in world.Query<UITextComponent, ArenaHudTimeBonusTextComponent>())
+            {
+                var text = world.GetComponent<UITextComponent>(entity);
+                var (bonusText, alpha, rise) = arcadeHud ? TimeBonusLabel(world) : (string.Empty, 0f, 0f);
+                text.Text = bonusText;
+                text.Color = VectorHudLayout.TimeBonusColor * alpha;
+                text.Position = VectorHudLayout.TimeBonusText - new Vector2(0f, rise);
                 world.AddComponent(entity, text);
             }
             foreach (var entity in world.Query<UITextComponent, ArenaHudModeTextComponent>())
@@ -352,6 +368,29 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 
         /// <summary>One heart (2 HP) or less, on a ship with more than that.</summary>
         internal static bool IsCriticalHealth(float health, float maxHealth) => maxHealth > 2f && health > 0f && health <= 2f;
+
+        /// <summary>
+        /// BLITZ: the "+10s" beside the clock after a cleared wave (text, alpha, pixels risen): fully there for most of
+        /// <see cref="ArenaModes.BlitzBonusShowSeconds"/>, drifting up and fading at the end. "CLOCK FULL" when the cap ate
+        /// the whole bonus. Empty when there is no recent bonus.
+        /// </summary>
+        internal static (string Text, float Alpha, float Rise) TimeBonusLabel(World world)
+        {
+            if (!ArenaModeRun.TryGet(world, out _, out var state) || state.TimeBonuses <= 0 || state.TimeBonusAge < 0f ||
+                state.TimeBonusAge >= ArenaModes.BlitzBonusShowSeconds || !ArenaModeRun.TimeLeft(world).HasValue)
+                return (string.Empty, 0f, 0f);
+            float t = state.TimeBonusAge / ArenaModes.BlitzBonusShowSeconds;
+            float alpha = t < .7f ? 1f : 1f - (t - .7f) / .3f;
+            int seconds = (int)MathF.Round(state.LastTimeBonus);
+            return (seconds >= 1 ? $"+{seconds}s" : "CLOCK FULL", alpha, 6f * t);
+        }
+
+        /// <summary>BLITZ: how strongly the clock flashes after a time bonus (1 at the bonus, 0 after <see cref="ArenaModes.BlitzBonusFlashSeconds"/>).</summary>
+        internal static float TimeBonusFlash(World world)
+        {
+            if (!ArenaModeRun.TryGet(world, out _, out var state) || state.TimeBonuses <= 0 || state.TimeBonusAge < 0f || state.LastTimeBonus < .5f) return 0f;
+            return MathHelper.Clamp(1f - state.TimeBonusAge / ArenaModes.BlitzBonusFlashSeconds, 0f, 1f);
+        }
 
         internal static string FormatClock(float seconds)
         {

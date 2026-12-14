@@ -718,6 +718,15 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             if (_reckless) move = nearestDist < float.MaxValue && enemies > 0 ? nearest - self : Vector2.Zero;
             else move += crowd * 2.2f + dodge;
+            // HEALTH DROPS prototype: a hurt ship goes for a repair capsule in reach (footage of the pickup).
+            if (!_reckless && world.TryGetComponent<StatsComponent>(player, out var botStats) && botStats.Health < botStats.MaxHealth)
+                foreach (var capsule in world.Query<ECS_Base.Mechanics.Pickups.Components.HealPickupComponent, PositionComponent>())
+                {
+                    Vector2 toCapsule = world.GetComponent<PositionComponent>(capsule).Value - self;
+                    if (toCapsule.Length() > 420f || toCapsule.LengthSquared() < 1f) continue;
+                    move += Vector2.Normalize(toCapsule) * 2.6f;
+                    break;
+                }
             if (ArenaRewrite.IsOn(world)) TrackRewriteAllies(world, time, player);
             // PROTOTYPE REWRITE: walk up to a rewritable enemy (without shooting it) and hold REWRITE until it switches.
             // Story boss fights (M14 guards, M15 ring fragments and the pinned core): the mission's rewrite objective first.

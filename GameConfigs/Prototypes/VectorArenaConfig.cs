@@ -202,6 +202,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaBossSystem(arena));
             systemManager.AddSystem(new ArenaChallengeSystem()); // Arcade challenges: after the boss system (boss defeated = it was up and is gone)
             systemManager.AddSystem(new ArenaModeSystem()); // Arcade modes: BLITZ clock, BOSS RUSH banking / level-ups (after bosses and challenges)
+            systemManager.AddSystem(new ArenaHealthDropSystem()); // HEALTH DROPS prototype (off by default): boss drop, capsules (after bosses)
             systemManager.AddSystem(new ScaleWithHealthSystem());
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
             systemManager.AddSystem(new CampaignDialogueSystem());
@@ -298,6 +299,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             var hudTime = world.CreateEntity();
             world.AddComponent(hudTime, new UITextComponent(null, "", new Vector2(652, 19)) { Color = new Color(150, 166, 192), Scale = .9f, Alignment = TextAlignment.Left });
             world.AddComponent(hudTime, new ArenaHudTimeTextComponent());
+            var hudTimeBonus = world.CreateEntity(); // BLITZ "+10s" (ArenaHudSystem)
+            world.AddComponent(hudTimeBonus, new UITextComponent(null, "", VectorHudLayout.TimeBonusText) { Color = VectorHudLayout.TimeBonusColor, Scale = .9f, Alignment = TextAlignment.Left });
+            world.AddComponent(hudTimeBonus, new ArenaHudTimeBonusTextComponent());
             var hudMode = world.CreateEntity();
             world.AddComponent(hudMode, new UITextComponent(null, "", new Vector2(640, 40)) { Color = new Color(255, 110, 104), Scale = .7f, Alignment = TextAlignment.Center });
             world.AddComponent(hudMode, new ArenaHudModeTextComponent());

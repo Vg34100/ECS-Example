@@ -4,6 +4,8 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Debris.Components;
 using ECS_Base.Mechanics.Graze.Components;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Pickups.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
@@ -147,7 +149,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         {
             if (_spriteBatch == null || ArenaMetaSystem.IsHomeOpen(world)) return;
             bool any = world.Query<ArenaGrazeSparkComponent>().Any() || world.Query<ArenaGrazePulseComponent>().Any() ||
-                       world.Query<ArenaWreckageBurstComponent>().Any() || world.Query<GrazerComponent>().Any();
+                       world.Query<ArenaWreckageBurstComponent>().Any() || world.Query<GrazerComponent>().Any() ||
+                       world.Query<HealPickupComponent>().Any();
             if (!any) return;
             bool steady = ArenaImpactFeedback.ReducedFlashing(world);
             _spriteBatch.Begin(transformMatrix: _cameraSystem.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
@@ -231,7 +234,52 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 
             foreach (var player in world.Query<PlayerComponent, GrazerComponent>())
                 if (world.GetComponent<GrazerComponent>(player).MeterMax > 0f) DrawMeter(world, player); // score-only grazers have no meter
+            foreach (var entity in world.Query<HealPickupComponent, TimedPickupComponent, PositionComponent>())
+                DrawHealthCapsule(world.GetComponent<PositionComponent>(entity).Value, world.GetComponent<TimedPickupComponent>(entity), steady, entity.Id);
             _spriteBatch.End();
+        }
+
+        /// <summary>
+        /// HEALTH DROPS capsule visibility: pops in, steady, then in its warning window blinks on/off faster toward the end
+        /// (Reduced Flashing: fades instead). Never fully gone while it can still be collected (a dim "off" frame).
+        /// </summary>
+        internal static float CapsuleVisibility(in TimedPickupComponent pickup, bool steady)
+        {
+            float popIn = Math.Clamp(pickup.Age / .12f, 0f, 1f);
+            if (!pickup.Warning) return popIn;
+            float t = 1f - Math.Clamp(pickup.Left / Math.Max(.01f, pickup.WarnSeconds), 0f, 1f);
+            if (steady) return popIn * (1f - .65f * t);
+            float phase = pickup.Age * MathHelper.Lerp(4f, 12f, t);
+            return phase - MathF.Floor(phase) < .6f ? popIn : popIn * .15f;
+        }
+
+        /// <summary>A vector "+" capsule: a stadium outline over a faint glow, a bright cross inside, a slow bob and breath.</summary>
+        private void DrawHealthCapsule(Vector2 center, TimedPickupComponent pickup, bool steady, int seed)
+        {
+            float alpha = CapsuleVisibility(pickup, steady);
+            if (alpha <= 0f) return;
+            float breath = steady ? 1f : 1f + .06f * MathF.Sin(_clock * 5f + seed);
+            center.Y += steady ? 0f : MathF.Sin(_clock * 2.6f + seed * .7f) * 1.5f;
+            float halfWidth = ArenaHealthDropTuning.CapsuleWidth * .5f * breath, halfHeight = ArenaHealthDropTuning.CapsuleHeight * .5f * breath;
+            float radius = halfWidth, straight = Math.Max(0f, halfHeight - radius);
+            const int arc = 8;
+            var points = new Vector2[arc * 2 + 2];
+            for (int i = 0; i <= arc; i++)
+            {
+                float a = MathF.PI + i * MathF.PI / arc; // top half-circle, left to right
+                points[i] = center + new Vector2(MathF.Cos(a) * radius, -straight + MathF.Sin(a) * radius);
+                float b = i * MathF.PI / arc; // bottom half-circle, right to left
+                points[arc + 1 + i] = center + new Vector2(MathF.Cos(b) * radius, straight + MathF.Sin(b) * radius);
+            }
+            Color color = ArenaHealthDropTuning.Color;
+            DrawPolygonRing(center, halfHeight + 6f, 20, color * (.12f * alpha), 6f, 0f);
+            FillPolygon(_spriteBatch, points, color * (.16f * alpha));
+            for (int i = 0; i < points.Length; i++)
+                DrawEdge(_spriteBatch, points[i], points[(i + 1) % points.Length], color * (.95f * alpha), 1.6f);
+            float arm = halfWidth * .62f;
+            Color cross = Color.Lerp(color, Color.White, .55f) * alpha;
+            DrawLine(_spriteBatch, center - new Vector2(arm, 0f), center + new Vector2(arm, 0f), cross, 2.4f);
+            DrawLine(_spriteBatch, center - new Vector2(0f, arm), center + new Vector2(0f, arm), cross, 2.4f);
         }
 
         /// <summary>

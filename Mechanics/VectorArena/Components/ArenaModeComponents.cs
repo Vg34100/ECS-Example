@@ -23,12 +23,19 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         /// <summary>The run ended by the mode's own rule (BOSS RUSH cleared, BLITZ time up), not by a death.</summary>
         public bool Finished;
         public string FinishReason;
+        /// <summary>Timed runs (BLITZ): the last wave whose clear put time back, the seconds it added (after the cap), and
+        /// seconds since (the HUD's "+10s" and clock flash; negative = no bonus yet). Bonuses given this run.</summary>
+        public int TimeBonusWave;
+        public float LastTimeBonus;
+        public float TimeBonusAge;
+        public int TimeBonuses;
 
         public ArenaModeRunComponent(Data.ArenaMode mode)
         {
             Mode = mode; Day = 0; Practice = false; BossOrder = null;
             BossesBeaten = 0; LastClearedWave = 0; FightWave = 0; FightStart = 0f; BankedScore = 0;
             Finished = false; FinishReason = null;
+            TimeBonusWave = 0; LastTimeBonus = 0f; TimeBonusAge = -1f; TimeBonuses = 0;
         }
     }
 }

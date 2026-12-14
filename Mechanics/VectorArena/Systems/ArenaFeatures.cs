@@ -197,7 +197,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         /// <summary>A short text over a world point (moved and faded by ArenaHookPresentationSystem).</summary>
-        private static void Popup(World world, Vector2 at, string text, Color color)
+        internal static void Popup(World world, Vector2 at, string text, Color color)
         {
             var popup = world.CreateEntity();
             world.AddComponent(popup, new ArenaWorldPopupComponent { WorldPosition = at, Duration = ArenaHookTuning.PopupSeconds, Color = color });

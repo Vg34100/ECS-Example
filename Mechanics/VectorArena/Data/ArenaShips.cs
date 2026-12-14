@@ -34,6 +34,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public Vector2[] Outline { get; init; } = Array.Empty<Vector2>();
         /// <summary>Hidden as LOCKED even when listed (its Story beat is not built yet).</summary>
         public bool Unreleased { get; init; }
+        /// <summary>
+        /// Motion squash/stretch: share of VECTOR's stretch this hull takes, applied along the direction of travel with the
+        /// area kept (rounder or broader hulls take less). VECTOR itself keeps its original screen-axis rectangle stretch.
+        /// </summary>
+        public float StretchAmount { get; init; } = 1f;
     }
 
     /// <summary>Every number a ship rule uses.</summary>
@@ -75,6 +80,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static float PrismLensMultiplier => PrismSplitDamage / PrismDirectDamage;
         /// <summary>The in-play silhouette's box (the ship's collider is 28 px).</summary>
         public const float DrawSize = 32f;
+        /// <summary>
+        /// Hull squash/stretch (every ship but VECTOR): spring stiffness and damping (damping under 2 x sqrt(stiffness)
+        /// overshoots: a short springy settle after a stop or a turn), and how fast the stretch axis follows the motion
+        /// (per second). VECTOR's rectangle keeps its own spring (190 / 15) and screen-axis stretch.
+        /// </summary>
+        public const float HullStretchStiffness = 240f, HullStretchDamping = 17f, HullStretchTurnRate = 14f;
     }
 
     public static class ArenaShips
@@ -92,6 +103,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 Ship = ArenaShip.Needle, Name = "NEEDLE", Rule = "GRAZE meter: near misses charge a PULSE. One heart less.",
                 UnlockHint = "REWRITE IT IN STORY M6", Accent = new Color(120, 232, 255),
+                StretchAmount = .8f,
                 // A long dart with a split tail.
                 Outline = new[] { new Vector2(0f, -1f), new Vector2(.34f, .5f), new Vector2(.2f, .92f), new Vector2(0f, .6f), new Vector2(-.2f, .92f), new Vector2(-.34f, .5f) },
             },
@@ -99,6 +111,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 Ship = ArenaShip.Echo, Name = "ECHO", Rule = "EARNED echoes: 10 kills unhit earn a shooting echo. It takes an ally slot.",
                 UnlockHint = "FREE IT IN STORY M8", Accent = new Color(255, 196, 92),
+                StretchAmount = .65f,
                 // An arrowhead with a deep notch (two wings).
                 Outline = new[] { new Vector2(0f, -.95f), new Vector2(.86f, .8f), new Vector2(0f, .36f), new Vector2(-.86f, .8f) },
             },
@@ -106,6 +119,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 Ship = ArenaShip.Anchor, Name = "ANCHOR", Rule = "WRECKAGE: kills leave hollow wrecks that stop shots. One heart more.",
                 UnlockHint = "REWRITE IT IN STORY M9", Accent = new Color(255, 160, 96),
+                StretchAmount = .45f,
                 // A broad, flat-nosed shield.
                 Outline = new[] { new Vector2(-.5f, -.86f), new Vector2(.5f, -.86f), new Vector2(.96f, -.12f), new Vector2(.62f, .86f), new Vector2(-.62f, .86f), new Vector2(-.96f, -.12f) },
             },
@@ -113,6 +127,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 Ship = ArenaShip.Tether, Name = "TETHER", Rule = "REWRITE specialist: 4 allies, faster channel, allies last longer.",
                 UnlockHint = "REWRITE IT IN STORY M12", Accent = new Color(150, 240, 150),
+                StretchAmount = .5f,
                 // A four-point star (the threads it holds).
                 Outline = new[] { new Vector2(0f, -.96f), new Vector2(.26f, -.26f), new Vector2(.96f, 0f), new Vector2(.26f, .26f), new Vector2(0f, .96f), new Vector2(-.26f, .26f), new Vector2(-.96f, 0f), new Vector2(-.26f, -.26f) },
             },
@@ -120,6 +135,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 Ship = ArenaShip.Prism, Name = "PRISM", Rule = "REFRACTION: shots through your allies split in 3. Direct shots deal 20% less.",
                 UnlockHint = "FINISH THE STORY", Accent = new Color(206, 178, 255),
+                StretchAmount = .6f,
                 // A cut gem: a pointed crown over a narrow base.
                 Outline = new[] { new Vector2(0f, -1f), new Vector2(.66f, -.34f), new Vector2(.42f, .88f), new Vector2(-.42f, .88f), new Vector2(-.66f, -.34f) },
             },

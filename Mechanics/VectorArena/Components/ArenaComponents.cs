@@ -613,6 +613,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public struct ArenaBossTagTextComponent { }
     /// <summary>Run clock, drawn beside the wave number (ArenaHudTextComponent).</summary>
     public struct ArenaHudTimeTextComponent { }
+    /// <summary>BLITZ: "+10s" beside the clock for a moment after a cleared wave puts time back.</summary>
+    public struct ArenaHudTimeBonusTextComponent { }
     /// <summary>HARD MODE (second boss loop) / VOLTAGE tag under the wave number.</summary>
     public struct ArenaHudModeTextComponent { }
     /// <summary>The Hard Mode banner (a title card) shown when the first boss loop ends.</summary>
@@ -702,6 +704,13 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float AccelerationPulse;
         public float Rotation;
         public ArenaGlyphType Glyph;
+        /// <summary>
+        /// Player hulls other than VECTOR: area-kept stretch along the motion (SquashStretch), its spring velocity and the
+        /// axis angle (radians, world space). Presentation only (ArenaHullStretch).
+        /// </summary>
+        public float HullStretch;
+        public float HullStretchVelocity;
+        public float HullStretchAngle;
 
         public ArenaVisualComponent(Vector2 baseSize, Color fillColor, Color outlineColor, float outlineThickness = 2f, ArenaGlyphType glyph = ArenaGlyphType.Square)
         {
@@ -716,6 +725,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             AccelerationPulse = 0f;
             Rotation = 0f;
             Glyph = glyph;
+            HullStretch = 0f;
+            HullStretchVelocity = 0f;
+            HullStretchAngle = 0f;
         }
     }
 

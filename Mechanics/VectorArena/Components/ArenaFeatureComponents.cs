@@ -16,8 +16,23 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaGrazeMode SandboxGraze;
         public bool ArcadeWreckage;
         public bool SandboxWreckage;
+        /// <summary>HEALTH DROPS prototype (ArenaHealthDrops): the Arcade switch (scenario health:on; off by default) and the sandbox row.</summary>
+        public bool ArcadeHealth;
+        public bool SandboxHealth;
         /// <summary>Statistics for playtest logs: payoffs fired and enemy shots stopped by wreckage in this world.</summary>
         public int GrazePayoffs, WreckBlocks;
+    }
+
+    /// <summary>
+    /// HEALTH DROPS bookkeeping (one holder entity): seconds since the last random drop, whether a boss was up last frame
+    /// and where it was last seen (its drop goes there), and counts for playtest logs.
+    /// </summary>
+    public struct ArenaHealthDropStateComponent
+    {
+        public float SinceDrop;
+        public bool BossWasUp;
+        public Vector2 BossCenter;
+        public int Dropped, Collected, Expired;
     }
 
     /// <summary>GRAZE bookkeeping on the player: health last seen (a hit drains the meter), last graze time.</summary>

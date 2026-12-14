@@ -129,7 +129,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return new Vector2(_arena.Center.X, _arena.Center.Y);
         }
 
-        private static int CountEnemies(World world)
+        internal static int CountEnemies(World world)
         {
             int count = 0;
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent>())
