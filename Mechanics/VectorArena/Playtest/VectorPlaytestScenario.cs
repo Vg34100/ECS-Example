@@ -36,6 +36,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     ///         instead of at spawn (Story M11: past the False Mind's creepers; M15: straight to the CHOIR and the finish)
     /// zoom    footage: hold the camera at this zoom (the game's is 1.5; zoom:2.4 = a close follow on the ship for REWRITE
     ///         close-ups). Camera only, gameplay is untouched.
+    /// evolve   footage: meet these evolutions' recipes (evolve:LockOn+Pinball; base to max, cheapest catalyst), so the next
+    ///         level-up offers an EVOLVED card (pair with levelup:N to film the card)
+    /// evolved  footage: take these evolutions outright (evolved:Supernova+ChainReaction; base raised to max), to film the effect
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -43,6 +46,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private readonly List<ArenaEnemyRole> _spawns = new List<ArenaEnemyRole>();
         private readonly List<(ArenaUpgradeKind kind, int rank)> _upgrades = new List<(ArenaUpgradeKind, int)>();
         private readonly List<string> _problems = new List<string>();
+        private readonly List<ArenaEvolutionKind> _evolve = new List<ArenaEvolutionKind>(), _evolved = new List<ArenaEvolutionKind>();
         private ArenaLoadoutWeapon? _primary, _secondary;
         private ArenaLoadoutAbility? _ability;
         private float _every, _nextSpawn, _levelUpEvery, _nextLevelUp;
@@ -95,6 +99,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                             int rank = bits.Length > 1 ? int.Parse(bits[1], CultureInfo.InvariantCulture) : 1;
                             if (TryEnum(bits[0], out ArenaUpgradeKind kind)) scenario._upgrades.Add((kind, rank)); else scenario._problems.Add($"unknown upgrade {bits[0]}");
                         }
+                        break;
+                    case "evolve":
+                    case "evolved":
+                        foreach (string name in value.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                            if (ArenaEvolutions.TryParse(name, out var evolution)) (key.ToLowerInvariant() == "evolve" ? scenario._evolve : scenario._evolved).Add(evolution);
+                            else scenario._problems.Add($"unknown evolution {name}");
                         break;
                     case "hp": scenario._health = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "levelup": scenario._levelUpEvery = float.Parse(value, CultureInfo.InvariantCulture); break;
@@ -157,6 +167,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 }
                 foreach (var (kind, rank) in _upgrades)
                     for (int i = 0; i < rank; i++) ArenaProgressionSystem.ChangeUpgradeRank(world, player, kind, 1);
+                foreach (var evolution in _evolve)
+                    yield return ArenaEvolutionRules.ForceRecipe(world, player, evolution)
+                        ? $"scenario recipe met: {ArenaEvolutions.Get(evolution).Name}" : $"scenario: {evolution} needs a loadout catalyst";
+                foreach (var evolution in _evolved)
+                {
+                    ArenaEvolutionRules.GrantForTesting(world, player, evolution);
+                    yield return $"scenario evolved: {ArenaEvolutions.Get(evolution).Name}";
+                }
                 if (_health > 0 && world.TryGetComponent<StatsComponent>(player, out var stats))
                 {
                     stats.MaxHealth = _health; stats.Health = _health;

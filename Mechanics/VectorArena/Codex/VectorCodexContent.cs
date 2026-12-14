@@ -106,7 +106,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             Page(VectorCodexIds.Bosses, "BOSSES", "The big ones: phases, Hard Mode and your best kills.", UIPreviewShape.Octagon, new Color(220, 72, 92), BossItems()),
             Page(VectorCodexIds.Weapons, "WEAPONS", "Every weapon form and its real numbers.", UIPreviewShape.Diamond, new Color(146, 218, 246), WeaponItems()),
             Page(VectorCodexIds.Abilities, "ABILITIES", "Ability modules: cooldowns and effects.", UIPreviewShape.Hexagon, new Color(178, 121, 235), AbilityItems()),
-            Page(VectorCodexIds.Upgrades, "UPGRADES", "Level-up upgrades and what each rank adds.", UIPreviewShape.Star, new Color(255, 204, 92), UpgradeItems()),
+            Page(VectorCodexIds.Upgrades, "UPGRADES", "Level-up upgrades, what each rank adds, and their evolutions.", UIPreviewShape.Star, new Color(255, 204, 92), UpgradeItems().Concat(EvolutionItems())),
             Page(VectorCodexIds.Modules, "MODULES", "Arcade meta modules, Story firmware and printer attachments.", UIPreviewShape.RoundedSquare, new Color(157, 226, 213), ModuleItems()),
             Page(VectorCodexIds.Story, "STORY", "NOVA, ECHO, THE CHORUS and the Grid, as you learn them.", UIPreviewShape.Circle, StorySpeaker.Nova.Color, LoreItems()),
         };
@@ -749,6 +749,34 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
                             Lines = Enumerable.Range(1, max).Select(rank => new UICodexStat(max > 1 ? $"RANK {rank}" : string.Empty, RankEffect(captured, rank))).ToArray(),
                             Records = new[] { new UICodexStat("TIMES PICKED", Count(context.Log.Get(id, CodexStats.Picks))) },
                         };
+                    },
+                };
+            }
+        }
+
+        private static IEnumerable<VectorCodexItem> EvolutionItems()
+        {
+            foreach (var evolution in ArenaEvolutions.All)
+            {
+                string id = VectorCodexIds.Evolution(evolution.Kind);
+                var captured = evolution;
+                var color = ArenaUpgradeIcons.EvolvedColor(evolution.Kind);
+                var shape = ArenaProgressionSystem.UpgradePreview(evolution.Base);
+                yield return new VectorCodexItem
+                {
+                    Entry = Entry(id, VectorCodexIds.Upgrades, evolution.Name),
+                    Shape = shape, Color = color,
+                    LockedKicker = "EVOLUTION", LockedHint = "Not logged yet. Max an upgrade with the right partner and take the EVOLVED card.",
+                    Describe = context => new UICodexDetail
+                    {
+                        Kicker = "EVOLUTION  ARCADE ONLY",
+                        Name = captured.Name, Summary = captured.Text, Badges = new[] { "EVOLVED" },
+                        Shape = shape, Color = color, Spin = .5f,
+                        Stats = new[] { new UICodexStat("FROM", ArenaProgressionSystem.UpgradeName(captured.Base)) },
+                        LinesTitle = "RECIPE",
+                        Lines = new[] { new UICodexStat("BASE", ArenaProgressionSystem.UpgradeName(captured.Base) + " MAX") }
+                            .Concat(captured.Catalysts.Select(c => new UICodexStat("PLUS", ArenaEvolutionRules.CatalystName(c)))).ToArray(),
+                        Records = new[] { new UICodexStat("TIMES TAKEN", Count(context.Log.Get(id, CodexStats.Picks))) },
                     },
                 };
             }

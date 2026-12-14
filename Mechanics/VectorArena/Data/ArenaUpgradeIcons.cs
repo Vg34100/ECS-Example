@@ -67,6 +67,20 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static int OfferedRank(ArenaUpgradeKind upgrade, int currentRank) =>
             Math.Clamp(currentRank + 1, 1, ArenaProgressionSystem.UpgradeMaxRank(upgrade));
 
+        /// <summary>An evolution's icon: its base upgrade at max rank inside the evolution's halo glyph.</summary>
+        public static UIPreviewIcon EvolvedIcon(ArenaEvolutionKind kind)
+        {
+            var definition = ArenaEvolutions.Get(kind);
+            var icon = Icon(definition.Base, ArenaProgressionSystem.UpgradeMaxRank(definition.Base));
+            icon.Scale *= .78f; // room for the halo
+            icon.Halo = definition.Halo;
+            return icon;
+        }
+
+        /// <summary>The base upgrade's colour pushed toward the EVOLVED accent, so the card reads as related but transformed.</summary>
+        public static Color EvolvedColor(ArenaEvolutionKind kind) =>
+            Color.Lerp(ArenaProgressionSystem.UpgradeColor(ArenaEvolutions.Get(kind).Base), ArenaEvolutionTuning.Accent, .45f);
+
         private static UIPreviewIcon Row(UIPreviewShape shape, int count) => new UIPreviewIcon(shape, count, UIIconLayout.Row);
     }
 }

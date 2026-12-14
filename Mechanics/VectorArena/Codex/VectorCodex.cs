@@ -21,6 +21,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
         public static string Weapon(ArenaLoadoutWeapon weapon) => "weapon." + Slug(weapon.ToString());
         public static string Ability(ArenaLoadoutAbility ability) => "ability." + Slug(ability.ToString());
         public static string Upgrade(ArenaUpgradeKind upgrade) => "upgrade." + Slug(upgrade.ToString());
+        public static string Evolution(ArenaEvolutionKind evolution) => "evolution." + Slug(evolution.ToString());
         public static string Module(ArenaMetaUpgrade module) => "module." + Slug(module.ToString());
         public static string Firmware(int track) => "firmware." + (track == StoryFirmware.Hull ? "hull" : track == StoryFirmware.Primary ? "primary" : "ability");
         public static string Attachment(int index) => "attachment." + Slug(StoryAttachments.Names[index].Replace(' ', '-').ToLowerInvariant());
@@ -129,6 +130,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
         public static void WeaponFired(ArenaLoadoutWeapon weapon) => Use(Log, VectorCodexIds.Weapon(weapon), CodexStats.Uses);
         public static void AbilityUsed(ArenaLoadoutAbility ability) => Use(Log, VectorCodexIds.Ability(ability), CodexStats.Uses);
         public static void UpgradePicked(ArenaUpgradeKind upgrade) => Use(Log, VectorCodexIds.Upgrade(upgrade), CodexStats.Picks);
+        public static void EvolutionTaken(ArenaEvolutionKind evolution) => Use(Log, VectorCodexIds.Evolution(evolution), CodexStats.Picks);
 
         /// <summary>Discovers <paramref name="id"/> and adds one to <paramref name="stat"/>.</summary>
         public static void Use(CodexLog log, string id, string stat)

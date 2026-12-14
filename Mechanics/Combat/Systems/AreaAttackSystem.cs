@@ -18,6 +18,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
         public void Update(World world, float deltaTime)
         {
             var remove = new List<Entity>();
+            var chained = new List<(Vector2 Center, AreaDamageComponent Area)>();
             foreach (var attack in world.Query<AreaDamageComponent, PositionComponent>())
             {
                 var area = world.GetComponent<AreaDamageComponent>(attack);
@@ -28,8 +29,14 @@ namespace ECS_Base.Mechanics.Combat.Systems
                     foreach (var target in world.Query<FactionComponent, StatsComponent, PositionComponent>())
                     {
                         if (world.GetComponent<FactionComponent>(target).Value != area.TargetFaction || world.GetComponent<StatsComponent>(target).IsDead) continue;
-                        if (Vector2.DistanceSquared(center, world.GetComponent<PositionComponent>(target).Value) <= area.Radius * area.Radius)
-                            _stats.ApplyDamage(world, target, area.Damage, attack);
+                        Vector2 targetPosition = world.GetComponent<PositionComponent>(target).Value;
+                        if (Vector2.DistanceSquared(center, targetPosition) > area.Radius * area.Radius) continue;
+                        _stats.ApplyDamage(world, target, area.Damage, attack);
+                        if (area.ChainLinks > 0 && world.TryGetComponent<StatsComponent>(target, out var after) && (after.IsDead || after.Health <= 0f))
+                        {
+                            var link = new AreaDamageComponent(area.Radius, area.Damage, area.TargetFaction, .08f, area.VisualLifetime) { ChainLinks = area.ChainLinks - 1 };
+                            chained.Add((targetPosition, link));
+                        }
                     }
                     area.HasApplied = true;
                     if (area.VisualRemaining <= 0f) remove.Add(attack);
@@ -62,6 +69,14 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 world.AddComponent(attack, line);
             }
             foreach (var entity in remove) world.RemoveEntity(entity);
+            // Chain links are created after the loops (never inside a live query); they keep the parent's look.
+            foreach (var (center, link) in chained)
+            {
+                var blast = world.CreateEntity();
+                world.AddComponent(blast, new PositionComponent(center.X, center.Y));
+                world.AddComponent(blast, new AreaEffectVisualComponent());
+                world.AddComponent(blast, link);
+            }
         }
     }
 }

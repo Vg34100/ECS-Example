@@ -142,6 +142,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
             var split = SplitFor(weapon, Rank(world, owner, ArenaUpgradeKind.SplittingShots));
             if (split.Count > 0) world.AddComponent(projectile, split);
+
+            // Evolutions last: the components they set replace the base upgrade's (ArenaEvolutions table).
+            ArenaEvolutionRules.ApplyToShot(world, owner, projectile);
         }
 
         /// <summary>Splitter's intrinsic burst merged with the Splitting Shots upgrade (Lv1: 2 shards at 35%, Lv2: 2 at 50%, Lv3: 3 at 50%).</summary>
@@ -163,11 +166,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static void FireDashShot(World world, Entity owner, Vector2 center, Vector2 dashDirection)
         {
             if (Rank(world, owner, ArenaUpgradeKind.DashShot) <= 0) return;
-            float start = MathF.Atan2(dashDirection.Y, dashDirection.X) + MathF.PI / DashShotCount;
-            for (int i = 0; i < DashShotCount; i++)
+            bool nova = ArenaEvolutionRules.Has(world, owner, ArenaEvolutionKind.NovaDash);
+            int count = nova ? ArenaEvolutionTuning.NovaDashBolts : DashShotCount;
+            float start = MathF.Atan2(dashDirection.Y, dashDirection.X) + MathF.PI / count;
+            for (int i = 0; i < count; i++)
             {
-                float angle = start + i * MathF.Tau / DashShotCount;
-                ArenaWorld.SpawnProjectile(world, center, new Vector2(MathF.Cos(angle), MathF.Sin(angle)), true, Color.White, DashShotDamage, DashShotSpeed, 0, DashShotLifetime);
+                float angle = start + i * MathF.Tau / count;
+                var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                if (!nova)
+                {
+                    ArenaWorld.SpawnProjectile(world, center, direction, true, Color.White, DashShotDamage, DashShotSpeed, 0, DashShotLifetime);
+                    continue;
+                }
+                // NOVA DASH: twice the bolts, harder, longer, piercing and seeking in every direction.
+                var bolt = ArenaWorld.SpawnProjectile(world, center, direction, true, ArenaEvolutionTuning.Accent, ArenaEvolutionTuning.NovaDashDamage,
+                    ArenaEvolutionTuning.NovaDashSpeed, ArenaEvolutionTuning.NovaDashPierce, ArenaEvolutionTuning.NovaDashLifetime);
+                if (bolt != null) world.AddComponent(bolt, new HomingComponent(ArenaEvolutionTuning.NovaDashTurnRate, ArenaEvolutionTuning.NovaDashRange, Faction.Enemy, -1f));
             }
         }
 

@@ -60,6 +60,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public ArenaUpgradeKind Third;
         public float InputLockout;
         public int SelectedIndex;
+        /// <summary>This level-up also offers an EVOLVED card (always the first card, see ArenaEvolutionRules).</summary>
+        public bool EvolutionOffered;
+        public Data.ArenaEvolutionKind Evolution;
 
         public ArenaExperienceComponent()
         {
@@ -74,6 +77,13 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     {
         public int[] Ranks;
         public ArenaUpgradeRanksComponent() { Ranks = new int[Enum.GetValues(typeof(ArenaUpgradeKind)).Length]; }
+    }
+
+    /// <summary>The evolutions taken this run, as bits of <see cref="Data.ArenaEvolutionKind"/> (in-run only, never saved).</summary>
+    public struct ArenaEvolutionsComponent
+    {
+        public int Mask;
+        public readonly bool Has(Data.ArenaEvolutionKind kind) => (Mask & (1 << (int)kind)) != 0;
     }
 
     public struct ArenaAimComponent

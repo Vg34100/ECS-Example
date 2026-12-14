@@ -80,7 +80,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             HubPage => HubEntries.Length,
             SpawnGridPage => Enum.GetValues(typeof(ArenaEnemyRole)).Length + ArenaBossSystem.BossCount,
-            UpgradesPage => Enum.GetValues(typeof(ArenaUpgradeKind)).Length,
+            UpgradesPage => Enum.GetValues(typeof(ArenaUpgradeKind)).Length + ArenaEvolutions.Count, // evolutions are rows after the upgrades
             LoadoutPage => 3,
             PrimaryPage or SecondaryPage => Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length,
             AbilityPage => Enum.GetValues(typeof(ArenaLoadoutAbility)).Length,
@@ -230,8 +230,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             else if (page == UpgradesPage && (left || right))
             {
+                int upgradeCount = Enum.GetValues(typeof(ArenaUpgradeKind)).Length;
                 foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent>().ToList())
-                    ArenaProgressionSystem.ChangeUpgradeRank(world, player, (ArenaUpgradeKind)sandbox.Selection, right ? 1 : -1);
+                {
+                    if (sandbox.Selection < upgradeCount)
+                        ArenaProgressionSystem.ChangeUpgradeRank(world, player, (ArenaUpgradeKind)sandbox.Selection, right ? 1 : -1);
+                    else
+                    {
+                        // Evolution rows: right grants it (base upgrade raised to max, recipe or not), left takes it away.
+                        var kind = ArenaEvolutions.All[sandbox.Selection - upgradeCount].Kind;
+                        if (right) ArenaEvolutionRules.GrantForTesting(world, player, kind);
+                        else ArenaEvolutionRules.Remove(world, player, kind);
+                    }
+                }
             }
             else if (page == LoadoutPage && accept) { sandbox.Page = PrimaryPage + sandbox.Selection; sandbox.Selection = 0; }
             else if (accept && page >= PrimaryPage && page <= AbilityPage)
@@ -388,6 +399,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.EntryMaxRanks = Array.Empty<int>();
             menu.EntryOfferedRanks = Array.Empty<int>();
             menu.EntryRare = Array.Empty<bool>();
+            menu.EntryEvolved = Array.Empty<bool>();
             menu.Kicker = "SANDBOX";
             if (sandbox.Page == HubPage)
             {
@@ -454,6 +466,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.EntryPreviewIcons = upgrades.Select(upgrade => ArenaUpgradeIcons.Icon(upgrade, UpgradeRank(world, player, upgrade))).ToArray();
                 menu.EntryMaxRanks = upgrades.Select(ArenaProgressionSystem.UpgradeMaxRank).ToArray();
                 menu.EntryRare = upgrades.Select(ArenaProgressionSystem.IsRareUpgrade).ToArray();
+                // Evolutions follow as rows (right = grant, left = remove), with their recipe in the description.
+                var evolutions = ArenaEvolutions.All;
+                menu.Entries = menu.Entries.Concat(evolutions.Select(e => e.Name)).ToArray();
+                menu.Details = menu.Details.Concat(evolutions.Select(e => $"{e.Text} From {ArenaEvolutionRules.RecipeText(e)}.")).ToArray();
+                menu.EntryPreviewShapes = menu.EntryPreviewShapes.Concat(evolutions.Select(e => ArenaProgressionSystem.UpgradePreview(e.Base))).ToArray();
+                menu.EntryPreviewColors = menu.EntryPreviewColors.Concat(evolutions.Select(e => ArenaUpgradeIcons.EvolvedColor(e.Kind))).ToArray();
+                menu.EntryCurrentRanks = menu.EntryCurrentRanks.Concat(evolutions.Select(e => ArenaEvolutionRules.Has(world, player, e.Kind) ? 1 : 0)).ToArray();
+                menu.EntryPreviewIcons = menu.EntryPreviewIcons.Concat(evolutions.Select(e => ArenaUpgradeIcons.EvolvedIcon(e.Kind))).ToArray();
+                menu.EntryMaxRanks = menu.EntryMaxRanks.Concat(evolutions.Select(_ => 1)).ToArray();
+                menu.EntryRare = menu.EntryRare.Concat(evolutions.Select(_ => false)).ToArray();
+                menu.EntryEvolved = upgrades.Select(_ => false).Concat(evolutions.Select(_ => true)).ToArray();
+                menu.EvolvedAccent = ArenaEvolutionTuning.Accent;
                 menu.UseUpgradeTableLayout = true;
             }
             else if (sandbox.Page == LoadoutPage)

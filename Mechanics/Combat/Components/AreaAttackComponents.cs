@@ -14,6 +14,8 @@ namespace ECS_Base.Mechanics.Combat.Components
         public float VisualRemaining;
         public Faction TargetFaction;
         public bool HasApplied;
+        /// <summary>Chain reaction: each target this pulse kills sets off a copy of it there with one link fewer (0 = no chain).</summary>
+        public int ChainLinks;
 
         public AreaDamageComponent(float radius, float damage, Faction targetFaction, float delay = 0f, float visualLifetime = 0f)
         {

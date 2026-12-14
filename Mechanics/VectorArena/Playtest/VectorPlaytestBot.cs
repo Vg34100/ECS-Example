@@ -589,6 +589,20 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         _nextMenuAction = time + 1.6f;
                         break;
                     case "upgrade":
+                        // An EVOLVED card is on offer: point at it first (hover selects it, and the footage shows the card
+                        // selected for a beat), then take it.
+                        if (EvolutionOnOffer(world, out string evolution))
+                        {
+                            var cardCenter = UIScaling.MenuToScreen(UIMenuGeometry.LevelUpCard(Screen, 0, ArenaProgressionSystem.CardCount(world, LevelUpState(world))).Center.ToVector2());
+                            if (Vector2.DistanceSquared(input.MousePosition, cardCenter) > 4f)
+                            {
+                                input.MousePosition = cardCenter;
+                                Log(world, time, $"evolved card on offer: {evolution}, pointing at it");
+                                _nextMenuAction = time + 1.2f;
+                                break;
+                            }
+                            Log(world, time, $"taking evolution {evolution}");
+                        }
                         input.Tap(Keys.Enter);
                         _nextMenuAction = time + .8f;
                         break;
@@ -1261,6 +1275,19 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 return (point - camera.Position) * camera.Zoom;
             }
             return point;
+        }
+
+        private static ArenaExperienceComponent LevelUpState(World world)
+        {
+            foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>()) return world.GetComponent<ArenaExperienceComponent>(player);
+            return default;
+        }
+
+        private static bool EvolutionOnOffer(World world, out string name)
+        {
+            var experience = LevelUpState(world);
+            name = experience.EvolutionOffered ? ArenaEvolutions.Get(experience.Evolution).Name : null;
+            return experience.Choosing && experience.EvolutionOffered;
         }
 
         private static void Log(World world, float time, string message) => Console.WriteLine($"[bot {time,6:0.00}s] {message}");
