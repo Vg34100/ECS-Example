@@ -55,21 +55,32 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var run = world.GetComponent<ArenaRunComponent>(entity);
                 if (run.IsGameOver)
                     continue;
-                ArenaVoltageRun.EnsureTier(world, entity);
+                ArenaVoltageRun.EnsureTier(world, entity); // also gives the run its mode (ArenaModeRun.Ensure)
                 int tier = ArenaVoltageRun.ActiveTier(world);
                 var ladder = ArenaVoltage.Ladder;
+                var mode = ArenaModeRun.Current(world);
                 run.ElapsedTime += deltaTime;
                 if (run.SpawnRemaining <= 0 && CountEnemies(world) == 0)
                 {
-                    run.Intermission -= deltaTime;
-                    if (run.Intermission <= 0f)
+                    // BOSS RUSH: no waves of enemies, straight to the next boss wave (once this wave's boss has come and gone).
+                    bool waitingForBoss = mode.Bosses == ArenaModeBosses.Rush && run.Wave >= 5 && run.BossSpawnedWave != run.Wave;
+                    if (!waitingForBoss) run.Intermission -= deltaTime;
+                    if (run.Intermission <= 0f && !waitingForBoss)
                     {
-                        run.Wave++;
-                        run.SpawnRemaining = 4 + run.Wave * 2;
-                        float waveSize = ladder.Resolve(tier, ArenaVoltageStats.WaveSize, 1f);
-                        if (waveSize != 1f) run.SpawnRemaining = (int)MathF.Ceiling(run.SpawnRemaining * waveSize);
+                        if (mode.Bosses == ArenaModeBosses.Rush)
+                        {
+                            run.Wave = run.Wave < 5 ? 5 : run.Wave + 5;
+                            run.SpawnRemaining = 0;
+                        }
+                        else
+                        {
+                            run.Wave++;
+                            run.SpawnRemaining = 4 + run.Wave * 2;
+                            float waveSize = ladder.Resolve(tier, ArenaVoltageStats.WaveSize, 1f) * mode.WaveSize;
+                            if (waveSize != 1f) run.SpawnRemaining = (int)MathF.Ceiling(run.SpawnRemaining * waveSize);
+                        }
                         run.SpawnTimer = 0f;
-                        run.Intermission = 1.25f * ladder.Resolve(tier, ArenaVoltageStats.WaveBreak, 1f);
+                        run.Intermission = 1.25f * ladder.Resolve(tier, ArenaVoltageStats.WaveBreak, 1f) * mode.WaveBreak;
                     }
                 }
                 else if (run.SpawnRemaining > 0)
@@ -77,19 +88,31 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     run.SpawnTimer -= deltaTime;
                     if (run.SpawnTimer <= 0f)
                     {
-                        ScheduleEnemySpawn(world, _arena, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)_random.NextDouble()), FindPlayerPosition(world));
+                        // DAILY: roles come from the day's seeded wave stream.
+                        double roll = (ArenaModeRun.WaveRandom(world) ?? _random).NextDouble();
+                        ScheduleEnemySpawn(world, _arena, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)roll), FindPlayerPosition(world));
                         run.SpawnRemaining--;
-                        run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f) * ladder.Resolve(tier, ArenaVoltageStats.SpawnInterval, 1f);
+                        run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f) * ladder.Resolve(tier, ArenaVoltageStats.SpawnInterval, 1f) * mode.SpawnInterval;
                     }
                 }
-                float styleBonus = world.TryGetComponent<ArenaStyleChainComponent>(entity, out var chain) ? chain.BonusScore : 0f;
-                float scoreMultiplier = 1f;
-                foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
-                    scoreMultiplier = ArenaMetaModules.Resolve(world.GetComponent<ArenaMetaProgressionComponent>(metaEntity), ArenaMetaStats.ScoreMultiplier, 1f);
-                scoreMultiplier *= ladder.ScoreMultiplier(tier);
-                run.Score = (int)(ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus) * scoreMultiplier);
+                if (mode.Scoring == ArenaModeScoring.BossTime)
+                    run.Score = (int)(ArenaModeRun.TryGet(world, out _, out var modeState) ? modeState.BankedScore * ScoreMultiplier(world, tier) : 0f);
+                else
+                {
+                    float styleBonus = world.TryGetComponent<ArenaStyleChainComponent>(entity, out var chain) ? chain.BonusScore : 0f;
+                    run.Score = (int)(ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus) * ScoreMultiplier(world, tier));
+                }
                 world.AddComponent(entity, run);
             }
+        }
+
+        /// <summary>Score multiplier of the run: the SCORE RELAY module (not in fixed-loadout modes) times the VOLTAGE tier's.</summary>
+        internal static float ScoreMultiplier(World world, int tier)
+        {
+            float scoreMultiplier = 1f;
+            foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+                scoreMultiplier = ArenaMetaModules.Resolve(ArenaModeRun.EffectiveMeta(world, world.GetComponent<ArenaMetaProgressionComponent>(metaEntity)), ArenaMetaStats.ScoreMultiplier, 1f);
+            return scoreMultiplier * ArenaVoltage.Ladder.ScoreMultiplier(tier);
         }
 
         public static bool IsGameOver(World world)

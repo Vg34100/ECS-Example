@@ -34,7 +34,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
                 if (run.Wave < 5 || run.Wave % 5 != 0 || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
-                SpawnBoss(world, _arena, BossForWave(run.Wave), ArenaHardMode.BossesHardAtWave(world, run.Wave));
+                SpawnBoss(world, _arena, ArenaModeRun.BossForWave(world, run.Wave), ArenaHardMode.BossesHardAtWave(world, run.Wave)); // DAILY: the day's order
                 run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
@@ -70,6 +70,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static void UpdateHardLoop(World world, float deltaTime)
         {
             if (ArenaStorySystem.IsInStoryRun(world) || ArenaSandboxTools.IsActive(world)) return;
+            if (ArenaModeRun.Current(world).Bosses == ArenaModeBosses.Rush) return; // BOSS RUSH ends with the fifth boss
             bool bossUp = HasBoss(world);
             foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {

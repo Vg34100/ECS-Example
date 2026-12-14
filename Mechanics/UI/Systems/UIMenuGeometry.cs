@@ -203,6 +203,8 @@ namespace ECS_Base.Mechanics.UI.Systems
         public static Rectangle LoadoutStepper(Rectangle bounds) => new Rectangle(bounds.Center.X - 150, bounds.Y + 526, 300, 56);
         /// <summary>Arcade loadout: the corner button (e.g. CHALLENGES), right of the stepper, under the module row's right end.</summary>
         public static Rectangle LoadoutCorner(Rectangle bounds) => new Rectangle(bounds.X + 928, bounds.Y + 526, 170, 56);
+        /// <summary>Arcade loadout: the side stepper (e.g. the game MODE), left of the main stepper, under the module row's left half.</summary>
+        public static Rectangle LoadoutSideStepper(Rectangle bounds) => new Rectangle(bounds.X + 120, bounds.Y + 526, 322, 56);
         /// <summary>Width of the clickable arrow zone at each end of a stepper.</summary>
         public const int StepperArrowWidth = 44;
         /// <summary>BEGIN ENDLESS RUN / LAUNCH MISSION.</summary>

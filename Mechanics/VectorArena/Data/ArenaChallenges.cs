@@ -84,6 +84,10 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             Run("echo-40-unhit-v3", Reward(ArenaShip.Echo), 2, Counters.UnhitKills, 40, "Destroy 40 enemies in a row without taking a hit at VOLTAGE 3+.", 3),
             Run("anchor-hard-boss", Reward(ArenaShip.Anchor), 2, Counters.HardBosses, 1, "Defeat a HARD MODE boss (wave 30+, or any boss at VOLTAGE 5+)."),
             Run("tether-25-rewrites-v4", Reward(ArenaShip.Tether), 2, Counters.Rewrites, 25, "REWRITE 25 enemies in one run at VOLTAGE 4+.", 4),
+
+            // ---- Arcade modes (ArenaModes: reward ids "mode.<Mode>") ----
+            Run("mode-boss-rush-2-bosses", "mode.BossRush", 1, Counters.Bosses, 2, "Defeat two bosses in one run (the wave 10 boss)."),
+            Run("mode-blitz-wave-15", "mode.Blitz", 1, Counters.Wave, 15, "Reach wave 15."),
         });
 
         public static readonly string[] BandNames = { "FIRST RUNS", "VOLTAGE 1-3", "VOLTAGE 4+" };

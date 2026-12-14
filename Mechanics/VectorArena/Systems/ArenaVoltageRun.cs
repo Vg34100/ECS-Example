@@ -68,7 +68,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (ArenaStorySystem.IsInStoryRun(world) || ArenaSandboxTools.IsActive(world)) return 0;
             foreach (var entity in world.Query<ArenaRunComponent, DifficultyTierComponent>())
                 return ArenaVoltage.Ladder.Clamp(world.GetComponent<DifficultyTierComponent>(entity).Tier);
-            return SelectedTier();
+            return ArenaModeRun.TierFor(ArenaModeRun.PendingMode(world), SelectedTier()); // DAILY: always tier 0
         }
 
         /// <summary>A stat at the current run's tier.</summary>
@@ -81,11 +81,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, new DifficultyTierComponent(ArenaVoltage.Ladder.Clamp(tier)));
         }
 
-        /// <summary>A run without a tier yet (restart straight into gameplay) takes the selected tier.</summary>
+        /// <summary>A run without a tier yet (restart straight into gameplay) takes the selected mode and tier (DAILY: tier 0).</summary>
         public static void EnsureTier(World world, Entity runEntity)
         {
+            ArenaModeRun.Ensure(world, runEntity);
             if (!world.HasComponent<DifficultyTierComponent>(runEntity))
-                world.AddComponent(runEntity, new DifficultyTierComponent(SelectedTier()));
+                world.AddComponent(runEntity, new DifficultyTierComponent(ArenaModeRun.TierFor(ArenaModeRun.PendingMode(world), SelectedTier())));
         }
 
         /// <summary>Cards a level-up offers (NARROW CHOICE: 2).</summary>
@@ -103,6 +104,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public static bool CheckCleared(World world, bool bossAlive)
         {
             if (bossAlive || ArenaStorySystem.IsInStoryRun(world) || IsUnranked(world)) return false;
+            if (!ArenaModeRun.Current(world).UnlocksVoltage) return false; // only ARCADE runs clear tiers
             foreach (var entity in world.Query<ArenaRunComponent, DifficultyTierComponent>().ToList())
             {
                 var run = world.GetComponent<ArenaRunComponent>(entity);
@@ -132,29 +134,44 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         /// <summary>
-        /// Arcade game over: the CORE reward (scaled by the tier), the best score (overall in the meta save, per tier in the
-        /// arcade save). An unranked (sandbox) run pays nothing and records nothing. Returns true when saves must be written.
+        /// Arcade game over: the CORE reward (the mode's share of the formula, scaled by the tier) and the record: ARCADE's
+        /// best overall (meta save) and per tier (arcade save), the DAILY's best for its day, other modes' best per mode.
+        /// An unranked (sandbox) run or a DAILY practice run pays nothing and records nothing. Returns true when saves must
+        /// be written.
         /// </summary>
         public static bool SettleRun(World world, ref ArenaMetaProgressionComponent meta, int baseReward)
         {
             meta.RunRewarded = true;
-            bool unranked = IsUnranked(world);
+            bool ranked = !IsUnranked(world) && !ArenaModeRun.IsPractice(world);
             int tier = ActiveTier(world);
-            meta.LastRunReward = unranked ? 0 : ArenaVoltage.Ladder.ScaleReward(baseReward, tier);
-            if (!unranked) Economy.Systems.CurrencyWallet.Earn(ref meta.Currency, meta.LastRunReward);
+            var mode = ArenaModeRun.Mode(world);
+            meta.LastRunReward = ranked ? ArenaVoltage.Ladder.ScaleReward(ArenaModeRun.ScaleCore(world, baseReward), tier) : 0;
+            if (ranked) Economy.Systems.CurrencyWallet.Earn(ref meta.Currency, meta.LastRunReward);
             foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
                 run.IsNewHighScore = false;
-                if (!unranked)
+                if (ranked)
                 {
-                    run.IsNewHighScore = ArenaArcadeProgress.Data.Voltage.RecordScore(tier, run.Score);
-                    if (run.Score > meta.BestScore) meta.BestScore = run.Score;
+                    var data = ArenaArcadeProgress.Data;
+                    switch (mode)
+                    {
+                        case ArenaMode.Arcade:
+                            run.IsNewHighScore = data.Voltage.RecordScore(tier, run.Score);
+                            if (run.Score > meta.BestScore) meta.BestScore = run.Score;
+                            break;
+                        case ArenaMode.Daily:
+                            run.IsNewHighScore = data.Daily.RecordScore(ArenaModeRun.PendingDay(world), run.Score, ArenaModes.DailyHistoryDays);
+                            break;
+                        default:
+                            run.IsNewHighScore = data.RecordModeScore(mode, run.Score);
+                            break;
+                    }
                 }
                 world.AddComponent(runEntity, run);
                 break;
             }
-            return !unranked;
+            return ranked;
         }
 
         /// <summary>Elites (tier 6): rolls a fresh enemy; an elite gets double health and a ring.</summary>
