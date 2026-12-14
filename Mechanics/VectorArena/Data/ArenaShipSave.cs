@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// ship is shared by Story (where it is unlocked) and the Arcade (where it is used too): the story save is campaign
     /// progress and the arcade save is Arcade-only, and vector-arena-meta.json's format is pinned.
     /// { "Version": 1, "Unlocked": ["Needle", ...], "Selected": "Vector", "StoryChecked": true,
-    /// "StoryShipsChecked": ["Needle", "Echo", "Anchor", "Tether"] }. Names are ArenaShip
+    /// "StoryShipsChecked": ["Needle", "Echo", "Anchor", "Tether", "Prism"] } (Prism = the finished campaign was looked at). Names are ArenaShip
     /// names; unknown names are dropped on load.
     /// </summary>
     public sealed class ArenaShipSaveData
@@ -64,6 +64,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             (ArenaShip.Needle, "dark-sector"), (ArenaShip.Echo, "echo"), (ArenaShip.Anchor, "collapse"), (ArenaShip.Tether, "hive"),
         };
+
+        /// <summary>The ship a finished campaign unlocks (PRISM).</summary>
+        public const ArenaShip CampaignShip = ArenaShip.Prism;
+
+        /// <summary>The Story ending: unlocks <see cref="CampaignShip"/> once the campaign is complete. True the first time.</summary>
+        public static bool NoteCampaign(VectorStorySaveData story) => story != null && story.CampaignComplete && Unlock(CampaignShip);
 
         /// <summary>The ships the first migration (StoryChecked, Act II) looked at.</summary>
         private static readonly ArenaShip[] FirstChecked = { ArenaShip.Needle, ArenaShip.Echo, ArenaShip.Anchor };
@@ -141,6 +147,13 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 changed = true;
                 int index = campaign.IndexOf(missionId);
                 if (index >= 0 && StoryProgress.IsCompleted(story, campaign, index) && !data.IsUnlocked(ship)) data.Unlocked.Add(ship.ToString());
+            }
+            // PRISM: a finished campaign (it came after the other ships, so old complete saves get it here, once).
+            if (!looked.Contains(CampaignShip.ToString()))
+            {
+                looked.Add(CampaignShip.ToString());
+                changed = true;
+                if (story.CampaignComplete && !data.IsUnlocked(CampaignShip)) data.Unlocked.Add(CampaignShip.ToString());
             }
             return changed;
         }

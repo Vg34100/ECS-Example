@@ -44,7 +44,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return result;
         }
 
-        /// <summary>Screen 23: one card per ship (PRISM is not listed yet).</summary>
+        /// <summary>Screen 23: one card per ship (six: two rows of three).</summary>
         private static void FillShipMenu(ref UISelectionMenuComponent menu)
         {
             var ships = ArenaShips.All;

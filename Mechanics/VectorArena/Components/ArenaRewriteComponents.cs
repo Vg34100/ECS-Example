@@ -34,6 +34,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public Color Tint;
         /// <summary>A refused rewrite (M11): a cross over the target instead of a ring (it steps out, never fades).</summary>
         public bool Cross;
+        /// <summary>PRISM: a shot split through this ally (a triangle facing <see cref="Rotation"/>, the fan's heading).</summary>
+        public bool Prism;
     }
 
     /// <summary>

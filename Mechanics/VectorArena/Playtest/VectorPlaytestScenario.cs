@@ -29,7 +29,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// grazefill  GRAZE meter starts with this many pips (footage: the dodging bots rarely skim shots, so a payoff can take a minute)
     /// cut     footage: once the Divider is out, break it at segment N (cut:18 = an 18-segment front, an 11-segment back
     ///         half to rewrite), as a kill there would
-    /// ship    fly this ship (vector, needle, echo, anchor, tether), whether or not it is unlocked (footage only; the
+    /// allies  footage: keep N REWRITE allies (allies:3, or allies:3@Tank for a role; default Tank), topped up next to the
+    ///         ship every 2 s (PRISM refraction footage: ship:prism/allies:3)
+    /// ship    fly this ship (vector, needle, echo, anchor, tether, prism), whether or not it is unlocked (footage only; the
     ///         sandboxed save store keeps the selection)
     /// bossphase  footage: skip the boss's pattern ahead N phases (bossphase:2), optionally from second T (bossphase:2@6), one
     ///         skip a second; after the last skip the boss's shield links are cleared and bosshp (if given) applies then
@@ -63,6 +65,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _grazeFilled;
         private bool _applied;
         private ArenaShip? _ship;
+        private int _allies;
+        private ArenaEnemyRole _allyRole = ArenaEnemyRole.Tank;
+        private float _nextAlly;
         private int _cutAt = -1;
         private bool _cut;
         private int _bossPhases;
@@ -134,6 +139,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         break;
                     }
                     case "zoom": scenario.Zoom = Math.Clamp(float.Parse(value, CultureInfo.InvariantCulture), .5f, 6f); break;
+                    case "allies":
+                    {
+                        string[] bits = value.Split('@');
+                        scenario._allies = int.Parse(bits[0], CultureInfo.InvariantCulture);
+                        if (bits.Length > 1) { if (TryEnum(bits[1], out ArenaEnemyRole allyRole)) scenario._allyRole = allyRole; else scenario._problems.Add($"unknown enemy {bits[1]}"); }
+                        break;
+                    }
                     case "ship": if (TryEnum(value, out ArenaShip ship)) scenario._ship = ship; else scenario._problems.Add($"unknown ship {value}"); break;
                     case "challenges":
                         if (string.Equals(value, "fresh", StringComparison.OrdinalIgnoreCase)) scenario._freshChallenges = true;
@@ -289,6 +301,17 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     world.AddComponent(boss, bossStats);
                     yield return $"scenario boss health x{_bossHealth:0.###}";
                 }
+            if (_allies > 0 && time >= _nextAlly && ArenaPrism.LivingAllies(world) < _allies)
+            {
+                _nextAlly = time + 2f;
+                float angle = time * 2.3f;
+                var unit = ArenaRunSystem.SpawnEnemyAt(world, _allyRole, playerCenter + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * 80f);
+                if (unit != null)
+                {
+                    ArenaRewrite.Complete(world, player, unit);
+                    yield return $"scenario ally {_allyRole} #{unit.Id} rewritten";
+                }
+            }
             if (_levelUpEvery > 0f && time >= _nextLevelUp && world.TryGetComponent<ArenaExperienceComponent>(player, out var experience) && !experience.Choosing)
             {
                 for (int i = Math.Max(0, experience.Required - experience.Current); i > 0; i--) ArenaPickupSystem.AddExperience(world, player);

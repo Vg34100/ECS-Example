@@ -7,7 +7,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 {
     /// <summary>
     /// Arcade challenges (approved 2026-12-04: "CORE buys power, challenges unlock toys"). Every Arcade weapon and ability
-    /// except the starters is unlocked by one challenge, and every ship (PRISM excluded) can also be earned in the Arcade.
+    /// except the starters is unlocked by one challenge, and every ship can also be earned in the Arcade.
     /// Bands: 0 = first runs (VOLTAGE 0), 1 = mid (bosses, VOLTAGE 1-3), 2 = late (VOLTAGE 4-5+). Each challenge teaches
     /// or fits what it unlocks. Numbers are untuned and all live here. Challenges only count in ranked Arcade runs.
     /// Ids are save keys (vector_challenges.json): never rename one that shipped.
@@ -84,6 +84,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             Run("echo-40-unhit-v3", Reward(ArenaShip.Echo), 2, Counters.UnhitKills, 40, "Destroy 40 enemies in a row without taking a hit at VOLTAGE 3+.", 3),
             Run("anchor-hard-boss", Reward(ArenaShip.Anchor), 2, Counters.HardBosses, 1, "Defeat a HARD MODE boss (wave 30+, or any boss at VOLTAGE 5+)."),
             Run("tether-25-rewrites-v4", Reward(ArenaShip.Tether), 2, Counters.Rewrites, 25, "REWRITE 25 enemies in one run at VOLTAGE 4+.", 4),
+            Run("prism-40-allied-kills-v3", Reward(ArenaShip.Prism), 2, ArenaShipTuning.PrismChallengeCounter, 40, "Destroy 40 enemies in one run while 3 REWRITE allies are alive, at VOLTAGE 3+.", 3),
         });
 
         public static readonly string[] BandNames = { "FIRST RUNS", "VOLTAGE 1-3", "VOLTAGE 4+" };

@@ -140,6 +140,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new RadialImpulseSystem());
             systemManager.AddSystem(new VortexForceSystem());
             systemManager.AddSystem(new TimedCombatModifierSystem());
+            systemManager.AddSystem(new ArenaPrismSystem()); // PRISM: allies are lenses; beams/blasts fan out of them (before they resolve)
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));
             systemManager.AddSystem(new ArenaAttachedHazardSystem());
@@ -171,6 +172,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DamageFlashSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new ProjectileTravelSystem());
+            // PRISM REFRACTION: shots crossing an ally lens split into a fan, before hits resolve.
+            systemManager.AddSystem(new ProjectileRefractionSystem(ArenaPrism.IsSuspended, ArenaPrism.SpawnSide, ArenaPrism.ScaleParent, ArenaPrism.OnRefracted));
             systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
             // Act III: the Chorus writes your allies back (enemy channel); right after CombatSystem, whose hit events break it.
             systemManager.AddSystem(new ECS_Base.Mechanics.Conversion.Systems.RewriteCasterSystem(ArenaRewriteCasters.IsSuspended,

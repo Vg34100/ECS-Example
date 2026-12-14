@@ -161,12 +161,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             record.SelectedTier = 2;
             record.RecordScore(0, 48210); record.RecordScore(1, 39575); record.RecordScore(2, 27140); record.RecordScore(3, 9860);
             PrepareChallenges();
-            // Ships: two found, one still locked (ANCHOR), TETHER locked until Act III, NEEDLE flying.
+            // Ships: NEEDLE, ECHO and PRISM found, ANCHOR and TETHER still locked (their challenges show), PRISM flying.
             if (ArenaShipProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
             {
                 ArenaShipProgress.Unlock(ArenaShip.Needle);
                 ArenaShipProgress.Unlock(ArenaShip.Echo);
-                ArenaShipProgress.Select(ArenaShip.Needle);
+                ArenaShipProgress.Unlock(ArenaShip.Prism);
+                ArenaShipProgress.Select(ArenaShip.Prism);
             }
         }
 

@@ -423,6 +423,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             int paidBefore = record.BonusMask;
             int bonuses = StoryProgress.BonusesFor(shipsLeft, mission.Lives, story.Elapsed, mission.ParSeconds);
             int earnedSP = StoryProgress.Complete(save, Campaign, story.Mission, story.Elapsed, bonuses);
+            if (ArenaShipProgress.NoteCampaign(save)) Console.WriteLine("[ship] Prism unlocked: the campaign is complete");
             CurrencyWallet.Earn(ref story.SkillPoints, earnedSP);
             StoryProgress.WriteUpgrades(save, story);
             StoryProgress.Persist();
