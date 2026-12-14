@@ -31,6 +31,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         private int _height;
         private int _verifyCursor;
         private DigArtStyleKind? _style;
+        private DigBackdropVariant _backdrop;
 
         public int ChunkColumns { get; private set; }
         public int ChunkRows { get; private set; }
@@ -66,14 +67,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
         /// <summary>Brings the buffers up to date and clears the world's dirty flags (caller writes the component back).
         /// Returns true if anything was re-shaded.</summary>
-        public bool Sync(ref DigWorldComponent world, IDigArtStyle style)
+        public bool Sync(ref DigWorldComponent world, IDigArtStyle style, DigBackdropVariant backdrop = DigBackdropVariant.Off)
         {
             var timer = Stopwatch.StartNew();
             world.EnsureDirtyChunks();
             LastWasFullRebuild = false;
 
             bool layoutChanged = _cellsRef != world.Cells || _wallsRef != world.WallCells ||
-                                 _width != world.Width || _height != world.Height || _style != style.Kind;
+                                 _width != world.Width || _height != world.Height || _style != style.Kind || _backdrop != backdrop;
             if (layoutChanged)
             {
                 Allocate(world);
@@ -82,6 +83,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 for (int i = 0; i < _shadeRects.Length; i++)
                     _shadeRects[i] = GetChunkRect(i);
                 _style = style.Kind;
+                _backdrop = backdrop;
                 LastWasFullRebuild = true;
             }
             else
@@ -101,7 +103,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 }
             }
 
-            var context = new DigShadeContext(world.Cells, world.WallCells, _field.Values, world.Width, world.Height, world.SurfaceY, world.Seed, world.FixedBiome);
+            var context = new DigShadeContext(world.Cells, world.WallCells, _field.Values, world.Width, world.Height, world.SurfaceY, world.Seed, world.FixedBiome, backdrop);
             LastContext = context;
             int chunks = 0, pixels = 0;
             for (int i = 0; i < _shadeRects.Length; i++)

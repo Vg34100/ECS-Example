@@ -40,7 +40,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 return;
 
             bool wasDirty = digWorld.TextureDirty;
-            _raster.Sync(ref digWorld, style);
+            _raster.Sync(ref digWorld, style, DigPresentation.Get(world).Backdrop);
             if (wasDirty)
                 world.AddComponent(worldEntity, digWorld);
 

@@ -105,10 +105,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         public readonly int Seed;
         /// <summary>A shift level's own biome (null = depth bands): use <see cref="BiomeAt"/>, never the bands directly.</summary>
         public readonly ECS_Base.Mechanics.Dig.Data.DigBiome FixedBiome;
+        /// <summary>Background treatment for back walls (DigBackdrops; Off = the style's own).</summary>
+        public readonly DigBackdropVariant Backdrop;
 
-        public DigShadeContext(byte[] cells, byte[] walls, byte[] field, int width, int height, int surfaceY, int seed, ECS_Base.Mechanics.Dig.Data.DigBiome fixedBiome = null)
+        public DigShadeContext(byte[] cells, byte[] walls, byte[] field, int width, int height, int surfaceY, int seed, ECS_Base.Mechanics.Dig.Data.DigBiome fixedBiome = null, DigBackdropVariant backdrop = DigBackdropVariant.Off)
         {
             FixedBiome = fixedBiome;
+            Backdrop = backdrop;
             Cells = cells;
             Walls = walls;
             Field = field;
