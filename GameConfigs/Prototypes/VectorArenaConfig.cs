@@ -201,6 +201,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaRunSystem(arena));
             systemManager.AddSystem(new ArenaBossSystem(arena));
             systemManager.AddSystem(new ArenaChallengeSystem()); // Arcade challenges: after the boss system (boss defeated = it was up and is gone)
+            systemManager.AddSystem(new ArenaModeSystem()); // Arcade modes: BLITZ clock, BOSS RUSH banking / level-ups (after bosses and challenges)
             systemManager.AddSystem(new ScaleWithHealthSystem());
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
             systemManager.AddSystem(new CampaignDialogueSystem());

@@ -44,7 +44,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             var watch = world.GetComponent<ArenaChallengeWatchComponent>(runEntity).Watch;
             if (watch.Ended) return;
-            bool counting = !ArenaVoltageRun.IsUnranked(world);
+            // Modes: only those whose waves and bosses mean what the challenges say (ARCADE, a ranked DAILY).
+            bool counting = !ArenaVoltageRun.IsUnranked(world) && ArenaModeRun.Current(world).CountsChallenges && !ArenaModeRun.IsPractice(world);
             Observe(world, run, challengeRun.Run, watch, counting, deltaTime);
             if (counting) Check(world, challengeRun.Run);
             if (run.IsGameOver)
@@ -145,7 +146,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool bossUp = ArenaBossSystem.HasBoss(world);
             if (watch.BossUp && !bossUp && alive && !run.IsGameOver && run.BossSpawnedWave >= 5)
             {
-                var kind = ArenaBossSystem.BossForWave(run.BossSpawnedWave);
+                var kind = ArenaModeRun.BossForWave(world, run.BossSpawnedWave);
                 Add(ArenaChallenges.Counters.Boss(kind));
                 Add(ArenaChallenges.Counters.Bosses);
                 if (ArenaHardMode.BossesHardAtWave(world, run.BossSpawnedWave)) Add(ArenaChallenges.Counters.HardBosses);
@@ -161,7 +162,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var challenge in done)
             {
                 if (ArenaChallenges.TryDecode(challenge.RewardId, out _, out _, out var ship) && ship.HasValue) ArenaShipProgress.Unlock(ship.Value);
-                Console.WriteLine($"[challenge] completed {challenge.Id}: {ArenaChallenges.RewardName(challenge.RewardId)} unlocked");
+                Console.WriteLine($"[challenge] completed {challenge.Id}: {ArenaModes.RewardName(challenge.RewardId)} unlocked");
                 EnqueueToast(world, challenge.Id);
             }
             VectorAudioService.PlayUpgrade();
@@ -204,7 +205,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (challenge != null)
                 {
                     card.Kicker = "CHALLENGE COMPLETE";
-                    card.Title = ArenaChallenges.RewardName(challenge.RewardId) + " UNLOCKED";
+                    card.Title = ArenaModes.RewardName(challenge.RewardId) + " UNLOCKED";
                     card.Subtitle = challenge.Text;
                     card.Accent = ArenaMetaSystem.RewardColor(challenge.RewardId);
                     card.Alpha = ToastAlpha(queue.Time);

@@ -998,6 +998,9 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (menu.Entries != null && menu.Entries.Length > 10)
                     DrawLoadoutStepper(spriteBatch, font, menu, 10, UIMenuGeometry.LoadoutStepper(menu.Bounds));
                 if (!string.IsNullOrEmpty(menu.LoadoutCornerLabel)) DrawLoadoutCorner(spriteBatch, font, menu);
+                if (menu.LoadoutSideStepperIndex >= 0)
+                    DrawStepperCard(spriteBatch, font, UIMenuGeometry.LoadoutSideStepper(menu.Bounds), menu.SelectedIndex == menu.LoadoutSideStepperIndex,
+                        menu.LoadoutSideStepperLabel, menu.LoadoutSideStepperDetail, menu.LoadoutSideStepperAccent, menu.LoadoutSideStepper);
             }
             DrawHintRow(spriteBatch, font, menu.Hints, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 32), TextAlignment.Center);
         }
@@ -1037,20 +1040,23 @@ namespace ECS_Base.Mechanics.UI.Systems
         /// <summary>A left/right stepper card: arrows at both ends (a lock instead of the right arrow when the next value is locked).</summary>
         private void DrawLoadoutStepper(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, int index, Rectangle rect)
         {
-            bool selected = menu.SelectedIndex == index;
-            bool hover = rect.Contains(UIScaling.MenuPointer(InputDevices.Mouse().Position));
             Color accent = menu.EntryPreviewColors != null && menu.EntryPreviewColors.Length > index ? menu.EntryPreviewColors[index] : new Color(255, 176, 84);
+            string detail = menu.Details != null && menu.Details.Length > index ? menu.Details[index] : null;
+            DrawStepperCard(spriteBatch, font, rect, menu.SelectedIndex == index, menu.Entries[index], detail, accent, menu.Stepper);
+        }
+
+        private void DrawStepperCard(SpriteBatch spriteBatch, SpriteFont font, Rectangle rect, bool selected, string label, string detail, Color accent, UIStepperState state)
+        {
+            bool hover = rect.Contains(UIScaling.MenuPointer(InputDevices.Mouse().Position));
             DrawPanel(spriteBatch, rect, selected || hover ? new Color(46, 66, 97, 250) : new Color(25, 28, 39, 232), selected ? Color.White : hover ? new Color(211, 235, 255) : new Color(90, 100, 116));
-            var state = menu.Stepper;
             int arrow = UIMenuGeometry.StepperArrowWidth;
             Color on = selected ? Color.White : new Color(200, 208, 223), off = new Color(70, 78, 94);
             DrawText(spriteBatch, font, "<", new Vector2(rect.X + arrow / 2, rect.Center.Y - (font?.LineSpacing ?? 16) * 1.1f / 2f), state.CanDecrease ? on : off, 1.1f, TextAlignment.Center);
             if (state.NextLocked) DrawLock(spriteBatch, new Vector2(rect.Right - arrow / 2, rect.Center.Y), new Color(150, 158, 176));
             else DrawText(spriteBatch, font, ">", new Vector2(rect.Right - arrow / 2, rect.Center.Y - (font?.LineSpacing ?? 16) * 1.1f / 2f), state.CanIncrease ? on : off, 1.1f, TextAlignment.Center);
-            DrawText(spriteBatch, font, menu.Entries[index], new Vector2(rect.Center.X, rect.Y + 8), selected ? Color.White : accent, .9f, TextAlignment.Center);
-            if (menu.Details != null && menu.Details.Length > index)
+            DrawFittedText(spriteBatch, font, label ?? string.Empty, new Vector2(rect.Center.X, rect.Y + 8), rect.Width - arrow * 2, selected ? Color.White : accent, .9f, TextAlignment.Center);
+            if (!string.IsNullOrEmpty(detail))
             {
-                string detail = menu.Details[index];
                 float scale = .64f, width = UIFonts.Measure(font, detail, scale).X, room = rect.Width - arrow * 2;
                 if (width > room && width > 0f) scale *= room / width;
                 DrawText(spriteBatch, font, detail, new Vector2(rect.Center.X, rect.Y + 34), new Color(176, 186, 204), scale, TextAlignment.Center);

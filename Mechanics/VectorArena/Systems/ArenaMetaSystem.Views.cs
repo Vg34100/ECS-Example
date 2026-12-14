@@ -91,6 +91,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(126, 225, 246), new Color(255, 214, 114), Color.White };
                     AppendShipHero(ref menu, LoadoutShipEntryStory); // entry 6
                     menu.LoadoutCornerLabel = string.Empty; // challenges are Arcade only
+                    menu.LoadoutSideStepperIndex = -1; // so are modes
                 }
                 else
                 {
@@ -102,9 +103,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", $"{meta.Currency} CORE", "Launch this endless run." };
                     menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None };
                     menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White, new Color(255, 176, 84) };
+                    ApplyDailyKitToLoadout(ref menu, out var dailyShip); // DAILY: the day's fixed kit in the slots
                     FillLoadoutVoltage(ref menu); // entry 10
-                    AppendShipHero(ref menu, LoadoutShipEntryArcade); // entry 11
+                    AppendShipHero(ref menu, LoadoutShipEntryArcade, dailyShip); // entry 11
                     FillLoadoutChallenges(ref menu); // entry 12, the corner button
+                    FillLoadoutMode(ref menu); // entry 13, the MODE stepper left of VOLTAGE (also names the launch button)
                 }
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
@@ -480,18 +483,31 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaRunComponent run = default;
                 foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
                 menu.Visible = run.IsGameOver && !ArenaStorySystem.IsInStoryRun(world);
-                menu.Title = "GAME OVER";
-                menu.Footnote = EndRunFootnote(world);
+                menu.Title = EndRunTitle(world);
+                menu.Footnote = ModeFootnote(world) ?? EndRunFootnote(world);
+                var progressStat = ModeProgressStat(world, run);
                 int unlockedNow = ArenaVoltageRun.UnlockedThisRun(world);
                 string tierLine = unlockedNow > 0 ? $"{ArenaVoltage.TierName(unlockedNow)} UNLOCKED" : null;
                 string challengeLine = ChallengeBanner(ArenaChallengeSystem.CompletedThisRun(world));
                 menu.Banner = tierLine != null && challengeLine != null ? $"{tierLine}  \u00B7  {challengeLine}" : tierLine ?? challengeLine;
                 menu.Entries = new[] { run.Score.ToString("N0"), $"WAVE {run.Wave:00}", $"{run.Kills} KILLS", $"{run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}", $"PEAK x{GetPeakStyle(world)}", $"+{meta.LastRunReward} CORE", "NEW RUN", "MAIN MENU" };
+                menu.Entries[1] = progressStat.value;
                 int endTier = ArenaVoltageRun.ActiveTier(world);
                 int tierBest = ArenaArcadeProgress.Data.Voltage.Best(endTier);
-                menu.Details = new[] { run.IsNewHighScore ? (endTier > 0 ? $"NEW {ArenaVoltage.TierName(endTier)} HIGH SCORE!" : "NEW HIGH SCORE!") : ArenaVoltageRun.IsUnranked(world) ? "SANDBOX RUNS ARE NOT RECORDED" : $"BEST {(endTier > 0 ? tierBest : meta.BestScore):N0}", "WAVE REACHED", "HOSTILES CLEARED", "RUN TIME", "BEST STREAK", $"TOTAL CORE {meta.Currency}", UIKeyHints.Gamepad ? "START" : "R", UIKeyHints.Gamepad ? "B" : "ESC" };
+                string modeBest = ModeBestLine(world, run);
+                menu.Details = new[] { modeBest != null ? modeBest : run.IsNewHighScore ? (endTier > 0 ? $"NEW {ArenaVoltage.TierName(endTier)} HIGH SCORE!" : "NEW HIGH SCORE!") : ArenaVoltageRun.IsUnranked(world) ? "SANDBOX RUNS ARE NOT RECORDED" : $"BEST {(endTier > 0 ? tierBest : meta.BestScore):N0}", "WAVE REACHED", "HOSTILES CLEARED", "RUN TIME", "BEST STREAK", $"TOTAL CORE {meta.Currency}", UIKeyHints.Gamepad ? "START" : "R", UIKeyHints.Gamepad ? "B" : "ESC" };
+                menu.Details[1] = progressStat.label;
                 Entity runEntity = FindRunEntity(world);
-                if (runEntity != null && world.TryGetComponent<ArenaDefeatRecordComponent>(runEntity, out var defeat))
+                if (ArenaModeRun.IsFinished(world, out string finishReason))
+                {
+                    // Ended by the mode's rule, not a death: no "defeated by".
+                    var definition = ArenaModeRun.Current(world);
+                    menu.SideTitle = definition.Name;
+                    menu.SideDetails = "RUN COMPLETE";
+                    menu.SidePreviewShapes = new[] { UIPreviewShape.Star };
+                    menu.SidePreviewColors = new[] { definition.Accent };
+                }
+                else if (runEntity != null && world.TryGetComponent<ArenaDefeatRecordComponent>(runEntity, out var defeat))
                 {
                     menu.SideTitle = defeat.Name;
                     menu.SideDetails = "DEFEATED BY";

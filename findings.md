@@ -302,3 +302,8 @@ This is a short, practical record of recurring failures, their underlying cause,
 ### Arcade challenges never count in unranked runs
 
 - **Rule (2026-12-13):** `ArenaChallengeSystem` only advances challenge counters while `ArenaVoltageRun.IsUnranked` is false (sandbox active or ever opened this run). Any new challenge counter goes through that system's `Observe`, never from sandbox tools.
+
+### Arcade modes: one payout path, one mode per run (2026-12-13)
+
+- **Rule:** ARCADE / DAILY / BOSS RUSH / BLITZ rules are a table (`Data/ArenaModes.cs`); the run's mode is an `ArenaModeRunComponent` on the run entity, set by `ArenaModeRun.Begin` (BEGIN) or `Ensure` (a restart straight into play, called from `ArenaVoltageRun.EnsureTier`). Story and the sandbox never get one and play ARCADE rules. CORE and records still go only through `ArenaVoltageRun.SettleRun` (the mode's `CoreScale`, DAILY practice and the sandbox pay nothing). Only ARCADE clears VOLTAGE tiers; challenges count only in modes with `CountsChallenges` (ARCADE, a ranked DAILY).
+- **Guardrails:** a DAILY draws each kind of roll from its own seeded stream (`RunModes/Data/RunStreams`: "waves", "upgrades"), never from `WorldRandom` alone, or what the player does would shift what comes next. The day's ranked attempt is used (and saved) when the run starts, not when it ends, so quitting cannot buy a retry. A run ended by a mode rule (`ArenaModeRun.Finish`: TIME UP, BOSS RUSH CLEAR) is a game over without a death: results code must not assume a defeat record. BOSS RUSH banks its score in `ArenaModeSystem` after `ArenaRunSystem` has scored the frame, so it writes `run.Score` itself (the last boss ends the run that frame).

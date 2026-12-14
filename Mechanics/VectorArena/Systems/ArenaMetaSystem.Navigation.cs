@@ -74,6 +74,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (command.Down) return 9;
                 return selected;
             }
+            // MODE: the stepper left of the VOLTAGE selector, under the first modules; left/right change the mode.
+            if (selected == LoadoutModeEntry)
+            {
+                if (command.Up) return 3;
+                if (command.Down) return 9;
+                return selected;
+            }
             // CHALLENGES: the corner button right of the selector, under the last modules.
             if (selected == LoadoutChallengesEntry)
             {
@@ -98,6 +105,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 if (selected <= 2) return selected + 3;
                 if (selected == 6 || selected == 7) return LoadoutChallengesEntry;
+                if (selected == 3 || selected == 4 || selected == 8) return LoadoutModeEntry;
                 if (selected >= 3 && selected <= 8) return LoadoutVoltageEntry;
             }
             if (command.Up)
@@ -174,6 +182,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (UIMenuGeometry.LoadoutShop(Screen).Contains(point)) return 8;
                 for (int i = 0; i < 5; i++) if (UIMenuGeometry.LoadoutMeta(Screen, i).Contains(point)) return i + 3;
                 if (UIMenuGeometry.LoadoutStepper(Screen).Contains(point)) return LoadoutVoltageEntry;
+                if (UIMenuGeometry.LoadoutSideStepper(Screen).Contains(point)) return LoadoutModeEntry;
                 if (UIMenuGeometry.LoadoutCorner(Screen).Contains(point)) return LoadoutChallengesEntry;
                 return UIMenuGeometry.LoadoutLaunch(Screen).Contains(point) ? 9 : -1;
             }

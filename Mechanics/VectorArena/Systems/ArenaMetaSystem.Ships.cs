@@ -23,9 +23,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static int LoadoutShipEntry(bool isStory) => isStory ? LoadoutShipEntryStory : LoadoutShipEntryArcade;
 
         /// <summary>Appends the SHIP hero entry (name, rule, colour, outline) as the loadout's last entry.</summary>
-        private static void AppendShipHero(ref UISelectionMenuComponent menu, int index)
+        private static void AppendShipHero(ref UISelectionMenuComponent menu, int index, ArenaShip? shown = null)
         {
-            var ship = ArenaShips.Get(ArenaShipProgress.Selected);
+            var ship = ArenaShips.Get(shown ?? ArenaShipProgress.Selected); // DAILY: the day's ship
             menu.Entries = Pad(menu.Entries, index, string.Empty).Append(ship.Name).ToArray();
             menu.Details = Pad(menu.Details, index, string.Empty).Append(ship.Rule).ToArray();
             menu.EntryPreviewColors = Pad(menu.EntryPreviewColors, index, Color.White).Append(ship.Accent).ToArray();
@@ -34,7 +34,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             outlines[index] = ship.Ship == ArenaShip.Vector ? null : ship.Outline; // VECTOR keeps its filled rounded square
             menu.EntryOutlines = outlines;
             menu.LoadoutHero = true;
-            menu.LoadoutHeroKicker = "SHIP";
+            menu.LoadoutHeroKicker = shown.HasValue ? "DAILY SHIP" : "SHIP";
         }
 
         private static T[] Pad<T>(T[] source, int length, T fill)

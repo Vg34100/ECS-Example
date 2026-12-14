@@ -54,6 +54,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         internal static void ApplyToPlayer(World world, ArenaMetaProgressionComponent meta)
         {
+            // DAILY: the day's fixed ship and kit, no modules (the meta save itself is untouched).
+            var ship = ArenaShipProgress.Selected;
+            if (ArenaModes.Get(ArenaModeRun.PendingMode(world)).FixedLoadout)
+            {
+                var kit = ArenaModeRun.DailyKit(ArenaModeRun.PendingDay(world));
+                meta = ArenaModeRun.EffectiveMeta(world, meta);
+                meta.PrimaryWeapon = kit.Primary; meta.SecondaryWeapon = kit.Secondary; meta.Ability = kit.Ability;
+                ship = kit.Ship;
+            }
             foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);
@@ -70,7 +79,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 stats.Health = stats.MaxHealth;
                 world.AddComponent(player, weapon);
                 world.AddComponent(player, stats);
-                ArenaShips.Apply(world, player, ArenaShipProgress.Selected); // the ship's rule (and its hull change) on top
+                ArenaShips.Apply(world, player, ship); // the ship's rule (and its hull change) on top
                 world.AddComponent(player, new ArenaLoadoutComponent(meta.PrimaryWeapon, meta.SecondaryWeapon, meta.Ability));
                 world.AddComponent(player, new LoadoutSlotsComponent(meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString()));
                 if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = ArenaMetaModules.Resolve(meta, ArenaMetaStats.DashCooldown, .65f); world.AddComponent(player, dash); }

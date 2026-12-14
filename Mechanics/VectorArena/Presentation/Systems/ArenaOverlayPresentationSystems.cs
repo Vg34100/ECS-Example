@@ -93,6 +93,24 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             return hard ? $"HARD  \u00B7  {ArenaVoltage.ShortTierName(tier)}" : ArenaVoltage.TierName(tier);
         }
 
+        /// <summary>The HUD mode tag with the run's mode in front ("BLITZ  ·  VOLTAGE 2", "DAILY PRACTICE"); ARCADE adds nothing.</summary>
+        internal static string RunModeTag(World world)
+        {
+            string tag = ModeTag(ArenaHardMode.InHardLoop(world), ArenaVoltageRun.ActiveTier(world));
+            var mode = ArenaModeRun.Current(world);
+            if (mode.Mode == ArenaMode.Arcade) return tag;
+            string name = ArenaModeRun.IsPractice(world) ? $"{mode.Name} PRACTICE" : mode.Name;
+            return string.IsNullOrEmpty(tag) ? name : $"{name}  \u00B7  {tag}";
+        }
+
+        /// <summary>"WAVE 7", or the boss count in BOSS RUSH ("BOSS 2 / 5").</summary>
+        internal static string WaveLabel(World world, in ArenaRunComponent run)
+        {
+            if (ArenaModeRun.Current(world).Bosses == ArenaModeBosses.Rush && ArenaModeRun.TryGet(world, out _, out var state))
+                return $"BOSS {System.Math.Min(state.BossesBeaten + 1, ArenaModes.RushBosses)} / {ArenaModes.RushBosses}";
+            return $"WAVE {run.Wave}";
+        }
+
         private int _previousStyleCount;
         private float _stylePulse;
         private int _previousScore;
@@ -115,19 +133,26 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaHudTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                text.Text = arcadeHud ? $"WAVE {run.Wave}" : string.Empty;
+                text.Text = arcadeHud ? WaveLabel(world, run) : string.Empty;
                 world.AddComponent(entity, text);
             }
+            // BLITZ: the clock counts down (red for the last seconds); otherwise it is the run time.
+            float? timeLeft = ArenaModeRun.TimeLeft(world);
             foreach (var entity in world.Query<UITextComponent, ArenaHudTimeTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                text.Text = arcadeHud ? FormatClock(run.ElapsedTime) : string.Empty;
+                text.Text = arcadeHud ? FormatClock(timeLeft.HasValue ? MathF.Ceiling(timeLeft.Value) : run.ElapsedTime) : string.Empty;
+                bool warning = timeLeft.HasValue && timeLeft.Value <= ArenaModes.BlitzWarningSeconds;
+                text.Color = warning ? new Color(255, 110, 104) : timeLeft.HasValue ? new Color(226, 234, 246) : new Color(150, 166, 192);
+                text.Scale = warning && !reducedFlashing ? .9f + .12f * MathF.Max(0f, MathF.Sin(_hudTime * 6.283f)) : timeLeft.HasValue ? 1f : .9f;
                 world.AddComponent(entity, text);
             }
             foreach (var entity in world.Query<UITextComponent, ArenaHudModeTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                text.Text = arcadeHud ? ModeTag(ArenaHardMode.InHardLoop(world), ArenaVoltageRun.ActiveTier(world)) : string.Empty;
+                text.Text = arcadeHud ? RunModeTag(world) : string.Empty;
+                var runMode = ArenaModeRun.Current(world);
+                text.Color = runMode.Mode == ArenaMode.Arcade ? new Color(255, 110, 104) : runMode.Accent; // HARD MODE red; a mode's own colour
                 world.AddComponent(entity, text);
             }
             // End of the first boss loop: "HARD MODE · THE BOSSES RETURN", fading out over its last half second.
@@ -258,7 +283,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 world.AddComponent(entity, text);
             }
             // The mode tag (HARD MODE / VOLTAGE) sits where the boss name goes: while a boss is up it joins the boss tag line.
-            string modeTag = bossShown && !storyRun ? ModeTag(ArenaHardMode.InHardLoop(world), ArenaVoltageRun.ActiveTier(world)) : string.Empty;
+            string modeTag = bossShown && !storyRun ? RunModeTag(world) : string.Empty;
             foreach (var entity in world.Query<UITextComponent, ArenaBossTagTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);

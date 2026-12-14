@@ -88,6 +88,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (ArenaMetaSystem.IsHomeOpen(world) || ArenaRunSystem.IsGameOver(world)) return;
             _decided = true;
             if (ArenaStorySystem.IsInStoryRun(world) || ArenaStorySystem.IsActive(world)) return;
+            if (!ArenaModes.Get(ArenaModeRun.PendingMode(world)).AllowsTutorial) return; // DAILY / BOSS RUSH / BLITZ never pause for it
             foreach (var debug in world.Query<ArenaDebugSandboxComponent>())
                 if (world.GetComponent<ArenaDebugSandboxComponent>(debug).Active) return;
             int bestScore = 0, currency = 0;

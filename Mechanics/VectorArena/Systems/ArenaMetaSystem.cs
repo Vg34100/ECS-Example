@@ -113,7 +113,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
 
                     int itemCount = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutEntryCount + 1) :
+                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutModeEntry + 1) :
                         meta.FrontEndScreen == ShipScreen ? ArenaShips.Count :
                         meta.FrontEndScreen == ChallengeScreen ? ChallengeCount :
                         meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :
@@ -227,19 +227,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             }
                             else
                             {
-                                if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; PushMenuScreen(ref meta, 2); }
-                                if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; PushMenuScreen(ref meta, 2); }
-                                if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
-                                if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) PushMenuScreen(ref meta, 4);
-                                if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
-                                if (confirm && meta.MenuSelection == LoadoutShipEntryArcade) PushMenuScreen(ref meta, ShipScreen);
+                                // DAILY: the slots and ship show the day's fixed kit and cannot be changed.
+                                bool kitLocked = DailyKitLocked() && (meta.MenuSelection <= 2 || meta.MenuSelection == LoadoutShipEntryArcade);
+                                if (confirm && kitLocked) VectorAudioService.PlayWarning();
+                                else if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; PushMenuScreen(ref meta, 2); }
+                                else if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; PushMenuScreen(ref meta, 2); }
+                                else if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
+                                else if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) PushMenuScreen(ref meta, 4);
+                                else if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
+                                else if (confirm && meta.MenuSelection == LoadoutShipEntryArcade) PushMenuScreen(ref meta, ShipScreen);
                                 else if (confirm && meta.MenuSelection == LoadoutChallengesEntry) PushMenuScreen(ref meta, ChallengeScreen);
-                                if (confirm && meta.MenuSelection == 9)
-                                {
-                                    ArenaVoltageRun.BeginRun(world, ArenaVoltageRun.SelectedTier());
-                                    ApplyToPlayer(world, meta);
-                                    meta.HomeOpen = false;
-                                }
+                                else if (confirm && meta.MenuSelection == 9) TryBeginArcadeRun(world, ref meta); // the selected MODE (refused while locked)
+                                if (meta.MenuSelection == LoadoutModeEntry && selectionBefore == LoadoutModeEntry)
+                                    UpdateLoadoutMode(command, confirm && !mouseClick, mouseClick && pointerSelection == LoadoutModeEntry ? menuPointer : (Point?)null);
                                 if (meta.MenuSelection == LoadoutVoltageEntry && selectionBefore == LoadoutVoltageEntry)
                                     UpdateLoadoutVoltage(ref meta, command, confirm, mouseClick && pointerSelection == LoadoutVoltageEntry ? menuPointer : (Point?)null);
                             }
@@ -402,7 +402,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     cursor.Index = meta.MenuSelection;
                     cursor.Count = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutEntryCount + 1) :
+                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutModeEntry + 1) :
                         meta.FrontEndScreen == ShipScreen ? ArenaShips.Count :
                         meta.FrontEndScreen == ChallengeScreen ? ChallengeCount :
                         meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :

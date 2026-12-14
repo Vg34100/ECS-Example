@@ -45,6 +45,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     ///         weapons and abilities are locked), applied on the first frame
     /// challengefill  footage: start the run with a challenge counter at N (challengefill:kills@55 = five kills from
     ///         SPREAD SHOT's "60 in one run"), several joined with +
+    /// mode    play this Arcade mode (arcade, daily, boss-rush, blitz), unlocked for the footage if it is not (sandboxed save);
+    ///         a DAILY gets the day's ranked attempt back, so the footage shows a ranked run
+    /// timer   footage: a timed mode's clock starts with this many seconds left (timer:12 = BLITZ about to end)
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -74,6 +77,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _freshChallenges, _earlyApplied, _challengeFilled;
         private readonly List<(string counter, int value)> _challengeFill = new List<(string, int)>();
         private float _bossPhaseAt, _nextBossPhase;
+        private ArenaMode? _mode;
+        private float _timer;
+        /// <summary>The Arcade mode this scenario plays (null = whatever is selected).</summary>
+        public ArenaMode? Mode => _mode;
         /// <summary>Footage camera zoom (0 = the game's own).</summary>
         public float Zoom { get; private set; }
         /// <summary>The ship this scenario flies (null = whatever is selected).</summary>
@@ -159,6 +166,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                             else scenario._problems.Add($"bad challengefill {entry}");
                         }
                         break;
+                    case "mode": if (ArenaModes.TryParse(value, out var mode)) scenario._mode = mode; else scenario._problems.Add($"unknown mode {value}"); break;
+                    case "timer": scenario._timer = Math.Max(.1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
             }
@@ -174,6 +183,20 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             {
                 ArenaChallengeProgress.ResetToFresh();
                 yield return "scenario challenges reset (fresh player)";
+            }
+            // Only the running game (autoplay: sandboxed saves); tests share the in-memory progress.
+            if (_mode.HasValue && ArenaArcadeProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
+            {
+                var definition = ArenaModes.Get(_mode.Value);
+                if (!string.IsNullOrEmpty(definition.UnlockReward) && !ArenaModeRun.IsUnlocked(_mode.Value))
+                {
+                    ArenaChallengeProgress.Data.Grant(definition.UnlockReward);
+                    ArenaChallengeProgress.Persist();
+                }
+                if (definition.OneRankedAttemptPerDay) ArenaArcadeProgress.Data.Daily.RankedDay = 0;
+                ArenaModeRun.Select(_mode.Value);
+                ArenaArcadeProgress.Persist();
+                yield return $"scenario mode {definition.Name}";
             }
         }
 
@@ -229,6 +252,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         features.ArcadeWreckage |= _wreckage;
                         return features;
                     });
+                if (_timer > 0f)
+                    foreach (var runEntity in world.Query<ArenaRunComponent, ECS_Base.Mechanics.RunModes.Components.RunCountdownComponent>().ToList())
+                    {
+                        var countdown = world.GetComponent<ECS_Base.Mechanics.RunModes.Components.RunCountdownComponent>(runEntity);
+                        countdown.Remaining = Math.Min(countdown.Remaining, _timer);
+                        world.AddComponent(runEntity, countdown);
+                    }
                 if (_wave > 0)
                     foreach (var runEntity in world.Query<ArenaRunComponent>())
                     {

@@ -50,7 +50,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float distance = toPlayer.Length();
                 foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
                 {
-                    var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                    var meta = ArenaModeRun.EffectiveMeta(world, world.GetComponent<ArenaMetaProgressionComponent>(metaEntity)); // DAILY: no modules
                     pickup.MagnetRange = ArenaMetaModules.Resolve(meta, ArenaMetaStats.MagnetRange, pickup.MagnetRange);
                     if (meta.CampaignMagnetRanks > 0) pickup.MagnetRange = Math.Max(pickup.MagnetRange, 88f + meta.CampaignMagnetRanks * 35f);
                 }
@@ -81,14 +81,25 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return false;
         }
 
-        internal static void AddExperience(World world, Entity player)
+        /// <summary>One XP pickup: the mode's XP per pickup (BLITZ: 2); opens a level-up when the bar fills.</summary>
+        internal static void AddExperience(World world, Entity player) => AddExperience(world, player, ArenaModeRun.Current(world).XpPerPickup);
+
+        /// <summary>BOSS RUSH: a level-up card between bosses (fills the bar and opens the choice).</summary>
+        internal static void GrantLevelUp(World world, Entity player)
+        {
+            if (!world.TryGetComponent<ArenaExperienceComponent>(player, out var experience) || experience.Choosing) return;
+            AddExperience(world, player, Math.Max(1, experience.Required - experience.Current));
+        }
+
+        private static void AddExperience(World world, Entity player, int amount)
         {
             if (!world.TryGetComponent<ArenaExperienceComponent>(player, out var experience)) return;
-            experience.Current++;
+            experience.Current += Math.Max(1, amount);
             if (experience.Current >= experience.Required && !experience.Choosing)
             {
                 experience.Choosing = true;
-                var choices = ArenaProgressionSystem.AvailableUpgrades(world, player);
+                // DAILY: offers come from the day's seeded stream (the same cards for the same picks).
+                var choices = ArenaProgressionSystem.AvailableUpgrades(world, player, ArenaModeRun.UpgradeRandom(world));
                 experience.First = choices[0];
                 experience.Second = choices[1];
                 experience.Third = choices[2];

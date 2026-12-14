@@ -12,7 +12,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
 {
     /// <summary>
     /// Opens a menu screen directly, for footage of screens a bot cannot reach by playing (bot "screen-&lt;key&gt;", and the
-    /// "screens" / "screens-play" tours). Story screens get plausible sandboxed progress (two missions cleared, some SP,
+    /// "screens" / "screens-play" tours). "modes" is the Arcade loadout with the MODE row selected (DAILY, unless the
+    /// scenario picked a mode); in-play "timeup" runs a timed mode's clock out (with --scenario mode:blitz) and "rushclear"
+    /// stages a cleared BOSS RUSH for its results screen (with --scenario mode:boss-rush). Story screens get plausible sandboxed progress (two missions cleared, some SP,
     /// some printer unlocks) so locked and unlocked states both show. Never used by the game itself.
     /// </summary>
     public static class VectorScreenTour
@@ -21,12 +23,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         public static readonly string[] FrontEnd =
         {
             "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
-            "loadout", "voltage", "shop", "ships", "challenges", "weapons", "abilities", // Arcade: before the Story screens (they leave a Story run open)
+            "loadout", "modes", "voltage", "shop", "ships", "challenges", "weapons", "abilities", // Arcade: before the Story screens (they leave a Story run open)
             "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed",
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
-        public static readonly string[] InPlay = { "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-weapons", "sandbox-abilities", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena", "sandbox-features" };
+        public static readonly string[] InPlay = { "timeup", "rushclear", "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-weapons", "sandbox-abilities", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena", "sandbox-features" };
 
         /// <summary>The sandbox menu page each sandbox key opens.</summary>
         public static int SandboxPage(string key) => key switch
@@ -54,7 +56,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "firmware" => 15,
             "debrief" => 14,
             "failed" => 13,
-            "loadout" => 1,
+            "loadout" or "modes" => 1,
             "voltage" => ArenaMetaSystem.VoltageScreen,
             "shop" => 5,
             "ships" => ArenaMetaSystem.ShipScreen,
@@ -71,6 +73,31 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             switch (key)
             {
                 case "pause": ArenaPauseSystem.SetPaused(world, true); return true;
+                case "rushclear":
+                    // Footage of the BOSS RUSH results (with --scenario mode:boss-rush): five bosses banked at plausible times, cleared.
+                    foreach (var run in world.Query<ArenaRunComponent, ArenaModeRunComponent>().ToList())
+                    {
+                        var state = world.GetComponent<ArenaModeRunComponent>(run);
+                        if (state.Mode != ArenaMode.BossRush) continue;
+                        state.BossesBeaten = ArenaModes.RushBosses;
+                        state.BankedScore = new[] { 41f, 66f, 88f, 52f, 70f }.Sum(ArenaModes.RushBossScore);
+                        world.AddComponent(run, state);
+                        var runState = world.GetComponent<ArenaRunComponent>(run);
+                        runState.Wave = 25; runState.BossSpawnedWave = 25; runState.ElapsedTime = 371f; runState.Kills = 64;
+                        runState.Score = (int)(state.BankedScore * ArenaRunSystem.ScoreMultiplier(world, ArenaVoltageRun.ActiveTier(world)));
+                        world.AddComponent(run, runState);
+                        ArenaModeRun.Finish(world, ArenaModeSystem.RushCleared);
+                    }
+                    return true;
+                case "timeup":
+                    // A timed mode's clock runs out on the next live frame (ArenaModeSystem ends the run: TIME UP).
+                    foreach (var run in world.Query<ArenaRunComponent, ECS_Base.Mechanics.RunModes.Components.RunCountdownComponent>().ToList())
+                    {
+                        var countdown = world.GetComponent<ECS_Base.Mechanics.RunModes.Components.RunCountdownComponent>(run);
+                        countdown.Remaining = .02f;
+                        world.AddComponent(run, countdown);
+                    }
+                    return true;
                 case "levelup":
                     foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>().ToList())
                     {
@@ -125,7 +152,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             int screen = FrontEndScreen(key);
             bool arcade = screen == 1 || screen == 2 || screen == 3 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen || screen == ArenaMetaSystem.ShipScreen || screen == ArenaMetaSystem.ChallengeScreen;
             bool story = screen >= 13 && !arcade;
-            if (arcade) { OpenArcadeEconomy(world, screen); return; }
+            if (arcade) { OpenArcadeEconomy(world, screen, key); return; }
             if (story) PrepareStory(world, key);
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
             {
@@ -193,9 +220,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             ArenaChallengeProgress.Persist();
         }
 
-        private static void OpenArcadeEconomy(World world, int screen)
+        private static void OpenArcadeEconomy(World world, int screen, string key = null)
         {
             PrepareArcadeEconomy();
+            if (key == "modes") PrepareModes();
             var ranks = ArenaArcadeProgress.Data.ModuleRanks;
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
             {
@@ -212,12 +240,27 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     meta.PrimaryWeapon = ArenaLoadoutWeapon.SingleShot; meta.SecondaryWeapon = ArenaLoadoutWeapon.RayGun; meta.Ability = ArenaLoadoutAbility.Bomb;
                 }
                 if (screen == 2 || screen == 3) meta.InventorySlot = 0;
-                meta.MenuSelection = screen == 1 ? ArenaMetaSystem.LoadoutVoltageEntry : screen == 5 ? 1
+                meta.MenuSelection = key == "modes" ? ArenaMetaSystem.LoadoutModeEntry : screen == 1 ? ArenaMetaSystem.LoadoutVoltageEntry : screen == 5 ? 1
                     : screen == ArenaMetaSystem.ShipScreen ? (int)ArenaShipProgress.Selected
                     : screen == 2 ? (int)ArenaLoadoutWeapon.Piercer : screen == 3 ? (int)ArenaLoadoutAbility.Shield
                     : screen == ArenaMetaSystem.ChallengeScreen ? 0 : ArenaArcadeProgress.Data.Voltage.SelectedTier;
                 world.AddComponent(entity, meta);
             }
+        }
+
+        /// <summary>
+        /// The MODE row with plausible progress (sandboxed save): BOSS RUSH unlocked with a best, BLITZ still locked, today's
+        /// DAILY attempt ready; DAILY selected unless the scenario already picked a mode.
+        /// </summary>
+        private static void PrepareModes()
+        {
+            if (ArenaArcadeProgress.Store is not ECS_Base.Mechanics.SaveLoad.FileTextSaveStore) return;
+            var data = ArenaArcadeProgress.Data;
+            ArenaChallengeProgress.Data.Grant(ArenaModes.Reward(ArenaMode.BossRush));
+            ArenaChallengeProgress.Persist();
+            data.RecordModeScore(ArenaMode.BossRush, 6420);
+            if (data.SelectedMode == ArenaModes.Get(ArenaMode.Arcade).Key) data.SelectedMode = ArenaModes.Get(ArenaMode.Daily).Key;
+            ArenaArcadeProgress.Persist();
         }
 
         /// <summary>Index of the Codex page whose id is <paramref name="pageId"/> ("enemies", "bosses", ...), 0 if unknown.</summary>

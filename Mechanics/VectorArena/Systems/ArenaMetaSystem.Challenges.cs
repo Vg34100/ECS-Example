@@ -44,6 +44,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>A reward's colour (cards, toast).</summary>
         internal static Color RewardColor(string rewardId)
         {
+            if (ArenaModes.TryDecodeReward(rewardId, out var mode)) return ArenaModes.Get(mode).Accent;
             if (!ArenaChallenges.TryDecode(rewardId, out var weapon, out var ability, out var ship)) return new Color(255, 204, 92);
             if (weapon.HasValue) return ArenaLoadouts.Weapon(weapon.Value).Color;
             if (ability.HasValue) return AbilityColor(ability.Value);
@@ -74,8 +75,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.Title = "CHALLENGES";
             menu.Kicker = "ARCADE";
             menu.UseUpgradeTableLayout = true;
-            menu.Entries = list.Select(c => ArenaChallenges.RewardName(c.RewardId)).ToArray();
-            menu.EntryKickers = list.Select(c => $"{ArenaChallenges.BandNames[Math.Clamp(c.Band, 0, ArenaChallenges.BandNames.Length - 1)]}  ·  {ArenaChallenges.RewardKind(c.RewardId)}").ToArray();
+            menu.Entries = list.Select(c => ArenaModes.RewardName(c.RewardId)).ToArray();
+            menu.EntryKickers = list.Select(c => $"{ArenaChallenges.BandNames[Math.Clamp(c.Band, 0, ArenaChallenges.BandNames.Length - 1)]}  ·  {ArenaModes.RewardKind(c.RewardId)}").ToArray();
             menu.Details = list.Select(ChallengeLine).ToArray();
             menu.EntryPreviewShapes = list.Select(c => RewardShape(c.RewardId)).ToArray();
             menu.EntryPreviewColors = list.Select(c => RewardOwned(c.RewardId) ? RewardColor(c.RewardId) : Color.Lerp(RewardColor(c.RewardId), LockedTint, .55f)).ToArray();
@@ -163,7 +164,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static string ChallengeBanner(string[] completed)
         {
             if (completed == null || completed.Length == 0) return null;
-            var names = completed.Select(id => ArenaChallenges.Book.Get(id)).Where(c => c != null).Select(c => ArenaChallenges.RewardName(c.RewardId)).ToArray();
+            var names = completed.Select(id => ArenaChallenges.Book.Get(id)).Where(c => c != null).Select(c => ArenaModes.RewardName(c.RewardId)).ToArray();
             if (names.Length == 0) return null;
             return names.Length == 1 ? $"{names[0]} UNLOCKED" : $"UNLOCKED {string.Join(", ", names)}";
         }

@@ -36,6 +36,16 @@ namespace ECS_Base.Mechanics.UI.Components
         public string LoadoutCornerLabel;
         public string LoadoutCornerDetail;
         public int LoadoutCornerIndex;
+        /// <summary>
+        /// Loadout layout, optional: a second left/right stepper left of the main one (UIMenuGeometry.LoadoutSideStepper),
+        /// e.g. a game mode: label, a dim line, accent and arrow states, selected when <see cref="SelectedIndex"/> is
+        /// <see cref="LoadoutSideStepperIndex"/>. Not part of <see cref="Entries"/>. Index -1: none.
+        /// </summary>
+        public int LoadoutSideStepperIndex;
+        public string LoadoutSideStepperLabel;
+        public string LoadoutSideStepperDetail;
+        public Color LoadoutSideStepperAccent;
+        public UIStepperState LoadoutSideStepper;
         public int SelectedIndex;
         public bool Visible;
         public bool ShowControls;
@@ -198,6 +208,11 @@ namespace ECS_Base.Mechanics.UI.Components
             LoadoutCornerLabel = string.Empty;
             LoadoutCornerDetail = string.Empty;
             LoadoutCornerIndex = -1;
+            LoadoutSideStepperIndex = -1;
+            LoadoutSideStepperLabel = string.Empty;
+            LoadoutSideStepperDetail = string.Empty;
+            LoadoutSideStepperAccent = Color.White;
+            LoadoutSideStepper = default;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();
             EntryOfferedRanks = System.Array.Empty<int>();

@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using ECS_Base.Mechanics.Difficulty.Data;
 using ECS_Base.Mechanics.Economy.Systems;
+using ECS_Base.Mechanics.RunModes.Data;
 using ECS_Base.Mechanics.SaveLoad;
 using ECS_Base.Mechanics.VectorArena.Components;
 
@@ -10,6 +13,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// <summary>
     /// vector_arcade.json (version 1): meta module ranks and VOLTAGE progress. Kept out of vector-arena-meta.json, whose
     /// format is pinned. { "Version": 1, "ModuleRanks": [8 ints], "UnlockedTier": n, "SelectedTier": n, "BestScores": [11 ints] }.
+    /// Modes (2026-12-13, additive: older files load with ARCADE selected and no mode bests): "SelectedMode": "arcade",
+    /// "ModeBests": { "boss-rush": n, "blitz": n }, "Daily": { "RankedDay": 20261213, "Bests": { "20261213": n } }.
     /// </summary>
     public sealed class ArenaArcadeSaveData
     {
@@ -18,6 +23,22 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>Rank per meta module (index = ArenaMetaUpgrade). 0 = not bought yet.</summary>
         public int[] ModuleRanks { get; set; } = new int[ArenaMetaModules.Count];
         public DifficultyRecord Voltage { get; set; } = new DifficultyRecord();
+        /// <summary>Key of the mode on the loadout's MODE row (ArenaModes key; unknown = ARCADE).</summary>
+        public string SelectedMode { get; set; } = "arcade";
+        /// <summary>Best score per mode key, for modes without their own record (BOSS RUSH, BLITZ). ARCADE uses the VOLTAGE bests.</summary>
+        public Dictionary<string, int> ModeBests { get; set; } = new Dictionary<string, int>();
+        /// <summary>DAILY: the day's ranked attempt and the best per day.</summary>
+        public DailyRecord Daily { get; set; } = new DailyRecord();
+
+        public int ModeBest(ArenaMode mode) => ModeBests != null && ModeBests.TryGetValue(ArenaModes.Get(mode).Key, out int best) ? best : 0;
+
+        /// <summary>Records a finished ranked run of <paramref name="mode"/>. True when it beat the mode's best.</summary>
+        public bool RecordModeScore(ArenaMode mode, int score)
+        {
+            if (score <= ModeBest(mode)) return false;
+            ModeBests[ArenaModes.Get(mode).Key] = score;
+            return true;
+        }
 
         /// <summary>Fixes array lengths and ranges after a load (older/shorter files, hand edits).</summary>
         public void Normalize()
@@ -28,6 +49,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             ModuleRanks = ranks;
             Voltage ??= new DifficultyRecord();
             Voltage.Normalize(ArenaVoltage.Ladder);
+            SelectedMode = ArenaModes.Get(ArenaModes.FromKey(SelectedMode)).Key;
+            ModeBests = (ModeBests ?? new Dictionary<string, int>()).Where(p => p.Value > 0 && ArenaModes.TryParse(p.Key, out _))
+                .GroupBy(p => ArenaModes.Get(ArenaModes.FromKey(p.Key)).Key).ToDictionary(g => g.Key, g => g.Max(p => p.Value));
+            Daily ??= new DailyRecord();
+            Daily.Normalize(ArenaModes.DailyHistoryDays);
         }
 
         private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
