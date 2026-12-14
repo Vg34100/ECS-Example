@@ -63,7 +63,13 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         }
 
         /// <summary>Teleports the player beside the nearest ore pocket (carving a small standing bay if it is sealed in rock).</summary>
-        public static void MoveNearPocket(World world)
+        public static void MoveNearPocket(World world) => MoveNearPocket(world, null, null);
+
+        /// <summary>
+        /// Footage key <c>showcase</c> (the clarity explainer): starts beside the nearest pocket of <paramref name="kind"/>,
+        /// on the side facing the nearest pocket of <paramref name="facing"/> (so the next detour is ahead, not behind).
+        /// </summary>
+        public static void MoveNearPocket(World world, DigPocketKind? kind, DigPocketKind? facing)
         {
             if (!DigWorldUtils.TryGetWorld(world, out var mapEntity, out var map)) return;
             var player = DigCritterSystem.FindTarget(world);
@@ -73,12 +79,24 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             foreach (var e in world.Query<DigOrePocketComponent>())
             {
                 var p = world.GetComponent<DigOrePocketComponent>(e);
+                if (kind.HasValue && p.Kind != kind.Value) continue;
                 float d = Vector2.Distance(p.Center, player.Center);
                 if (d < bestD) { bestD = d; best = p; }
             }
             if (!best.HasValue) return;
             var pocket = best.Value;
             int side = player.Center.X < pocket.Center.X ? -1 : 1;
+            if (facing.HasValue)
+            {
+                float nextD = float.MaxValue;
+                foreach (var e in world.Query<DigOrePocketComponent>())
+                {
+                    var p = world.GetComponent<DigOrePocketComponent>(e);
+                    if (p.Kind != facing.Value) continue;
+                    float d = Vector2.Distance(p.Center, pocket.Center);
+                    if (d < nextD) { nextD = d; side = p.Center.X < pocket.Center.X ? -1 : 1; }
+                }
+            }
             var spot = new Vector2(pocket.Center.X + side * (pocket.Radius + 22), pocket.Center.Y + 4);
             ClearBay(ref map, spot, 9, 9);
             world.AddComponent(mapEntity, map);
@@ -86,6 +104,66 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             var dig = world.GetComponent<DigPlayerComponent>(player.Entity);
             dig.FallStartY = spot.Y - 5;
             dig.Facing = -side;
+            world.AddComponent(player.Entity, dig);
+        }
+
+        /// <summary>
+        /// Footage key <c>arena</c> (biome clips for the clarity pass): carves a 200 x 40 px stone room around the
+        /// player and puts the biome's three new enemies where they do their jobs on camera: TOPSOIL a grub asleep on a
+        /// gold seam, a pilferer, a tick on the ceiling; CAVERNS a mimic on the floor, a spitter at range, a mole in the
+        /// rock over the room; DEEP a slug, a fire bat in the air, a worm in the rock under the floor. Never gameplay.
+        /// </summary>
+        public static void BuildCritterArena(World world)
+        {
+            if (!DigShiftSystem.TryGetLevel(world, out _, out var level) || !DigWorldUtils.TryGetWorld(world, out var mapEntity, out var map)) return;
+            var player = DigCritterSystem.FindTarget(world);
+            if (!player.Exists) return;
+            int cx = Math.Clamp((int)player.Center.X, 120, map.Width - 120), floor = Math.Clamp(player.Bounds.Bottom, 70, map.Height - 40);
+            const int half = 100, height = 40;
+            int top = floor - height;
+            for (int y = top - 6; y <= floor + 6; y++)
+                for (int x = cx - half - 6; x <= cx + half + 6; x++)
+                {
+                    bool inside = x >= cx - half && x <= cx + half && y >= top && y <= floor;
+                    // Bedrock floor (a pacing bot must not dig itself out of shot), with a 4-deep dirt patch in the
+                    // middle it can drill for noise (the listener worm comes for that).
+                    bool patch = Math.Abs(x - cx) <= 16 && y > floor && y <= floor + 4;
+                    var want = inside ? DigCellType.Empty : y > floor ? (patch ? DigCellType.Dirt : DigCellType.Bedrock) : DigCellType.Stone;
+                    if (DigWorldUtils.GetCell(map, x, y) == DigCellType.Bedrock && !inside && want != DigCellType.Empty) continue;
+                    DigWorldUtils.SetCell(ref map, x, y, want);
+                }
+            // Nothing else in the room.
+            foreach (var e in world.Query<DigEnemyComponent, PositionComponent>().ToList())
+            {
+                var at = world.GetComponent<PositionComponent>(e).Value;
+                if (MathF.Abs(at.X - cx) < half + 60 && at.Y > top - 60 && at.Y < floor + 60) world.RemoveEntity(e);
+            }
+            switch (level.BiomeIndex)
+            {
+                case 0:
+                    for (int y = floor - 2; y <= floor; y++) for (int x = cx - 84; x <= cx - 66; x++) DigWorldUtils.SetCell(ref map, x, y, DigCellType.Gold);
+                    for (int x = cx - 84; x <= cx - 66; x++) DigWorldUtils.SetCell(ref map, x, floor - 3, DigCellType.Empty);
+                    DigCritterFactory.Spawn(world, DigEnemyKind.Grub, new Vector2(cx - 74, floor - 3), 1f);
+                    DigCritterFactory.Spawn(world, DigEnemyKind.Thief, new Vector2(cx + 80, floor), 1f);
+                    DigCritterFactory.Spawn(world, DigEnemyKind.Tick, new Vector2(cx + 24, top), 1f);
+                    break;
+                case 1:
+                    DigCritterFactory.Spawn(world, DigEnemyKind.Mimic, new Vector2(cx - 66, floor), 1f);
+                    DigCritterFactory.Spawn(world, DigEnemyKind.Spitter, new Vector2(cx + 88, floor), 1f);
+                    DigCritterFactory.Spawn(world, DigEnemyKind.Mole, new Vector2(cx + 30, top - 14), 1f);
+                    break;
+                default:
+                    DigCritterFactory.Spawn(world, DigEnemyKind.Slug, new Vector2(cx - 70, floor), 1f);
+                    DigCritterFactory.Spawn(world, DigEnemyKind.FireBat, new Vector2(cx + 60, top + 12), 1f);
+                    // The worm waits in a stone pocket beside the room (it tunnels through stone, not bedrock).
+                    for (int y = floor - 30; y <= floor; y++) for (int x = cx + half + 1; x <= cx + half + 40; x++) DigWorldUtils.SetCell(ref map, x, y, DigCellType.Stone);
+                    DigCritterFactory.Spawn(world, DigEnemyKind.Worm, new Vector2(cx + half + 22, floor - 12), 1f);
+                    break;
+            }
+            world.AddComponent(mapEntity, map);
+            world.AddComponent(player.Entity, new PositionComponent(cx - 3, floor - 10));
+            var dig = world.GetComponent<DigPlayerComponent>(player.Entity);
+            dig.FallStartY = floor - 10;
             world.AddComponent(player.Entity, dig);
         }
 

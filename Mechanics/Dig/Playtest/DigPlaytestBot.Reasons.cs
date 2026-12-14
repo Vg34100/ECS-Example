@@ -131,7 +131,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
 
         private void StepReasonsPanel(float time, DigLevelComponent level, BotInput input)
         {
-            if (_panelSince < 0f) { _panelSince = time; _nextPanelAct = time + 1.8f; }
+            if (_panelSince < 0f) { _panelSince = time; _nextPanelAct = time + (_name == "clarity" ? 3.2f : 1.8f); Beat("panel-L" + (level.Level + 1), time); }
             var rows = DigLiftPanel.Choices(level);
             var world = _shiftWorld;
             int gold = 0, hp = 5, maxHp = 5;
@@ -149,7 +149,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             else if (level.Last || load > 0.6f || hp <= 2 || _deepersTaken >= _scenario.Deeper) want = DigLiftChoice.ClockOut;
             else want = DigLiftChoice.GoDeeper;
             // First look at CLOCK OUT (what the haul is worth), then make the call.
-            bool weighing = time < _panelSince + 1.2f && !level.Station;
+            bool weighing = time < _panelSince + (_name == "clarity" ? 2.2f : 1.2f) && !level.Station;
             int index = Math.Max(0, rows.IndexOf(weighing ? DigLiftChoice.ClockOut : want));
             var row = DigLiftPanel.Row(level, index).Center.ToVector2();
             input.MousePosition = Vector2.Lerp(input.MousePosition, row, 0.15f);
@@ -157,6 +157,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             input.Click(row);
             _nextPanelAct = time + 1.4f;
             Console.WriteLine($"[dig-bot] lift: {want} (gold {gold}, load {load:0.00}, hp {hp})");
+            Beat("choice-" + want + "-L" + (level.Level + 1), time, $"gold={gold}");
             if (want == DigLiftChoice.RefillFuel) _refilled = true;
             else if (want == DigLiftChoice.Heal) _healed = true;
             else if (want == DigLiftChoice.GoDeeper) _deepersTaken++;

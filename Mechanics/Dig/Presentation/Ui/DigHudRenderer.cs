@@ -19,7 +19,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
     /// or variant clock), the debt ledger, the tool belt, the work-order prompt, the commissary (shop) and the
     /// manifest (inventory), world markers, notices and the art-style label.
     /// </summary>
-    public sealed class DigHudRenderer
+    public sealed partial class DigHudRenderer
     {
         private readonly DigUiPainter _ui;
         private readonly Action<Matrix> _restart;
@@ -57,6 +57,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 
             Markers(world, run, dig);
             if (!showPanels) return;
+            Clarity(world, run, pos);
 
             Pin(DigHudLayout.IdTag); IdTag(stats, meta); Unpin();
             Pin(DigHudLayout.Satchel); Satchel(dig); Unpin();
@@ -126,8 +127,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             var r = DigHudLayout.Haul;
             _ui.Plate(r, rivets: false);
             int bank = DigReasonsRules.BankValue(dig.Gold, level.Level);
+            float glow = 0f;
+            if (DigClaritySystem.TryGet(world, out var clarity) && !float.IsNaN(clarity.ShownBank)) { bank = (int)MathF.Round(clarity.ShownBank); glow = clarity.BankGlow; }
             _ui.Text("BANK", new Vector2(r.X + 8, r.Y + 6), DigUiPalette.Dim, 1);
-            _ui.Text($"{bank}", new Vector2(r.X + 8, r.Y + 17), DigUiPalette.Gold, 2);
+            // The number ticks up as ore comes in and glows white for a moment.
+            var bankColor = glow > 0f ? Color.Lerp(DigUiPalette.Gold, Color.White, Math.Min(1f, glow * 1.6f)) : DigUiPalette.Gold;
+            _ui.Text($"{bank}", new Vector2(r.X + 8, r.Y + 17 - (glow > 0.45f ? 1 : 0)), bankColor, 2);
             bool heavy = DigHeavyPocketsSystem.IsOn(world);
             float load = DigReasonsRules.Load(dig);
             int slow = (int)MathF.Round((1f - DigReasonsRules.SpeedFactor(load)) * 100f);
@@ -171,10 +176,16 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 string tag = level.Station ? "STATION" : !level.Last && DigShiftRules.IsStation(level.Level + 1) ? "NEXT: STATION" : string.Empty;
                 if (tag.Length > 0) _ui.Font.DrawRight(_ui.Batch, tag, new Vector2(lcd.Right - 10, line.Y), level.Station ? DigUiPalette.Mint : amber, 2, glow);
                 var tremor = DigTremorPressure.WristText(world);
+                var at = new Vector2(lcd.X + 10, lcd.Y + 60);
+                var countdown = tremor == null ? DigTremorPressure.Countdown(world) : null;
+                if (countdown.HasValue)
+                {
+                    TremorCountdown(at, lcd.Right - 10, countdown.Value, countdown.Value < 10f && ((int)(run.Time * 3f) & 1) == 0 ? Color.White : amber, glow);
+                    return;
+                }
                 var objective = tremor ?? DigShiftSystem.ObjectiveText(world);
                 bool urgent = dig.CarryingRelic || tremor != null;
                 Color oc = urgent && ((int)(run.Time * 2f) & 1) == 0 ? Color.White : amber;
-                var at = new Vector2(lcd.X + 10, lcd.Y + 60);
                 _ui.Font.Draw(_ui.Batch, objective, at, oc, DigUiPainter.FitScale(objective, lineWidth, 2), glow);
                 return;
             }
@@ -425,6 +436,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             _ui.Paper(paper, 1f, DigLiftPanel.InfoLine);
             int descended = level.Level + 1;
             int bonus = DigShiftRules.DepthBonus(dig.Gold, descended);
+            // The haul is counted in as the panel opens (carried, bonus, total roll up together).
+            float count = DigClaritySystem.TryGet(world, out var clarity) ? Math.Clamp(clarity.PanelOpenFor / DigClarityRules.PanelCountTime, 0f, 1f) : 1f;
+            count = 1f - (1f - count) * (1f - count);
+            int Counted(int v) => (int)MathF.Round(v * count);
             int y = paper.Y + 7;
             var labelInk = new Color(110, 96, 84);
             var gold = new Color(170, 110, 20);
@@ -437,9 +452,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 _ui.Font.DrawRight(_ui.Batch, value, new Vector2(paper.Right - 14, y + (scale == 1 ? 4 : 0)), c, scale);
                 y += DigLiftPanel.InfoLine;
             }
-            Line("CARRYING", $"{dig.Gold} GOLD  {dig.Iron} IRON{(dig.CarryingRelic ? "  RELIC" : "")}", gold);
-            Line($"DEPTH BONUS {descended}X{(int)MathF.Round(DigShiftRules.DepthBonusPerLevel * 100f)}%", $"+{bonus} GOLD", bonus > 0 ? green : DigUiPalette.PaperInk);
-            Line("CLOCK OUT BANKS", $"{dig.Gold + bonus} GOLD", green);
+            Line("CARRYING", $"{Counted(dig.Gold)} GOLD  {Counted(dig.Iron)} IRON{(dig.CarryingRelic ? "  RELIC" : "")}", gold);
+            Line($"DEPTH BONUS {descended}X{(int)MathF.Round(DigShiftRules.DepthBonusPerLevel * 100f)}%", $"+{Counted(bonus)} GOLD", bonus > 0 ? green : DigUiPalette.PaperInk);
+            Line("CLOCK OUT BANKS", $"{Counted(dig.Gold + bonus)} GOLD", green);
+            if (!level.Last) Line("GO DEEPER RISKS", $"{Counted(dig.Gold)} GOLD IF YOU DIE", DigUiPalette.Stamp);
             if (level.Last) Line("NEXT", "THE OLD WORKS: LOCKED", labelInk);
             else
             {
@@ -450,7 +466,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 
             var rows = DigLiftPanel.Choices(level);
             for (int i = 0; i < rows.Count; i++)
-                _ui.MenuRow(DigLiftPanel.Row(level, i), DigLiftPanel.Label(rows[i], level), i == level.PanelIndex);
+                _ui.MenuRow(DigLiftPanel.Row(level, i), DigLiftPanel.Label(rows[i], level, dig.Gold + bonus, dig.Gold), i == level.PanelIndex);
             _ui.TextCentered("W/S  ENTER TO CHOOSE    ESC TO CLOSE", new Vector2(f.Center.X, f.Bottom - 16), DigUiPalette.Dim, 1);
             if (level.PanelNoticeTime > 0f && !string.IsNullOrEmpty(level.PanelNotice))
                 Notice(level.PanelNotice.ToUpperInvariant(), f.Bottom + 24, Math.Min(1f, level.PanelNoticeTime * 2f));

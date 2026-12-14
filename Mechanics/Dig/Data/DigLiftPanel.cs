@@ -15,8 +15,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>Header plate (title at scale 3), level band, work-order paper, rows, footer hint.</summary>
         public const int Width = 580, Header = 37, BandTop = 46, BandHeight = 28, InfoTop = 92, InfoLine = 26, PaperPad = 8, RowGap = 16, RowHeight = 48, RowInner = 42, Footer = 34;
 
-        /// <summary>Info lines on the work order: carrying, depth bonus, clock-out total, next (+ fuel / suit at a station).</summary>
-        public static int InfoLines(DigLevelComponent level) => level.Station ? 5 : 4;
+        /// <summary>Info lines on the work order: carrying, depth bonus, clock-out total, what going deeper risks (not on the
+        /// last level), next (+ fuel / suit at a station).</summary>
+        public static int InfoLines(DigLevelComponent level) => (level.Station ? 5 : 4) + (level.Last ? 0 : 1);
 
         private static int RowsTop(DigLevelComponent level) => InfoTop + InfoLines(level) * InfoLine + PaperPad + RowGap;
 
@@ -60,6 +61,14 @@ namespace ECS_Base.Mechanics.Dig.Data
             var frame = Frame(level);
             return new Rectangle(frame.X + 40, frame.Y + RowsTop(level) + index * RowHeight, frame.Width - 80, RowInner);
         }
+
+        /// <summary>The row label with the stakes on it: CLOCK OUT shows what it banks, GO DEEPER what it carries down.</summary>
+        public static string Label(DigLiftChoice choice, DigLevelComponent level, int bank, int risk) => choice switch
+        {
+            DigLiftChoice.GoDeeper => $"GO DEEPER: RISK {risk} GOLD",
+            DigLiftChoice.ClockOut => $"CLOCK OUT: BANK {bank} GOLD",
+            _ => Label(choice, level),
+        };
 
         public static string Label(DigLiftChoice choice, DigLevelComponent level) => choice switch
         {

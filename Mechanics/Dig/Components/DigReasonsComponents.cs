@@ -29,6 +29,10 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int OreCellsLeft;
         public float RecountTimer;
         public bool Gem;
+        /// <summary>Gold its ore is worth now (recounted with OreCellsLeft; the hint and callout show it) and the first
+        /// recount of it (the pocket's full worth as the map really is).</summary>
+        public int ValueLeft;
+        public int ValueStart;
 
         public bool MinedOut => OreCellsLeft <= OreCells / 6;
     }

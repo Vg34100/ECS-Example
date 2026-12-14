@@ -116,6 +116,61 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
             return rows;
         }
 
+        /// <summary>
+        /// Doubles a mask with Scale2x (EPX): each pixel becomes 2x2, and corners copy a neighbour where two neighbours
+        /// agree, so diagonals stay smooth instead of turning into stair blocks. Same legend, same pixel grid.
+        /// </summary>
+        public static string[] Scale2x(string[] mask)
+        {
+            int w = DigSpriteBank.MaskWidth(mask), h = mask.Length;
+            char At(int x, int y) => x < 0 || y < 0 || x >= w || y >= h || x >= mask[y].Length ? '.' : mask[y][x];
+            var rows = new char[h * 2][];
+            for (int i = 0; i < rows.Length; i++) rows[i] = new char[w * 2];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    char p = At(x, y), a = At(x, y - 1), b = At(x + 1, y), c = At(x - 1, y), d = At(x, y + 1);
+                    rows[y * 2][x * 2] = c == a && c != d && a != b ? a : p;
+                    rows[y * 2][x * 2 + 1] = a == b && a != c && b != d ? b : p;
+                    rows[y * 2 + 1][x * 2] = d == c && d != b && c != a ? c : p;
+                    rows[y * 2 + 1][x * 2 + 1] = b == d && b != a && d != c ? d : p;
+                }
+            var result = new string[rows.Length];
+            for (int i = 0; i < rows.Length; i++) result[i] = new string(rows[i]);
+            return result;
+        }
+
+        /// <summary>Scales a mask by a whole factor (1 = itself, 2 = <see cref="Scale2x"/>, 4 = twice).</summary>
+        public static string[] Scale(string[] mask, int factor)
+        {
+            var m = mask;
+            for (int f = factor; f >= 2; f /= 2) m = Scale2x(m);
+            return m;
+        }
+
+        /// <summary>The mask grown by one pixel all round (8 neighbours), every filled pixel '#': a rim silhouette to draw
+        /// one pixel up-left of the sprite.</summary>
+        public static string[] Dilate(string[] mask)
+        {
+            int w = DigSpriteBank.MaskWidth(mask), h = mask.Length;
+            bool Filled(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && x < mask[y].Length && mask[y][x] != '.' && mask[y][x] != ' ';
+            var result = new string[h + 2];
+            for (int y = -1; y <= h; y++)
+            {
+                var row = new char[w + 2];
+                for (int x = -1; x <= w; x++)
+                {
+                    bool any = false;
+                    for (int dy = -1; dy <= 1 && !any; dy++)
+                        for (int dx = -1; dx <= 1 && !any; dx++)
+                            any = Filled(x + dx, y + dy);
+                    row[x + 1] = any ? '#' : '.';
+                }
+                result[y + 1] = new string(row);
+            }
+            return result;
+        }
+
         public static string[] FlipVertical(string[] mask)
         {
             var rows = (string[])mask.Clone();
