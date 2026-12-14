@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
 using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Dig.Presentation;
 
@@ -249,6 +250,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigCellType.Granite => new Color(104 + shade, 82 + shade, 74 + shade),
                 DigCellType.Gold => new Color(212 + (shade * 2), 166 + shade, 45),
                 DigCellType.Iron => new Color(142 + shade, 105 + shade, 84 + shade),
+                DigCellType.Copper or DigCellType.Cobalt or DigCellType.Emberite => DigOres.Of(cell).Main,
                 DigCellType.Bedrock => new Color(28, 30, 38),
                 DigCellType.Magma => new Color(236 + shade * 2, 92 + shade * 4, 34),
                 DigCellType.Crystal => new Color(120 + shade * 3, 230, 236),

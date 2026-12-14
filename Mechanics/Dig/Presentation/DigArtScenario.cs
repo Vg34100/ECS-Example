@@ -13,7 +13,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// <summary>
     /// Art keys of a Dig --scenario string ('/'-separated key:value; other keys are ignored and left to other parsers):
     /// style:carved|strata|scanner|classic, zoom:N (fixed camera zoom) or zoom:tour (1x, 2x, then 4x every 10 s),
-    /// map:big (regenerates a 4x-area map, for perf checks), stylecycle:N (presses F6 every N seconds).
+    /// miner:A|B|C (hand-drawn miner variant), map:big (regenerates a 4x-area map, for perf checks), stylecycle:N (presses F6 every N seconds).
     /// </summary>
     public sealed class DigArtScenario
     {
@@ -22,6 +22,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         public bool ZoomTour { get; private set; }
         public bool BigMap { get; private set; }
         public float? StyleCycleSeconds { get; private set; }
+        public Sprites.DigMinerVariant? Miner { get; private set; }
+        /// <summary>Footage only: carve a gallery around the player with a sample of every ore in its floor and roof,
+        /// and stand still (scenario key <c>oreshow</c>).</summary>
+        public bool OreShow { get; private set; }
 
         public static DigArtScenario Parse(string scenario)
         {
@@ -50,6 +54,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     case "stylecycle":
                         if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var every) && every > 0f)
                             result.StyleCycleSeconds = every;
+                        break;
+                    case "miner":
+                        if (Sprites.DigMinerVariants.TryParse(value, out var miner))
+                            result.Miner = miner;
+                        break;
+                    case "oreshow":
+                        result.OreShow = true;
                         break;
                     case "map":
                         result.BigMap = value.Equals("big", StringComparison.OrdinalIgnoreCase);
@@ -95,6 +106,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 _applied = true;
                 if (_scenario.BigMap)
                     ReplaceWithBigMap(world);
+                if (_scenario.Miner.HasValue)
+                {
+                    Sprites.DigMinerVariants.Set(world, _scenario.Miner.Value);
+                    if (_preference != null) _preference.Miner = _scenario.Miner.Value;
+                    Console.WriteLine($"[dig-art] scenario miner {Sprites.DigMinerVariants.Name(_scenario.Miner.Value)}");
+                }
                 if (_scenario.Style.HasValue)
                 {
                     DigArtStyles.Set(world, _scenario.Style.Value);
@@ -127,7 +144,17 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 }
             }
 
-            _inner?.Step(world, time, deltaTime, input);
+            if (_scenario.OreShow)
+            {
+                if (!ReferenceEquals(_oreShowWorld, world) && time > 0.3f && DigWorldUtils.TryGetRun(world, out _, out _))
+                {
+                    _oreShowWorld = world;
+                    BuildOreGallery(world);
+                }
+                input.ReleaseAll();
+            }
+            else
+                _inner?.Step(world, time, deltaTime, input);
 
             if (_scenario.StyleCycleSeconds.HasValue)
             {
@@ -138,6 +165,48 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     input.Tap(Microsoft.Xna.Framework.Input.Keys.F6);
                     _nextCycle += _scenario.StyleCycleSeconds.Value;
                 }
+            }
+        }
+
+        private World _oreShowWorld;
+
+        /// <summary>The oreshow gallery: air around the player, then floor and roof bands of host rock holding one
+        /// blob of each ore (iron, gold, the three signature ores, gem).</summary>
+        private static void BuildOreGallery(World world)
+        {
+            if (!DigWorldUtils.TryGetWorld(world, out var worldEntity, out var map)) return;
+            foreach (var e in world.Query<DigPlayerComponent, PositionComponent>())
+            {
+                var pos = world.GetComponent<PositionComponent>(e).Value;
+                int px = (int)pos.X + 3, foot = (int)pos.Y + 10;
+                var host = DigBiomes.At(map, foot) == DigBiomes.Topsoil ? DigCellType.Dirt : DigCellType.Stone;
+                var samples = new[] { DigCellType.Iron, DigCellType.Gold, DigCellType.Copper, DigCellType.Cobalt, DigCellType.Emberite, DigCellType.Gem };
+                for (int y = foot - 44; y < foot + 16; y++)
+                    for (int x = px - 86; x <= px + 86; x++)
+                    {
+                        int ax = Math.Abs(x - px);
+                        bool air = y >= foot - 26 && y < foot && ax <= 82;
+                        var cell = air ? DigCellType.Empty : host;
+                        // Bedrock pillars hold the roof up (bedrock anchors: no collapse in the gallery).
+                        if (air && (ax == 24 || ax == 25 || ax == 81 || ax == 82)) cell = DigCellType.Bedrock;
+                        if (!air && ax <= 80)
+                        {
+                            int band = y >= foot ? foot + 6 : foot - 34;
+                            for (int i = 0; i < samples.Length; i++)
+                            {
+                                int cx = px - 62 + i * 25 + (i >= 3 ? 0 : 0);
+                                float dx = (x - cx) / 9f, dy = (y - band) / 6f;
+                                float wobble = 0.8f + 0.4f * DigWorldGenerator.FractalNoise(x * 0.3f, y * 0.3f, 77, 2, 0.5f);
+                                if (dx * dx + dy * dy <= wobble) cell = samples[i];
+                            }
+                        }
+                        DigWorldUtils.SetCell(ref map, x, y, cell);
+                    }
+                world.AddComponent(worldEntity, map);
+                world.AddComponent(e, new PositionComponent(px - 3, foot - 10));
+                if (world.HasComponent<VelocityComponent>(e)) world.AddComponent(e, new VelocityComponent(0f, 0f));
+                Console.WriteLine($"[dig-art] oreshow gallery at {px},{foot}");
+                break;
             }
         }
 

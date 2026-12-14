@@ -19,7 +19,13 @@ namespace ECS_Base.Mechanics.Dig.Components
         /// <summary>MAGMA DEEP ore: worth the most gold; hard (drill needs a hardened bit).</summary>
         Crystal = 11,
         /// <summary>GEM pocket ore (every biome): worth the most per cell, hard, placed off the route (DigPocketPlanner).</summary>
-        Gem = 12
+        Gem = 12,
+        /// <summary>TOPSOIL signature ore (DigOres): pays twice the biome's gold.</summary>
+        Copper = 13,
+        /// <summary>STONE CAVERNS signature ore (DigOres): pays twice the biome's gold.</summary>
+        Cobalt = 14,
+        /// <summary>MAGMA DEEP signature ore (DigOres): pays twice the biome's gold.</summary>
+        Emberite = 15
     }
 
     public enum DigWallType : byte

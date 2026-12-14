@@ -34,6 +34,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             _pixel = new Texture2D(graphicsDevice, 1, 1);
             _pixel.SetData(new[] { Color.White });
             _bank = new DigSpriteBank(graphicsDevice);
+            DigArtAssets.EnsureLoaded(graphicsDevice); // hand-drawn sheets/tiles, before the first terrain raster
             _font = new DigPixelFont(graphicsDevice);
         }
 
@@ -187,6 +188,11 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             else input = new DigMinerAnimInput { Facing = player.Facing == 0 ? 1 : player.Facing, Grounded = true, Aim = player.AimDirection, Tool = player.SelectedTool, SwingProgress = -1f, Time = time };
 
             var frame = DigMinerAnimator.Select(input);
+            if (style.Kind != DigArtStyleKind.Classic && DigArtAssets.Loaded)
+            {
+                DrawSheetMiner(world, e, style, player, pos, bounds, input, frame, time);
+                return;
+            }
             var mask = DigMinerAnimator.Mask(frame);
             bool left = DigMinerAnimator.FacesLeft(input, frame);
             int width = DigSpriteBank.MaskWidth(mask);
@@ -241,6 +247,60 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             }
 
             // Dig bracket: where the next bite lands.
+            if (input.Tool == DigToolType.Pickaxe || input.Tool == DigToolType.Drill)
+            {
+                var target = center + input.Aim * player.MiningReach;
+                int r = input.Tool == DigToolType.Drill ? 2 : 3;
+                float pulse = 0.55f + 0.25f * MathF.Sin(time * 8f);
+                Bracket((int)MathF.Round(target.X), (int)MathF.Round(target.Y), r, style.Actors.Lamp * pulse);
+            }
+        }
+
+        /// <summary>The hand-drawn miner (Content/Dig/Art/miner-*.png): pick baked into the frames, the other tools drawn
+        /// at the sheet's glove point.</summary>
+        private void DrawSheetMiner(World world, Entity e, IDigArtStyle style, DigPlayerComponent player, Vector2 pos, Rectangle bounds, DigMinerAnimInput input, DigMinerFrame frame, float time)
+        {
+            var variant = DigMinerVariants.Get(world);
+            bool flash = IsFlashing(world, e);
+            var sheet = DigArtAssets.MinerSheet(variant, flash);
+            int index = DigMinerSheet.Frame(frame, input);
+            bool left = DigMinerAnimator.FacesLeft(input, frame);
+            if (frame.Pose == DigMinerPose.WallSlide && player.WallDirection != 0) left = player.WallDirection < 0;
+            int sx = (int)MathF.Round(pos.X + bounds.X + bounds.Width / 2f) - DigMinerSheet.CenterX;
+            int sy = (int)MathF.Round(pos.Y + bounds.Y + bounds.Height) - DigMinerSheet.FrameHeight;
+            if (left) sx += 1; // the body is centred on x 12 of 24: keep it over the collider when mirrored
+            var hand = DigMinerSheet.Hand(index);
+            var handWorld = new Point(sx + (left ? DigMinerSheet.FrameWidth - 1 - hand.X : hand.X), sy + hand.Y);
+            var center = new Vector2(pos.X + bounds.X + bounds.Width / 2f, pos.Y + bounds.Y + bounds.Height / 2f);
+
+            if (!input.Dead && input.GrappleAttached)
+                Rope(handWorld, input.GrappleAnchor);
+
+            var source = new Rectangle(index * DigMinerSheet.FrameWidth, 0, DigMinerSheet.FrameWidth, DigMinerSheet.FrameHeight);
+            // SCANNER keeps its look: the miner reads as a cyan-tinted scan.
+            Color tint = flash ? Color.White : style.Kind == DigArtStyleKind.Scanner ? new Color(150, 255, 240) : Color.White;
+            _batch.Draw(sheet, new Vector2(sx, sy), source, tint, 0f, Vector2.Zero, 1f, left ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
+
+            if (input.Dead) return;
+            float aimAngle = MathF.Atan2(input.Aim.Y, input.Aim.X);
+            switch (input.Tool)
+            {
+                case DigToolType.Drill:
+                {
+                    int jitter = input.Drilling && ((int)(time * 30f) & 1) == 0 ? 1 : 0;
+                    Drill(handWorld, aimAngle, jitter, input.Drilling, time);
+                    break;
+                }
+                case DigToolType.Grapple when !input.GrappleAttached:
+                    LineAt(handWorld, aimAngle, 3, new Color(70, 74, 86));
+                    var tip = Along(handWorld, aimAngle, 3);
+                    Fill(tip.X, tip.Y, 1, 1, new Color(210, 214, 226));
+                    break;
+                case DigToolType.Bomb:
+                    Sprite(style, "bomb", DigSprites.Bomb, DigSpriteFamily.Bomb, 0, handWorld.X - 2, handWorld.Y - 4, false, null);
+                    break;
+            }
+
             if (input.Tool == DigToolType.Pickaxe || input.Tool == DigToolType.Drill)
             {
                 var target = center + input.Aim * player.MiningReach;
@@ -585,6 +645,21 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
             int x0 = (int)pos.X, y0 = (int)pos.Y;
             int w = Math.Max(2, (int)size.X), h = Math.Max(2, (int)size.Y);
+            if (DigArtAssets.Deposits != null)
+            {
+                // Hand-drawn lump (deposits.png: gold nuggets in quartz / rusty iron with steel flecks), scaled to the bar.
+                for (int ly = 0; ly < h; ly++)
+                    for (int lx = 0; lx < w; lx++)
+                    {
+                        var px = DigArtAssets.DepositAt(!gold, lx * DigArtAssets.DepositW / w, ly * DigArtAssets.DepositH / h);
+                        if (px.A == 0) continue;
+                        Fill(x0 + lx, y0 + ly, 1, 1, bar.HitFlashTimer > 0f ? Color.White : px);
+                    }
+                int shine = (int)((time * 6f + pos.X) % (w + 8));
+                if (shine < w && bar.HitFlashTimer <= 0f)
+                    Fill(x0 + shine, y0 + 1, 1, 1, Color.White);
+                return;
+            }
             // Ingot: dark outline, bevelled top, stamped mark, travelling glint.
             Fill(x0 - 1, y0, w + 2, h, dark);
             Fill(x0, y0 - 1, w, 1, dark);

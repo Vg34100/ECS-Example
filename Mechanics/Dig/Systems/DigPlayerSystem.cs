@@ -428,7 +428,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             else if (result.Blocked > 0)
                 DigFeedbackUtils.EmitSparks(world, impact, aimDirection, drill ? 4 : 7, new Color(255, 236, 190)); // clink: no tool cuts this
             if (result.Gold + result.Iron > 0)
-                DigFeedbackUtils.TriggerOrePop(world, impact, DigFeedbackUtils.MaterialColor(result.OreMaterial), result.Gold + result.Iron);
+                DigFeedbackUtils.TriggerOrePop(world, impact, result.OreColor.A > 0 ? result.OreColor : DigFeedbackUtils.MaterialColor(result.OreMaterial), result.Gold + result.Iron);
 
             if (result.Touched || hits > 0) player.DigActiveTimer = drill ? 0.12f : 0.2f;
             return result.Removed > 0 || result.Cracked > 0 || hits > 0;

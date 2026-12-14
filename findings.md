@@ -327,3 +327,15 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Cause:** Not a non-uniform scale: every outline draw already used one scale for both axes. The outlines themselves were slivers: NEEDLE 0.68 wide by 1.92 tall, PRISM 1.32 by 1.88, while VECTOR, ECHO, ANCHOR and TETHER fill their [-1, 1] box both ways, so the two read as stretched. PRISM was also off-centre (its bounds were not centred on 0).
 - **Fix:** New NEEDLE (long nose, swept fins, split tail) and PRISM (point-up cut gem) outlines with natural proportions (also the in-game silhouettes, which use the same outline). Every outline icon is drawn through `UI/Systems/UIOutlineFit.Fit` (centred on its bounds, one scale, longer side = 2). `UiVariantTests.ShipOutlines_AreNotSlivers` keeps every ship's height/width within 0.75-1.6, `OutlineFit_KeepsTheAspectRatio_AndCentresTheShape` pins the fit.
 - **Guardrail:** Draw outline icons with one scale for both axes (`UIOutlineFit`), never fitted to a rectangle per axis; check a new ship outline's aspect against the others.
+
+### Dig: additive overlays multiply by alpha (ore glimmer looked like nothing)
+
+- **Symptom (2026-12-14):** the new ore glimmer in `DigGlowRenderSystem` was invisible in footage although it drew.
+- **Cause:** that batch uses `BlendState.Additive` (source factor = source alpha), so `color * 0.4f` scales RGB by 0.4 twice (0.16).
+- **Fix:** keep alpha 255 and scale the RGB (`new Color(r*k, g*k, b*k, 255)`). Existing `Glow(..., color * a)` calls are tuned with the squared factor already; leave them.
+- **Guardrail:** for additive pixel-art overlays pick the strength on the RGB, not the alpha.
+
+### Dig: ore values and new ore cells go through the ore table
+
+- **Rule (2026-12-14):** what a mined cell pays comes from `Data/DigOres.GoldValue/IronValue` (gold, iron, the biome signature ores COPPER/COBALT/EMBERITE, gem, crystal); never re-list `Gold/Gem/Crystal` checks by hand (digging, pocket value, critter pocket counts, bots). New ore = a row in `DigOres` + a `DigCellType` appended at the end (cell ids are the level format) + a 16x16 frame in `Content/Dig/Art/ores.aseprite`.
+- **Art loading:** Dig's Aseprite PNGs are plain files next to the exe (`Content/Dig/Art/*.png`, csproj `None Update ... CopyToOutputDirectory`), loaded by `DigArtAssets.EnsureLoaded` from the styled renderer. Logic never reads them; without them (tests) styles fall back to the procedural look.

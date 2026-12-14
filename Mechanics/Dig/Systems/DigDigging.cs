@@ -20,6 +20,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public DigCellType Material;
         public bool Touched => Removed > 0 || Cracked > 0;
         public DigImpactMaterial OreMaterial;
+        /// <summary>Colour of the last table ore mined (DigOres), or transparent: tints the ore pop.</summary>
+        public Microsoft.Xna.Framework.Color OreColor;
     }
 
     /// <summary>
@@ -94,10 +96,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private static void Remove(ref DigWorldComponent world, Point p, DigCellType cell, ref DigBiteResult result)
         {
             var biome = DigBiomes.At(world, p.Y); // shift levels use their fixed biome
-            if (cell == DigCellType.Gold) { result.Gold += biome.GoldPerCell; result.OreCount++; result.OreMaterial = DigImpactMaterial.Gold; }
-            else if (cell == DigCellType.Crystal) { result.Gold += biome.CrystalGold; result.OreCount++; result.OreMaterial = DigImpactMaterial.Crystal; }
-            else if (cell == DigCellType.Gem) { result.Gold += biome.GemGold; result.OreCount++; result.OreMaterial = DigImpactMaterial.Gem; }
-            else if (cell == DigCellType.Iron) { result.Iron += biome.IronPerCell; result.OreCount++; if (result.Gold == 0) result.OreMaterial = DigImpactMaterial.Iron; }
+            // Values come from the ore table (DigOres): gold and the signature ores pay credits, iron pays iron.
+            int gold = DigOres.GoldValue(cell, biome), iron = DigOres.IronValue(cell, biome);
+            if (gold > 0)
+            {
+                result.Gold += gold;
+                result.OreCount++;
+                result.OreMaterial = cell == DigCellType.Crystal ? DigImpactMaterial.Crystal : cell == DigCellType.Gem ? DigImpactMaterial.Gem : DigImpactMaterial.Gold;
+                if (DigOres.Of(cell) is { } ore) result.OreColor = ore.Light;
+            }
+            else if (iron > 0) { result.Iron += iron; result.OreCount++; if (result.Gold == 0) { result.OreMaterial = DigImpactMaterial.Iron; result.OreColor = DigOres.Iron.Light; } }
             DigWorldUtils.SetCell(ref world, p.X, p.Y, DigCellType.Empty);
             result.Removed++;
         }

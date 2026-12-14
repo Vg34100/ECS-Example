@@ -50,6 +50,9 @@ namespace ECS_Base.Mechanics.Dig.Data
             DigCellType.Granite => new Strength(10f, 1.2f),
             DigCellType.Crystal => new Strength(2f, 0.4f, 0.6f),
             DigCellType.Gem => new Strength(4f, 0.6f, 0.8f),
+            DigCellType.Copper => new Strength(4f, 0.6f),
+            DigCellType.Cobalt => new Strength(7f, 0.9f),
+            DigCellType.Emberite => new Strength(8f, 1f),
             _ => new Strength(8f, 1f),
         };
 

@@ -410,7 +410,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static bool IsStableSimple(in DigWorldComponent world, int x, int y, DigCellType cell)
         {
             if (cell == DigCellType.Dirt) return CountSolid(world, x, y, 2) >= DirtSupport;
-            if (DigWorldUtils.IsStoneLike(cell) || cell == DigCellType.Iron || cell == DigCellType.Gold || cell == DigCellType.Crystal || cell == DigCellType.Gem)
+            if (DigWorldUtils.IsStoneLike(cell) || DigOres.IsValuable(cell))
                 return CountSolid(world, x, y, 3) >= StoneSupport;
             return true;
         }

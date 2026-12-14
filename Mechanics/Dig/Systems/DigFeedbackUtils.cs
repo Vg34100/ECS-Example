@@ -73,7 +73,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static DigImpactMaterial MaterialOf(DigCellType cell) => cell switch
         {
             DigCellType.Dirt => DigImpactMaterial.Dirt,
-            DigCellType.Gold => DigImpactMaterial.Gold,
+            DigCellType.Gold or DigCellType.Copper or DigCellType.Cobalt or DigCellType.Emberite => DigImpactMaterial.Gold,
             DigCellType.Iron => DigImpactMaterial.Iron,
             DigCellType.Crystal => DigImpactMaterial.Crystal,
             DigCellType.Gem => DigImpactMaterial.Gem,

@@ -1,0 +1,129 @@
+using System;
+using System.IO;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
+using ECS_Base.Mechanics.Dig.Presentation.Sprites;
+
+namespace ECS_Base.Mechanics.Dig.Presentation
+{
+    /// <summary>
+    /// Dig's hand-drawn Aseprite art (sources and PNGs in Content/Dig/Art, copied next to the exe by the csproj):
+    /// miner sheets (miner-a/b/c.png, 23 frames of 24x20, see <see cref="DigMinerSheet"/>), ground tiles (ground.png,
+    /// 3x3 tiles of 32x32: column = biome, row = soil / rock / strata), ore tiles (ores.png, 16x16 per
+    /// <see cref="DigOre.Atlas"/>; transparent = host rock), the glint twinkle (glint.png, 5 frames of 7x7) and the
+    /// iron/gold deposit ingots (deposits.png, 2 frames of 12x5).
+    /// Loaded once by the first <see cref="DigStyledTerrainRenderer"/> (needs a GraphicsDevice). Terrain shading reads
+    /// the pixel arrays; when nothing is loaded (unit tests, missing files) every caller falls back to the old procedural
+    /// look, so logic never depends on it.
+    /// </summary>
+    public static class DigArtAssets
+    {
+        public const int GroundTile = 32, OreTile = 16, GlintSize = 7, GlintFrames = 5, DepositW = 12, DepositH = 5;
+
+        private static readonly object Gate = new object();
+        private static bool _tried;
+
+        public static bool Loaded { get; private set; }
+
+        // Pixel data (read by the terrain raster, any thread that shades).
+        public static Color[] Ground { get; private set; }
+        public static int GroundWidth { get; private set; }
+        public static Color[] Ores { get; private set; }
+        public static int OresWidth { get; private set; }
+        public static Color[] Glint { get; private set; }
+        public static Color[] Deposits { get; private set; }
+
+        // Textures (drawn by the actor painter).
+        private static readonly Texture2D[] Miner = new Texture2D[3];
+        private static readonly Texture2D[] MinerFlash = new Texture2D[3];
+
+        public static string Folder => Path.Combine(AppContext.BaseDirectory, "Content", "Dig", "Art");
+
+        public static void EnsureLoaded(GraphicsDevice device)
+        {
+            lock (Gate)
+            {
+                if (_tried || device == null) return;
+                _tried = true;
+                try
+                {
+                    (Ground, GroundWidth) = Pixels(device, "ground.png");
+                    (Ores, OresWidth) = Pixels(device, "ores.png");
+                    (Glint, _) = Pixels(device, "glint.png");
+                    (Deposits, _) = Pixels(device, "deposits.png");
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Miner[i] = Load(device, "miner-" + (char)('a' + i) + ".png");
+                        MinerFlash[i] = Silhouette(device, Miner[i]);
+                    }
+                    Loaded = true;
+                    Console.WriteLine("[dig-art] hand-drawn art loaded from " + Folder);
+                }
+                catch (Exception ex)
+                {
+                    Ground = Ores = Glint = Deposits = null;
+                    Loaded = false;
+                    Console.WriteLine("[dig-art] hand-drawn art not loaded (" + ex.Message + "): procedural fallback");
+                }
+            }
+        }
+
+        public static Texture2D MinerSheet(DigMinerVariant variant, bool flash) =>
+            Loaded ? (flash ? MinerFlash : Miner)[(int)variant] : null;
+
+        /// <summary>Ground tile pixel for biome column 0..2 and row (0 soil, 1 rock, 2 strata) at world cell (x, y).</summary>
+        public static Color GroundAt(int biome, int row, int x, int y)
+        {
+            int lx = x & (GroundTile - 1), ly = y & (GroundTile - 1);
+            return Ground[(row * GroundTile + ly) * GroundWidth + biome * GroundTile + lx];
+        }
+
+        /// <summary>Ore tile pixel (transparent = host rock) for atlas frame <paramref name="atlas"/> at world cell (x, y).
+        /// Tiles are mirrored per 16x16 block by <paramref name="flip"/> bits so veins don't repeat visibly.</summary>
+        public static Color OreAt(int atlas, int x, int y, int flip)
+        {
+            int lx = x & (OreTile - 1), ly = y & (OreTile - 1);
+            if ((flip & 1) != 0) lx = OreTile - 1 - lx;
+            if ((flip & 2) != 0) ly = OreTile - 1 - ly;
+            return Ores[ly * OresWidth + atlas * OreTile + lx];
+        }
+
+        public static Color GlintAt(int frame, int lx, int ly) => Glint[ly * GlintSize * GlintFrames + frame * GlintSize + lx];
+
+        public static Color DepositAt(bool iron, int lx, int ly) => Deposits[ly * DepositW * 2 + (iron ? DepositW : 0) + lx];
+
+        private static Texture2D Load(GraphicsDevice device, string file)
+        {
+            using var stream = File.OpenRead(Path.Combine(Folder, file));
+            var texture = Texture2D.FromStream(device, stream);
+            // FromStream gives straight alpha; SpriteBatch expects premultiplied.
+            var data = new Color[texture.Width * texture.Height];
+            texture.GetData(data);
+            for (int i = 0; i < data.Length; i++)
+                if (data[i].A < 255) data[i] = data[i].A == 0 ? Color.Transparent : Color.FromNonPremultiplied(data[i].R, data[i].G, data[i].B, data[i].A);
+            texture.SetData(data);
+            return texture;
+        }
+
+        private static (Color[] pixels, int width) Pixels(GraphicsDevice device, string file)
+        {
+            using var stream = File.OpenRead(Path.Combine(Folder, file));
+            using var texture = Texture2D.FromStream(device, stream);
+            var data = new Color[texture.Width * texture.Height];
+            texture.GetData(data);
+            return (data, texture.Width);
+        }
+
+        private static Texture2D Silhouette(GraphicsDevice device, Texture2D source)
+        {
+            var data = new Color[source.Width * source.Height];
+            source.GetData(data);
+            for (int i = 0; i < data.Length; i++) data[i] = data[i].A > 0 ? Color.White : Color.Transparent;
+            var texture = new Texture2D(device, source.Width, source.Height);
+            texture.SetData(data);
+            return texture;
+        }
+    }
+}

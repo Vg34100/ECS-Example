@@ -7,7 +7,7 @@ using ECS_Base.Mechanics.Stats.Components;
 
 namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
 {
-    public enum DigMinerPose { Idle, Run, Jump, Fall, Land, Swing, Drill, Grapple, Hurt, Dead }
+    public enum DigMinerPose { Idle, Run, Jump, Fall, Land, Swing, Drill, Grapple, Hurt, Dead, WallSlide }
 
     /// <summary>Everything the miner animation needs, read from the game components by <see cref="DigMinerStateAdapter"/>.</summary>
     public struct DigMinerAnimInput
@@ -21,6 +21,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
         public float SwingProgress;
         public bool Drilling;
         public bool GrappleAttached;
+        /// <summary>Sliding down a wall (airborne, pressed into it).</summary>
+        public bool WallSliding;
         public Vector2 GrappleAnchor;
         /// <summary>Seconds left of the landing squash (0 = none).</summary>
         public float LandTimer;
@@ -65,6 +67,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
                 return new DigMinerFrame(DigMinerPose.Swing, s.SwingProgress < 0.35f ? 0 : 1);
             if (s.Tool == DigToolType.Drill && s.Drilling)
                 return new DigMinerFrame(DigMinerPose.Drill, ((int)(s.Time * 24f)) & 1);
+            if (!s.Grounded && s.WallSliding)
+                return new DigMinerFrame(DigMinerPose.WallSlide, 0);
             if (!s.Grounded)
                 return s.Velocity.Y < JumpThreshold ? new DigMinerFrame(DigMinerPose.Jump, 0) : new DigMinerFrame(DigMinerPose.Fall, 0);
             if (s.LandTimer > 0f)
@@ -79,7 +83,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
             DigMinerPose.Idle => frame.Index == 0 ? DigSprites.MinerIdle : DigSprites.MinerIdleBreath,
             DigMinerPose.Run => frame.Index switch { 0 => DigSprites.MinerRun0, 1 => DigSprites.MinerRun1, 2 => DigSprites.MinerRun2, _ => DigSprites.MinerRun3 },
             DigMinerPose.Jump => DigSprites.MinerJump,
-            DigMinerPose.Fall => DigSprites.MinerFall,
+            DigMinerPose.Fall or DigMinerPose.WallSlide => DigSprites.MinerFall,
             DigMinerPose.Land => DigSprites.MinerLand,
             DigMinerPose.Swing => frame.Index == 0 ? DigSprites.MinerSwingWindup : DigSprites.MinerSwingStrike,
             DigMinerPose.Drill => DigSprites.MinerDrill,
@@ -106,7 +110,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
             DigMinerPose.Drill => new Point(8, 5),
             DigMinerPose.Grapple => new Point(6, 0),
             DigMinerPose.Jump => new Point(8, 0),
-            DigMinerPose.Fall => new Point(8, 0),
+            DigMinerPose.Fall or DigMinerPose.WallSlide => new Point(8, 0),
             DigMinerPose.Run => new Point(7, 5),
             DigMinerPose.Land => new Point(8, 5),
             DigMinerPose.Hurt => new Point(8, 3),
@@ -182,6 +186,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
                 SwingProgress = swing,
                 Drilling = dig.SelectedTool == DigToolType.Drill && (dig.DrillTimer > 0f || dig.IsDigging),
                 GrappleAttached = dig.GrappleAttached,
+                WallSliding = dig.IsWallSliding && !dig.IsGrounded,
                 GrappleAnchor = dig.GrappleAnchor,
                 LandTimer = state.LandTimer,
                 HurtTimer = state.HurtTimer,

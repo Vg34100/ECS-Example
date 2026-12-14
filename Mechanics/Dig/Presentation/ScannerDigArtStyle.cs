@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
 
 namespace ECS_Base.Mechanics.Dig.Presentation
 {
@@ -44,12 +45,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             if (DigSpecialCellShading.IsSpecial(cell))
                 return DigSpecialCellShading.Shade(c, cell, x, y, lineLook: true);
 
-            if (cell == DigCellType.Gold || cell == DigCellType.Iron)
+            if (DigOres.Of(cell) is { } ore)
             {
-                bool gold = cell == DigCellType.Gold;
+                bool gold = cell == DigCellType.Gold, iron = cell == DigCellType.Iron;
                 bool edge = c.Cell(x - 1, y) != cell || c.Cell(x + 1, y) != cell || c.Cell(x, y - 1) != cell || c.Cell(x, y + 1) != cell;
-                Color line = gold ? new Color(255, 214, 40) : new Color(255, 80, 210);
-                Color fill = gold ? new Color(60, 46, 6) : new Color(56, 10, 44);
+                Color line = gold ? new Color(255, 214, 40) : iron ? new Color(255, 80, 210) : ore.Light;
+                Color fill = gold ? new Color(60, 46, 6) : iron ? new Color(56, 10, 44) : DigArtMath.Mix(ore.Dark, Color.Black, 0.6f);
                 bool exposed = d <= 9;
                 if (edge) return exposed ? line : DigArtMath.Mix(line, Color.Black, 0.45f);
                 return exposed ? fill : DigArtMath.Mix(fill, Color.Black, 0.5f);
