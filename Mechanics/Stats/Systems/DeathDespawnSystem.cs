@@ -1,3 +1,4 @@
+using System.Linq;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Stats.Components;
 
@@ -10,7 +11,7 @@ namespace ECS_Base.Mechanics.Stats.Systems
     {
         public void Update(World world, float deltaTime)
         {
-            foreach (var entity in world.Query<DeathDespawnComponent>())
+            foreach (var entity in world.Query<DeathDespawnComponent>().ToList())
             {
                 if (!world.TryGetComponent<DeathDespawnComponent>(entity, out var despawn))
                     continue;

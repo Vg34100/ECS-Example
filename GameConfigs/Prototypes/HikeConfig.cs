@@ -29,9 +29,12 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// Vector Hike Prototype & Master 25-Feature Test Platformer Engine.
     /// Standalone Main Menu scene that loads the 10-Sector test mountain world on demand.
     /// </summary>
-    public class HikeConfig : IGameConfig
+    public class HikeConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
     {
         public string Name => "Vector Hike";
+
+        /// <summary>Footage bot for autoplay (tools\\playtest.cmd); every bot name plays the same scripted tour.</summary>
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.Hike.Playtest.HikePlaytestBot();
         private static bool _worldInitialized = false;
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)

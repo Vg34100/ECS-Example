@@ -1,3 +1,4 @@
+using System.Linq;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Movement.Components;
@@ -23,7 +24,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             _shootCooldown -= deltaTime;
 
             // Handle projectile shooting from player
-            foreach (var entity in world.GetEntities())
+            foreach (var entity in world.GetEntities().ToList())
             {
                 if (!world.TryGetComponent<InputComponent>(entity, out var input) ||
                     !world.TryGetComponent<PositionComponent>(entity, out var position))

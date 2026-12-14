@@ -26,9 +26,12 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// <summary>
     /// Advanced platformer prototype with dynamic platforms, hazards, collectibles, double jumps, and enemies.
     /// </summary>
-    public class PlatformerPrototypeConfig : IGameConfig
+    public class PlatformerPrototypeConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
     {
         public string Name => "Platformer Prototype";
+
+        /// <summary>Footage bot for autoplay (tools\playtest.cmd); every bot name plays the same scripted tour.</summary>
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new Playtest.PlatformerPlaytestBot();
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

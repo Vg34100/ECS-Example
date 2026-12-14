@@ -18,9 +18,12 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ECS_Base.GameConfigs.Prototypes
 {
-    public class Pikmin3DConfig : IGameConfig
+    public class Pikmin3DConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
     {
         public string Name => "3D Pikmin-Style Action Adventure Playground";
+
+        /// <summary>Footage bot for autoplay (tools\\playtest.cmd); every bot name plays the same scripted tour.</summary>
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.Pikmin3D.Playtest.PikminPlaytestBot();
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

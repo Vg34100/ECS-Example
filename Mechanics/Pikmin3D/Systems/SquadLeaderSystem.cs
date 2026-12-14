@@ -39,7 +39,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                 }
             }
 
-            foreach (var entity in world.Query<SquadLeaderComponent, Transform3DComponent, CharacterController3DComponent>())
+            foreach (var entity in world.Query<SquadLeaderComponent, Transform3DComponent, CharacterController3DComponent>().ToList())
             {
                 var leader = world.GetComponent<SquadLeaderComponent>(entity);
                 var transform = world.GetComponent<Transform3DComponent>(entity);
@@ -359,7 +359,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
 
                     if (interactPressed)
                     {
-                        foreach (var sproutEntity in world.Query<WildSproutComponent, Transform3DComponent>())
+                        foreach (var sproutEntity in world.Query<WildSproutComponent, Transform3DComponent>().ToList())
                         {
                             var sprout = world.GetComponent<WildSproutComponent>(sproutEntity);
                             var sproutTrans = world.GetComponent<Transform3DComponent>(sproutEntity);

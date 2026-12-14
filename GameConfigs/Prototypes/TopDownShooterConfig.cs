@@ -22,9 +22,12 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// <summary>
     /// Top-down shooter prototype with directional movement, aiming, and enemy tracking AI.
     /// </summary>
-    public class TopDownShooterConfig : IGameConfig
+    public class TopDownShooterConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
     {
         public string Name => "Top-Down Shooter";
+
+        /// <summary>Footage bot for autoplay (tools\\playtest.cmd); every bot name plays the same scripted tour.</summary>
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new Playtest.TopDownPlaytestBot();
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

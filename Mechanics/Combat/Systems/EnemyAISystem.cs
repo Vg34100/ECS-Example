@@ -42,7 +42,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             }
 
             // Update all enemies
-            foreach (var entity in world.Query<EnemyComponent, PositionComponent, VelocityComponent>())
+            foreach (var entity in world.Query<EnemyComponent, PositionComponent, VelocityComponent>().ToList())
             {
                 var enemy = world.GetComponent<EnemyComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
