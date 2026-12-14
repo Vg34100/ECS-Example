@@ -95,6 +95,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (kills > 0)
             {
                 Add(ArenaChallenges.Counters.Kills, kills);
+                if (ArenaPrism.LivingAllies(world) >= ArenaShipTuning.PrismChallengeAllies) Add(ArenaShipTuning.PrismChallengeCounter, kills); // PRISM's challenge
                 watch.UnhitKills += kills;
                 Max(ArenaChallenges.Counters.UnhitKills, watch.UnhitKills);
             }

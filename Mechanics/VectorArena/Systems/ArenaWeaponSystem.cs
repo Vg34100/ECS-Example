@@ -267,13 +267,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             var definition = ArenaLoadouts.Weapon(weapon);
             var discharge = ArenaShotUpgrades.BeginDischarge(world, owner);
-            float bonus = discharge.DamageMultiplier * damageScale;
+            // PRISM: its own weapon damage is cut (shots through allies win it back, ArenaPrism).
+            float bonus = discharge.DamageMultiplier * damageScale * ArenaPrism.DirectDamageScale(world, owner);
             if (weapon == ArenaLoadoutWeapon.Pulse)
             {
                 var pulse = world.CreateEntity();
                 world.AddComponent(pulse, new PositionComponent(center.X, center.Y));
                 world.AddComponent(pulse, new AreaEffectVisualComponent());
                 world.AddComponent(pulse, new AreaDamageComponent(104f + upgrades.AreaRadiusBonus, (definition.Damage + upgrades.ProjectileDamage * .35f) * bonus, Faction.Enemy, 0f, .42f));
+                world.AddComponent(pulse, new ArenaPrismBlastComponent()); // PRISM: allies inside fan it out (no-op without lenses)
             }
             else if (weapon == ArenaLoadoutWeapon.MineLayer)
             {
@@ -281,6 +283,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(mine, new PositionComponent(center.X + direction.X * 38f, center.Y + direction.Y * 38f));
                 world.AddComponent(mine, new TimedProximityChargeComponent(.45f, 4f, 58f + upgrades.AreaRadiusBonus * .35f, (definition.Damage + upgrades.ProjectileDamage * .35f) * bonus, Faction.Enemy));
                 world.AddComponent(mine, new ArenaVisualComponent(new Vector2(18, 18), definition.Color, Color.Black, 2f, ArenaGlyphType.Octagon));
+                world.AddComponent(mine, new ArenaPrismBlastComponent()); // kept when it detonates (the blast lands on the mine)
             }
             else if (definition.IsRay)
             {

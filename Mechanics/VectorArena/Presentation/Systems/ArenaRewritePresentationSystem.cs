@@ -155,6 +155,19 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 {
                     DrawShatter(burst, t, steady);
                 }
+                else if (burst.Prism)
+                {
+                    // PRISM refraction: a triangle at the ally, facing the fan, that snaps open and steps out (no slow fade).
+                    float r = burst.Radius + 3f + 7f * t;
+                    float stepAlpha = (t < .5f ? 1f : t < .8f ? .55f : .2f) * (steady ? .5f : 1f);
+                    var tri = Regular(burst.Center, r, 3, burst.Rotation);
+                    for (int i = 0; i < 3; i++) DrawLine(tri[i], tri[(i + 1) % 3], burst.Tint * stepAlpha, 2f);
+                    if (t < .35f && !steady)
+                    {
+                        var inner = Regular(burst.Center, r * .55f, 3, burst.Rotation + MathF.PI);
+                        for (int i = 0; i < 3; i++) DrawLine(inner[i], inner[(i + 1) % 3], Color.White * .85f, 1.5f);
+                    }
+                }
                 else if (burst.Cross)
                 {
                     // REJECTED: a magenta cross that holds, then steps out (two steps, no fade).

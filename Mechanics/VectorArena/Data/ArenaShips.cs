@@ -11,10 +11,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// <summary>
     /// Ships (approved structure 2026-12-12, docs/story-bible-rewrite.md): every ship has REWRITE; each adds one passive
     /// rule and no new buttons, and works with every weapon and ability. Unlocked by rewriting a captured unit in Story
-    /// (NEEDLE M6, ECHO M8, ANCHOR M9, TETHER M12); a Story unlock is a ship in the Arcade too. PRISM is not shown yet.
+    /// (NEEDLE M6, ECHO M8, ANCHOR M9, TETHER M12) or, for PRISM, by finishing the campaign; a Story unlock is a ship in
+    /// the Arcade too, and every ship but VECTOR also has an Arcade challenge (ArenaChallenges).
     /// Save keys are the enum names: never rename one that shipped.
     /// </summary>
-    public enum ArenaShip { Vector, Needle, Echo, Anchor, Tether }
+    public enum ArenaShip { Vector, Needle, Echo, Anchor, Tether, Prism }
 
     /// <summary>One ship: name, its rule in a line, how to unlock it, its colour and its silhouette.</summary>
     public sealed class ArenaShipDefinition
@@ -50,6 +51,28 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const float TetherAllyLifeMultiplier = 1.4f;
         /// <summary>Every ship: score for each graze that counts (no meter unless NEEDLE).</summary>
         public const float GrazeScore = 10f;
+        /// <summary>PRISM (REFRACTION): its own weapon damage (every round, beam and blast it fires) is this share.</summary>
+        public const float PrismDirectDamage = .8f;
+        /// <summary>PRISM: a shot through a rewritten ally becomes a fan of this many shots (the shot itself is the middle one).</summary>
+        public const int PrismSplitCount = 3;
+        /// <summary>PRISM: radians between the fan's shots.</summary>
+        public const float PrismSplitAngle = .3f;
+        /// <summary>
+        /// PRISM: each fan shot's damage as a share of the shot before the PRISM cut (so 3 x 50% = 150% of a plain shot,
+        /// against 80% for a direct one). The lens multiplies the (already cut) shot by PrismSplitDamage / PrismDirectDamage.
+        /// </summary>
+        public const float PrismSplitDamage = .5f;
+        /// <summary>PRISM: the lens is the ally's body plus this much (px), so grazing shots count.</summary>
+        public const float PrismLensPad = 4f;
+        /// <summary>PRISM: fan shots from a beam or blast (no projectile to copy): speed, life, size.</summary>
+        public const float PrismBeamShotSpeed = 470f, PrismBeamShotLifetime = .7f;
+        /// <summary>PRISM: how long the flash at the ally lasts.</summary>
+        public const float PrismFlashSeconds = .22f;
+        /// <summary>PRISM's Arcade challenge counter: kills while this many rewritten allies are alive (ArenaChallenges).</summary>
+        public const string PrismChallengeCounter = "allied-kills";
+        public const int PrismChallengeAllies = 3;
+        /// <summary>The lens's multiplier on the shot that crosses it.</summary>
+        public static float PrismLensMultiplier => PrismSplitDamage / PrismDirectDamage;
         /// <summary>The in-play silhouette's box (the ship's collider is 28 px).</summary>
         public const float DrawSize = 32f;
     }
@@ -92,6 +115,13 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 UnlockHint = "REWRITE IT IN STORY M12", Accent = new Color(150, 240, 150),
                 // A four-point star (the threads it holds).
                 Outline = new[] { new Vector2(0f, -.96f), new Vector2(.26f, -.26f), new Vector2(.96f, 0f), new Vector2(.26f, .26f), new Vector2(0f, .96f), new Vector2(-.26f, .26f), new Vector2(-.96f, 0f), new Vector2(-.26f, -.26f) },
+            },
+            new ArenaShipDefinition
+            {
+                Ship = ArenaShip.Prism, Name = "PRISM", Rule = "REFRACTION: shots through your allies split in 3. Direct shots deal 20% less.",
+                UnlockHint = "FINISH THE STORY", Accent = new Color(206, 178, 255),
+                // A cut gem: a pointed crown over a narrow base.
+                Outline = new[] { new Vector2(0f, -1f), new Vector2(.66f, -.34f), new Vector2(.42f, .88f), new Vector2(-.42f, .88f), new Vector2(-.66f, -.34f) },
             },
         };
 

@@ -95,6 +95,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int index = -1;
             foreach (var (storyShip, missionId) in ArenaShipProgress.StoryUnlocks)
                 if (storyShip == ship.Value) index = Story.StoryProgress.Campaign.IndexOf(missionId);
+            if (ship.Value == ArenaShipProgress.CampaignShip) return $"{challenge.Text} Or finish the Story.";
             return index >= 0 ? $"{challenge.Text} Or capture it in Story mission {index + 1}." : challenge.Text;
         }
 
