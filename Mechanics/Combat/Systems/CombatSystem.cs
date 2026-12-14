@@ -175,7 +175,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             }
             foreach (var hit in pendingHits)
                 ProjectileHitModifiers.ResolveAfterHit(world, hit.Projectile, hit.Target, hit.Direction, hit.Damage, hit.Killed,
-                    _hitPolicy.AllowsModifierKnockback(world, hit.Target));
+                    _hitPolicy.AllowsModifierKnockback(world, hit.Target), hit.Critical);
 
             // Remove dead entities (enemies and player)
             foreach (var entity in world.GetEntities())

@@ -67,7 +67,32 @@ namespace ECS_Base.Mechanics.Combat.Components
         public float Radius;
         public float Damage;
         public Faction TargetFaction;
-        public ExplodeOnKillComponent(float radius, float damage, Faction targetFaction) { Radius = radius; Damage = damage; TargetFaction = targetFaction; }
+        /// <summary>Chain reaction: a target killed by this blast sets off another one, up to this many links (0 = no chain).</summary>
+        public int ChainLinks;
+        public ExplodeOnKillComponent(float radius, float damage, Faction targetFaction, int chainLinks = 0)
+        { Radius = radius; Damage = damage; TargetFaction = targetFaction; ChainLinks = chainLinks; }
+    }
+
+    /// <summary>When this projectile's hit is a critical hit, an area blast of DamageShare x the hit's damage goes off at the target.</summary>
+    public struct CriticalBlastComponent
+    {
+        public float Radius;
+        public float DamageShare;
+        public Faction TargetFaction;
+        public CriticalBlastComponent(float radius, float damageShare, Faction targetFaction) { Radius = radius; DamageShare = damageShare; TargetFaction = targetFaction; }
+    }
+
+    /// <summary>
+    /// Each wall bounce multiplies the projectile's damage by (1 + PerBounce), up to MaxMultiplier times its starting damage.
+    /// Whoever resolves the bounce calls <c>BounceDamageGain.OnBounce</c>.
+    /// </summary>
+    public struct BounceDamageGainComponent
+    {
+        public float PerBounce;
+        public float MaxMultiplier;
+        /// <summary>Multiplier reached so far (starts at 1).</summary>
+        public float Current;
+        public BounceDamageGainComponent(float perBounce, float maxMultiplier) { PerBounce = perBounce; MaxMultiplier = maxMultiplier; Current = 1f; }
     }
 
     /// <summary>
@@ -108,6 +133,10 @@ namespace ECS_Base.Mechanics.Combat.Components
         public float TurnRate;
         public float Range;
         public Faction TargetFaction;
-        public HomingComponent(float turnRate, float range, Faction targetFaction) { TurnRate = turnRate; Range = range; TargetFaction = targetFaction; }
+        /// <summary>Only targets with dot(direction to target, heading) at or above this are chased: .1 = roughly ahead, -1 = anywhere (turns shots around).</summary>
+        public float MinAheadDot;
+        public HomingComponent(float turnRate, float range, Faction targetFaction, float minAheadDot = DefaultAheadDot)
+        { TurnRate = turnRate; Range = range; TargetFaction = targetFaction; MinAheadDot = minAheadDot; }
+        public const float DefaultAheadDot = .1f;
     }
 }

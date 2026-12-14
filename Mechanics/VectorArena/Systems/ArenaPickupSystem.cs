@@ -92,6 +92,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 experience.First = choices[0];
                 experience.Second = choices[1];
                 experience.Third = choices[2];
+                // At most one EVOLVED card per level-up, only when a recipe is met (it takes the first card; the rest stay normal).
+                experience.EvolutionOffered = ArenaEvolutionRules.TryOffer(world, player, out var evolution);
+                experience.Evolution = evolution;
                 experience.InputLockout = .35f;
             }
             world.AddComponent(player, experience);

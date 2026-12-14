@@ -43,7 +43,8 @@ namespace ECS_Base.Mechanics.Combat.Systems
         /// <summary>
         /// Post-hit effects. Creates entities (blasts, split requests), so never call it while enumerating the live entity list.
         /// </summary>
-        public static void ResolveAfterHit(World world, Entity projectile, Entity target, Vector2 direction, float damage, bool killed, bool allowKnockback)
+        public static void ResolveAfterHit(World world, Entity projectile, Entity target, Vector2 direction, float damage, bool killed, bool allowKnockback,
+            bool critical = false)
         {
             Vector2 targetCenter = Center(world, target);
             if (allowKnockback && direction.LengthSquared() > .0001f &&
@@ -58,7 +59,14 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 var blast = world.CreateEntity();
                 world.AddComponent(blast, new PositionComponent(targetCenter.X, targetCenter.Y));
                 world.AddComponent(blast, new AreaEffectVisualComponent());
-                world.AddComponent(blast, new AreaDamageComponent(explode.Radius, explode.Damage, explode.TargetFaction, 0f, .26f));
+                world.AddComponent(blast, new AreaDamageComponent(explode.Radius, explode.Damage, explode.TargetFaction, 0f, .26f) { ChainLinks = explode.ChainLinks });
+            }
+            if (critical && world.TryGetComponent<CriticalBlastComponent>(projectile, out var critBlast) && critBlast.Radius > 0f && critBlast.DamageShare > 0f)
+            {
+                var blast = world.CreateEntity();
+                world.AddComponent(blast, new PositionComponent(targetCenter.X, targetCenter.Y));
+                world.AddComponent(blast, new AreaEffectVisualComponent());
+                world.AddComponent(blast, new AreaDamageComponent(critBlast.Radius, damage * critBlast.DamageShare, critBlast.TargetFaction, 0f, .26f));
             }
             if (world.TryGetComponent<SplitOnHitComponent>(projectile, out var split))
                 RequestSplit(world, projectile, targetCenter, direction, damage, split, target.Id);
@@ -82,6 +90,27 @@ namespace ECS_Base.Mechanics.Combat.Systems
             if (world.TryGetComponent<ColliderComponent>(entity, out var collider))
                 position += new Vector2(collider.Bounds.X + collider.Bounds.Width * .5f, collider.Bounds.Y + collider.Bounds.Height * .5f);
             return position;
+        }
+    }
+
+    /// <summary>Resolves <see cref="BounceDamageGainComponent"/> for whichever system bounces projectiles off walls.</summary>
+    public static class BounceDamageGain
+    {
+        /// <summary>
+        /// One wall bounce: grows the shared <see cref="ProjectileComponent"/> damage and returns the factor applied this bounce
+        /// (1 when the projectile has no gain or is capped), so a prototype can scale its own damage copy the same way.
+        /// </summary>
+        public static float OnBounce(World world, Entity projectile)
+        {
+            if (!world.TryGetComponent<BounceDamageGainComponent>(projectile, out var gain) || gain.PerBounce <= 0f) return 1f;
+            float current = gain.Current <= 0f ? 1f : gain.Current;
+            float next = MathF.Min(gain.MaxMultiplier, current * (1f + gain.PerBounce));
+            if (next <= current) return 1f;
+            float factor = next / current;
+            gain.Current = next;
+            world.AddComponent(projectile, gain);
+            if (world.TryGetComponent<ProjectileComponent>(projectile, out var shared)) { shared.Damage *= factor; world.AddComponent(projectile, shared); }
+            return factor;
         }
     }
 
@@ -125,7 +154,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                     float distance = offset.Length();
                     if (distance > homing.Range || distance < .01f) continue;
                     // Only bend toward things roughly ahead: homing helps aim, it never turns shots around.
-                    if (Vector2.Dot(offset / distance, heading) < .1f) continue;
+                    if (Vector2.Dot(offset / distance, heading) < homing.MinAheadDot) continue;
                     if (distance < bestScore) { bestScore = distance; best = offset; }
                 }
                 if (best == null) continue;

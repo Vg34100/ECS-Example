@@ -44,6 +44,8 @@ namespace ECS_Base.Mechanics.UI.Components
         public float Fill;
         /// <summary>Radial only: how many segment positions make a full circle (defaults to Count).</summary>
         public int Slots;
+        /// <summary>Optional big glyph drawn faintly behind the whole icon with a thin ring (an "evolved"/transformed mark). None = no halo.</summary>
+        public UIPreviewShape Halo;
 
         public UIPreviewIcon(UIPreviewShape shape, int count = 1, UIIconLayout layout = UIIconLayout.Row, float scale = 1f, float rotation = 0f,
             UIPreviewShape leadShape = UIPreviewShape.None, float fill = 0f, int slots = 0)
@@ -96,6 +98,19 @@ namespace ECS_Base.Mechanics.UI.Components
             UIPreviewShape.Bar => .3f,
             _ => 1f
         };
+
+        /// <summary>Box size of the halo glyph and of its ring (2 = the icon box): a little larger than the icon itself.</summary>
+        public const float HaloSize = 2.5f, HaloRingSize = 2.8f;
+
+        /// <summary>The halo behind an icon (big faint glyph, then a thin ring around everything), or none.</summary>
+        public static List<UIPreviewGlyph> HaloGlyphs(UIPreviewIcon icon)
+        {
+            var glyphs = new List<UIPreviewGlyph>(2);
+            if (icon.Halo == UIPreviewShape.None) return glyphs;
+            glyphs.Add(new UIPreviewGlyph(icon.Halo, Vector2.Zero, new Vector2(HaloSize)));
+            glyphs.Add(new UIPreviewGlyph(UIPreviewShape.ThinRing, Vector2.Zero, new Vector2(HaloRingSize)));
+            return glyphs;
+        }
 
         public static List<UIPreviewGlyph> Glyphs(UIPreviewIcon icon)
         {

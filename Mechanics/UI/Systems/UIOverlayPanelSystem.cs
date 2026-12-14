@@ -902,7 +902,16 @@ namespace ECS_Base.Mechanics.UI.Systems
                 }
 
                 Color pipColor = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : new Color(164, 211, 246);
-                DrawRankPips(spriteBatch, font, menu, i, new Point(barX + 66, row.Center.Y), 20, 16, 4, pipColor);
+                bool evolvedRow = menu.EntryEvolved != null && i < menu.EntryEvolved.Length && menu.EntryEvolved[i];
+                if (evolvedRow)
+                {
+                    // Evolution rows: an accent edge; the tag is solid when owned, outlined when not.
+                    spriteBatch.Draw(_pixel, new Rectangle(row.X, row.Y, 4, row.Height), menu.EvolvedAccent);
+                    bool owned = menu.EntryCurrentRanks != null && i < menu.EntryCurrentRanks.Length && menu.EntryCurrentRanks[i] > 0;
+                    if (owned) DrawEvolvedTag(spriteBatch, font, new Point(barX + 66, row.Center.Y), menu.EvolvedAccent, 16);
+                    else DrawEvolvedTag(spriteBatch, font, new Point(barX + 66, row.Center.Y), menu.EvolvedAccent * .35f, 16);
+                }
+                else DrawRankPips(spriteBatch, font, menu, i, new Point(barX + 66, row.Center.Y), 20, 16, 4, pipColor);
             }
 
             if (menu.Entries.Length > visibleRows)
@@ -1242,6 +1251,8 @@ namespace ECS_Base.Mechanics.UI.Systems
             var glyphs = UIPreviewIconLayout.Glyphs(icon);
             float half = 14f * size;
             var shadow = new Color(8, 7, 13, 210);
+            var halo = UIPreviewIconLayout.HaloGlyphs(icon);
+            for (int h = 0; h < halo.Count; h++) DrawIconGlyph(spriteBatch, center, halo[h], color * (h == 0 ? .15f : .6f), half, false);
             foreach (var glyph in glyphs) DrawIconGlyph(spriteBatch, center + new Vector2(2, 3), glyph, shadow, half, false);
             foreach (var glyph in glyphs) DrawIconGlyph(spriteBatch, center, glyph, color, half, true);
         }
@@ -1467,16 +1478,53 @@ namespace ECS_Base.Mechanics.UI.Systems
             {
                 var card = UIMenuGeometry.LevelUpCard(menu.Bounds, i, count);
                 bool selected = menu.SelectedIndex == i;
-                DrawPanel(spriteBatch, card, selected ? new Color(42, 61, 90, 250) : new Color(23, 26, 37, 244), selected ? new Color(210, 238, 255) : new Color(83, 91, 109));
-                if (selected) spriteBatch.Draw(_pixel, new Rectangle(card.X, card.Y, card.Width, 3), new Color(210, 238, 255));
+                bool evolved = menu.EntryEvolved != null && i < menu.EntryEvolved.Length && menu.EntryEvolved[i];
+                if (evolved) DrawEvolvedCardFrame(spriteBatch, card, menu.EvolvedAccent, selected, menu.AnimationTime, menu.CalmMotion);
+                else
+                {
+                    DrawPanel(spriteBatch, card, selected ? new Color(42, 61, 90, 250) : new Color(23, 26, 37, 244), selected ? new Color(210, 238, 255) : new Color(83, 91, 109));
+                    if (selected) spriteBatch.Draw(_pixel, new Rectangle(card.X, card.Y, card.Width, 3), new Color(210, 238, 255));
+                }
                 Color color = menu.EntryPreviewColors != null && i < menu.EntryPreviewColors.Length ? menu.EntryPreviewColors[i] : Color.White;
                 DrawEntryPreview(spriteBatch, menu, i, new Vector2(card.Center.X, card.Y + 105), color, 4.8f, UIPreviewShape.RoundedSquare);
                 DrawWrappedText(spriteBatch, font, menu.Entries[i], new Rectangle(card.X + 18, card.Y + 185, card.Width - 36, 65), selected ? Color.White : new Color(219, 224, 233), 1.1f);
                 if (menu.Details != null && i < menu.Details.Length)
                     DrawWrappedText(spriteBatch, font, menu.Details[i], new Rectangle(card.X + 28, card.Y + 262, card.Width - 56, 105), selected ? new Color(225, 233, 245) : new Color(177, 185, 199), .8f);
-                DrawRankPips(spriteBatch, font, menu, i, new Point(card.Center.X, card.Bottom - 36), 34, 14, 10, color);
+                if (evolved) DrawEvolvedTag(spriteBatch, font, new Point(card.Center.X, card.Bottom - 36), menu.EvolvedAccent, 14);
+                else DrawRankPips(spriteBatch, font, menu, i, new Point(card.Center.X, card.Bottom - 36), 34, 14, 10, color);
             }
             DrawMenuHints(spriteBatch, font, menu, UIKeyHints.Horizontal("BROWSE"), UIKeyHints.Confirm("SELECT"));
+        }
+
+        /// <summary>
+        /// An EVOLVED card: a darker teal-tinted body, a double outline in the accent with corner brackets, and a top band.
+        /// The outer line breathes gently (steady with Reduced Flashing); it never flashes.
+        /// </summary>
+        private void DrawEvolvedCardFrame(SpriteBatch spriteBatch, Rectangle card, Color accent, bool selected, float time, bool calm)
+        {
+            float glow = UIRankPips.OfferedGlow(time, calm);
+            Color body = Color.Lerp(new Color(16, 30, 34, 250), accent, selected ? .16f : .08f);
+            DrawPanel(spriteBatch, card, body, Color.Lerp(accent, Color.White, selected ? .35f : 0f));
+            DrawOutline(spriteBatch, new Rectangle(card.X - 6, card.Y - 6, card.Width + 12, card.Height + 12), accent * ((selected ? .85f : .55f) * glow), 2);
+            DrawOutline(spriteBatch, new Rectangle(card.X + 6, card.Y + 6, card.Width - 12, card.Height - 12), accent * .35f, 1);
+            spriteBatch.Draw(_pixel, new Rectangle(card.X, card.Y, card.Width, 5), accent);
+            const int arm = 22, thick = 4;
+            foreach (var (x, y, dx, dy) in new[] { (card.X - 6, card.Y - 6, 1, 1), (card.Right + 6, card.Y - 6, -1, 1), (card.X - 6, card.Bottom + 6, 1, -1), (card.Right + 6, card.Bottom + 6, -1, -1) })
+            {
+                spriteBatch.Draw(_pixel, new Rectangle(dx > 0 ? x : x - arm, dy > 0 ? y : y - thick, arm, thick), accent);
+                spriteBatch.Draw(_pixel, new Rectangle(dx > 0 ? x : x - thick, dy > 0 ? y : y - arm, thick, arm), accent);
+            }
+        }
+
+        /// <summary>The EVOLVED tag where rank pips would be.</summary>
+        private void DrawEvolvedTag(SpriteBatch spriteBatch, SpriteFont font, Point center, Color accent, int height)
+        {
+            const string label = "EVOLVED";
+            float scale = height >= 14 ? .66f : .58f;
+            var size = UIFonts.Measure(font, label, scale);
+            var tag = new Rectangle(center.X - (int)(size.X / 2f) - 12, center.Y - height / 2 - 2, (int)size.X + 24, height + 4);
+            DrawPanel(spriteBatch, tag, accent * .9f, Color.White);
+            DrawText(spriteBatch, font, label, new Vector2(tag.Center.X, tag.Center.Y - size.Y / 2f), new Color(10, 30, 26), scale, TextAlignment.Center);
         }
 
         /// <summary>

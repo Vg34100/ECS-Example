@@ -91,7 +91,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 var cursor = world.GetComponent<UISelectionCursorComponent>(player);
                 var command = world.GetComponent<UISelectionCommandComponent>(player);
-                int cards = ArenaVoltageRun.UpgradeChoices(world); // VOLTAGE NARROW CHOICE: 2
+                int cards = CardCount(world, experience); // VOLTAGE NARROW CHOICE: 2
                 cursor.Count = cards;
                 cursor.Index = Math.Clamp(cursor.Index, 0, cards - 1);
                 // Mouse: hovering a card selects it (only when the pointer moves, so a resting cursor does not fight the
@@ -107,9 +107,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 int choice = accepting && (command.Confirm || clicked >= 0) ? experience.SelectedIndex + 1 : 0;
                 if (choice != 0)
                 {
-                    var picked = choice == 1 ? experience.First : choice == 2 ? experience.Second : experience.Third;
-                    ApplyUpgrade(world, player, picked);
-                    Codex.VectorCodex.UpgradePicked(picked);
+                    var card = Cards(world, experience)[Math.Clamp(choice - 1, 0, cards - 1)];
+                    if (card.Evolution.HasValue)
+                    {
+                        ArenaEvolutionRules.Grant(world, player, card.Evolution.Value);
+                        Codex.VectorCodex.EvolutionTaken(card.Evolution.Value);
+                    }
+                    else
+                    {
+                        ApplyUpgrade(world, player, card.Upgrade);
+                        Codex.VectorCodex.UpgradePicked(card.Upgrade);
+                    }
+                    experience.EvolutionOffered = false;
                     experience.Current -= experience.Required;
                     experience.Level++;
                     experience.Required = 6 + experience.Level * 3;
@@ -144,26 +153,59 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Hints = new[] { UIKeyHints.Horizontal("BROWSE"), UIKeyHints.Confirm("SELECT") };
                 Entity player = null;
                 foreach (var candidate in world.Query<PlayerComponent, ArenaExperienceComponent>()) { player = candidate; break; }
-                var offers = new[] { experience.First, experience.Second, experience.Third }.Take(ArenaVoltageRun.UpgradeChoices(world)).ToArray();
-                menu.Entries = offers.Select(UpgradeName).ToArray();
-                menu.EntryOfferedRanks = offers.Select(upgrade => ArenaUpgradeIcons.OfferedRank(upgrade, UpgradeRank(world, player, upgrade))).ToArray();
-                menu.EntryRare = offers.Select(IsRareUpgrade).ToArray();
+                var offers = Cards(world, experience);
+                menu.Entries = offers.Select(card => card.Evolution.HasValue ? ArenaEvolutions.Get(card.Evolution.Value).Name : UpgradeName(card.Upgrade)).ToArray();
+                menu.EntryOfferedRanks = offers.Select(card => card.Evolution.HasValue ? 1 : ArenaUpgradeIcons.OfferedRank(card.Upgrade, UpgradeRank(world, player, card.Upgrade))).ToArray();
+                menu.EntryRare = offers.Select(card => !card.Evolution.HasValue && IsRareUpgrade(card.Upgrade)).ToArray();
+                menu.EntryEvolved = offers.Select(card => card.Evolution.HasValue).ToArray();
+                menu.EvolvedAccent = ArenaEvolutionTuning.Accent;
                 menu.AnimationTime = _cardTime;
                 menu.CalmMotion = ArenaImpactFeedback.ReducedFlashing(world);
-                menu.Details = offers.Select(UpgradeDescription).ToArray();
-                menu.EntryPreviewShapes = offers.Select(UpgradePreview).ToArray();
-                menu.EntryPreviewColors = offers.Select(UpgradeColor).ToArray();
-                menu.EntryCurrentRanks = offers.Select(upgrade => UpgradeRank(world, player, upgrade)).ToArray();
-                // Card icons show the rank the card would give.
-                menu.EntryPreviewIcons = offers
-                    .Select(upgrade => ArenaUpgradeIcons.Icon(upgrade, ArenaUpgradeIcons.OfferedRank(upgrade, UpgradeRank(world, player, upgrade)))).ToArray();
-                menu.EntryMaxRanks = offers.Select(UpgradeMaxRank).ToArray();
+                menu.Details = offers.Select(card => card.Evolution.HasValue
+                    ? ArenaEvolutionRules.CardText(world, player, ArenaEvolutions.Get(card.Evolution.Value)) : UpgradeDescription(card.Upgrade)).ToArray();
+                menu.EntryPreviewShapes = offers.Select(card => UpgradePreview(card.Upgrade)).ToArray();
+                menu.EntryPreviewColors = offers.Select(card => card.Evolution.HasValue ? ArenaUpgradeIcons.EvolvedColor(card.Evolution.Value) : UpgradeColor(card.Upgrade)).ToArray();
+                menu.EntryCurrentRanks = offers.Select(card => card.Evolution.HasValue ? 0 : UpgradeRank(world, player, card.Upgrade)).ToArray();
+                // Card icons show the rank the card would give; an evolution shows its base at max rank inside a halo.
+                menu.EntryPreviewIcons = offers.Select(card => card.Evolution.HasValue ? ArenaUpgradeIcons.EvolvedIcon(card.Evolution.Value)
+                    : ArenaUpgradeIcons.Icon(card.Upgrade, ArenaUpgradeIcons.OfferedRank(card.Upgrade, UpgradeRank(world, player, card.Upgrade)))).ToArray();
+                menu.EntryMaxRanks = offers.Select(card => card.Evolution.HasValue ? 1 : UpgradeMaxRank(card.Upgrade)).ToArray();
                 menu.HorizontalLayout = true;
                 menu.UseLargeCardLayout = true;
                 menu.SelectedIndex = experience.SelectedIndex;
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
             }
+        }
+
+        /// <summary>One level-up card: a round upgrade, or an evolution (then Upgrade is its base).</summary>
+        internal readonly struct LevelUpCard
+        {
+            public readonly ArenaUpgradeKind Upgrade;
+            public readonly ArenaEvolutionKind? Evolution;
+            public LevelUpCard(ArenaUpgradeKind upgrade, ArenaEvolutionKind? evolution = null) { Upgrade = upgrade; Evolution = evolution; }
+        }
+
+        /// <summary>
+        /// The cards this level-up shows, in order: the EVOLVED card first when one is offered, then the normal draws, as many
+        /// as the run allows (VOLTAGE NARROW CHOICE = 2), so an evolution never pushes out every normal choice.
+        /// </summary>
+        internal static LevelUpCard[] Cards(World world, ArenaExperienceComponent experience)
+        {
+            int count = CardCount(world, experience);
+            var cards = new List<LevelUpCard>(count);
+            if (experience.EvolutionOffered)
+                cards.Add(new LevelUpCard(ArenaEvolutions.Get(experience.Evolution).Base, experience.Evolution));
+            foreach (var upgrade in new[] { experience.First, experience.Second, experience.Third })
+                if (cards.Count < count) cards.Add(new LevelUpCard(upgrade));
+            return cards.ToArray();
+        }
+
+        /// <summary>How many cards this level-up shows (an evolution always leaves at least one normal card beside it).</summary>
+        internal static int CardCount(World world, ArenaExperienceComponent experience)
+        {
+            int count = ArenaVoltageRun.UpgradeChoices(world);
+            return experience.EvolutionOffered ? Math.Max(2, count) : count;
         }
 
         public static bool IsUpgradeOpen(World world)

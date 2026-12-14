@@ -58,6 +58,10 @@ namespace ECS_Base.Mechanics.UI.Components
         public int[] EntryOfferedRanks;
         /// <summary>Per entry: a rare upgrade (single-rank ones get a RARE tag instead of a pip).</summary>
         public bool[] EntryRare;
+        /// <summary>Entries drawn as EVOLVED cards (distinct frame and tag instead of rank pips) in the large-card and upgrade-table layouts.</summary>
+        public bool[] EntryEvolved;
+        /// <summary>Accent of EVOLVED entries (the prototype's colour).</summary>
+        public Color EvolvedAccent;
         /// <summary>Seconds the menu has been animating (fed by the game; drives gentle pulses).</summary>
         public float AnimationTime;
         /// <summary>Reduced Flashing: pulses are drawn steady.</summary>
@@ -187,6 +191,8 @@ namespace ECS_Base.Mechanics.UI.Components
             EntryMaxRanks = System.Array.Empty<int>();
             EntryOfferedRanks = System.Array.Empty<int>();
             EntryRare = System.Array.Empty<bool>();
+            EntryEvolved = System.Array.Empty<bool>();
+            EvolvedAccent = Color.White;
             AnimationTime = 0f;
             CalmMotion = false;
             EntryCosts = System.Array.Empty<int>();

@@ -19,6 +19,7 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Combat.Components;
+using ECS_Base.Mechanics.Combat.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
@@ -134,6 +135,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         // Keep the shared projectile's travel direction current so knockback/splits follow the rebound.
 
                         if (world.TryGetComponent<ProjectileComponent>(entity, out var shared)) { shared.InitialVelocity = velocity.Value; world.AddComponent(entity, shared); }
+                        projectile.Damage *= BounceDamageGain.OnBounce(world, entity); // PINBALL evolution (no-op without the component)
                         world.AddComponent(entity, posComp);
                         world.AddComponent(entity, projectile);
                         VectorAudioService.PlayHit();
@@ -203,6 +205,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             // Keep the shared projectile's travel direction current so knockback/splits follow the rebound.
 
                             if (world.TryGetComponent<ProjectileComponent>(entity, out var shared)) { shared.InitialVelocity = velocity.Value; world.AddComponent(entity, shared); }
+                            projectile.Damage *= BounceDamageGain.OnBounce(world, entity); // PINBALL evolution (no-op without the component)
                             world.AddComponent(entity, posComp);
                             world.AddComponent(entity, projectile);
                             VectorAudioService.PlayHit();
