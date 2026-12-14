@@ -1,0 +1,222 @@
+using System;
+using Microsoft.Xna.Framework;
+using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
+using ECS_Base.Mechanics.Dig.Systems;
+using ECS_Base.Mechanics.UI.Systems;
+
+namespace ECS_Base.Mechanics.Dig.Presentation.Ui
+{
+    /// <summary>The clarity pass's HUD (2026-12-13): screen-edge tremor dust, the pocket hint, first-sighting callout
+    /// tags and pickup popups, all in Dig's own stencil style.</summary>
+    public sealed partial class DigHudRenderer
+    {
+        private static readonly Color Dust = new Color(196, 160, 118);
+        private static readonly Color DustDark = new Color(54, 40, 30);
+
+        private void Clarity(World world, DigRunComponent run, Vector2 playerCenter)
+        {
+            EdgeDust(world, run.Time);
+            PocketHint(world, playerCenter);
+            Popups(world);
+            Callout(world);
+            TremorBanner(world, run.Time);
+        }
+
+        /// <summary>While the mine starts shaking (warning, until the first slab is down): a big hazard banner.</summary>
+        private void TremorBanner(World world, float time)
+        {
+            foreach (var e in world.Query<DigTremorComponent>())
+            {
+                var t = world.GetComponent<DigTremorComponent>(e);
+                bool show = t.Phase == DigTremorPhase.Warning || (t.Phase == DigTremorPhase.Falling && t.SinceStart < DigReasonsRules.TremorWarning + 2.5f);
+                if (!show) return;
+                float alpha = Math.Min(1f, t.SinceStart * 4f);
+                const string text = "TREMORS! GET TO A LIFT";
+                var size = DigPixelFont.Measure(text, 3);
+                int shake = ((int)(time * 30f) & 1) == 0 ? 1 : -1;
+                var r = new Rectangle((int)(640 - size.X / 2 - 40) + shake, 158, (int)size.X + 80, (int)size.Y + 20);
+                _ui.Rect(new Rectangle(r.X + 4, r.Y + 4, r.Width, r.Height), DigUiPalette.Shadow * (0.7f * alpha));
+                _ui.Rect(r, DigUiPalette.Edge * alpha);
+                _ui.Hazard(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), alpha, 3);
+                var label = new Rectangle(r.X + 24, r.Y + 4, r.Width - 48, r.Height - 8);
+                _ui.Rect(label, DigUiPalette.Edge * alpha);
+                bool flash = ((int)(time * 4f) & 1) == 0;
+                _ui.Rect(new Rectangle(label.X + 2, label.Y + 2, label.Width - 4, label.Height - 4), (flash ? new Color(120, 24, 16) : DigUiPalette.HazardDark) * alpha);
+                _ui.TextCentered(text, label.Center.ToVector2(), (flash ? Color.White : DigUiPalette.Amber) * alpha, 3);
+                return;
+            }
+        }
+
+        /// <summary>Tremor dust at the screen edges: dark bands breathing in from the top and sides, grit falling.</summary>
+        private void EdgeDust(World world, float time)
+        {
+            float k = DigTremorPressure.EdgeDust(world);
+            if (k <= 0.01f) return;
+            int band = (int)(18 + 46 * k + MathF.Sin(time * 18f) * 6f * k);
+            for (int i = 0; i < 5; i++)
+            {
+                int h = band - i * band / 5;
+                var c = Color.Lerp(DustDark, Dust, i / 6f) * (0.2f * k);
+                _ui.Rect(new Rectangle(0, 0, 1280, h), c);
+                _ui.Rect(new Rectangle(0, 0, h * 2 / 3, 720), c);
+                _ui.Rect(new Rectangle(1280 - h * 2 / 3, 0, h * 2 / 3, 720), c);
+                _ui.Rect(new Rectangle(0, 720 - h / 3, 1280, h / 3), c * 0.6f);
+            }
+            int specks = (int)(140 * k);
+            for (int i = 0; i < specks; i++)
+            {
+                uint hsh = (uint)(i * 2654435761u);
+                float fx = (hsh & 0xffff) / 65535f;
+                float speed = 120f + ((hsh >> 16) & 0xff) * 1.2f;
+                float fall = (time * speed + ((hsh >> 8) & 0x3ff)) % 260f;
+                int size = 3 + (int)((hsh >> 24) & 3);
+                float x, y;
+                if ((i & 3) == 0) { x = (i & 4) == 0 ? 4f + fx * 40f : 1236f + fx * 40f; y = fall * 2.6f; }
+                else { x = fx * 1280f; y = fall * 0.7f; }
+                var c = ((i & 1) == 0 ? Dust : DustDark) * Math.Min(1f, k * 1.4f) * (1f - fall / 300f);
+                _ui.Rect(new Rectangle((int)x, (int)y, size, size), c);
+            }
+        }
+
+        /// <summary>The nearest pocket with ore left: a value tag over it on screen, an arrow at the edge off screen.</summary>
+        private void PocketHint(World world, Vector2 playerCenter)
+        {
+            if (!DigClaritySystem.TryPocketHint(world, playerCenter, out var hint)) return;
+            var color = hint.Kind == DigPocketKind.HardShell ? DigClarityRules.Gem : DigClarityRules.Vein;
+            var screen = CameraSystem.WorldToScreen(world, hint.Center);
+            string label = hint.Label;
+            if (DigClaritySystem.OnScreen(world, hint.Center))
+            {
+                // While its callout is up, the callout names it.
+                if (DigClaritySystem.TryActiveCallout(world, out var active) && active.TargetId == hint.PocketId) return;
+                // While the miner is digging it out, the pickup popups tell the story (the tag would cover them).
+                if (hint.Distance < DigClarityRules.HintHideNear) return;
+                var r = DigClarityLayout.ValueTag(screen, label, UIScaling.Scale);
+                int bob = (int)MathF.Round(MathF.Sin(Environment.TickCount64 / 260f) * 2f);
+                r.Y += bob;
+                Leader(new Vector2(r.Center.X, r.Bottom), screen, color * 0.7f);
+                _ui.Rect(new Rectangle(r.X + 3, r.Y + 3, r.Width, r.Height), DigUiPalette.Shadow * 0.6f);
+                _ui.Rect(r, DigUiPalette.Edge);
+                _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), DigUiPalette.HazardDark);
+                Diamond(new Vector2(r.X + 12, r.Center.Y), color);
+                _ui.Text(label, new Vector2(r.X + 22, r.Y + 5), color, 2);
+                return;
+            }
+            var area = new Rectangle(30, 110, 1220, 500);
+            var center = new Vector2(640, 360);
+            var dir = screen - center;
+            if (dir.LengthSquared() < 1f) return;
+            dir.Normalize();
+            float t = Math.Min(area.Width / 2f / Math.Max(0.001f, Math.Abs(dir.X)), area.Height / 2f / Math.Max(0.001f, Math.Abs(dir.Y)));
+            var edge = center + dir * t;
+            var perp = new Vector2(-dir.Y, dir.X);
+            float pulse = 0.75f + 0.25f * MathF.Sin(Environment.TickCount64 / 200f);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Color c = pass == 0 ? DigUiPalette.Edge : color * pulse;
+                float w = pass == 0 ? 8f : 5f;
+                _ui.Line(edge - dir * 12f + perp * 11f, edge, w, c);
+                _ui.Line(edge - dir * 12f - perp * 11f, edge, w, c);
+            }
+            int metres = (int)MathF.Round(hint.Distance / DigBiomes.PixelsPerMetre);
+            string text = $"{label} {metres}M";
+            var size = DigPixelFont.Measure(text, 2);
+            var at = edge - dir * 44f;
+            var tag = new Rectangle((int)(at.X - size.X / 2 - 8), (int)(at.Y - size.Y / 2 - 5), (int)size.X + 16, (int)size.Y + 10);
+            tag.X = Math.Clamp(tag.X, 8, 1272 - tag.Width);
+            _ui.Rect(tag, DigUiPalette.HazardDark * 0.85f);
+            _ui.Text(text, new Vector2(tag.X + 8, tag.Y + 5), color, 2);
+        }
+
+        private void Diamond(Vector2 c, Color color)
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                int w = i < 3 ? 1 + i * 2 : 1 + (4 - i) * 2;
+                _ui.Rect(new Rectangle((int)c.X - w - 1, (int)c.Y - 6 + i * 3 - 1, w * 2 + 2, 5), DigUiPalette.Edge);
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                int w = i < 3 ? 1 + i * 2 : 1 + (4 - i) * 2;
+                _ui.Rect(new Rectangle((int)c.X - w, (int)c.Y - 6 + i * 3, w * 2, 3), i == 1 ? Color.White : color);
+            }
+        }
+
+        private void Leader(Vector2 from, Vector2 to, Color color)
+        {
+            if (Vector2.Distance(from, to) < 6f) return;
+            _ui.Line(from, to, 4f, DigUiPalette.Edge * 0.8f);
+            _ui.Line(from, to, 2f, color);
+            _ui.Rect(new Rectangle((int)to.X - 3, (int)to.Y - 3, 6, 6), DigUiPalette.Edge);
+            _ui.Rect(new Rectangle((int)to.X - 2, (int)to.Y - 2, 4, 4), color);
+        }
+
+        /// <summary>"+12" rising over each pickup in the ore's colour (gems bigger), "-24" in red when gold is stolen.</summary>
+        private void Popups(World world)
+        {
+            foreach (var e in world.Query<DigPopupComponent>())
+            {
+                var p = world.GetComponent<DigPopupComponent>(e);
+                float life = p.Age / DigClarityRules.PopupLife;
+                float alpha = life < 0.7f ? 1f : Math.Max(0f, 1f - (life - 0.7f) / 0.3f);
+                var screen = CameraSystem.WorldToScreen(world, p.At) + new Vector2(0f, -18f - 46f * MathF.Sqrt(life));
+                string text = p.Amount > 0 ? $"+{p.Amount}" : $"{p.Amount}";
+                int scale = p.Kind == DigPopupKind.Gem || Math.Abs(p.Amount) >= 40 ? 4 : 3;
+                if (p.Age < 0.12f) scale += 1; // pop in
+                var color = DigClarityRules.PopupColor(p.Kind) * alpha;
+                var size = DigPixelFont.Measure(text, scale);
+                var at = new Vector2(screen.X - size.X / 2f, screen.Y - size.Y / 2f);
+                var edge = DigUiPalette.Edge * alpha;
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dy = -1; dy <= 1; dy++)
+                        if (dx != 0 || dy != 0) _ui.Font.Draw(_ui.Batch, text, at + new Vector2(dx * 2, dy * 2), edge, scale);
+                _ui.Font.Draw(_ui.Batch, text, at, color, scale);
+            }
+        }
+
+        /// <summary>The first-sighting callout: a stencil tag in the thing's colour with its name and job, a leader to it.</summary>
+        private void Callout(World world)
+        {
+            if (!DigClaritySystem.TryActiveCallout(world, out var c)) return;
+            float alpha = Math.Min(1f, c.Age / 0.2f) * Math.Min(1f, (DigClarityRules.CalloutTime - c.Age) / 0.5f);
+            if (alpha <= 0f) return;
+            var screen = CameraSystem.WorldToScreen(world, c.At);
+            var size = DigClarityLayout.CalloutSize(c.Name, c.Job);
+            var r = DigClarityLayout.CalloutTag(screen, size, UIScaling.Scale);
+            int pop = c.Age < 0.15f ? (int)((0.15f - c.Age) * 40f) : 0;
+            r.Y -= pop;
+            var leaderFrom = new Vector2(r.Center.X, screen.Y < r.Y ? r.Y : r.Bottom);
+            Leader(leaderFrom, screen, c.Color * alpha);
+            _ui.Rect(new Rectangle(r.X + 4, r.Y + 4, r.Width, r.Height), DigUiPalette.Shadow * (0.7f * alpha));
+            _ui.Rect(r, DigUiPalette.Edge * alpha);
+            _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), DigUiPalette.HazardDark * (0.96f * alpha));
+            _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, DigClarityLayout.Stripe, r.Height - 4), c.Color * alpha);
+            _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, 2), Color.White * (0.12f * alpha));
+            int x = r.X + DigClarityLayout.Stripe + DigClarityLayout.Pad;
+            _ui.Text(c.Name, new Vector2(x, r.Y + DigClarityLayout.Pad), c.Color * alpha, DigClarityLayout.NameScale);
+            int nameH = (int)DigPixelFont.Measure(c.Name, DigClarityLayout.NameScale).Y;
+            _ui.Text(c.Job, new Vector2(x, r.Y + DigClarityLayout.Pad + nameH + DigClarityLayout.LineGap), DigUiPalette.Ink * alpha, DigClarityLayout.JobScale);
+        }
+
+        /// <summary>The wrist's tremor countdown: "TREMORS IN 0:24" and one pip per 3 s left (the last three blink).</summary>
+        private void TremorCountdown(Vector2 at, float right, float secondsLeft, Color amber, Color glow)
+        {
+            string text = $"TREMORS IN {Clock(secondsLeft)}";
+            _ui.Font.Draw(_ui.Batch, text, at, amber, 2, glow);
+            int pips = DigClarityRules.TremorPips, lit = DigTremorPressure.CountdownPips(secondsLeft);
+            const int w = 8, gap = 3;
+            int x0 = (int)right - pips * (w + gap) + gap;
+            bool blink = ((int)(secondsLeft * 4f) & 1) == 0;
+            for (int i = 0; i < pips; i++)
+            {
+                var pip = new Rectangle(x0 + i * (w + gap), (int)at.Y, w, 14);
+                bool on = i < lit;
+                Color c = !on ? DigUiPalette.AmberDim * 0.6f : lit <= 3 ? (blink ? DigUiPalette.Bad : amber) : amber;
+                _ui.Rect(pip, c);
+            }
+        }
+    }
+}

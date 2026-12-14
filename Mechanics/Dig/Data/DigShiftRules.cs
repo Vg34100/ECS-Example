@@ -22,6 +22,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         public int Kills;
         /// <summary>World pixels descended in the levels already left (depth readout and records).</summary>
         public float DepthOffset;
+        /// <summary>First-sighting callouts already shown this shift (DigClaritySystem): each enemy / pocket type names
+        /// its job once per shift, not once per level.</summary>
+        public System.Collections.Generic.HashSet<string> SeenCallouts = new System.Collections.Generic.HashSet<string>();
 
         public static DigShiftState New(int seed, int level = 0) => new DigShiftState { Seed = seed, Level = Math.Max(0, level) };
 
@@ -146,6 +149,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                 Time = run.Time,
                 Kills = run.Kills,
                 DepthOffset = current.DepthOffset + levelHeightPixels,
+                SeenCallouts = current.SeenCallouts ?? new System.Collections.Generic.HashSet<string>(),
             };
         }
 

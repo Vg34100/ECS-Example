@@ -390,6 +390,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 {
                     int kept = DigRunRules.CollectGold(ref player, bar.GoldReward);
                     DigRunRules.CollectIron(ref player, bar.IronReward);
+                    DigClaritySystem.Popup(world, impact, kept, DigPopupKind.Gold);
+                    DigClaritySystem.Popup(world, impact + new Vector2(0f, 8f), bar.IronReward, DigPopupKind.Iron);
                     world.RemoveEntity(entity);
                     DigFeedbackUtils.TriggerMiningImpact(world, impact, aimDirection, barMaterial, 6, 2, drill);
                     DigFeedbackUtils.TriggerOrePop(world, impact, DigFeedbackUtils.MaterialColor(barMaterial), 8);
@@ -409,6 +411,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 ECS_Base.Mechanics.Noise.Systems.NoiseEvents.Emit(world, to, drill ? DigReasonsRules.DrillNoise : DigReasonsRules.PickNoise, DigReasonsRules.NoiseLife);
             int keptGold = DigRunRules.CollectGold(ref player, result.Gold);
             DigRunRules.CollectIron(ref player, result.Iron);
+            if (keptGold > 0) DigClaritySystem.Popup(world, impact, keptGold, DigClaritySystem.PopupKind(result.OreMaterial == DigImpactMaterial.Iron ? DigImpactMaterial.Gold : result.OreMaterial));
+            if (result.Iron > 0) DigClaritySystem.Popup(world, impact + new Vector2(0f, 8f), result.Iron, DigPopupKind.Iron);
             if (keptGold < result.Gold) SatchelFull(world);
 
             int hits = DigCombat.DamageEnemiesInRadius(world, to, radius + 2f, drill ? DigCombat.DrillDamage : DigCombat.PickDamage, aimDirection);

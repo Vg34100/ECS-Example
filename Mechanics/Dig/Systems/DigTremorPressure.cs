@@ -84,6 +84,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     {
                         world.AddComponent(mapEntity, map);
                         tremor.Drops++;
+                        if (tremor.Drops == 1) CameraShakeSystem.TriggerShake(world, 0.22f); // the first slab: everyone feels it
                         Console.WriteLine($"[dig-tremor] drop {tremor.Drops}: {tremor.PendingCells.Length} cells at {tremor.PendingAt.X:0},{tremor.PendingAt.Y:0}");
                     }
                     tremor.PendingCells = null;
@@ -96,7 +97,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var target = DigCritterSystem.FindTarget(world);
             if (!target.Exists) return;
             var size = DigReasonsRules.TremorSize(sinceFalling);
-            if (TryPickDrop(map, target.Bounds, size.Width, size.Height, random, out var cells, out var at))
+            // The first drop is the loud one: a slab landing a short way to the side, so nobody misses that the
+            // ceiling is coming down (and it never lands on the player).
+            bool first = tremor.Drops == 0;
+            if (first) size = (DigClarityRules.FirstDropWidth, DigClarityRules.FirstDropHeight);
+            bool picked = first
+                ? TryPickDrop(map, target.Bounds, size.Width, size.Height, random, out var cells, out var at, DigClarityRules.FirstDropMinOffset, DigClarityRules.FirstDropMaxOffset)
+                    || TryPickDrop(map, target.Bounds, DigReasonsRules.TremorMinWidth + 4, DigReasonsRules.TremorMinHeight + 2, random, out cells, out at, DigClarityRules.FirstDropMinOffset * 0.6f, DigReasonsRules.TremorReach)
+                : TryPickDrop(map, target.Bounds, size.Width, size.Height, random, out cells, out at);
+            if (picked)
             {
                 tremor.PendingCells = cells;
                 tremor.PendingTimer = DigReasonsRules.TremorDropWarning;
@@ -111,13 +120,26 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <paramref name="width"/> x <paramref name="height"/> block of cuttable cells above that. Never cells inside
         /// the player, never bedrock or magma (public for tests).
         /// </summary>
-        public static bool TryPickDrop(in DigWorldComponent map, Rectangle player, int width, int height, Random random, out int[] cells, out Vector2 at)
+        public static bool TryPickDrop(in DigWorldComponent map, Rectangle player, int width, int height, Random random, out int[] cells, out Vector2 at) =>
+            TryPickDrop(map, player, width, height, random, out cells, out at, 0f, DigReasonsRules.TremorReach);
+
+        /// <param name="minOffset">The drop's centre lands at least this far to the side of the player's centre (and,
+        /// when above 0, its whole width clears the player's body sideways).</param>
+        public static bool TryPickDrop(in DigWorldComponent map, Rectangle player, int width, int height, Random random, out int[] cells, out Vector2 at, float minOffset, float maxOffset)
         {
             cells = null;
             at = Vector2.Zero;
-            for (int attempt = 0; attempt < 16; attempt++)
+            int attempts = minOffset > 0f ? 32 : 16;
+            for (int attempt = 0; attempt < attempts; attempt++)
             {
-                int x = player.Center.X + (int)((random.NextDouble() * 2 - 1) * DigReasonsRules.TremorReach);
+                int x;
+                if (minOffset <= 0f) x = player.Center.X + (int)((random.NextDouble() * 2 - 1) * maxOffset);
+                else
+                {
+                    float offset = minOffset + (float)random.NextDouble() * Math.Max(0f, maxOffset - minOffset);
+                    offset = Math.Max(offset, player.Width / 2f + width / 2f + 4f);
+                    x = player.Center.X + (int)((random.Next(2) == 0 ? -1 : 1) * offset);
+                }
                 int y = player.Bottom - 1;
                 // Up through air to the ceiling (need at least a body's height of air under it).
                 int air = 0;
@@ -140,6 +162,43 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Seconds until the tremors start, while inside the wrist's countdown window (null = not counting).</summary>
+        public static float? Countdown(World world)
+        {
+            if (!DigShiftSystem.TryGetLevel(world, out _, out var level)) return null;
+            foreach (var e in world.Query<DigTremorComponent>())
+            {
+                var t = world.GetComponent<DigTremorComponent>(e);
+                return CountdownFor(t, level.LevelTime);
+            }
+            return null;
+        }
+
+        public static float? CountdownFor(in DigTremorComponent t, float levelTime)
+        {
+            if (t.Phase != DigTremorPhase.Calm || t.StartAt >= float.MaxValue / 2f) return null;
+            float left = t.StartAt - levelTime;
+            return left > 0f && left <= DigClarityRules.TremorCountdown ? left : (float?)null;
+        }
+
+        /// <summary>Lit pips on the wrist countdown (one per <see cref="DigClarityRules.TremorPipSeconds"/> s left).</summary>
+        public static int CountdownPips(float secondsLeft) => Math.Clamp((int)MathF.Ceiling(secondsLeft / DigClarityRules.TremorPipSeconds), 0, DigClarityRules.TremorPips);
+
+        /// <summary>0..1 how hard the screen edges shake with dust: a faint start in the last 10 s of the countdown,
+        /// full during the warning, a steady half while rock falls.</summary>
+        public static float EdgeDust(World world)
+        {
+            foreach (var e in world.Query<DigTremorComponent>())
+            {
+                var t = world.GetComponent<DigTremorComponent>(e);
+                if (t.Phase == DigTremorPhase.Warning) return 1f;
+                if (t.Phase == DigTremorPhase.Falling) return t.Drops == 0 ? 1f : 0.55f;
+                var left = Countdown(world);
+                return left.HasValue && left.Value < 10f ? 0.35f * (1f - left.Value / 10f) : 0f;
+            }
+            return 0f;
         }
 
         /// <summary>The wrist line while the level shakes (null = calm).</summary>

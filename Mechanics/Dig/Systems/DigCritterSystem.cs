@@ -221,6 +221,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                             if (take > 0)
                             {
                                 DigFeedbackUtils.Announce(world, $"A PILFERER TOOK {take} GOLD  -  CATCH IT");
+                                DigClaritySystem.Popup(world, target.Center + new Vector2(0f, -8f), -take, DigPopupKind.Loss);
                                 DigFeedbackUtils.TriggerOrePop(world, target.Center, new Color(255, 210, 90), Math.Min(20, take));
                             }
                             thief.State = DigThiefState.Flee;
@@ -709,11 +710,33 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var pocket = world.GetComponent<DigOrePocketComponent>(e);
                 pocket.RecountTimer -= dt;
-                if (pocket.RecountTimer > 0f) continue;
+                // Write the timer back every frame (it used to be dropped, so a pocket was counted once and never again).
+                if (pocket.RecountTimer > 0f) { world.AddComponent(e, pocket); continue; }
                 pocket.RecountTimer = 0.5f;
                 pocket.OreCellsLeft = CountOre(map, pocket.Center, pocket.Radius + 8);
+                pocket.ValueLeft = CountValue(map, pocket.Center, pocket.Radius + 8);
+                if (pocket.ValueStart <= 0) pocket.ValueStart = Math.Max(1, pocket.ValueLeft);
                 world.AddComponent(e, pocket);
             }
+        }
+
+        /// <summary>Gold the ore around <paramref name="center"/> is worth at the biome's prices.</summary>
+        public static int CountValue(in DigWorldComponent map, Vector2 center, int r)
+        {
+            int value = 0;
+            int cx = (int)center.X, cy = (int)center.Y;
+            for (int y = cy - r; y <= cy + r; y++)
+            {
+                var biome = DigBiomes.At(map, y);
+                for (int x = cx - r; x <= cx + r; x++)
+                {
+                    var cell = DigWorldUtils.GetCell(map, x, y);
+                    if (cell == DigCellType.Gem) value += biome.GemGold;
+                    else if (cell == DigCellType.Gold) value += biome.GoldPerCell;
+                    else if (cell == DigCellType.Crystal) value += biome.CrystalGold;
+                }
+            }
+            return value;
         }
 
         public static int CountOre(in DigWorldComponent map, Vector2 center, int r)

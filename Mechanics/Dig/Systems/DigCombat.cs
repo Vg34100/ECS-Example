@@ -80,6 +80,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 int kept = DigRunRules.CollectGold(ref player, gold);
                 world.AddComponent(p, player);
                 DigFeedbackUtils.TriggerOrePop(world, at, new Color(255, 210, 90), Math.Min(20, kept));
+                DigClaritySystem.Popup(world, at, kept, DigPopupKind.Gold);
                 DigFeedbackUtils.Announce(world, enemy.Kind == DigEnemyKind.Thief ? $"GOLD RECOVERED  +{kept}" : $"THE MIMIC WAS RICH  +{kept} GOLD");
                 return kept;
             }
@@ -123,6 +124,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                             player.Iron += DigShiftRules.NestIron;
                             gold = DigRunRules.CollectGold(ref player, DigReasonsRules.NestGold);
                             world.AddComponent(p, player);
+                            DigClaritySystem.Popup(world, center, gold, DigPopupKind.Gold);
+                            DigClaritySystem.Popup(world, center + new Vector2(0f, 8f), DigShiftRules.NestIron, DigPopupKind.Iron);
                             break;
                         }
                         DigFeedbackUtils.Announce(world, $"NEST HEART DESTROYED  +{DigShiftRules.NestIron} IRON  +{gold} GOLD");

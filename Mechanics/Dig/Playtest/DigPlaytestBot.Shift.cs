@@ -39,6 +39,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 _refilled = _healed = false;
                 _path.Clear();
                 ResetReasons();
+                _levelStartPos = null;
             }
             if (screen.Paused || level.Leaving) return;
 
@@ -61,9 +62,16 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             float onLevel = time - _levelStart;
             // Bot "reasons": detour to a visible pocket, mine it, fight its guard, leave when the rock starts to fall.
             Vector2 goal = lift;
-            bool detour = false, atPocket = false;
-            if (_name == "reasons" && ReasonsGoal(world, map, pos, dig, time, onLevel, out var pocketGoal, out atPocket)) { goal = pocketGoal; detour = true; }
-            bool leaveNow = _name != "reasons" ? onLevel > _scenario.LevelFor : !detour;
+            bool detour = false, atPocket = false, fightingGuard = false;
+            bool reasons = _name == "reasons" || _name == "clarity";
+            if (_name == "clarity")
+            {
+                if (ClarityGoal(world, pos, dig, time, onLevel, out var clarityGoal, out atPocket, out fightingGuard)) { goal = clarityGoal; detour = true; }
+                if (DigWorldUtils.TryGetRun(world, out _, out var runNow) && runNow.Kills > 0) Beat("kill" + runNow.Kills, time);
+            }
+            else if (_name == "reasons" && ReasonsGoal(world, map, pos, dig, time, onLevel, out var pocketGoal, out atPocket)) { goal = pocketGoal; detour = true; }
+            else if (_name == "critters") { goal = CrittersGoal(pos, onLevel); detour = true; reasons = true; }
+            bool leaveNow = !reasons ? onLevel > _scenario.LevelFor : !detour;
             if (DigShiftSystem.NearLift(world, bounds) && leaveNow)
             {
                 if (((int)(time * 4)) % 2 == 0) input.Tap(Keys.F);
@@ -82,16 +90,17 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             var target = _path.Count > 0 ? _path[0] : goal;
 
             // Early on, ore close to the path is worth a detour (bot reasons: only the pocket it went for).
-            bool mining = _name == "reasons" ? atPocket : onLevel < _scenario.LevelFor;
-            var ore = _name == "reasons" ? (atPocket ? PocketOre(map, pos) : null) : mining ? NearestBar(world, pos, 40f) ?? NearestOre(map, pos, 30) : null;
+            bool mining = reasons ? atPocket && !fightingGuard : onLevel < _scenario.LevelFor;
+            var ore = reasons ? (mining ? PocketOre(map, pos) : null) : mining ? NearestBar(world, pos, 40f) ?? NearestOre(map, pos, 30) : null;
             if (ore.HasValue && time >= _ignoreOreUntil) target = ore.Value;
-            if (_name == "reasons") target = DodgeRockfall(world, pos, target);
+            if (fightingGuard && Vector2.Distance(goal, pos) < 40f) target = goal; // close in on the guard itself
+            if (reasons) target = DodgeRockfall(world, pos, target);
 
             var aim = target - pos;
             int walk = Math.Abs(aim.X) > 2f ? Math.Sign(aim.X) : 0;
             DigToolType tool = DigToolType.Pickaxe;
             bool hold = false, grapple = false;
-            if (mining && _name != "reasons" && ((int)(onLevel / 2.5f)) % 3 == 1 && dig.Fuel > 0f) { tool = DigToolType.Drill; hold = true; }
+            if (mining && !reasons && ((int)(onLevel / 2.5f)) % 3 == 1 && dig.Fuel > 0f) { tool = DigToolType.Drill; hold = true; }
             // Travelling through dirt: the drill (it burns fuel, so the gauge moves); stone needs the pickaxe.
             var ahead = aim.LengthSquared() > 0.01f ? pos + Vector2.Normalize(aim) * 9f : pos;
             if (!mining && dig.Fuel > 0f && DigWorldUtils.GetCell(map, (int)ahead.X, (int)ahead.Y) == DigCellType.Dirt) { tool = DigToolType.Drill; hold = true; }
@@ -119,8 +128,10 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             }
             // Something that bites is in reach: turn and swing the pickaxe at it (bats otherwise chip the bot to death).
             bool fighting = false;
+            // Critter footage: hands off for the first 16 s so every enemy gets to do its job on camera.
             foreach (var e in world.Query<DigEnemyComponent, PositionComponent>())
             {
+                if (_name == "critters" && onLevel < 16f) break;
                 var enemyAt = world.GetComponent<PositionComponent>(e).Value + new Vector2(3, 3);
                 if (Vector2.Distance(enemyAt, pos) > 16f) continue;
                 aim = enemyAt - pos;
@@ -130,6 +141,8 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 fighting = true;
                 break;
             }
+            // Critter footage: now and then drill the dirt patch in the floor (the drill is loud: the listener worm comes for it).
+            if (_name == "critters" && !fighting && ((int)(onLevel / 1.5f)) % 3 == 2 && _levelStartPos.HasValue && MathF.Abs(pos.X - _levelStartPos.Value.X) < 14f) { aim = new Vector2(0f, 1f); tool = dig.Fuel > 0f ? DigToolType.Drill : DigToolType.Pickaxe; hold = dig.Fuel > 0f; grapple = false; }
             if (aim.LengthSquared() < 0.01f) aim = new Vector2(0f, 1f);
             aim.Normalize();
             input.MousePosition = CameraSystem.WorldToScreen(world, pos + aim * 40f);
@@ -143,12 +156,13 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 input.LeftButton = fire;
             }
             else input.LeftButton = dig.SelectedTool == tool && (hold || fighting || ((int)(time * 6f)) % 2 == 0);
+            if (_name == "critters" && onLevel < 16f && !hold) input.LeftButton = false; // hands off (no stray swings)
             if (time < _jumpHoldUntil) input.Hold(Keys.Space, true); // held jumps (a tap is a short hop)
         }
 
         private void StepPanel(float time, DigLevelComponent level, BotInput input)
         {
-            if (_name == "reasons") { StepReasonsPanel(time, level, input); return; }
+            if (_name == "reasons" || _name == "clarity") { StepReasonsPanel(time, level, input); return; }
             if (_panelSince < 0f) { _panelSince = time; _nextPanelAct = time + 1.6f; } // linger: the panel reads on film
             var rows = DigLiftPanel.Choices(level);
             DigLiftChoice want;

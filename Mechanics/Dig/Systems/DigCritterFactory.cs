@@ -118,7 +118,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             world.AddComponent(e, new DigOrePocketComponent
             {
                 Center = spawn.Center, Radius = spawn.Radius, Kind = spawn.Kind, Value = spawn.Value,
-                OreCells = spawn.OreCells, OreCellsLeft = spawn.OreCells, Gem = spawn.Gem,
+                OreCells = spawn.OreCells, OreCellsLeft = spawn.OreCells, Gem = spawn.Gem, ValueLeft = spawn.Value,
             });
             // A faint light: the pocket's rim shows through the dark from a distance.
             world.AddComponent(e, new LightSourceComponent(18f, 0.35f, 0.15f));

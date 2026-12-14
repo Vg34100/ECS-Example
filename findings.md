@@ -273,6 +273,13 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Fix:** `DigRunRules.FallDamage`: free under 96 px (half a room), 1 HP up to 271 px, +1 HP per further 176 px (a room). `DigShiftTests` checks every estimated route drop costs at most 1 HP over 120 levels.
 - **Guardrail:** Fall rules are judged against the measured route drops (`DigLevelSolver.EstimateRoute(...).LongestDrop`), not against a single jump.
 
+### Dig ore pockets were recounted only once (never mined out)
+
+- **Symptom:** A pocket's hint value never went down while mining, and a pocket never counted as mined out, so hints kept pointing at an emptied vein.
+- **Cause:** `DigCritterSystem.StepPockets` counted `RecountTimer` down on a copy of the struct and `continue`d without writing it back, so the timer stayed above 0 forever after the first recount.
+- **Fix (2026-12-13):** write the component back before `continue`; the recount also stores `ValueLeft` (live gold value, `DigBiomes.At` prices) and `ValueStart`. `DigClarityTests.PocketHint_*` checks the value drops and the hint moves on to the next pocket.
+- **Guardrail:** Struct components: every early `continue` after a field change still needs `world.AddComponent(e, c)`.
+
 ## Repository hygiene
 
 - `Content/bin/DesktopGL/Content/Default.xnb` is generated output. Do not stage it with source changes.

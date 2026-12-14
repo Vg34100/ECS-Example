@@ -10,9 +10,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// <summary>
     /// Autoplay setup for Dig (--scenario, keys split by '/', values after ':'), e.g. <c>seed:7/skip:hub/iron:200</c>.
     /// Keys: seed:N (run seeds), skip:title (start at the hub) | skip:hub (start in a run), iron:N and relics:N (hub
-    /// currency), debtleft:N (debt nearly paid: see the win screen), hp:N, air:N (DIVE air), closeup (start at max zoom),
+    /// currency), debtleft:N (debt nearly paid: see the win screen), hp:N (above the suit's max raises it: footage), air:N (DIVE air), closeup (start at max zoom),
     /// divefor:N (bot digs down N s before heading home), level:N (shift starts at level N), deeper:N (shift bot goes
-    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket). The art agent owns style:/zoom:/stylecycle:/map: keys.
+    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket), showcase (footage: start beside the nearest guarded pocket, facing the gem core; bot clarity), arena (footage: a stone room with the biome's three new enemies; bot critters). The art agent owns style:/zoom:/stylecycle:/map: keys.
     /// </summary>
     public sealed class DigPlaytestScenario
     {
@@ -49,6 +49,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public bool Critters;
         /// <summary>Footage: the first level starts beside its nearest ore pocket.</summary>
         public bool NearPocket;
+        /// <summary>Footage (clarity explainer, bot <c>clarity</c>): the first level starts beside its nearest guarded
+        /// pocket, on the side of the nearest gem core.</summary>
+        public bool Showcase;
+        /// <summary>Footage (biome clips): a stone room around the start with the biome's three new enemies placed to
+        /// do their jobs (DigReasonsFootage.BuildCritterArena; bot <c>critters</c> paces in it).</summary>
+        public bool Arena;
         private bool _metaApplied;
 
         public static DigPlaytestScenario Parse(string text)
@@ -85,6 +91,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case "tremor": s.TremorStart = value == "off" ? float.MaxValue : Math.Max(0f, number); break;
                     case "critters": s.Critters = true; break;
                     case "nearpocket": s.NearPocket = true; break;
+                    case "showcase": s.Showcase = true; break;
+                    case "arena": s.Arena = true; break;
                 }
             }
             return s;
@@ -125,7 +133,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 if (!Health.HasValue || laterLevel) break;
                 var stats = world.GetComponent<StatsComponent>(e);
-                stats.Health = Math.Min(stats.MaxHealth, Health.Value);
+                stats.MaxHealth = Math.Max(stats.MaxHealth, Health.Value); // footage: hp above the suit's max raises it
+                stats.Health = Health.Value;
                 world.AddComponent(e, stats);
                 break;
             }
@@ -158,6 +167,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 ECS_Base.Mechanics.Dig.Playtest.DigCollapseCourse.Build(world);
             if (Critters) ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.SpawnBiomeCritters(world);
             if (NearPocket && !laterLevel) { NearPocket = false; ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.MoveNearPocket(world); }
+            if (Arena && !laterLevel) { Arena = false; ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.BuildCritterArena(world); }
+            if (Showcase && !laterLevel) { Showcase = false; ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.MoveNearPocket(world, DigPocketKind.Guarded, DigPocketKind.HardShell); }
             if (Closeup)
                 foreach (var e in world.Query<DigCameraComponent>())
                 {
