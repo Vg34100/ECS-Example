@@ -20,12 +20,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     public sealed class DigArtStylePreference
     {
         public DigArtStyleKind? Kind;
-        /// <summary>Hand-drawn miner chosen this session (F9 / scenario key miner:A|B|C). Null = the default.</summary>
+        /// <summary>Hand-drawn miner chosen this session (F5 / scenario key miner:A|B|C). Null = the default.</summary>
         public Sprites.DigMinerVariant? Miner;
     }
 
     /// <summary>
-    /// F6 cycles the art style (per world), F9 (dev) the hand-drawn miner variant. Keeps the actor ShapeComponents hidden while a styled renderer draws
+    /// F6 cycles the art style (per world), F5 (dev) the hand-drawn miner variant. Keeps the actor ShapeComponents hidden while a styled renderer draws
     /// them, and shows the style name for a moment after a switch.
     /// </summary>
     public class DigArtStyleSystem
