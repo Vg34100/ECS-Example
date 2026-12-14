@@ -35,16 +35,24 @@ namespace ECS_Base.Mechanics.UI.Systems
             return new Rectangle(bounds.X + 14 + index % columns * (cardWidth + gap), bounds.Y + 42 + index / columns * (cardHeight + gap), cardWidth, cardHeight);
         }
 
+        /// <summary>Lines of text <paramref name="lineHeight"/> tall (3 px apart) that fit in <paramref name="height"/>.</summary>
+        public static int LinesThatFit(float height, float lineHeight) => System.Math.Max(0, (int)((height + 3f) / (lineHeight + 3f)));
+
         public static int FindGridCard(Rectangle bounds, int count, int columns, Point point)
         {
             for (int i = 0; i < count; i++) if (GridCard(bounds, i, count, columns).Contains(point)) return i;
             return -1;
         }
 
-        /// <summary>Sandbox tools panel: above the HUD cards (y 604) and below the wave/score row.</summary>
-        public static readonly Rectangle SandboxPanel = new Rectangle(160, 60, 960, 530);
+        /// <summary>
+        /// Sandbox tools panel: below the wave/score row and above the HUD cards even at the biggest UI scale (the HUD grows
+        /// about the bottom edge: the cards' top is y 569 at 1.3; the menu never grows).
+        /// </summary>
+        public static readonly Rectangle SandboxPanel = new Rectangle(160, 60, 960, 500);
         /// <summary>Columns of the sandbox ENEMIES AND BOSSES grid (all roles and bosses fit without scrolling).</summary>
         public const int SandboxSpawnColumns = 6;
+        /// <summary>Columns of the sandbox weapon / ability grids (13 cards: three rows tall enough for the descriptions).</summary>
+        public const int SandboxLoadoutColumns = 5;
 
         /// <summary>Chips of a status tag row from <paramref name="origin"/>: left to right, 6 px apart, wrapping to a new line
         /// (24 px down) past <paramref name="maxWidth"/> so the row never reaches into the HUD beside it.</summary>
@@ -193,6 +201,8 @@ namespace ECS_Base.Mechanics.UI.Systems
         public static Rectangle LoadoutMeta(Rectangle bounds, int index) => new Rectangle(bounds.X + 200 + index * 182, bounds.Y + 418, 170, 78);
         /// <summary>Arcade loadout: the stepper, centred between the module row and the launch button. Clicks on its ends step it.</summary>
         public static Rectangle LoadoutStepper(Rectangle bounds) => new Rectangle(bounds.Center.X - 150, bounds.Y + 526, 300, 56);
+        /// <summary>Arcade loadout: the corner button (e.g. CHALLENGES), right of the stepper, under the module row's right end.</summary>
+        public static Rectangle LoadoutCorner(Rectangle bounds) => new Rectangle(bounds.X + 928, bounds.Y + 526, 170, 56);
         /// <summary>Width of the clickable arrow zone at each end of a stepper.</summary>
         public const int StepperArrowWidth = 44;
         /// <summary>BEGIN ENDLESS RUN / LAUNCH MISSION.</summary>

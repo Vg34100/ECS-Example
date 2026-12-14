@@ -28,6 +28,14 @@ namespace ECS_Base.Mechanics.UI.Components
         /// </summary>
         public bool LoadoutHero;
         public string LoadoutHeroKicker;
+        /// <summary>
+        /// Loadout layout, optional: a small button in the bottom-right corner (UIMenuGeometry.LoadoutCorner) with this label
+        /// and a dim line under it, selected when <see cref="SelectedIndex"/> is <see cref="LoadoutCornerIndex"/>. Not part
+        /// of <see cref="Entries"/>. Empty label: none.
+        /// </summary>
+        public string LoadoutCornerLabel;
+        public string LoadoutCornerDetail;
+        public int LoadoutCornerIndex;
         public int SelectedIndex;
         public bool Visible;
         public bool ShowControls;
@@ -187,6 +195,9 @@ namespace ECS_Base.Mechanics.UI.Components
             EntryOutlines = System.Array.Empty<Microsoft.Xna.Framework.Vector2[]>();
             LoadoutHero = false;
             LoadoutHeroKicker = string.Empty;
+            LoadoutCornerLabel = string.Empty;
+            LoadoutCornerDetail = string.Empty;
+            LoadoutCornerIndex = -1;
             EntryCurrentRanks = System.Array.Empty<int>();
             EntryMaxRanks = System.Array.Empty<int>();
             EntryOfferedRanks = System.Array.Empty<int>();

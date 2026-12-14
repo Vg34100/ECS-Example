@@ -37,6 +37,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static readonly Rectangle TitleCard = new Rectangle(440, 168, 400, 156);
         /// <summary>Arcade: the "HARD MODE · THE BOSSES RETURN" banner (a title card without icons) when the first boss loop ends.</summary>
         public static readonly Rectangle HardLoopBanner = new Rectangle(420, 168, 440, 108);
+        /// <summary>Arcade: the "CHALLENGE COMPLETE" toast (a title card without icons), under the boss header.</summary>
+        public static readonly Rectangle ChallengeToast = new Rectangle(440, 112, 400, 104);
 
         // ---------------- Health (top-left) ----------------
         // Everything top-left (health, HULL CRITICAL, sandbox chips, objective panel) stays left of TopLeftColumnRight.

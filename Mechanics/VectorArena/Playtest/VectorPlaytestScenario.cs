@@ -39,6 +39,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// evolve   footage: meet these evolutions' recipes (evolve:LockOn+Pinball; base to max, cheapest catalyst), so the next
     ///         level-up offers an EVOLVED card (pair with levelup:N to film the card)
     /// evolved  footage: take these evolutions outright (evolved:Supernova+ChainReaction; base raised to max), to film the effect
+    /// challenges  footage: challenges:fresh = a brand-new player's challenge progress (nothing kept from older saves, so
+    ///         weapons and abilities are locked), applied on the first frame
+    /// challengefill  footage: start the run with a challenge counter at N (challengefill:kills@55 = five kills from
+    ///         SPREAD SHOT's "60 in one run"), several joined with +
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -62,6 +66,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private int _cutAt = -1;
         private bool _cut;
         private int _bossPhases;
+        private bool _freshChallenges, _earlyApplied, _challengeFilled;
+        private readonly List<(string counter, int value)> _challengeFill = new List<(string, int)>();
         private float _bossPhaseAt, _nextBossPhase;
         /// <summary>Footage camera zoom (0 = the game's own).</summary>
         public float Zoom { get; private set; }
@@ -129,10 +135,34 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     }
                     case "zoom": scenario.Zoom = Math.Clamp(float.Parse(value, CultureInfo.InvariantCulture), .5f, 6f); break;
                     case "ship": if (TryEnum(value, out ArenaShip ship)) scenario._ship = ship; else scenario._problems.Add($"unknown ship {value}"); break;
+                    case "challenges":
+                        if (string.Equals(value, "fresh", StringComparison.OrdinalIgnoreCase)) scenario._freshChallenges = true;
+                        else scenario._problems.Add($"unknown challenges option {value}");
+                        break;
+                    case "challengefill":
+                        foreach (string entry in value.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            string[] bits = entry.Split('@');
+                            if (bits.Length == 2 && int.TryParse(bits[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int fill)) scenario._challengeFill.Add((bits[0].ToLowerInvariant(), fill));
+                            else scenario._problems.Add($"bad challengefill {entry}");
+                        }
+                        break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
             }
             return scenario;
+        }
+
+        /// <summary>Called on the bot's first frame, whatever the screen (save-level setup); returns log lines.</summary>
+        public IEnumerable<string> ApplyEarly()
+        {
+            if (_earlyApplied) yield break;
+            _earlyApplied = true;
+            if (_freshChallenges && ArenaChallengeProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
+            {
+                ArenaChallengeProgress.ResetToFresh();
+                yield return "scenario challenges reset (fresh player)";
+            }
         }
 
         /// <summary>Called every playing frame; returns log lines.</summary>
@@ -197,6 +227,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 yield return "scenario applied";
                 _nextSpawn = time;
                 _nextLevelUp = time + _levelUpEvery;
+            }
+            // The run's challenge counters exist from its first live frame (ArenaChallengeSystem).
+            if (_challengeFill.Count > 0 && !_challengeFilled && ArenaChallengeSystem.CurrentRun(world) is { } challengeRun)
+            {
+                _challengeFilled = true;
+                foreach (var (counter, value) in _challengeFill)
+                    ECS_Base.Mechanics.Challenges.Data.ChallengeTracker.Max(ArenaChallengeProgress.Data, challengeRun, counter, value);
+                yield return $"scenario challenge counters {string.Join("+", _challengeFill.Select(f => f.counter + "@" + f.value))}";
             }
             // Wait for a grazer with a meter (every ship starts with a meterless, score-only one until GRAZE syncs).
             if (_grazeFill > 0 && !_grazeFilled && world.TryGetComponent<ECS_Base.Mechanics.Graze.Components.GrazerComponent>(player, out var grazer) && grazer.MeterMax > 0f)

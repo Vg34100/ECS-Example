@@ -81,6 +81,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     meta.Applied = true;
                     VectorCodex.Prepare(meta, StoryProgress.Save);
                     ArenaShipProgress.Prepare(StoryProgress.Save, StoryProgress.Campaign); // ships for missions cleared before ships existed
+                    ArenaChallengeProgress.Prepare(meta); // Arcade challenges (vector_challenges.json): an old save keeps every weapon/ability
                 }
                 if (meta.HomeOpen)
                 {
@@ -112,8 +113,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
 
                     int itemCount = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutEntryCount) :
+                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutEntryCount + 1) :
                         meta.FrontEndScreen == ShipScreen ? ArenaShips.Count :
+                        meta.FrontEndScreen == ChallengeScreen ? ChallengeCount :
                         meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :
@@ -132,7 +134,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     cursor.Count = itemCount;
                     int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory, itemCount);
                     // The Codex scrolls: hovering selects only when the pointer moves (a resting cursor must not fight the keys).
-                    int hoverSelection = IsCodexScreen(meta.FrontEndScreen) && !mouseClick && mouse.Position == _previousMouse.Position ? -1 : pointerSelection;
+                    int hoverSelection = (IsCodexScreen(meta.FrontEndScreen) || meta.FrontEndScreen == ChallengeScreen) && !mouseClick && mouse.Position == _previousMouse.Position ? -1 : pointerSelection;
                     if (hoverSelection >= 0 && hoverSelection != 999 && hoverSelection < 100)
                     {
                         meta.MenuSelection = hoverSelection;
@@ -150,7 +152,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) :
                             meta.FrontEndScreen == 15 ? Math.Clamp(command.Down ? meta.MenuSelection + 1 : command.Up ? meta.MenuSelection - 1 : meta.MenuSelection, 0, 2) :
                             meta.FrontEndScreen == 16 ? UIGridNavigation.Move(meta.MenuSelection, itemCount, 3, command) :
-                            meta.FrontEndScreen == SettingsScreen ? NavigateList(meta.MenuSelection, itemCount, command) :
+                            meta.FrontEndScreen == SettingsScreen || meta.FrontEndScreen == ChallengeScreen ? NavigateList(meta.MenuSelection, itemCount, command) :
                             meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen ? NavigateMissionSelect(meta.MenuSelection, itemCount, command) :
                             meta.FrontEndScreen == 11 ? NavigateList(meta.MenuSelection, itemCount, new UISelectionCommandComponent { Up = command.Left || command.Up, Down = command.Right || command.Down }) :
                             meta.FrontEndScreen == ControlsScreen ? UIGridNavigation.Move(meta.MenuSelection, itemCount, InputBindingMap.SlotsPerAction, command) :
@@ -179,6 +181,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 14 || meta.FrontEndScreen == ArenaStorySystem.CardScreen) StoryContinue(world, ref meta);
                         else if (meta.FrontEndScreen == 13) { ArenaStorySystem.LeaveMission(world); GoToMissionSelect(world, ref meta); }
+                        else if (meta.FrontEndScreen == ChallengeScreen) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == 1) meta.MenuSelection = LoadoutChallengesEntry; }
                         else PopMenuScreen(ref meta);
                     }
                     else if (meta.FrontEndScreen == 0)
@@ -230,6 +233,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) PushMenuScreen(ref meta, 4);
                                 if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
                                 if (confirm && meta.MenuSelection == LoadoutShipEntryArcade) PushMenuScreen(ref meta, ShipScreen);
+                                else if (confirm && meta.MenuSelection == LoadoutChallengesEntry) PushMenuScreen(ref meta, ChallengeScreen);
                                 if (confirm && meta.MenuSelection == 9)
                                 {
                                     ArenaVoltageRun.BeginRun(world, ArenaVoltageRun.SelectedTier());
@@ -242,15 +246,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 2)
                         {
-                            var picked = (ArenaLoadoutWeapon)meta.MenuSelection;
-                            if (confirm && isStory && TryGetStory(world, out var lockStory) && !IsStoryUnlocked(lockStory, picked)) VectorAudioService.PlayWarning();
-                            else if (confirm) { if (meta.InventorySlot == 0) meta.PrimaryWeapon = picked; else meta.SecondaryWeapon = picked; ApplyToPlayer(world, meta); PopMenuScreen(ref meta); }
+                            if (confirm && !TryEquip(world, ref meta, (ArenaLoadoutWeapon)meta.MenuSelection, isStory)) VectorAudioService.PlayWarning();
                         }
                         else if (meta.FrontEndScreen == 3)
                         {
-                            var picked = (ArenaLoadoutAbility)meta.MenuSelection;
-                            if (confirm && isStory && TryGetStory(world, out var lockStory) && !IsStoryUnlocked(lockStory, picked)) VectorAudioService.PlayWarning();
-                            else if (confirm) { meta.Ability = picked; ApplyToPlayer(world, meta); PopMenuScreen(ref meta); }
+                            if (confirm && !TryEquip(world, ref meta, (ArenaLoadoutAbility)meta.MenuSelection, isStory)) VectorAudioService.PlayWarning();
                         }
                         else if (meta.FrontEndScreen == 4)
                         {
@@ -402,8 +402,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     cursor.Index = meta.MenuSelection;
                     cursor.Count = meta.FrontEndScreen == 0 ? 6 :
-                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutEntryCount) :
+                        meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutEntryCount + 1) :
                         meta.FrontEndScreen == ShipScreen ? ArenaShips.Count :
+                        meta.FrontEndScreen == ChallengeScreen ? ChallengeCount :
                         meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :

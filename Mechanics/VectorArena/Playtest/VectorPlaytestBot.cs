@@ -523,6 +523,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 : ArenaPauseSystem.IsPaused(world) ? "paused"
                 : "playing";
             if (state != _lastState) { Log(world, time, $"state: {state}"); _lastState = state; }
+            foreach (var line in _scenario.ApplyEarly()) Log(world, time, line);
             WarpToBoss(world, state, time);
             if ((_tutorial || _scenario.QueueTutorial) && !_tutorialQueued) { ArenaTutorial.RequestReplay(); _tutorialQueued = true; Log(world, time, "tutorial queued"); }
 

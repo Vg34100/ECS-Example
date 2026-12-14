@@ -250,7 +250,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             new CodexSubjectComponent(VectorCodexIds.Boss(VectorCodexIds.BossFor(kind)), countsKill: true, tracksTime: true, discoverOnSpawn: true,
                 variant: hard && ArenaHardMode.CreditsHardKills(world) ? VectorCodexHooks.HardVariant : null);
 
-        private static bool HasBoss(World world)
+        internal static bool HasBoss(World world)
         {
             foreach (var e in world.Query<ArenaBossComponent>())
                 if (!world.TryGetComponent<StatsComponent>(e, out var stats) || !stats.IsDead) return true;

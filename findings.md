@@ -284,3 +284,14 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Cause:** `ArenaMetaSystem`'s game-over reward block only excluded Story. A sandbox death is an Arcade game over, so it paid `2 + wave + kills/8 + peak/10` (the sandbox WAVE tool goes to 99) and wrote BEST.
 - **Fix (2026-12-04):** `ArenaVoltageRun.SettleRun` owns the run-end payout. A run is unranked while the sandbox is active, and `ArenaRunComponent.Unranked` keeps it unranked after the sandbox closes: no CORE, no BEST, no VOLTAGE unlock (`ArcadeEconomyTests`).
 - **Guardrail:** Any new reward/record path goes through `SettleRun` / `ArenaVoltageRun.IsUnranked`, never straight to `meta.Currency`.
+
+### Sandbox panel covered the HUD loadout cards at large UI scales
+
+- **Symptom:** At UI scale 1.2-1.3 the sandbox menu's bottom edge sat over the HUD weapon/ability cards; the 13-card weapon and ability pages (3 columns) cut descriptions off mid-word.
+- **Cause:** The HUD grows about the screen edge above scale 1 (cards' top reaches y 569 at 1.3) while menus never grow, and `UIMenuGeometry.SandboxPanel` ran to y 590. The loadout grids used 3 columns, so 13 cards made 84 px rows.
+- **Fix (2026-12-13):** `SandboxPanel` height 500 (bottom 560), loadout pages use `UIMenuGeometry.SandboxLoadoutColumns` (5), grid card details are fitted to the lines that fit (`UIMenuGeometry.LinesThatFit`, ellipsis). `ChallengeTests.SandboxPanel_ClearsTheHud_AtEveryUiScale_AndItsGridsFit` checks every scale step.
+- **Guardrail:** New panels over live play are checked against `UIScaling.HudRect` of the HUD cards at UIScaling.Min..Max, not only at scale 1.
+
+### Arcade challenges never count in unranked runs
+
+- **Rule (2026-12-13):** `ArenaChallengeSystem` only advances challenge counters while `ArenaVoltageRun.IsUnranked` is false (sandbox active or ever opened this run). Any new challenge counter goes through that system's `Observe`, never from sandbox tools.
