@@ -92,8 +92,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 Ship = ArenaShip.Needle, Name = "NEEDLE", Rule = "GRAZE meter: near misses charge a PULSE. One heart less.",
                 UnlockHint = "REWRITE IT IN STORY M6", Accent = new Color(120, 232, 255),
-                // A long dart with a split tail.
-                Outline = new[] { new Vector2(0f, -1f), new Vector2(.34f, .5f), new Vector2(.2f, .92f), new Vector2(0f, .6f), new Vector2(-.2f, .92f), new Vector2(-.34f, .5f) },
+                // A long-nosed dart with swept fins and a split tail (was 0.68 wide by 1.92 tall: read as a stretched sliver next to the others).
+                Outline = new[] { new Vector2(0f, -1f), new Vector2(.24f, -.2f), new Vector2(.42f, .48f), new Vector2(.62f, .94f), new Vector2(0f, .66f), new Vector2(-.62f, .94f), new Vector2(-.42f, .48f), new Vector2(-.24f, -.2f) },
             },
             new ArenaShipDefinition
             {
@@ -120,8 +120,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 Ship = ArenaShip.Prism, Name = "PRISM", Rule = "REFRACTION: shots through your allies split in 3. Direct shots deal 20% less.",
                 UnlockHint = "FINISH THE STORY", Accent = new Color(206, 178, 255),
-                // A cut gem: a pointed crown over a narrow base.
-                Outline = new[] { new Vector2(0f, -1f), new Vector2(.66f, -.34f), new Vector2(.42f, .88f), new Vector2(-.42f, .88f), new Vector2(-.66f, -.34f) },
+                // A cut gem, point up: a wide girdle over a short base (was 1.32 wide by 1.88 tall: looked pulled upward).
+                Outline = new[] { new Vector2(0f, -.92f), new Vector2(.94f, -.08f), new Vector2(.56f, .78f), new Vector2(-.56f, .78f), new Vector2(-.94f, -.08f) },
             },
         };
 

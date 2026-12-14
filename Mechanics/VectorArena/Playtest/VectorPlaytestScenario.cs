@@ -167,6 +167,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         }
                         break;
                     case "mode": if (ArenaModes.TryParse(value, out var mode)) scenario._mode = mode; else scenario._problems.Add($"unknown mode {value}"); break;
+                    case "ui": if (!VectorUiVariants.Apply(value)) scenario._problems.Add($"unknown ui variant {value}"); break;
                     case "timer": scenario._timer = Math.Max(.1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }

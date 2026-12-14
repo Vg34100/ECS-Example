@@ -83,6 +83,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ArenaShipProgress.Prepare(StoryProgress.Save, StoryProgress.Campaign); // ships for missions cleared before ships existed
                     ArenaChallengeProgress.Prepare(meta); // Arcade challenges (vector_challenges.json): an old save keeps every weapon/ability
                 }
+                CycleLayoutVariant(world, meta, isStory, keyboard);
+                if (meta.FrontEndScreen != 1 && meta.FrontEndScreen != VoltageScreen) _runSetupOpen = false;
+                if (meta.HomeOpen && meta.FrontEndScreen == 1 && UsesLoadoutVariant(isStory)) meta.MenuSelection = FollowLoadoutSelection(meta.MenuSelection);
                 if (meta.HomeOpen)
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
@@ -134,7 +137,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     cursor.Count = itemCount;
                     int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory, itemCount);
                     // The Codex scrolls: hovering selects only when the pointer moves (a resting cursor must not fight the keys).
-                    int hoverSelection = (IsCodexScreen(meta.FrontEndScreen) || meta.FrontEndScreen == ChallengeScreen) && !mouseClick && mouse.Position == _previousMouse.Position ? -1 : pointerSelection;
+                    // Loadout B reflows when its open step changes: hovering selects only when the pointer moves there too.
+                    bool hoverOnMove = IsCodexScreen(meta.FrontEndScreen) || meta.FrontEndScreen == ChallengeScreen || (meta.FrontEndScreen == 1 && UsesLoadoutVariant(isStory) && VectorUiVariants.Loadout == 2);
+                    int hoverSelection = hoverOnMove && !mouseClick && mouse.Position == _previousMouse.Position ? -1 : pointerSelection;
                     if (hoverSelection >= 0 && hoverSelection != 999 && hoverSelection < 100)
                     {
                         meta.MenuSelection = hoverSelection;
@@ -147,7 +152,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     else
                     {
                         if (meta.MenuSelection == 999) meta.MenuSelection = 0;
-                        meta.MenuSelection = meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command, isStory) :
+                        meta.MenuSelection = meta.FrontEndScreen == 1 && UsesLoadoutVariant(isStory) ? NavigateLoadoutVariant(VectorUiVariants.Loadout, LoadoutVariantState(VectorUiVariants.Loadout), meta.MenuSelection, command) :
+                            meta.FrontEndScreen == 1 ? NavigateLoadout(meta.MenuSelection, command, isStory) :
+                            UsesInventoryVariant(meta.FrontEndScreen) ? NavigateInventoryVariant(meta.MenuSelection, command) :
                             IsCodexScreen(meta.FrontEndScreen) ? NavigateCodex(meta.FrontEndScreen, meta.MenuSelection, itemCount, command) :
                             IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) :
                             meta.FrontEndScreen == 15 ? Math.Clamp(command.Down ? meta.MenuSelection + 1 : command.Up ? meta.MenuSelection - 1 : meta.MenuSelection, 0, 2) :
@@ -158,6 +165,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             meta.FrontEndScreen == ControlsScreen ? UIGridNavigation.Move(meta.MenuSelection, itemCount, InputBindingMap.SlotsPerAction, command) :
                             cursor.Index;
                     }
+                    int loadoutStepBefore = _loadoutStep;
+                    if (meta.FrontEndScreen == 1 && UsesLoadoutVariant(isStory)) meta.MenuSelection = FollowLoadoutSelection(meta.MenuSelection);
                     bool confirm = command.Confirm || (mouseClick && pointerSelection >= 0);
                     bool back = command.Cancel;
                     if (confirm || back)
@@ -181,6 +190,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 14 || meta.FrontEndScreen == ArenaStorySystem.CardScreen) StoryContinue(world, ref meta);
                         else if (meta.FrontEndScreen == 13) { ArenaStorySystem.LeaveMission(world); GoToMissionSelect(world, ref meta); }
+                        else if (meta.FrontEndScreen == 1 && CloseRunSetup(ref meta, isStory)) { }
                         else if (meta.FrontEndScreen == ChallengeScreen) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == 1) meta.MenuSelection = LoadoutChallengesEntry; }
                         else PopMenuScreen(ref meta);
                     }
@@ -228,6 +238,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             else
                             {
                                 // DAILY: the slots and ship show the day's fixed kit and cannot be changed.
+                                bool panelWasOpen = _runSetupOpen;
+                                // Loadout B: a click on a closed step's summary only opens that step.
+                                if (mouseClick && VectorUiVariants.Loadout == 2 && pointerSelection >= 0 && UIMenuVariantGeometry.LoadoutStepOf(pointerSelection) >= 0 &&
+                                    UIMenuVariantGeometry.LoadoutStepOf(pointerSelection) != loadoutStepBefore) confirm = false;
+                                if (HandleRunSetupConfirm(ref meta, confirm)) confirm = false;
                                 bool kitLocked = DailyKitLocked() && (meta.MenuSelection <= 2 || meta.MenuSelection == LoadoutShipEntryArcade);
                                 if (confirm && kitLocked) VectorAudioService.PlayWarning();
                                 else if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; PushMenuScreen(ref meta, 2); }
@@ -238,7 +253,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 else if (confirm && meta.MenuSelection == LoadoutShipEntryArcade) PushMenuScreen(ref meta, ShipScreen);
                                 else if (confirm && meta.MenuSelection == LoadoutChallengesEntry) PushMenuScreen(ref meta, ChallengeScreen);
                                 else if (confirm && meta.MenuSelection == 9) TryBeginArcadeRun(world, ref meta); // the selected MODE (refused while locked)
-                                if (meta.MenuSelection == LoadoutModeEntry && selectionBefore == LoadoutModeEntry)
+                                // Loadout A: the MODE part is a chip until the run setup panel opens.
+                                bool modeIsStepper = !(UsesLoadoutVariant(isStory) && VectorUiVariants.Loadout == 1 && !panelWasOpen);
+                                if (meta.MenuSelection == LoadoutModeEntry && selectionBefore == LoadoutModeEntry && modeIsStepper)
                                     UpdateLoadoutMode(command, confirm && !mouseClick, mouseClick && pointerSelection == LoadoutModeEntry ? menuPointer : (Point?)null);
                                 if (meta.MenuSelection == LoadoutVoltageEntry && selectionBefore == LoadoutVoltageEntry)
                                     UpdateLoadoutVoltage(ref meta, command, confirm, mouseClick && pointerSelection == LoadoutVoltageEntry ? menuPointer : (Point?)null);
@@ -254,7 +271,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 4)
                         {
-                            if (confirm) { ArenaMetaModules.ToggleEquipped(ref meta, meta.MenuSelection); ApplyToPlayer(world, meta); }
+                            if (confirm && UsesInventoryVariant(4) && (meta.MenuSelection == 999 || pointerSelection == 999)) PopMenuScreen(ref meta);
+                            else if (confirm) { ArenaMetaModules.ToggleEquipped(ref meta, meta.MenuSelection); ApplyToPlayer(world, meta); }
                         }
                         else if (meta.FrontEndScreen == 5)
                         {

@@ -169,6 +169,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int i = 0; i < 5; i++) if (UIMenuGeometry.HomeEntry(Screen, i).Contains(point)) return i;
                 return UIMenuGeometry.HomeSandbox(Screen).Contains(point) ? 5 : -1;
             }
+            if (screen == 1 && UsesLoadoutVariant(isStory))
+                return UIMenuVariantGeometry.FindLoadout(VectorUiVariants.Loadout, Screen, LoadoutVariantState(VectorUiVariants.Loadout), point);
+            if (UsesInventoryVariant(screen)) return FindInventoryVariantPointer(point);
             if (screen == 1)
             {
                 if (UIMenuGeometry.LoadoutHero(Screen).Contains(point)) return LoadoutShipEntry(isStory);

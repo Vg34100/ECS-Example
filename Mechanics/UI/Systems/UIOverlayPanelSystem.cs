@@ -948,6 +948,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private void DrawLoadoutLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
+            if (menu.LayoutVariant > 0) { DrawLoadoutVariant(spriteBatch, font, menu); return; }
             // Dimmed backdrop between UI and background
             spriteBatch.Draw(_pixel, menu.Bounds, new Color(11, 10, 20, 232));
 
@@ -1025,9 +1026,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawWrappedText(spriteBatch, font, menu.Details[index], new Rectangle(textX, rect.Y + 70, rect.Right - 14 - textX, rect.Height - 74), new Color(176, 186, 204), .64f);
         }
 
-        /// <summary>A closed outline (points in a [-1, 1] box) centred on <paramref name="center"/>, <paramref name="half"/> px to each side, with an ink shadow.</summary>
+        /// <summary>A closed outline (points in a [-1, 1] box, fitted by UIOutlineFit: aspect kept) centred on <paramref name="center"/>, <paramref name="half"/> px to each side, with an ink shadow.</summary>
         private void DrawOutline(SpriteBatch spriteBatch, Vector2 center, Microsoft.Xna.Framework.Vector2[] points, float half, Color color, float thickness)
         {
+            points = UIOutlineFit.Fit(points); // one scale for both axes, centred on its own bounds
             for (int pass = 0; pass < 2; pass++)
             {
                 Vector2 offset = pass == 0 ? new Vector2(2f, 3f) : Vector2.Zero;
@@ -1631,6 +1633,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private void DrawRunCompleteLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
+            if (menu.LayoutVariant > 0) { DrawRunCompleteVariant(spriteBatch, font, menu); return; }
             spriteBatch.Draw(_pixel, menu.Bounds, new Color(10, 11, 20, 250));
             var board = new Rectangle(menu.Bounds.Center.X - 390, 42, 780, 636);
             DrawPanel(spriteBatch, board, new Color(19, 29, 43, 250), new Color(123, 181, 207));
@@ -1847,6 +1850,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         private void DrawShopLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
+            if (menu.LayoutVariant > 0) { DrawShopVariant(spriteBatch, font, menu); return; }
             spriteBatch.Draw(_pixel, menu.Bounds, new Color(14, 12, 23, 246));
             DrawText(spriteBatch, font, "SHOP", new Vector2(menu.Bounds.X + 72, menu.Bounds.Y + 46), new Color(242, 222, 157), 2.5f);
             DrawCurrency(spriteBatch, font, new Vector2(menu.Bounds.X + 74, menu.Bounds.Y + 104), menu.Title, TextAlignment.Left, .82f);
