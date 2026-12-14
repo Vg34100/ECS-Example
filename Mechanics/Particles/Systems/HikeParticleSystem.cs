@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
@@ -32,7 +33,7 @@ namespace ECS_Base.Mechanics.Particles.Systems
             _expiredParticles.Clear();
 
             // 1. Spawn gliding contrail particles
-            foreach (var entity in world.Query<PositionComponent, VelocityComponent>())
+            foreach (var entity in world.Query<PositionComponent, VelocityComponent>().ToList())
             {
                 if (!world.TryGetComponent<PositionComponent>(entity, out var pos) ||
                     !world.TryGetComponent<VelocityComponent>(entity, out var vel))

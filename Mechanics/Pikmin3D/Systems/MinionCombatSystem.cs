@@ -51,7 +51,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
             }
 
             // --- 2. HOSTILE CREATURE STATE MACHINE & ATTACK TELEGRAPHING ---
-            foreach (var entity in world.Query<HostileCreatureComponent, Transform3DComponent>())
+            foreach (var entity in world.Query<HostileCreatureComponent, Transform3DComponent>().ToList())
             {
                 var creature = world.GetComponent<HostileCreatureComponent>(entity);
                 var transform = world.GetComponent<Transform3DComponent>(entity);
@@ -197,7 +197,7 @@ namespace ECS_Base.Mechanics.Pikmin3D.Systems
                         }
 
                         // Bite and eat 1 grounded minion in front of creature mouth
-                        foreach (var minionEntity in world.Query<MinionComponent, Transform3DComponent>())
+                        foreach (var minionEntity in world.Query<MinionComponent, Transform3DComponent>().ToList())
                         {
                             var minion = world.GetComponent<MinionComponent>(minionEntity);
                             var minionTrans = world.GetComponent<Transform3DComponent>(minionEntity);

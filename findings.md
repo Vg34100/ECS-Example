@@ -339,3 +339,10 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - **Rule (2026-12-14):** what a mined cell pays comes from `Data/DigOres.GoldValue/IronValue` (gold, iron, the biome signature ores COPPER/COBALT/EMBERITE, gem, crystal); never re-list `Gold/Gem/Crystal` checks by hand (digging, pocket value, critter pocket counts, bots). New ore = a row in `DigOres` + a `DigCellType` appended at the end (cell ids are the level format) + a 16x16 frame in `Content/Dig/Art/ores.aseprite`.
 - **Art loading:** Dig's Aseprite PNGs are plain files next to the exe (`Content/Dig/Art/*.png`, csproj `None Update ... CopyToOutputDirectory`), loaded by `DigArtAssets.EnsureLoaded` from the styled renderer. Logic never reads them; without them (tests) styles fall back to the procedural look.
+
+### Side prototypes threw "Collection was modified" every few frames (2026-12-14)
+
+- **Symptom:** The first footage bots for `platform`/`topdown`/`pikmin`/`hike` logged `Error updating system ... Collection was modified` from SwordSystem, ProjectileSystem, DeathDespawnSystem, BombSystem, EnemyAISystem (top-down), SquadLeaderSystem and MinionCombatSystem (Pikmin), HikeParticleSystem and GroundPoundSystem (Hike). Because SystemManager swallows the exception, the rest of that system's frame was skipped (e.g. a ground pound that smashed a crate never cleared its slam state).
+- **Cause:** Those loops created or removed entities (sword swings, arrows, bombs, enemy shots, despawns, plucked sprouts, souls, glide contrails, smashed crates) while enumerating a live `world.Query`/`GetEntities`.
+- **Fix:** `.ToList()` on each of those loops; no behaviour change otherwise.
+- **Guardrail:** Same rule as before: snapshot the query before spawning or removing inside it. Autoplay any prototype you touch and grep stdout for `Error updating system`.

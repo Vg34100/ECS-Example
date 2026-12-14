@@ -1,3 +1,4 @@
+using System.Linq;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Input.Components;
@@ -20,7 +21,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
 
         public void Update(World world, float deltaTime)
         {
-            foreach (var entity in world.Query<MeleeWeaponComponent, InputComponent>())
+            foreach (var entity in world.Query<MeleeWeaponComponent, InputComponent>().ToList())
             {
                 var input = world.GetComponent<InputComponent>(entity);
                 if (!input.Attack)

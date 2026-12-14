@@ -45,7 +45,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             }
 
             var toRemove = new List<Entity>();
-            foreach (var entity in world.Query<BombComponent, PositionComponent>())
+            foreach (var entity in world.Query<BombComponent, PositionComponent>().ToList())
             {
                 var bomb = world.GetComponent<BombComponent>(entity);
                 if (bomb.Exploded)

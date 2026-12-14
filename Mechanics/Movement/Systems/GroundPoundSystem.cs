@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
@@ -21,7 +22,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
             bool downPressed = (keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down)) &&
                                !(_previousKeyboard.IsKeyDown(Keys.S) || _previousKeyboard.IsKeyDown(Keys.Down));
 
-            foreach (var entity in world.Query<GroundPoundComponent, PositionComponent, VelocityComponent, GroundedComponent>())
+            foreach (var entity in world.Query<GroundPoundComponent, PositionComponent, VelocityComponent, GroundedComponent>().ToList())
             {
                 if (!world.TryGetComponent<GroundPoundComponent>(entity, out var pound) ||
                     !world.TryGetComponent<PositionComponent>(entity, out var pos) ||
@@ -64,7 +65,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                         // Shatter crates & breakable walls beneath player
                         Rectangle slamRect = new Rectangle((int)pos.Value.X - 20, (int)pos.Value.Y + 20, 66, 30);
 
-                        foreach (var crateEntity in world.Query<DestructibleComponent, PositionComponent>())
+                        foreach (var crateEntity in world.Query<DestructibleComponent, PositionComponent>().ToList())
                         {
                             if (world.TryGetComponent<PositionComponent>(crateEntity, out var cPos) &&
                                 world.TryGetComponent<DestructibleComponent>(crateEntity, out var crate) && !crate.IsDestroyed)
