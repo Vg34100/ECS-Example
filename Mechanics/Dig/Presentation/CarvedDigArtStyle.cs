@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Dig.Data;
@@ -61,16 +62,16 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             Suit = new Color(222, 228, 238), SuitShade = new Color(140, 146, 176), Pack = new Color(255, 140, 52),
             Boots = new Color(70, 52, 78), Outline = Color.Transparent,
             BatBody = new Color(214, 92, 168), BatWing = new Color(150, 60, 140), BatEye = new Color(255, 255, 220),
-            GoldLight = new Color(255, 244, 160), Gold = new Color(255, 182, 52), GoldDark = new Color(176, 90, 26),
-            IronLight = new Color(206, 255, 190), Iron = new Color(104, 214, 116), IronDark = new Color(36, 118, 70),
+            GoldLight = new Color(255, 232, 120), Gold = new Color(240, 192, 50), GoldDark = new Color(160, 106, 24),
+            IronLight = new Color(214, 132, 92), Iron = new Color(168, 88, 60), IronDark = new Color(96, 52, 44),
             DepositBase = new Color(60, 44, 70), DepositGlow = new Color(90, 230, 220), DepositCore = new Color(230, 255, 250),
             BombBody = new Color(214, 210, 222), BombFuse = new Color(255, 120, 60)
         };
 
         public DigFxPalette Fx { get; } = new DigFxPalette
         {
-            Dirt = new Color(214, 128, 76), Rock = new Color(150, 120, 150), Gold = new Color(255, 196, 70), Iron = new Color(120, 224, 128),
-            BarGold = new Color(255, 230, 130), BarIron = new Color(170, 255, 170), Crystal = new Color(120, 240, 250), Magma = new Color(255, 120, 50),
+            Dirt = new Color(214, 128, 76), Rock = new Color(150, 120, 150), Gold = new Color(255, 212, 80), Iron = new Color(196, 110, 74),
+            BarGold = new Color(255, 232, 130), BarIron = new Color(226, 150, 108), Crystal = new Color(120, 240, 250), Magma = new Color(255, 120, 50),
             Spark = new Color(255, 214, 120), SparkStone = new Color(255, 236, 200), SparkEnd = new Color(255, 90, 60, 0),
             Glint = new Color(240, 220, 230), GlintGold = new Color(255, 248, 170), GlintCrystal = new Color(210, 255, 255),
             Dust = new Color(110, 84, 110), Collapse = new Color(130, 92, 100), Smoke = new Color(96, 76, 100), Ember = new Color(255, 170, 80),
@@ -97,17 +98,51 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             if (DigSpecialCellShading.IsSpecial(cell))
                 return DigSpecialCellShading.Shade(c, cell, x, y, lineLook: false);
 
-            if (cell == DigCellType.Gold || cell == DigCellType.Iron)
+            if (DigOres.IsOre(cell))
                 return Ore(c, cell, x, y, d, h);
 
-            var b = BiomeAt(c, x, y);
+            return RockShade(c, BiomeAt(c, x, y), cell, x, y, d, h);
+        }
+
+        /// <summary>Column of a biome in Content/Dig/Art/ground.png.</summary>
+        private static int GroundColumn(Biome b) => b == Deep ? 2 : b == Caverns ? 1 : 0;
+
+        /// <summary>Row of a material in ground.png: 0 soil, 1 rock, 2 strata.</summary>
+        private static int GroundRow(DigCellType cell) => cell switch
+        {
+            DigCellType.Dirt => 0,
+            DigCellType.Andesite or DigCellType.Diorite => 2,
+            _ => 1,
+        };
+
+        /// <summary>Solid (non-ore) terrain: rim, band, halo, black interior. With the hand-drawn ground tiles loaded,
+        /// the band and halo show the biome's rock texture fading into black, and the interior keeps a faint trace of it.</summary>
+        private static Color RockShade(in DigShadeContext c, Biome b, DigCellType cell, int x, int y, int d, int h)
+        {
             bool bedrock = cell == DigCellType.Bedrock;
             if (d <= 3)
                 return Rim(c, b, cell, x, y, h);
             if (d <= 5)
             {
                 if (bedrock) return ((x + y) & 1) == 0 ? new Color(52, 54, 72) : new Color(36, 38, 52);
+                if (DigArtAssets.Ground != null)
+                    return DigArtMath.Mix(b.Band, Lift(DigArtAssets.GroundAt(GroundColumn(b), GroundRow(cell), x, y)), 0.45f);
                 return b.Band;
+            }
+
+            if (!bedrock && DigArtAssets.Ground != null)
+            {
+                var tile = DigArtAssets.GroundAt(GroundColumn(b), GroundRow(cell), x, y);
+                if (d <= 22)
+                {
+                    float t = MathHelper.Clamp((d - 6) / 16f, 0f, 1f);
+                    if (d >= 8 && Fossil(c, x, y, out var fossil))
+                        return DigArtMath.Mix(fossil, Rock, 0.2f + t * 0.5f);
+                    return DigArtMath.Mix(tile, Rock, t * t * 0.7f + t * 0.15f);
+                }
+                if ((h % 997) == 0)
+                    return DigArtMath.Mix(b.Band, Rock, 0.2f);
+                return DigArtMath.Mix(tile, Rock, 0.84f);
             }
 
             if (d <= 16)
@@ -254,13 +289,38 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             return rim;
         }
 
+        /// <summary>Exposed ore nuggets are lifted a little so they hold up under the darkness overlay.</summary>
+        private static Color Bright(Color c) => new Color(Math.Min(255, c.R * 9 / 8 + 10), Math.Min(255, c.G * 9 / 8 + 10), Math.Min(255, c.B * 9 / 8 + 10));
+
+        /// <summary>Brightens a ground tile pixel a little for the band right behind the rim.</summary>
+        private static Color Lift(Color c) => new Color(Math.Min(255, c.R + 14), Math.Min(255, c.G + 12), Math.Min(255, c.B + 12));
+
+        /// <summary>
+        /// Ore cells: with the hand-drawn ore tiles loaded, each ore shows its own veins/nuggets (ores.png, mirrored per
+        /// 16x16 block) in a host rock that is shaded exactly like the surrounding rock (so tunnel rims stay continuous),
+        /// tinted slightly toward the ore. Buried ore (more than 9 cells from air) only shows its veins dimly.
+        /// Colours come from the ore table (DigOres): gold is gold, iron is rusty red-brown with steel flecks.
+        /// </summary>
         private static Color Ore(in DigShadeContext c, DigCellType cell, int x, int y, int d, int h)
         {
-            bool gold = cell == DigCellType.Gold;
+            var ore = DigOres.Of(cell);
+            if (DigArtAssets.Ores != null)
+            {
+                var b = BiomeAt(c, x, y);
+                int flip = DigArtMath.Hash(x >> 4, y >> 4, c.Seed + 313) & 3;
+                var px = DigArtAssets.OreAt(ore.Atlas, x, y, flip);
+                var host = b == Topsoil ? DigCellType.Dirt : DigCellType.Stone;
+                if (px.A == 0)
+                {
+                    // Host rock, stained by the ore so the deposit reads as a patch from a distance.
+                    var matrix = RockShade(c, b, host, x, y, d, h);
+                    return d <= 9 ? DigArtMath.Mix(matrix, ore.Dark, 0.42f) : d <= 16 ? DigArtMath.Mix(matrix, ore.Dark, 0.2f) : matrix;
+                }
+                return d <= 9 ? Bright(px) : DigArtMath.Mix(px, Rock, d <= 16 ? 0.5f : 0.7f);
+            }
+
             bool edge = c.Cell(x - 1, y) != cell || c.Cell(x + 1, y) != cell || c.Cell(x, y - 1) != cell || c.Cell(x, y + 1) != cell;
-            Color main = gold ? new Color(255, 182, 52) : new Color(104, 214, 116);
-            Color light = gold ? new Color(255, 244, 160) : new Color(206, 255, 190);
-            Color dark = gold ? new Color(176, 90, 26) : new Color(36, 118, 70);
+            Color main = ore.Main, light = ore.Light, dark = ore.Dark;
 
             Color color = edge ? dark : ((h % 5) == 0 ? light : main);
             if (d <= 9)

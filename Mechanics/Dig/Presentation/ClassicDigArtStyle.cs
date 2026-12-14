@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
 
 namespace ECS_Base.Mechanics.Dig.Presentation
 {
@@ -50,6 +51,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 DigCellType.Granite => new Color(104 + shade, 82 + shade, 74 + shade),
                 DigCellType.Gold => new Color(212 + (shade * 2), 166 + shade, 45),
                 DigCellType.Iron => new Color(142 + shade, 105 + shade, 84 + shade),
+                DigCellType.Copper or DigCellType.Cobalt or DigCellType.Emberite => DigOres.Of(cell).Main,
                 DigCellType.Bedrock => new Color(28, 30, 38),
                 _ => new Color(76 + shade, 80 + shade, 88 + shade)
             };

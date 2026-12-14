@@ -22,6 +22,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         private readonly CameraSystem _camera;
         private readonly Texture2D _radial;
         private readonly Texture2D _cone;
+        private readonly Texture2D _pixel;
         private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
 
         public DigGlowRenderSystem(GraphicsDevice device, CameraSystem camera)
@@ -30,6 +31,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             _camera = camera;
             _radial = MakeRadial(device, 64);
             _cone = MakeCone(device, 96, 64);
+            _pixel = new Texture2D(device, 1, 1);
+            _pixel.SetData(new[] { Color.White });
         }
 
         public void Draw(World world)
@@ -94,6 +97,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
             DrawReasonsGlow(world, time);
             DrawMagmaGlow(map, view, time);
+            DrawOreGlimmer(map, view, time);
             _batch.End();
         }
 
@@ -167,6 +171,66 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     Glow(new Vector2(x, y), 13f * breathe, new Color(255, 96, 32) * 0.16f);
                     drawn++;
                 }
+        }
+
+        /// <summary>
+        /// Exposed ore (DigOres table) glimmers through the dark: the hand-drawn nuggets/veins (ores.png) of ore within
+        /// a few cells of a tunnel are added again on top of the darkness in their own colour (self-lit, breathing
+        /// slowly), and now and then a brief white twinkle. Additive and pixel-exact, so it never hides terrain.
+        /// </summary>
+        private void DrawOreGlimmer(in DigWorldComponent map, Matrix view, float time)
+        {
+            var viewport = _batch.GraphicsDevice.Viewport;
+            var inverse = Matrix.Invert(view);
+            var a = Vector2.Transform(Vector2.Zero, inverse);
+            var b = Vector2.Transform(new Vector2(viewport.Width, viewport.Height), inverse);
+            int x0 = Math.Max(1, (int)MathF.Min(a.X, b.X) - 4), x1 = Math.Min(map.Width - 1, (int)MathF.Max(a.X, b.X) + 4);
+            int y0 = Math.Max(1, (int)MathF.Min(a.Y, b.Y) - 4), y1 = Math.Min(map.Height - 1, (int)MathF.Max(a.Y, b.Y) + 4);
+            const int Step = 3, Reach = 6;
+            bool tiles = DigArtAssets.Ores != null;
+            for (int by = y0 - (y0 % Step); by < y1; by += Step)
+                for (int bx = x0 - (x0 % Step); bx < x1; bx += Step)
+                {
+                    if (bx < 1 || by < 1) continue;
+                    var ore = Data.DigOres.Of((DigCellType)map.Cells[by * map.Width + bx]);
+                    if (ore == null || !NearAir(map, bx, by, Reach)) continue;
+                    int h = DigArtMath.Hash(bx, by, map.Seed + 911);
+                    float breathe = 0.75f + 0.25f * MathF.Sin(time * 1.6f + (h % 628) * 0.01f);
+                    for (int y = by; y < by + Step && y < map.Height; y++)
+                        for (int x = bx; x < bx + Step && x < map.Width; x++)
+                        {
+                            var cellOre = Data.DigOres.Of((DigCellType)map.Cells[y * map.Width + x]);
+                            if (cellOre == null) continue;
+                            Color px = cellOre.Light;
+                            if (tiles)
+                            {
+                                px = DigArtAssets.OreAt(cellOre.Atlas, x, y, DigArtMath.Hash(x >> 4, y >> 4, map.Seed + 313) & 3);
+                                if (px.A == 0) continue;
+                            }
+                            else if (((x + y) & 3) != 0) continue;
+                            // Additive blending here multiplies by alpha: keep alpha opaque and scale the colour.
+                            float k = 0.45f * breathe;
+                            _batch.Draw(_pixel, new Rectangle(x, y, 1, 1), new Color((byte)(px.R * k), (byte)(px.G * k), (byte)(px.B * k), (byte)255));
+                        }
+                    float phase = (time + (h % 997) * 0.011f) % (2.4f + (h % 7) * 0.3f);
+                    if ((h % 4) == 0 && phase < 0.3f)
+                    {
+                        float s = MathF.Sin(phase / 0.3f * MathF.PI);
+                        Glow(new Vector2(bx + 1.5f, by + 1.5f), 2.5f * s + 0.5f, Color.White * (0.8f * s));
+                        Glow(new Vector2(bx + 1.5f, by + 1.5f), 6f * s, ore.Light * (0.35f * s));
+                    }
+                }
+        }
+
+        private static bool NearAir(in DigWorldComponent map, int x, int y, int reach)
+        {
+            for (int dy = -reach; dy <= reach; dy += 2)
+                for (int dx = -reach; dx <= reach; dx += 2)
+                {
+                    int nx = x + dx, ny = y + dy;
+                    if (nx >= 0 && ny >= 0 && nx < map.Width && ny < map.Height && map.Cells[ny * map.Width + nx] == 0) return true;
+                }
+            return false;
         }
 
         private void Glow(Vector2 center, float radius, Color color)

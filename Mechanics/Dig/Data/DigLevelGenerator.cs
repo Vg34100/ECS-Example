@@ -105,6 +105,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             Rasterize(level, chars, spec.Seed);
             PlaceMarkers(level, chars, random);
             ScatterOre(level, random, spec.Richness, spec.Seed);
+            AddSignatureOre(level, spec.Seed);
             AddMagmaPockets(level, random);
             DigWorldGenerator.CleanStrayPixels(level.Cells, level.Width, level.Height, level.SurfaceY, 2);
             ClearLiftAndEntry(level);
@@ -521,6 +522,15 @@ namespace ECS_Base.Mechanics.Dig.Data
             Scatter(level, random, Count(gold), DigCellType.Gold, 2, 5, 0.85); // sparse route specks (was 3-7)
             Scatter(level, random, Count(iron), DigCellType.Iron, 3, 6, 0.92);
             if (crystal > 0) Scatter(level, random, Count(crystal), DigCellType.Crystal, 2, 5, 0.85);
+        }
+
+        /// <summary>Turns part of the level's gold (template veins and route specks) into the biome's signature ore
+        /// (DigOres: COPPER / COBALT / EMBERITE, worth twice the gold), in coherent patches. No random draws.</summary>
+        private static void AddSignatureOre(DigLevelResult level, int seed)
+        {
+            for (int i = 0; i < level.Cells.Length; i++)
+                if (level.Cells[i] == (byte)DigCellType.Gold)
+                    level.Cells[i] = (byte)DigOres.GoldOrSignature(level.BiomeIndex, i % level.Width, i / level.Width, seed, DigOres.SignatureShareRoute);
         }
 
         private static void Scatter(DigLevelResult level, Random random, int count, DigCellType ore, int minRadius, int maxRadius, double density)

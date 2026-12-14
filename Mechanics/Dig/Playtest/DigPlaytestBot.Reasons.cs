@@ -103,7 +103,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 for (int x = (int)_pocketCenter.X - r; x <= _pocketCenter.X + r; x++)
                 {
                     var cell = DigWorldUtils.GetCell(map, x, y);
-                    if (cell != DigCellType.Gem && cell != DigCellType.Gold) continue;
+                    if (cell != DigCellType.Gem && DigOres.GoldValue(cell, DigBiomes.Topsoil) <= 0) continue;
                     float score = Vector2.DistanceSquared(pos, new Vector2(x, y)) * (cell == DigCellType.Gem ? 0.6f : 1f);
                     if (score < bestScore) { bestScore = score; best = new Vector2(x, y); }
                 }

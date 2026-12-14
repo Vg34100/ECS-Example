@@ -730,10 +730,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var biome = DigBiomes.At(map, y);
                 for (int x = cx - r; x <= cx + r; x++)
                 {
-                    var cell = DigWorldUtils.GetCell(map, x, y);
-                    if (cell == DigCellType.Gem) value += biome.GemGold;
-                    else if (cell == DigCellType.Gold) value += biome.GoldPerCell;
-                    else if (cell == DigCellType.Crystal) value += biome.CrystalGold;
+                    value += DigOres.GoldValue(DigWorldUtils.GetCell(map, x, y), biome);
                 }
             }
             return value;
@@ -747,7 +744,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 for (int x = cx - r; x <= cx + r; x++)
                 {
                     var cell = DigWorldUtils.GetCell(map, x, y);
-                    if (cell == DigCellType.Gem || cell == DigCellType.Gold || cell == DigCellType.Crystal) n++;
+                    if (DigOres.GoldValue(cell, DigBiomes.Topsoil) > 0) n++; // any credit ore
                 }
             return n;
         }

@@ -1,6 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
 
 namespace ECS_Base.Mechanics.Dig.Presentation
 {
@@ -37,7 +38,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             Boots = new Color(60, 40, 34), Outline = new Color(18, 14, 22),
             BatBody = new Color(38, 30, 44), BatWing = new Color(70, 52, 74), BatEye = new Color(255, 214, 60),
             GoldLight = new Color(255, 252, 200), Gold = new Color(252, 214, 64), GoldDark = new Color(150, 96, 20),
-            IronLight = new Color(236, 244, 255), Iron = new Color(150, 178, 210), IronDark = new Color(70, 86, 120),
+            IronLight = new Color(204, 124, 86), Iron = new Color(160, 84, 58), IronDark = new Color(96, 52, 44),
             DepositBase = new Color(44, 52, 64), DepositGlow = new Color(110, 240, 200), DepositCore = new Color(240, 255, 250),
             BombBody = new Color(40, 34, 46), BombFuse = new Color(255, 90, 60)
         };
@@ -54,13 +55,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             if (DigSpecialCellShading.IsSpecial(cell))
                 return DigSpecialCellShading.Shade(c, cell, x, y, lineLook: false);
 
-            if (cell == DigCellType.Gold || cell == DigCellType.Iron)
+            if (DigOres.Of(cell) is { } ore)
             {
-                bool gold = cell == DigCellType.Gold;
                 bool edge = c.Cell(x - 1, y) != cell || c.Cell(x + 1, y) != cell || c.Cell(x, y - 1) != cell || c.Cell(x, y + 1) != cell;
-                if (edge) return gold ? new Color(214, 160, 40) : new Color(110, 132, 170);
-                if ((h % 4) == 0) return gold ? new Color(255, 252, 200) : new Color(236, 244, 255);
-                return gold ? new Color(252, 214, 64) : new Color(150, 178, 210);
+                if (edge) return ore.Dark;
+                if ((h % 4) == 0) return ore.Light;
+                return ore.Main;
             }
 
             Color color;
@@ -136,6 +136,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             return body;
         }
 
-        private static bool IsOre(DigCellType cell) => cell == DigCellType.Gold || cell == DigCellType.Iron;
+        private static bool IsOre(DigCellType cell) => DigOres.IsOre(cell);
     }
 }

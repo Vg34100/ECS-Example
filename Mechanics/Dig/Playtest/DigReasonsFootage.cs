@@ -182,7 +182,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 for (int x = fx - halfWidth; x <= fx + halfWidth; x++)
                 {
                     var cell = DigWorldUtils.GetCell(map, x, y);
-                    if (cell == DigCellType.Empty || DigLevelSolver.IsBlocking((byte)cell) || cell == DigCellType.Gem || cell == DigCellType.Gold) continue;
+                    if (cell == DigCellType.Empty || DigLevelSolver.IsBlocking((byte)cell) || cell == DigCellType.Gem || DigOres.IsOre(cell)) continue;
                     DigWorldUtils.SetCell(ref map, x, y, DigCellType.Empty);
                 }
             var floor = DigLevelGenerator.HardStone(0);

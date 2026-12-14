@@ -27,6 +27,10 @@
     <Folder Include="Factories\" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Dig's hand-drawn Aseprite art: PNGs loaded at runtime (Mechanics/Dig/Presentation/DigArtAssets). -->
+    <None Update="Content\Dig\Art\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="ECS-Base.Tests" />
   </ItemGroup>
   <!-- Content: list .mgcb files explicitly so the shader one can be Windows-only

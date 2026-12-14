@@ -307,3 +307,15 @@ This is a short, practical record of recurring failures, their underlying cause,
 
 - **Rule:** ARCADE / DAILY / BOSS RUSH / BLITZ rules are a table (`Data/ArenaModes.cs`); the run's mode is an `ArenaModeRunComponent` on the run entity, set by `ArenaModeRun.Begin` (BEGIN) or `Ensure` (a restart straight into play, called from `ArenaVoltageRun.EnsureTier`). Story and the sandbox never get one and play ARCADE rules. CORE and records still go only through `ArenaVoltageRun.SettleRun` (the mode's `CoreScale`, DAILY practice and the sandbox pay nothing). Only ARCADE clears VOLTAGE tiers; challenges count only in modes with `CountsChallenges` (ARCADE, a ranked DAILY).
 - **Guardrails:** a DAILY draws each kind of roll from its own seeded stream (`RunModes/Data/RunStreams`: "waves", "upgrades"), never from `WorldRandom` alone, or what the player does would shift what comes next. The day's ranked attempt is used (and saved) when the run starts, not when it ends, so quitting cannot buy a retry. A run ended by a mode rule (`ArenaModeRun.Finish`: TIME UP, BOSS RUSH CLEAR) is a game over without a death: results code must not assume a defeat record. BOSS RUSH banks its score in `ArenaModeSystem` after `ArenaRunSystem` has scored the frame, so it writes `run.Score` itself (the last boss ends the run that frame).
+
+### Dig: additive overlays multiply by alpha (ore glimmer looked like nothing)
+
+- **Symptom (2026-12-14):** the new ore glimmer in `DigGlowRenderSystem` was invisible in footage although it drew.
+- **Cause:** that batch uses `BlendState.Additive` (source factor = source alpha), so `color * 0.4f` scales RGB by 0.4 twice (0.16).
+- **Fix:** keep alpha 255 and scale the RGB (`new Color(r*k, g*k, b*k, 255)`). Existing `Glow(..., color * a)` calls are tuned with the squared factor already; leave them.
+- **Guardrail:** for additive pixel-art overlays pick the strength on the RGB, not the alpha.
+
+### Dig: ore values and new ore cells go through the ore table
+
+- **Rule (2026-12-14):** what a mined cell pays comes from `Data/DigOres.GoldValue/IronValue` (gold, iron, the biome signature ores COPPER/COBALT/EMBERITE, gem, crystal); never re-list `Gold/Gem/Crystal` checks by hand (digging, pocket value, critter pocket counts, bots). New ore = a row in `DigOres` + a `DigCellType` appended at the end (cell ids are the level format) + a 16x16 frame in `Content/Dig/Art/ores.aseprite`.
+- **Art loading:** Dig's Aseprite PNGs are plain files next to the exe (`Content/Dig/Art/*.png`, csproj `None Update ... CopyToOutputDirectory`), loaded by `DigArtAssets.EnsureLoaded` from the styled renderer. Logic never reads them; without them (tests) styles fall back to the procedural look.

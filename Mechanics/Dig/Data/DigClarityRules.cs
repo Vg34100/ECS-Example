@@ -128,7 +128,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         {
             DigPopupKind.Gem => Gem,
             DigPopupKind.Crystal => new Color(140, 224, 255),
-            DigPopupKind.Iron => new Color(140, 224, 130),
+            DigPopupKind.Iron => new Color(214, 132, 92), // rusty iron (DigOres.Iron)
             DigPopupKind.Loss => new Color(255, 96, 80),
             _ => new Color(255, 206, 72),
         };

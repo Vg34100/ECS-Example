@@ -286,7 +286,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 for (int x = (int)pos.X - radius; x <= pos.X + radius; x += 2)
                 {
                     var cell = DigWorldUtils.GetCell(map, x, y);
-                    if (cell != DigCellType.Gold && cell != DigCellType.Crystal && cell != DigCellType.Gem && cell != DigCellType.Iron) continue;
+                    if (!DigOres.IsValuable(cell)) continue;
                     if (y < pos.Y - 12) continue; // keep heading down
                     float d = Vector2.DistanceSquared(pos, new Vector2(x, y));
                     if (d < bestD) { bestD = d; best = new Vector2(x, y); }

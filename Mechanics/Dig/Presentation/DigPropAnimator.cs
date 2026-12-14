@@ -31,9 +31,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     bool airAbove = c.Cells[row - c.Width + x] == 0;
 
                     // Ore that touches a tunnel glints now and then.
-                    if ((type == DigCellType.Gold || type == DigCellType.Crystal || type == DigCellType.Gem || type == DigCellType.Iron) && (airAbove || airBelow || c.IsAir(x - 1, y) || c.IsAir(x + 1, y)))
+                    if (DigOres.IsValuable(type) && (airAbove || airBelow || c.IsAir(x - 1, y) || c.IsAir(x + 1, y)))
                     {
                         int h = DigArtMath.Hash(x, y, c.Seed + 503);
+                        if (DigArtAssets.Glint != null)
+                        {
+                            Twinkle(painter, c, type, x, y, h, time);
+                            continue;
+                        }
                         float period = 2.2f + (h % 100) / 40f;
                         float phase = (time + (h % 997) * 0.013f) % period;
                         if (phase < 0.16f && (h % 3) == 0)
@@ -57,6 +62,37 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                         Embers(painter, c, x, y, time);
                 }
             }
+        }
+
+        /// <summary>
+        /// The hand-drawn twinkle (glint.png: dot, plus, star, plus, fading dot) on an exposed ore pixel, tinted with the
+        /// ore's highlight. Only on the ore's own pixels (not its host rock), each with its own slow rhythm.
+        /// </summary>
+        private static void Twinkle(DigActorPainter painter, in DigShadeContext c, DigCellType type, int x, int y, int h, float time)
+        {
+            if ((h % 7) != 0) return;
+            var ore = DigOres.Of(type);
+            if (ore != null && DigArtAssets.Ores != null)
+            {
+                int flip = DigArtMath.Hash(x >> 4, y >> 4, c.Seed + 313) & 3;
+                if (DigArtAssets.OreAt(ore.Atlas, x, y, flip).A == 0) return;
+            }
+            float period = 1.8f + (h % 113) / 30f;
+            float phase = (time + (h % 997) * 0.017f) % period;
+            const float FrameSeconds = 0.07f;
+            int frame = (int)(phase / FrameSeconds);
+            if (frame >= DigArtAssets.GlintFrames) return;
+            Color tint = ore != null ? Color.Lerp(ore.Light, Color.White, 0.5f)
+                : type == DigCellType.Crystal ? new Color(210, 255, 255) : new Color(255, 190, 230);
+            int half = DigArtAssets.GlintSize / 2;
+            for (int ly = 0; ly < DigArtAssets.GlintSize; ly++)
+                for (int lx = 0; lx < DigArtAssets.GlintSize; lx++)
+                {
+                    var g = DigArtAssets.GlintAt(frame, lx, ly);
+                    if (g.A == 0) continue;
+                    float k = g.R / 255f;
+                    painter.Fill(x + lx - half, y + ly - half, 1, 1, new Color((byte)(tint.R * k), (byte)(tint.G * k), (byte)(tint.B * k), g.A));
+                }
         }
 
         private static void Drip(DigActorPainter painter, in DigShadeContext c, int x, int ceilingY, float time)

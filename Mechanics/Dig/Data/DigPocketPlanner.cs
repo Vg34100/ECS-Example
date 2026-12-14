@@ -298,6 +298,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         private static void Set(DigLevelResult level, int i, DigCellType type, DigPocketSpawn p)
         {
             if (DigLevelSolver.IsBlocking(level.Cells[i])) return;
+            // Vein gold is half the biome's signature ore (COPPER / COBALT / EMBERITE, DigOres), in coherent patches.
+            if (type == DigCellType.Gold)
+                type = DigOres.GoldOrSignature(level.BiomeIndex, i % level.Width, i / level.Width, (int)p.Center.X * 31 + (int)p.Center.Y, DigOres.SignatureShareVein);
             level.Cells[i] = (byte)type;
         }
 
@@ -341,9 +344,8 @@ namespace ECS_Base.Mechanics.Dig.Data
                 {
                     if (!InArea(level, x, y)) continue;
                     var cell = (DigCellType)level.Cells[y * level.Width + x];
-                    if (cell == DigCellType.Gem) { value += biome.GemGold; cells++; }
-                    else if (cell == DigCellType.Gold) { value += biome.GoldPerCell; cells++; }
-                    else if (cell == DigCellType.Crystal) { value += biome.CrystalGold; cells++; }
+                    int v = DigOres.GoldValue(cell, biome);
+                    if (v > 0) { value += v; cells++; }
                 }
             p.OreCells = cells;
             return value;
