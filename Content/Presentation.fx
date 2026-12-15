@@ -34,7 +34,8 @@ float4 MainPS(VertexShaderOutput input) : COLOR
     float2 centered = input.TextureCoordinates * 2.0 - 1.0;
     float radiusSquared = dot(centered, centered);
     float2 uv = centered * (1.0 + radiusSquared * Curvature) * 0.5 + 0.5;
-    float2 fringeDirection = normalize(centered + float2(0.0001, 0.0001));
+    // Never normalize a zero vector (NaN at the exact centre pixel): divide by a clamped length instead.
+    float2 fringeDirection = centered / max(length(centered), 0.0001);
     float2 fringe = fringeDirection * ChromaticOffset / ScreenSize;
     float4 source = tex2D(SpriteTextureSampler, uv);
     float red = tex2D(SpriteTextureSampler, uv + fringe).r;
