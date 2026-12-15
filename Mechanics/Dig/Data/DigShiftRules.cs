@@ -45,8 +45,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         public const int LevelsPerBiome = 3;
         public static int LevelCount => Biomes.Length * LevelsPerBiome;
         public const int StationEvery = 3;
-        /// <summary>Gold bonus at CLOCK OUT per level descended this shift (+10% each).</summary>
-        public const float DepthBonusPerLevel = 0.10f;
+        /// <summary>Gold bonus at CLOCK OUT per level descended past the first (+25% each: the first lift pays none, the
+        /// 4th +75%, the 9th +200%). Was +10% per level from the first (economy pass 2026-12-15: depth pays the debt).</summary>
+        public const float DepthBonusPerLevel = 0.25f;
         /// <summary>No banking between lifts any more, so the satchel holds more than the old run's (loadout cap x this).</summary>
         public const int CarryCapMultiplier = 4;
         /// <summary>Ore pockets scale up inside a biome (level 1, 2, 3 of the biome).</summary>
@@ -92,7 +93,11 @@ namespace ECS_Base.Mechanics.Dig.Data
 
         /// <summary>Depth bonus for <paramref name="gold"/> after <paramref name="levelsDescended"/> lifts.</summary>
         public static int DepthBonus(int gold, int levelsDescended) =>
-            gold <= 0 || levelsDescended <= 0 ? 0 : (int)MathF.Floor(gold * DepthBonusPerLevel * levelsDescended);
+            gold <= 0 || levelsDescended <= 1 ? 0 : (int)MathF.Floor(gold * DepthBonusPercent(levelsDescended) / 100f);
+
+        /// <summary>The depth bonus in whole percent after <paramref name="levelsDescended"/> lifts (0 at the first).</summary>
+        public static int DepthBonusPercent(int levelsDescended) =>
+            levelsDescended <= 1 ? 0 : (int)MathF.Round(DepthBonusPerLevel * 100f * (levelsDescended - 1));
 
         public struct ClockOutResult
         {
@@ -101,6 +106,8 @@ namespace ECS_Base.Mechanics.Dig.Data
             public int Banked;
             public int DebtPaid;
             public int Iron;
+            /// <summary>Gems banked (gems:resource; 0 in gems:gold).</summary>
+            public int Gems;
             public bool Relic;
             /// <summary>Gold the tunneller took (DIVERT share; not paid to the debt).</summary>
             public int TunnelGold;
@@ -113,7 +120,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         public static ClockOutResult ClockOut(DigMetaState meta, ref DigPlayerComponent player, ref DigRunComponent run, int level)
         {
             int descended = level + 1;
-            var result = new ClockOutResult { Carried = player.Gold, Bonus = DepthBonus(player.Gold, descended), Iron = player.Iron, Relic = player.CarryingRelic };
+            var result = new ClockOutResult { Carried = player.Gold, Bonus = DepthBonus(player.Gold, descended), Iron = player.Iron, Gems = player.Gems, Relic = player.CarryingRelic };
             result.Banked = result.Carried + result.Bonus;
             int relicIron = result.Relic ? DigRunRules.ObjectiveIron(DigObjectiveType.Relic) : 0;
             if (meta != null)
@@ -122,6 +129,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                 result.DebtPaid = Math.Min(result.Banked - result.TunnelGold, meta.DebtRemaining);
                 meta.DebtPaid += result.DebtPaid;
                 meta.Iron += player.Iron + relicIron;
+                meta.Gems += player.Gems;
                 if (result.Relic) meta.Relics++;
                 if (meta.DebtRemaining == 0) meta.SentenceServed = true;
                 meta.Runs++;
@@ -138,6 +146,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             run.Cause = string.Empty;
             player.Gold = 0;
             player.Iron = 0;
+            player.Gems = 0;
             player.CarryingRelic = false;
             return result;
         }

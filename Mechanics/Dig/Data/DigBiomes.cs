@@ -20,7 +20,7 @@ namespace ECS_Base.Mechanics.Dig.Data
     /// <summary>
     /// Depth biomes. Bands are fractions of the dig depth (surface to bedrock), so the variant maps of other sizes
     /// still get all three. TOPSOIL: dirt, cheap gold, bats. CAVERNS: stone, iron-rich, crawlers, drill needs a
-    /// hardened bit. MAGMA DEEP: granite, magma pockets (burn), crystal (6 gold), burrowers, the nest.
+    /// hardened bit. MAGMA DEEP: granite, magma pockets (burn), crystal (7 gold), burrowers, the nest.
     /// </summary>
     public static class DigBiomes
     {
@@ -29,9 +29,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>World pixels per displayed metre.</summary>
         public const float PixelsPerMetre = 8f;
 
-        public static readonly DigBiome Topsoil = new DigBiome { Name = "TOPSOIL", GoldPerCell = 1, CrystalGold = 4, GemGold = 7, IronPerCell = 1, Darkness = 0.50f, Accent = new Color(214, 160, 92) };
-        public static readonly DigBiome Caverns = new DigBiome { Name = "STONE CAVERNS", GoldPerCell = 2, CrystalGold = 5, GemGold = 9, IronPerCell = 2, Darkness = 0.66f, Accent = new Color(140, 178, 205) };
-        public static readonly DigBiome Deep = new DigBiome { Name = "MAGMA DEEP", GoldPerCell = 3, CrystalGold = 6, GemGold = 12, IronPerCell = 2, Darkness = 0.76f, Accent = new Color(255, 120, 64) };
+        public static readonly DigBiome Topsoil = new DigBiome { Name = "TOPSOIL", GoldPerCell = 1, CrystalGold = 2, GemGold = 3, IronPerCell = 1, Darkness = 0.50f, Accent = new Color(214, 160, 92) };
+        public static readonly DigBiome Caverns = new DigBiome { Name = "STONE CAVERNS", GoldPerCell = 3, CrystalGold = 5, GemGold = 8, IronPerCell = 2, Darkness = 0.66f, Accent = new Color(140, 178, 205) };
+        public static readonly DigBiome Deep = new DigBiome { Name = "MAGMA DEEP", GoldPerCell = 5, CrystalGold = 7, GemGold = 14, IronPerCell = 2, Darkness = 0.76f, Accent = new Color(255, 120, 64) };
 
         /// <summary>0 at the surface, 1 at the bottom of the diggable area.</summary>
         public static float DepthFraction(float y, int surfaceY, int height) =>

@@ -184,7 +184,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// </summary>
         public static bool MigrateToLicenses(DigMetaState meta)
         {
-            if (meta == null || meta.Version >= DigMetaState.CurrentVersion) return false;
+            if (meta == null || meta.Version >= 2) return false;
             meta.Licenses ??= new List<string>();
             meta.Milestones ??= new List<string>();
             meta.PendingCards ??= new List<string>();
@@ -198,7 +198,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                 }
             }
             else Check(meta, queueCards: false);
-            meta.Version = DigMetaState.CurrentVersion;
+            meta.Version = 2; // DigEconomy.MigrateEconomy takes it on to 3
             return true;
         }
 

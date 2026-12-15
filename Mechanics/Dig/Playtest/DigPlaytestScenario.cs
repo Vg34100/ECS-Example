@@ -115,6 +115,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case "divert": s.Divert = (int)number; break;
                     case "cards": s.CardsOff = value == "off"; break;
                     case "fresh": s.Fresh = true; break;
+                    case "gems": s.GemMode = DigEconomy.ParseGemMode(value); break;
                 }
             }
             return s;
@@ -129,6 +130,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
         }
 
         /// <summary>Once per process (autoplay saves are a sandbox copy).</summary>
+        /// <summary>gems:gold / gems:resource (DigEconomy; the gem pick is pending).</summary>
+        public DigGemMode? GemMode;
+
         public void ApplyToMeta(DigMetaState meta)
         {
             if (_metaApplied || meta == null) return;
@@ -158,6 +162,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
             if (Divert.HasValue) meta.TunnelDivert = Divert.Value;
             if (CardsOff) meta.PendingCards?.Clear();
+            if (GemMode.HasValue) meta.GemMode = DigEconomy.GemModeId(GemMode.Value);
         }
 
         public void ApplyToRun(World world)

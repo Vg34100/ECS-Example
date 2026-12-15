@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace ECS_Base.Mechanics.Dig.Data
 {
-    public enum DigCurrency { Iron, Relic }
+    public enum DigCurrency { Iron, Relic, Gem }
 
     /// <summary>One permanent hub upgrade: a cost per rank and what each rank adds to the run loadout.</summary>
     public sealed class DigUpgrade

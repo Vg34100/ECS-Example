@@ -486,8 +486,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 _ui.Font.DrawRight(_ui.Batch, value, new Vector2(paper.Right - 14, y + (scale == 1 ? 4 : 0)), c, scale);
                 y += DigLiftPanel.InfoLine;
             }
-            Line("CARRYING", $"{Counted(dig.Gold)} GOLD  {Counted(dig.Iron)} IRON{(dig.CarryingRelic ? "  RELIC" : "")}", gold);
-            Line($"DEPTH BONUS {descended}X{(int)MathF.Round(DigShiftRules.DepthBonusPerLevel * 100f)}%", $"+{Counted(bonus)} GOLD", bonus > 0 ? green : DigUiPalette.PaperInk);
+            Line("CARRYING", $"{Counted(dig.Gold)} GOLD  {Counted(dig.Iron)} IRON{(dig.Gems > 0 ? $"  {Counted(dig.Gems)} GEMS" : "")}{(dig.CarryingRelic ? "  RELIC" : "")}", gold);
+            Line($"DEPTH BONUS +{DigShiftRules.DepthBonusPercent(descended)}%", $"+{Counted(bonus)} GOLD", bonus > 0 ? green : DigUiPalette.PaperInk);
             Line("CLOCK OUT BANKS", $"{Counted(dig.Gold + bonus)} GOLD", green);
             if (!level.Last) Line("GO DEEPER RISKS", $"{Counted(dig.Gold)} GOLD IF YOU DIE", DigUiPalette.Stamp);
             if (level.Last) Line("NEXT", "THE OLD WORKS: LOCKED", labelInk);

@@ -145,6 +145,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _ui.Text($"{meta.Iron} IRON", new Vector2(shop.X + 52, y0 + 6), DigUiPalette.Iron, 2);
             _ui.Sprite(DigSprites.Relic, "relic", DigSpriteFamily.Relic, 0, new Vector2(shop.X + 20, y0 + 32), 3);
             _ui.Text($"{meta.Relics} RELICS", new Vector2(shop.X + 52, y0 + 40), DigUiPalette.Mint, 2);
+            if (DigEconomy.GemModeOf(meta) == DigGemMode.Resource) // gems:resource (DigEconomy): banked gems beside the relics
+                _ui.Text($"{meta.Gems} GEMS", new Vector2(shop.X + 160, y0 + 40), ECS_Base.Mechanics.Dig.Data.DigClarityRules.Gem, 2);
             _ui.Rect(new Rectangle(shop.X + 12, y0 + 72, shop.Width - 24, 2), DigUiPalette.SteelDark);
             if (screen.MenuIndex >= 0 && screen.MenuIndex < DigUpgrades.All.Count)
             {
@@ -155,7 +157,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 for (int i = 0; i < lines.Count && i < 5; i++)
                     _ui.Text(lines[i], new Vector2(shop.X + 16, y0 + 110 + i * 20), DigUiPalette.Ink, 2);
                 string price = !DigLicenses.Has(meta, u.License) ? $"NEEDS {DigLicenses.Info(u.License)?.Name} LICENSE"
-                    : cost < 0 ? "FULLY UPGRADED" : $"NEXT: {cost} {(u.Currency == DigCurrency.Iron ? "IRON" : "RELIC")}";
+                    : cost < 0 ? "FULLY UPGRADED" : $"NEXT: {cost} {DigEconomy.CurrencyName(DigRunRules.NextCurrency(meta, u))}";
                 _ui.Text(price, new Vector2(shop.X + 16, shop.Bottom - 30), cost < 0 ? DigUiPalette.Dim : DigUiPalette.Gold, DigUiPainter.FitScale(price, shop.Width - 32, 2));
             }
             else
@@ -172,7 +174,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 bool sel = screen.MenuIndex == i;
                 int rank = meta.RankOf(u.Id);
                 int cost = DigRunRules.NextCost(meta, u);
-                bool afford = cost >= 0 && (u.Currency == DigCurrency.Iron ? meta.Iron >= cost : meta.Relics >= cost);
+                bool afford = cost >= 0 && DigEconomy.Balance(meta, DigRunRules.NextCurrency(meta, u)) >= cost;
                 bool licensed = DigLicenses.Has(meta, u.License);
                 _ui.Plate(r, 1f, sel ? new Color(70, 54, 38) : licensed ? (Color?)null : new Color(30, 30, 34), rivets: false);
                 if (sel) _ui.Frame(r, DigUiPalette.Orange, 2);
@@ -190,7 +192,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     _ui.Rect(pip, DigUiPalette.Edge);
                     _ui.Rect(new Rectangle(pip.X + 2, pip.Y + 2, 12, 14), p < rank ? DigUiPalette.Orange : DigUiPalette.SteelDark);
                 }
-                string price = cost < 0 ? "MAX" : $"{cost} {(u.Currency == DigCurrency.Iron ? "IRON" : "RELIC")}";
+                string price = cost < 0 ? "MAX" : $"{cost} {DigEconomy.CurrencyName(DigRunRules.NextCurrency(meta, u))}";
                 _ui.TextRight(price, new Vector2(r.Right - 14, r.Y + 12), cost < 0 ? DigUiPalette.Dim : afford ? DigUiPalette.Iron : DigUiPalette.Bad, 2);
             }
             HubTunnelRows(screen, meta);

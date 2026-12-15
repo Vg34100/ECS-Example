@@ -97,6 +97,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 
             var statsSystem = new StatsSystem();
             systemManager.AddSystem(new DigFlowSystem(this, meta, save));
+            systemManager.AddSystem(new DigGemModeSystem(meta, save)); // dev F9: gems:gold / gems:resource (pick pending)
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new AudioSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());

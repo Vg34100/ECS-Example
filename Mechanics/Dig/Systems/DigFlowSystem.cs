@@ -168,7 +168,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (!DigLicenses.Has(meta, upgrade.License)) Notice(ref screen, $"NEEDS THE {DigLicenses.Info(upgrade.License)?.Name} LICENSE");
                 else if (cost < 0) Notice(ref screen, $"{upgrade.Name} IS MAXED");
                 else if (DigRunRules.BuyUpgrade(meta, upgrade.Id)) { Notice(ref screen, $"{upgrade.Name} RANK {meta.RankOf(upgrade.Id)}"); _save(); }
-                else Notice(ref screen, upgrade.Currency == DigCurrency.Iron ? "NOT ENOUGH IRON" : "NOT ENOUGH RELICS");
+                else Notice(ref screen, $"NOT ENOUGH {DigEconomy.CurrencyName(DigRunRules.NextCurrency(meta, upgrade))}");
             }
             else if (index == DigMenus.HubTunnelIndex)
             {
