@@ -72,6 +72,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             run.GoldLost += player.Gold;
             player.Gold = 0;
             player.Iron = 0;
+            player.Gems = 0;
             player.CarryingRelic = false;
             run.Outcome = DigRunOutcome.Died;
             run.Cause = string.IsNullOrEmpty(cause) ? run.LastHurtCause : cause;
@@ -175,17 +176,11 @@ namespace ECS_Base.Mechanics.Dig.Data
             if (!DigLicenses.Has(meta, upgrade.License)) return false; // shown locked on the hub
             int rank = meta.RankOf(id);
             if (rank >= upgrade.MaxRank) return false;
-            int cost = upgrade.Costs[rank];
-            if (upgrade.Currency == DigCurrency.Iron)
-            {
-                if (meta.Iron < cost) return false;
-                meta.Iron -= cost;
-            }
-            else
-            {
-                if (meta.Relics < cost) return false;
-                meta.Relics -= cost;
-            }
+            var mode = DigEconomy.GemModeOf(meta);
+            var currency = DigEconomy.CurrencyOf(upgrade, mode); // gems:resource prices some lines in gems
+            int cost = DigEconomy.CostOf(upgrade, rank, mode);
+            if (DigEconomy.Balance(meta, currency) < cost) return false;
+            DigEconomy.Spend(meta, currency, cost);
             meta.Ranks[id] = rank + 1;
             return true;
         }
@@ -193,8 +188,11 @@ namespace ECS_Base.Mechanics.Dig.Data
         public static int NextCost(DigMetaState meta, DigUpgrade upgrade)
         {
             int rank = meta?.RankOf(upgrade.Id) ?? 0;
-            return rank >= upgrade.MaxRank ? -1 : upgrade.Costs[rank];
+            return rank >= upgrade.MaxRank ? -1 : DigEconomy.CostOf(upgrade, rank, DigEconomy.GemModeOf(meta));
         }
+
+        /// <summary>The currency <paramref name="upgrade"/>'s next rank costs for this save (gem mode aware).</summary>
+        public static DigCurrency NextCurrency(DigMetaState meta, DigUpgrade upgrade) => DigEconomy.CurrencyOf(upgrade, DigEconomy.GemModeOf(meta));
 
         /// <summary>NG+: a longer sentence. Upgrades and iron carry over; the debt resets to a bigger total.</summary>
         public static void StartNextSentence(DigMetaState meta)

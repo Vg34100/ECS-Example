@@ -15,6 +15,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public int Blocked;
         public int Gold;
         public int Iron;
+        /// <summary>Gem cells mined and the gold they make up of <see cref="Gold"/> (gems:resource takes them out, DigEconomy.Collect).</summary>
+        public int GemCells;
+        public int GemGold;
         public int OreCount;
         /// <summary>The first cell the bite touched (removed or cracked; else the first one it could not cut).</summary>
         public DigCellType Material;
@@ -101,6 +104,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (gold > 0)
             {
                 result.Gold += gold;
+                if (cell == DigCellType.Gem) { result.GemCells++; result.GemGold += gold; }
                 result.OreCount++;
                 result.OreMaterial = cell == DigCellType.Crystal ? DigImpactMaterial.Crystal : cell == DigCellType.Gem ? DigImpactMaterial.Gem : DigImpactMaterial.Gold;
                 if (DigOres.Of(cell) is { } ore) result.OreColor = ore.Light;

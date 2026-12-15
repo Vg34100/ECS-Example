@@ -170,7 +170,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                     float d = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) / Wobble(x, y, seed);
                     int i = y * level.Width + x;
                     if (d <= core + 0.5f) Set(level, i, DigCellType.Gem, p);
-                    else if (d <= ring) Set(level, i, random.NextDouble() < 0.6 ? DigCellType.Gold : hard, p);
+                    else if (d <= ring) Set(level, i, random.NextDouble() < DigEconomy.ShellRingGold ? DigCellType.Gold : hard, p);
                     else if (d <= shell && level.Cells[i] != (byte)DigCellType.Empty) Set(level, i, hard, p);
                 }
             p.Gem = true;
@@ -203,7 +203,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                     {
                         if (dx > edge + 2) continue;
                         // The vein: gem in the middle third, rich gold either side.
-                        var ore = dx < 4 ? DigCellType.Gem : random.NextDouble() < 0.45 ? DigCellType.Gold : hard;
+                        var ore = dx < 4 ? DigCellType.Gem : random.NextDouble() < DigEconomy.ChamberVeinGold ? DigCellType.Gold : hard;
                         Set(level, i, ore, p);
                     }
                     else if (dx <= edge - 6) level.Cells[i] = (byte)DigCellType.Empty; // the gap above

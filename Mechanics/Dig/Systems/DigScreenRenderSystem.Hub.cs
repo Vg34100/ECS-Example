@@ -143,6 +143,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _ui.Text($"{meta.Iron} IRON", new Vector2(at.X + 32, at.Y + 5), DigUiPalette.Iron, 2);
             _ui.Sprite(Presentation.Sprites.DigSprites.Relic, "relic", Presentation.Sprites.DigSpriteFamily.Relic, 0, new Vector2(at.X + 150, at.Y + 2), 3);
             _ui.Text($"{meta.Relics} RELICS", new Vector2(at.X + 172, at.Y + 5), DigUiPalette.Mint, 2);
+            if (DigEconomy.GemModeOf(meta) == DigGemMode.Resource) // gems:resource (DigEconomy): banked gems too
+                _ui.Text($"{meta.Gems} GEMS", new Vector2(at.X + 290, at.Y + 5), DigClarityRules.Gem, 2);
             _ = ink;
         }
 
@@ -273,7 +275,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var s = TerminalCasing("PENAL COLONY 9  -  WORKSHOP REQUISITIONS");
             int standing = DigMilestones.Standing(meta);
             _ui.Font.Draw(_batch, $"{DigMilestones.HubName(standing)}  /  {DigMilestones.StandingName(standing)}", new Vector2(s.X + 28, s.Y + 42), DigUiPalette.Amber, 2);
-            _ui.Font.DrawRight(_batch, $"IRON {meta.Iron}   RELICS {meta.Relics}", new Vector2(s.Right - 28, s.Y + 42), DigUiPalette.Amber, 2);
+            _ui.Font.DrawRight(_batch, $"IRON {meta.Iron}   RELICS {meta.Relics}{(DigEconomy.GemModeOf(meta) == DigGemMode.Resource ? $"   GEMS {meta.Gems}" : "")}", new Vector2(s.Right - 28, s.Y + 42), DigUiPalette.Amber, 2);
             // One column (up to ~15 items) keeps the ITEM / RANK / PRICE table; past that the list splits into
             // columns with no rank column (the detail panel shows the rank).
             bool table = DigUpgrades.All.Count == 0 || DigMenus.Row(DigScreen.Hub, 0, DigFrontStyle.B).Width > 400;

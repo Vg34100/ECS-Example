@@ -109,6 +109,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var stats = world.GetComponent<StatsComponent>(player);
             DigShiftRules.Restore(shift, ref dig, ref stats, DigShiftRules.TankSize(loadout));
             if (shift.Player == null) DigLicenses.ApplyToPlayer(ref dig, DigLicenses.Of(meta)); // a fresh shift: the save's licenses (later levels carry them)
+            if (shift.Player == null) dig.GemsAsResource = DigEconomy.GemModeOf(meta) == DigGemMode.Resource; // gem mode (DigEconomy), carried with the player
             var held = dig.Licenses;
             var levelState = world.GetComponent<DigLevelComponent>(runEntity);
             levelState.FuelLocked = (held & DigLicense.Drill) == 0; // a station offers no fuel before the drill license
@@ -144,8 +145,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var entity = world.CreateEntity();
                 Color color = bar.Type == DigResourceBarType.Gold ? new Color(255, 200, 70) : new Color(170, 120, 95);
-                int goldReward = bar.Type == DigResourceBarType.Gold ? 30 + 6 * level : 0;
-                int ironReward = bar.Type == DigResourceBarType.Iron ? 12 + 2 * level : 0;
+                int goldReward = bar.Type == DigResourceBarType.Gold ? DigEconomy.BarGold(level) : 0;
+                int ironReward = bar.Type == DigResourceBarType.Iron ? DigEconomy.BarIron(level) : 0;
                 world.AddComponent(entity, new PositionComponent(bar.Position.X, bar.Position.Y));
                 world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, bar.Size.X, bar.Size.Y), ColliderComponent.ColliderType.Static));
                 world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, color, new Vector2(bar.Size.X, bar.Size.Y)));

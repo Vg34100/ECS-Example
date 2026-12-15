@@ -439,11 +439,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var result = DigDigging.Bite(ref digWorld, from, to, radius, drill, player.DrillCutsStone, floorGuard);
             if (result.Touched) // the drill is loud, the pickaxe quiet (listener worms hunt by sound)
                 ECS_Base.Mechanics.Noise.Systems.NoiseEvents.Emit(world, to, drill ? DigReasonsRules.DrillNoise : DigReasonsRules.PickNoise, DigReasonsRules.NoiseLife);
-            int keptGold = DigRunRules.CollectGold(ref player, result.Gold);
+            // Gem mode (DigEconomy): gems:gold pays gem cells as gold (one gold counter, gold "+N"); gems:resource carries them as gems.
+            int goldDue = player.GemsAsResource ? Math.Max(0, result.Gold - result.GemGold) : result.Gold;
+            int keptGold = DigEconomy.Collect(ref player, result.Gold, result.GemGold, result.GemCells, out int gems);
             DigRunRules.CollectIron(ref player, result.Iron);
-            if (keptGold > 0) DigClaritySystem.Popup(world, impact, keptGold, DigClaritySystem.PopupKind(result.OreMaterial == DigImpactMaterial.Iron ? DigImpactMaterial.Gold : result.OreMaterial));
+            if (keptGold > 0) DigClaritySystem.Popup(world, impact, keptGold, DigPopupKind.Gold);
+            if (gems > 0) DigClaritySystem.Popup(world, impact + new Vector2(0f, -8f), gems, DigPopupKind.Gem);
             if (result.Iron > 0) DigClaritySystem.Popup(world, impact + new Vector2(0f, 8f), result.Iron, DigPopupKind.Iron);
-            if (keptGold < result.Gold) SatchelFull(world);
+            if (keptGold < goldDue) SatchelFull(world);
 
             int hits = DigCombat.DamageEnemiesInRadius(world, to, radius + 2f, drill ? DigCombat.DrillDamage : DigCombat.PickDamage, aimDirection);
             var material = DigFeedbackUtils.MaterialOf(result.Material);

@@ -43,6 +43,10 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 Spawn;
         public int Gold;
         public int Iron;
+        /// <summary>Carried gems (gems:resource: banked at clock-out, lost on death; see DigEconomy).</summary>
+        public int Gems;
+        /// <summary>gems:resource is on for this player (a shift sets it from the save; DIVE/CONTRACT keep gems as gold).</summary>
+        public bool GemsAsResource;
         public int DebtPaid;
         public int DebtTarget;
         public Vector2 AimDirection;

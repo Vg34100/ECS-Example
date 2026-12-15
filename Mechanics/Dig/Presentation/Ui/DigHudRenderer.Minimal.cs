@@ -111,6 +111,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 _ui.Icon(DigSprites.IconIron, "iron", new Vector2(goldIcon - 10 - DigPixelFont.Measure(iron, 2).X - 22, r.Y + 4), 2, DigUiPalette.Iron);
             }
             _ui.TextRight(second, new Vector2(r.Right - 8, r.Y + 26 + (2 - sScale) * 3), secondColor, sScale);
+            // gems:resource (DigEconomy): carried gems under the panel, in the gem colour (gems:gold never carries any).
+            if (dig.GemsAsResource)
+                _ui.TextRight($"{dig.Gems} GEMS", new Vector2(r.Right - 8, r.Bottom + 4), DigClarityRules.Gem, 2);
         }
 
         /// <summary>Suit meter over the miner's head (while not full / just changed / at 1 HP), fuel under the feet

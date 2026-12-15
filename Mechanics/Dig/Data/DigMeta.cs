@@ -11,11 +11,13 @@ namespace ECS_Base.Mechanics.Dig.Data
     /// </summary>
     public sealed class DigMetaState
     {
-        public const int FirstSentenceDebt = 1200;
+        /// <summary>Was 1200 before the economy pass (2026-12-15, DigEconomy): the first sentence took about 3 shifts.</summary>
+        public const int FirstSentenceDebt = 20000;
         public const float NextSentenceDebtFactor = 1.75f;
 
-        /// <summary>2 = licenses and milestones (2026-12-15). Older saves are migrated once in <see cref="DigMetaStore.Parse"/>.</summary>
-        public const int CurrentVersion = 2;
+        /// <summary>2 = licenses and milestones, 3 = economy pass (bigger debt, slower pay; 2026-12-15). Older saves are
+        /// migrated once in <see cref="DigMetaStore.Parse"/>.</summary>
+        public const int CurrentVersion = 3;
         public int Version { get; set; } = CurrentVersion;
         /// <summary>1 = first sentence; each served sentence can start a harder one (NG+).</summary>
         public int Sentence { get; set; } = 1;
@@ -23,6 +25,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         public int DebtPaid { get; set; }
         public int Iron { get; set; }
         public int Relics { get; set; }
+        /// <summary>Banked gems (gems:resource only; see <see cref="DigEconomy"/>).</summary>
+        public int Gems { get; set; }
+        /// <summary>What gems are: "gold" (default) or "resource" (pending pick; scenario gems:, dev key F9 on the hub).</summary>
+        public string GemMode { get; set; } = "gold";
         public Dictionary<string, int> Ranks { get; set; } = new Dictionary<string, int>();
         public int Runs { get; set; }
         public int Deaths { get; set; }
@@ -115,6 +121,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             if (state.Sentence <= 0) state.Sentence = 1;
             DigUpgrades.MigrateRetiredUpgrades(state);
             DigMilestones.MigrateToLicenses(state);
+            DigEconomy.MigrateEconomy(state);
             return state;
         }
 

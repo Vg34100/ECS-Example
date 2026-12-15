@@ -25,8 +25,8 @@ namespace ECS_Base.Mechanics.Dig.Data
     {
         public static readonly IReadOnlyList<DigShortcut> All = new List<DigShortcut>
         {
-            new DigShortcut { Biome = 1, Gold = 300, Iron = 60 },
-            new DigShortcut { Biome = 2, Gold = 600, Iron = 120 },
+            new DigShortcut { Biome = 1, Gold = 2000, Iron = 200 }, // 300 / 60 before the economy pass
+            new DigShortcut { Biome = 2, Gold = 5000, Iron = 400 }, // 600 / 120 before
         };
 
         /// <summary>DIVERT choices (percent of banked gold at clock-out).</summary>

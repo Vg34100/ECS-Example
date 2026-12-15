@@ -411,8 +411,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         }
 
         /// <summary>Noise threshold for the templates' ore chars (higher = sparser veins; 0.44 before the reasons pass,
-        /// which moved most of a level's value into the pockets).</summary>
-        public const float TemplateOre = 0.62f;
+        /// which moved most of a level's value into the pockets; 0.62 before the economy pass, see DigEconomy).</summary>
+        public const float TemplateOre = DigEconomy.TemplateOre;
 
         public static DigCellType HardStone(int biome) => biome switch { 0 => DigCellType.Stone, 1 => DigCellType.Andesite, _ => DigCellType.Granite };
 

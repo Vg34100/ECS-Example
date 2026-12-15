@@ -360,8 +360,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
             bool licensed = DigLicenses.Has(meta, u.License);
             if (!licensed) return ($"NEEDS {DigLicenses.Info(u.License)?.Name} LICENSE", DigUiPalette.Dim, true, false, false);
             if (cost < 0) return ("FULLY UPGRADED", DigUiPalette.Mint, false, true, false);
-            bool afford = u.Currency == DigCurrency.Iron ? meta.Iron >= cost : meta.Relics >= cost;
-            string price = $"{cost} {(u.Currency == DigCurrency.Iron ? "IRON" : cost == 1 ? "RELIC" : "RELICS")}";
+            var currency = DigRunRules.NextCurrency(meta, u); // gems:resource prices some lines in gems (DigEconomy)
+            bool afford = DigEconomy.Balance(meta, currency) >= cost;
+            string price = $"{cost} {(currency == DigCurrency.Relic ? (cost == 1 ? "RELIC" : "RELICS") : DigEconomy.CurrencyName(currency))}";
             return (price, afford ? DigUiPalette.Gold : DigUiPalette.Bad, false, false, afford);
         }
 

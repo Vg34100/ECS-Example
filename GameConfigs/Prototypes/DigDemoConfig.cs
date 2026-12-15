@@ -120,6 +120,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ECS_Base.Mechanics.Input.InputDeviceTrackerSystem()); // prompts follow the last device
             systemManager.AddSystem(new DigFrontStyleSystem(_front)); // before the flow: menus hit-test the current look
             systemManager.AddSystem(new DigFlowSystem(this, meta, save));
+            systemManager.AddSystem(new DigGemModeSystem(meta, save)); // dev F9: gems:gold / gems:resource (pick pending)
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new AudioSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());
