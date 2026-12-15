@@ -537,11 +537,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             ArenaMetaProgressionComponent meta = default;
             foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity); break; }
 
-            // Gear picked in Arcade isn't printed in Story: fall back to the free printer items.
-            var primary = ArenaMetaSystem.IsStoryUnlocked(story, meta.PrimaryWeapon) ? meta.PrimaryWeapon : ArenaMetaSystem.StoryPrinterWeapons[0];
-            var secondary = ArenaMetaSystem.IsStoryUnlocked(story, meta.SecondaryWeapon) ? meta.SecondaryWeapon : ArenaMetaSystem.StoryPrinterWeapons[0];
-            var ability = ArenaMetaSystem.IsStoryUnlocked(story, meta.Ability) ? meta.Ability : ArenaMetaSystem.StoryPrinterAbilities[0];
-            var kit = new ArenaLoadoutComponent(primary, secondary, ability);
+            // Gear picked in Arcade that isn't printed in Story gets a printed stand-in; the Story loadout shows the same kit.
+            var kit = ArenaMetaSystem.StoryEffectiveLoadout(story, meta);
             foreach (var player in world.Query<PlayerComponent, ArenaWeaponComponent, StatsComponent>().ToList())
             {
                 var weapon = world.GetComponent<ArenaWeaponComponent>(player);

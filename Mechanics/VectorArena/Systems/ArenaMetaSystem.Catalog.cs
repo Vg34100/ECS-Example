@@ -61,6 +61,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return index == 0 || (index > 0 && ModifierFlags.Has(story.UnlockedAbilitiesMask, index));
         }
 
+        /// <summary>
+        /// The kit a Story mission really launches with: the equipped weapons and ability where they are printed in Story, else
+        /// a printed stand-in (Arcade-only gear like BURST SHOT, or something not printed yet). The primary falls back to the free
+        /// SINGLE SHOT, the secondary to the first printed weapon that is not the primary (so a fallback never doubles one gun
+        /// unless only one is printed), the ability to the free BOMB. The Story loadout screen shows exactly this kit and the
+        /// mission spawn uses it (ArenaStorySystem.ConfigureMissionLoadout); Arcade's own picks in the meta save are untouched.
+        /// </summary>
+        internal static ArenaLoadoutComponent StoryEffectiveLoadout(ArenaStoryComponent story, in ArenaMetaProgressionComponent meta)
+        {
+            var primary = IsStoryUnlocked(story, meta.PrimaryWeapon) ? meta.PrimaryWeapon : StoryPrinterWeapons[0];
+            var secondary = meta.SecondaryWeapon;
+            if (!IsStoryUnlocked(story, secondary))
+            {
+                secondary = StoryPrinterWeapons[0];
+                foreach (var weapon in StoryPrinterWeapons)
+                    if (weapon != primary && IsStoryUnlocked(story, weapon)) { secondary = weapon; break; }
+            }
+            var ability = IsStoryUnlocked(story, meta.Ability) ? meta.Ability : StoryPrinterAbilities[0];
+            return new ArenaLoadoutComponent(primary, secondary, ability);
+        }
+
         private static bool TryGetStory(World world, out ArenaStoryComponent story)
         {
             foreach (var entity in world.Query<ArenaStoryComponent>()) { story = world.GetComponent<ArenaStoryComponent>(entity); return true; }

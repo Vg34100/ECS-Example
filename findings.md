@@ -346,3 +346,17 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Cause:** Those loops created or removed entities (sword swings, arrows, bombs, enemy shots, despawns, plucked sprouts, souls, glide contrails, smashed crates) while enumerating a live `world.Query`/`GetEntities`.
 - **Fix:** `.ToList()` on each of those loops; no behaviour change otherwise.
 - **Guardrail:** Same rule as before: snapshot the query before spawning or removing inside it. Autoplay any prototype you touch and grep stdout for `Error updating system`.
+
+### A rewritten Charger turned green (2026-12-15)
+
+- **Symptom:** In Arcade/BLITZ one REWRITE ally was green while every other ally had the dark ally core with a cyan outline.
+- **Cause:** `ArenaEnemyTellSystem` repaints every `LeapAttackComponent` body each frame: wind-up pale, else Charger orange when the entity's `ArenaEnemyComponent.Role` is Charger, else the Divider worm's green. A rewrite removes `ArenaEnemyComponent` but keeps the lunge, so a rewritten Charger fell through to the worm green (and it runs after `ArenaRewriteSystem`, so it overwrote the ally flash too).
+- **Fix:** The tell painter skips rewritten allies during the conversion flash and afterwards paints the ally core (a cyan glow while a lunge winds up); armed fuses on allies are left alone too.
+- **Guardrail:** Presentation that keys colours on the enemy role must check `ArenaRewrittenComponent` first (the role component is gone on allies). `RewriteTests.RewrittenCharger_KeepsTheAllyLook_NotTheWormGreen`.
+
+### The Story loadout showed Arcade gear the mission would not launch with (2026-12-15)
+
+- **Symptom:** BURST SHOT equipped in Arcade showed on the Story loadout, but the mission started with two SINGLE SHOTs.
+- **Cause:** Arcade and Story share `meta.PrimaryWeapon/SecondaryWeapon/Ability`. The Story loadout drew them raw; `ArenaStorySystem.ConfigureMissionLoadout` swapped anything not printed in Story (Arcade-only gear, or unprinted) for printer slot 0 in both weapon slots.
+- **Fix:** One resolver, `ArenaMetaSystem.StoryEffectiveLoadout` (printed gear kept; primary falls back to SINGLE SHOT, secondary to the first printed weapon that is not the primary, ability to BOMB), used by both the Story loadout screen and the mission spawn. The slot's line says "<ARCADE PICK> isn't printed in Story: this flies instead." Arcade's own picks in the save are untouched. Ships already agreed (both read `ArenaShipProgress.Selected`).
+- **Guardrail:** Anything the Story loadout shows must come from the same function the spawn uses. `StoryStructureTests.StoryLoadout_ShowsExactlyTheKitTheMissionLaunchesWith`.

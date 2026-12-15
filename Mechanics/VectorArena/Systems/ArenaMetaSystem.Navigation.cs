@@ -32,88 +32,36 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// <summary>Menu screen stack, keyboard/gamepad grid navigation and mouse hit-testing.</summary>
     public partial class ArenaMetaSystem
     {
-        internal static int NavigateLoadout(int selected, UISelectionCommandComponent command, bool isStory = false)
+        /// <summary>The Story loadout (centred layout); the Arcade loadout navigates spatially (NavigateArcadeLoadout).</summary>
+        internal static int NavigateStoryLoadout(int selected, UISelectionCommandComponent command)
         {
-            // The SHIP hero card sits above the three slots (both loadouts).
-            int ship = LoadoutShipEntry(isStory);
+            // The SHIP hero card sits above the three slots.
+            int ship = LoadoutShipEntryStory;
             if (selected == ship) return command.Down ? 1 : selected;
             if (command.Up && selected <= 2) return ship;
-            if (isStory)
-            {
-                if (command.Left)
-                {
-                    if (selected == 1) return 0;
-                    if (selected == 2) return 1;
-                    if (selected == 4) return 3;
-                }
-                if (command.Right)
-                {
-                    if (selected == 0) return 1;
-                    if (selected == 1) return 2;
-                    if (selected == 3) return 4;
-                }
-                if (command.Down)
-                {
-                    if (selected == 0 || selected == 1) return 3;
-                    if (selected == 2) return 4;
-                    if (selected == 3 || selected == 4) return 5;
-                }
-                if (command.Up)
-                {
-                    if (selected == 3) return 0;
-                    if (selected == 4) return 2;
-                    if (selected == 5) return 3;
-                }
-                return selected;
-            }
-            // Arcade: the slots, then the shop + module row, then the VOLTAGE selector (centred), then BEGIN ENDLESS RUN.
-            // On the selector, left/right change the tier (UpdateLoadoutVoltage), so only up/down leave it.
-            if (selected == LoadoutVoltageEntry)
-            {
-                if (command.Up) return 5;
-                if (command.Down) return 9;
-                return selected;
-            }
-            // MODE: the stepper left of the VOLTAGE selector, under the first modules; left/right change the mode.
-            if (selected == LoadoutModeEntry)
-            {
-                if (command.Up) return 3;
-                if (command.Down) return 9;
-                return selected;
-            }
-            // CHALLENGES: the corner button right of the selector, under the last modules.
-            if (selected == LoadoutChallengesEntry)
-            {
-                if (command.Up) return 7;
-                if (command.Down) return 9;
-                if (command.Left) return LoadoutVoltageEntry;
-                return selected;
-            }
             if (command.Left)
             {
-                if (selected == 1) return 0; if (selected == 2) return 1;
-                if (selected >= 4 && selected <= 7) return selected - 1;
-                if (selected == 3) return 8;
+                if (selected == 1) return 0;
+                if (selected == 2) return 1;
+                if (selected == 4) return 3;
             }
             if (command.Right)
             {
-                if (selected == 0) return 1; if (selected == 1) return 2;
-                if (selected >= 3 && selected <= 6) return selected + 1;
-                if (selected == 8) return 3;
+                if (selected == 0) return 1;
+                if (selected == 1) return 2;
+                if (selected == 3) return 4;
             }
             if (command.Down)
             {
-                if (selected <= 2) return selected + 3;
-                if (selected == 6 || selected == 7) return LoadoutChallengesEntry;
-                if (selected == 3 || selected == 4 || selected == 8) return LoadoutModeEntry;
-                if (selected >= 3 && selected <= 8) return LoadoutVoltageEntry;
+                if (selected == 0 || selected == 1) return 3;
+                if (selected == 2) return 4;
+                if (selected == 3 || selected == 4) return 5;
             }
             if (command.Up)
             {
-                if (selected >= 3 && selected <= 5) return selected - 3;
-                if (selected >= 6 && selected <= 7) return 2;
-                if (selected == 8) return 0;
-                if (selected == 9) return LoadoutVoltageEntry;
+                if (selected == 3) return 0;
+                if (selected == 4) return 2;
+                if (selected == 5) return 3;
             }
             return selected;
         }
@@ -169,25 +117,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int i = 0; i < 5; i++) if (UIMenuGeometry.HomeEntry(Screen, i).Contains(point)) return i;
                 return UIMenuGeometry.HomeSandbox(Screen).Contains(point) ? 5 : -1;
             }
-            if (screen == 1 && UsesLoadoutVariant(isStory))
-                return UIMenuVariantGeometry.FindLoadout(VectorUiVariants.Loadout, Screen, LoadoutVariantState(VectorUiVariants.Loadout), point);
-            if (UsesInventoryVariant(screen)) return FindInventoryVariantPointer(point);
+            if (screen == 1 && !isStory) return UIArcadeMenuGeometry.FindLoadout(Screen, _runSetupOpen, point);
+            if (screen == 4 || screen == 5) return UIArcadeMenuGeometry.FindModule(screen == 4, Screen, ArenaMetaModules.Count, point);
             if (screen == 1)
             {
                 if (UIMenuGeometry.LoadoutHero(Screen).Contains(point)) return LoadoutShipEntry(isStory);
                 for (int i = 0; i < 3; i++) if (UIMenuGeometry.LoadoutSlot(Screen, i).Contains(point)) return i;
-                if (isStory)
-                {
-                    if (UIMenuGeometry.LoadoutStoryButton(Screen, 0).Contains(point)) return 3;
-                    if (UIMenuGeometry.LoadoutStoryButton(Screen, 1).Contains(point)) return 4;
-                    return UIMenuGeometry.LoadoutLaunch(Screen).Contains(point) ? 5 : -1;
-                }
-                if (UIMenuGeometry.LoadoutShop(Screen).Contains(point)) return 8;
-                for (int i = 0; i < 5; i++) if (UIMenuGeometry.LoadoutMeta(Screen, i).Contains(point)) return i + 3;
-                if (UIMenuGeometry.LoadoutStepper(Screen).Contains(point)) return LoadoutVoltageEntry;
-                if (UIMenuGeometry.LoadoutSideStepper(Screen).Contains(point)) return LoadoutModeEntry;
-                if (UIMenuGeometry.LoadoutCorner(Screen).Contains(point)) return LoadoutChallengesEntry;
-                return UIMenuGeometry.LoadoutLaunch(Screen).Contains(point) ? 9 : -1;
+                // Story (the Arcade loadout returned above).
+                if (UIMenuGeometry.LoadoutStoryButton(Screen, 0).Contains(point)) return 3;
+                if (UIMenuGeometry.LoadoutStoryButton(Screen, 1).Contains(point)) return 4;
+                return UIMenuGeometry.LoadoutLaunch(Screen).Contains(point) ? 5 : -1;
             }
             if (screen == 11 || screen == 13)
             {
@@ -223,19 +162,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (UIMenuGeometry.PrinterAction(Screen).Contains(point)) return selected;
                 return -1;
             }
-            if (screen == 5)
-            {
-                if (UIMenuGeometry.BackButton(Screen).Contains(point)) return 999;
-                const int visibleRows = 5;
-                int count = ArenaMetaModules.Count;
-                for (int i = 0; i < visibleRows; i++)
-                {
-                    int idx = _shopScrollOffset + i;
-                    if (idx >= count) break;
-                    if (UIMenuGeometry.ShopRow(Screen, i).Contains(point)) return idx;
-                }
-                return -1;
-            }
             if (screen == VoltageScreen)
             {
                 if (UIMenuGeometry.BackButton(Screen).Contains(point)) return 999;
@@ -254,8 +180,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static Rectangle MissionPageLeftArrow => UIMenuGeometry.MissionPageArrow(Screen, -1);
         internal static Rectangle MissionPageRightArrow => UIMenuGeometry.MissionPageArrow(Screen, 1);
 
-        private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == ShipScreen;
-        private static int GridColumns(int screen) => screen == 2 || screen == 3 || screen == 4 || screen == ShipScreen ? 3 : 1;
+        private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == ShipScreen;
+        private static int GridColumns(int screen) => screen == 2 || screen == 3 || screen == ShipScreen ? 3 : 1;
         private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? PrinterCount() : screen == ShipScreen ? ArenaShips.Count : IsCodexScreen(screen) ? CodexItemCount(screen) : screen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == SettingsScreen ? SettingsEntryCount : ArenaMetaModules.Count;
 
 

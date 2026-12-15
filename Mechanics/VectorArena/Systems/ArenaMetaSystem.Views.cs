@@ -59,6 +59,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
+        /// <summary>A Story slot's line: says when the Arcade pick isn't printed in Story and a stand-in flies instead.</summary>
+        private static string StoryStandInLine(string arcadeName, bool replaced, string normal) =>
+            replaced ? $"{arcadeName} isn't printed in Story: this flies instead." : normal;
+
         /// <summary>Arcade / story loadout screen (screen 1).</summary>
         internal static void SyncLoadoutMenu(World world, bool isStory)
         {
@@ -83,12 +87,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.AbilityLevel = story.AbilityFirmwareLevel;
                         break;
                     }
-                    menu.Entries = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Name, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Name, ArenaLoadouts.Ability(meta.Ability).Name, "FIRMWARE UPDATER", "UNIT PRINTER", "LAUNCH MISSION" };
+                    // What the mission really launches with: Arcade gear that isn't printed in Story shows its stand-in.
+                    TryGetStory(world, out var storyKit);
+                    var kit = StoryEffectiveLoadout(storyKit, meta);
+                    menu.Entries = new[] { ArenaLoadouts.Weapon(kit.Primary).Name, ArenaLoadouts.Weapon(kit.Secondary).Name, ArenaLoadouts.Ability(kit.Ability).Name, "FIRMWARE UPDATER", "UNIT PRINTER", "LAUNCH MISSION" };
                     menu.EntryKickers = new[] { "PRIMARY", "SECONDARY", "ABILITY" };
                     menu.EntryBadges = Array.Empty<string>();
-                    menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Upgrade Hull, Primary Weapon, and Ability units.", "Fabricate weapon, ability, and attachment modules.", "Deploy into the authored sector mission." };
-                    menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.None };
-                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(126, 225, 246), new Color(255, 214, 114), Color.White };
+                    menu.Details = new[]
+                    {
+                        StoryStandInLine(ArenaLoadouts.Weapon(meta.PrimaryWeapon).Name, meta.PrimaryWeapon != kit.Primary, "Choose primary weapon."),
+                        StoryStandInLine(ArenaLoadouts.Weapon(meta.SecondaryWeapon).Name, meta.SecondaryWeapon != kit.Secondary, "Choose secondary weapon."),
+                        StoryStandInLine(ArenaLoadouts.Ability(meta.Ability).Name, meta.Ability != kit.Ability, "Choose ability."),
+                        "Upgrade Hull, Primary Weapon, and Ability units.", "Fabricate weapon, ability, and attachment modules.", "Deploy into the authored sector mission.",
+                    };
+                    menu.EntryPreviewShapes = new[] { WeaponPreview(kit.Primary), WeaponPreview(kit.Secondary), AbilityPreview(kit.Ability), UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.None };
+                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(kit.Primary).Color, ArenaLoadouts.Weapon(kit.Secondary).Color, AbilityColor(kit.Ability), new Color(126, 225, 246), new Color(255, 214, 114), Color.White };
                     AppendShipHero(ref menu, LoadoutShipEntryStory); // entry 6
                     menu.LoadoutCornerLabel = string.Empty; // challenges are Arcade only
                     menu.LoadoutSideStepperIndex = -1; // so are modes
@@ -110,9 +123,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     FillLoadoutMode(ref menu); // entry 13, the MODE stepper left of VOLTAGE (also names the launch button)
                 }
                 menu.SelectedIndex = meta.MenuSelection;
-                menu.LayoutVariant = UsesLoadoutVariant(isStory) ? VectorUiVariants.Loadout : 0;
-                menu.LayoutState = LoadoutVariantState(menu.LayoutVariant);
-                if (menu.LayoutVariant == 1 && _runSetupOpen)
+                menu.ArcadeLoadout = !isStory;
+                menu.RunSetupOpen = !isStory && _runSetupOpen;
+                if (menu.RunSetupOpen)
                     menu.Hints = new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "CHANGE"), UIKeyHints.Back("DONE") };
                 menu.ShowControls = false;
                 menu.HorizontalLayout = false;
@@ -143,7 +156,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseSettingsLayout = false;
                 menu.UseLadderLayout = false;
                 menu.UseUpgradeTableLayout = false;
-                menu.LayoutVariant = UsesInventoryVariant(meta.FrontEndScreen) ? VectorUiVariants.Inventory : 0;
                 menu.ShopEquipMode = false;
                 menu.EntryCurrentRanks = Array.Empty<int>();
                 menu.EntryMaxRanks = Array.Empty<int>();
@@ -195,43 +207,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.EntryPreviewColors = abilities.Select(AbilityColor).ToArray();
                     if (!storyLocks) ApplyArcadeLocks(ref menu, abilities.Select(ArenaChallenges.Reward).ToArray(), i => ArenaChallengeProgress.IsUnlocked(abilities[i]));
                 }
-                else if (meta.FrontEndScreen == 4 && menu.LayoutVariant > 0)
+                else if (meta.FrontEndScreen == 4)
                 {
                     FillModuleTable(ref menu, meta);
                     menu.ShopEquipMode = true;
                     menu.Hints = new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("EQUIP / UNEQUIP") }; // BACK is a button
                 }
-                else if (meta.FrontEndScreen == 4)
-                {
-                    menu.Title = "META INVENTORY";
-                    menu.Entries = MetaNames();
-                    menu.EntryBadges = MetaBadges(meta);
-                    menu.Details = MetaDescriptions();
-                    menu.GridColumns = 3;
-                    menu.EntryPreviewShapes = MetaShapes();
-                    menu.EntryPreviewColors = MetaColors();
-                }
                 else if (meta.FrontEndScreen == 5)
                 {
-                    menu.ScrollOffset = _shopScrollOffset;
-                    menu.Title = $"{meta.Currency} META CORE AVAILABLE";
-                    menu.Entries = MetaNames();
-                    menu.Hints = new[] { UIKeyHints.Vertical("BROWSE"), UIKeyHints.Confirm("BUY / EQUIP"), UIKeyHints.Back() };
-                    menu.Details = MetaDescriptions();
-                    menu.GridColumns = 0;
-                    menu.UseShopLayout = true;
-                    menu.EntryPreviewShapes = MetaShapes();
-                    menu.EntryPreviewColors = MetaColors();
-                    // Ranks: pips per module, the next rank's price (0 = maxed), and what the next rank does.
-                    var ranks = ArenaArcadeProgress.Data.ModuleRanks;
-                    menu.EntryCurrentRanks = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ArenaMetaModules.IsOwned(meta, i) ? ArenaMetaModules.Rank(meta, ranks, i) : 0).ToArray();
-                    menu.EntryMaxRanks = Enumerable.Repeat(ArenaMetaModules.MaxRank, ArenaMetaModules.Count).ToArray();
-                    menu.EntryCosts = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => Math.Max(0, ArenaMetaModules.NextPrice(meta, ranks, i))).ToArray();
-                    menu.Details = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ShopRankLine(meta, ranks, i)).ToArray();
-                    menu.SideTitle = "CURRENT LOADOUT";
-                    menu.SideDetails = "Modules stay owned between runs. Buy ranks to make them stronger; equip them in the loadout.";
-                    menu.EntryBadges = MetaBadges(meta);
-                    if (menu.LayoutVariant > 0) menu.Hints = new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("BUY RANK") }; // BACK is a button
+                    FillModuleTable(ref menu, meta);
+                    menu.Hints = new[] { new UIKeyHint(UIKeyHints.Gamepad ? "D-PAD" : UIKeyHints.Arrows, "BROWSE"), UIKeyHints.Confirm("BUY RANK") }; // BACK is a button
                     menu.SidePreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability) };
                     menu.SidePreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability) };
                 }
@@ -535,7 +520,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.ShowControls = false;
                 menu.UseLargeCardLayout = false;
                 menu.UseRunCompleteLayout = true;
-                menu.LayoutVariant = VectorUiVariants.Results;
                 world.AddComponent(entity, menu);
             }
         }

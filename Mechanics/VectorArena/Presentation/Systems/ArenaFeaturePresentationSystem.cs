@@ -253,33 +253,115 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             return phase - MathF.Floor(phase) < .6f ? popIn : popIn * .15f;
         }
 
-        /// <summary>A vector "+" capsule: a stadium outline over a faint glow, a bright cross inside, a slow bob and breath.</summary>
+        /// <summary>
+        /// A repair capsule in the current <see cref="ArenaHealthLooks"/> look: thin mint vector lines over a soft glow, a
+        /// white-hot "+" core, a slow bob and breath (none with Reduced Flashing), blinking out in its warning window.
+        /// </summary>
         private void DrawHealthCapsule(Vector2 center, TimedPickupComponent pickup, bool steady, int seed)
         {
             float alpha = CapsuleVisibility(pickup, steady);
             if (alpha <= 0f) return;
-            float breath = steady ? 1f : 1f + .06f * MathF.Sin(_clock * 5f + seed);
+            float wave = steady ? 0f : MathF.Sin(_clock * 4.5f + seed);
             center.Y += steady ? 0f : MathF.Sin(_clock * 2.6f + seed * .7f) * 1.5f;
-            float halfWidth = ArenaHealthDropTuning.CapsuleWidth * .5f * breath, halfHeight = ArenaHealthDropTuning.CapsuleHeight * .5f * breath;
-            float radius = halfWidth, straight = Math.Max(0f, halfHeight - radius);
-            const int arc = 8;
-            var points = new Vector2[arc * 2 + 2];
-            for (int i = 0; i <= arc; i++)
-            {
-                float a = MathF.PI + i * MathF.PI / arc; // top half-circle, left to right
-                points[i] = center + new Vector2(MathF.Cos(a) * radius, -straight + MathF.Sin(a) * radius);
-                float b = i * MathF.PI / arc; // bottom half-circle, right to left
-                points[arc + 1 + i] = center + new Vector2(MathF.Cos(b) * radius, straight + MathF.Sin(b) * radius);
-            }
+            float size = ArenaHealthDropTuning.CapsuleSize * (1f + .05f * wave);
             Color color = ArenaHealthDropTuning.Color;
-            DrawPolygonRing(center, halfHeight + 6f, 20, color * (.12f * alpha), 6f, 0f);
-            FillPolygon(_spriteBatch, points, color * (.16f * alpha));
-            for (int i = 0; i < points.Length; i++)
-                DrawEdge(_spriteBatch, points[i], points[(i + 1) % points.Length], color * (.95f * alpha), 1.6f);
-            float arm = halfWidth * .62f;
-            Color cross = Color.Lerp(color, Color.White, .55f) * alpha;
-            DrawLine(_spriteBatch, center - new Vector2(arm, 0f), center + new Vector2(arm, 0f), cross, 2.4f);
-            DrawLine(_spriteBatch, center - new Vector2(0f, arm), center + new Vector2(0f, arm), cross, 2.4f);
+            Color line = color * (.95f * alpha), glow = color * (.2f * alpha), core = Color.Lerp(color, Color.White, .65f) * alpha;
+            switch (ArenaHealthLooks.Current)
+            {
+                case ArenaHealthLook.HexCell:
+                {
+                    float r = size * .5f;
+                    var hex = Regular(center, r, 6, MathF.PI / 6f);
+                    DrawPolygonRing(center, r + 4f, 6, glow, 3f, MathF.PI / 6f);
+                    FillPolygon(_spriteBatch, hex, color * (.12f * alpha));
+                    Outline(hex, line, 1.8f);
+                    DrawPlus(center, r * .5f, 3f, core);
+                    break;
+                }
+                case ArenaHealthLook.CrossBrackets:
+                {
+                    float r = size * .46f, arm = r * .38f; // arm = half the bar width
+                    var cross = Cross(center, r, arm);
+                    DrawPolygonRing(center, r + 3f, 16, glow, 3f, 0f);
+                    FillPolygon(_spriteBatch, cross, color * (.16f * alpha));
+                    Outline(cross, line, 1.6f);
+                    DrawPlus(center, r * .48f, 2.6f, core);
+                    // Lock-on brackets: breathe in and out (pick me up), never a smooth ring.
+                    float reach = r + 6f + (steady ? 1.5f : 1.5f + 1.5f * wave), leg = 4.5f;
+                    for (int corner = 0; corner < 4; corner++)
+                    {
+                        var dir = new Vector2(corner % 2 == 0 ? -1f : 1f, corner < 2 ? -1f : 1f);
+                        var tip = center + dir * reach;
+                        DrawEdge(_spriteBatch, tip, tip - new Vector2(dir.X * leg, 0f), line, 1.6f);
+                        DrawEdge(_spriteBatch, tip, tip - new Vector2(0f, dir.Y * leg), line, 1.6f);
+                    }
+                    break;
+                }
+                default: // HullKit
+                {
+                    float half = size * .4f, round = half * .45f;
+                    var hull = RoundedSquare(center, half, round);
+                    DrawPolygonRing(center, half + 4f, 16, glow, 3f, 0f);
+                    FillPolygon(_spriteBatch, hull, color * (.12f * alpha));
+                    Outline(hull, line, 1.6f);
+                    DrawPlus(center, half * .55f, 2.6f, core);
+                    // Four segment pips orbiting (segmented, the user dislikes smooth loading rings).
+                    float spin = steady ? 0f : _clock * 1.6f + seed;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float a = spin + i * MathF.PI / 2f;
+                        var dir = new Vector2(MathF.Cos(a), MathF.Sin(a));
+                        var side = new Vector2(-dir.Y, dir.X);
+                        var at = center + dir * (half + 7f);
+                        DrawLine(_spriteBatch, at - side * 2.5f, at + side * 2.5f, line, 2.2f);
+                    }
+                    break;
+                }
+            }
+        }
+
+        private void Outline(Vector2[] points, Color color, float thickness)
+        {
+            for (int i = 0; i < points.Length; i++) DrawEdge(_spriteBatch, points[i], points[(i + 1) % points.Length], color, thickness);
+        }
+
+        private void DrawPlus(Vector2 center, float arm, float thickness, Color color)
+        {
+            DrawLine(_spriteBatch, center - new Vector2(arm, 0f), center + new Vector2(arm, 0f), color, thickness);
+            DrawLine(_spriteBatch, center - new Vector2(0f, arm), center + new Vector2(0f, arm), color, thickness);
+        }
+
+        private static Vector2[] Regular(Vector2 center, float radius, int sides, float turn)
+        {
+            var points = new Vector2[sides];
+            for (int i = 0; i < sides; i++) { float a = turn + i * MathF.Tau / sides; points[i] = center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * radius; }
+            return points;
+        }
+
+        /// <summary>A plus-shaped outline (12 corners): arms reach <paramref name="r"/>, half as wide as <paramref name="arm"/>.</summary>
+        internal static Vector2[] Cross(Vector2 c, float r, float arm) => new[]
+        {
+            c + new Vector2(-arm, -r), c + new Vector2(arm, -r), c + new Vector2(arm, -arm), c + new Vector2(r, -arm),
+            c + new Vector2(r, arm), c + new Vector2(arm, arm), c + new Vector2(arm, r), c + new Vector2(-arm, r),
+            c + new Vector2(-arm, arm), c + new Vector2(-r, arm), c + new Vector2(-r, -arm), c + new Vector2(-arm, -arm),
+        };
+
+        private static Vector2[] RoundedSquare(Vector2 c, float half, float round)
+        {
+            const int arc = 4;
+            var points = new Vector2[4 * (arc + 1)];
+            int n = 0;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                float start = MathF.PI + corner * MathF.PI / 2f; // top-left, top-right, bottom-right, bottom-left
+                var pivot = c + new Vector2(corner is 1 or 2 ? half - round : -(half - round), corner >= 2 ? half - round : -(half - round));
+                for (int i = 0; i <= arc; i++)
+                {
+                    float a = start + i * (MathF.PI / 2f) / arc;
+                    points[n++] = pivot + new Vector2(MathF.Cos(a), MathF.Sin(a)) * round;
+                }
+            }
+            return points;
         }
 
         /// <summary>

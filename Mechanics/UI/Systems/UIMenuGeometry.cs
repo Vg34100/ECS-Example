@@ -196,22 +196,10 @@ namespace ECS_Base.Mechanics.UI.Systems
         public static Rectangle LoadoutSlot(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 433 + index * 298, bounds.Y + 270, 270, 112);
         /// <summary>Story loadout: Firmware Updater (0) and Unit Printer (1).</summary>
         public static Rectangle LoadoutStoryButton(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 390 + index * 410, bounds.Y + 418, 370, 84);
-        /// <summary>Arcade loadout: shop, then five meta module cards.</summary>
-        public static Rectangle LoadoutShop(Rectangle bounds) => new Rectangle(bounds.X + 70, bounds.Y + 418, 110, 78);
-        public static Rectangle LoadoutMeta(Rectangle bounds, int index) => new Rectangle(bounds.X + 200 + index * 182, bounds.Y + 418, 170, 78);
-        /// <summary>Arcade loadout: the stepper, centred between the module row and the launch button. Clicks on its ends step it.</summary>
-        public static Rectangle LoadoutStepper(Rectangle bounds) => new Rectangle(bounds.Center.X - 150, bounds.Y + 526, 300, 56);
-        /// <summary>Arcade loadout: the corner button (e.g. CHALLENGES), right of the stepper, under the module row's right end.</summary>
-        public static Rectangle LoadoutCorner(Rectangle bounds) => new Rectangle(bounds.X + 928, bounds.Y + 526, 170, 56);
-        /// <summary>Arcade loadout: the side stepper (e.g. the game MODE), left of the main stepper, under the module row's left half.</summary>
-        public static Rectangle LoadoutSideStepper(Rectangle bounds) => new Rectangle(bounds.X + 120, bounds.Y + 526, 322, 56);
         /// <summary>Width of the clickable arrow zone at each end of a stepper.</summary>
         public const int StepperArrowWidth = 44;
         /// <summary>BEGIN ENDLESS RUN / LAUNCH MISSION.</summary>
         public static Rectangle LoadoutLaunch(Rectangle bounds) => new Rectangle(bounds.Center.X - 210, bounds.Bottom - 102, 420, 50);
-
-        /// <summary>Arcade results: NEW RUN (0), MAIN MENU (1).</summary>
-        public static Rectangle RunCompleteButton(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 352, 530 + index * 56, 704, 45);
 
         /// <summary>Briefing / story card panel and its buttons (one wide button, or two route buttons).</summary>
         public static readonly Rectangle StoryPanel = new Rectangle(180, 174, 920, 330);
@@ -285,7 +273,6 @@ namespace ECS_Base.Mechanics.UI.Systems
             return -1;
         }
 
-        public static Rectangle ShopRow(Rectangle bounds, int visibleIndex) => new Rectangle(bounds.X + 70, bounds.Y + 145 + visibleIndex * 96, 675, 86);
         public static Rectangle BackButton(Rectangle bounds) => new Rectangle(bounds.Right - 220, bounds.Bottom - 65, 170, 38);
         /// <summary>Firmware / printer BACK.</summary>
         public static Rectangle StoryBackButton(Rectangle bounds) => new Rectangle(bounds.Right - 200, bounds.Bottom - 60, 140, 36);

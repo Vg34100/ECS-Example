@@ -21,12 +21,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// </summary>
     public static class ArenaHealthDrops
     {
-        /// <summary>On for this run: never in Story; the sandbox row while the sandbox is active; else the Arcade switch (off by default).</summary>
+        /// <summary>
+        /// On for this run: never in Story; the sandbox FEATURES row while the sandbox is active; else the run's mode
+        /// (<see cref="ArenaModeDefinition.HealthDrops"/>: ARCADE and BLITZ, not DAILY or BOSS RUSH), or the forced switch
+        /// (scenario key health:on, tests).
+        /// </summary>
         public static bool IsOn(World world)
         {
             if (ArenaStorySystem.IsInStoryRun(world)) return false;
-            if (!ArenaFeatures.TryGet(world, out _, out var features)) return false;
-            return ArenaSandboxTools.IsActive(world) ? features.SandboxHealth : features.ArcadeHealth;
+            bool hasFeatures = ArenaFeatures.TryGet(world, out _, out var features);
+            if (ArenaSandboxTools.IsActive(world)) return hasFeatures && features.SandboxHealth;
+            if (hasFeatures && features.ArcadeHealth) return true;
+            return ArenaModeRun.TryGet(world, out _, out var mode) && ArenaModes.Get(mode.Mode).HealthDrops;
         }
 
         /// <summary>Escorts that may drop a capsule.</summary>
