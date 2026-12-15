@@ -15,6 +15,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>Cost of rank 1, 2, ... (length = max rank).</summary>
         public int[] Costs { get; init; }
         public Action<DigLoadout, int> Apply { get; init; }
+        /// <summary>The tool license this upgrade needs before it can be bought (None = always).</summary>
+        public DigLicense License { get; init; } = DigLicense.None;
         public int MaxRank => Costs.Length;
     }
 
@@ -53,19 +55,19 @@ namespace ECS_Base.Mechanics.Dig.Data
         {
             new DigUpgrade { Id = "pick", Name = "PICK HEAD", Description = "Bigger, faster pickaxe bites", Costs = new[] { 25, 60, 110 },
                 Apply = (l, r) => { l.MiningRadius += r; l.SwingInterval -= 0.025f * r; } },
-            new DigUpgrade { Id = "drill", Name = "DRILL BIT", Description = "Faster drill. Rank 2: cuts stone", Costs = new[] { 30, 70, 120 },
+            new DigUpgrade { Id = "drill", Name = "DRILL BIT", Description = "Faster drill. Rank 2: cuts stone", License = DigLicense.Drill, Costs = new[] { 30, 70, 120 },
                 Apply = (l, r) => { l.DrillInterval -= 0.007f * r; l.DrillCutsStone = r >= 2; if (r >= 3) l.DrillRadius += 1; } },
             new DigUpgrade { Id = "hull", Name = "HULL PLATING", Description = "+1 max health per rank", Costs = new[] { 20, 45, 80, 130 },
                 Apply = (l, r) => l.MaxHealth += r },
             new DigUpgrade { Id = "lantern", Name = "LANTERN", Description = "Wider light in the dark", Costs = new[] { 15, 35, 70 },
                 Apply = (l, r) => l.LanternRadius += 16f * r },
-            new DigUpgrade { Id = "cable", Name = "GRAPPLE CABLE", Description = "Longer grapple line", Costs = new[] { 20, 45, 90 },
+            new DigUpgrade { Id = "cable", Name = "GRAPPLE CABLE", Description = "Longer grapple line", License = DigLicense.Grapple, Costs = new[] { 20, 45, 90 },
                 Apply = (l, r) => l.GrappleRange += 28f * r },
             new DigUpgrade { Id = "satchel", Name = "ORE SATCHEL", Description = "Carry +100 gold per rank", Costs = new[] { 25, 60, 110 },
                 Apply = (l, r) => l.CarryCap += 100 * r },
-            new DigUpgrade { Id = "bombs", Name = "CHARGE RACK", Description = "+2 bombs per run, bigger blast", Costs = new[] { 20, 50, 90 },
+            new DigUpgrade { Id = "bombs", Name = "CHARGE RACK", Description = "+2 bombs per run, bigger blast", License = DigLicense.Bombs, Costs = new[] { 20, 50, 90 },
                 Apply = (l, r) => { l.Bombs += 2 * r; l.BombRadius += 2 * r; } },
-            new DigUpgrade { Id = FuelTankId, Name = "FUEL TANK", Description = $"+{(int)FuelPerRank} drill fuel per rank", Costs = new[] { 40, 90, 150 },
+            new DigUpgrade { Id = FuelTankId, Name = "FUEL TANK", Description = $"+{(int)FuelPerRank} drill fuel per rank", License = DigLicense.Drill, Costs = new[] { 40, 90, 150 },
                 Apply = (l, r) => l.FuelTankBonus += FuelPerRank * r },
             new DigUpgrade { Id = "secondwind", Name = "SECOND WIND", Description = "Once per run, survive a lethal hit", Currency = DigCurrency.Relic, Costs = new[] { 1 },
                 Apply = (l, r) => l.SecondWind = r > 0 },

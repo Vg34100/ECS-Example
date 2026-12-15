@@ -314,6 +314,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 var slot = new Rectangle(start + i * (DigHudLayout.BeltSlotSize + DigHudLayout.BeltSlotGap), belt.Y + 3, DigHudLayout.BeltSlotSize, belt.Height - 6);
                 bool on = i == selected;
                 bool empty = tool.Empty?.Invoke(dig) ?? false;
+                if (DigToolBelt.Locked(tool, dig)) { LockedSlot(slot, tool); continue; } // no license yet (DigHudRenderer.Licenses.cs)
                 _ui.Rect(slot, DigUiPalette.Edge);
                 _ui.Rect(new Rectangle(slot.X + 2, slot.Y + 2, slot.Width - 4, slot.Height - 4), on ? new Color(70, 52, 36) : DigUiPalette.SteelDark);
                 if (on) _ui.Frame(slot, empty ? DigUiPalette.Bad : DigUiPalette.Orange, 2);
@@ -501,7 +502,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 int next = level.Level + 1;
                 Line("NEXT", $"LEVEL {next + 1} {DigShiftRules.BiomeOf(next).Name}{(DigShiftRules.IsStation(next) ? " STATION" : "")}", DigUiPalette.PaperInk);
             }
-            if (level.Station) Line("FUEL / SUIT", $"{(int)dig.Fuel}/{(int)dig.FuelMax}  {stats.Health:0}/{stats.MaxHealth:0} HP", blue);
+            if (level.Station) { var st = DigLiftPanel.StationLine(level, dig, stats.Health, stats.MaxHealth); Line(st.Label, st.Value, blue); }
 
             var rows = DigLiftPanel.Choices(level);
             for (int i = 0; i < rows.Count; i++)

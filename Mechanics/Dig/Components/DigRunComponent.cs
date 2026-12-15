@@ -77,6 +77,9 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int NextSeed;
         /// <summary>CONTRACT chain position for the next run.</summary>
         public int Level;
+        /// <summary>Hub: the tunneller overlay is open (and its selected row).</summary>
+        public bool Tunneller;
+        public int TunnelIndex;
 
         public DigScreenComponent(DigScreen screen, DigMode mode)
         {

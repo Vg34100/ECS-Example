@@ -82,9 +82,23 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             }
         }
 
+        private float _cardSince = -1f;
+        private float _calmSince = -1f;
+
         private void StepHub(World world, float onScreen, BotInput input)
         {
             var meta = DigMetaStore.Current;
+            // Warden cards: read each for a moment (footage), then confirm.
+            if (meta.PendingCards != null && meta.PendingCards.Count > 0)
+            {
+                if (_cardSince < 0f || onScreen < _cardSince) _cardSince = onScreen;
+                input.MousePosition = DigMenus.CardButton.Center.ToVector2();
+                if (onScreen - _cardSince > 2.4f) { input.Tap(Keys.Enter); _cardSince = onScreen + 0.6f; }
+                _bought = 0;
+                _calmSince = -1f;
+                return;
+            }
+            if (_name == "hub") { StepHubTour(world, onScreen, input, meta); return; }
             // Buy the cheapest affordable upgrades (one every 0.5 s), then start.
             if (onScreen > 1.0f && onScreen < 3.2f && onScreen > 1.0f + _bought * 0.5f)
             {
@@ -93,6 +107,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 {
                     var u = DigUpgrades.All[i];
                     int cost = DigRunRules.NextCost(meta, u);
+                    if (!DigLicenses.Has(meta, u.License)) continue;
                     int have = u.Currency == DigCurrency.Iron ? meta.Iron : meta.Relics;
                     if (cost >= 0 && cost <= have && cost < bestCost) { best = i; bestCost = cost; }
                 }
@@ -102,6 +117,32 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             }
             if (onScreen > 3.6f) input.Click(DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex).Center.ToVector2());
             else input.MousePosition = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex).Center.ToVector2();
+        }
+
+        /// <summary>Bot <c>hub</c> (footage): reads the warden cards, idles on the hub, opens the tunneller, pays iron, steps
+        /// the DIVERT share, closes it, then rests on START AT.</summary>
+        private void StepHubTour(World world, float onScreen, BotInput input, DigMetaState meta)
+        {
+            DigScreenComponent screen = default;
+            foreach (var e in world.Query<DigScreenComponent>()) { screen = world.GetComponent<DigScreenComponent>(e); break; }
+            if (_calmSince < 0f || onScreen < _calmSince) _calmSince = onScreen;
+            float t = onScreen - _calmSince;
+            var tunnel = DigMenus.Row(DigScreen.Hub, DigMenus.HubTunnelIndex).Center.ToVector2();
+            if (t < 3f) { input.MousePosition = tunnel; return; }
+            if (!screen.Tunneller && t < 3.2f) { input.Click(tunnel); return; }
+            if (screen.Tunneller)
+            {
+                var pay = DigMenus.TunnelRow(DigMenus.TunnelPayIron).Center.ToVector2();
+                var divert = DigMenus.TunnelRow(DigMenus.TunnelDivert).Center.ToVector2();
+                if (t < 5f) input.MousePosition = pay;
+                else if (t < 5.2f) input.Click(pay);
+                else if (t < 6.5f) input.MousePosition = divert;
+                else if (t < 6.7f) input.Click(divert);
+                else if (t < 9f) input.MousePosition = divert;
+                else if (t < 9.2f) input.Tap(Keys.Escape);
+                return;
+            }
+            input.MousePosition = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartAtIndex).Center.ToVector2();
         }
 
         private void StepRun(World world, float time, float dt, float runTime, DigScreenComponent screen, BotInput input)

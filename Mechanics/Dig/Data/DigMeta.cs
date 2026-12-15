@@ -14,7 +14,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         public const int FirstSentenceDebt = 1200;
         public const float NextSentenceDebtFactor = 1.75f;
 
-        public int Version { get; set; } = 1;
+        /// <summary>2 = licenses and milestones (2026-12-15). Older saves are migrated once in <see cref="DigMetaStore.Parse"/>.</summary>
+        public const int CurrentVersion = 2;
+        public int Version { get; set; } = CurrentVersion;
         /// <summary>1 = first sentence; each served sentence can start a harder one (NG+).</summary>
         public int Sentence { get; set; } = 1;
         public int DebtTotal { get; set; } = FirstSentenceDebt;
@@ -31,6 +33,25 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>The debt hit zero and the win screen has not been answered yet.</summary>
         public bool SentenceServed { get; set; }
         public DigRunReport LastRun { get; set; }
+
+        // ---- Progression (plan step 3, 2026-12-15) ----
+        /// <summary>Tool licenses held (ids from <see cref="DigLicenses"/>). A new inmate has none: pickaxe only.</summary>
+        public List<string> Licenses { get; set; } = new List<string>();
+        /// <summary>Debt milestones already fired (ids from <see cref="DigMilestones"/>; once per save, never per sentence).</summary>
+        public List<string> Milestones { get; set; } = new List<string>();
+        /// <summary>Warden cards waiting to be shown on the hub (milestone ids or shortcut card ids), oldest first.</summary>
+        public List<string> PendingCards { get; set; } = new List<string>();
+        /// <summary>How many tunneller routes the milestones have opened (0 = the tunneller won't work for you yet).</summary>
+        public int TunnelRoutes { get; set; }
+        /// <summary>Shortcuts paid off: 1 = a shift can start in biome 2, 2 = biome 3.</summary>
+        public int Shortcuts { get; set; }
+        /// <summary>Gold and iron already paid toward the next shortcut (partial payments persist across shifts).</summary>
+        public int TunnelGold { get; set; }
+        public int TunnelIron { get; set; }
+        /// <summary>Share of banked gold (percent) sent to the tunneller at clock-out instead of the debt.</summary>
+        public int TunnelDivert { get; set; }
+        /// <summary>Biome index a shift starts in (0..<see cref="Shortcuts"/>).</summary>
+        public int StartBiome { get; set; }
 
         public int DebtRemaining => Math.Max(0, DebtTotal - DebtPaid);
         public int RankOf(string id) => Ranks != null && Ranks.TryGetValue(id, out int r) ? r : 0;
@@ -85,9 +106,13 @@ namespace ECS_Base.Mechanics.Dig.Data
         {
             var state = JsonSerializer.Deserialize<DigMetaState>(text, Options) ?? throw new FormatException("empty dig save");
             state.Ranks ??= new Dictionary<string, int>();
+            state.Licenses ??= new List<string>();
+            state.Milestones ??= new List<string>();
+            state.PendingCards ??= new List<string>();
             if (state.DebtTotal <= 0) state.DebtTotal = DigMetaState.FirstSentenceDebt;
             if (state.Sentence <= 0) state.Sentence = 1;
             DigUpgrades.MigrateRetiredUpgrades(state);
+            DigMilestones.MigrateToLicenses(state);
             return state;
         }
 

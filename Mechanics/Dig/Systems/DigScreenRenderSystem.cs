@@ -17,7 +17,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// (DigHudRenderer), notices, pause, DIVE perk cards, run summary, win. Rows come from DigMenus, so what is drawn
     /// is what the flow hit-tests. Drawn last, point-sampled, through RenderResolution.Matrix.
     /// </summary>
-    public class DigScreenRenderSystem
+    public partial class DigScreenRenderSystem
     {
         private readonly SpriteBatch _batch;
         private readonly Func<DigMetaState> _meta;
@@ -106,34 +106,36 @@ namespace ECS_Base.Mechanics.Dig.Systems
         // ---------- hub ----------
         private void DrawHub(DigScreenComponent screen, DigMetaState meta)
         {
-            // Cell block: concrete bricks, a floor, bars.
-            _ui.Rect(new Rectangle(0, 0, 1280, 720), new Color(30, 30, 36));
-            for (int y = 0; y < 640; y += 20)
-            {
-                int offset = (y / 20 % 2) * 30;
-                for (int x = -offset; x < 1280; x += 60)
-                {
-                    int shade = (Math.Abs(x * 7 + y * 13) / 60 % 3) * 3;
-                    _ui.Rect(new Rectangle(x + 2, y + 2, 56, 16), new Color(40 + shade, 41 + shade, 48 + shade));
-                }
-            }
-            _ui.Rect(new Rectangle(0, 640, 1280, 80), new Color(22, 22, 26));
-            _ui.Hazard(new Rectangle(0, 636, 1280, 6));
-            for (int x = 300; x < 880; x += 40) _ui.Rect(new Rectangle(x, 84, 6, 552), new Color(18, 18, 22, 160)); // bars behind the board
+            int standing = DigMilestones.Standing(meta);
+            HubBackdrop(standing);
 
-            // Top bar: block name + debt ledger.
+            // Top bar: where you live now + the debt ledger with its milestone ticks.
             _ui.Plate(new Rectangle(0, 0, 1280, 76));
-            _ui.Tag(new Rectangle(24, 18, 330, 40));
-            _ui.Font.Draw(_batch, $"CELL BLOCK D   SENT. {meta.Sentence}", new Vector2(54, 30), DigUiPalette.HazardDark, 2);
-            var bar = new Rectangle(640, 22, 600, 32);
+            _ui.Tag(new Rectangle(24, 14, 400, 34));
+            _ui.Font.Draw(_batch, $"{DigMilestones.HubName(standing)}   SENT. {meta.Sentence}", new Vector2(54, 24), DigUiPalette.HazardDark, 2);
+            _ui.Text($"STANDING: {DigMilestones.StandingName(standing)}", new Vector2(56, 54), standing == 2 ? DigUiPalette.Mint : standing == 1 ? DigUiPalette.Amber : DigUiPalette.Dim, 1);
+            var bar = new Rectangle(640, 14, 600, 30);
             float paid = meta.DebtTotal <= 0 ? 1f : MathHelper.Clamp(meta.DebtPaid / (float)meta.DebtTotal, 0f, 1f);
             _ui.Rect(bar, DigUiPalette.Edge);
             _ui.Rect(new Rectangle(bar.X + 2, bar.Y + 2, bar.Width - 4, bar.Height - 4), DigUiPalette.SteelDark);
             _ui.Hazard(new Rectangle(bar.X + 2, bar.Y + 2, (int)((bar.Width - 4) * paid), bar.Height - 4));
+            foreach (var m in DigMilestones.All)
+            {
+                if (m.AfterShifts > 0) continue;
+                int x = bar.X + 2 + (bar.Width - 4) * m.Percent / 100;
+                bool fired = DigMilestones.Fired(meta, m);
+                _ui.Rect(new Rectangle(x - 1, bar.Bottom, 3, 6), fired ? DigUiPalette.Orange : DigUiPalette.Edge);
+                _ui.Rect(new Rectangle(x, bar.Y + 2, 1, bar.Height - 4), DigUiPalette.Edge * 0.7f);
+            }
             var debtText = $"DEBT PAID {meta.DebtPaid} / {meta.DebtTotal}";
             var dsize = DigPixelFont.Measure(debtText, 2);
-            _ui.Rect(new Rectangle((int)(bar.Center.X - dsize.X / 2 - 8), bar.Y + 6, (int)dsize.X + 16, 20), DigUiPalette.HazardDark);
+            _ui.Rect(new Rectangle((int)(bar.Center.X - dsize.X / 2 - 8), bar.Y + 5, (int)dsize.X + 16, 20), DigUiPalette.HazardDark);
             _ui.TextCentered(debtText, bar.Center.ToVector2(), DigUiPalette.Ink, 2);
+            var nextMilestone = DigMilestones.Next(meta);
+            string nextLine = nextMilestone == null ? "EVERY MILESTONE REACHED"
+                : nextMilestone.AfterShifts > 0 ? $"NEXT: WORK A SHIFT  -  {RewardSummary(nextMilestone)}"
+                : $"NEXT AT {nextMilestone.Percent}%  -  {RewardSummary(nextMilestone)}";
+            _ui.TextRight(nextLine, new Vector2(bar.Right, 56), DigUiPalette.Amber, DigUiPainter.FitScale(nextLine, 600, 1));
 
             // Workshop panel (left): currencies and the selected upgrade spelled out.
             var shop = new Rectangle(24, 96, 260, 330);
@@ -152,7 +154,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var lines = DigPixelFont.Wrap(u.Description.ToUpperInvariant(), shop.Width - 32, 2);
                 for (int i = 0; i < lines.Count && i < 5; i++)
                     _ui.Text(lines[i], new Vector2(shop.X + 16, y0 + 110 + i * 20), DigUiPalette.Ink, 2);
-                string price = cost < 0 ? "FULLY UPGRADED" : $"NEXT: {cost} {(u.Currency == DigCurrency.Iron ? "IRON" : "RELIC")}";
+                string price = !DigLicenses.Has(meta, u.License) ? $"NEEDS {DigLicenses.Info(u.License)?.Name} LICENSE"
+                    : cost < 0 ? "FULLY UPGRADED" : $"NEXT: {cost} {(u.Currency == DigCurrency.Iron ? "IRON" : "RELIC")}";
                 _ui.Text(price, new Vector2(shop.X + 16, shop.Bottom - 30), cost < 0 ? DigUiPalette.Dim : DigUiPalette.Gold, DigUiPainter.FitScale(price, shop.Width - 32, 2));
             }
             else
@@ -170,18 +173,28 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 int rank = meta.RankOf(u.Id);
                 int cost = DigRunRules.NextCost(meta, u);
                 bool afford = cost >= 0 && (u.Currency == DigCurrency.Iron ? meta.Iron >= cost : meta.Relics >= cost);
-                _ui.Plate(r, 1f, sel ? new Color(70, 54, 38) : (Color?)null, rivets: false);
+                bool licensed = DigLicenses.Has(meta, u.License);
+                _ui.Plate(r, 1f, sel ? new Color(70, 54, 38) : licensed ? (Color?)null : new Color(30, 30, 34), rivets: false);
                 if (sel) _ui.Frame(r, DigUiPalette.Orange, 2);
-                _ui.Text(u.Name, new Vector2(r.X + 14, r.Y + 13), sel ? DigUiPalette.Hazard : DigUiPalette.Ink, 2);
+                _ui.Text(u.Name, new Vector2(r.X + 14, r.Y + 12), sel ? DigUiPalette.Hazard : licensed ? DigUiPalette.Ink : DigUiPalette.Dim, 2);
+                if (!licensed)
+                {
+                    string need = $"{DigLicenses.Info(u.License)?.Name} LICENSE";
+                    _ui.TextRight(need, new Vector2(r.Right - 14, r.Y + 12), DigUiPalette.Dim, 2);
+                    _ui.Text("LOCK", new Vector2(r.X + 250, r.Y + 15), DigUiPalette.Bad, 1);
+                    continue;
+                }
                 for (int p = 0; p < u.MaxRank; p++)
                 {
-                    var pip = new Rectangle(r.X + 250 + p * 22, r.Y + 11, 16, 18);
+                    var pip = new Rectangle(r.X + 250 + p * 22, r.Y + 10, 16, 18);
                     _ui.Rect(pip, DigUiPalette.Edge);
                     _ui.Rect(new Rectangle(pip.X + 2, pip.Y + 2, 12, 14), p < rank ? DigUiPalette.Orange : DigUiPalette.SteelDark);
                 }
                 string price = cost < 0 ? "MAX" : $"{cost} {(u.Currency == DigCurrency.Iron ? "IRON" : "RELIC")}";
-                _ui.TextRight(price, new Vector2(r.Right - 14, r.Y + 13), cost < 0 ? DigUiPalette.Dim : afford ? DigUiPalette.Iron : DigUiPalette.Bad, 2);
+                _ui.TextRight(price, new Vector2(r.Right - 14, r.Y + 12), cost < 0 ? DigUiPalette.Dim : afford ? DigUiPalette.Iron : DigUiPalette.Bad, 2);
             }
+            HubTunnelRows(screen, meta);
+            LicenseBoard(meta);
             var start = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex);
             bool startSel = screen.MenuIndex == DigMenus.HubStartIndex;
             _ui.Rect(new Rectangle(start.X + 3, start.Y + 3, start.Width, start.Height), DigUiPalette.Shadow * 0.6f);
@@ -201,7 +214,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _ui.Paper(next, 1f, 24);
             _ui.Font.Draw(_batch, "WORK ORDER", new Vector2(next.X + 50, next.Y + 6), DigUiPalette.Stamp, 2);
             // A shift's goal is the lift; detours are side bets that pay at clock-out (DigShiftRules.ObjectiveText).
-            _ui.Font.Draw(_batch, $"SHIFT: {DigShiftRules.LevelCount} LEVELS, 3 BIOMES", new Vector2(next.X + 50, next.Y + 32), DigUiPalette.PaperInk, 2);
+            int firstLevel = DigShortcuts.StartLevel(meta);
+            string shiftLine = firstLevel == 0 ? $"SHIFT: {DigShiftRules.LevelCount} LEVELS, 3 BIOMES"
+                : $"SHIFT: LEVELS {firstLevel + 1}-{DigShiftRules.LevelCount} (SHORTCUT)";
+            _ui.Font.Draw(_batch, shiftLine, new Vector2(next.X + 50, next.Y + 32), DigUiPalette.PaperInk, DigUiPainter.FitScale(shiftLine, next.Width - 54, 2));
             string detours = "DETOURS PAY: RELIC, NEST";
             _ui.Font.Draw(_batch, detours, new Vector2(next.X + 50, next.Y + 56), DigUiPalette.PaperInk, DigUiPainter.FitScale(detours, next.Width - 54, 2));
             var rules = DigPixelFont.Wrap("LIFTS: CLOCK OUT TO BANK OR GO DEEPER FOR A DEPTH BONUS. EVERY 3RD LIFT IS A STATION. DYING LOSES WHAT YOU CARRY.", next.Width - 60, 2);
@@ -228,6 +244,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 _ui.Stamp(stamp, new Vector2(last.Center.X + 20, last.Y + 168), 3, -0.12f, (good ? DigUiPalette.StampGreen : DigUiPalette.Stamp) * 0.85f);
             }
             _ui.Text($"RUNS {meta.Runs}  OUT {meta.Extractions}  DIED {meta.Deaths}  BEST {meta.BestDepthMetres}M", new Vector2(904, 580), DigUiPalette.Dim, 1);
+            if (meta.PendingCards != null && meta.PendingCards.Count > 0) WardenCard(screen, meta);
+            else if (screen.Tunneller) TunnellerPanel(screen, meta);
         }
 
         // ---------- run overlays ----------

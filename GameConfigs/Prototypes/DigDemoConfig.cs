@@ -85,6 +85,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             RenderResolution.UiSampler = RenderResolution.ForceOff ? SamplerState.PointClamp : SamplerState.LinearClamp;
             game.EnableDisplayOptions();
             DigMetaStore.UseGameSave(); // tests never get here: they keep the in-memory store
+            if (_scenario.Fresh) { _scenario.Fresh = false; DigMetaStore.Current = new DigMetaState(); } // footage only: autoplay saves are a sandbox
             _scenario.ApplyToMeta(DigMetaStore.Current);
             Func<DigMetaState> meta = () => DigMetaStore.Current;
             Action save = DigMetaStore.SaveCurrent;
@@ -144,7 +145,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                     break;
                 case DigScreen.Run:
                     if (request.Mode == DigMode.Main) // a shift: one world per level, the request carries the rest
-                        DigShiftFactory.BuildLevel(world, request.Shift ?? DigShiftState.New(seed, _scenario.TakeStartLevel()), DigMetaStore.Current, _reasons);
+                        DigShiftFactory.BuildLevel(world, request.Shift ?? DigShiftState.New(seed, FirstLevel()), DigMetaStore.Current, _reasons);
                     else
                         DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current, ContractLevel = Math.Max(1, request.Level) });
                     _scenario.ApplyToRun(world);
@@ -154,6 +155,14 @@ namespace ECS_Base.GameConfigs.Prototypes
                     EditScreen(world, (ref DigScreenComponent s) => s.MenuIndex = request.Mode == DigMode.Dive ? 1 : request.Mode == DigMode.Contract ? 2 : 0);
                     break;
             }
+        }
+
+        /// <summary>A shift built without a request snapshot (skip:hub footage): the scenario's level:N, else the save's
+        /// tunneller start (the hub's START SHIFT passes its own).</summary>
+        private int FirstLevel()
+        {
+            int level = _scenario.TakeStartLevel();
+            return level > 0 ? level : DigShortcuts.StartLevel(DigMetaStore.Current);
         }
 
         private delegate void ScreenEdit(ref DigScreenComponent screen);
