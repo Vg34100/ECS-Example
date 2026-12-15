@@ -120,7 +120,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ECS_Base.Mechanics.Input.InputDeviceTrackerSystem()); // prompts follow the last device
             systemManager.AddSystem(new DigFrontStyleSystem(_front)); // before the flow: menus hit-test the current look
             systemManager.AddSystem(new DigFlowSystem(this, meta, save));
-            systemManager.AddSystem(new DigGemModeSystem(meta, save)); // dev F9: gems:gold / gems:resource (pick pending)
+            systemManager.AddSystem(new DigGemModeSystem(meta, save)); // dev F1: gems:gold / gems:resource (pick pending)
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new AudioSystem());
             systemManager.AddSystem(new InvulnerabilitySystem());
@@ -138,7 +138,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigHeavyPocketsSystem(_reasons)); // before the player moves: load slows walk and jump
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
             systemManager.AddSystem(new DigSupportSystem(_collapse));
-            systemManager.AddSystem(new DigAidsDevToggleSystem()); // F9: all aids (dev builds only)
+            systemManager.AddSystem(new DigAidsDevToggleSystem()); // F4: all aids (dev builds only)
             systemManager.AddSystem(new DigRunSystem(statsSystem, meta));
             systemManager.AddSystem(new DigShopSystem(meta));
             systemManager.AddSystem(new DigShiftSystem(this, meta) { Pressure = new DigTremorPressure() }); // shift levels: lift panel, pickups, tremors
