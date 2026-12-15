@@ -25,11 +25,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
             DigTremorStyle.Hunted => "TREMORS  -  ROCK FALLS WHERE YOU ARE HEADING, GET TO A LIFT",
             DigTremorStyle.Failing => "TREMORS  -  TUNNELS WILL CAVE IN AND BLOCK YOUR WAY, GET TO A LIFT",
             DigTremorStyle.Front => "TREMORS  -  A CAVE-IN IS COMING, STAY AHEAD OF IT TO THE LIFT",
+            DigTremorStyle.CaveIn => "TREMORS  -  THE MINE IS CAVING IN BEHIND YOU, GET TO THE LIFT",
             _ => "TREMORS  -  THE ROCK IS COMING DOWN, GET TO A LIFT",
         };
 
         /// <summary>The big hazard banner while the mine starts shaking.</summary>
-        public static string BannerText(DigTremorStyle style) => style == DigTremorStyle.Front ? "CAVE-IN! GET TO THE LIFT" : "TREMORS! GET TO A LIFT";
+        public static string BannerText(DigTremorStyle style) => DigTremorRules.HasFront(style) ? "CAVE-IN! GET TO THE LIFT" : "TREMORS! GET TO A LIFT";
 
         private static void StepStyle(World world, ref DigTremorComponent tremor, Entity mapEntity, ref DigWorldComponent map, float dt, Random random)
         {
@@ -44,6 +45,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case DigTremorStyle.Hunted: StepHunted(world, ref tremor, ref map, target, since, random); break;
                     case DigTremorStyle.Failing: StepFailing(world, ref tremor, ref map, target, since, random); break;
                     case DigTremorStyle.Front: StepFront(world, ref tremor, ref map, target, since, dt, random); break;
+                    case DigTremorStyle.CaveIn: StepCaveIn(world, ref tremor, ref map, target, since, dt, random); break;
                 }
             }
             world.AddComponent(mapEntity, map);
@@ -189,6 +191,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             if (tremor.SinceStart < tremor.NextDrop) return;
             tremor.NextDrop = tremor.SinceStart + DigTremorRules.FailInterval(since);
+            RunFailure(world, ref tremor, ref map, target, random);
+        }
+
+        /// <summary>One B failure (sag / floor / refill, in <see cref="DigTremorRules.FailCycle"/> order) between the player and the lift.</summary>
+        private static void RunFailure(World world, ref DigTremorComponent tremor, ref DigWorldComponent map, DigCritterSystem.Target target, Random random)
+        {
             var kind = DigTremorRules.FailureAt(tremor.Events);
             tremor.Events++;
             Vector2 origin = RoutePoint(world, target.Center, random);
@@ -209,7 +217,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var center = pieces[0].At;
             DigCollapseFeedback.Creak(world, center, 120);
             DigCollapse.Shake(ref map, DigCollapse.GetState(world), center, DigTremorRules.FailShakeRadius);
-            Console.WriteLine($"[dig-tremor] B failure {tremor.Events} ({label}): {pieces.Count} piece(s) from {center.X:0},{center.Y:0} (player {target.Center.X:0},{target.Center.Y:0})");
+            Console.WriteLine($"[dig-tremor] {DigTremorRules.Letter(tremor.Style)} failure {tremor.Events} ({label}): {pieces.Count} piece(s) from {center.X:0},{center.Y:0} (player {target.Center.X:0},{target.Center.Y:0})");
         }
 
         /// <summary>A point between the player and the lift (B picks its failures near it), at most <see cref="DigTremorRules.FailMaxDistance"/> away.</summary>
@@ -414,7 +422,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             foreach (var e in world.Query<DigTremorComponent>())
             {
                 tremor = world.GetComponent<DigTremorComponent>(e);
-                if (tremor.Style != DigTremorStyle.Front || !tremor.FrontReady || tremor.Phase != DigTremorPhase.Falling) return false;
+                if (!DigTremorRules.HasFront(tremor.Style) || !tremor.FrontReady || tremor.Phase != DigTremorPhase.Falling) return false;
                 var target = DigCritterSystem.FindTarget(world);
                 if (target.Exists) playerGap = DigTremorRules.Along(target.Center, tremor.FrontLift, tremor.FrontAxis) - tremor.FrontAt;
                 return true;
@@ -433,6 +441,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             if (!TryGetFront(world, out _, out float gap)) return 0.55f;
             if (gap < 0f) return 1f;
+            if (t.Style == DigTremorStyle.CaveIn) return Math.Clamp(1f - gap / DigCaveInRules.CaveGaugeRange, 0.2f, 0.8f);
             return Math.Clamp(1f - gap / 240f, 0.3f, 0.95f);
         }
     }
