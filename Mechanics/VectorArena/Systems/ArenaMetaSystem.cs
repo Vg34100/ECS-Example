@@ -441,14 +441,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 // The sandbox never pays: a run that used it is unranked to the end (its game over used to pay CORE and set BEST).
                 if (ArenaSandboxTools.IsActive(world)) ArenaVoltageRun.MarkUnranked(world);
-                if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world) && !meta.RunRewarded)
-                {
-                    if (ArenaVoltageRun.SettleRun(world, ref meta, CalculateRunReward(world)))
-                    {
-                        Save(meta);
-                        ArenaArcadeProgress.Persist();
-                    }
-                }
+                SettleFinishedRun(world, ref meta);
                 UpdateCodexPersistence(meta);
                 world.AddComponent(entity, meta);
                 world.AddComponent(entity, StackFromMeta(meta));
@@ -456,6 +449,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 screen.Visible = meta.HomeOpen;
                 world.AddComponent(entity, screen);
             }
+            SyncMenuViews(world, isStory);
+            _syncedViewState = ViewState(world);
+            _previousMouse = mouse;
+            _previousKeyboard = keyboard;
+            _previousSnapshot = snapshot;
+        }
+
+        /// <summary>Arcade game over: pay CORE / settle VOLTAGE once (meta.RunRewarded), and save.</summary>
+        private static void SettleFinishedRun(World world, ref ArenaMetaProgressionComponent meta)
+        {
+            if (!ArenaRunSystem.IsGameOver(world) || ArenaStorySystem.IsInStoryRun(world) || meta.RunRewarded) return;
+            if (ArenaVoltageRun.SettleRun(world, ref meta, CalculateRunReward(world)))
+            {
+                Save(meta);
+                ArenaArcadeProgress.Persist();
+            }
+        }
+
+        private static void SyncMenuViews(World world, bool isStory)
+        {
             SyncHearts(world);
             SyncHomeText(world);
             SyncLoadoutMenu(world, isStory);
@@ -465,9 +478,40 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             SyncCodexView(world);
             SyncEndRunText(world);
             SyncEndRunMenu(world);
-            _previousMouse = mouse;
-            _previousKeyboard = keyboard;
-            _previousSnapshot = snapshot;
+        }
+
+        /// <summary>What decides which front-end view is up: when it differs from the last sync, the menus are stale.</summary>
+        private static (bool home, int screen, int selection, bool gameOver, bool story) ViewState(World world)
+        {
+            ArenaMetaProgressionComponent meta = default;
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(entity); break; }
+            return (meta.HomeOpen, meta.FrontEndScreen, meta.MenuSelection, ArenaRunSystem.IsGameOver(world), ArenaStorySystem.IsInStoryRun(world));
+        }
+
+        private (bool home, int screen, int selection, bool gameOver, bool story) _syncedViewState;
+
+        /// <summary>
+        /// Late pass (<see cref="ArenaViewSyncSystem"/>, end of the update): systems after this one open screens too (Arcade
+        /// game over in ArenaCombatSystem, Story FAILED / debrief in ArenaStorySystem). Their backdrop and hidden HUD read the
+        /// raw state in the same frame's Draw, so without this the menu came one frame late: a dark, empty frame.
+        /// </summary>
+        internal void SyncViewsIfChanged(World world)
+        {
+            var state = ViewState(world);
+            if (state == _syncedViewState) return;
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent, UIScreenComponent>().ToList())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
+                // The results card shows the CORE paid: pay it now, not next frame (+0 CORE flashed to +3 for a frame).
+                SettleFinishedRun(world, ref meta);
+                world.AddComponent(entity, meta);
+                world.AddComponent(entity, StackFromMeta(meta));
+                var screen = world.GetComponent<UIScreenComponent>(entity);
+                screen.Visible = meta.HomeOpen;
+                world.AddComponent(entity, screen);
+            }
+            SyncMenuViews(world, state.story);
+            _syncedViewState = state;
         }
 
         public static bool IsHomeOpen(World world)

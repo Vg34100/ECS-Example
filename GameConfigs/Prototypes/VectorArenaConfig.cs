@@ -81,7 +81,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             game.FullscreenToggled = fullscreen => { VectorSaveService.Settings.Fullscreen = fullscreen; VectorSaveService.SaveSettings(); };
             // First: which device the player is using (prompts show "Q" or "RB" from it).
             systemManager.AddSystem(new ECS_Base.Mechanics.Input.InputDeviceTrackerSystem());
-            systemManager.AddSystem(new ArenaMetaSystem(game.Exit, game.SetFullscreen));
+            var metaSystem = new ArenaMetaSystem(game.Exit, game.SetFullscreen);
+            systemManager.AddSystem(metaSystem);
             systemManager.AddSystem(new ArenaPauseSystem());
             systemManager.AddSystem(new UINavigationSystem());
             systemManager.AddSystem(new ArenaInputSystem(new Vector2(1280, 720)));
@@ -89,7 +90,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaRewriteSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Conversion.Systems.ChannelSystem(ArenaRewrite.IsSuspended, ArenaRewrite.Candidates,
                 ArenaRewrite.IsValidTarget, ArenaRewrite.ChannelSeconds, ArenaRewrite.Complete, ArenaRewriteCasters.OnRejected));
-            systemManager.AddSystem(new ArenaProgressionSystem());
+            var progressionSystem = new ArenaProgressionSystem();
+            systemManager.AddSystem(progressionSystem);
             systemManager.AddSystem(new TopDownMovementSystem());
             systemManager.AddSystem(new ArenaDashSystem());
             // Enemy AI: shared behaviour systems; Vector only supplies the bounds, the gate and the recipes (ArenaEnemyRecipes).
@@ -229,6 +231,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaHudSystem());
             systemManager.AddSystem(new ArenaDebugSystem());
             systemManager.AddSystem(new ArenaRestartSystem(game));
+            // Last: menus opened by later systems this frame (game over, Story FAILED, level-up) are synced before Draw (no dark frame).
+            systemManager.AddSystem(new ArenaViewSyncSystem(metaSystem, progressionSystem));
 
             var camera = world.CreateEntity();
             world.AddComponent(camera, new CameraComponent(Vector2.Zero, 0.12f, Vector2.Zero, 1.5f, 1f));
