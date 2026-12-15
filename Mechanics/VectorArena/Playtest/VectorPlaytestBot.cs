@@ -443,7 +443,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             Step(22, 25.4f, () => ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 0)));
             Step(23, 26.6f, () => ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)));
             Step(24, 28.4f, () => { VectorScreenTour.Open(world, "gameover"); Log(world, time, "tour: game over"); });
-            Step(25, 30f, () => input.MousePosition = UIScaling.MenuToScreen(UIMenuVariantGeometry.RunCompleteButton(VectorUiVariants.Results, Screen, 0).Center.ToVector2()));
+            Step(25, 30f, () => input.MousePosition = UIScaling.MenuToScreen(UIArcadeMenuGeometry.RunCompleteButton(Screen, 0).Center.ToVector2()));
             if (_tourStep == 24 && state == "playing" && TryGetPlayer(world, out var p3, out var s3)) Fight(world, time, input, p3, s3);
         }
 
@@ -613,7 +613,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         break;
                     default:
                         input.Tap(Keys.Enter);
-                        ClickAt(input, UIMenuVariantGeometry.RunCompleteButton(VectorUiVariants.Results, Screen, 0));
+                        ClickAt(input, UIArcadeMenuGeometry.RunCompleteButton(Screen, 0));
                         _nextMenuAction = time + 1.5f;
                         break;
                 }

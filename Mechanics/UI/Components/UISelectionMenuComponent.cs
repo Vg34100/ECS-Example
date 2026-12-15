@@ -145,13 +145,13 @@ namespace ECS_Base.Mechanics.UI.Components
         /// <summary>Run complete layout: a highlighted line in the free stat slot (e.g. "VOLTAGE 4 UNLOCKED"). Empty: none.</summary>
         public string Banner;
         /// <summary>
-        /// Layout variant (prototypes) of the loadout, run complete and shop layouts: 0 = the standard layout, 1-3 = A-C
-        /// (<see cref="Systems.UIMenuVariantGeometry"/>).
+        /// Loadout layout: the Arcade two-column loadout (<see cref="Systems.UIArcadeMenuGeometry"/>) instead of the centred
+        /// layout the Story loadout uses.
         /// </summary>
-        public int LayoutVariant;
-        /// <summary>Variant state: loadout A, 1 = run setup panel open; loadout B, the expanded step (0 RUN, 1 SHIP, 2 KIT).</summary>
-        public int LayoutState;
-        /// <summary>Shop layout variants: the screen equips owned modules (inventory) instead of buying ranks.</summary>
+        public bool ArcadeLoadout;
+        /// <summary>Arcade loadout: the run setup panel (MODE, VOLTAGE, DONE) is open over the loadout.</summary>
+        public bool RunSetupOpen;
+        /// <summary>Shop layout: the module inventory grid (CONFIRM equips owned modules) instead of the shop catalogue.</summary>
         public bool ShopEquipMode;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
@@ -184,8 +184,8 @@ namespace ECS_Base.Mechanics.UI.Components
             UseLadderLayout = false;
             Stepper = default;
             Banner = null;
-            LayoutVariant = 0;
-            LayoutState = 0;
+            ArcadeLoadout = false;
+            RunSetupOpen = false;
             ShopEquipMode = false;
             ScrollOffset = 0;
             PrinterTab = 0;

@@ -26,7 +26,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// levelup open a level-up card every N seconds (fills the XP bar; for filming the upgrade cards)
     /// graze   GRAZE feature on for the Arcade run: bare graze (or graze:on / graze:pulse) = PULSE; graze:off = off
     /// wreckage   WRECKAGE feature on for the Arcade run
-    /// health  HEALTH DROPS prototype on for the Arcade run (health:on; health:off = off, the default)
+    /// health  HEALTH DROPS forced on (health:on) for any run; ARCADE and BLITZ have them anyway (mode data)
+    /// healthlook  repair capsule look A|B|C (ArenaHealthLook; candidates awaiting a pick, B is the default)
     /// healthdrop  footage: a repair capsule 110 px from the ship every N s (healthdrop:7), so the pickup is easy to film
     ///         (needs health:on; the real drops are rare)
     /// hurt    footage: start the run this much health below max (hurt:4), so a repair capsule has something to heal
@@ -145,6 +146,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     case "grazefill": scenario._grazeFill = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "healthdrop": scenario._healthDropEvery = Math.Max(1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
                     case "hurt": scenario._hurt = Math.Max(0f, float.Parse(value, CultureInfo.InvariantCulture)); break;
+                    case "healthlook": if (ArenaHealthLooks.TryParse(value, out var look)) ArenaHealthLooks.Current = look; else scenario._problems.Add($"unknown health look {value}"); break;
                     case "health": scenario._healthDrops = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase); break;
                     case "wreckage": scenario._wreckage = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase); break;
                     case "cut": scenario._cutAt = int.Parse(value, CultureInfo.InvariantCulture); break;
@@ -177,7 +179,6 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         }
                         break;
                     case "mode": if (ArenaModes.TryParse(value, out var mode)) scenario._mode = mode; else scenario._problems.Add($"unknown mode {value}"); break;
-                    case "ui": if (!VectorUiVariants.Apply(value)) scenario._problems.Add($"unknown ui variant {value}"); break;
                     case "timer": scenario._timer = Math.Max(.1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }

@@ -59,6 +59,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public bool OneRankedAttemptPerDay { get; init; }
         /// <summary>The run uses a fixed ship and loadout (from the seed) instead of the player's.</summary>
         public bool FixedLoadout { get; init; }
+        /// <summary>
+        /// HEALTH DROPS (repair capsules, <see cref="ArenaHealthDropTuning"/>) fall in this mode's runs. On in ARCADE and BLITZ
+        /// (user's pick, 2026-12-15); never in DAILY (the same run for everyone) or BOSS RUSH; Story and the sandbox have their
+        /// own rule (ArenaHealthDrops.IsOn).
+        /// </summary>
+        public bool HealthDrops { get; init; }
         /// <summary>The first-run Arcade tutorial may start in this mode.</summary>
         public bool AllowsTutorial { get; init; }
 
@@ -81,7 +87,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             {
                 Mode = ArenaMode.Arcade, Key = "arcade", Name = "ARCADE", Text = "Endless waves. Bosses every 5th wave.",
                 Accent = new Color(126, 225, 246), LaunchLabel = "BEGIN ENDLESS RUN",
-                UnlocksVoltage = true, CountsChallenges = true, AllowsTutorial = true,
+                UnlocksVoltage = true, CountsChallenges = true, AllowsTutorial = true, HealthDrops = true,
             },
             new ArenaModeDefinition
             {
@@ -103,7 +109,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Accent = new Color(176, 136, 255), LaunchLabel = "BEGIN BLITZ",
                 SpawnInterval = .6f, WaveBreak = .4f, XpPerPickup = 2, TimeLimit = 300f,
                 WaveTimeBonus = BlitzWaveBonus, BossWaveTimeBonus = BlitzBossWaveBonus, MaxClock = BlitzMaxClock,
-                CoreScale = .6f, UnlockReward = Reward(ArenaMode.Blitz), UnlockHint = "REACH WAVE 15",
+                CoreScale = .6f, UnlockReward = Reward(ArenaMode.Blitz), UnlockHint = "REACH WAVE 15", HealthDrops = true,
             },
         };
 

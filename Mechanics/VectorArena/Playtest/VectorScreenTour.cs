@@ -24,7 +24,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         {
             "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
             "loadout", "modes", "runsetup", "voltage", "shop", "inventory", "ships", "challenges", "weapons", "abilities", // Arcade: before the Story screens (they leave a Story run open)
-            "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed",
+            "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed", "storyloadout",
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
@@ -56,7 +56,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "firmware" => 15,
             "debrief" => 14,
             "failed" => 13,
-            "loadout" or "modes" or "runsetup" => 1,
+            "loadout" or "modes" or "runsetup" or "storyloadout" => 1,
             "inventory" => 4,
             "voltage" => ArenaMetaSystem.VoltageScreen,
             "shop" => 5,
@@ -151,8 +151,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private static void OpenFrontEnd(World world, string key)
         {
             int screen = FrontEndScreen(key);
-            bool arcade = screen == 1 || screen == 2 || screen == 3 || screen == 4 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen || screen == ArenaMetaSystem.ShipScreen || screen == ArenaMetaSystem.ChallengeScreen;
-            bool story = screen >= 13 && !arcade;
+            bool arcade = key != "storyloadout" && (screen == 1 || screen == 2 || screen == 3 || screen == 4 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen || screen == ArenaMetaSystem.ShipScreen || screen == ArenaMetaSystem.ChallengeScreen);
+            bool story = (screen >= 13 && !arcade) || key == "storyloadout";
             if (arcade) { OpenArcadeEconomy(world, screen, key); return; }
             if (story) PrepareStory(world, key);
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
@@ -160,6 +160,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
                 meta.HomeOpen = true;
                 if (story) ArenaMetaSystem.ShowStoryScreen(ref meta, screen);
+                // The Story loadout with an Arcade-only pick equipped (BURST SHOT): it shows the printed stand-in it flies with.
+                if (key == "storyloadout") meta.PrimaryWeapon = ArenaLoadoutWeapon.BurstShot;
                 else
                 {
                     meta.FrontEndScreen = 0; meta.MenuHistoryCount = 0;
@@ -225,7 +227,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         {
             PrepareArcadeEconomy();
             if (key == "modes") PrepareModes();
-            ArenaMetaSystem.ShowRunSetup(key == "runsetup"); // loadout A's RUN SETUP panel (other variants: the MODE row selected)
+            ArenaMetaSystem.ShowRunSetup(key == "runsetup" || key == "modes"); // MODE and VOLTAGE live in the RUN SETUP panel
             var ranks = ArenaArcadeProgress.Data.ModuleRanks;
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
             {
