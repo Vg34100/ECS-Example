@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Dig.Data;
@@ -12,15 +13,17 @@ using ECS_Base.Mechanics.PixelTerrain.Components;
 namespace ECS_Base.Mechanics.Dig.Presentation
 {
     /// <summary>
-    /// The reasons-to-dig enemies, their globs and slime (DigCritterSprites, family Mob). Clarity pass: each kind is
-    /// drawn at its <see cref="DigClarityRules.Look"/> scale (Scale2x-smoothed masks, pinned to the collider's foot,
-    /// centre or top), with a dark rim that heats up red as it winds up an attack (<see
-    /// cref="DigClaritySystem.Telegraph"/>, a "!" over it at full), and a white flash with a red rim when hurt.
+    /// The reasons-to-dig enemies, their globs and slime. Outside CLASSIC each kind is its hand-drawn Aseprite sheet
+    /// (<see cref="DigCritterSheet"/>, loaded by <see cref="DigArtAssets"/>, drawn 1:1); CLASSIC, tests and missing files
+    /// use the masks (DigCritterSprites, family Mob) at their <see cref="DigClarityRules.Look"/> scale. Either way the
+    /// sprite is pinned to the collider's foot, centre or top, with a dark rim that heats up red as it winds up an attack
+    /// (<see cref="DigClaritySystem.Telegraph"/>, a "!" over it at full), and a white flash with a red rim when hurt.
     /// </summary>
     public sealed partial class DigActorPainter
     {
         private readonly Dictionary<string, string[]> _mobMasks = new Dictionary<string, string[]>();
         private DigCritterLook _look;
+        private DigCritterTextures _art;
         private DigCritterLook.Pin _pin;
         private float _tell;
         private bool _hurt, _rim;
@@ -37,9 +40,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         }
 
         /// <summary>The sprite rectangle a 1x mask at (x, y) becomes at the current look's scale and pin.</summary>
-        internal static Rectangle Scaled(int x, int y, int w, int h, int scale, DigCritterLook.Pin pin)
+        internal static Rectangle Scaled(int x, int y, int w, int h, int scale, DigCritterLook.Pin pin) =>
+            Pinned(x, y, w, h, w * scale, h * scale, pin);
+
+        /// <summary>A sw x sh sprite pinned to the foot / centre / top of the w x h box at (x, y), centred across.</summary>
+        internal static Rectangle Pinned(int x, int y, int w, int h, int sw, int sh, DigCritterLook.Pin pin)
         {
-            int sw = w * scale, sh = h * scale;
             int sx = x + w / 2 - sw / 2;
             int sy = pin switch
             {
@@ -50,8 +56,15 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             return new Rectangle(sx, sy, sw, sh);
         }
 
-        private void Mob(IDigArtStyle style, string key, string[] mask, Color main, int x, int y, bool flip, bool flash)
+        /// <summary>Draws a creature: frame <paramref name="art"/> of its hand-drawn sheet when one is loaded, else the mask.
+        /// The 1x mask's box at (x, y) is the anchor either way, so both stay on the collider.</summary>
+        private void Mob(IDigArtStyle style, string key, string[] mask, Color main, int x, int y, bool flip, bool flash, int art = -1, Rectangle? part = null)
         {
+            if (art >= 0 && _art != null)
+            {
+                MobArt(style, mask, art, part, x, y, flip, flash);
+                return;
+            }
             int scale = Math.Max(1, _look.Scale);
             var r = Scaled(x, y, DigSpriteBank.MaskWidth(mask), mask.Length, scale, _pin);
             if (flash) r.X += ((int)(_clock.Elapsed.TotalSeconds * 40.0) & 1) == 0 ? 1 : -1; // hurt: a jolt
@@ -68,8 +81,34 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             _mobRect = _mobRect.IsEmpty ? r : Rectangle.Union(_mobRect, r);
         }
 
+        private void MobArt(IDigArtStyle style, string[] mask, int frame, Rectangle? part, int x, int y, bool flip, bool flash)
+        {
+            var info = _art.Info;
+            var cell = info.Frame(frame);
+            var inFrame = part ?? new Rectangle(0, 0, info.FrameWidth, info.FrameHeight);
+            if (flip) inFrame.X = info.FrameWidth - inFrame.Right; // mirrored: the part's box flips with the frame
+            var whole = Pinned(x, y, DigSpriteBank.MaskWidth(mask), mask.Length, info.FrameWidth, info.FrameHeight, _pin);
+            var r = new Rectangle(whole.X + inFrame.X, whole.Y + inFrame.Y, inFrame.Width, inFrame.Height);
+            if (flash) r.X += ((int)(_clock.Elapsed.TotalSeconds * 40.0) & 1) == 0 ? 1 : -1; // hurt: a jolt
+            var source = part.HasValue ? new Rectangle(cell.X + part.Value.X, part.Value.Y, part.Value.Width, part.Value.Height) : cell;
+            var fx = flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+            if (_rim)
+            {
+                Color rim = _hurt ? DigClarityRules.RimHurt : Color.Lerp(DigClarityRules.Rim, DigClarityRules.RimHot, _tell);
+                if (!_hurt && _tell > 0.05f && _tell < 0.95f && ((int)(_clock.Elapsed.TotalSeconds * 12.0) & 1) == 0) rim = Color.Lerp(rim, DigClarityRules.Rim, 0.5f);
+                int cw = info.FrameWidth + 2;
+                var rimSource = new Rectangle(frame * cw + source.X - cell.X, source.Y, source.Width + 2, source.Height + 2);
+                _batch.Draw(_art.Rim, new Vector2(r.X - 1, r.Y - 1), rimSource, rim, 0f, Vector2.Zero, 1f, fx, 0f);
+            }
+            // SCANNER reads creatures as cyan-tinted scans, like the miner.
+            Color tint = flash ? Color.White : style.Kind == DigArtStyleKind.Scanner ? new Color(150, 255, 240) : Color.White;
+            _batch.Draw(flash ? _art.Flash : _art.Sheet, new Vector2(r.X, r.Y), source, tint, 0f, Vector2.Zero, 1f, fx, 0f);
+            _mobRect = _mobRect.IsEmpty ? r : Rectangle.Union(_mobRect, r);
+        }
+
         private void DrawCritter(World world, Entity e, DigEnemyComponent enemy, Vector2 pos, IDigArtStyle style, float time, bool flash)
         {
+            _art = style.Kind != DigArtStyleKind.Classic ? DigArtAssets.CritterSheet(enemy.Kind) : null;
             int x = (int)pos.X, y = (int)pos.Y;
             var main = enemy.BaseColor;
             _look = DigClarityRules.Look(enemy.Kind);
@@ -84,8 +123,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 {
                     var grub = world.TryGetComponent<DigGrubComponent>(e, out var g) ? g : default;
                     bool left = grub.Velocity.X < -0.5f;
-                    if (!grub.Awake) Mob(style, "grub-s", DigCritterSprites.GrubSleep, main, x, y, false, flash);
-                    else Mob(style, "grub-" + ((int)(time * 8f) & 1), ((int)(time * 8f) & 1) == 0 ? DigCritterSprites.Grub0 : DigCritterSprites.Grub1, main, x - 1, y, left, flash);
+                    if (!grub.Awake) Mob(style, "grub-s", DigCritterSprites.GrubSleep, main, x, y, false, flash, DigCritterSheet.GrubSleep);
+                    else
+                    {
+                        int f = (int)(time * 8f) & 1;
+                        Mob(style, "grub-" + f, f == 0 ? DigCritterSprites.Grub0 : DigCritterSprites.Grub1, main, x - 1, y, left, flash, f == 0 ? DigCritterSheet.GrubCrawl0 : DigCritterSheet.GrubCrawl1);
+                    }
                     if (!grub.Awake && ((int)(time * 1.3f + e.Id) % 3) == 0) Zzz(time);
                     break;
                 }
@@ -94,8 +137,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     var thief = world.TryGetComponent<DigThiefComponent>(e, out var t) ? t : default;
                     bool left = thief.Walk.Direction < 0;
                     int f = ((int)(pos.X * 0.6f)) & 1;
-                    if (thief.Stolen > 0) Mob(style, "sack", DigCritterSprites.Sack, new Color(150, 110, 70), left ? x + 4 : x - 2, y + 1, left, flash);
-                    Mob(style, "thief-" + f, f == 0 ? DigCritterSprites.Thief0 : DigCritterSprites.Thief1, main, x, y, left, flash);
+                    if (thief.Stolen > 0)
+                    {
+                        // The loot sack rides on its back (the art's sack sits behind the body; the mask's is a separate sprite).
+                        if (_art != null) Mob(style, "sack", DigCritterSprites.Thief0, main, left ? x + 6 : x - 6, y - 1, left, flash, DigCritterSheet.ThiefSack, DigCritterSheet.SackInFrame);
+                        else Mob(style, "sack", DigCritterSprites.Sack, new Color(150, 110, 70), left ? x + 4 : x - 2, y + 1, left, flash);
+                    }
+                    Mob(style, "thief-" + f, f == 0 ? DigCritterSprites.Thief0 : DigCritterSprites.Thief1, main, x, y, left, flash, f == 0 ? DigCritterSheet.ThiefWalk0 : DigCritterSheet.ThiefWalk1);
                     break;
                 }
                 case DigEnemyKind.Tick:
@@ -104,7 +152,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     if (dropped) _pin = DigCritterLook.Pin.Bottom;
                     // Clinging over you: it twitches before it lets go.
                     int twitch = !dropped && _tell > 0.2f && ((int)(time * 16f) & 1) == 0 ? 1 : 0;
-                    Mob(style, dropped ? "tick-w" : "tick-h", dropped ? DigCritterSprites.TickWalk : DigCritterSprites.TickHang, main, x + twitch, y, false, flash);
+                    // Art: hanging legs flex while it winds up; dropped it scuttles.
+                    bool moving = dropped && (!t.Grounded || MathF.Abs(t.Velocity.X) > 2f);
+                    int legs = dropped ? (moving ? ((int)(time * 14f) & 1) : 0) : (_tell > 0.2f ? ((int)(time * 16f) & 1) : ((int)(time * 2f + e.Id) % 5 == 0 ? 1 : 0));
+                    int frame = dropped ? DigCritterSheet.TickWalk0 + legs : DigCritterSheet.TickHang0 + legs;
+                    bool tickLeft = dropped && t.Velocity.X < -0.5f;
+                    Mob(style, dropped ? "tick-w" : "tick-h", dropped ? DigCritterSprites.TickWalk : DigCritterSprites.TickHang, main, x + twitch, y, tickLeft, flash, frame);
                     break;
                 }
                 case DigEnemyKind.Mimic:
@@ -112,31 +165,33 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     bool awake = world.TryGetComponent<DigMimicComponent>(e, out var m) && m.Awake;
                     if (!awake) _rim = false; // asleep it is a gold vein: no rim to give it away
                     var rock = new Color(96, 98, 108);
-                    Mob(style, awake ? "mimic-a" : "mimic-s", awake ? DigCritterSprites.MimicAwake : DigCritterSprites.MimicSleep, rock, x, y, false, flash);
+                    Mob(style, awake ? "mimic-a" : "mimic-s", awake ? DigCritterSprites.MimicAwake : DigCritterSprites.MimicSleep, rock, x, y, false, flash, awake ? DigCritterSheet.MimicAwake : DigCritterSheet.MimicSleep);
                     break;
                 }
                 case DigEnemyKind.Spitter:
                 {
                     var s = world.TryGetComponent<DigSpitterComponent>(e, out var sp) ? sp : default;
                     bool rear = s.Windup > 0f;
-                    Mob(style, rear ? "spit-r" : "spit", rear ? DigCritterSprites.SpitterRear : DigCritterSprites.Spitter0, main, x, y, s.Walk.Direction < 0, flash);
+                    int walk = ((int)(pos.X * 0.5f)) & 1;
+                    Mob(style, rear ? "spit-r" : "spit", rear ? DigCritterSprites.SpitterRear : DigCritterSprites.Spitter0, main, x, y, s.Walk.Direction < 0, flash,
+                        rear ? DigCritterSheet.SpitterRear : DigCritterSheet.SpitterWalk0 + walk);
                     if (rear) Glow(new Vector2(_mobRect.Center.X, _mobRect.Top), 3, new Color(170, 255, 110), time);
                     break;
                 }
                 case DigEnemyKind.Mole:
                 {
                     int f = ((int)(time * 9f)) & 1;
-                    Mob(style, "mole-" + f, f == 0 ? DigCritterSprites.Mole0 : DigCritterSprites.Mole1, main, x, y, false, flash);
+                    Mob(style, "mole-" + f, f == 0 ? DigCritterSprites.Mole0 : DigCritterSprites.Mole1, main, x, y, false, flash, DigCritterSheet.MoleDig0 + f);
                     break;
                 }
                 case DigEnemyKind.FireBat:
                 {
                     var bat = world.TryGetComponent<DigFireBatComponent>(e, out var b) ? b : default;
-                    if (bat.State == DigFireBatState.Dive) Mob(style, "fbat-d", DigCritterSprites.FireBatDive, main, x - 1, y - 1, false, flash);
+                    if (bat.State == DigFireBatState.Dive) Mob(style, "fbat-d", DigCritterSprites.FireBatDive, main, x - 1, y - 1, false, flash, DigCritterSheet.FireBatDive);
                     else
                     {
                         int f = ((int)(time * (bat.State == DigFireBatState.Windup ? 22f : 12f) + e.Id)) & 1;
-                        Mob(style, "fbat-" + f, f == 0 ? DigCritterSprites.FireBat0 : DigCritterSprites.FireBat1, bat.State == DigFireBatState.Windup ? new Color(255, 200, 90) : main, x - 1, y - 1, false, flash);
+                        Mob(style, "fbat-" + f, f == 0 ? DigCritterSprites.FireBat0 : DigCritterSprites.FireBat1, bat.State == DigFireBatState.Windup ? new Color(255, 200, 90) : main, x - 1, y - 1, false, flash, DigCritterSheet.FireBatFlap0 + f);
                     }
                     if (bat.State == DigFireBatState.Windup) Glow(_mobRect.Center.ToVector2(), 5, new Color(255, 190, 80), time);
                     break;
@@ -159,14 +214,17 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                         // It heard you: a pulsing ring where the sound came from (where it is heading).
                         if (worm.Interest > 0f) SoundRing(worm.LastHeard, time);
                     }
-                    Mob(style, "worm", DigCritterSprites.WormHead, main, x, y, false, flash);
+                    // Art: the maw gapes while it is homing on a sound, else it chews slowly.
+                    bool hunting = world.TryGetComponent<DigWormComponent>(e, out var wh) && wh.Interest > 0f;
+                    int maw = hunting ? (((int)(time * 6f)) % 3 == 0 ? DigCritterSheet.WormShut : DigCritterSheet.WormOpen) : (((int)(time * 1.5f)) & 1);
+                    Mob(style, "worm", DigCritterSprites.WormHead, main, x, y, false, flash, maw);
                     break;
                 }
                 case DigEnemyKind.Slug:
                 {
                     var slug = world.TryGetComponent<DigSlugComponent>(e, out var s) ? s : default;
                     int f = ((int)(time * 3f)) & 1;
-                    Mob(style, "slug-" + f, f == 0 ? DigCritterSprites.Slug0 : DigCritterSprites.Slug1, main, x - 1, y, slug.Walk.Direction < 0, flash);
+                    Mob(style, "slug-" + f, f == 0 ? DigCritterSprites.Slug0 : DigCritterSprites.Slug1, main, x - 1, y, slug.Walk.Direction < 0, flash, DigCritterSheet.SlugCrawl0 + f);
                     break;
                 }
             }
