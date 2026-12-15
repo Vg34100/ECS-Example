@@ -370,3 +370,9 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Symptom:** the HUD iron icon/number were green (an old UI colour) while iron ore is rust; rust iron nuggets melted into DEEP's red basalt.
 - **Fix:** `DigUiPalette.Iron` = `DigOres.Iron.Light` (one source of truth). DEEP iron gets a dark outline in the host rock, steel-lifted nuggets (`CarvedDigArtStyle.Ore`) and a steel glimmer (`DigGlowRenderSystem.DrawOreGlimmer`).
 - **Guardrail:** UI colours for an ore come from the ore table; when a biome's rock shares an ore's hue, fix the contrast in that biome's shading, not the ore's table colour.
+
+### Dig: the mouse wheel zoomed the title screen's map (2026-12-15)
+- **Symptom:** on the title the live map behind the menu zoomed in and out with the wheel (the user found it odd).
+- **Cause:** `DigCameraSystem` only disabled the wheel through `UIStateUtils.IsGameplayBlocked` (modal components); the title world has no modals, so the wheel stayed live on menus.
+- **Fix:** the wheel is enabled only when `DigFlowSystem.BlocksGameplay` is false (no title/hub/summary/pause/perk pick); the title camera is a fixed-zoom cutaway (`DigCameraSystem.Cutaway`, whole-step zoom, slow scroll) that never reads the wheel.
+- **Guardrail:** menu screens decide camera input through `DigFlowSystem.BlocksGameplay`, not the UI modal list. `DigFrontTests.TitleCamera_IsAFixedZoomCutaway_TheWheelNeverZoomsMenus`.

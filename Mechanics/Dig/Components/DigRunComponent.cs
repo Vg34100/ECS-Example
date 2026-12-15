@@ -80,6 +80,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         /// <summary>Hub: the tunneller overlay is open (and its selected row).</summary>
         public bool Tunneller;
         public int TunnelIndex;
+        /// <summary>Title: the first-shift intake card is open (PLAY on a fresh save; confirm starts the shift).</summary>
+        public bool Intro;
 
         public DigScreenComponent(DigScreen screen, DigMode mode)
         {
