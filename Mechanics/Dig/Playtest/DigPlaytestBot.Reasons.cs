@@ -42,7 +42,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         {
             goal = pos;
             atPocket = false;
-            if (DigTremorPressure.WristText(world) != null) return false; // the rock is coming down: go
+            if (DigTremorPressure.WristText(world) != null && !Lingering(world)) return false; // the rock is coming down: go
             if (DigReasonsRules.Load(dig) >= 0.85f || _pocketsDone.Count >= 2) return false;
 
             // Current pocket still worth it?
@@ -93,6 +93,15 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             return true;
         }
 
+        /// <summary>Footage (linger:N): still detouring for N s after the tremors start, to film the pressure.</summary>
+        private bool Lingering(World world)
+        {
+            if (_scenario.Linger <= 0f) return false;
+            foreach (var e in world.Query<DigTremorComponent>())
+                return world.GetComponent<DigTremorComponent>(e).SinceStart < _scenario.Linger;
+            return false;
+        }
+
         /// <summary>Nearest gem (else gold) cell of the current pocket.</summary>
         private Vector2? PocketOre(DigWorldComponent map, Vector2 pos)
         {
@@ -118,6 +127,10 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 var t = world.GetComponent<DigTremorComponent>(e);
                 if (t.PendingCells != null && MathF.Abs(t.PendingAt.X - pos.X) < 12f && t.PendingAt.Y < pos.Y && pos.Y - t.PendingAt.Y < 60f)
                     return pos + new Vector2(pos.X >= t.PendingAt.X ? 24f : -24f, 0f);
+                if (t.Queue != null)
+                    foreach (var drop in t.Queue)
+                        if (drop.Timer < 0.9f && MathF.Abs(drop.At.X - pos.X) < 12f && drop.At.Y < pos.Y && pos.Y - drop.At.Y < 60f)
+                            return pos + new Vector2(pos.X >= drop.At.X ? 24f : -24f, 0f);
             }
             foreach (var e in world.Query<DetachedPixelBodyComponent>())
             {
