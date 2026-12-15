@@ -99,21 +99,29 @@ namespace ECS_Base.Mechanics.Dig.Data
             };
             level.Biome = DigShiftRules.Biomes[level.BiomeIndex];
 
+            long perf = ECS_Base.Mechanics.Dig.Systems.DigPerf.Start();
             WalkRoute(level, random, cols, rows);
             PickTemplates(level, random, spec, cols, rows);
             var chars = BuildCharGrid(level, random, cols, rows);
+            ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.rooms");
             Rasterize(level, chars, spec.Seed);
+            ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.rasterize");
             PlaceMarkers(level, chars, random);
             ScatterOre(level, random, spec.Richness, spec.Seed);
             AddSignatureOre(level, spec.Seed);
             AddMagmaPockets(level, random);
+            ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.ore");
             DigWorldGenerator.CleanStrayPixels(level.Cells, level.Width, level.Height, level.SurfaceY, 2);
             ClearLiftAndEntry(level);
+            ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.clean");
             DigWorldGenerator.PreSettleTerrain(level.Cells, level.Width, level.Height, level.SurfaceY, 70);
             ClearLiftAndEntry(level); // settling may have dropped dirt into them
+            ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.settle");
             DigPocketPlanner.Place(level, spec.Seed); // pockets worth a detour + the biome's new enemies (own random)
+            ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.pockets");
             PaintWalls(level, spec.Seed);
             PlaceEnemiesAndPickups(level, random);
+            ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.walls+spawns");
             return level;
         }
 
