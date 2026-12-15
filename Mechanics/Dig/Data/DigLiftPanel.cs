@@ -42,6 +42,12 @@ namespace ECS_Base.Mechanics.Dig.Data
             return new Rectangle(frame.X + 24, frame.Y + InfoTop - PaperPad, frame.Width - 48, InfoLines(level) * InfoLine + PaperPad * 2);
         }
 
+        /// <summary>The station's status line: fuel and suit, or just the suit before the drill license.</summary>
+        public static (string Label, string Value) StationLine(DigLevelComponent level, DigPlayerComponent dig, float health, float maxHealth) =>
+            level.FuelLocked || dig.FuelMax <= 0f
+                ? ("SUIT", $"{health:0}/{maxHealth:0} HP")
+                : ("FUEL / SUIT", $"{(int)dig.Fuel}/{(int)dig.FuelMax}  {health:0}/{maxHealth:0} HP");
+
         public static List<DigLiftChoice> Choices(DigLevelComponent level)
         {
             var rows = new List<DigLiftChoice>();
@@ -49,7 +55,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             rows.Add(DigLiftChoice.ClockOut);
             if (level.Station)
             {
-                rows.Add(DigLiftChoice.RefillFuel);
+                if (!level.FuelLocked) rows.Add(DigLiftChoice.RefillFuel); // needs the drill license
                 rows.Add(DigLiftChoice.Heal);
             }
             rows.Add(DigLiftChoice.Back);

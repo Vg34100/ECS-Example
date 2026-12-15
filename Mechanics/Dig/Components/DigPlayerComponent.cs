@@ -45,6 +45,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int DebtTarget;
         public Vector2 AimDirection;
         public DigToolType SelectedTool;
+        /// <summary>Tools this player may use (a shift narrows it to the save's licenses; DIVE/CONTRACT keep All).</summary>
+        public DigLicense Licenses;
         public float DrillTimer;
         public float BombCooldown;
         public float InvulnerabilityTimer;
@@ -165,6 +167,7 @@ namespace ECS_Base.Mechanics.Dig.Components
             DebtTarget = 300;
             AimDirection = new Vector2(0.55f, 0.83f);
             SelectedTool = DigToolType.Pickaxe;
+            Licenses = DigLicense.All;
             DrillTimer = 0f;
             BombCooldown = 0f;
             InvulnerabilityTimer = 0f;

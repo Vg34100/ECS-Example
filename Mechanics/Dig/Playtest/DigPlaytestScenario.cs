@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// Keys: seed:N (run seeds), skip:title (start at the hub) | skip:hub (start in a run), iron:N and relics:N (hub
     /// currency), debtleft:N (debt nearly paid: see the win screen), hp:N (above the suit's max raises it: footage), air:N (DIVE air), closeup (start at max zoom),
     /// divefor:N (bot digs down N s before heading home), level:N (shift starts at level N), deeper:N (shift bot goes
-    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket), showcase (footage: start beside the nearest guarded pocket, facing the gem core; bot clarity), arena (footage: a stone room with the biome's three new enemies; bot critters). The art agent owns style:/zoom:/stylecycle:/map: keys; DigPresentation owns hud:A|B|C, ambient:off|A|B|C, bg:off|A|B|C and the footage keys hudcycle:N/ambientcycle:N/bgcycle:N.
+    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket), showcase (footage: start beside the nearest guarded pocket, facing the gem core; bot clarity), arena (footage: a stone room with the biome's three new enemies; bot critters). Progression (2026-12-15): debtpaid:N (N% of the debt paid, milestones fire and queue their warden cards), licenses:none|all|grapple+bombs (replaces the save's licenses), shortcut:N (N tunneller shortcuts owned, shifts start in biome N+1), tunnelpaid:G@I (gold/iron already paid toward the next shortcut), divert:N (DIVERT %), cards:off (drop pending warden cards), fresh (footage: start from a new save; autoplay saves are a sandbox copy). The art agent owns style:/zoom:/stylecycle:/map: keys; DigPresentation owns hud:A|B|C, ambient:off|A|B|C, bg:off|A|B|C and the footage keys hudcycle:N/ambientcycle:N/bgcycle:N.
     /// </summary>
     public sealed class DigPlaytestScenario
     {
@@ -55,6 +55,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <summary>Footage (biome clips): a stone room around the start with the biome's three new enemies placed to
         /// do their jobs (DigReasonsFootage.BuildCritterArena; bot <c>critters</c> paces in it).</summary>
         public bool Arena;
+        /// <summary>debtpaid:N: percent of the debt paid (milestones fire).</summary>
+        public float? DebtPaidPercent;
+        /// <summary>licenses:...: the save's licenses (null = leave them).</summary>
+        public DigLicense? Licenses;
+        public int? Shortcuts;
+        public int? TunnelGold, TunnelIron, Divert;
+        public bool CardsOff;
+        /// <summary>fresh: the autoplay sandbox save starts over as a new inmate (DigDemoConfig swaps in a new state).</summary>
+        public bool Fresh;
         private bool _metaApplied;
 
         public static DigPlaytestScenario Parse(string text)
@@ -93,6 +102,19 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case "nearpocket": s.NearPocket = true; break;
                     case "showcase": s.Showcase = true; break;
                     case "arena": s.Arena = true; break;
+                    case "debtpaid": s.DebtPaidPercent = Math.Clamp(number, 0f, 99.9f); break;
+                    case "licenses": case "license": s.Licenses = DigLicenses.Parse(value); break;
+                    case "shortcut": s.Shortcuts = Math.Clamp((int)number, 0, DigShortcuts.All.Count); break;
+                    case "tunnelpaid":
+                    {
+                        var gi = value.Split('@');
+                        if (int.TryParse(gi[0], out int g)) s.TunnelGold = g;
+                        if (gi.Length > 1 && int.TryParse(gi[1], out int ir)) s.TunnelIron = ir;
+                        break;
+                    }
+                    case "divert": s.Divert = (int)number; break;
+                    case "cards": s.CardsOff = value == "off"; break;
+                    case "fresh": s.Fresh = true; break;
                 }
             }
             return s;
@@ -114,6 +136,28 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (Iron.HasValue) meta.Iron = Iron.Value;
             if (Relics.HasValue) meta.Relics = Relics.Value;
             if (DebtLeft.HasValue) { meta.DebtPaid = Math.Max(0, meta.DebtTotal - DebtLeft.Value); meta.SentenceServed = false; }
+            if (DebtPaidPercent.HasValue)
+            {
+                meta.DebtPaid = (int)(meta.DebtTotal * DebtPaidPercent.Value / 100f);
+                meta.SentenceServed = false;
+                meta.Runs = Math.Max(1, meta.Runs);
+                DigMilestones.Check(meta);
+            }
+            if (Licenses.HasValue) DigLicenses.Set(meta, Licenses.Value);
+            if (Shortcuts.HasValue)
+            {
+                meta.Shortcuts = Shortcuts.Value;
+                meta.TunnelRoutes = Math.Max(meta.TunnelRoutes, Math.Min(DigShortcuts.All.Count, Shortcuts.Value + 1));
+                meta.StartBiome = Shortcuts.Value;
+            }
+            if (TunnelGold.HasValue || TunnelIron.HasValue)
+            {
+                meta.TunnelRoutes = Math.Max(meta.TunnelRoutes, Math.Min(DigShortcuts.All.Count, meta.Shortcuts + 1));
+                if (TunnelGold.HasValue) meta.TunnelGold = TunnelGold.Value;
+                if (TunnelIron.HasValue) meta.TunnelIron = TunnelIron.Value;
+            }
+            if (Divert.HasValue) meta.TunnelDivert = Divert.Value;
+            if (CardsOff) meta.PendingCards?.Clear();
         }
 
         public void ApplyToRun(World world)

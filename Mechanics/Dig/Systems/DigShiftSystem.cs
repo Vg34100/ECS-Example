@@ -125,11 +125,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 case DigLiftChoice.ClockOut:
                 {
                     var result = DigShiftRules.ClockOut(meta, ref player, ref run, level.Level);
+                    if (result.TunnelGold > 0) DigFeedbackUtils.Announce(world, $"TUNNELLER TAKES {result.TunnelGold} GOLD");
                     world.AddComponent(playerEntity, player);
                     world.AddComponent(runEntity, run);
                     DigFeedbackUtils.TriggerRewardBurst(world, center, new Color(140, 255, 215), Math.Clamp(8 + result.Banked / 10, 10, 26));
                     Close(world, levelEntity, ref level);
-                    Console.WriteLine($"[dig] clock out at level {level.Level + 1}: carried={result.Carried} bonus={result.Bonus} banked={result.Banked} iron={result.Iron}");
+                    Console.WriteLine($"[dig] clock out at level {level.Level + 1}: carried={result.Carried} bonus={result.Bonus} banked={result.Banked} iron={result.Iron} tunnel={result.TunnelGold} milestones={result.Milestones}");
                     return true;
                 }
                 case DigLiftChoice.GoDeeper:
@@ -145,7 +146,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
                 case DigLiftChoice.RefillFuel:
                 {
-                    if (!level.Station || player.FuelMax <= 0f) return false;
+                    if (!level.Station || level.FuelLocked || player.FuelMax <= 0f) return false;
                     if (player.Fuel >= player.FuelMax) { Notice(world, levelEntity, ref level, "TANK IS FULL"); return false; }
                     DigShiftRules.RefillFuel(ref player);
                     world.AddComponent(playerEntity, player);

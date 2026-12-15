@@ -12,6 +12,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int Level;
         public int BiomeIndex;
         public bool Station;
+        /// <summary>No drill license: a station offers no fuel refill (DigLiftPanel.Choices).</summary>
+        public bool FuelLocked;
         public bool Last;
         public float LevelTime;
         /// <summary>Height of this level in world pixels (added to the depth offset on GO DEEPER).</summary>

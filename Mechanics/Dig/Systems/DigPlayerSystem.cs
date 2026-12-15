@@ -21,6 +21,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
     {
         private readonly StatsSystem _statsSystem;
         private readonly DigToolType[] _toolCycle = new[] { DigToolType.Pickaxe, DigToolType.Drill, DigToolType.Grapple, DigToolType.Bomb };
+        /// <summary>The world being updated (for the "no other tools" notice from CycleTool).</summary>
+        private World _noToolsWorld;
         private KeyboardState _previousKeyboard;
         private MouseState _previousMouse;
         private GamePadState _previousGamePad;
@@ -77,6 +79,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 player.DigPulse = Math.Max(0f, player.DigPulse - deltaTime / Math.Max(0.05f, player.SwingInterval));
                 player.KeyboardAimTimer = Math.Max(0f, player.KeyboardAimTimer - deltaTime);
 
+                _noToolsWorld = world;
                 HandleToolSelection(ref player, keyboard, gamePad);
 
                 float inputX = 0f;
@@ -219,18 +222,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         private void CycleTool(ref DigPlayerComponent player, int delta)
         {
-            int index = 0;
-            for (int i = 0; i < _toolCycle.Length; i++)
-            {
-                if (_toolCycle[i] == player.SelectedTool)
-                {
-                    index = i;
-                    break;
-                }
-            }
-
-            index = (index + delta + _toolCycle.Length) % _toolCycle.Length;
-            player.SelectedTool = _toolCycle[index];
+            // Locked tools (no license yet) are skipped; with nothing else licensed, say why once in a while.
+            var next = DigLicenses.Cycle(_toolCycle, player.SelectedTool, delta, player.Licenses);
+            if (next == player.SelectedTool && _noToolsWorld != null) DigLicenseNotices.NoOtherTools(_noToolsWorld);
+            player.SelectedTool = next;
         }
 
         private void HandleToolUsage(World world, Entity playerEntity, ref DigWorldComponent digWorld, ref DigPlayerComponent player, ref PositionComponent position, ref VelocityComponent velocity, ColliderComponent collider, bool attackPressed, bool attackHeld, ref bool terrainChanged)
@@ -241,6 +236,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             // Digging sideways on foot keeps the floor (at most a one-pixel dip), so the tunnel stays walkable.
             int floorGuard = player.IsGrounded && MathF.Abs(aim.Y) < 0.45f ? bounds.Bottom : int.MaxValue;
 
+            if (!DigLicenses.Allows(player.Licenses, player.SelectedTool)) player.SelectedTool = DigToolType.Pickaxe; // never fire a locked tool
             switch (player.SelectedTool)
             {
                 case DigToolType.Pickaxe:

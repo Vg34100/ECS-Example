@@ -78,6 +78,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var dig = world.GetComponent<DigPlayerComponent>(player);
             var stats = world.GetComponent<StatsComponent>(player);
             DigShiftRules.Restore(shift, ref dig, ref stats, DigShiftRules.TankSize(loadout));
+            if (shift.Player == null) DigLicenses.ApplyToPlayer(ref dig, DigLicenses.Of(meta)); // a fresh shift: the save's licenses (later levels carry them)
+            var held = dig.Licenses;
+            var levelState = world.GetComponent<DigLevelComponent>(runEntity);
+            levelState.FuelLocked = (held & DigLicense.Drill) == 0; // a station offers no fuel before the drill license
+            world.AddComponent(runEntity, levelState);
             world.AddComponent(player, dig);
             world.AddComponent(player, stats);
             if (world.TryGetComponent<LightSourceComponent>(player, out var lantern)) { lantern.Radius = dig.LanternRadius; world.AddComponent(player, lantern); }
@@ -100,8 +105,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
             foreach (var critter in map.Critters) DigCritterFactory.Spawn(world, critter.Kind, critter.At, toughness);
             if (map.Relic.HasValue) DigRunFactory.SpawnRelic(world, map.Relic.Value + new Vector2(0, 2));
             foreach (var p in map.RescueSpots) SpawnRescueSpot(world, p);
-            foreach (var p in map.FuelCanisters) SpawnPickup(world, p, DigPickupKind.Fuel, DigShiftRules.CanisterFuel);
-            foreach (var p in map.BombCharges) SpawnPickup(world, p, DigPickupKind.BombCharge, DigShiftRules.BombChargePickup);
+            // Pickups for tools not licensed yet are left out (no tank to fill, no charges to carry).
+            if ((held & DigLicense.Drill) != 0) foreach (var p in map.FuelCanisters) SpawnPickup(world, p, DigPickupKind.Fuel, DigShiftRules.CanisterFuel);
+            if ((held & DigLicense.Bombs) != 0) foreach (var p in map.BombCharges) SpawnPickup(world, p, DigPickupKind.BombCharge, DigShiftRules.BombChargePickup);
 
             foreach (var bar in map.Bars)
             {
@@ -118,12 +124,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
             // Shop wares: the station's (no canisters there: the refill is free) or a shop nook's.
             if (map.ShopSlots.Count > 0)
             {
+                // Wares for locked tools are left out (DigLicenses.ForShopItem).
                 var pool = new List<DigShopItemType>((DigShopItemType[])Enum.GetValues(typeof(DigShopItemType)));
                 if (station) pool.Remove(DigShopItemType.FuelCanister);
+                pool.RemoveAll(t => !DigLicenses.AllowsShopItem(held, t));
+                bool canisterFirst = !station && pool.Contains(DigShopItemType.FuelCanister);
                 foreach (var slot in map.ShopSlots)
                 {
                     if (pool.Count == 0) break;
-                    var type = !station && slot == map.ShopSlots[0] ? DigShopItemType.FuelCanister : pool[random.Next(pool.Count)];
+                    var type = canisterFirst && slot == map.ShopSlots[0] ? DigShopItemType.FuelCanister : pool[random.Next(pool.Count)];
                     pool.Remove(type);
                     DigRunFactory.SpawnShopItem(world, slot.X - 2, slot.Y - 6, type, DigRunFactory.ShopCost(type));
                 }

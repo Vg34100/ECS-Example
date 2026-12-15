@@ -42,6 +42,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 
         public static int Count => Tools.Length;
 
+        /// <summary>The slot's tool needs a license the player doesn't hold (drawn as a locked slot; Q/E skips it).</summary>
+        public static bool Locked(DigBeltTool tool, DigPlayerComponent player) =>
+            tool.Type is DigToolType type && !ECS_Base.Mechanics.Dig.Data.DigLicenses.Allows(player.Licenses, type);
+
         public static int IndexOf(DigToolType type)
         {
             for (int i = 0; i < Tools.Length; i++) if (Tools[i].Type == type) return i;

@@ -337,7 +337,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 int next = level.Level + 1;
                 lines.Add(("NEXT", $"LEVEL {next + 1} {DigShiftRules.BiomeOf(next).Name}{(DigShiftRules.IsStation(next) ? " STATION" : "")}", 0));
             }
-            if (level.Station) lines.Add(("FUEL / SUIT", $"{(int)dig.Fuel}/{(int)dig.FuelMax}  {stats.Health:0}/{stats.MaxHealth:0} HP", 0));
+            if (level.Station) { var st = DigLiftPanel.StationLine(level, dig, stats.Health, stats.MaxHealth); lines.Add((st.Label, st.Value, 0)); }
             return lines;
         }
     }

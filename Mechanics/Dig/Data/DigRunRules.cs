@@ -172,6 +172,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         {
             var upgrade = DigUpgrades.Get(id);
             if (meta == null || upgrade == null) return false;
+            if (!DigLicenses.Has(meta, upgrade.License)) return false; // shown locked on the hub
             int rank = meta.RankOf(id);
             if (rank >= upgrade.MaxRank) return false;
             int cost = upgrade.Costs[rank];

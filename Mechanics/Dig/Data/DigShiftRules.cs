@@ -102,6 +102,10 @@ namespace ECS_Base.Mechanics.Dig.Data
             public int DebtPaid;
             public int Iron;
             public bool Relic;
+            /// <summary>Gold the tunneller took (DIVERT share; not paid to the debt).</summary>
+            public int TunnelGold;
+            /// <summary>Debt milestones this clock-out fired (their cards wait on the hub).</summary>
+            public int Milestones;
         }
 
         /// <summary>CLOCK OUT at the lift of level <paramref name="level"/> (0-based): banks carried gold at 100% plus the
@@ -114,13 +118,15 @@ namespace ECS_Base.Mechanics.Dig.Data
             int relicIron = result.Relic ? DigRunRules.ObjectiveIron(DigObjectiveType.Relic) : 0;
             if (meta != null)
             {
-                result.DebtPaid = Math.Min(result.Banked, meta.DebtRemaining);
+                result.TunnelGold = DigShortcuts.Divert(meta, result.Banked);
+                result.DebtPaid = Math.Min(result.Banked - result.TunnelGold, meta.DebtRemaining);
                 meta.DebtPaid += result.DebtPaid;
                 meta.Iron += player.Iron + relicIron;
                 if (result.Relic) meta.Relics++;
                 if (meta.DebtRemaining == 0) meta.SentenceServed = true;
                 meta.Runs++;
                 meta.Extractions++;
+                result.Milestones = DigMilestones.Check(meta).Count;
             }
             else result.DebtPaid = result.Banked;
             run.GoldBanked += result.Banked;

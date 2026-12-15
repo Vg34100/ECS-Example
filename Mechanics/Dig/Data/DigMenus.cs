@@ -24,10 +24,21 @@ namespace ECS_Base.Mechanics.Dig.Data
             }
         }
 
-        /// <summary>Hub rows: every upgrade, then START SHIFT, then TITLE.</summary>
-        public static int HubCount => DigUpgrades.All.Count + 2;
-        public static int HubStartIndex => DigUpgrades.All.Count;
-        public static int HubTitleIndex => DigUpgrades.All.Count + 1;
+        /// <summary>Hub rows: every upgrade, then TUNNELLER and START AT (side by side), START SHIFT, TITLE.</summary>
+        public static int HubCount => DigUpgrades.All.Count + 4;
+        public static int HubTunnelIndex => DigUpgrades.All.Count;
+        public static int HubStartAtIndex => DigUpgrades.All.Count + 1;
+        public static int HubStartIndex => DigUpgrades.All.Count + 2;
+        public static int HubTitleIndex => DigUpgrades.All.Count + 3;
+
+        /// <summary>The tunneller overlay's rows: PAY IRON, DIVERT GOLD, BACK.</summary>
+        public const int TunnelPayIron = 0, TunnelDivert = 1, TunnelBack = 2, TunnelRows = 3;
+        public static readonly Rectangle TunnelPanel = new Rectangle(340, 104, 600, 520);
+        public static Rectangle TunnelRow(int index) => new Rectangle(440, 452 + index * 52, 400, 44);
+
+        /// <summary>The warden card (hub overlay while cards are pending) and its CONTINUE button.</summary>
+        public static readonly Rectangle CardPanel = new Rectangle(300, 150, 680, 400);
+        public static readonly Rectangle CardButton = new Rectangle(490, 482, 300, 44);
 
         public static int Count(DigScreen screen, DigRunComponent run, DigMetaState meta) => screen switch
         {
@@ -46,9 +57,11 @@ namespace ECS_Base.Mechanics.Dig.Data
                 case DigScreen.Summary: return new Rectangle(440, 560 + index * 50, 400, 42);
                 case DigScreen.Win: return new Rectangle(450, 470 + index * 50, 380, 42);
                 case DigScreen.Hub:
-                    if (index < HubStartIndex) return new Rectangle(300, 132 + index * 44, 560, 40);
-                    if (index == HubStartIndex) return new Rectangle(300, 540, 560, 54);
-                    return new Rectangle(300, 606, 560, 40);
+                    if (index < HubTunnelIndex) return new Rectangle(300, 108 + index * 42, 560, 38);
+                    if (index == HubTunnelIndex) return new Rectangle(300, 490, 275, 42);
+                    if (index == HubStartAtIndex) return new Rectangle(585, 490, 275, 42);
+                    if (index == HubStartIndex) return new Rectangle(300, 542, 560, 54);
+                    return new Rectangle(300, 604, 560, 30);
                 default: return Rectangle.Empty;
             }
         }

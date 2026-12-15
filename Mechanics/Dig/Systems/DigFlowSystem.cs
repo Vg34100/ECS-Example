@@ -140,21 +140,95 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private void StepHub(ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
         {
             if (meta.SentenceServed) { screen.Screen = DigScreen.Win; screen.MenuIndex = 0; screen.ScreenTime = 0f; return; }
+            // Warden cards first: one per confirm, nothing else until they are read.
+            if (meta.PendingCards != null && meta.PendingCards.Count > 0)
+            {
+                bool next = input.Confirm || input.Back || (input.Click && DigMenus.CardButton.Contains(input.Pointer));
+                if (next && screen.ScreenTime > 0.6f)
+                {
+                    meta.PendingCards.RemoveAt(0);
+                    screen.ScreenTime = 0.3f; // a short beat before the next card takes input
+                    _save();
+                }
+                return;
+            }
+            if (screen.Tunneller) { StepTunneller(ref screen, input, meta); return; }
             int index = Navigate(ref screen, input, DigMenus.HubCount, i => DigMenus.Row(DigScreen.Hub, i), out bool clicked);
             if (input.Back) { _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Main)); return; }
+            if (index == DigMenus.HubStartAtIndex && (input.Left || input.Right))
+            {
+                CycleStart(ref screen, meta, input.Left ? -1 : 1);
+                return;
+            }
             if (!(input.Confirm || clicked)) return;
-            if (index < DigMenus.HubStartIndex)
+            if (index < DigMenus.HubTunnelIndex)
             {
                 var upgrade = DigUpgrades.All[index];
                 int cost = DigRunRules.NextCost(meta, upgrade);
-                if (cost < 0) Notice(ref screen, $"{upgrade.Name} IS MAXED");
+                if (!DigLicenses.Has(meta, upgrade.License)) Notice(ref screen, $"NEEDS THE {DigLicenses.Info(upgrade.License)?.Name} LICENSE");
+                else if (cost < 0) Notice(ref screen, $"{upgrade.Name} IS MAXED");
                 else if (DigRunRules.BuyUpgrade(meta, upgrade.Id)) { Notice(ref screen, $"{upgrade.Name} RANK {meta.RankOf(upgrade.Id)}"); _save(); }
                 else Notice(ref screen, upgrade.Currency == DigCurrency.Iron ? "NOT ENOUGH IRON" : "NOT ENOUGH RELICS");
             }
+            else if (index == DigMenus.HubTunnelIndex)
+            {
+                if (!DigShortcuts.Open(meta)) Notice(ref screen, "THE TUNNELLER ONLY WORKS FOR THE WORK CREW");
+                else { screen.Tunneller = true; screen.TunnelIndex = 0; screen.ScreenTime = 0f; }
+            }
+            else if (index == DigMenus.HubStartAtIndex) CycleStart(ref screen, meta, 1);
             else if (index == DigMenus.HubStartIndex)
-                _host.Request(new DigScreenRequest(DigScreen.Run, DigMode.Main, screen.NextSeed));
+            {
+                int level = DigShortcuts.StartLevel(meta);
+                var request = new DigScreenRequest(DigScreen.Run, DigMode.Main, screen.NextSeed);
+                if (level > 0) request.Shift = DigShiftState.New(screen.NextSeed, level); // a tunneller shortcut
+                _host.Request(request);
+            }
             else
                 _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Main));
+        }
+
+        private void CycleStart(ref DigScreenComponent screen, DigMetaState meta, int delta)
+        {
+            if (meta.Shortcuts <= 0) { Notice(ref screen, "NO SHORTCUTS YET: PAY THE TUNNELLER"); return; }
+            DigShortcuts.CycleStart(meta, delta);
+            Notice(ref screen, $"SHIFTS START IN {DigShiftRules.Biomes[DigShortcuts.StartBiome(meta)].Name}");
+            _save();
+        }
+
+        /// <summary>The tunneller overlay: pay iron from the bank, set the gold DIVERT share, back.</summary>
+        private void StepTunneller(ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
+        {
+            if (input.Back) { screen.Tunneller = false; return; }
+            if (input.Up) screen.TunnelIndex = (screen.TunnelIndex - 1 + DigMenus.TunnelRows) % DigMenus.TunnelRows;
+            if (input.Down) screen.TunnelIndex = (screen.TunnelIndex + 1) % DigMenus.TunnelRows;
+            int hover = DigMenus.HitTest(Enumerable.Range(0, DigMenus.TunnelRows).Select(DigMenus.TunnelRow), input.Pointer);
+            if (hover >= 0 && input.PointerMoved) screen.TunnelIndex = hover;
+            bool clicked = input.Click && hover >= 0;
+            if (clicked) screen.TunnelIndex = hover;
+            bool divertStep = screen.TunnelIndex == DigMenus.TunnelDivert && (input.Left || input.Right);
+            if (!(input.Confirm || clicked || divertStep) || screen.ScreenTime < 0.2f) return;
+            var project = DigShortcuts.Project(meta);
+            switch (screen.TunnelIndex)
+            {
+                case DigMenus.TunnelPayIron:
+                    if (project == null) { Notice(ref screen, "NOTHING TO DIG RIGHT NOW"); break; }
+                    int owed = DigShortcuts.IronOwed(meta);
+                    if (owed <= 0) { Notice(ref screen, "IRON PAID: DIVERT GOLD AT CLOCK-OUT"); break; }
+                    int paid = DigShortcuts.PayIron(meta);
+                    Notice(ref screen, paid > 0 ? $"PAID {paid} IRON" : "NO IRON IN THE BANK");
+                    if (paid > 0) _save();
+                    break;
+                case DigMenus.TunnelDivert:
+                    if (project == null) { meta.TunnelDivert = 0; Notice(ref screen, "NOTHING TO DIG RIGHT NOW"); break; }
+                    int i = Array.IndexOf(DigShortcuts.DivertSteps, meta.TunnelDivert);
+                    int step = input.Left ? -1 : 1;
+                    meta.TunnelDivert = DigShortcuts.DivertSteps[((i < 0 ? 0 : i) + step + DigShortcuts.DivertSteps.Length) % DigShortcuts.DivertSteps.Length];
+                    _save();
+                    break;
+                default:
+                    screen.Tunneller = false;
+                    break;
+            }
         }
 
         private static void Notice(ref DigScreenComponent screen, string text)
@@ -257,6 +331,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             Console.WriteLine($"[dig] run ended: {run.Mode} {report.Outcome} levels={report.LevelsDescended} cause='{report.Cause}' depth={report.DepthMetres}m time={report.Seconds:0.0}s banked={report.GoldBanked} lost={report.GoldLost} iron={report.IronBanked} objective={report.Objective} done={report.ObjectiveDone}");
             if (run.Mode == DigMode.Main)
             {
+                int fired = DigMilestones.Check(meta).Count; // debt milestones (and the first shift's): cards wait on the hub
+                if (fired > 0) Console.WriteLine($"[dig] milestones fired: {fired} (pending cards {meta.PendingCards.Count})");
                 meta.LastRun = report;
                 meta.BestDepthMetres = Math.Max(meta.BestDepthMetres, report.DepthMetres);
             }
