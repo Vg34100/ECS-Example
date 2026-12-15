@@ -33,7 +33,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         public static readonly Color Stamp = new Color(196, 38, 34);
         public static readonly Color StampGreen = new Color(40, 140, 80);
         public static readonly Color Gold = new Color(255, 196, 64);
-        public static readonly Color Iron = new Color(140, 224, 130);
+        /// <summary>Iron in the UI = the iron ore colour (DigOres), never the old green.</summary>
+        public static readonly Color Iron = ECS_Base.Mechanics.Dig.Data.DigOres.Iron.Light;
         public static readonly Color Mint = new Color(120, 240, 200);
         public static readonly Color Bad = new Color(255, 96, 80);
         public static readonly Color Health = new Color(120, 230, 120);

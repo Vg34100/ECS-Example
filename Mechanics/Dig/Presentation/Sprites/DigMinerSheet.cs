@@ -5,65 +5,8 @@ using ECS_Base.Mechanics.Core;
 
 namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
 {
-    /// <summary>The three hand-drawn miners (Content/Dig/Art/miner-a/b/c.aseprite).</summary>
-    public enum DigMinerVariant
-    {
-        /// <summary>Chunky helmet-lamp miner (default).</summary>
-        A,
-        /// <summary>Lean space prisoner in an orange jumpsuit.</summary>
-        B,
-        /// <summary>Hooded miner with a visor.</summary>
-        C,
-    }
-
-    /// <summary>The miner variant of a world (kept on its own entity; the config's preference re-applies it per world).</summary>
-    public struct DigMinerVariantComponent
-    {
-        public DigMinerVariant Variant;
-    }
-
-    public static class DigMinerVariants
-    {
-        public const DigMinerVariant Default = DigMinerVariant.A;
-
-        public static DigMinerVariant Get(World world)
-        {
-            foreach (var e in world.Query<DigMinerVariantComponent>())
-                return world.GetComponent<DigMinerVariantComponent>(e).Variant;
-            return Default;
-        }
-
-        public static void Set(World world, DigMinerVariant variant)
-        {
-            var e = world.Query<DigMinerVariantComponent>().FirstOrDefault();
-            if (e == null) e = world.CreateEntity();
-            world.AddComponent(e, new DigMinerVariantComponent { Variant = variant });
-        }
-
-        public static DigMinerVariant Next(DigMinerVariant v) => (DigMinerVariant)(((int)v + 1) % 3);
-
-        public static bool TryParse(string text, out DigMinerVariant variant)
-        {
-            variant = Default;
-            switch ((text ?? "").Trim().ToUpperInvariant())
-            {
-                case "A": variant = DigMinerVariant.A; return true;
-                case "B": variant = DigMinerVariant.B; return true;
-                case "C": variant = DigMinerVariant.C; return true;
-                default: return false;
-            }
-        }
-
-        public static string Name(DigMinerVariant v) => v switch
-        {
-            DigMinerVariant.A => "A HELMET LAMP",
-            DigMinerVariant.B => "B JUMPSUIT",
-            _ => "C HOOD",
-        };
-    }
-
     /// <summary>
-    /// Layout of the hand-drawn miner sheets: one row of 23 frames, 24x20 each, feet on the bottom row, body centred on
+    /// Layout of the hand-drawn miner sheet (Content/Dig/Art/miner.aseprite): one row of 23 frames, 24x20 each, feet on the bottom row, body centred on
     /// x 12, drawn facing right. The pick is part of the art (slung on the back, or in the hands while swinging), so the
     /// painter only adds the drill, grapple and bomb at <see cref="Hand"/>.
     /// </summary>

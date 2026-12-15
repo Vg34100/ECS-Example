@@ -55,20 +55,17 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             var biome = DigBiomes.At(map, pos.Y);
             world.TryGetComponent<StatsComponent>(player, out var stats);
 
-            var variant = DigPresentation.Get(world).Hud;
-            Markers(world, run, dig, variant);
+            Markers(world, run, dig);
             if (!showPanels) return;
             Clarity(world, run, pos);
 
             var frame = new RunFrame { World = world, Run = run, Meta = meta, Dig = dig, Stats = stats, Depth = depth, Biome = biome, Shift = shift ? shiftLevel : (DigLevelComponent?)null, Player = player, PlayerCenter = pos };
-            if (variant == DigHudVariant.B) { DrawRunB(frame); Menus(world, dig); StyleLabel(world); return; }
-            if (variant == DigHudVariant.C) { DrawRunC(frame); Menus(world, dig); StyleLabel(world); return; }
-            DrawPanelsA(frame);
+            DrawRunC(frame);
             Menus(world, dig);
             StyleLabel(world);
         }
 
-        /// <summary>What one frame of the run HUD reads (shared by the three looks).</summary>
+        /// <summary>What one frame of the run HUD reads.</summary>
         private struct RunFrame
         {
             public World World;
@@ -85,7 +82,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             public int MaxHp => Math.Max(1, (int)MathF.Ceiling(Stats.MaxHealth));
         }
 
-        /// <summary>HUD A: riveted plates pinned to the corners (the original layout, cleaned up).</summary>
+        /// <summary>The full riveted plates pinned to the corners: shown while the manifest (TAB) is open.</summary>
         private void DrawPanelsA(RunFrame f)
         {
             var world = f.World; var run = f.Run; var meta = f.Meta; var dig = f.Dig; var stats = f.Stats;
@@ -122,7 +119,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             _ui.Meter(SuitMeterArea, hp, max, hp <= 1 ? DigUiPalette.Bad : DigUiPalette.Health, DigUiPalette.SteelDark);
         }
 
-        /// <summary>Where HUD A's suit meter goes inside the ID tag plate.</summary>
+        /// <summary>Where the full plates' suit meter goes inside the ID tag plate.</summary>
         public static Rectangle SuitMeterArea
         {
             get
@@ -456,9 +453,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             if (player == null) return;
             var dig = world.GetComponent<DigPlayerComponent>(player);
             var stats = world.GetComponent<StatsComponent>(player);
-            var variant = DigPresentation.Get(world).Hud;
-            if (variant == DigHudVariant.B) { LiftPanelB(world, level, dig, stats); return; }
-            if (variant == DigHudVariant.C) { LiftPanelC(world, level, dig, stats); return; }
 
             _ui.Rect(new Rectangle(0, 0, 1280, 720), new Color(0, 0, 0, 130));
             var f = DigLiftPanel.Frame(level);
@@ -515,11 +509,11 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 
         private Rectangle _markerArea = new Rectangle(30, 110, 1220, 500);
 
-        private void Markers(World world, DigRunComponent run, DigPlayerComponent dig, DigHudVariant variant)
+        private void Markers(World world, DigRunComponent run, DigPlayerComponent dig)
         {
             // Edge arrows and their labels stay in the band between the top and bottom panels (they used to tuck a
             // label like RELIC under the satchel plate).
-            var safe = DigHudLayouts.SafeArea(variant, UIScaling.Scale);
+            var safe = DigHudLayouts.SafeArea(UIScaling.Scale);
             _markerArea = new Rectangle(safe.X + 24, safe.Y + 28, safe.Width - 48, Math.Max(40, safe.Height - 40));
             foreach (var e in world.Query<DigRelicComponent, PositionComponent>()) Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(2, 3), DigUiPalette.Mint, "RELIC");
             foreach (var e in world.Query<DigNestHeartComponent, PositionComponent>()) Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 5), new Color(255, 90, 130), "NEST");

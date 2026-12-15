@@ -13,7 +13,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// <summary>
     /// Art keys of a Dig --scenario string ('/'-separated key:value; other keys are ignored and left to other parsers):
     /// style:carved|strata|scanner|classic, zoom:N (fixed camera zoom) or zoom:tour (1x, 2x, then 4x every 10 s),
-    /// miner:A|B|C (hand-drawn miner variant), map:big (regenerates a 4x-area map, for perf checks), stylecycle:N (presses F6 every N seconds).
+    /// map:big (regenerates a 4x-area map, for perf checks), stylecycle:N (presses F6 every N seconds).
     /// </summary>
     public sealed class DigArtScenario
     {
@@ -22,7 +22,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         public bool ZoomTour { get; private set; }
         public bool BigMap { get; private set; }
         public float? StyleCycleSeconds { get; private set; }
-        public Sprites.DigMinerVariant? Miner { get; private set; }
         /// <summary>Footage only: carve a gallery around the player with a sample of every ore in its floor and roof,
         /// and stand still (scenario key <c>oreshow</c>).</summary>
         public bool OreShow { get; private set; }
@@ -54,10 +53,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     case "stylecycle":
                         if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var every) && every > 0f)
                             result.StyleCycleSeconds = every;
-                        break;
-                    case "miner":
-                        if (Sprites.DigMinerVariants.TryParse(value, out var miner))
-                            result.Miner = miner;
                         break;
                     case "oreshow":
                         result.OreShow = true;
@@ -106,12 +101,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 _applied = true;
                 if (_scenario.BigMap)
                     ReplaceWithBigMap(world);
-                if (_scenario.Miner.HasValue)
-                {
-                    Sprites.DigMinerVariants.Set(world, _scenario.Miner.Value);
-                    if (_preference != null) _preference.Miner = _scenario.Miner.Value;
-                    Console.WriteLine($"[dig-art] scenario miner {Sprites.DigMinerVariants.Name(_scenario.Miner.Value)}");
-                }
                 if (_scenario.Style.HasValue)
                 {
                     DigArtStyles.Set(world, _scenario.Style.Value);

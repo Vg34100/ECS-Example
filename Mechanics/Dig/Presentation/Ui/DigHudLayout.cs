@@ -48,40 +48,15 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 
 namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 {
-    /// <summary>HUD B (diegetic): three helmet-visor pods along the top edge, the wrist device (tool belt) bottom left,
-    /// the work-order prompt as an LCD tag bottom centre. Same rules as <see cref="DigHudLayout"/> (DigUiTests).</summary>
-    public static class DigHudLayoutB
-    {
-        /// <summary>Left visor pod: suit meter, carried gold and iron.</summary>
-        public static readonly Rectangle VisorLeft = new Rectangle(12, 8, 290, 56);
-        /// <summary>Centre visor pod: depth, biome, bombs, level and the objective line.</summary>
-        public static readonly Rectangle VisorCentre = new Rectangle(460, 6, 360, 72);
-        /// <summary>Right visor pod: debt / quota / best, BANK and LOAD.</summary>
-        public static readonly Rectangle VisorRight = new Rectangle(978, 8, 290, 56);
-        /// <summary>Wrist device: tool name + fuel on the top line, the belt as LCD cells under it.</summary>
-        public static readonly Rectangle Wrist = new Rectangle(12, 638, 280, 70);
-        public static readonly Rectangle Prompt = new Rectangle(450, 654, 380, 48);
-        public const int SlotSize = 40, SlotGap = 4;
-
-        public static Rectangle Slot(int index)
-        {
-            int width = DigToolBelt.Count * SlotSize + (DigToolBelt.Count - 1) * SlotGap;
-            int x0 = Wrist.X + (Wrist.Width - width) / 2;
-            return new Rectangle(x0 + index * (SlotSize + SlotGap), Wrist.Bottom - SlotSize - 6, SlotSize, SlotSize - 2);
-        }
-
-        public static IReadOnlyList<Rectangle> All => new[] { VisorLeft, VisorCentre, VisorRight, Wrist, Prompt };
-    }
-
-    /// <summary>HUD C (minimal): bare text in the corners, the tool in hand bottom left (the whole belt peeks after a
-    /// switch), a bare prompt bottom centre; the suit meter floats over the miner. The full HUD A plates come back
-    /// while the manifest (TAB) is open.</summary>
+    /// <summary>The run HUD (minimal, was "HUD C"): bare text in the corners, the tool in hand bottom left (the whole
+    /// belt peeks after a switch), a bare prompt bottom centre; the suit meter floats over the miner. The full plates
+    /// (<see cref="DigHudLayout"/>) come back while the manifest (TAB) is open.</summary>
     public static class DigHudLayoutC
     {
         public static readonly Rectangle TopLeft = new Rectangle(16, 12, 300, 46);
         public static readonly Rectangle TopRight = new Rectangle(964, 12, 300, 46);
         public static readonly Rectangle Tool = new Rectangle(16, 664, 280, 40);
-        /// <summary>The whole belt while it peeks (same footprint as HUD A's belt).</summary>
+        /// <summary>The whole belt while it peeks (same footprint as the full plates' belt).</summary>
         public static Rectangle BeltPeek => DigHudLayout.Belt;
         public static readonly Rectangle Prompt = new Rectangle(450, 664, 380, 40);
         /// <summary>Suit meter over the miner's head (screen space, centred on the head).</summary>
@@ -93,21 +68,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         public static IReadOnlyList<Rectangle> All => new[] { TopLeft, TopRight, Tool, Prompt };
     }
 
-    /// <summary>Per-variant helpers.</summary>
+    /// <summary>Layout helpers.</summary>
     public static class DigHudLayouts
     {
-        public static IReadOnlyList<Rectangle> All(DigHudVariant variant) => variant switch
-        {
-            DigHudVariant.B => DigHudLayoutB.All,
-            DigHudVariant.C => DigHudLayoutC.All,
-            _ => DigHudLayout.All,
-        };
-
-        /// <summary>The free band between the variant's top and bottom elements at UI scale <paramref name="scale"/>.</summary>
-        public static Rectangle SafeArea(DigHudVariant variant, float scale)
+        /// <summary>The free band between the run HUD's top and bottom elements at UI scale <paramref name="scale"/>.</summary>
+        public static Rectangle SafeArea(float scale)
         {
             float top = 0f, bottom = 720f;
-            foreach (var r in All(variant))
+            foreach (var r in DigHudLayoutC.All)
             {
                 var s = ECS_Base.Mechanics.UI.Systems.UIScaling.HudRect(r, scale);
                 if (r.Center.Y < 360) top = System.Math.Max(top, s.Y + s.Height);

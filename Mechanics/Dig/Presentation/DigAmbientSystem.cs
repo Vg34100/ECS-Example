@@ -15,6 +15,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 {
     public enum DigAmbientKind : byte { Mote, Drip, Splash, Grit, Ash, Firefly, Spore, Ember }
 
+    /// <summary>The three ambient layers that run together in the mix (each was a single-select option before 2026-12-15).</summary>
+    public enum DigAmbientLayer { Motes = 0, Falls = 1, Glow = 2 }
+
     /// <summary>One ambient particle (world pixels).</summary>
     public struct DigAmbientParticle
     {
@@ -25,8 +28,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     }
 
     /// <summary>
-    /// The ambient particles of the camera's view (2026-12-14 prototype; scenario ambient:A|B|C|off, dev F10): a fixed
-    /// pool (<see cref="Capacity"/>), spawned only in air cells inside the view, culled when they leave it or touch
+    /// The ambient particles of the camera's view (scenario ambient:mix|off, dev F10): all three layers at once (lamp-lit
+    /// motes; drips, grit and ash; biome glow), each thinner than when it ran alone, sharing one fixed pool
+    /// (<see cref="Capacity"/>), spawned only in air cells inside the view, culled when they leave it or touch
     /// rock. Pure CPU (no GPU types) so tests can step it. Brightness comes from the lamp (motes, drips, grit) or the
     /// particle itself (fireflies, spores, embers); everything fades out next to actors so nothing covers a miner,
     /// enemy or telegraph.
@@ -34,8 +38,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     public sealed class DigAmbientField
     {
         public const int Capacity = 160;
-        /// <summary>Target population per 100x100 world px of view, by variant (capped by Capacity).</summary>
-        public const float MotesPer10k = 9f, DripsPer10k = 2.5f, GlowPer10k = 5f;
+        /// <summary>Target population per 100x100 world px of view, per layer in the mix (alone they were 9 / 2.5 / 5;
+        /// together they share <see cref="Capacity"/>, scaled down evenly if the view is big).</summary>
+        public const float MotesPer10k = 5f, DripsPer10k = 1.6f, GlowPer10k = 3f;
         public const float ActorClearRadius = 9f, ActorFadeRadius = 18f;
 
         private readonly DigAmbientParticle[] _pool = new DigAmbientParticle[Capacity];
@@ -50,16 +55,40 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
         public void Clear() { _count = 0; _spawnDebt = 0f; }
 
-        public static int TargetCount(DigAmbientVariant variant, Rectangle view)
+        private readonly int[] _layerCount = new int[3];
+
+        public static DigAmbientLayer LayerOf(DigAmbientKind kind) => kind switch
         {
-            float per = variant switch { DigAmbientVariant.A => MotesPer10k, DigAmbientVariant.B => DripsPer10k, DigAmbientVariant.C => GlowPer10k, _ => 0f };
-            return Math.Min(Capacity, (int)(view.Width * (long)view.Height / 10000f * per));
+            DigAmbientKind.Mote => DigAmbientLayer.Motes,
+            DigAmbientKind.Firefly or DigAmbientKind.Spore or DigAmbientKind.Ember => DigAmbientLayer.Glow,
+            _ => DigAmbientLayer.Falls,
+        };
+
+        /// <summary>Target count of one layer for the view (0 when off); the three targets together never pass Capacity.</summary>
+        public static int TargetCount(DigAmbientMode mode, DigAmbientLayer layer, Rectangle view)
+        {
+            if (mode == DigAmbientMode.Off) return 0;
+            float area = view.Width * (long)view.Height / 10000f;
+            float total = area * (MotesPer10k + DripsPer10k + GlowPer10k);
+            float scale = total > Capacity ? Capacity / total : 1f;
+            float per = layer switch { DigAmbientLayer.Motes => MotesPer10k, DigAmbientLayer.Falls => DripsPer10k, _ => GlowPer10k };
+            return (int)(area * per * scale);
+        }
+
+        public static int TargetCount(DigAmbientMode mode, Rectangle view) =>
+            TargetCount(mode, DigAmbientLayer.Motes, view) + TargetCount(mode, DigAmbientLayer.Falls, view) + TargetCount(mode, DigAmbientLayer.Glow, view);
+
+        public int CountOf(DigAmbientLayer layer)
+        {
+            int n = 0;
+            for (int i = 0; i < _count; i++) if (LayerOf(_pool[i].Kind) == layer) n++;
+            return n;
         }
 
         /// <summary>Advances every particle, culls the dead, tops the pool up toward the target for the view.</summary>
-        public void Step(in DigWorldComponent map, Rectangle view, DigAmbientVariant variant, float dt)
+        public void Step(in DigWorldComponent map, Rectangle view, DigAmbientMode mode, float dt)
         {
-            if (variant == DigAmbientVariant.Off) { Clear(); return; }
+            if (mode == DigAmbientMode.Off) { Clear(); return; }
             var area = view;
             area.Inflate(24, 24);
             for (int i = 0; i < _count; i++)
@@ -72,14 +101,27 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 if (dead) { _pool[i] = _pool[--_count]; i--; }
             }
 
-            int target = TargetCount(variant, view);
+            int target = TargetCount(mode, view);
             if (_count >= target) return;
-            // Spawn a few per frame (no pop-in burst after a camera jump beyond one second's worth).
+            for (int l = 0; l < 3; l++) _layerCount[l] = 0;
+            for (int i = 0; i < _count; i++) _layerCount[(int)LayerOf(_pool[i].Kind)]++;
+            // Spawn a few per frame (no pop-in burst after a camera jump beyond one second's worth), always into the
+            // layer furthest below its own target.
             _spawnDebt += Math.Max(1f, target * 0.6f) * dt;
             int tries = 0;
             while (_spawnDebt >= 1f && _count < target && tries++ < 24)
             {
-                if (TrySpawn(map, view, variant)) _spawnDebt -= 1f;
+                int pick = -1; float worst = 1f;
+                for (int l = 0; l < 3; l++)
+                {
+                    int want = TargetCount(mode, (DigAmbientLayer)l, view);
+                    if (want <= 0) continue;
+                    float fill = _layerCount[l] / (float)want;
+                    if (fill < worst) { worst = fill; pick = l; }
+                }
+                if (pick < 0) break;
+                int before = _count;
+                if (TrySpawn(map, view, (DigAmbientLayer)pick)) { _spawnDebt -= 1f; _layerCount[pick] += _count - before; }
             }
             _spawnDebt = Math.Min(_spawnDebt, 4f);
         }
@@ -121,7 +163,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             p.Position += p.Velocity * dt;
         }
 
-        private bool TrySpawn(in DigWorldComponent map, Rectangle view, DigAmbientVariant variant)
+        private bool TrySpawn(in DigWorldComponent map, Rectangle view, DigAmbientLayer layer)
         {
             if (_count >= Capacity) return false;
             int x = view.X + _random.Next(Math.Max(1, view.Width));
@@ -129,16 +171,16 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             if (y < map.SurfaceY || DigWorldUtils.IsSolid(map, x, y)) return false;
             var biome = DigBiomes.At(map, y);
             var p = new DigAmbientParticle { Position = new Vector2(x + 0.5f, y + 0.5f), Phase = (float)(_random.NextDouble() * MathF.Tau) };
-            switch (variant)
+            switch (layer)
             {
-                case DigAmbientVariant.A:
+                case DigAmbientLayer.Motes:
                     // Floating dust: slow, long-lived, pale; the lamp makes it glint.
                     p.Kind = DigAmbientKind.Mote;
                     p.Life = 5f + (float)_random.NextDouble() * 6f;
                     p.Velocity = new Vector2((float)_random.NextDouble() * 4f - 2f, (float)_random.NextDouble() * 3f - 1.8f);
                     p.Color = biome == DigBiomes.Deep ? new Color(255, 196, 150) : biome == DigBiomes.Caverns ? new Color(210, 228, 240) : new Color(240, 220, 180);
                     break;
-                case DigAmbientVariant.B:
+                case DigAmbientLayer.Falls:
                 {
                     // Something falls from a ceiling: find the rock above this air cell (within 40 px).
                     int top = y;
@@ -169,7 +211,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     }
                     break;
                 }
-                case DigAmbientVariant.C:
+                case DigAmbientLayer.Glow:
                     if (biome == DigBiomes.Deep)
                     {
                         p.Kind = DigAmbientKind.Ember; p.Life = 2.5f + (float)_random.NextDouble() * 2.5f;
@@ -282,13 +324,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         {
             if (!DigWorldUtils.TryGetWorld(world, out _, out var map) || !DigWorldUtils.TryGetRun(world, out _, out _)) return;
             _field ??= new DigAmbientField(map.Seed);
-            var variant = DigArtStyles.GetActive(world).UsesStyledRenderer ? DigPresentation.Get(world).Ambient : DigAmbientVariant.Off;
+            var mode = DigArtStyles.GetActive(world).UsesStyledRenderer ? DigPresentation.Get(world).Ambient : DigAmbientMode.Off;
             var timer = System.Diagnostics.Stopwatch.StartNew();
-            _field.Step(map, ViewRect(world), variant, Math.Min(deltaTime, 0.1f));
+            _field.Step(map, ViewRect(world), mode, Math.Min(deltaTime, 0.1f));
             _stepMs += timer.Elapsed.TotalMilliseconds;
             if (++_frames >= 600)
             {
-                Console.WriteLine($"[dig-ambient] {DigPresentation.Name(variant)}: {_field.Count}/{DigAmbientField.Capacity} particles, step {_stepMs / _frames:0.000} ms/frame, view {ViewRect(world)}");
+                Console.WriteLine($"[dig-ambient] {DigPresentation.Name(mode)}: {_field.Count}/{DigAmbientField.Capacity} particles (motes {_field.CountOf(DigAmbientLayer.Motes)}, falls {_field.CountOf(DigAmbientLayer.Falls)}, glow {_field.CountOf(DigAmbientLayer.Glow)}), step {_stepMs / _frames:0.000} ms/frame, view {ViewRect(world)}");
                 _frames = 0; _stepMs = 0;
             }
         }

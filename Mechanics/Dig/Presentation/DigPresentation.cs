@@ -6,36 +6,31 @@ using ECS_Base.Mechanics.Input;
 
 namespace ECS_Base.Mechanics.Dig.Presentation
 {
-    /// <summary>Run HUD look: A = cleaned plates (corners), B = diegetic helmet visor + wrist strap at the screen edges,
-    /// C = minimal (readouts float by the miner; the full panel only on demand: TAB or when something changes).</summary>
-    public enum DigHudVariant { A = 0, B = 1, C = 2 }
+    /// <summary>Ambient particles: Off, or Mix = all three layers at once at reduced density (lamp-lit dust motes;
+    /// drips, grit and ash off the ceilings; biome glow: topsoil fireflies, cavern spores, deep embers).</summary>
+    public enum DigAmbientMode { Off = 0, Mix = 1 }
 
-    /// <summary>Ambient particles: Off, A = lamp-lit dust motes, B = drips and falling grit from ceilings,
-    /// C = biome glow (topsoil fireflies, cavern spores, deep embers).</summary>
-    public enum DigAmbientVariant { Off = 0, A = 1, B = 2, C = 3 }
+    /// <summary>The back wall seen behind the miner in tunnels and caves (hand-drawn tiles, Content/Dig/Art/backwalls.png):
+    /// A = natural rock face (roots, damp stone, cooled basalt), B = worked mine wall (timber shoring, rails, pipes),
+    /// C = layered strata with fossils / crystals / glowing veins. Stone-brick walls (cavern slate blocks, shop planks)
+    /// stay exactly as they are under every variant.</summary>
+    public enum DigBackWallVariant { A = 0, B = 1, C = 2 }
 
-    /// <summary>Back wall / far layer: Off = the CARVED back walls as they were, A = depth-shaded strata (no parallax),
-    /// B = parallax rock strata behind the tunnels, C = parallax cave silhouettes in biome fog. Stone-brick walls
-    /// (cavern slate blocks, shop planks) stay exactly as they are in every variant.</summary>
-    public enum DigBackdropVariant { Off = 0, A = 1, B = 2, C = 3 }
-
-    /// <summary>The presentation variants of a world (one entity; missing = defaults).</summary>
+    /// <summary>The presentation choices of a world (one entity; missing = defaults).</summary>
     public struct DigPresentationComponent
     {
-        public DigHudVariant Hud;
-        public DigAmbientVariant Ambient;
-        public DigBackdropVariant Backdrop;
+        public DigAmbientMode Ambient;
+        public DigBackWallVariant BackWall;
     }
 
-    /// <summary>Variants chosen this session (scenario keys hud:/ambient:/bg:, dev keys F9/F10/F12), kept by the config
+    /// <summary>Choices made this session (scenario keys ambient:/backwall:, dev keys F10/F12), kept by the config
     /// across Dig's per-screen world rebuilds.</summary>
     public sealed class DigPresentationPreference
     {
-        public DigHudVariant Hud = DigPresentation.DefaultHud;
-        public DigAmbientVariant Ambient = DigPresentation.DefaultAmbient;
-        public DigBackdropVariant Backdrop = DigPresentation.DefaultBackdrop;
+        public DigAmbientMode Ambient = DigPresentation.DefaultAmbient;
+        public DigBackWallVariant BackWall = DigPresentation.DefaultBackWall;
 
-        /// <summary>Reads hud:A|B|C, ambient:off|A|B|C and bg:off|A|B|C from a '/'-separated scenario string.</summary>
+        /// <summary>Reads ambient:off|mix and backwall:A|B|C from a '/'-separated scenario string.</summary>
         public void ApplyScenario(string scenario)
         {
             if (string.IsNullOrWhiteSpace(scenario)) return;
@@ -46,9 +41,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 string value = kv.Length > 1 ? kv[1].Trim() : string.Empty;
                 switch (key)
                 {
-                    case "hud": if (DigPresentation.TryParse(value, out DigHudVariant hud)) Hud = hud; break;
-                    case "ambient": if (DigPresentation.TryParse(value, out DigAmbientVariant ambient)) Ambient = ambient; break;
-                    case "bg": if (DigPresentation.TryParse(value, out DigBackdropVariant bg)) Backdrop = bg; break;
+                    case "ambient": if (DigPresentation.TryParse(value, out DigAmbientMode ambient)) Ambient = ambient; break;
+                    case "backwall": if (DigPresentation.TryParse(value, out DigBackWallVariant wall)) BackWall = wall; break;
                 }
             }
         }
@@ -56,15 +50,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
     public static class DigPresentation
     {
-        public const DigHudVariant DefaultHud = DigHudVariant.A;
-        public const DigAmbientVariant DefaultAmbient = DigAmbientVariant.A;
-        public const DigBackdropVariant DefaultBackdrop = DigBackdropVariant.Off;
+        public const DigAmbientMode DefaultAmbient = DigAmbientMode.Mix;
+        public const DigBackWallVariant DefaultBackWall = DigBackWallVariant.C;
 
         public static DigPresentationComponent Get(World world)
         {
             foreach (var e in world.Query<DigPresentationComponent>())
                 return world.GetComponent<DigPresentationComponent>(e);
-            return new DigPresentationComponent { Hud = DefaultHud, Ambient = DefaultAmbient, Backdrop = DefaultBackdrop };
+            return new DigPresentationComponent { Ambient = DefaultAmbient, BackWall = DefaultBackWall };
         }
 
         public static void Set(World world, DigPresentationComponent value)
@@ -81,7 +74,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         {
             variant = default;
             if (string.IsNullOrWhiteSpace(value)) return false;
-            if (value.Equals("none", StringComparison.OrdinalIgnoreCase) || value.Equals("classic", StringComparison.OrdinalIgnoreCase)) value = "Off";
+            if (value.Equals("none", StringComparison.OrdinalIgnoreCase)) value = "Off";
             return Enum.TryParse(value.Trim(), true, out variant) && Enum.IsDefined(typeof(T), variant);
         }
 
@@ -92,33 +85,19 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             return all[(i + 1) % all.Length];
         }
 
-        public static string Name(DigHudVariant v) => v switch
-        {
-            DigHudVariant.B => "HUD B: VISOR + WRIST",
-            DigHudVariant.C => "HUD C: MINIMAL",
-            _ => "HUD A: PLATES",
-        };
+        public static string Name(DigAmbientMode v) => v == DigAmbientMode.Mix ? "AMBIENCE: MIX" : "AMBIENCE OFF";
 
-        public static string Name(DigAmbientVariant v) => v switch
+        public static string Name(DigBackWallVariant v) => v switch
         {
-            DigAmbientVariant.A => "AMBIENT A: DUST MOTES",
-            DigAmbientVariant.B => "AMBIENT B: DRIPS + GRIT",
-            DigAmbientVariant.C => "AMBIENT C: SPORES + EMBERS",
-            _ => "AMBIENT OFF",
-        };
-
-        public static string Name(DigBackdropVariant v) => v switch
-        {
-            DigBackdropVariant.A => "BACKGROUND A: DEEP STRATA",
-            DigBackdropVariant.B => "BACKGROUND B: PARALLAX ROCK",
-            DigBackdropVariant.C => "BACKGROUND C: FOG SILHOUETTES",
-            _ => "BACKGROUND OFF",
+            DigBackWallVariant.B => "BACK WALL B: WORKED MINE",
+            DigBackWallVariant.C => "BACK WALL C: STRATA",
+            _ => "BACK WALL A: ROCK FACE",
         };
     }
 
     /// <summary>
     /// Keeps the world's <see cref="DigPresentationComponent"/> in step with the session preference, and (dev builds)
-    /// F9 cycles the HUD, F10 the ambience, F12 the background, each with a short label.
+    /// F10 toggles the ambience (mix / off), F12 cycles the back wall, each with a short label.
     /// </summary>
     public sealed class DigPresentationSystem
     {
@@ -132,18 +111,17 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
         public void Update(World world, float deltaTime)
         {
-            var want = new DigPresentationComponent { Hud = _preference.Hud, Ambient = _preference.Ambient, Backdrop = _preference.Backdrop };
+            var want = new DigPresentationComponent { Ambient = _preference.Ambient, BackWall = _preference.BackWall };
             var have = DigPresentation.Get(world);
-            if (!world.Query<DigPresentationComponent>().Any() || have.Hud != want.Hud || have.Ambient != want.Ambient || have.Backdrop != want.Backdrop)
+            if (!world.Query<DigPresentationComponent>().Any() || have.Ambient != want.Ambient || have.BackWall != want.BackWall)
                 DigPresentation.Set(world, want);
 
             var keyboard = InputDevices.Keyboard();
             bool Pressed(Keys k) => keyboard.IsKeyDown(k) && _previous.IsKeyUp(k);
             if (DevMode.Enabled)
             {
-                if (Pressed(Keys.F9)) { _preference.Hud = DigPresentation.Next(_preference.Hud); Label(world, DigPresentation.Name(_preference.Hud) + "   (F9)"); }
                 if (Pressed(Keys.F10)) { _preference.Ambient = DigPresentation.Next(_preference.Ambient); Label(world, DigPresentation.Name(_preference.Ambient) + "   (F10)"); }
-                if (Pressed(Keys.F12)) { _preference.Backdrop = DigPresentation.Next(_preference.Backdrop); Label(world, DigPresentation.Name(_preference.Backdrop) + "   (F12)"); }
+                if (Pressed(Keys.F12)) { _preference.BackWall = DigPresentation.Next(_preference.BackWall); Label(world, DigPresentation.Name(_preference.BackWall) + "   (F12)"); }
             }
             _previous = keyboard;
         }
@@ -158,14 +136,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         }
     }
 
-    /// <summary>Footage wrapper (scenario keys hudcycle:N, ambientcycle:N, bgcycle:N): advances that variant every N
-    /// seconds of the recording, so one short run shows every option. Never a gameplay setting.</summary>
+    /// <summary>Footage wrapper (scenario keys ambientcycle:N, backwallcycle:N): advances that choice every N seconds
+    /// of the recording, so one short run shows every option. Never a gameplay setting.</summary>
     public sealed class DigPresentationCycleBot : ECS_Base.Mechanics.Playtest.IPlaytestBot
     {
         private readonly ECS_Base.Mechanics.Playtest.IPlaytestBot _inner;
         private readonly DigPresentationPreference _preference;
-        private readonly float _hud, _ambient, _bg;
-        private int _hudStep, _ambientStep, _bgStep;
+        private readonly float _ambient, _wall;
+        private int _ambientStep, _wallStep;
 
         public DigPresentationCycleBot(string scenario, ECS_Base.Mechanics.Playtest.IPlaytestBot inner, DigPresentationPreference preference)
         {
@@ -178,21 +156,19 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 if (kv.Length < 2 || !float.TryParse(kv[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float n) || n <= 0f) continue;
                 switch (kv[0].Trim().ToLowerInvariant())
                 {
-                    case "hudcycle": _hud = n; break;
                     case "ambientcycle": _ambient = n; break;
-                    case "bgcycle": _bg = n; break;
+                    case "backwallcycle": _wall = n; break;
                 }
             }
         }
 
         public static bool Wants(string scenario) =>
-            !string.IsNullOrWhiteSpace(scenario) && (scenario.Contains("hudcycle:") || scenario.Contains("ambientcycle:") || scenario.Contains("bgcycle:"));
+            !string.IsNullOrWhiteSpace(scenario) && (scenario.Contains("ambientcycle:") || scenario.Contains("backwallcycle:"));
 
         public void Step(World world, float time, float deltaTime, ECS_Base.Mechanics.Playtest.BotInput input)
         {
-            if (_hud > 0f && (int)(time / _hud) > _hudStep) { _hudStep = (int)(time / _hud); _preference.Hud = DigPresentation.Next(_preference.Hud); Console.WriteLine($"[dig-ui] t={time:0.0} {DigPresentation.Name(_preference.Hud)}"); }
             if (_ambient > 0f && (int)(time / _ambient) > _ambientStep) { _ambientStep = (int)(time / _ambient); _preference.Ambient = DigPresentation.Next(_preference.Ambient); Console.WriteLine($"[dig-ui] t={time:0.0} {DigPresentation.Name(_preference.Ambient)}"); }
-            if (_bg > 0f && (int)(time / _bg) > _bgStep) { _bgStep = (int)(time / _bg); _preference.Backdrop = DigPresentation.Next(_preference.Backdrop); Console.WriteLine($"[dig-ui] t={time:0.0} {DigPresentation.Name(_preference.Backdrop)}"); }
+            if (_wall > 0f && (int)(time / _wall) > _wallStep) { _wallStep = (int)(time / _wall); _preference.BackWall = DigPresentation.Next(_preference.BackWall); Console.WriteLine($"[dig-ui] t={time:0.0} {DigPresentation.Name(_preference.BackWall)}"); }
             _inner?.Step(world, time, deltaTime, input);
         }
     }

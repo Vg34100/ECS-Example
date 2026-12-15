@@ -13,11 +13,11 @@ using ECS_Base.Mechanics.UI.Components;
 namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 {
     /// <summary>
-    /// HUD C, minimal (2026-12-14 prototype): bare stencil text on a soft shade in the corners (depth/level/objective
+    /// The run HUD (the user's pick 2026-12-15, was HUD C "minimal"): bare stencil text on a soft shade in the corners (depth/level/objective
     /// top left, satchel/bank top right), the tool in hand bottom left, the suit meter floating over the miner while
     /// it is not full or just changed, drill fuel under the feet while the drill is in hand. The whole belt peeks for
-    /// a moment after a tool switch; the full HUD A plates come back while the manifest (TAB) is open. The lift panel
-    /// is a plain dark card. Layout in <see cref="DigHudLayoutC"/>.
+    /// a moment after a tool switch; the full plates (<see cref="DigHudLayout"/>) come back while the manifest (TAB) is open. The lift
+    /// panel is the riveted plate + work order (<see cref="LiftPanel"/>). Layout in <see cref="DigHudLayoutC"/>.
     /// </summary>
     public sealed partial class DigHudRenderer
     {
@@ -101,11 +101,19 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 second = $"{label} {value}";
             }
             int sScale = DigUiPainter.FitScale(second, r.Width - 16, 2);
-            float w = Math.Max(DigPixelFont.Measure(gold, gScale).X + 30, DigPixelFont.Measure(second, sScale).X) + 16;
+            // Carried iron (MAIN) sits left of the gold, in the iron ore colour.
+            string iron = f.Run.Mode == DigMode.Main && dig.Iron > 0 ? dig.Iron.ToString() : null;
+            float ironW = iron == null ? 0f : DigPixelFont.Measure(iron, 2).X + 40;
+            float w = Math.Max(DigPixelFont.Measure(gold, gScale).X + 30 + ironW, DigPixelFont.Measure(second, sScale).X) + 16;
             Shade(new Rectangle(r.Right - (int)Math.Min(r.Width, w), r.Y, (int)Math.Min(r.Width, w), r.Height));
             _ui.TextRight(gold, new Vector2(r.Right - 8, r.Y + 6), full ? DigUiPalette.Bad : DigUiPalette.Gold, gScale);
-            _ui.Icon(DigSprites.IconGold, "gold", new Vector2(r.Right - 8 - DigPixelFont.Measure(gold, gScale).X - 24, r.Y + 4), 2, DigUiPalette.Gold);
-            if (f.Run.Mode == DigMode.Main && dig.Iron > 0 && !f.Shift.HasValue) second += $"  IRON {dig.Iron}";
+            float goldIcon = r.Right - 8 - DigPixelFont.Measure(gold, gScale).X - 24;
+            _ui.Icon(DigSprites.IconGold, "gold", new Vector2(goldIcon, r.Y + 4), 2, DigUiPalette.Gold);
+            if (iron != null)
+            {
+                _ui.TextRight(iron, new Vector2(goldIcon - 10, r.Y + 6), DigUiPalette.Iron, 2);
+                _ui.Icon(DigSprites.IconIron, "iron", new Vector2(goldIcon - 10 - DigPixelFont.Measure(iron, 2).X - 22, r.Y + 4), 2, DigUiPalette.Iron);
+            }
             _ui.TextRight(second, new Vector2(r.Right - 8, r.Y + 26 + (2 - sScale) * 3), secondColor, sScale);
         }
 
@@ -114,7 +122,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         private void MinerReadouts(RunFrame f)
         {
             var head = CameraSystem.WorldToScreen(f.World, f.PlayerCenter - new Vector2(0f, 6f));
-            var safe = DigHudLayouts.SafeArea(DigHudVariant.C, ECS_Base.Mechanics.UI.Systems.UIScaling.Scale);
+            var safe = DigHudLayouts.SafeArea(ECS_Base.Mechanics.UI.Systems.UIScaling.Scale);
             bool showMeter = f.Hp < f.MaxHp || _meterPeek > 0f;
             if (showMeter)
             {
@@ -172,48 +180,60 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             }
         }
 
-        // ---------------- lift card (C) ----------------
-
-        /// <summary>A plain dark card in HUD A's panel rectangles (same hit tests): title and level on one line, the
-        /// stakes as two columns, the choices as bare rows with an orange marker on the selected one.</summary>
-        private void LiftPanelC(World world, DigLevelComponent level, DigPlayerComponent dig, StatsComponent stats)
+        /// <summary>The objective / clock line of the run (the minimal HUD's top-left line).</summary>
+        private string ObjectiveLine(RunFrame f, out bool urgent)
         {
-            _ui.Rect(new Rectangle(0, 0, 1280, 720), new Color(0, 0, 0, 110));
-            var f = DigLiftPanel.Frame(level);
-            _ui.Rect(f, new Color(12, 11, 14) * 0.92f);
-            _ui.Rect(new Rectangle(f.X, f.Y, f.Width, 3), level.Biome.Accent);
-            string title = level.Station ? "STATION LIFT" : "SHAFT LIFT";
-            _ui.Text(title, new Vector2(f.X + 24, f.Y + 14), DigUiPalette.Ink, 2);
-            string lvl = $"LEVEL {level.Level + 1}/{DigShiftRules.LevelCount}  {level.Biome.Name} {DigShiftRules.LevelInBiome(level.Level)}";
-            _ui.TextRight(lvl, new Vector2(f.Right - 24, f.Y + 14), level.Biome.Accent, DigUiPainter.FitScale(lvl, f.Width - 48 - DigPixelFont.Measure(title, 2).X - 16, 2));
-
-            var paper = DigLiftPanel.Paper(level);
-            int y = paper.Y + 7;
-            foreach (var (label, value, good) in LiftLines(world, level, dig, stats))
+            var run = f.Run; var dig = f.Dig;
+            urgent = false;
+            if (f.Shift.HasValue)
             {
-                _ui.Text(label, new Vector2(paper.X, y), DigUiPalette.Dim, 2);
-                int scale = DigUiPainter.FitScale(value, paper.Width - DigPixelFont.Measure(label, 2).X - 20, 2);
-                _ui.TextRight(value, new Vector2(paper.Right, y + (scale == 1 ? 4 : 0)), good == 1 ? DigUiPalette.Mint : good < 0 ? DigUiPalette.Bad : DigUiPalette.Ink, scale);
-                y += DigLiftPanel.InfoLine;
+                var tremor = DigTremorPressure.WristText(f.World);
+                if (tremor != null) { urgent = true; return tremor; }
+                var countdown = DigTremorPressure.Countdown(f.World);
+                if (countdown.HasValue) { urgent = countdown.Value < 10f; return $"TREMORS IN {Clock(countdown.Value)}"; }
+                urgent = dig.CarryingRelic;
+                return DigShiftSystem.ObjectiveText(f.World);
             }
-
-            var rows = DigLiftPanel.Choices(level);
-            int bonus = DigShiftRules.DepthBonus(dig.Gold, level.Level + 1);
-            for (int i = 0; i < rows.Count; i++)
+            switch (run.Mode)
             {
-                var row = DigLiftPanel.Row(level, i);
-                bool on = i == level.PanelIndex;
-                string text = DigLiftPanel.Label(rows[i], level, dig.Gold + bonus, dig.Gold).ToUpperInvariant();
-                if (on)
+                case DigMode.Dive:
+                    return run.ObjectiveDone ? "OBJECTIVE DONE" : $"BEST {f.Meta?.DiveBestMetres ?? 0}M";
+                case DigMode.Contract:
                 {
-                    _ui.Rect(row, Color.White * 0.08f);
-                    _ui.Rect(new Rectangle(row.X, row.Y, 6, row.Height), DigUiPalette.Orange);
+                    float left = DigVariantRules.ContractTimeLeft(run);
+                    urgent = left < 20f;
+                    return DigVariantRules.QuotaMet(run, dig) ? $"QUOTA MET  {Clock(left)}  TO THE LIFT" : $"C{run.ContractLevel}  {Clock(left)}  BANKED {run.GoldBanked}/{run.Quota}";
                 }
-                _ui.Text(text, new Vector2(row.X + 18, row.Center.Y - 7), on ? Color.White : DigUiPalette.Dim, DigUiPainter.FitScale(text, row.Width - 30, 2));
+                default:
+                    urgent = run.ObjectiveDone || dig.CarryingRelic;
+                    return run.ObjectiveDone ? "OBJECTIVE DONE: EXTRACT"
+                        : dig.CarryingRelic ? "RELIC IN HAND: EXTRACT"
+                        : run.Objective == DigObjectiveType.Depth ? $"REACH {DigBiomes.Metres(run.ObjectiveDepth)}M"
+                        : DigRunRules.ObjectiveName(run.Objective);
             }
-            _ui.TextCentered("W/S  ENTER TO CHOOSE    ESC TO CLOSE", new Vector2(f.Center.X, f.Bottom - 16), DigUiPalette.Dim * 0.8f, 1);
-            if (level.PanelNoticeTime > 0f && !string.IsNullOrEmpty(level.PanelNotice))
-                Notice(level.PanelNotice.ToUpperInvariant(), f.Bottom + 24, Math.Min(1f, level.PanelNoticeTime * 2f));
+        }
+
+        /// <summary>The ledger figure of the run: DEBT (main), QUOTA (contract) or BEST (dive), with its fill.</summary>
+        private static (string Label, string Value, float Fraction) LedgerFigure(RunFrame f)
+        {
+            var run = f.Run; var meta = f.Meta;
+            switch (run.Mode)
+            {
+                case DigMode.Contract:
+                    return ("QUOTA", $"{run.GoldBanked}/{run.Quota}", run.Quota <= 0 ? 0f : run.GoldBanked / (float)run.Quota);
+                case DigMode.Dive:
+                    return ("BEST", $"{meta?.DiveBestMetres ?? 0}M", (meta?.DiveBestMetres ?? 0) <= 0 ? 0f : MathHelper.Clamp(run.MaxDepth / DigBiomes.PixelsPerMetre / Math.Max(1, meta.DiveBestMetres), 0f, 1f));
+                default:
+                    return ("DEBT", meta != null ? $"{meta.DebtPaid}/{meta.DebtTotal}" : "0/0", meta == null || meta.DebtTotal <= 0 ? 0f : meta.DebtPaid / (float)meta.DebtTotal);
+            }
+        }
+
+        private int ShownBank(RunFrame f, out float glow)
+        {
+            glow = 0f;
+            int bank = f.Shift is DigLevelComponent level ? DigReasonsRules.BankValue(f.Dig.Gold, level.Level) : f.Dig.Gold;
+            if (f.Shift.HasValue && DigClaritySystem.TryGet(f.World, out var clarity) && !float.IsNaN(clarity.ShownBank)) { bank = (int)MathF.Round(clarity.ShownBank); glow = clarity.BankGlow; }
+            return bank;
         }
     }
 }

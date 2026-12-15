@@ -346,3 +346,8 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Cause:** Those loops created or removed entities (sword swings, arrows, bombs, enemy shots, despawns, plucked sprouts, souls, glide contrails, smashed crates) while enumerating a live `world.Query`/`GetEntities`.
 - **Fix:** `.ToList()` on each of those loops; no behaviour change otherwise.
 - **Guardrail:** Same rule as before: snapshot the query before spawning or removing inside it. Autoplay any prototype you touch and grep stdout for `Error updating system`.
+
+### Dig: iron showed green in the HUD and vanished on DEEP rock (2026-12-15)
+- **Symptom:** the HUD iron icon/number were green (an old UI colour) while iron ore is rust; rust iron nuggets melted into DEEP's red basalt.
+- **Fix:** `DigUiPalette.Iron` = `DigOres.Iron.Light` (one source of truth). DEEP iron gets a dark outline in the host rock, steel-lifted nuggets (`CarvedDigArtStyle.Ore`) and a steel glimmer (`DigGlowRenderSystem.DrawOreGlimmer`).
+- **Guardrail:** UI colours for an ore come from the ore table; when a biome's rock shares an ore's hue, fix the contrast in that biome's shading, not the ore's table colour.

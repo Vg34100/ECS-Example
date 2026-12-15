@@ -8,7 +8,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// <summary>
     /// CARVED (the default): solid rock is black; only what has been dug is revealed. Every tunnel gets a bright rim on
     /// the rock side, a deep band behind it and a halo of pebbles fading back into black; the air side shows a darker
-    /// back wall (so a hole reads as a hole) with props growing off the rims. Each biome has its own palette:
+    /// back wall (so a hole reads as a hole; hand-drawn tiles from DigBackWalls when the art is loaded) with props growing off the rims. Each biome has its own palette:
     /// TOPSOIL warm earth (orange rims, dusky purple halo, packed-earth wall, roots, moss, grass),
     /// STONE CAVERNS cold mineral (pale ice-blue rims, slate block wall, stalactites, glowing mushrooms),
     /// MAGMA DEEP hot basalt (red-orange rims, ember halo, cracked basalt wall with glowing seams, violet shards).
@@ -196,14 +196,19 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             if (d <= 3)
                 return b.InnerBand;
             var wall = c.Wall(x, y);
-            Color body = wall == DigWallType.Empty ? b.Void : BackWall(c, b, set, x, y);
-            // Background treatments (DigBackdrops); the stone-brick walls (cavern slate blocks, shop planks) stay as they are.
-            if (c.Backdrop != DigBackdropVariant.Off && wall != DigWallType.Shop && !(set == PropSet.Caverns && wall != DigWallType.Empty))
-                body = DigBackdrops.Wall(c, x, y, d, body);
+            Color body;
+            // The hand-drawn back wall (DigBackWalls); the stone-brick walls (cavern slate blocks, shop planks) stay as
+            // they are, and without the art loaded (tests) the procedural back walls below are used.
+            var sheet = DigArtAssets.BackWalls;
+            bool textured = sheet != null && DigBackWalls.UsesTexture(wall, GroundColumn(b));
+            if (textured)
+                body = DigBackWalls.Shade(sheet, c.BackWall, GroundColumn(b), c.Seed, x, y, d, wall != DigWallType.Empty, b.InnerBand);
+            else
+                body = wall == DigWallType.Empty ? b.Void : BackWall(c, b, set, x, y);
             if (wall == DigWallType.Shop)
                 body = ((x / 4 + y / 3) & 1) == 0 ? new Color(48, 42, 56) : new Color(42, 36, 50); // plank floor tiles of a shop room
             if (d <= 5)
-                body = DigArtMath.Mix(b.InnerBand, body, 0.55f);
+                body = DigArtMath.Mix(b.InnerBand, body, textured ? 0.7f : 0.55f);
             return body;
         }
 
@@ -292,6 +297,22 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             return rim;
         }
 
+        private static readonly Color DeepIronOutline = new Color(30, 22, 30);
+        private static readonly Color DeepIronSteel = new Color(214, 216, 232);
+
+        /// <summary>True if a 4-neighbour of host pixel (x, y) is an ore-tile nugget pixel of the same ore cell.</summary>
+        private static bool TouchesNugget(in DigShadeContext c, DigCellType cell, int atlas, int x, int y)
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                int nx = x + (k == 0 ? -1 : k == 1 ? 1 : 0), ny = y + (k == 2 ? -1 : k == 3 ? 1 : 0);
+                if (c.Cell(nx, ny) != cell) continue;
+                int flip = DigArtMath.Hash(nx >> 4, ny >> 4, c.Seed + 313) & 3;
+                if (DigArtAssets.OreAt(atlas, nx, ny, flip).A > 0) return true;
+            }
+            return false;
+        }
+
         /// <summary>Exposed ore nuggets are lifted a little so they hold up under the darkness overlay.</summary>
         private static Color Bright(Color c) => new Color(Math.Min(255, c.R * 9 / 8 + 10), Math.Min(255, c.G * 9 / 8 + 10), Math.Min(255, c.B * 9 / 8 + 10));
 
@@ -313,11 +334,25 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 int flip = DigArtMath.Hash(x >> 4, y >> 4, c.Seed + 313) & 3;
                 var px = DigArtAssets.OreAt(ore.Atlas, x, y, flip);
                 var host = b == Topsoil ? DigCellType.Dirt : DigCellType.Stone;
+                // Iron on DEEP's red rock: the rust nuggets melt into the red, so they get a dark outline (in the
+                // host rock around them and on their own edge pixels) and a steel lift.
+                bool deepIron = ore.PaysIron && b == Deep;
                 if (px.A == 0)
                 {
                     // Host rock, stained by the ore so the deposit reads as a patch from a distance.
                     var matrix = RockShade(c, b, host, x, y, d, h);
+                    if (deepIron && d <= 16 && TouchesNugget(c, cell, ore.Atlas, x, y))
+                        return DigArtMath.Mix(DeepIronOutline, matrix, d <= 9 ? 0.05f : 0.4f);
+                    if (deepIron)
+                        return d <= 16 ? DigArtMath.Mix(matrix, DeepIronOutline, d <= 9 ? 0.35f : 0.15f) : matrix; // darker bed, not more red
                     return d <= 9 ? DigArtMath.Mix(matrix, ore.Dark, 0.42f) : d <= 16 ? DigArtMath.Mix(matrix, ore.Dark, 0.2f) : matrix;
+                }
+                if (deepIron)
+                {
+                    bool rim = px.R + px.G + px.B < 230; // the tile's dark edge pixels
+                    // Steel-grey nuggets with a hot rust edge read against the red basalt (plain rust disappears in it).
+                    Color lit = rim ? DigArtMath.Mix(DeepIronOutline, px, 0.25f) : DigArtMath.Mix(Bright(px), DeepIronSteel, 0.55f);
+                    return d <= 9 ? lit : DigArtMath.Mix(lit, Rock, d <= 16 ? 0.4f : 0.65f);
                 }
                 return d <= 9 ? Bright(px) : DigArtMath.Mix(px, Rock, d <= 16 ? 0.5f : 0.7f);
             }
