@@ -16,9 +16,20 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// </summary>
     public class DigLightingSystem
     {
+        private float _magmaRefresh;
+        private World _magmaWorld;
+
         public void Update(World world, float deltaTime)
         {
             if (!DigWorldUtils.TryGetWorld(world, out _, out var map)) return;
+            // Magma lights shine only while their magma is exposed (DigMagmaLights); a new world refreshes at once.
+            _magmaRefresh -= deltaTime;
+            if (_magmaRefresh <= 0f || !ReferenceEquals(_magmaWorld, world))
+            {
+                _magmaRefresh = DigMagmaLights.RefreshSeconds;
+                _magmaWorld = world;
+                DigMagmaLights.Refresh(world, map);
+            }
             float zoom = 4f;
             foreach (var e in world.Query<CameraComponent>()) { zoom = world.GetComponent<CameraComponent>(e).Zoom; break; }
 

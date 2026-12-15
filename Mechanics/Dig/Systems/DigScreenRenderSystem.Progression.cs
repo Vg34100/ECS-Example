@@ -72,7 +72,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var biome = DigShiftRules.Biomes[DigShortcuts.StartBiome(meta)];
             string start = $"START: {biome.Name}";
             _ui.Text(start, new Vector2(startAt.X + 12, startAt.Y + 7), any ? biome.Accent : DigUiPalette.Dim, DigUiPainter.FitScale(start, startAt.Width - 24, 2));
-            _ui.Text(any ? (DigPrompts.Pad ? "D-PAD LEFT / RIGHT: CHANGE" : "A / D: CHANGE") : "NO SHORTCUTS YET", new Vector2(startAt.X + 12, startAt.Y + 27), DigUiPalette.Dim, 1);
+            if (any)
+            {
+                var change = DigPrompts.ChooseSideways(DigPrompts.Pad, "CHANGE");
+                _ui.Prompts(new[] { change }, new Vector2(startAt.X + 12 + DigUiPainter.PromptWidth(change, 1) / 2f, startAt.Y + 30), DigUiPalette.Dim, 1);
+            }
+            else _ui.Text("NO SHORTCUTS YET", new Vector2(startAt.X + 12, startAt.Y + 27), DigUiPalette.Dim, 1);
         }
 
         private static string WhereFrom(DigLicense license)

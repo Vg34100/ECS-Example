@@ -120,12 +120,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             foreach (var p in map.Bats) DigRunFactory.SpawnBat(world, p, toughness);
             foreach (var p in map.Crawlers) DigRunFactory.SpawnCrawler(world, p, random.Next(2) == 0 ? -1 : 1, toughness);
             foreach (var p in map.Burrowers) DigRunFactory.SpawnBurrower(world, p, toughness);
-            foreach (var p in map.MagmaGlows)
-            {
-                var glow = world.CreateEntity();
-                world.AddComponent(glow, new PositionComponent(p.X, p.Y));
-                world.AddComponent(glow, new LightSourceComponent(26f, 0.75f, 0.2f));
-            }
+            foreach (var p in map.MagmaGlows) DigMagmaLights.Spawn(world, p); // lit only while exposed
             if (map.Nest.HasValue) DigRunFactory.SpawnNestHeart(world, map.Nest.Value + new Vector2(0, 4), toughness);
             foreach (var p in map.ExtraNests) DigRunFactory.SpawnNestHeart(world, p + new Vector2(0, 4), toughness);
             foreach (var pocket in map.Pockets) DigCritterFactory.SpawnPocket(world, pocket);

@@ -49,16 +49,29 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var state = ShopState(meta, u);
                 _ui.Plate(r, 1f, sel ? new Color(74, 58, 42) : state.locked ? new Color(32, 32, 36) : (Color?)null, rivets: false);
                 if (sel) _ui.Frame(r, DigUiPalette.Orange, 3);
-                _ui.Text(u.Name, new Vector2(r.X + 10, r.Y + 9), sel ? DigUiPalette.Hazard : state.locked ? DigUiPalette.Dim : DigUiPalette.Ink, DigUiPainter.FitScale(u.Name, r.Width - 20, 2));
-                var well = new Rectangle(r.X + 10, r.Y + 30, 50, 50);
+                // Full cards up to 9 items; with more the grid packs shorter (and narrower) cards: a smaller icon
+                // well, the description only while there is room for it (the detail panel always has it).
+                bool compact = r.Height < 110;
+                _ui.Text(u.Name, new Vector2(r.X + 10, r.Y + (compact ? 7 : 9)), sel ? DigUiPalette.Hazard : state.locked ? DigUiPalette.Dim : DigUiPalette.Ink, DigUiPainter.FitScale(u.Name, r.Width - 20, 2));
+                int wellSize = compact ? 34 : 50;
+                var well = new Rectangle(r.X + 10, r.Y + (compact ? 25 : 30), wellSize, wellSize);
                 _ui.Inset(well);
-                UpgradeIcon(u, well.Center, 36, state.locked ? 0.35f : 1f);
+                UpgradeIcon(u, well.Center, compact ? 24 : 36, state.locked ? 0.35f : 1f);
                 if (state.locked) Padlock(new Point(well.Right - 13, well.Bottom - 15), 2, DigUiPalette.Bad);
-                Pips(new Point(r.X + 70, r.Y + 32), meta.RankOf(u.Id), u.MaxRank, 12);
-                var lines = DigPixelFont.Wrap(u.Description.ToUpperInvariant(), r.Width - 80, 1);
-                for (int l = 0; l < lines.Count && l < 3; l++) _ui.Text(lines[l], new Vector2(r.X + 70, r.Y + 50 + l * 10), DigUiPalette.Dim, 1);
-                _ui.Rect(new Rectangle(r.X + 8, r.Bottom - 30, r.Width - 16, 2), DigUiPalette.SteelDark);
-                _ui.TextRight(state.text, new Vector2(r.Right - 10, r.Bottom - 22), state.color, DigUiPainter.FitScale(state.text, r.Width - 20, 2));
+                int pip = compact ? 10 : 12;
+                Pips(new Point(well.Right + 10, well.Y + 2), meta.RankOf(u.Id), u.MaxRank, Math.Min(pip, (r.Right - well.Right - 20) / Math.Max(1, u.MaxRank) - 4));
+                int textW = r.Right - well.Right - 20;
+                int maxLines = compact ? (textW >= 110 ? 2 : 0) : 3;
+                var lines = DigPixelFont.Wrap(u.Description.ToUpperInvariant(), compact ? textW - 18 : textW, 1);
+                for (int l = 0; l < lines.Count && l < maxLines; l++)
+                {
+                    string line = lines[l];
+                    if (l == maxLines - 1 && lines.Count > maxLines) line = line.TrimEnd(',', '.', ' ') + "..."; // cut short: the detail panel has it all
+                    _ui.Text(line, new Vector2(well.Right + 10, well.Y + pip + 8 + l * 10), DigUiPalette.Dim, 1);
+                }
+                int footer = compact ? 24 : 30;
+                _ui.Rect(new Rectangle(r.X + 8, r.Bottom - footer, r.Width - 16, 2), DigUiPalette.SteelDark);
+                _ui.TextRight(state.text, new Vector2(r.Right - 10, r.Bottom - footer + 8), state.color, DigUiPainter.FitScale(state.text, r.Width - 20, 2));
             }
 
             // Detail: the wallet and the selected item.
@@ -261,8 +274,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
             int standing = DigMilestones.Standing(meta);
             _ui.Font.Draw(_batch, $"{DigMilestones.HubName(standing)}  /  {DigMilestones.StandingName(standing)}", new Vector2(s.X + 28, s.Y + 42), DigUiPalette.Amber, 2);
             _ui.Font.DrawRight(_batch, $"IRON {meta.Iron}   RELICS {meta.Relics}", new Vector2(s.Right - 28, s.Y + 42), DigUiPalette.Amber, 2);
+            // One column (up to ~15 items) keeps the ITEM / RANK / PRICE table; past that the list splits into
+            // columns with no rank column (the detail panel shows the rank).
+            bool table = DigUpgrades.All.Count == 0 || DigMenus.Row(DigScreen.Hub, 0, DigFrontStyle.B).Width > 400;
             _ui.Font.Draw(_batch, "ITEM", new Vector2(124, 128), DigUiPalette.AmberDim, 1);
-            _ui.Font.Draw(_batch, "RANK", new Vector2(390, 128), DigUiPalette.AmberDim, 1);
+            if (table) _ui.Font.Draw(_batch, "RANK", new Vector2(390, 128), DigUiPalette.AmberDim, 1);
             _ui.Font.DrawRight(_batch, "PRICE", new Vector2(640, 128), DigUiPalette.AmberDim, 1);
             for (int i = 0; i < DigUpgrades.All.Count; i++)
             {
@@ -272,13 +288,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var state = ShopState(meta, u);
                 Color ink = sel ? TermBack : state.locked ? DigUiPalette.AmberDim : DigUiPalette.Amber;
                 if (sel) _ui.Rect(r, DigUiPalette.Amber);
-                UpgradeIcon(u, new Point(r.X + 18, r.Center.Y), 20, 1f, ink);
-                _ui.Font.Draw(_batch, u.Name, new Vector2(r.X + 40, r.Center.Y - 7), ink, 2);
-                int rank = meta.RankOf(u.Id);
-                for (int p = 0; p < u.MaxRank; p++)
-                    _ui.Rect(new Rectangle(r.X + 278 + p * 14, r.Center.Y - 6, 10, 12), p < rank ? ink : (sel ? TermBack * 0.5f : TermLine));
+                UpgradeIcon(u, new Point(r.X + 18, r.Center.Y), Math.Min(20, r.Height - 2), 1f, ink);
                 string price = state.locked ? "LOCKED" : state.maxed ? "MAX" : state.text;
-                _ui.Font.DrawRight(_batch, price, new Vector2(r.Right - 12, r.Center.Y - 7), sel ? TermBack : state.locked ? DigUiPalette.AmberDim : state.afford ? DigUiPalette.Amber : DigUiPalette.Bad, 2);
+                int priceW = (int)DigPixelFont.Measure(price, 2).X;
+                int nameRoom = (table ? 278 : r.Width - priceW - 24) - 40 - 8;
+                _ui.Font.Draw(_batch, u.Name, new Vector2(r.X + 40, r.Center.Y - 7), ink, DigUiPainter.FitScale(u.Name, nameRoom, 2));
+                int rank = meta.RankOf(u.Id);
+                int pipH = Math.Min(12, r.Height - 6);
+                if (table)
+                    for (int p = 0; p < u.MaxRank; p++)
+                        _ui.Rect(new Rectangle(r.X + 278 + p * 14, r.Center.Y - pipH / 2, 10, pipH), p < rank ? ink : (sel ? TermBack * 0.5f : TermLine));
+                _ui.Font.DrawRight(_batch, price, new Vector2(r.Right - 12, r.Center.Y - 7), sel ? TermBack : state.locked ? DigUiPalette.AmberDim : state.maxed || state.afford ? DigUiPalette.Amber : DigUiPalette.Bad, 2);
             }
             TerminalOption(DigMenus.Row(DigScreen.Hub, DigMenus.HubTunnelIndex, DigFrontStyle.B), DigShortcuts.Open(meta) ? "TUNNELLER" : "TUNNELLER (LOCKED)", screen.MenuIndex == DigMenus.HubTunnelIndex, screen.ScreenTime);
             string startAt = meta.Shortcuts > 0 ? $"START: {DigShiftRules.Biomes[DigShortcuts.StartBiome(meta)].Name} <>" : "START: TOPSOIL";
@@ -343,12 +363,24 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var state = ShopState(meta, u);
                 _ui.Rect(r, sel ? new Color(34, 26, 20) : new Color(18, 18, 22));
                 if (sel) _ui.Frame(r, DigUiPalette.Orange, 3);
-                UpgradeIcon(u, new Point(r.Center.X, r.Y + 24), 32, state.locked ? 0.3f : 1f);
+                // Up to 9 items: big tiles with names that wrap. More: shorter tiles, a smaller icon and one name line.
+                bool compact = r.Height < 90;
+                UpgradeIcon(u, new Point(r.Center.X, r.Y + (compact ? 17 : 24)), compact ? 22 : 32, state.locked ? 0.3f : 1f);
                 if (state.locked) Padlock(new Point(r.Right - 22, r.Y + 8), 2, DigUiPalette.Dim);
-                // Names at one size: long ones wrap to two lines instead of shrinking.
-                var nameLines = DigPixelFont.Wrap(u.Name, r.Width - 8, 2);
-                for (int l = 0; l < nameLines.Count && l < 2; l++)
-                    _ui.TextCentered(nameLines[l], new Vector2(r.Center.X, r.Y + (nameLines.Count > 1 ? 50 + l * 16 : 58)), state.locked ? DigUiPalette.Dim : DigUiPalette.Ink, 2, false);
+                Color nameInk = state.locked ? DigUiPalette.Dim : DigUiPalette.Ink;
+                if (compact)
+                {
+                    var nameLines = DigPixelFont.Wrap(u.Name, r.Width - 10, 1);
+                    if (DigPixelFont.Measure(u.Name, 2).X <= r.Width - 10) _ui.TextCentered(u.Name, new Vector2(r.Center.X, r.Y + 40), nameInk, 2, false);
+                    else for (int l = 0; l < nameLines.Count && l < 2; l++) _ui.TextCentered(nameLines[l], new Vector2(r.Center.X, r.Y + (nameLines.Count > 1 ? 36 + l * 10 : 40)), nameInk, 1, false);
+                }
+                else
+                {
+                    // Names at one size: long ones wrap to two lines instead of shrinking.
+                    var nameLines = DigPixelFont.Wrap(u.Name, r.Width - 8, 2);
+                    for (int l = 0; l < nameLines.Count && l < 2; l++)
+                        _ui.TextCentered(nameLines[l], new Vector2(r.Center.X, r.Y + (nameLines.Count > 1 ? 50 + l * 16 : 58)), nameInk, 2, false);
+                }
                 int rank = meta.RankOf(u.Id);
                 for (int p = 0; p < u.MaxRank; p++) _ui.Rect(new Rectangle(r.X + 8 + p * 10, r.Bottom - 12, 8, 4), p < rank ? DigUiPalette.Orange : DigUiPalette.SteelDark);
                 string tag = state.locked ? "LOCKED" : state.maxed ? "MAX" : state.text.Split(' ')[0];
@@ -358,7 +390,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DigShortcuts.Open(meta) ? (DigShortcuts.Project(meta) is DigShortcut proj ? $"{proj.Name}: {meta.TunnelGold}/{proj.Gold}G" : "NOTHING TO DIG") : "OPENS WITH THE WORK CREW",
                 screen.MenuIndex == DigMenus.HubTunnelIndex, DigShortcuts.Open(meta));
             CutawayTile(DigMenus.Row(DigScreen.Hub, DigMenus.HubStartAtIndex, DigFrontStyle.C), "START AT",
-                meta.Shortcuts > 0 ? $"{DigShiftRules.Biomes[DigShortcuts.StartBiome(meta)].Name}  (LEFT/RIGHT)" : "TOPSOIL (NO SHORTCUTS)",
+                meta.Shortcuts > 0 ? $"< {DigShiftRules.Biomes[DigShortcuts.StartBiome(meta)].Name} >" : "TOPSOIL (NO SHORTCUTS)",
                 screen.MenuIndex == DigMenus.HubStartAtIndex, meta.Shortcuts > 0);
             BigButton(DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex, DigFrontStyle.C), "START SHIFT", screen.MenuIndex == DigMenus.HubStartIndex);
             MinimalRow(DigMenus.Row(DigScreen.Hub, DigMenus.HubTitleIndex, DigFrontStyle.C), "BACK TO TITLE", screen.MenuIndex == DigMenus.HubTitleIndex);

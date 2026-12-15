@@ -297,7 +297,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 var r = DigHudLayout.Prompt;
                 _ui.Plate(r, rivets: false);
                 _ui.Hazard(new Rectangle(r.X + 2, r.Y + 2, 6, r.Height - 4));
-                _ui.Key(new Rectangle(r.X + 16, r.Y + 10, 36, 36), string.IsNullOrEmpty(prompt.KeyText) ? "F" : prompt.KeyText);
+                string key = string.IsNullOrEmpty(prompt.KeyText) ? DigPrompts.Interact(DigPrompts.Pad).Key : prompt.KeyText;
+                if (DigPrompts.IsPadButton(key)) _ui.PromptGlyph(key, new Point(r.X + 18, r.Y + 17), 3);
+                else _ui.Key(new Rectangle(r.X + 16, r.Y + 10, 36, 36), key);
                 float width = r.Right - (r.X + 62) - 10;
                 string action = (prompt.ActionText ?? string.Empty).ToUpperInvariant();
                 string detail = (prompt.DetailText ?? string.Empty).ToUpperInvariant();
@@ -369,7 +371,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                     _ui.TextCentered($"{cost} GOLD", price.Center.ToVector2(), afford ? DigUiPalette.Gold : DigUiPalette.Bad, 2);
                 }
             }
-            _ui.TextCentered("A/D CHOOSE    F BUY    ESC LEAVE", new Vector2(r.Center.X, r.Bottom - 20), DigUiPalette.Dim, 2);
+            _ui.Prompts(DigPrompts.Shop(DigPrompts.Pad), new Vector2(r.Center.X, r.Bottom - 20), DigUiPalette.Dim, 2);
         }
 
         private void Manifest(UISelectionMenuComponent menu)
@@ -447,7 +449,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             var rows = DigLiftPanel.Choices(level);
             for (int i = 0; i < rows.Count; i++)
                 _ui.MenuRow(DigLiftPanel.Row(level, i), DigLiftPanel.Label(rows[i], level, dig.Gold + bonus, dig.Gold), i == level.PanelIndex);
-            _ui.TextCentered("W/S  ENTER TO CHOOSE    ESC TO CLOSE", new Vector2(f.Center.X, f.Bottom - 16), DigUiPalette.Dim, 1);
+            _ui.Prompts(DigPrompts.LiftPanel(DigPrompts.Pad), new Vector2(f.Center.X, f.Bottom - 16), DigUiPalette.Dim, 1);
             if (level.PanelNoticeTime > 0f && !string.IsNullOrEmpty(level.PanelNotice))
                 Notice(level.PanelNotice.ToUpperInvariant(), f.Bottom + 24, Math.Min(1f, level.PanelNoticeTime * 2f));
         }
@@ -482,13 +484,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             {
                 if (!world.GetComponent<DigDepositPointComponent>(e).IsSurface) continue;
                 var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(3, 5);
-                if (aids.ShowLift(Vector2.Distance(at, playerCenter), reasonToGo)) Marker(world, at, new Color(140, 255, 215), "LIFT");
+                if (aids.ShowLift(Vector2.Distance(at, playerCenter), reasonToGo)) Marker(world, at, new Color(140, 255, 215), "LIFT", DigAidRules.LiftChevronOnScreen);
             }
             // Shift lifts (the exit of a level): near, from a ping or with the compass.
             foreach (var e in world.Query<DigLiftComponent, PositionComponent>())
             {
                 var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 7);
-                if (aids.ShowLift(Vector2.Distance(at, playerCenter), dig.CarryingRelic)) Marker(world, at, new Color(140, 255, 215), "LIFT");
+                if (aids.ShowLift(Vector2.Distance(at, playerCenter), dig.CarryingRelic)) Marker(world, at, new Color(140, 255, 215), "LIFT", DigAidRules.LiftChevronOnScreen);
             }
         }
 
@@ -542,11 +544,15 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             }
         }
 
-        private void Marker(World world, Vector2 worldPoint, Color color, string label)
+        /// <summary>A marker: a bobbing chevron over the thing while it is inside the marker area (only when
+        /// <paramref name="chevronOnScreen"/>), else an edge arrow pointing at it.</summary>
+        private void Marker(World world, Vector2 worldPoint, Color color, string label, bool chevronOnScreen = true)
         {
             var screen = CameraSystem.WorldToScreen(world, worldPoint);
             var area = _markerArea;
-            if (area.Contains(screen.ToPoint()))
+            var shape = DigAidRules.MarkerShape(area, screen, chevronOnScreen);
+            if (shape == DigMarkerShape.None) return; // e.g. a lift in view: its cage, lamp and glow speak for themselves
+            if (shape == DigMarkerShape.Chevron)
             {
                 int bob = (int)MathF.Round((float)Math.Sin(Environment.TickCount64 / 180.0) * 3f);
                 var at = screen + new Vector2(0, -30 + bob);
