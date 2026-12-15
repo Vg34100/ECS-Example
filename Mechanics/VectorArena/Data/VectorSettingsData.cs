@@ -36,6 +36,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public float ChromaticOffset { get; set; } = 0.75f;
         public float VignetteStrength { get; set; } = 0.18f;
         public bool Fullscreen { get; set; } = false;
+        /// <summary>Settings > Input > Confine Mouse: keep the cursor in the window during play when windowed (fullscreen always does). Missing in older files = on.</summary>
+        public bool ConfineMouse { get; set; } = true;
 
         // Controls
         /// <summary>Legacy, unused: see <see cref="Bindings"/>.</summary>

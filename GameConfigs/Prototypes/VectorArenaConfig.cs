@@ -79,6 +79,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             // Display: resizable window, F11 / Alt+Enter fullscreen (persisted), Settings > Display.
             game.EnableDisplayOptions();
             game.FullscreenToggled = fullscreen => { VectorSaveService.Settings.Fullscreen = fullscreen; VectorSaveService.SaveSettings(); };
+            // Mouse stays in the window during live play (always fullscreen; windowed per Settings > CONFINE MOUSE).
+            game.CursorConfineSetting = () => VectorSaveService.Settings.ConfineMouse;
+            game.CursorGameplayActive = w => !UIStateUtils.IsGameplayBlocked(w) && !ArenaPauseSystem.IsPaused(w);
             // First: which device the player is using (prompts show "Q" or "RB" from it).
             systemManager.AddSystem(new ECS_Base.Mechanics.Input.InputDeviceTrackerSystem());
             var metaSystem = new ArenaMetaSystem(game.Exit, game.SetFullscreen);

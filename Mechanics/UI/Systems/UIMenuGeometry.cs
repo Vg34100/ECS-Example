@@ -128,7 +128,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         }
 
         // Settings panel: section headings, then rows with a label on the left and a value widget on the right.
-        public const int SettingsTop = 84, SettingsRowHeight = 29, SettingsSectionHeight = 24, SettingsWidth = 760;
+        public const int SettingsTop = 70, SettingsRowHeight = 28, SettingsSectionHeight = 24, SettingsWidth = 760;
 
         private static bool HasSection(string[] sections, int index) =>
             sections != null && index < sections.Length && !string.IsNullOrEmpty(sections[index]);

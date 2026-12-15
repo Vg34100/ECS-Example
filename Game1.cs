@@ -39,6 +39,20 @@ namespace ECS_Base
         /// <summary>Set when the prototype ships as its own game: no test-bed quit/restart keys.</summary>
         private readonly IGameIdentity _identity;
         private bool _debugDumpWritten;
+        // Dev display trail: frame hitches (a late frame is when a borderless-fullscreen present is most likely to show a torn image).
+        private readonly System.Diagnostics.Stopwatch _frameClock = new System.Diagnostics.Stopwatch();
+        private int _gen2AtLastFrame;
+        private bool _restartedSinceDraw;
+        private readonly CursorConfinement _cursor;
+
+        /// <summary>Windowed-mode "confine mouse" choice (fullscreen always confines). Prototypes point it at their setting.</summary>
+        public System.Func<bool> CursorConfineSetting { get; set; } = () => true;
+
+        /// <summary>
+        /// Is live play running (no menu / pause / title / results)? The cursor is only confined then.
+        /// Default: no gameplay-blocking UI (UIStateUtils). Reset on restart: configs set it in Initialize.
+        /// </summary>
+        public System.Func<World, bool> CursorGameplayActive { get; set; }
 
         /// <summary>Every prototype is laid out for this frame; larger windows/fullscreen show it scaled and letterboxed.</summary>
         public const int VirtualWidth = 1280, VirtualHeight = 720;
@@ -76,6 +90,8 @@ namespace ECS_Base
             _graphics.PreferredBackBufferHeight = VirtualHeight;
             Content.RootDirectory = "Content";
             Window.ClientSizeChanged += OnClientSizeChanged;
+            _cursor = new CursorConfinement(new SdlCursorGrab(() => Window.Handle));
+            Deactivated += (_, _) => _cursor.Release(); // alt-tab never keeps the cursor
             if (DevMode.Enabled)
             {
                 DisplayDiagnostics.LogPath = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "debug.txt");
@@ -113,29 +129,67 @@ namespace ECS_Base
             Window.AllowUserResizing = true;
         }
 
-        /// <summary>Borderless fullscreen at the desktop resolution, or back to a 1280x720 window. No-op in autoplay.</summary>
+        /// <summary>How fullscreen is made (Program sets it from --borderless-window). See <see cref="FullscreenStyle"/>.</summary>
+        public static FullscreenStyle FullscreenStyle { get; set; } = FullscreenStyle.Desktop;
+        private Point _windowedPosition;
+
+        /// <summary>Borderless fullscreen at the resolution of the monitor the window is on, or back to a 1280x720 window. No-op in autoplay.</summary>
         public void SetFullscreen(bool fullscreen)
         {
             if (_playtest != null || fullscreen == _isFullscreen) return;
             _isFullscreen = fullscreen;
+            var primary = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
             if (fullscreen)
             {
-                var mode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                _windowedPosition = Window.Position;
+                // The window's own monitor, not the primary one: SDL fullscreen covers the monitor the window is on.
+                var bounds = WindowDisplay.ChooseFullscreenBounds(WindowDisplay.DisplayBoundsOf(Window.Handle), new Point(primary.Width, primary.Height));
                 _graphics.HardwareModeSwitch = false; // desktop ("borderless") fullscreen, no mode change
-                _graphics.PreferredBackBufferWidth = mode.Width;
-                _graphics.PreferredBackBufferHeight = mode.Height;
-                _graphics.IsFullScreen = true;
+                _graphics.PreferredBackBufferWidth = bounds.Width;
+                _graphics.PreferredBackBufferHeight = bounds.Height;
+                if (FullscreenStyle == FullscreenStyle.BorderlessWindow)
+                {
+                    Window.IsBorderless = true;
+                    _graphics.IsFullScreen = false;
+                }
+                else _graphics.IsFullScreen = true;
+                ApplyDisplayChange();
+                if (FullscreenStyle == FullscreenStyle.BorderlessWindow) Window.Position = bounds.Location;
             }
             else
             {
                 _graphics.IsFullScreen = false;
+                if (FullscreenStyle == FullscreenStyle.BorderlessWindow) Window.IsBorderless = false;
                 _graphics.PreferredBackBufferWidth = VirtualWidth;
                 _graphics.PreferredBackBufferHeight = VirtualHeight;
+                ApplyDisplayChange();
+                if (FullscreenStyle == FullscreenStyle.BorderlessWindow) Window.Position = _windowedPosition;
             }
+            ResyncBackBufferToWindow("fullscreen");
+            DisplayDiagnostics.Note($"fullscreen {(fullscreen ? "on" : "off")} ({FullscreenStyle}): back buffer {DescribeBackBuffer()}");
+        }
+
+        private void ApplyDisplayChange()
+        {
             _applyingDisplayChange = true;
             try { _graphics.ApplyChanges(); }
             finally { _applyingDisplayChange = false; }
-            DisplayDiagnostics.Note($"fullscreen {(fullscreen ? "on" : "off")}: back buffer {DescribeBackBuffer()}");
+        }
+
+        /// <summary>
+        /// Fullscreen only: if the window's client area and the back buffer disagree (second monitor of another size,
+        /// DPI or taskbar change), size the back buffer to the window instead of drawing a mis-sized frame.
+        /// </summary>
+        private void ResyncBackBufferToWindow(string reason)
+        {
+            if (!_isFullscreen || GraphicsDevice == null) return;
+            var pp = GraphicsDevice.PresentationParameters;
+            var client = Window.ClientBounds;
+            if (!WindowDisplay.NeedsBackBufferResync(new Point(pp.BackBufferWidth, pp.BackBufferHeight), client)) return;
+            DisplayDiagnostics.Note($"{reason}: back buffer {pp.BackBufferWidth}x{pp.BackBufferHeight} != window {client.Width}x{client.Height}, resizing");
+            _graphics.PreferredBackBufferWidth = client.Width;
+            _graphics.PreferredBackBufferHeight = client.Height;
+            ApplyDisplayChange();
         }
 
         private string DescribeBackBuffer()
@@ -147,15 +201,14 @@ namespace ECS_Base
 
         private void OnClientSizeChanged(object sender, System.EventArgs args)
         {
-            if (_applyingDisplayChange || _isFullscreen || _playtest != null) return;
+            if (_applyingDisplayChange || _playtest != null) return;
+            if (_isFullscreen) { ResyncBackBufferToWindow("fullscreen window resized"); return; }
             var bounds = Window.ClientBounds;
             if (bounds.Width <= 0 || bounds.Height <= 0) return; // minimised
             if (bounds.Width == _graphics.PreferredBackBufferWidth && bounds.Height == _graphics.PreferredBackBufferHeight) return;
             _graphics.PreferredBackBufferWidth = bounds.Width;
             _graphics.PreferredBackBufferHeight = bounds.Height;
-            _applyingDisplayChange = true;
-            try { _graphics.ApplyChanges(); }
-            finally { _applyingDisplayChange = false; }
+            ApplyDisplayChange();
             DisplayDiagnostics.Note($"window resized: back buffer {DescribeBackBuffer()}");
         }
 
@@ -179,6 +232,7 @@ namespace ECS_Base
 
         protected override void OnExiting(object sender, System.EventArgs args)
         {
+            _cursor.Release();
             _playtest?.Dispose();
             ECS_Base.Mechanics.Audio.Music.ProceduralMusicPlayer.DisposeAll();
             base.OnExiting(sender, args);
@@ -207,6 +261,7 @@ namespace ECS_Base
             SpriteSystem = null;
             _uiSystem = null;
 
+            CursorGameplayActive = null;
             var afterRestart = _afterRestart;
             _afterRestart = null;
             // Only the world and the render stack: base.Initialize() (MonoGame) also re-applies the screen mode (SDL window
@@ -214,6 +269,7 @@ namespace ECS_Base
             BuildWorld();
             LoadContent();
             DisplayDiagnostics.Note("restart");
+            _restartedSinceDraw = true;
             afterRestart?.Invoke(_world);
             System.Console.WriteLine($"[restart] {restartTimer.ElapsedMilliseconds} ms");
         }
@@ -437,6 +493,7 @@ namespace ECS_Base
 
             _previousKeyboardState = keyboard;
             _previousGamePadState = gamePad;
+            UpdateCursorConfinement();
 
             if (_playtest != null)
             {
@@ -451,6 +508,7 @@ namespace ECS_Base
         {
             bool usePresentationFilter = TryGetPresentationFilter(out var filter) && _presentationEffect != null;
             var pp = GraphicsDevice.PresentationParameters;
+            if (DisplayDiagnostics.Enabled) NoteHitch();
             if (DisplayDiagnostics.Enabled && (pp.BackBufferWidth != _loggedBackBuffer.X || pp.BackBufferHeight != _loggedBackBuffer.Y))
             {
                 _loggedBackBuffer = new Point(pp.BackBufferWidth, pp.BackBufferHeight);
@@ -526,6 +584,27 @@ namespace ECS_Base
             }
 
             base.Draw(gameTime);
+        }
+
+        /// <summary>Keeps the cursor in the window during live play (see <see cref="CursorConfinement"/>).</summary>
+        private void UpdateCursorConfinement()
+        {
+            bool simulated = _playtest != null || InputDevices.Override != null;
+            bool gameplay = !simulated && (CursorGameplayActive?.Invoke(_world) ?? !UIStateUtils.IsGameplayBlocked(_world));
+            bool before = _cursor.IsConfined;
+            _cursor.Update(new CursorConfinementState(IsActive, _isFullscreen, CursorConfineSetting?.Invoke() ?? true, gameplay, simulated));
+            if (before != _cursor.IsConfined) DisplayDiagnostics.Note($"cursor {(_cursor.IsConfined ? "confined" : "released")}");
+        }
+
+        private void NoteHitch()
+        {
+            double ms = _frameClock.IsRunning ? _frameClock.Elapsed.TotalMilliseconds : 0;
+            _frameClock.Restart();
+            int gen2 = System.GC.CollectionCount(2);
+            if (ms > 100)
+                DisplayDiagnostics.Note($"hitch {ms:0} ms between frames (gen2 GCs +{gen2 - _gen2AtLastFrame}{(_restartedSinceDraw ? ", world restart" : "")}, fullscreen {_isFullscreen})");
+            _gen2AtLastFrame = gen2;
+            _restartedSinceDraw = false;
         }
 
         protected override void UnloadContent()

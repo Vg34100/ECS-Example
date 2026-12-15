@@ -18,10 +18,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         // Settings rows (screen 6), in screen order. Sections start at the rows named in SettingsSections.
         public const int SetDisplay = 0, SetUiScale = 1, SetFilters = 2, SetCurvature = 3, SetChromatic = 4, SetVignette = 5,
-            SetReducedFlashing = 6, SetMaster = 7, SetSfx = 8, SetMusic = 9, SetReactiveMusic = 10, SetMute = 11, SetControls = 12, SetReplayTutorial = 13;
-        public const int SettingsEntryCount = 14;
+            SetReducedFlashing = 6, SetMaster = 7, SetSfx = 8, SetMusic = 9, SetReactiveMusic = 10, SetMute = 11, SetConfineMouse = 12, SetControls = 13, SetReplayTutorial = 14;
+        public const int SettingsEntryCount = 15;
         public static readonly string[] SettingsSections =
-            { "DISPLAY", null, "CRT FILTER", null, null, null, "ACCESSIBILITY", "AUDIO", null, null, null, null, "INPUT", null };
+            { "DISPLAY", null, "CRT FILTER", null, null, null, "ACCESSIBILITY", "AUDIO", null, null, null, null, "INPUT", null, null };
         public static readonly Rectangle SettingsBounds = new Rectangle(0, 0, 1280, 720);
 
         // CRT slider ranges: the shader parameter at 100%. 10 steps each.
@@ -92,6 +92,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case SetMute:
                     settings.Muted = !settings.Muted;
                     VectorAudioService.Muted = settings.Muted;
+                    break;
+                case SetConfineMouse:
+                    settings.ConfineMouse = !settings.ConfineMouse; // Game1 reads it every frame (CursorConfineSetting)
                     break;
                 default:
                     return;
@@ -266,7 +269,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 "POST PROCESS", "CRT CURVATURE", "CHROMATIC FRINGE", "VIGNETTE",
                 "REDUCED FLASHING",
                 "MASTER VOLUME", "SFX VOLUME", "MUSIC VOLUME", "REACTIVE MUSIC", "MUTE AUDIO",
-                "CONTROLS", "REPLAY TUTORIAL"
+                "CONFINE MOUSE", "CONTROLS", "REPLAY TUTORIAL"
             };
             menu.SettingKinds = new[]
             {
@@ -274,7 +277,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 UISettingKind.Toggle, UISettingKind.Slider, UISettingKind.Slider, UISettingKind.Slider,
                 UISettingKind.Toggle,
                 UISettingKind.Slider, UISettingKind.Slider, UISettingKind.Slider, UISettingKind.Toggle, UISettingKind.Toggle,
-                UISettingKind.Link, UISettingKind.Link
+                UISettingKind.Toggle, UISettingKind.Link, UISettingKind.Link
             };
             menu.SettingValues = new[]
             {
@@ -282,7 +285,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 filters ? 1f : 0f, SliderStep(SetCurvature) / 10f, SliderStep(SetChromatic) / 10f, SliderStep(SetVignette) / 10f,
                 meta.ReducedFlashing ? 1f : 0f,
                 SliderStep(SetMaster) / 10f, SliderStep(SetSfx) / 10f, SliderStep(SetMusic) / 10f, settings.ReactiveMusic ? 1f : 0f, settings.Muted ? 1f : 0f,
-                0f, 0f
+                settings.ConfineMouse ? 1f : 0f, 0f, 0f
             };
             menu.SettingValueLabels = new[]
             {
@@ -290,7 +293,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 OnOff(filters), Percent(settings.CrtCurvature, CurvatureMax), Percent(settings.ChromaticOffset, ChromaticMax), Percent(settings.VignetteStrength, VignetteMax),
                 OnOff(meta.ReducedFlashing),
                 settings.Muted ? "MUTED" : $"{(int)Math.Round(settings.MasterVolume * 100)}%", $"{(int)Math.Round(settings.SfxVolume * 100)}%", $"{(int)Math.Round(settings.MusicVolume * 100)}%", OnOff(settings.ReactiveMusic), OnOff(settings.Muted),
-                "REBIND  >", ArenaTutorial.ReplayRequested ? "NEXT ARCADE RUN" : "PLAY AGAIN  >"
+                OnOff(settings.ConfineMouse), "REBIND  >", ArenaTutorial.ReplayRequested ? "NEXT ARCADE RUN" : "PLAY AGAIN  >"
             };
             menu.SettingDisabled = new[]
             {
@@ -298,7 +301,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 false, !filters, !filters, !filters,
                 false,
                 settings.Muted, settings.Muted, settings.Muted, settings.Muted, false,
-                false, false
+                false, false, false
             };
             menu.Details = new[]
             {
@@ -314,6 +317,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 "Volume of the synth soundtrack (menu, arcade and boss themes). It always sits under the effects.",
                 "The arena is the song: each enemy type brings in its own layer of the arcade theme, and kills play notes on the beat.",
                 "Silence all sound.",
+                "Keep the mouse cursor inside the window while you play (released in menus, on pause and when you switch away). Fullscreen always keeps it.",
                 "Rebind keyboard and mouse controls. The gamepad layout is fixed.",
                 ArenaTutorial.ReplayRequested
                     ? "The controls tutorial will play at the start of your next Arcade run. Confirm again to cancel."
