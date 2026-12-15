@@ -84,6 +84,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             RenderResolution.Enabled = true;
             RenderResolution.UiSampler = RenderResolution.ForceOff ? SamplerState.PointClamp : SamplerState.LinearClamp;
             game.EnableDisplayOptions();
+            game.CursorGameplayActive = w => !DigFlowSystem.BlocksGameplay(w); // mouse stays in the window during a run (not on title/hub/pause)
             DigMetaStore.UseGameSave(); // tests never get here: they keep the in-memory store
             if (_scenario.Fresh) { _scenario.Fresh = false; DigMetaStore.Current = new DigMetaState(); } // footage only: autoplay saves are a sandbox
             _scenario.ApplyToMeta(DigMetaStore.Current);

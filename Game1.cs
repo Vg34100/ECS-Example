@@ -43,6 +43,16 @@ namespace ECS_Base
         private readonly System.Diagnostics.Stopwatch _frameClock = new System.Diagnostics.Stopwatch();
         private int _gen2AtLastFrame;
         private bool _restartedSinceDraw;
+        private readonly CursorConfinement _cursor;
+
+        /// <summary>Windowed-mode "confine mouse" choice (fullscreen always confines). Prototypes point it at their setting.</summary>
+        public System.Func<bool> CursorConfineSetting { get; set; } = () => true;
+
+        /// <summary>
+        /// Is live play running (no menu / pause / title / results)? The cursor is only confined then.
+        /// Default: no gameplay-blocking UI (UIStateUtils). Reset on restart: configs set it in Initialize.
+        /// </summary>
+        public System.Func<World, bool> CursorGameplayActive { get; set; }
 
         /// <summary>Every prototype is laid out for this frame; larger windows/fullscreen show it scaled and letterboxed.</summary>
         public const int VirtualWidth = 1280, VirtualHeight = 720;
@@ -80,6 +90,8 @@ namespace ECS_Base
             _graphics.PreferredBackBufferHeight = VirtualHeight;
             Content.RootDirectory = "Content";
             Window.ClientSizeChanged += OnClientSizeChanged;
+            _cursor = new CursorConfinement(new SdlCursorGrab(() => Window.Handle));
+            Deactivated += (_, _) => _cursor.Release(); // alt-tab never keeps the cursor
             if (DevMode.Enabled)
             {
                 DisplayDiagnostics.LogPath = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "debug.txt");
@@ -220,6 +232,7 @@ namespace ECS_Base
 
         protected override void OnExiting(object sender, System.EventArgs args)
         {
+            _cursor.Release();
             _playtest?.Dispose();
             ECS_Base.Mechanics.Audio.Music.ProceduralMusicPlayer.DisposeAll();
             base.OnExiting(sender, args);
@@ -248,6 +261,7 @@ namespace ECS_Base
             SpriteSystem = null;
             _uiSystem = null;
 
+            CursorGameplayActive = null;
             var afterRestart = _afterRestart;
             _afterRestart = null;
             // Only the world and the render stack: base.Initialize() (MonoGame) also re-applies the screen mode (SDL window
@@ -479,6 +493,7 @@ namespace ECS_Base
 
             _previousKeyboardState = keyboard;
             _previousGamePadState = gamePad;
+            UpdateCursorConfinement();
 
             if (_playtest != null)
             {
@@ -569,6 +584,16 @@ namespace ECS_Base
             }
 
             base.Draw(gameTime);
+        }
+
+        /// <summary>Keeps the cursor in the window during live play (see <see cref="CursorConfinement"/>).</summary>
+        private void UpdateCursorConfinement()
+        {
+            bool simulated = _playtest != null || InputDevices.Override != null;
+            bool gameplay = !simulated && (CursorGameplayActive?.Invoke(_world) ?? !UIStateUtils.IsGameplayBlocked(_world));
+            bool before = _cursor.IsConfined;
+            _cursor.Update(new CursorConfinementState(IsActive, _isFullscreen, CursorConfineSetting?.Invoke() ?? true, gameplay, simulated));
+            if (before != _cursor.IsConfined) DisplayDiagnostics.Note($"cursor {(_cursor.IsConfined ? "confined" : "released")}");
         }
 
         private void NoteHitch()
