@@ -50,6 +50,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (DigFeedbackUtils.IsHitStopActive(world)) return;
             if (!DigWorldUtils.TryGetWorld(world, out var mapEntity, out var map)) return;
             if (DigWorldUtils.TryGetRun(world, out _, out var run) && run.Ended) return;
+            if (Playtest.DigFootageHold.IsHeld(world)) return; // footage lineup: creatures stand still
             Step(world, ref map, deltaTime, _stats, out bool carved);
             if (carved) world.AddComponent(mapEntity, map);
         }

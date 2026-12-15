@@ -167,6 +167,66 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             world.AddComponent(player.Entity, dig);
         }
 
+        /// <summary>
+        /// Footage key <c>lineup</c> (before/after stills): a 260 x 34 px stone room with all nine creatures standing on
+        /// the floor in a row, held still (<see cref="DigFootageHoldComponent"/>), the miner in the middle. Never gameplay.
+        /// </summary>
+        public static void BuildLineup(World world)
+        {
+            if (!DigWorldUtils.TryGetWorld(world, out var mapEntity, out var map)) return;
+            var player = DigCritterSystem.FindTarget(world);
+            if (!player.Exists) return;
+            int cx = Math.Clamp((int)player.Center.X, 140, map.Width - 140), floor = Math.Clamp(player.Bounds.Bottom, 60, map.Height - 40);
+            const int half = 130, height = 34;
+            int top = floor - height;
+            for (int y = top - 8; y <= floor + 8; y++)
+                for (int x = cx - half - 8; x <= cx + half + 8; x++)
+                {
+                    bool inside = x >= cx - half && x <= cx + half && y >= top && y <= floor;
+                    DigWorldUtils.SetCell(ref map, x, y, inside ? DigCellType.Empty : y > floor ? DigCellType.Bedrock : DigCellType.Stone);
+                }
+            foreach (var e in world.Query<DigEnemyComponent, PositionComponent>().ToList())
+            {
+                var at = world.GetComponent<PositionComponent>(e).Value;
+                if (MathF.Abs(at.X - cx) < half + 80 && at.Y > top - 80 && at.Y < floor + 80) world.RemoveEntity(e);
+            }
+            var kinds = new[]
+            {
+                DigEnemyKind.Grub, DigEnemyKind.Thief, DigEnemyKind.Tick, DigEnemyKind.Mimic, DigEnemyKind.Spitter,
+                DigEnemyKind.Mole, DigEnemyKind.FireBat, DigEnemyKind.Worm, DigEnemyKind.Slug,
+            };
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                float x = cx - 112 + i * 25 + (i >= 5 ? 24 : 0); // a gap in the middle for the miner
+                var kind = kinds[i];
+                var at = kind == DigEnemyKind.FireBat ? new Vector2(x, floor - 9) : kind == DigEnemyKind.Mole || kind == DigEnemyKind.Worm ? new Vector2(x, floor - 4) : new Vector2(x, floor);
+                var e = DigCritterFactory.Spawn(world, kind, at, 1f);
+                if (kind == DigEnemyKind.Tick)
+                {
+                    // Dropped: standing on the floor like the rest.
+                    world.AddComponent(e, new PositionComponent(x - 2, floor - 4));
+                    var t = world.GetComponent<DigTickComponent>(e);
+                    t.Dropped = true;
+                    t.Grounded = true;
+                    world.AddComponent(e, t);
+                }
+                DigFootageHold.PrepareForLineup(world, e, kind);
+                // Lit evenly and no first-sighting cards over the row.
+                var lamp = world.CreateEntity();
+                world.AddComponent(lamp, new PositionComponent(x, floor - 14));
+                world.AddComponent(lamp, new ECS_Base.Mechanics.Lighting.Components.LightSourceComponent(30f, 1f, 0.6f));
+                DigClaritySystem.Ensure(world);
+                if (DigClaritySystem.TryGet(world, out var clarity)) clarity.Seen?.Add(DigClarityRules.Key(kind));
+            }
+            world.AddComponent(world.CreateEntity(), new DigFootageHoldComponent());
+            world.AddComponent(mapEntity, map);
+            world.AddComponent(player.Entity, new PositionComponent(cx + 13 - 3, floor - 10));
+            var dig = world.GetComponent<DigPlayerComponent>(player.Entity);
+            dig.FallStartY = floor - 10;
+            dig.Facing = 1;
+            world.AddComponent(player.Entity, dig);
+        }
+
         private static Vector2 FloorNear(in DigWorldComponent map, Vector2 at)
         {
             int x = (int)at.X, y = (int)at.Y;
