@@ -185,13 +185,22 @@ namespace ECS_Base.Mechanics.Dig.Data
         public static RouteEstimate EstimateRoute(DigLevelResult level) =>
             EstimateRoute(level.Cells, level.Width, level.Height, level.Spawn, level.Lift + new Vector2(0, -6), 10f);
 
+        /// <summary>The cheapest pickaxe route from the spawn to the lift as body centres (px), spawn first (empty if none).
+        /// Creature placement walks it (DigThreatPlanner).</summary>
+        public static List<Vector2> RoutePath(DigLevelResult level)
+        {
+            var path = new List<Vector2>();
+            EstimateRoute(level.Cells, level.Width, level.Height, level.Spawn, level.Lift + new Vector2(0, -6), 10f, path);
+            return path;
+        }
+
         /// <summary>
         /// Dijkstra over the same 2-cell lattice as <see cref="CanReach"/>: the cheapest time from the spawn to the
         /// lift for the 6x10 body, where open moves cost run / fall / climb time and moves into solid cells cost the
         /// pickaxe's tunnelling time for the toughest cell in the body box. Bedrock and magma block. Gravity is only
         /// modelled as cheap falls and dear climbs, so it is an estimate of a player who knows the way, not a bot run.
         /// </summary>
-        public static RouteEstimate EstimateRoute(byte[] cells, int width, int height, Vector2 from, Vector2 to, float reach)
+        public static RouteEstimate EstimateRoute(byte[] cells, int width, int height, Vector2 from, Vector2 to, float reach, List<Vector2> path = null)
         {
             int nw = width / Step, nh = height / Step;
             // Toughest cell (0 = open, -1 = blocked) per body box at each lattice node.
@@ -253,6 +262,11 @@ namespace ECS_Base.Mechanics.Dig.Data
                 bool fall = n - p == nw && box[n] == 0;
                 run = fall ? run + Step : 0f;
                 result.LongestDrop = Math.Max(result.LongestDrop, run);
+            }
+            if (path != null)
+            {
+                for (int n = goal; n >= 0; n = prev[n]) path.Add(new Vector2((n % nw) * Step + BodyWidth / 2f, (n / nw) * Step + BodyHeight / 2f));
+                path.Reverse();
             }
             return result;
 

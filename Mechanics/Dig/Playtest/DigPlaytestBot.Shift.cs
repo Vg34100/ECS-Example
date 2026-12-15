@@ -29,6 +29,8 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         private bool _refilled, _healed;
         private readonly List<Vector2> _path = new List<Vector2>();
         private const int PathCell = 4;
+        private DigThiefBot _thief;
+        private float _nextTravelLog;
 
         private void StepShift(World world, float time, float dt, DigLevelComponent level, DigScreenComponent screen, BotInput input)
         {
@@ -44,6 +46,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 _levelStartPos = null;
             }
             if (screen.Paused || level.Leaving) return;
+            if (_name == "thief") { (_thief ??= new DigThiefBot()).Step(world, time - _levelStart, dt, input); return; }
 
             if (level.PanelOpen)
             {
@@ -62,6 +65,12 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             foreach (var e in world.Query<DigLiftComponent, PositionComponent>()) lift = world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 9);
 
             float onLevel = time - _levelStart;
+            if (_name == "travel" && time >= _nextTravelLog)
+            {
+                _nextTravelLog = time + 2f;
+                float hp = world.TryGetComponent<ECS_Base.Mechanics.Stats.Components.StatsComponent>(player, out var st) ? st.Health : 0f;
+                Console.WriteLine($"[dig-threat] t={onLevel:0.0} hp={hp:0.#} at ({pos.X:0},{pos.Y:0}) lift {Vector2.Distance(pos, lift):0} px");
+            }
             // Bot "reasons": detour to a visible pocket, mine it, fight its guard, leave when the rock starts to fall.
             Vector2 goal = lift;
             bool detour = false, atPocket = false, fightingGuard = false;

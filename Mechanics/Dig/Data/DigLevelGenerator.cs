@@ -17,6 +17,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         public float Richness { get; init; } = 1f;
         public int Columns { get; init; } = DigLevelGenerator.DefaultColumns;
         public int Rows { get; init; } = DigLevelGenerator.DefaultRows;
+        /// <summary>threat:new adds the route creatures (DigThreatPlanner); classic leaves the level as it was.</summary>
+        public DigThreatMode Threat { get; init; }
+        /// <summary>Which level of its biome this is (0..2): the creature counts grow with it.</summary>
+        public int LevelInBiome { get; init; }
     }
 
     /// <summary>One room of the level grid: which template went there and whether the guaranteed route crosses it.</summary>
@@ -118,6 +122,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             ClearLiftAndEntry(level); // settling may have dropped dirt into them
             ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.settle");
             DigPocketPlanner.Place(level, spec.Seed); // pockets worth a detour + the biome's new enemies (own random)
+            if (spec.Threat == DigThreatMode.New) DigThreatPlanner.Place(level, spec.Seed, spec.LevelInBiome); // creatures along the route (own random)
             ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.pockets");
             PaintWalls(level, spec.Seed);
             PlaceEnemiesAndPickups(level, random);
