@@ -34,7 +34,7 @@ namespace ECS_Base.GameConfigs.Prototypes
         private readonly DigCollapsePreference _collapse = new DigCollapsePreference();
         /// <summary>HEAVY POCKETS on/off (F8, scenario heavy:) and the tremor start (scenario tremor:), kept across level rebuilds.</summary>
         private readonly DigReasonsPreference _reasons = new DigReasonsPreference();
-        /// <summary>HUD / ambience / background variants (scenario hud:/ambient:/bg:, dev keys F9/F10/F12), kept across rebuilds.</summary>
+        /// <summary>Ambience mix on/off and back-wall variant (scenario ambient:/backwall:, dev keys F10/F12), kept across rebuilds.</summary>
         private readonly ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference _presentation = new ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference();
 
         public DigDemoConfig() : this(DigMode.Main) { }
@@ -119,11 +119,10 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigHudSystem(meta));
             systemManager.AddSystem(new DigLightingSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigArtStyleSystem(_artStyle));
-            systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigPresentationSystem(_presentation)); // HUD / ambience / background variants
+            systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigPresentationSystem(_presentation)); // ambience mix / back-wall variant
             systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigLookSystem()); // miner animation state, biome tint, burrower spray
             systemManager.AddSystem(new DigCameraSystem(screenSize)); // after the player moved: no lag
             systemManager.AddSystem(new CameraShakeSystem());
-            systemManager.AddSystem(new ECS_Base.Mechanics.Dig.Presentation.DigBackdropRenderSystem(game.GraphicsDevice, cameraSystem)); // far layers behind the terrain (bg:B|C)
             systemManager.AddSystem(new DigTerrainRenderSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(new DamageFlashSystem());
             // Over the world layers (shapes), under the HUD: darkness, then the feel particles (sparks read in the dark).

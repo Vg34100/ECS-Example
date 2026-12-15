@@ -210,6 +210,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                             else if (((x + y) & 3) != 0) continue;
                             // Additive blending here multiplies by alpha: keep alpha opaque and scale the colour.
                             float k = 0.45f * breathe;
+                            // Iron on DEEP's red basalt: rust vanishes in the red, so it glimmers steel-white and brighter.
+                            if (cellOre.PaysIron && Data.DigBiomes.At(map, y) == Data.DigBiomes.Deep)
+                            {
+                                px = DigArtMath.Mix(px, DeepIronGlimmer, 0.6f);
+                                k = 0.7f * breathe;
+                            }
                             _batch.Draw(_pixel, new Rectangle(x, y, 1, 1), new Color((byte)(px.R * k), (byte)(px.G * k), (byte)(px.B * k), (byte)255));
                         }
                     float phase = (time + (h % 997) * 0.011f) % (2.4f + (h % 7) * 0.3f);
@@ -221,6 +227,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     }
                 }
         }
+
+        private static readonly Color DeepIronGlimmer = new Color(200, 210, 236);
 
         private static bool NearAir(in DigWorldComponent map, int x, int y, int reach)
         {

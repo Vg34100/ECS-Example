@@ -10,10 +10,11 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 {
     /// <summary>
     /// Dig's hand-drawn Aseprite art (sources and PNGs in Content/Dig/Art, copied next to the exe by the csproj):
-    /// miner sheets (miner-a/b/c.png, 23 frames of 24x20, see <see cref="DigMinerSheet"/>), ground tiles (ground.png,
+    /// the miner sheet (miner.png, the orange-jumpsuit prisoner, 23 frames of 24x20, see <see cref="DigMinerSheet"/>), ground tiles (ground.png,
     /// 3x3 tiles of 32x32: column = biome, row = soil / rock / strata), ore tiles (ores.png, 16x16 per
     /// <see cref="DigOre.Atlas"/>; transparent = host rock), the glint twinkle (glint.png, 5 frames of 7x7) and the
-    /// iron/gold deposit ingots (deposits.png, 2 frames of 12x5).
+    /// iron/gold deposit ingots (deposits.png, 2 frames of 12x5) and the back-wall tiles (backwalls.png, 3x3 tiles of 32x32,
+    /// see <see cref="DigBackWallSheet"/>).
     /// Loaded once by the first <see cref="DigStyledTerrainRenderer"/> (needs a GraphicsDevice). Terrain shading reads
     /// the pixel arrays; when nothing is loaded (unit tests, missing files) every caller falls back to the old procedural
     /// look, so logic never depends on it.
@@ -34,10 +35,11 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         public static int OresWidth { get; private set; }
         public static Color[] Glint { get; private set; }
         public static Color[] Deposits { get; private set; }
+        /// <summary>Back-wall tiles (backwalls.png, see <see cref="DigBackWallSheet"/>); null = the procedural back walls.</summary>
+        public static DigBackWallSheet BackWalls { get; private set; }
 
         // Textures (drawn by the actor painter).
-        private static readonly Texture2D[] Miner = new Texture2D[3];
-        private static readonly Texture2D[] MinerFlash = new Texture2D[3];
+        private static Texture2D _miner, _minerFlash;
 
         public static string Folder => Path.Combine(AppContext.BaseDirectory, "Content", "Dig", "Art");
 
@@ -53,25 +55,24 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     (Ores, OresWidth) = Pixels(device, "ores.png");
                     (Glint, _) = Pixels(device, "glint.png");
                     (Deposits, _) = Pixels(device, "deposits.png");
-                    for (int i = 0; i < 3; i++)
-                    {
-                        Miner[i] = Load(device, "miner-" + (char)('a' + i) + ".png");
-                        MinerFlash[i] = Silhouette(device, Miner[i]);
-                    }
+                    var (walls, wallsWidth) = Pixels(device, "backwalls.png");
+                    BackWalls = new DigBackWallSheet(walls, wallsWidth);
+                    _miner = Load(device, "miner.png");
+                    _minerFlash = Silhouette(device, _miner);
                     Loaded = true;
                     Console.WriteLine("[dig-art] hand-drawn art loaded from " + Folder);
                 }
                 catch (Exception ex)
                 {
                     Ground = Ores = Glint = Deposits = null;
+                    BackWalls = null;
                     Loaded = false;
                     Console.WriteLine("[dig-art] hand-drawn art not loaded (" + ex.Message + "): procedural fallback");
                 }
             }
         }
 
-        public static Texture2D MinerSheet(DigMinerVariant variant, bool flash) =>
-            Loaded ? (flash ? MinerFlash : Miner)[(int)variant] : null;
+        public static Texture2D MinerSheet(bool flash) => Loaded ? (flash ? _minerFlash : _miner) : null;
 
         /// <summary>Ground tile pixel for biome column 0..2 and row (0 soil, 1 rock, 2 strata) at world cell (x, y).</summary>
         public static Color GroundAt(int biome, int row, int x, int y)

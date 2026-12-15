@@ -20,12 +20,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     public sealed class DigArtStylePreference
     {
         public DigArtStyleKind? Kind;
-        /// <summary>Hand-drawn miner chosen this session (F5 / scenario key miner:A|B|C). Null = the default.</summary>
-        public Sprites.DigMinerVariant? Miner;
     }
 
     /// <summary>
-    /// F6 cycles the art style (per world), F5 (dev) the hand-drawn miner variant. Keeps the actor ShapeComponents hidden while a styled renderer draws
+    /// F6 cycles the art style (per world). Keeps the actor ShapeComponents hidden while a styled renderer draws
     /// them, and shows the style name for a moment after a switch.
     /// </summary>
     public class DigArtStyleSystem
@@ -33,7 +31,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         public const float LabelSeconds = 1.6f;
         private readonly DigArtStylePreference _preference;
         private bool _wasDown;
-        private bool _wasMinerDown;
 
         public DigArtStyleSystem() : this(null) { }
 
@@ -58,20 +55,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 ShowLabel(world, kind);
             }
             _wasDown = down;
-
-            if (_preference?.Miner is Sprites.DigMinerVariant miner && Sprites.DigMinerVariants.Get(world) != miner)
-                Sprites.DigMinerVariants.Set(world, miner);
-            bool minerDown = ECS_Base.Mechanics.Core.DevMode.Enabled && InputDevices.Keyboard().IsKeyDown(Keys.F5);
-            if (minerDown && !_wasMinerDown)
-            {
-                var next = Sprites.DigMinerVariants.Next(Sprites.DigMinerVariants.Get(world));
-                Sprites.DigMinerVariants.Set(world, next);
-                if (_preference != null) _preference.Miner = next;
-                System.Console.WriteLine($"[dig-art] miner -> {Sprites.DigMinerVariants.Name(next)}");
-                foreach (var old in world.Query<DigArtStyleLabelComponent>().ToList()) world.RemoveEntity(old);
-                world.AddComponent(world.CreateEntity(), new DigArtStyleLabelComponent { TimeLeft = LabelSeconds, Text = $"MINER: {Sprites.DigMinerVariants.Name(next)}   (F5)" });
-            }
-            _wasMinerDown = minerDown;
 
             bool styled = DigArtStyles.GetActive(world).UsesStyledRenderer;
             SyncShapeVisibility(world, styled);

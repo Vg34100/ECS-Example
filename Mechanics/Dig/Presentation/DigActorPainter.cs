@@ -256,13 +256,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             }
         }
 
-        /// <summary>The hand-drawn miner (Content/Dig/Art/miner-*.png): pick baked into the frames, the other tools drawn
+        /// <summary>The hand-drawn miner (Content/Dig/Art/miner.png): pick baked into the frames, the other tools drawn
         /// at the sheet's glove point.</summary>
         private void DrawSheetMiner(World world, Entity e, IDigArtStyle style, DigPlayerComponent player, Vector2 pos, Rectangle bounds, DigMinerAnimInput input, DigMinerFrame frame, float time)
         {
-            var variant = DigMinerVariants.Get(world);
             bool flash = IsFlashing(world, e);
-            var sheet = DigArtAssets.MinerSheet(variant, flash);
+            var sheet = DigArtAssets.MinerSheet(flash);
             int index = DigMinerSheet.Frame(frame, input);
             bool left = DigMinerAnimator.FacesLeft(input, frame);
             if (frame.Pose == DigMinerPose.WallSlide && player.WallDirection != 0) left = player.WallDirection < 0;
