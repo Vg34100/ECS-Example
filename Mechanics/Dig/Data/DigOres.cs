@@ -50,7 +50,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         };
         public static readonly DigOre Copper = new DigOre
         {
-            Name = "COPPER", Cell = DigCellType.Copper, Biome = 0, GoldMultiplier = 1, // 2 before the economy pass: TOPSOIL pays little Toughness = 6, Atlas = 2,
+            Name = "COPPER", Cell = DigCellType.Copper, Biome = 0, GoldMultiplier = 1, Toughness = 6, Atlas = 2, // multiplier 2 before the economy pass: TOPSOIL pays little
             Main = new Color(208, 114, 66), Light = new Color(248, 172, 122), Dark = new Color(140, 70, 44),
         };
         public static readonly DigOre Cobalt = new DigOre

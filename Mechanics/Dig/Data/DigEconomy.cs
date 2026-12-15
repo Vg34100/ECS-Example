@@ -31,7 +31,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         // ---------------- pacing targets (the model must land inside these) ----------------
         /// <summary>A good TOPSOIL level for the calibrated player (gold, iron).</summary>
         public const int TargetTopsoilGoldMin = 150, TargetTopsoilGoldMax = 260;
-        public const int TargetTopsoilIronMin = 20, TargetTopsoilIronMax = 45;
+        public const int TargetTopsoilIronMin = 25, TargetTopsoilIronMax = 65; // iron per level barely changed: the prices went up instead
         /// <summary>Shifts to pay the first sentence (a typical player).</summary>
         public const int TargetShiftsMin = 12, TargetShiftsMax = 20;
 

@@ -29,7 +29,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>World pixels per displayed metre.</summary>
         public const float PixelsPerMetre = 8f;
 
-        public static readonly DigBiome Topsoil = new DigBiome { Name = "TOPSOIL", GoldPerCell = 1, CrystalGold = 2, GemGold = 2, IronPerCell = 1, Darkness = 0.50f, Accent = new Color(214, 160, 92) };
+        public static readonly DigBiome Topsoil = new DigBiome { Name = "TOPSOIL", GoldPerCell = 1, CrystalGold = 1, GemGold = 2, IronPerCell = 1, Darkness = 0.50f, Accent = new Color(214, 160, 92) };
         public static readonly DigBiome Caverns = new DigBiome { Name = "STONE CAVERNS", GoldPerCell = 3, CrystalGold = 5, GemGold = 8, IronPerCell = 2, Darkness = 0.66f, Accent = new Color(140, 178, 205) };
         public static readonly DigBiome Deep = new DigBiome { Name = "MAGMA DEEP", GoldPerCell = 5, CrystalGold = 7, GemGold = 14, IronPerCell = 2, Darkness = 0.76f, Accent = new Color(255, 120, 64) };
 
