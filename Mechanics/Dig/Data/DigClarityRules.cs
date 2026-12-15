@@ -160,7 +160,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         public const float FirstDropMinOffset = 26f, FirstDropMaxOffset = 60f;
 
         // ---------------- enemies ----------------
-        /// <summary>Scale, rim and anchor per enemy (half the miner's 11 px or more at 1x; guards and small ones at 2x).</summary>
+        /// <summary>Scale (of the fallback masks; the hand-drawn sheets are drawn 1:1, see DigCritterSheet), rim and anchor per enemy (half the miner's 11 px or more at 1x; guards and small ones at 2x).</summary>
         public static DigCritterLook Look(DigEnemyKind kind) => kind switch
         {
             DigEnemyKind.Grub => new DigCritterLook(2, true, DigCritterLook.Pin.Bottom),
