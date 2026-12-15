@@ -63,9 +63,11 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>Chars that rasterise to open air (markers sit in open space).</summary>
         public const string OpenChars = ".ELSRNHF*eb";
 
-        private static List<DigRoomTemplate> _all, _chunks;
-        public static IReadOnlyList<DigRoomTemplate> All => _all ??= Parse(RoomText, Width, Height);
-        public static IReadOnlyList<DigRoomTemplate> Chunks => _chunks ??= Parse(ChunkText, ChunkWidth, ChunkHeight);
+        // Lazy (thread-safe): the next shift level is generated on a background thread (DigLevelPrefetcher).
+        private static readonly Lazy<List<DigRoomTemplate>> _all = new Lazy<List<DigRoomTemplate>>(() => Parse(RoomText, Width, Height));
+        private static readonly Lazy<List<DigRoomTemplate>> _chunks = new Lazy<List<DigRoomTemplate>>(() => Parse(ChunkText, ChunkWidth, ChunkHeight));
+        public static IReadOnlyList<DigRoomTemplate> All => _all.Value;
+        public static IReadOnlyList<DigRoomTemplate> Chunks => _chunks.Value;
 
         public static bool IsOpen(char c) => OpenChars.IndexOf(c) >= 0;
         public static bool IsUncuttable(char c) => c == 'B' || c == 'm';
