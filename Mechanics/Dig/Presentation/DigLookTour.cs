@@ -106,12 +106,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             switch (screen.Screen)
             {
                 case DigScreen.Title:
-                    input.MousePosition = DigMenus.Row(DigScreen.Title, 0).Center.ToVector2() + new Vector2(0, 1);
+                    input.MousePosition = DigMenus.Row(DigScreen.Title, 0, DigFrontStyles.For(world, DigScreen.Title)).Center.ToVector2() + new Vector2(0, 1);
                     if (t > 3.2f && ((int)(t * 4)) % 4 == 0) input.Tap(Keys.Enter);
                     break;
                 case DigScreen.Hub:
-                    input.MousePosition = DigMenus.Row(DigScreen.Hub, t < 1.2f ? 0 : 2).Center.ToVector2() + new Vector2(0, (int)(t * 2) % 2);
-                    if (t > 3.8f) input.Click(DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex).Center.ToVector2());
+                    input.MousePosition = DigMenus.Row(DigScreen.Hub, t < 1.2f ? 0 : 2, DigFrontStyles.For(world, DigScreen.Hub)).Center.ToVector2() + new Vector2(0, (int)(t * 2) % 2);
+                    if (t > 3.8f) input.Click(DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex, DigFrontStyles.For(world, DigScreen.Hub)).Center.ToVector2());
                     break;
                 case DigScreen.Run:
                     StepRun(world, screen, time, deltaTime, t, input);

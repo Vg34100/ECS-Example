@@ -12,9 +12,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
     /// <summary>The back wall seen behind the miner in tunnels and caves (hand-drawn tiles, Content/Dig/Art/backwalls.png):
     /// A = natural rock face (roots, damp stone, cooled basalt), B = worked mine wall (timber shoring, rails, pipes),
-    /// C = layered strata with fossils / crystals / glowing veins. Stone-brick walls (cavern slate blocks, shop planks)
-    /// stay exactly as they are under every variant.</summary>
-    public enum DigBackWallVariant { A = 0, B = 1, C = 2 }
+    /// C = layered strata with fossils / crystals / glowing veins; Mix (default since 2026-12-15) = all three looks of
+    /// the biome in deterministic patches across the wall, so neighbouring areas differ (DigBackWalls.MixVariantAt).
+    /// Stone-brick walls (cavern slate blocks, shop planks) stay exactly as they are under every variant.</summary>
+    public enum DigBackWallVariant { A = 0, B = 1, C = 2, Mix = 3 }
 
     /// <summary>The presentation choices of a world (one entity; missing = defaults).</summary>
     public struct DigPresentationComponent
@@ -23,7 +24,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         public DigBackWallVariant BackWall;
     }
 
-    /// <summary>Choices made this session (scenario keys ambient:/backwall:, dev keys F10/F12), kept by the config
+    /// <summary>Choices made this session (scenario keys ambient:/backwall:A|B|C|mix, dev keys F10/F12), kept by the config
     /// across Dig's per-screen world rebuilds.</summary>
     public sealed class DigPresentationPreference
     {
@@ -51,7 +52,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     public static class DigPresentation
     {
         public const DigAmbientMode DefaultAmbient = DigAmbientMode.Mix;
-        public const DigBackWallVariant DefaultBackWall = DigBackWallVariant.C;
+        public const DigBackWallVariant DefaultBackWall = DigBackWallVariant.Mix;
 
         public static DigPresentationComponent Get(World world)
         {
@@ -91,6 +92,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         {
             DigBackWallVariant.B => "BACK WALL B: WORKED MINE",
             DigBackWallVariant.C => "BACK WALL C: STRATA",
+            DigBackWallVariant.Mix => "BACK WALL: MIX (A/B/C PATCHES)",
             _ => "BACK WALL A: ROCK FACE",
         };
     }

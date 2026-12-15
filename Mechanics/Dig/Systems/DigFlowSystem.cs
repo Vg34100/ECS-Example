@@ -101,12 +101,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public void Step(World world, ref DigScreenComponent screen, MenuInput input)
         {
             var meta = _meta();
+            var style = DigFrontStyles.For(world, screen.Screen);
             switch (screen.Screen)
             {
-                case DigScreen.Title: StepTitle(ref screen, input); break;
-                case DigScreen.Hub: StepHub(ref screen, input, meta); break;
+                case DigScreen.Title: StepTitle(ref screen, input, meta, style); break;
+                case DigScreen.Hub: StepHub(ref screen, input, meta, style); break;
                 case DigScreen.Run: StepRun(world, ref screen, input, meta); break;
-                case DigScreen.Summary: StepSummary(world, ref screen, input, meta); break;
+                case DigScreen.Summary: StepSummary(world, ref screen, input, meta, style); break;
                 case DigScreen.Win: StepWin(ref screen, input, meta); break;
             }
         }
@@ -124,20 +125,62 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return screen.MenuIndex;
         }
 
-        private void StepTitle(ref DigScreenComponent screen, MenuInput input)
+        /// <summary>Like <see cref="Navigate"/>, but arrows move to the nearest row on screen in that direction (grids).</summary>
+        private static int NavigateSpatial(ref DigScreenComponent screen, MenuInput input, int count, Func<int, Rectangle> row, out bool clicked)
         {
-            int index = Navigate(ref screen, input, DigMenus.Title.Length, i => DigMenus.Row(DigScreen.Title, i), out bool clicked);
+            clicked = false;
+            if (count <= 0) return -1;
+            var rects = Enumerable.Range(0, count).Select(row).ToList();
+            screen.MenuIndex = Math.Clamp(screen.MenuIndex, 0, count - 1);
+            int dx = input.Left ? -1 : input.Right ? 1 : 0, dy = input.Up ? -1 : input.Down ? 1 : 0;
+            if (dx != 0 || dy != 0) screen.MenuIndex = DigMenus.Spatial(rects, screen.MenuIndex, dx, dy);
+            int hover = DigMenus.HitTest(rects, input.Pointer);
+            if (hover >= 0 && input.PointerMoved) screen.MenuIndex = hover;
+            if (input.Click && hover >= 0) { screen.MenuIndex = hover; clicked = true; }
+            return screen.MenuIndex;
+        }
+
+        private void StepTitle(ref DigScreenComponent screen, MenuInput input, DigMetaState meta, DigFrontStyle style)
+        {
+            if (screen.Intro)
+            {
+                // The first-shift intake card: confirm starts the shift, back closes the card.
+                if (input.Back) { screen.Intro = false; screen.ScreenTime = 0.3f; return; }
+                bool go = input.Confirm || (input.Click && DigMenus.IntroButton.Contains(input.Pointer));
+                if (go && screen.ScreenTime > 0.4f) StartShift(meta, 0);
+                return;
+            }
+            int index = Navigate(ref screen, input, DigMenus.Title.Length, i => DigMenus.Row(DigScreen.Title, i, style), out bool clicked);
             if (!(input.Confirm || clicked)) return;
             switch (index)
             {
-                case 0: _host.Request(new DigScreenRequest(DigScreen.Hub, DigMode.Main)); break;
+                case 0: Play(ref screen, meta); break;
                 case 1: _host.Request(new DigScreenRequest(DigScreen.Run, DigMode.Dive)); break;
                 case 2: _host.Request(new DigScreenRequest(DigScreen.Run, DigMode.Contract, 0, 1)); break;
                 case 3: _host.Quit(); break;
             }
         }
 
-        private void StepHub(ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
+        /// <summary>PLAY: the hub if it has something to do (DigHubAgenda), else straight into a shift; the very first
+        /// shift shows the intake card first.</summary>
+        private void Play(ref DigScreenComponent screen, DigMetaState meta)
+        {
+            if (DigHubAgenda.HasSomethingToDo(meta)) { _host.Request(new DigScreenRequest(DigScreen.Hub, DigMode.Main)); return; }
+            if (DigHubAgenda.IsFirstShift(meta)) { screen.Intro = true; screen.ScreenTime = 0f; return; }
+            StartShift(meta, 0);
+        }
+
+        /// <summary>Requests a Main shift (at the tunneller's start level, if any).</summary>
+        private void StartShift(DigMetaState meta, int seed)
+        {
+            int level = DigShortcuts.StartLevel(meta);
+            var request = new DigScreenRequest(DigScreen.Run, DigMode.Main, seed);
+            // A tunneller shortcut; with no seed yet the config picks one and starts at the save's start level itself.
+            if (level > 0 && seed != 0) request.Shift = DigShiftState.New(seed, level);
+            _host.Request(request);
+        }
+
+        private void StepHub(ref DigScreenComponent screen, MenuInput input, DigMetaState meta, DigFrontStyle style)
         {
             if (meta.SentenceServed) { screen.Screen = DigScreen.Win; screen.MenuIndex = 0; screen.ScreenTime = 0f; return; }
             // Warden cards first: one per confirm, nothing else until they are read.
@@ -153,13 +196,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 return;
             }
             if (screen.Tunneller) { StepTunneller(ref screen, input, meta); return; }
-            int index = Navigate(ref screen, input, DigMenus.HubCount, i => DigMenus.Row(DigScreen.Hub, i), out bool clicked);
             if (input.Back) { _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Main)); return; }
-            if (index == DigMenus.HubStartAtIndex && (input.Left || input.Right))
+            if (screen.MenuIndex == DigMenus.HubStartAtIndex && (input.Left || input.Right))
             {
                 CycleStart(ref screen, meta, input.Left ? -1 : 1);
                 return;
             }
+            int index = NavigateSpatial(ref screen, input, DigMenus.HubCount, i => DigMenus.Row(DigScreen.Hub, i, style), out bool clicked);
             if (!(input.Confirm || clicked)) return;
             if (index < DigMenus.HubTunnelIndex)
             {
@@ -176,13 +219,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 else { screen.Tunneller = true; screen.TunnelIndex = 0; screen.ScreenTime = 0f; }
             }
             else if (index == DigMenus.HubStartAtIndex) CycleStart(ref screen, meta, 1);
-            else if (index == DigMenus.HubStartIndex)
-            {
-                int level = DigShortcuts.StartLevel(meta);
-                var request = new DigScreenRequest(DigScreen.Run, DigMode.Main, screen.NextSeed);
-                if (level > 0) request.Shift = DigShiftState.New(screen.NextSeed, level); // a tunneller shortcut
-                _host.Request(request);
-            }
+            else if (index == DigMenus.HubStartIndex) StartShift(meta, screen.NextSeed);
             else
                 _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Main));
         }
@@ -341,11 +378,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _save();
         }
 
-        private void StepSummary(World world, ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
+        private void StepSummary(World world, ref DigScreenComponent screen, MenuInput input, DigMetaState meta, DigFrontStyle style)
         {
             if (!TryGetRun(world, out _, out var run)) return;
             var rows = DigMenus.Summary(run, meta);
-            int index = Navigate(ref screen, input, rows.Length, i => DigMenus.Row(DigScreen.Summary, i), out bool clicked);
+            int index = Navigate(ref screen, input, rows.Length, i => DigMenus.Row(DigScreen.Summary, i, style), out bool clicked);
             if (!(input.Confirm || clicked) || screen.ScreenTime < 0.8f) return;
             switch (run.Mode)
             {
@@ -358,7 +395,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     break;
                 default:
                     if (meta.SentenceServed) { screen.Screen = DigScreen.Win; screen.MenuIndex = 0; screen.ScreenTime = 0f; }
-                    else _host.Request(new DigScreenRequest(DigScreen.Hub, DigMode.Main));
+                    else if (DigHubAgenda.HasSomethingToDo(meta)) _host.Request(new DigScreenRequest(DigScreen.Hub, DigMode.Main));
+                    else if (index == 0) StartShift(meta, 0); // nothing to do in the hub: NEXT SHIFT
+                    else _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Main));
                     break;
             }
         }

@@ -3,6 +3,7 @@ using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
 using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Movement.Components;
 using Microsoft.Xna.Framework;
@@ -67,11 +68,46 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var dig = world.GetComponent<DigCameraComponent>(entity);
                 var camera = world.GetComponent<CameraComponent>(entity);
-                Step(world, ref dig, ref camera, deltaTime, InputDevices.Mouse().ScrollWheelValue, !ECS_Base.Mechanics.UI.Systems.UIStateUtils.IsGameplayBlocked(world));
+                if (IsTitle(world)) Cutaway(world, ref dig, ref camera, deltaTime);
+                // Menus and full screens (title, hub, pause, summary) never zoom: the wheel is for the run only.
+                else Step(world, ref dig, ref camera, deltaTime, InputDevices.Mouse().ScrollWheelValue, !DigFlowSystem.BlocksGameplay(world));
                 world.AddComponent(entity, dig);
                 world.AddComponent(entity, camera);
                 return;
             }
+        }
+
+        private static bool IsTitle(World world)
+        {
+            foreach (var e in world.Query<DigScreenComponent>())
+                return world.GetComponent<DigScreenComponent>(e).Screen == DigScreen.Title;
+            return false;
+        }
+
+        /// <summary>
+        /// The title's cutaway (public for tests): a fixed whole-step zoom (<see cref="DigFrontStyles.CutawayZoom"/>), no
+        /// wheel, the map's middle column centred in <see cref="DigFrontStyles.CutawayWindow"/>, easing slowly down the
+        /// shaft and back up. Title looks A and B cover it with their own art; C frames it as an illustration.
+        /// </summary>
+        public void Cutaway(World world, ref DigCameraComponent dig, ref CameraComponent camera, float deltaTime)
+        {
+            int width = 1280, height = 720, surfaceY = 0;
+            if (DigWorldUtils.TryGetWorld(world, out _, out var map)) { width = map.Width; height = map.Height; surfaceY = map.SurfaceY; }
+            float zoom = DigFrontStyles.CutawayZoom;
+            var window = DigFrontStyles.CutawayWindow;
+            dig.TargetZoom = zoom;
+            camera.Zoom = zoom;
+            dig.ShowcaseTime += deltaTime;
+            float top = surfaceY - 28f; // a strip of sky over the surface outpost, no empty space above it
+            float viewH = window.Height / zoom;
+            float span = Math.Max(0f, height - top - viewH);
+            float period = Math.Max(1f, 2f * span / DigFrontStyles.CutawaySpeed);
+            float t = 0.5f - 0.5f * MathF.Cos(dig.ShowcaseTime / period * MathHelper.TwoPi);
+            var position = new Vector2(width / 2f - (window.X + window.Width / 2f) / zoom, top + span * t - window.Y / zoom);
+            dig.BasePosition = position;
+            dig.Initialized = true;
+            camera.Position = position;
+            camera.TargetPosition = position;
         }
 
         /// <summary>One camera step (public for tests): wheel, zoom limits, follow, clamp, kick.</summary>

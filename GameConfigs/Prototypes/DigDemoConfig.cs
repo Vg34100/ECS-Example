@@ -37,6 +37,9 @@ namespace ECS_Base.GameConfigs.Prototypes
         /// <summary>Ambience mix on/off and back-wall variant (scenario ambient:/backwall:, dev keys F10/F12), kept across rebuilds.</summary>
         private readonly ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference _presentation = new ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference();
 
+        /// <summary>Front-screen looks A/B/C (scenario title:/hubstyle:/report:/shop:, dev key F9), kept across rebuilds.</summary>
+        private readonly DigFrontPreference _front = new DigFrontPreference();
+
         public DigDemoConfig() : this(DigMode.Main) { }
 
         public DigDemoConfig(DigMode startMode)
@@ -63,6 +66,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             if (_scenario.TremorStart.HasValue) _reasons.TremorStart = _scenario.TremorStart.Value;
             if (_scenario.TremorStyle.HasValue) _reasons.TremorStyle = _scenario.TremorStyle.Value;
             _presentation.ApplyScenario(scenario);
+            _front.ApplyScenario(scenario);
             ECS_Base.Mechanics.Playtest.IPlaytestBot bot = new ECS_Base.Mechanics.Dig.Presentation.DigArtScenarioBot(scenario, new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot(name, _scenario), _artStyle);
             if (ECS_Base.Mechanics.Dig.Presentation.DigPresentationCycleBot.Wants(scenario))
                 bot = new ECS_Base.Mechanics.Dig.Presentation.DigPresentationCycleBot(scenario, bot, _presentation);
@@ -97,6 +101,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             game.CameraSystem = cameraSystem;
 
             var statsSystem = new StatsSystem();
+            systemManager.AddSystem(new ECS_Base.Mechanics.Input.InputDeviceTrackerSystem()); // prompts follow the last device
+            systemManager.AddSystem(new DigFrontStyleSystem(_front)); // before the flow: menus hit-test the current look
             systemManager.AddSystem(new DigFlowSystem(this, meta, save));
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new AudioSystem());

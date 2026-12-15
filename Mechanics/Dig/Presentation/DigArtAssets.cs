@@ -72,6 +72,26 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             }
         }
 
+        private static Texture2D _title, _mugshot;
+        private static bool _frontTried;
+
+        /// <summary>Front-screen art (title painting 320x180, inmate mugshot 24x24), loaded on first use; null when
+        /// the files are missing (the screens then draw without them).</summary>
+        public static Texture2D TitlePainting(GraphicsDevice device) { EnsureFront(device); return _title; }
+
+        public static Texture2D Mugshot(GraphicsDevice device) { EnsureFront(device); return _mugshot; }
+
+        private static void EnsureFront(GraphicsDevice device)
+        {
+            lock (Gate)
+            {
+                if (_frontTried || device == null) return;
+                _frontTried = true;
+                try { _title = Load(device, "title.png"); } catch (Exception ex) { Console.WriteLine("[dig-art] title.png not loaded (" + ex.Message + ")"); }
+                try { _mugshot = Load(device, "mugshot.png"); } catch (Exception ex) { Console.WriteLine("[dig-art] mugshot.png not loaded (" + ex.Message + ")"); }
+            }
+        }
+
         public static Texture2D MinerSheet(bool flash) => Loaded ? (flash ? _minerFlash : _miner) : null;
 
         /// <summary>Ground tile pixel for biome column 0..2 and row (0 soil, 1 rock, 2 strata) at world cell (x, y).</summary>

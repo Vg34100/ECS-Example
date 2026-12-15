@@ -14,31 +14,23 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// </summary>
     public partial class DigScreenRenderSystem
     {
-        /// <summary>The hub room by standing: CELL (bricks and bars), WORK CREW (barracks: bunks, a lamp, no bars),
-        /// TRUSTEE (wood panelling, a barred window with daylight, a rug).</summary>
+        /// <summary>The hub room wall by standing: grey cell bricks (CELL BLOCK), warm barracks bricks (WORK CREW),
+        /// wood panelling (TRUSTEE). Only the wall: the standing itself is named on the top bar's tag, so no
+        /// unlabelled furniture boxes (the old rug / window / bunk placeholders read as glitches and were removed).</summary>
         private void HubBackdrop(int standing)
         {
             if (standing >= 2)
             {
                 _ui.Rect(new Rectangle(0, 0, 1280, 720), new Color(46, 34, 28));
-                for (int y = 0; y < 640; y += 24)
+                for (int y = 0; y < 720; y += 24)
                 {
                     int shade = (y / 24 % 3) * 4;
                     _ui.Rect(new Rectangle(0, y + 1, 1280, 22), new Color(70 + shade, 50 + shade, 38 + shade));
                 }
-                // A window with daylight (the first one since the sentence began), bars and all.
-                var window = new Rectangle(912, 594, 330, 40);
-                _ui.Rect(new Rectangle(window.X - 6, window.Y - 6, window.Width + 12, window.Height + 12), new Color(30, 22, 18));
-                _ui.Rect(window, new Color(120, 170, 205));
-                _ui.Rect(new Rectangle(window.X, window.Bottom - 12, window.Width, 12), new Color(150, 190, 215));
-                for (int x = window.X + 30; x < window.Right; x += 40) _ui.Rect(new Rectangle(x, window.Y, 4, window.Height), new Color(40, 40, 46));
-                _ui.Rect(new Rectangle(0, 640, 1280, 80), new Color(52, 30, 26));
-                _ui.Rect(new Rectangle(320, 648, 640, 60), new Color(120, 40, 36)); // the rug
-                _ui.Rect(new Rectangle(330, 656, 620, 44), new Color(150, 64, 48));
                 return;
             }
             _ui.Rect(new Rectangle(0, 0, 1280, 720), standing == 1 ? new Color(34, 32, 30) : new Color(30, 30, 36));
-            for (int y = 0; y < 640; y += 20)
+            for (int y = 0; y < 720; y += 20)
             {
                 int offset = (y / 20 % 2) * 30;
                 for (int x = -offset; x < 1280; x += 60)
@@ -48,21 +40,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     _ui.Rect(new Rectangle(x + 2, y + 2, 56, 16), brick);
                 }
             }
-            _ui.Rect(new Rectangle(0, 640, 1280, 80), new Color(22, 22, 26));
-            _ui.Hazard(new Rectangle(0, 636, 1280, 6));
-            if (standing == 0)
-            {
-                for (int x = 300; x < 880; x += 40) _ui.Rect(new Rectangle(x, 84, 6, 552), new Color(18, 18, 22, 160)); // bars behind the board
-                return;
-            }
-            // Work crew barracks: a bunk frame low on the left, a hanging lamp, a crew roster tag; no bars.
-            var bunk = new Rectangle(24, 648, 260, 64);
-            _ui.Rect(bunk, new Color(60, 64, 70));
-            _ui.Rect(new Rectangle(bunk.X + 6, bunk.Y + 8, bunk.Width - 12, 18), new Color(110, 96, 70));
-            _ui.Rect(new Rectangle(bunk.X + 6, bunk.Y + 38, bunk.Width - 12, 18), new Color(110, 96, 70));
-            _ui.Rect(new Rectangle(1240, 76, 2, 40), new Color(60, 60, 64));
-            _ui.Rect(new Rectangle(1228, 114, 26, 10), DigUiPalette.Amber);
-            _ui.Rect(new Rectangle(1150, 124, 182, 400), new Color(255, 200, 110, 14));
         }
 
         private static string RewardSummary(DigMilestone m)
@@ -73,9 +50,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
         }
 
         /// <summary>TUNNELLER and START AT, side by side above START SHIFT.</summary>
-        private void HubTunnelRows(DigScreenComponent screen, DigMetaState meta)
+        private void HubTunnelRows(DigScreenComponent screen, DigMetaState meta, DigFrontStyle style)
         {
-            var tunnel = DigMenus.Row(DigScreen.Hub, DigMenus.HubTunnelIndex);
+            var tunnel = DigMenus.Row(DigScreen.Hub, DigMenus.HubTunnelIndex, style);
             bool open = DigShortcuts.Open(meta);
             bool sel = screen.MenuIndex == DigMenus.HubTunnelIndex;
             _ui.Plate(tunnel, 1f, sel ? new Color(70, 54, 38) : open ? (Color?)null : new Color(30, 30, 34), rivets: false);
@@ -87,7 +64,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 : meta.Shortcuts >= DigShortcuts.All.Count ? "EVERY SHORTCUT DUG" : "NEXT ROUTE NOT OPEN YET";
             _ui.Text(sub, new Vector2(tunnel.X + 12, tunnel.Y + 27), DigUiPalette.Dim, 1);
 
-            var startAt = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartAtIndex);
+            var startAt = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartAtIndex, style);
             bool any = meta.Shortcuts > 0;
             bool selStart = screen.MenuIndex == DigMenus.HubStartAtIndex;
             _ui.Plate(startAt, 1f, selStart ? new Color(70, 54, 38) : any ? (Color?)null : new Color(30, 30, 34), rivets: false);
@@ -95,32 +72,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var biome = DigShiftRules.Biomes[DigShortcuts.StartBiome(meta)];
             string start = $"START: {biome.Name}";
             _ui.Text(start, new Vector2(startAt.X + 12, startAt.Y + 7), any ? biome.Accent : DigUiPalette.Dim, DigUiPainter.FitScale(start, startAt.Width - 24, 2));
-            _ui.Text(any ? "LEFT / RIGHT: CHANGE" : "NO SHORTCUTS YET", new Vector2(startAt.X + 12, startAt.Y + 27), DigUiPalette.Dim, 1);
-        }
-
-        /// <summary>Left column under the workshop: the pickaxe and every license, held or locked (with the milestone that grants it).</summary>
-        private void LicenseBoard(DigMetaState meta)
-        {
-            var board = new Rectangle(24, 440, 260, 190);
-            _ui.HeaderPlate(board, "LICENSES");
-            int y = board.Y + _ui.HeaderHeight() + 8;
-            Line("PICKAXE", "ISSUED", DigUiPalette.Mint);
-            foreach (var l in DigLicenses.All)
-            {
-                bool held = DigLicenses.Has(meta, l.License);
-                string state = held ? (l.ToolBuilt ? "ISSUED" : "ISSUED*") : WhereFrom(l.License);
-                Line(l.Name, state, held ? DigUiPalette.Mint : DigUiPalette.Bad);
-            }
-            if (DigLicenses.Has(meta, DigLicense.Scanner)) _ui.Text("*TOOL NOT BUILT YET", new Vector2(board.X + 14, board.Bottom - 14), DigUiPalette.Dim, 1);
-
-            void Line(string name, string state, Color color)
-            {
-                bool locked = color == DigUiPalette.Bad;
-                _ui.Rect(new Rectangle(board.X + 12, y + 2, 10, 10), locked ? DigUiPalette.Edge : color);
-                _ui.Text(name, new Vector2(board.X + 30, y), locked ? DigUiPalette.Dim : DigUiPalette.Ink, 2);
-                _ui.TextRight(state, new Vector2(board.Right - 12, y + 3), locked ? DigUiPalette.Dim : color, 1);
-                y += 26;
-            }
+            _ui.Text(any ? (DigPrompts.Pad ? "D-PAD LEFT / RIGHT: CHANGE" : "A / D: CHANGE") : "NO SHORTCUTS YET", new Vector2(startAt.X + 12, startAt.Y + 27), DigUiPalette.Dim, 1);
         }
 
         private static string WhereFrom(DigLicense license)
@@ -142,21 +94,22 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _ui.HeaderPlate(panel, "FROM THE WARDEN'S DESK", fade, 3);
             var lines = DigPixelFont.Wrap(card.Message, panel.Width - 128, 2);
             const int height = 262; // 4 message lines + 2 rewards fit (every card in the table does)
-            var paper = new Rectangle(panel.X + 24, panel.Y + _ui.HeaderHeight(3) + 14, panel.Width - 48, height);
-            _ui.Paper(paper, fade, 26);
-            _ui.Font.Draw(_batch, card.Title, new Vector2(paper.X + 50, paper.Y + 10), DigUiPalette.Stamp * fade, DigUiPainter.FitScale(card.Title, paper.Width - 70, 3));
-            int y = paper.Y + 52;
-            for (int i = 0; i < lines.Count && i < 4; i++, y += 26) _ui.Font.Draw(_batch, lines[i], new Vector2(paper.X + 50, y), DigUiPalette.PaperInk * fade, 2);
+            var well = new Rectangle(panel.X + 24, panel.Y + _ui.HeaderHeight(3) + 14, panel.Width - 48, height);
+            _ui.Inset(well, fade);
+            _ui.Text(card.Title, new Vector2(well.X + 24, well.Y + 14), DigUiPalette.Hazard * fade, DigUiPainter.FitScale(card.Title, well.Width - 48, 3));
+            int y = well.Y + 56;
+            for (int i = 0; i < lines.Count && i < 4; i++, y += 26) _ui.Text(lines[i], new Vector2(well.X + 24, y), DigUiPalette.Ink * fade, 2);
             y += 8;
             foreach (var reward in card.Rewards)
             {
-                _ui.Font.Draw(_batch, "+ " + reward, new Vector2(paper.X + 50, y), new Color(30, 120, 70) * fade, DigUiPainter.FitScale("+ " + reward, paper.Width - 70, 2));
+                string text = reward.StartsWith("+") ? reward : "+ " + reward; // reward texts may carry their own sign
+                _ui.Text(text, new Vector2(well.X + 24, y), DigUiPalette.Mint * fade, DigUiPainter.FitScale(text, well.Width - 48, 2));
                 y += 26;
             }
-            _ui.Stamp("APPROVED", new Vector2(paper.Right - 110, paper.Bottom - 40), 3, -0.15f, DigUiPalette.StampGreen * (0.8f * fade));
             string more = meta.PendingCards.Count > 1 ? $"CONTINUE  ({meta.PendingCards.Count - 1} MORE)" : "CONTINUE";
             var button = DigMenus.CardButton;
             _ui.MenuRow(button, more, true, fade);
+            _ui.Prompts(DigPrompts.Continue(DigPrompts.Pad), new Vector2(640, panel.Bottom + 24), DigUiPalette.Ink, 2, fade);
         }
 
         /// <summary>The tunneller: the current project (gold and iron bars), PAY IRON, DIVERT GOLD, BACK.</summary>
@@ -165,16 +118,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _ui.Rect(new Rectangle(0, 0, 1280, 720), new Color(0, 0, 0, 160));
             var panel = DigMenus.TunnelPanel;
             _ui.HeaderPlate(panel, "THE TUNNELLER", 1f, 3);
-            var paper = new Rectangle(panel.X + 24, panel.Y + _ui.HeaderHeight(3) + 12, panel.Width - 48, 270);
-            _ui.Paper(paper, 1f, 26);
-            int y = paper.Y + 10;
+            var well = new Rectangle(panel.X + 24, panel.Y + _ui.HeaderHeight(3) + 12, panel.Width - 48, 270);
+            _ui.Inset(well);
+            int y = well.Y + 14;
             var project = DigShortcuts.Project(meta);
             string say = project != null
-                ? $"\"A TUNNEL TO {project.Name}? PAY ME IN GOLD AND IRON. A BIT EACH SHIFT IS FINE. I DON'T FORGET A DEBT.\""
-                : meta.Shortcuts >= DigShortcuts.All.Count ? "\"THAT'S EVERY SHAFT I KNOW. GO ON, DROP IN WHERE YOU LIKE.\""
-                : "\"NEXT ROUTE ISN'T SAFE YET. PAY DOWN YOUR DEBT AND ASK AGAIN.\"";
-            var lines = DigPixelFont.Wrap(say, paper.Width - 80, 2);
-            foreach (var line in lines) { _ui.Font.Draw(_batch, line, new Vector2(paper.X + 50, y), DigUiPalette.PaperInk, 2); y += 24; }
+                ? $"A TUNNEL TO {project.Name} COSTS {project.Gold} GOLD AND {project.Iron} IRON. PAY ANY AMOUNT EACH SHIFT. WHEN IT IS PAID, YOUR SHIFTS CAN START THERE."
+                : meta.Shortcuts >= DigShortcuts.All.Count ? "EVERY SHORTCUT IS DUG. PICK WHERE SHIFTS START WITH START AT."
+                : "NO NEW TUNNEL YET. THE NEXT ROUTE OPENS AT A LATER DEBT MILESTONE.";
+            var lines = DigPixelFont.Wrap(say, well.Width - 48, 2);
+            foreach (var line in lines) { _ui.Text(line, new Vector2(well.X + 24, y), DigUiPalette.Ink, 2); y += 24; }
             y += 6;
             if (project != null)
             {
@@ -182,7 +135,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 Bar("IRON", meta.TunnelIron, project.Iron, DigUiPalette.Iron);
             }
             string owned = meta.Shortcuts == 0 ? "SHORTCUTS: NONE" : $"SHORTCUTS: {meta.Shortcuts} (START AT {DigShiftRules.Biomes[DigShortcuts.StartBiome(meta)].Name})";
-            _ui.Font.Draw(_batch, owned, new Vector2(paper.X + 50, paper.Bottom - 28), new Color(100, 86, 74), DigUiPainter.FitScale(owned, paper.Width - 70, 2));
+            _ui.Text(owned, new Vector2(well.X + 24, well.Bottom - 30), DigUiPalette.Dim, DigUiPainter.FitScale(owned, well.Width - 48, 2));
 
             string[] rows =
             {
@@ -192,15 +145,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
             };
             for (int i = 0; i < rows.Length; i++) _ui.MenuRow(DigMenus.TunnelRow(i), rows[i], screen.TunnelIndex == i);
             _ui.TextCentered("AT CLOCK-OUT, DIVERTED GOLD PAYS THE TUNNEL INSTEAD OF THE DEBT", new Vector2(640, panel.Bottom - 12), DigUiPalette.Dim, 1);
+            _ui.Prompts(DigPrompts.Menu(DigPrompts.Pad, "CONFIRM", "CLOSE"), new Vector2(640, panel.Bottom + 24), DigUiPalette.Ink, 2);
 
             void Bar(string label, int have, int need, Color color)
             {
-                _ui.Font.Draw(_batch, label, new Vector2(paper.X + 50, y + 2), DigUiPalette.PaperInk, 2);
-                var r = new Rectangle(paper.X + 120, y, paper.Width - 280, 18);
+                _ui.Text(label, new Vector2(well.X + 24, y + 2), DigUiPalette.Ink, 2);
+                var r = new Rectangle(well.X + 100, y, well.Width - 250, 18);
                 _ui.Rect(r, DigUiPalette.Edge);
                 _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), DigUiPalette.SteelDark);
                 _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, (int)((r.Width - 4) * MathHelper.Clamp(have / (float)Math.Max(1, need), 0f, 1f)), r.Height - 4), color);
-                _ui.Font.DrawRight(_batch, $"{have}/{need}", new Vector2(paper.Right - 24, y + 2), DigUiPalette.PaperInk, 2);
+                _ui.TextRight($"{have}/{need}", new Vector2(well.Right - 24, y + 2), DigUiPalette.Ink, 2);
                 y += 28;
             }
         }

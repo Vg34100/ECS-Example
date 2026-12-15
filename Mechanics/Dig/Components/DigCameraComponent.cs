@@ -19,6 +19,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 KickVelocity;
         public int PreviousWheel;
         public bool Initialized;
+        /// <summary>Seconds of the title cutaway's slow scroll (title screen only).</summary>
+        public float ShowcaseTime;
 
         public DigCameraComponent(float defaultZoom, float maxZoom)
         {
