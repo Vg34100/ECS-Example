@@ -33,7 +33,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     public static class DigRunFactory
     {
         public const int SurfaceY = 28;
-        public const float DefaultZoom = 4f; // whole step (point-sampled art)
+        public const float DefaultZoom = 5f; // whole step (point-sampled art); 4 -> 5 on 2026-12-15 (user: slightly closer)
         public const float MaxZoom = 6f;
 
         public static Point MapSize(DigMode mode) => mode switch
