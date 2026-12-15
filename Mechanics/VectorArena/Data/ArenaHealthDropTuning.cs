@@ -57,7 +57,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     public static class ArenaHealthLooks
     {
         /// <summary>The recommended look (B: the cross shape says "repair" before the colour does; brackets say "pick me up").</summary>
-        public const ArenaHealthLook Default = ArenaHealthLook.CrossBrackets;
+        public const ArenaHealthLook Default = ArenaHealthLook.HexCell;
         public static ArenaHealthLook Current { get; set; } = Default;
 
         /// <summary>"A" / "B" / "C" (or the enum name) to a look.</summary>
