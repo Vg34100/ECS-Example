@@ -52,6 +52,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         public int TunnelDivert { get; set; }
         /// <summary>Biome index a shift starts in (0..<see cref="Shortcuts"/>).</summary>
         public int StartBiome { get; set; }
+        /// <summary>Keyboard/mouse rebinds of the tool actions (<see cref="DigControls"/>; null = defaults).</summary>
+        public Dictionary<string, string[]> Bindings { get; set; }
 
         public int DebtRemaining => Math.Max(0, DebtTotal - DebtPaid);
         public int RankOf(string id) => Ranks != null && Ranks.TryGetValue(id, out int r) ? r : 0;

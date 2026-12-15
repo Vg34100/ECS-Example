@@ -16,7 +16,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
     /// <summary>
     /// Dig's in-run HUD in its own style (the shared HUD components keep the data but are tagged UICustomDrawn):
     /// inmate ID tag with suit pips, satchel and iron plates, the amber wrist device (depth, biome, bombs, objective
-    /// or variant clock), the debt ledger, the tool belt, the work-order prompt, the commissary (shop) and the
+    /// or variant clock), the debt ledger, the tool strip, the work-order prompt, the commissary (shop) and the
     /// manifest (inventory), world markers, notices and the art-style label.
     /// </summary>
     public sealed partial class DigHudRenderer
@@ -55,9 +55,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             var biome = DigBiomes.At(map, pos.Y);
             world.TryGetComponent<StatsComponent>(player, out var stats);
 
-            Markers(world, run, dig);
+            var aids = DigScanner.View(dig);
+            Markers(world, run, dig, pos, aids);
             if (!showPanels) return;
-            Clarity(world, run, pos);
+            Clarity(world, run, pos, aids);
 
             var frame = new RunFrame { World = world, Run = run, Meta = meta, Dig = dig, Stats = stats, Depth = depth, Biome = biome, Shift = shift ? shiftLevel : (DigLevelComponent?)null, Player = player, PlayerCenter = pos };
             DrawRunC(frame);
@@ -96,7 +97,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             var wrist = shift ? DigHudLayout.WristShift : DigHudLayout.Wrist;
             Pin(wrist); Wrist(world, wrist, run, dig, depth, biome, shift ? shiftLevel : (DigLevelComponent?)null); Unpin();
             Pin(DigHudLayout.Ledger); Ledger(run, dig, meta); Unpin();
-            Pin(DigHudLayout.Belt); Belt(world, dig); Unpin();
+            Pin(DigHudLayout.Belt); ToolStrip(dig); Unpin();
             Pin(DigHudLayout.Prompt); Prompt(world); Unpin();
         }
 
@@ -287,61 +288,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 if (inner.Width * t / 10 < filled) _ui.Rect(new Rectangle(inner.X + inner.Width * t / 10, inner.Y, 1, inner.Height), DigUiPalette.Edge * 0.6f);
         }
 
-        private void Belt(World world, DigPlayerComponent dig)
-        {
-            var r = DigHudLayout.Belt;
-            var tools = DigToolBelt.Tools;
-            int selected = DigToolBelt.IndexOf(dig.SelectedTool);
-            var belt = new Rectangle(r.X, r.Y + DigHudLayout.BeltHeader, r.Width, r.Height - DigHudLayout.BeltHeader);
-            _ui.Plate(belt, rivets: false);
-            // Name tag of the tool in hand, clipped to the belt.
-            string name = tools[selected].Name;
-            var size = DigPixelFont.Measure(name, 2);
-            var tag = new Rectangle(r.X + 6, r.Y, (int)size.X + 30, DigHudLayout.BeltHeader);
-            _ui.Tag(tag);
-            _ui.Font.Draw(_ui.Batch, name, new Vector2(tag.X + 20, tag.Y + 4), DigUiPalette.HazardDark, 2);
-            if (dig.FuelMax > 0f) FuelGauge(dig, tools[selected].Type == DigToolType.Drill);
-
-            _ui.Key(new Rectangle(belt.X + 5, belt.Y + 12, 22, 24), "Q");
-            _ui.Key(new Rectangle(belt.Right - 27, belt.Y + 12, 22, 24), "E");
-            int start = belt.X + DigHudLayout.BeltKeyMargin;
-            for (int i = 0; i < tools.Length; i++)
-            {
-                var tool = tools[i];
-                var slot = new Rectangle(start + i * (DigHudLayout.BeltSlotSize + DigHudLayout.BeltSlotGap), belt.Y + 3, DigHudLayout.BeltSlotSize, belt.Height - 6);
-                bool on = i == selected;
-                bool empty = tool.Empty?.Invoke(dig) ?? false;
-                if (DigToolBelt.Locked(tool, dig)) { LockedSlot(slot, tool); continue; } // no license yet (DigHudRenderer.Licenses.cs)
-                _ui.Rect(slot, DigUiPalette.Edge);
-                _ui.Rect(new Rectangle(slot.X + 2, slot.Y + 2, slot.Width - 4, slot.Height - 4), on ? new Color(70, 52, 36) : DigUiPalette.SteelDark);
-                if (on) _ui.Frame(slot, empty ? DigUiPalette.Bad : DigUiPalette.Orange, 2);
-                Color iconColor = on ? Color.White : new Color(150, 150, 160);
-                Color main = empty ? DigArtMath.Mix(tool.Main, Color.Black, 0.6f) : on ? tool.Main : DigArtMath.Mix(tool.Main, Color.Black, 0.45f);
-                _ui.Icon(tool.Icon, "tool-" + tool.Name, new Vector2(slot.Center.X - 12, slot.Center.Y - 12), 3, main);
-                string count = tool.Count?.Invoke(dig);
-                if (count != null) _ui.TextRight(count, new Vector2(slot.Right - 3, slot.Bottom - 11), empty ? DigUiPalette.Bad : iconColor, 1);
-                else if (empty) _ui.TextRight("0", new Vector2(slot.Right - 3, slot.Bottom - 11), DigUiPalette.Bad, 1);
-                if (tool.KeyHint != null) _ui.Font.Draw(_ui.Batch, tool.KeyHint, new Vector2(slot.X + 4, slot.Y + 3), DigUiPalette.Orange, 1);
-            }
-        }
-
-        /// <summary>Drill fuel: "FUEL" stencil and a segmented gauge in the belt's header row (amber, red under a
-        /// quarter, blinking when empty); brighter while the drill is in hand.</summary>
-        private void FuelGauge(DigPlayerComponent dig, bool drillInHand)
-        {
-            var r = DigHudLayout.FuelGauge;
-            float f = dig.FuelMax <= 0f ? 0f : MathHelper.Clamp(dig.Fuel / dig.FuelMax, 0f, 1f);
-            bool empty = f <= 0f;
-            bool blink = empty && ((int)(Environment.TickCount64 / 300) & 1) == 0;
-            _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width, r.Height), DigUiPalette.Shadow * 0.6f);
-            _ui.Rect(r, DigUiPalette.Edge);
-            _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), drillInHand ? new Color(58, 44, 30) : DigUiPalette.HazardDark);
-            Color label = empty ? (blink ? DigUiPalette.Bad : DigUiPalette.Dim) : drillInHand ? DigUiPalette.Amber : DigUiPalette.Dim;
-            _ui.Font.Draw(_ui.Batch, "FUEL", new Vector2(r.X + 6, r.Y + 6), label, 1);
-            Color lit = f < 0.25f ? DigUiPalette.Bad : drillInHand ? DigUiPalette.Amber : DigArtMath.Mix(DigUiPalette.Amber, Color.Black, 0.25f);
-            _ui.Gauge(new Rectangle(r.X + 33, r.Y + 4, r.Width - 38, r.Height - 8), f, lit, 8);
-        }
-
         private void Prompt(World world)
         {
             foreach (var e in world.Query<UIContextPromptComponent>())
@@ -510,19 +456,90 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 
         private Rectangle _markerArea = new Rectangle(30, 110, 1220, 500);
 
-        private void Markers(World world, DigRunComponent run, DigPlayerComponent dig)
+        /// <summary>Edge arrows / chevrons for the relic, nests and the lift, scanner blips for creatures and the ping
+        /// ring. What shows depends on the aids (<see cref="DigAidRules"/>): the base kit only what a miner could know.</summary>
+        private void Markers(World world, DigRunComponent run, DigPlayerComponent dig, Vector2 playerCenter, DigAidView aids)
         {
             // Edge arrows and their labels stay in the band between the top and bottom panels (they used to tuck a
             // label like RELIC under the satchel plate).
             var safe = DigHudLayouts.SafeArea(UIScaling.Scale);
             _markerArea = new Rectangle(safe.X + 24, safe.Y + 28, safe.Width - 48, Math.Max(40, safe.Height - 40));
-            foreach (var e in world.Query<DigRelicComponent, PositionComponent>()) Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(2, 3), DigUiPalette.Mint, "RELIC");
-            foreach (var e in world.Query<DigNestHeartComponent, PositionComponent>()) Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 5), new Color(255, 90, 130), "NEST");
-            bool goHome = run.Mode != DigMode.Dive && (run.ObjectiveDone || dig.CarryingRelic || dig.Gold >= dig.CarryCap || (run.Mode == DigMode.Contract && DigVariantRules.QuotaMet(run, dig)));
-            if (goHome)
-                foreach (var e in world.Query<DigDepositPointComponent, PositionComponent>())
-                    if (world.GetComponent<DigDepositPointComponent>(e).IsSurface)
-                        Marker(world, world.GetComponent<PositionComponent>(e).Value + new Vector2(3, 5), new Color(140, 255, 215), "LIFT");
+            ScanRing(world, dig, playerCenter);
+            CreatureBlips(world, playerCenter, aids.CreatureRange);
+            foreach (var e in world.Query<DigRelicComponent, PositionComponent>())
+            {
+                var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(2, 3);
+                if (aids.ShowRelic(Vector2.Distance(at, playerCenter))) Marker(world, at, DigUiPalette.Mint, "RELIC");
+            }
+            foreach (var e in world.Query<DigNestHeartComponent, PositionComponent>())
+            {
+                var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 5);
+                if (aids.ShowNest(Vector2.Distance(at, playerCenter))) Marker(world, at, new Color(255, 90, 130), "NEST");
+            }
+            if (run.Mode == DigMode.Dive) return;
+            bool reasonToGo = run.ObjectiveDone || dig.CarryingRelic || (run.Mode == DigMode.Contract && DigVariantRules.QuotaMet(run, dig));
+            foreach (var e in world.Query<DigDepositPointComponent, PositionComponent>())
+            {
+                if (!world.GetComponent<DigDepositPointComponent>(e).IsSurface) continue;
+                var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(3, 5);
+                if (aids.ShowLift(Vector2.Distance(at, playerCenter), reasonToGo)) Marker(world, at, new Color(140, 255, 215), "LIFT");
+            }
+            // Shift lifts (the exit of a level): near, from a ping or with the compass.
+            foreach (var e in world.Query<DigLiftComponent, PositionComponent>())
+            {
+                var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 7);
+                if (aids.ShowLift(Vector2.Distance(at, playerCenter), dig.CarryingRelic)) Marker(world, at, new Color(140, 255, 215), "LIFT");
+            }
+        }
+
+        private static readonly Color ScanColor = new Color(120, 230, 255);
+        private static readonly Color BlipColor = new Color(255, 92, 92);
+
+        /// <summary>The ping: a ring growing out from the miner to the ping range (screen space).</summary>
+        private void ScanRing(World world, DigPlayerComponent dig, Vector2 playerCenter)
+        {
+            float t = DigScanner.RingProgress(dig);
+            if (t >= 1f) return;
+            var c = CameraSystem.WorldToScreen(world, playerCenter);
+            float pxPerWorld = Vector2.Distance(CameraSystem.WorldToScreen(world, playerCenter + new Vector2(dig.ScanRange, 0f)), c) / Math.Max(1f, dig.ScanRange);
+            float radius = dig.ScanRange * t * pxPerWorld;
+            float alpha = 1f - t * t;
+            const int segments = 48;
+            for (int i = 0; i < segments; i += 2) // dashed: segments, not a smooth line
+            {
+                float a0 = i * MathHelper.TwoPi / segments, a1 = (i + 1) * MathHelper.TwoPi / segments;
+                var p0 = c + new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * radius;
+                var p1 = c + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * radius;
+                _ui.Line(p0, p1, 3f, ScanColor * (0.8f * alpha));
+            }
+        }
+
+        /// <summary>Scanner blips: a red square over each live creature in range (an edge tick when off screen).</summary>
+        private void CreatureBlips(World world, Vector2 playerCenter, float range)
+        {
+            if (range <= 0f) return;
+            bool blink = ((int)(Environment.TickCount64 / 250) & 1) == 0;
+            foreach (var e in world.Query<DigEnemyComponent, PositionComponent>())
+            {
+                var enemy = world.GetComponent<DigEnemyComponent>(e);
+                if (enemy.Health <= 0f) continue;
+                var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(3, 3);
+                if (Vector2.Distance(at, playerCenter) > range) continue;
+                var screen = CameraSystem.WorldToScreen(world, at);
+                var area = _markerArea;
+                if (!area.Contains(screen.ToPoint()))
+                {
+                    var center = area.Center.ToVector2();
+                    var dir = screen - center;
+                    if (dir.LengthSquared() < 1f) continue;
+                    dir.Normalize();
+                    float k = Math.Min(area.Width / 2f / Math.Max(0.001f, Math.Abs(dir.X)), area.Height / 2f / Math.Max(0.001f, Math.Abs(dir.Y)));
+                    screen = center + dir * k;
+                }
+                int s = blink ? 5 : 4;
+                _ui.Rect(new Rectangle((int)screen.X - s - 1, (int)screen.Y - s - 1, s * 2 + 2, s * 2 + 2), DigUiPalette.Edge);
+                _ui.Rect(new Rectangle((int)screen.X - s, (int)screen.Y - s, s * 2, s * 2), BlipColor);
+            }
         }
 
         private void Marker(World world, Vector2 worldPoint, Color color, string label)

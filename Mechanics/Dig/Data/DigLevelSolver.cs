@@ -266,7 +266,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                 if (tough == 0) step = Step / (vertical > 0 ? FallSpeed : vertical < 0 ? ClimbSpeed : RunSpeed);
                 else
                 {
-                    int bites = (tough + DigMaterials.PickPower - 1) / DigMaterials.PickPower;
+                    int bites = DigMaterials.PickBites(tough);
                     step = Step / (TunnelPerBite / (bites * BiteSeconds));
                 }
                 float next = cost[from] + step;

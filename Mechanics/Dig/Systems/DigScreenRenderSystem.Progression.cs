@@ -111,7 +111,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 string state = held ? (l.ToolBuilt ? "ISSUED" : "ISSUED*") : WhereFrom(l.License);
                 Line(l.Name, state, held ? DigUiPalette.Mint : DigUiPalette.Bad);
             }
-            if (DigLicenses.Has(meta, DigLicense.Scanner)) _ui.Text("*TOOL NOT BUILT YET", new Vector2(board.X + 14, board.Bottom - 14), DigUiPalette.Dim, 1);
+            if (DigLicenses.Has(meta, DigLicense.Scanner) && DigLicenses.Info(DigLicense.Scanner)?.ToolBuilt == false) _ui.Text("*TOOL NOT BUILT YET", new Vector2(board.X + 14, board.Bottom - 14), DigUiPalette.Dim, 1);
 
             void Line(string name, string state, Color color)
             {

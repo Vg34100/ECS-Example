@@ -25,19 +25,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         /// <summary>Debt ledger / quota / best (top right).</summary>
         public static readonly Rectangle Ledger = new Rectangle(984, 16, 280, 62);
 
-        public const int BeltSlotSize = 40, BeltSlotGap = 4, BeltKeyMargin = 32, BeltHeader = 22;
-        public static int BeltWidth(int tools) => BeltKeyMargin * 2 + tools * BeltSlotSize + (tools - 1) * BeltSlotGap;
-        /// <summary>Tool belt (bottom left): a header row (name tag of the tool in hand, fuel gauge) over the slots.</summary>
-        public static Rectangle Belt => new Rectangle(16, 632, BeltWidth(DigToolBelt.Count), 72);
-        /// <summary>Drill fuel gauge: right end of the belt's header row, above the drill side of the belt.</summary>
-        public static Rectangle FuelGauge
-        {
-            get
-            {
-                var belt = Belt;
-                return new Rectangle(belt.Right - 104, belt.Y + 1, 100, BeltHeader - 2);
-            }
-        }
+        /// <summary>Tool strip (bottom left), the same in both HUDs: <see cref="DigHudLayoutC.Tools"/>.</summary>
+        public static Rectangle Belt => DigHudLayoutC.Tools;
         /// <summary>Work-order prompt for the thing in reach (bottom centre; narrow enough that a five-tool belt still
         /// clears it at UI scale 1.3).</summary>
         public static readonly Rectangle Prompt = new Rectangle(450, 644, 380, 56);
@@ -48,16 +37,27 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 
 namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 {
-    /// <summary>The run HUD (minimal, was "HUD C"): bare text in the corners, the tool in hand bottom left (the whole
-    /// belt peeks after a switch), a bare prompt bottom centre; the suit meter floats over the miner. The full plates
+    /// <summary>The run HUD (minimal, was "HUD C"): bare text in the corners, the tool strip bottom left (every tool
+    /// with its key and state), a bare prompt bottom centre; the suit meter floats over the miner. The full plates
     /// (<see cref="DigHudLayout"/>) come back while the manifest (TAB) is open.</summary>
     public static class DigHudLayoutC
     {
         public static readonly Rectangle TopLeft = new Rectangle(16, 12, 300, 46);
         public static readonly Rectangle TopRight = new Rectangle(964, 12, 300, 46);
-        public static readonly Rectangle Tool = new Rectangle(16, 664, 280, 40);
-        /// <summary>The whole belt while it peeks (same footprint as the full plates' belt).</summary>
-        public static Rectangle BeltPeek => DigHudLayout.Belt;
+        /// <summary>Tool strip: one cell per tool (key prompt, icon, state), <see cref="ToolColumns"/> per row. As wide as
+        /// fits left of the prompt at UI scale 1.3.</summary>
+        public static readonly Rectangle Tools = new Rectangle(16, 624, 280, 80);
+        public const int ToolColumns = 3, ToolGap = 4;
+
+        /// <summary>The cell of tool <paramref name="index"/> (DigToolBelt order) inside <see cref="Tools"/>.</summary>
+        public static Rectangle ToolCell(int index)
+        {
+            int rows = (DigToolBelt.Count + ToolColumns - 1) / ToolColumns;
+            int w = (Tools.Width - (ToolColumns - 1) * ToolGap) / ToolColumns;
+            int h = (Tools.Height - (rows - 1) * ToolGap) / rows;
+            int col = index % ToolColumns, row = index / ToolColumns;
+            return new Rectangle(Tools.X + col * (w + ToolGap), Tools.Y + row * (h + ToolGap), w, h);
+        }
         public static readonly Rectangle Prompt = new Rectangle(450, 664, 380, 40);
         /// <summary>Suit meter over the miner's head (screen space, centred on the head).</summary>
         public const int MeterWidth = 60, MeterHeight = 8, MeterLift = 26;
@@ -65,7 +65,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         public static Rectangle MeterOver(Vector2 head) =>
             new Rectangle((int)head.X - MeterWidth / 2, (int)head.Y - MeterLift, MeterWidth, MeterHeight);
 
-        public static IReadOnlyList<Rectangle> All => new[] { TopLeft, TopRight, Tool, Prompt };
+        public static IReadOnlyList<Rectangle> All => new[] { TopLeft, TopRight, Tools, Prompt };
     }
 
     /// <summary>Layout helpers.</summary>

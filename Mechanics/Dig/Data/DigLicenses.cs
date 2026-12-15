@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         Grapple = 1,
         Bombs = 2,
         Drill = 4,
-        /// <summary>Ore scanner pulse: the license exists (granted at a milestone), the tool is not built yet.</summary>
+        /// <summary>Scanner ping (its own key): shows nearby pockets, creatures and the relic for a few seconds.</summary>
         Scanner = 8,
         All = Grapple | Bombs | Drill | Scanner,
     }
@@ -33,7 +33,7 @@ namespace ECS_Base.Mechanics.Dig.Data
     /// Licenses (plan step 3): a new inmate starts with the pickaxe only; debt milestones grant the rest (DigMilestones).
     /// Saved as ids in <see cref="DigMetaState.Licenses"/>; a shift's player carries them as bits. DIVE and CONTRACT keep
     /// the full kit (the player component defaults to <see cref="DigLicense.All"/>; only the shift factory narrows it).
-    /// Locked tools are skipped by Q/E, cannot fire, show a lock on the belt, and their wares, hub upgrades, pickups and
+    /// Locked tools cannot fire (a notice says why), show a lock on the HUD tool strip, and their wares, hub upgrades, pickups and
     /// station offers are left out.
     /// </summary>
     public static class DigLicenses
@@ -43,7 +43,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             new DigLicenseInfo { License = DigLicense.Grapple, Id = "grapple", Name = "GRAPPLE", Text = "HOOK AND SWING UP SHAFTS", Tool = DigToolType.Grapple },
             new DigLicenseInfo { License = DigLicense.Bombs, Id = "bombs", Name = "BOMBS", Text = "CHARGES BLAST BEDROCK AND NESTS", Tool = DigToolType.Bomb },
             new DigLicenseInfo { License = DigLicense.Drill, Id = "drill", Name = "DRILL", Text = "FAST DIGGING ON FUEL. STATIONS REFILL IT", Tool = DigToolType.Drill },
-            new DigLicenseInfo { License = DigLicense.Scanner, Id = "scanner", Name = "SCANNER", Text = "ORE PULSE. TOOL STILL IN THE WORKSHOP", Tool = null, ToolBuilt = false },
+            new DigLicenseInfo { License = DigLicense.Scanner, Id = "scanner", Name = "SCANNER", Text = "PING TO FIND ORE, CREATURES AND RELICS", Tool = DigToolType.Scanner },
         };
 
         public static DigLicenseInfo Info(DigLicense license)
@@ -58,6 +58,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             DigToolType.Grapple => DigLicense.Grapple,
             DigToolType.Bomb => DigLicense.Bombs,
             DigToolType.Drill => DigLicense.Drill,
+            DigToolType.Scanner => DigLicense.Scanner,
             _ => DigLicense.None,
         };
 
@@ -125,19 +126,6 @@ namespace ECS_Base.Mechanics.Dig.Data
             if ((held & DigLicense.Drill) == 0) { player.FuelMax = 0f; player.Fuel = 0f; }
             if ((held & DigLicense.Grapple) == 0) player.GrappleAttached = false;
             if (!Allows(held, player.SelectedTool)) player.SelectedTool = DigToolType.Pickaxe;
-        }
-
-        /// <summary>The next tool in Q/E order the player may use (skips locked tools); the same tool if none other is allowed.</summary>
-        public static DigToolType Cycle(IReadOnlyList<DigToolType> order, DigToolType current, int delta, DigLicense held)
-        {
-            int index = 0;
-            for (int i = 0; i < order.Count; i++) if (order[i] == current) { index = i; break; }
-            for (int step = 1; step <= order.Count; step++)
-            {
-                var next = order[((index + delta * step) % order.Count + order.Count) % order.Count];
-                if (Allows(held, next)) return next;
-            }
-            return current;
         }
     }
 }

@@ -12,17 +12,23 @@ namespace ECS_Base.Mechanics.Dig.Data
     public static class DigMaterials
     {
         public const int PickPower = 6;
-        public const int DrillPowerSoft = 3;
-        public const int DrillPowerHard = 1;
-        public const int DrillPowerHardBit = 2;
+        /// <summary>The pickaxe only chips very hard rock (<see cref="VeryHardToughness"/>+: diorite, crystal, gems,
+        /// emberite, granite): that is drill (or bomb) work.</summary>
+        public const int PickPowerVeryHard = 2;
+        public const int VeryHardToughness = 14;
+        // The drill (2026-12-15) is the fast tunnelling tool: it out-digs the pickaxe in every material and is the
+        // only fast way through very hard rock. Was soft 3 / hard 1 / hardened bit 2 (slower than the pickaxe in stone).
+        public const int DrillPowerSoft = 4;
+        public const int DrillPowerHard = 3;
+        public const int DrillPowerHardBit = 4;
 
-        //                         pick bites   drill ticks (soft/hard, hard with bit) at 0.05 s
-        // Dirt, Gold       4      1            2
-        // Iron             8      2            3 (soft)
-        // Rock             8      2            8 / 4
-        // Stone, Andesite  12     2            12 / 6
-        // Diorite, Crystal 14     3            14 / 7
-        // Granite          16     3            16 / 8
+        //                         pick bites (0.18 s)   drill ticks (0.05 s): hard, hard with the hardened bit
+        // Dirt, Gold       4      1  (0.18 s)           1  (0.05 s)
+        // Iron             8      2  (0.36 s)           2  (0.10 s, soft)
+        // Rock             8      2  (0.36 s)           3 / 2  (0.15 / 0.10 s)
+        // Stone, Andesite  12     2  (0.36 s)           4 / 3  (0.20 / 0.15 s)
+        // Diorite, Crystal 14     7  (1.26 s)           5 / 4  (0.25 / 0.20 s)
+        // Granite          16     8  (1.44 s)           6 / 4  (0.30 / 0.20 s)
         public static int Toughness(DigCellType cell) => cell switch
         {
             DigCellType.Dirt => 4,
@@ -48,10 +54,20 @@ namespace ECS_Base.Mechanics.Dig.Data
 
         public static bool IsCuttable(DigCellType cell) => Toughness(cell) > 0;
 
+        /// <summary>The pickaxe's damage per bite on a cell of this toughness.</summary>
+        public static int PickPowerOn(int toughness) => toughness >= VeryHardToughness ? PickPowerVeryHard : PickPower;
+
+        /// <summary>Pickaxe bites to break a cell of this toughness.</summary>
+        public static int PickBites(int toughness)
+        {
+            int power = PickPowerOn(toughness);
+            return (toughness + power - 1) / power;
+        }
+
         /// <summary>Damage one tool hit deals to <paramref name="cell"/>.</summary>
         public static int Power(DigCellType cell, bool drill, bool hardenedBit)
         {
-            if (!drill) return PickPower;
+            if (!drill) return PickPowerOn(Toughness(cell));
             if (!IsHard(cell)) return DrillPowerSoft;
             return hardenedBit ? DrillPowerHardBit : DrillPowerHard;
         }

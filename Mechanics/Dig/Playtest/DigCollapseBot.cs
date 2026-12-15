@@ -2,6 +2,7 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
 using ECS_Base.Mechanics.Dig.Systems;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Playtest;
@@ -69,7 +70,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 }
                 case 1: // prop up and to the left, then dig the pillar out on the right
                     aim = t < 1.4f ? new Vector2(-0.8f, -0.6f) : new Vector2(1f, 0f);
-                    if (t > 0.8f && t < 0.85f) input.Tap(Keys.R);
+                    if (t > 0.8f && t < 0.85f) DigBotTools.Hold(input, DigControls.Prop, true);
                     click = t > 1.8f && t < 3.6f && ((int)(t * 8f)) % 2 == 0;
                     break;
                 case 2: // one bite into the held end of the trench roof
@@ -84,13 +85,12 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                     break;
             }
 
-            if (dig.SelectedTool != tool && ((int)(runTime * 10f)) % 2 == 0) input.Tap(Keys.E);
             if (aim.LengthSquared() < 0.01f) aim = Vector2.UnitY;
             aim.Normalize();
             input.MousePosition = CameraSystem.WorldToScreen(world, pos + aim * 30f);
-            if (click && dig.SelectedTool == tool)
+            if (click)
             {
-                input.LeftButton = true;
+                DigBotTools.Hold(input, tool, true);
                 _clicks++;
             }
         }

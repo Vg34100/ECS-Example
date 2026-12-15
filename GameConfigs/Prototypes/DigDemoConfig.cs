@@ -87,6 +87,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             DigMetaStore.UseGameSave(); // tests never get here: they keep the in-memory store
             if (_scenario.Fresh) { _scenario.Fresh = false; DigMetaStore.Current = new DigMetaState(); } // footage only: autoplay saves are a sandbox
             _scenario.ApplyToMeta(DigMetaStore.Current);
+            DigControls.Load(DigMetaStore.Current); // keyboard/mouse rebinds of the tool keys
+            if (_scenario.AllAids) DigScanner.DevShowAll = true; // aids:all (dev builds only)
             Func<DigMetaState> meta = () => DigMetaStore.Current;
             Action save = DigMetaStore.SaveCurrent;
 
@@ -95,6 +97,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             game.CameraSystem = cameraSystem;
 
             var statsSystem = new StatsSystem();
+            systemManager.AddSystem(new ECS_Base.Mechanics.Input.InputDeviceTrackerSystem()); // key prompts follow the last device
             systemManager.AddSystem(new DigFlowSystem(this, meta, save));
             systemManager.AddSystem(statsSystem);
             systemManager.AddSystem(new AudioSystem());
@@ -112,6 +115,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigHeavyPocketsSystem(_reasons)); // before the player moves: load slows walk and jump
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
             systemManager.AddSystem(new DigSupportSystem(_collapse));
+            systemManager.AddSystem(new DigAidsDevToggleSystem()); // F9: all aids (dev builds only)
             systemManager.AddSystem(new DigRunSystem(statsSystem, meta));
             systemManager.AddSystem(new DigShopSystem(meta));
             systemManager.AddSystem(new DigShiftSystem(this, meta) { Pressure = new DigTremorPressure() }); // shift levels: lift panel, pickups, tremors
