@@ -33,6 +33,7 @@ namespace ECS_Base
         private bool _restartRequested;
         private System.Action<World> _afterRestart;
         private RenderTarget2D _sceneTarget;
+        private Point _loggedBackBuffer;
         private Effect _presentationEffect;
         private readonly PlaytestSession _playtest;
         /// <summary>Set when the prototype ships as its own game: no test-bed quit/restart keys.</summary>
@@ -75,6 +76,12 @@ namespace ECS_Base
             _graphics.PreferredBackBufferHeight = VirtualHeight;
             Content.RootDirectory = "Content";
             Window.ClientSizeChanged += OnClientSizeChanged;
+            if (DevMode.Enabled)
+            {
+                DisplayDiagnostics.LogPath = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "debug.txt");
+                Activated += (_, _) => DisplayDiagnostics.Note("window activated");
+                Deactivated += (_, _) => DisplayDiagnostics.Note("window deactivated");
+            }
             // Real mouse positions are window pixels; game code works in the 1280x720 frame.
             InputDevices.PointerTransform = MapPointerToVirtual;
             IsMouseVisible = true;
@@ -128,6 +135,14 @@ namespace ECS_Base
             _applyingDisplayChange = true;
             try { _graphics.ApplyChanges(); }
             finally { _applyingDisplayChange = false; }
+            DisplayDiagnostics.Note($"fullscreen {(fullscreen ? "on" : "off")}: back buffer {DescribeBackBuffer()}");
+        }
+
+        private string DescribeBackBuffer()
+        {
+            var pp = GraphicsDevice.PresentationParameters;
+            var client = Window.ClientBounds;
+            return $"{pp.BackBufferWidth}x{pp.BackBufferHeight}, window {client.Width}x{client.Height}, fullscreen {_isFullscreen}";
         }
 
         private void OnClientSizeChanged(object sender, System.EventArgs args)
@@ -141,6 +156,7 @@ namespace ECS_Base
             _applyingDisplayChange = true;
             try { _graphics.ApplyChanges(); }
             finally { _applyingDisplayChange = false; }
+            DisplayDiagnostics.Note($"window resized: back buffer {DescribeBackBuffer()}");
         }
 
         private Letterbox OutputLetterbox()
@@ -193,7 +209,11 @@ namespace ECS_Base
 
             var afterRestart = _afterRestart;
             _afterRestart = null;
-            Initialize(); // base.Initialize() already calls LoadContent (restarts used to load everything twice)
+            // Only the world and the render stack: base.Initialize() (MonoGame) also re-applies the screen mode (SDL window
+            // size/position, fullscreen) every time, a window poke on every game over / main menu (findings.md "Dark flash").
+            BuildWorld();
+            LoadContent();
+            DisplayDiagnostics.Note("restart");
             afterRestart?.Invoke(_world);
             System.Console.WriteLine($"[restart] {restartTimer.ElapsedMilliseconds} ms");
         }
@@ -208,15 +228,19 @@ namespace ECS_Base
             _restartRequested = true;
         }
 
-        protected override void Initialize()
+        private void BuildWorld()
         {
             _world = new World();
             _systemManager = new SystemManager();
 
             // Use the configuration to initialize systems and entities
             _config.Initialize(this, _world, _systemManager);
+        }
 
-            base.Initialize();
+        protected override void Initialize()
+        {
+            BuildWorld();
+            base.Initialize(); // first start only: also calls LoadContent
             if (_playtest != null && !_playtestStarted)
             {
                 _playtestStarted = true;
@@ -226,6 +250,7 @@ namespace ECS_Base
 
         protected override void LoadContent()
         {
+            _spriteBatch?.Dispose(); // restarts reload the render stack (the old systems are gone with the old world)
             _spriteBatch = new SpriteBatch(GraphicsDevice);
             _font = Content.Load<SpriteFont>("Default");
             var largerFonts = new System.Collections.Generic.List<SpriteFont>();
@@ -426,6 +451,11 @@ namespace ECS_Base
         {
             bool usePresentationFilter = TryGetPresentationFilter(out var filter) && _presentationEffect != null;
             var pp = GraphicsDevice.PresentationParameters;
+            if (DisplayDiagnostics.Enabled && (pp.BackBufferWidth != _loggedBackBuffer.X || pp.BackBufferHeight != _loggedBackBuffer.Y))
+            {
+                _loggedBackBuffer = new Point(pp.BackBufferWidth, pp.BackBufferHeight);
+                DisplayDiagnostics.Note($"draw: back buffer {DescribeBackBuffer()}");
+            }
             bool backBufferIsVirtual = pp.BackBufferWidth == VirtualWidth && pp.BackBufferHeight == VirtualHeight;
             // Final image goes to the autoplay frame (always 1280x720) or the back buffer.
             RenderTarget2D output = _playtest?.FrameTarget;
@@ -518,6 +548,7 @@ namespace ECS_Base
         private void EnsureSceneTarget(int width, int height)
         {
             if (_sceneTarget != null && !_sceneTarget.IsDisposed && _sceneTarget.Width == width && _sceneTarget.Height == height) return;
+            DisplayDiagnostics.Note($"scene target {(_sceneTarget == null ? "created" : "resized")} {width}x{height} (was {(_sceneTarget == null ? "none" : $"{_sceneTarget.Width}x{_sceneTarget.Height}")})");
             _sceneTarget?.Dispose();
             // Depth so 3D prototypes still work when a resized window routes them through the scene target.
             _sceneTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);

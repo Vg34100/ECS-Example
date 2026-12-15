@@ -23,6 +23,7 @@ namespace ECS_Base.Mechanics.Lighting.Systems
         private VertexPositionColor[] _vertices = Array.Empty<VertexPositionColor>();
         private short[] _indices = Array.Empty<short>();
         private int _builtColumns, _builtRows;
+        private bool _loggedOn;
 
         public DarknessOverlaySystem(GraphicsDevice device, CameraSystem camera)
         {
@@ -33,7 +34,11 @@ namespace ECS_Base.Mechanics.Lighting.Systems
 
         public void Draw(World world)
         {
-            if (!LightField.TryGetDarkness(world, out var darkness) || darkness.Darkness <= 0f) return;
+            bool on = LightField.TryGetDarkness(world, out var darkness) && darkness.Darkness > 0f;
+            if (on != _loggedOn && Rendering.DisplayDiagnostics.Enabled)
+                Rendering.DisplayDiagnostics.Note(on ? $"darkness on ({darkness.Darkness:0.00}, viewport {_device.Viewport.Width}x{_device.Viewport.Height})" : "darkness off");
+            _loggedOn = on;
+            if (!on) return;
             LightField.Collect(world, _lights);
 
             Matrix view = _camera.GetViewMatrix(world);

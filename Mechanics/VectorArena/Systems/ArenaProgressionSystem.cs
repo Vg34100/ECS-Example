@@ -134,6 +134,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 sharedExperience.Level = experience.Level;
                 world.AddComponent(player, sharedExperience);
             }
+            SyncUpgradeViews(world);
+        }
+
+        /// <summary>Level-up card menu and text, from the player's experience (Choosing = visible).</summary>
+        private void SyncUpgradeViews(World world)
+        {
             foreach (var entity in world.Query<UITextComponent, ArenaUpgradeTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
@@ -176,6 +182,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.ShowControls = false;
                 world.AddComponent(entity, menu);
             }
+            _syncedChoosing = IsUpgradeOpen(world);
+        }
+
+        private bool _syncedChoosing;
+
+        /// <summary>
+        /// Late pass (<see cref="ArenaViewSyncSystem"/>, end of the update): XP is gained after this system runs, so the cards
+        /// used to open one frame after the dark backdrop (ArenaMenuScreenSystem reads <see cref="IsUpgradeOpen"/> directly).
+        /// </summary>
+        internal void SyncViewsIfChanged(World world)
+        {
+            if (ArenaStorySystem.IsInStoryRun(world)) return; // Story never shows level-up cards (Update closes them)
+            bool choosing = IsUpgradeOpen(world);
+            if (choosing == _syncedChoosing) return;
+            foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent, UIScreenComponent>().ToList())
+            {
+                var screen = world.GetComponent<UIScreenComponent>(player);
+                screen.Visible = world.GetComponent<ArenaExperienceComponent>(player).Choosing;
+                world.AddComponent(player, screen);
+            }
+            SyncUpgradeViews(world);
         }
 
         /// <summary>One level-up card: a round upgrade, or an evolution (then Upgrade is its base).</summary>
