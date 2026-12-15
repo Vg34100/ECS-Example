@@ -14,25 +14,22 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 {
     /// <summary>
     /// The run HUD (the user's pick 2026-12-15, was HUD C "minimal"): bare stencil text on a soft shade in the corners (depth/level/objective
-    /// top left, satchel/bank top right), the tool in hand bottom left, the suit meter floating over the miner while
-    /// it is not full or just changed, drill fuel under the feet while the drill is in hand. The whole belt peeks for
-    /// a moment after a tool switch; the full plates (<see cref="DigHudLayout"/>) come back while the manifest (TAB) is open. The lift
+    /// top left, satchel/bank top right), the tool strip bottom left (every tool on its own key: prompt, icon and
+    /// state, no switching), the suit meter floating over the miner while it is not full or just changed, drill fuel
+    /// under the feet while drilling. The full plates (<see cref="DigHudLayout"/>) come back while the manifest (TAB) is open. The lift
     /// panel is the riveted plate + work order (<see cref="LiftPanel"/>). Layout in <see cref="DigHudLayoutC"/>.
     /// </summary>
     public sealed partial class DigHudRenderer
     {
-        public const float BeltPeekSeconds = 1.6f, MeterPeekSeconds = 3f;
-        private DigToolType _lastTool;
+        public const float MeterPeekSeconds = 3f;
         private int _lastHp = -1;
-        private float _beltPeek, _meterPeek, _lastRunTime = -1f;
+        private float _meterPeek, _lastRunTime = -1f;
 
         private void DrawRunC(RunFrame f)
         {
             float dt = _lastRunTime < 0f ? 0f : Math.Clamp(f.Run.Time - _lastRunTime, 0f, 0.1f);
             _lastRunTime = f.Run.Time;
-            if (f.Dig.SelectedTool != _lastTool) { _lastTool = f.Dig.SelectedTool; _beltPeek = BeltPeekSeconds; }
             if (f.Hp != _lastHp) { if (_lastHp >= 0) _meterPeek = MeterPeekSeconds; _lastHp = f.Hp; }
-            _beltPeek = Math.Max(0f, _beltPeek - dt);
             _meterPeek = Math.Max(0f, _meterPeek - dt);
 
             if (ManifestOpen(f.World)) { DrawPanelsA(f); return; } // on demand: the full plates
@@ -40,8 +37,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             MinerReadouts(f);
             Pin(DigHudLayoutC.TopLeft); TopLeftC(f); Unpin();
             Pin(DigHudLayoutC.TopRight); TopRightC(f); Unpin();
-            if (_beltPeek > 0f) { Pin(DigHudLayout.Belt); Belt(f.World, f.Dig); Unpin(); }
-            else { Pin(DigHudLayoutC.Tool); ToolC(f); Unpin(); }
+            Pin(DigHudLayoutC.Tools); ToolStrip(f.Dig); Unpin();
             Pin(DigHudLayoutC.Prompt); PromptC(f.World); Unpin();
         }
 
@@ -132,8 +128,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 float alpha = f.Hp < f.MaxHp ? 1f : Math.Min(1f, _meterPeek * 2f);
                 _ui.Meter(area, f.Hp, f.MaxHp, f.Hp <= 1 ? DigUiPalette.Bad : DigUiPalette.Health, DigUiPalette.SteelDark, alpha, 1);
             }
-            var tool = DigToolBelt.Tools[DigToolBelt.IndexOf(f.Dig.SelectedTool)];
-            if (tool.Type == DigToolType.Drill && f.Dig.FuelMax > 0f)
+            if (f.Dig.SelectedTool == DigToolType.Drill && f.Dig.FuelMax > 0f)
             {
                 var feet = CameraSystem.WorldToScreen(f.World, f.PlayerCenter + new Vector2(0f, 7f));
                 var bar = new Rectangle((int)feet.X - 20, (int)feet.Y + 10, 40, 5);
@@ -144,19 +139,56 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             }
         }
 
-        private void ToolC(RunFrame f)
+        /// <summary>The tool strip: per tool a key cap (device-aware prompt), the icon, and its state: a count, a fuel or
+        /// cooldown bar along the bottom, a frame while in use, dimmed when empty, a LOCK plate without the license.</summary>
+        private void ToolStrip(DigPlayerComponent dig)
         {
-            var r = DigHudLayoutC.Tool;
-            var dig = f.Dig;
-            var tool = DigToolBelt.Tools[DigToolBelt.IndexOf(dig.SelectedTool)];
-            bool empty = tool.Empty?.Invoke(dig) ?? false;
-            string name = tool.Name;
+            var strip = DigHudLayoutC.Tools;
+            Shade(strip, 0.45f);
+            for (int i = 0; i < DigToolBelt.Count; i++)
+                ToolCell(DigHudLayoutC.ToolCell(i), DigToolBelt.Tools[i], dig);
+        }
+
+        private void ToolCell(Rectangle cell, DigBeltTool tool, DigPlayerComponent dig)
+        {
+            bool locked = DigToolBelt.Locked(tool, dig);
+            bool empty = !locked && (tool.Empty?.Invoke(dig) ?? false);
+            bool active = !locked && (tool.Active?.Invoke(dig) ?? false);
+            float cooldown = locked ? 0f : tool.Cooldown?.Invoke(dig) ?? 0f;
+            if (active) _ui.Frame(cell, DigUiPalette.Orange, 2);
+
+            string key = DigControls.Prompt(tool.Action);
+            int keyW = Math.Max(22, (int)DigPixelFont.Measure(key, key.Length > 2 ? 1 : 2).X + 10);
+            var keyRect = new Rectangle(cell.X + 4, cell.Center.Y - 11, keyW, 22);
+            _ui.Key(keyRect, key, locked ? 0.35f : 1f);
+
+            var iconAt = new Vector2(keyRect.Right + 4, cell.Center.Y - 8);
+            Color main = locked ? DigArtMath.Mix(tool.Main, Color.Black, 0.8f)
+                : empty || cooldown > 0f ? DigArtMath.Mix(tool.Main, Color.Black, 0.55f) : tool.Main;
+            _ui.Icon(tool.Icon, "tool-" + tool.Name, iconAt, 2, main);
+
+            float textX = iconAt.X + 20;
+            float room = cell.Right - 3 - textX;
+            if (locked)
+            {
+                _ui.Text("LOCK", new Vector2(textX, cell.Center.Y - 3), DigUiPalette.Dim, 1);
+                return;
+            }
             string count = tool.Count?.Invoke(dig);
-            if (count != null) name += " " + count;
-            var size = DigPixelFont.Measure(name, 2);
-            Shade(new Rectangle(r.X, r.Y, Math.Min(r.Width, (int)size.X + 58), r.Height));
-            _ui.Icon(tool.Icon, "tool-" + tool.Name, new Vector2(r.X + 8, r.Y + 4), 4, empty ? DigArtMath.Mix(tool.Main, Color.Black, 0.6f) : tool.Main);
-            _ui.Text(name, new Vector2(r.X + 48, r.Y + 13), empty ? DigUiPalette.Bad : DigUiPalette.Ink, DigUiPainter.FitScale(name, r.Width - 56, 2));
+            if (count != null)
+                _ui.Text(count, new Vector2(textX, cell.Center.Y - 7), empty ? DigUiPalette.Bad : DigUiPalette.Ink, DigUiPainter.FitScale(count, room, 2));
+            var bar = new Rectangle(cell.X + 4, cell.Bottom - 5, cell.Width - 8, 3);
+            float? gauge = tool.Gauge?.Invoke(dig);
+            if (gauge.HasValue)
+            {
+                _ui.Rect(bar, DigUiPalette.Edge * 0.8f);
+                _ui.Rect(new Rectangle(bar.X, bar.Y, (int)(bar.Width * gauge.Value), bar.Height), gauge.Value < 0.25f ? DigUiPalette.Bad : DigUiPalette.Amber);
+            }
+            else if (cooldown > 0f)
+            {
+                _ui.Rect(bar, DigUiPalette.Edge * 0.8f);
+                _ui.Rect(new Rectangle(bar.X, bar.Y, (int)(bar.Width * (1f - cooldown)), bar.Height), DigUiPalette.Dim);
+            }
         }
 
         private void PromptC(World world)

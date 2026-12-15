@@ -264,7 +264,6 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 if (time < _bombUntil) tool = DigToolType.Bomb;
             }
 
-            if (dig.SelectedTool != tool && ((int)(time * 10f)) % 2 == 0) input.Tap(Keys.E);
             if (walk < 0) input.Hold(Keys.A, true);
             if (walk > 0) input.Hold(Keys.D, true);
 
@@ -279,18 +278,18 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             input.MousePosition = CameraSystem.WorldToScreen(world, pos + aim * 40f);
             if (grapple)
             {
-                // One click to fire; leave the button up while the line pulls.
-                bool fire = dig.SelectedTool == DigToolType.Grapple && !dig.GrappleAttached && time >= _nextGrapple;
+                // Press to fire, keep holding while the line pulls (a miss lets go and tries again in 0.5 s).
+                bool fire = !dig.GrappleAttached && time >= _nextGrapple;
                 if (fire) _nextGrapple = time + 0.5f;
-                input.LeftButton = fire;
+                DigBotTools.Hold(input, DigToolType.Grapple, fire || dig.GrappleAttached);
             }
             else if (tool == DigToolType.Bomb)
             {
                 // One throw, then back to digging.
-                input.LeftButton = dig.SelectedTool == DigToolType.Bomb;
-                if (input.LeftButton) _bombUntil = 0f;
+                DigBotTools.Hold(input, DigToolType.Bomb, true);
+                _bombUntil = 0f;
             }
-            else input.LeftButton = dig.SelectedTool == tool && (hold || ((int)(time * 6f)) % 2 == 0);
+            else DigBotTools.Hold(input, tool, hold || ((int)(time * 6f)) % 2 == 0);
         }
 
         private static bool ClearLine(DigWorldComponent map, Vector2 from, Vector2 to)

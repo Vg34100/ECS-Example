@@ -82,10 +82,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// </summary>
     public class DigSupportSystem
     {
-        public const Keys PlaceKey = Keys.R;
         public const Keys HookToggleKey = Keys.F7;
         private readonly DigCollapsePreference _preference;
         private KeyboardState _previousKeyboard;
+        private MouseState _previousMouse;
         private GamePadState _previousGamePad;
 
         public DigSupportSystem(DigCollapsePreference preference = null) { _preference = preference; }
@@ -93,11 +93,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public void Update(World world, float deltaTime)
         {
             var keyboard = InputDevices.Keyboard();
+            var mouse = InputDevices.Mouse();
             var gamePad = InputDevices.GamePad();
-            bool place = keyboard.IsKeyDown(PlaceKey) && _previousKeyboard.IsKeyUp(PlaceKey);
-            place |= gamePad.IsConnected && gamePad.Buttons.Y == ButtonState.Pressed && _previousGamePad.Buttons.Y == ButtonState.Released;
+            bool place = DigControls.IsDown(DigControls.Prop, keyboard, mouse, gamePad) && !DigControls.IsDown(DigControls.Prop, _previousKeyboard, _previousMouse, _previousGamePad);
             bool toggle = keyboard.IsKeyDown(HookToggleKey) && _previousKeyboard.IsKeyUp(HookToggleKey);
             _previousKeyboard = keyboard;
+            _previousMouse = mouse;
             _previousGamePad = gamePad;
 
             if (deltaTime <= 0f || DigFlowSystem.BlocksGameplay(world)) return;
@@ -134,6 +135,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     if (!DigSupports.TryFindSpan(map, at, out int x, out int top, out int bottom, out string reason))
                     {
                         DigFeedbackUtils.Announce(world, reason);
+                        Console.WriteLine($"[dig-tool] prop refused: {reason}");
                         return false;
                     }
                     foreach (var other in world.Query<DigSupportComponent>())
@@ -141,10 +143,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     DigSupports.Place(world, ref map, x, top, bottom);
                     player.Supports--;
                     world.AddComponent(e, player);
+                    Console.WriteLine($"[dig-tool] prop placed at x {x}, {player.Supports} left");
                     DigFeedbackUtils.EmitDust(world, new Vector2(x + 0.5f, top), new Color(150, 130, 110), 2);
                     return true;
                 }
                 DigFeedbackUtils.Announce(world, "AIM A PROP AT OPEN SPACE");
+                Console.WriteLine("[dig-tool] prop refused: no open space along the aim");
                 return false;
             }
             return false;

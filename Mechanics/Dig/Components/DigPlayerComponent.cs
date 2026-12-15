@@ -9,7 +9,9 @@ namespace ECS_Base.Mechanics.Dig.Components
         Pickaxe,
         Drill,
         Grapple,
-        Bomb
+        Bomb,
+        /// <summary>Not held: a ping on its own key (needs the SCANNER license).</summary>
+        Scanner
     }
 
     /// <summary>What the player is doing, for animation (DigPlayerMotion sets it every frame).</summary>
@@ -44,6 +46,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int DebtPaid;
         public int DebtTarget;
         public Vector2 AimDirection;
+        /// <summary>The tool in hand for the art (set every frame by what the player is doing: drilling = Drill, on
+        /// the rope = Grapple, else Pickaxe). Tools are not switched any more: each has its own key (DigControls).</summary>
         public DigToolType SelectedTool;
         /// <summary>Tools this player may use (a shift narrows it to the save's licenses; DIVE/CONTRACT keep All).</summary>
         public DigLicense Licenses;
@@ -144,6 +148,17 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float GrappleSwingAcceleration;
         public float GrappleMinLength;
         public float GrappleMaxSpeed;
+        /// <summary>Seconds until the hook can fire again, and the wait after letting go (DigToolTuning).</summary>
+        public float GrappleCooldown;
+        public float GrappleCooldownTime;
+        /// <summary>Scanner (DigToolTuning.Scanner): ping radius, how long it shows, wait between pings, passive compass.</summary>
+        public float ScanRange;
+        public float ScanDuration;
+        public float ScanCooldownTime;
+        public bool ScanCompass;
+        /// <summary>Seconds left on the current ping (0 = none) and until the next ping.</summary>
+        public float ScanTimer;
+        public float ScanCooldown;
         /// <summary>Keyboard digging (dig key + direction) set the aim recently: it wins over the mouse until the mouse moves.</summary>
         public float KeyboardAimTimer;
         public Vector2 KeyboardAim;
@@ -173,7 +188,7 @@ namespace ECS_Base.Mechanics.Dig.Components
             InvulnerabilityTimer = 0f;
             GrappleAttached = false;
             GrappleAnchor = Vector2.Zero;
-            GrappleRange = 110f;
+            GrappleRange = DigToolTuning.Grapple[0].Range;
             DrillRadius = 3;
             BombRadius = 11;
             PreviousVelocityY = 0f;
@@ -233,14 +248,22 @@ namespace ECS_Base.Mechanics.Dig.Components
             AnimState = DigPlayerAnim.Idle;
             LastVelocity = Vector2.Zero;
             PickReach = 5f;
-            DrillReach = 4f;
-            DrillMoveMultiplier = 0.7f;
+            DrillReach = 7f; // was 4: the drill bores a longer tunnel ahead
+            DrillMoveMultiplier = 1f; // was 0.7: the drill digs at full walking speed
             SwingQueued = false;
             GrappleLength = 0f;
-            GrappleReelSpeed = 125f;
-            GrappleSwingAcceleration = 260f;
+            GrappleReelSpeed = DigToolTuning.Grapple[0].ReelSpeed;
+            GrappleSwingAcceleration = DigToolTuning.Grapple[0].SwingAcceleration;
             GrappleMinLength = 7f;
-            GrappleMaxSpeed = 230f;
+            GrappleMaxSpeed = DigToolTuning.Grapple[0].MaxSpeed;
+            GrappleCooldown = 0f;
+            GrappleCooldownTime = DigToolTuning.Grapple[0].Cooldown;
+            ScanRange = DigToolTuning.Scanner[0].Range;
+            ScanDuration = DigToolTuning.Scanner[0].Duration;
+            ScanCooldownTime = DigToolTuning.Scanner[0].Cooldown;
+            ScanCompass = false;
+            ScanTimer = 0f;
+            ScanCooldown = 0f;
             KeyboardAimTimer = 0f;
             KeyboardAim = Vector2.UnitX;
             Fuel = 0f;

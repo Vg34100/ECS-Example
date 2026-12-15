@@ -16,11 +16,11 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         private static readonly Color Dust = new Color(196, 160, 118);
         private static readonly Color DustDark = new Color(54, 40, 30);
 
-        private void Clarity(World world, DigRunComponent run, Vector2 playerCenter)
+        private void Clarity(World world, DigRunComponent run, Vector2 playerCenter, DigAidView aids)
         {
             EdgeDust(world, run.Time);
             CaveInFront(world, run.Time);
-            PocketHint(world, playerCenter);
+            foreach (var hint in DigClaritySystem.PocketHints(world, playerCenter, aids.PocketRange)) PocketHint(world, hint);
             Popups(world);
             Callout(world);
             TremorBanner(world, run.Time);
@@ -119,10 +119,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             }
         }
 
-        /// <summary>The nearest pocket with ore left: a value tag over it on screen, an arrow at the edge off screen.</summary>
-        private void PocketHint(World world, Vector2 playerCenter)
+        /// <summary>A pocket with ore left (scanner ping / dev view only): a value tag over it on screen, an arrow at the edge off screen.</summary>
+        private void PocketHint(World world, DigPocketHint hint)
         {
-            if (!DigClaritySystem.TryPocketHint(world, playerCenter, out var hint)) return;
             var color = hint.Kind == DigPocketKind.HardShell ? DigClarityRules.Gem : DigClarityRules.Vein;
             var screen = CameraSystem.WorldToScreen(world, hint.Center);
             string label = hint.Label;
