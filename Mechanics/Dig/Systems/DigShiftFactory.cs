@@ -19,7 +19,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// </summary>
     public static class DigShiftFactory
     {
-        public static Entity BuildLevel(World world, DigShiftState shift, DigMetaState meta, DigReasonsPreference reasons = null)
+        public static Entity BuildLevel(World world, DigShiftState shift, DigMetaState meta, DigReasonsPreference reasons = null, DigThreatMode threat = DigThreatMode.Classic)
         {
             meta ??= new DigMetaState();
             reasons ??= new DigReasonsPreference();
@@ -34,6 +34,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 BiomeIndex = biome,
                 Station = station,
                 Richness = DigShiftRules.Richness(level),
+                Threat = threat,
+                LevelInBiome = level % DigShiftRules.LevelsPerBiome,
             });
             float toughness = DigRunRules.SentenceScale(meta.Sentence) * (1f + 0.08f * level);
             var random = new Random(shift.LevelSeed ^ 0x5bd1e995);
@@ -61,6 +63,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             });
             world.AddComponent(runEntity, new DigReasonsSwitchComponent { HeavyPockets = reasons.HeavyPockets });
             world.AddComponent(runEntity, new DigTremorComponent { StartAt = reasons.TremorStart });
+            world.AddComponent(runEntity, new DigThreatComponent { Mode = threat });
 
             var terrain = world.CreateEntity();
             world.AddComponent(terrain, new DigWorldComponent(map.Width, map.Height, map.SurfaceY, map.Cells, map.Walls, shift.LevelSeed) { FixedBiome = map.Biome });
@@ -102,7 +105,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (map.Nest.HasValue) DigRunFactory.SpawnNestHeart(world, map.Nest.Value + new Vector2(0, 4), toughness);
             foreach (var p in map.ExtraNests) DigRunFactory.SpawnNestHeart(world, p + new Vector2(0, 4), toughness);
             foreach (var pocket in map.Pockets) DigCritterFactory.SpawnPocket(world, pocket);
-            foreach (var critter in map.Critters) DigCritterFactory.Spawn(world, critter.Kind, critter.At, toughness);
+            foreach (var critter in map.Critters) DigHunters.Apply(world, DigCritterFactory.Spawn(world, critter.Kind, critter.At, toughness), critter);
+            if (DigHunters.Log != null)
+            {
+                var kinds = new Dictionary<DigEnemyKind, int>();
+                foreach (var c in map.Critters) if (c.Threat) kinds[c.Kind] = (kinds.TryGetValue(c.Kind, out int n) ? n : 0) + 1;
+                DigHunters.Log($"level {level + 1} built ({threat}): {map.Critters.Count} creatures, {map.Critters.FindAll(c => c.Threat).Count} on the route [{string.Join(", ", kinds)}]");
+            }
             if (map.Relic.HasValue) DigRunFactory.SpawnRelic(world, map.Relic.Value + new Vector2(0, 2));
             foreach (var p in map.RescueSpots) SpawnRescueSpot(world, p);
             // Pickups for tools not licensed yet are left out (no tank to fill, no charges to carry).

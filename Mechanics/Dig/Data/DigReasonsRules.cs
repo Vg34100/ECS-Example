@@ -36,6 +36,18 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>A pilferer takes this share of carried gold (plus <see cref="ThiefTakeFlat"/>), capped by what you carry.</summary>
         public const float ThiefTakeShare = 0.2f;
         public const int ThiefTakeFlat = 10;
+        /// <summary>Pilferer routes (PixelNavField, 2026-12-15): it notices a miner whose route is at most
+        /// <see cref="ThiefNoticeRoute"/> px long, chases while the route is under <see cref="ThiefChaseRoute"/> px, rebuilds the
+        /// route every <see cref="ThiefRepath"/> s, gives up after <see cref="ThiefLoseRoute"/> s with no route, flees around
+        /// the miner (never within <see cref="ThiefAvoidRadius"/> px) and can climb tunnel walls.</summary>
+        public const float ThiefNoticeRoute = 170f, ThiefChaseRoute = 260f, ThiefRepath = 0.3f, ThiefLoseRoute = 1.5f, ThiefAvoidRadius = 26f;
+        /// <summary>Cornered this long while fleeing (no way farther from the miner), it digs out early with the gold.</summary>
+        public const float ThiefCorneredDigOut = 3.5f;
+        public const float ThiefClimbSpeedShare = 0.7f;
+        /// <summary>Straight-up leap from a floor into a shaft opening (px).</summary>
+        public const float ThiefJump = 24f;
+        /// <summary>Picking an escape, a spot this far (px) above where the miner can stand still counts as in reach (jump + swing).</summary>
+        public const float ThiefMinerReach = 20f;
         public const float TickHealth = 2f, TickDropRange = 10f, TickDropDepth = 100f, TickHopInterval = 0.85f;
         public const float MimicHealth = 5f, MimicWakeRadius = 10f, MimicAwakeTime = 6f;
         /// <summary>A dead mimic pays this much gold (it was a vein after all).</summary>

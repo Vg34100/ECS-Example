@@ -53,7 +53,11 @@ namespace ECS_Base.Mechanics.Noise.Systems
         }
 
         /// <summary>The loudest sound that reaches <paramref name="listener"/> (strength = fade x how far inside its reach).</summary>
-        public static bool TryHear(World world, Vector2 listener, out Vector2 source, out float strength)
+        public static bool TryHear(World world, Vector2 listener, out Vector2 source, out float strength) => TryHear(world, listener, 1f, out source, out strength);
+
+        /// <summary>As <see cref="TryHear(World, Vector2, out Vector2, out float)"/> for a listener with sharper (or duller)
+        /// ears: a sound reaches it within its radius x <paramref name="hearing"/>.</summary>
+        public static bool TryHear(World world, Vector2 listener, float hearing, out Vector2 source, out float strength)
         {
             source = Vector2.Zero;
             strength = 0f;
@@ -61,8 +65,9 @@ namespace ECS_Base.Mechanics.Noise.Systems
             {
                 var n = world.GetComponent<NoiseEventComponent>(e);
                 float d = Vector2.Distance(n.Position, listener);
-                if (d > n.Radius) continue;
-                float s = n.Strength * (1f - d / Math.Max(1f, n.Radius) * 0.5f);
+                float reach = n.Radius * hearing;
+                if (d > reach) continue;
+                float s = n.Strength * (1f - d / Math.Max(1f, reach) * 0.5f);
                 if (s <= strength) continue;
                 strength = s;
                 source = n.Position;

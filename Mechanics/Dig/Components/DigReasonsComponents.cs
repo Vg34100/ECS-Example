@@ -60,6 +60,12 @@ namespace ECS_Base.Mechanics.Dig.Components
         /// <summary>After a wall or ledge turned it round, it keeps the new way this long.</summary>
         public float TurnLock;
         public DigCrawlerComponent Walk;
+        /// <summary>Route over the terrain (chase and flee; 2026-12-15): climbs tunnel walls, drops down shafts, goes round the miner.</summary>
+        public ECS_Base.Mechanics.PixelTerrain.Systems.PixelNavAgent Nav;
+        /// <summary>Seconds the chase has had no route to the miner (gives up after <c>DigReasonsRules.ThiefLoseRoute</c>).</summary>
+        public float NoRoute;
+        /// <summary>Seconds it has been cornered while fleeing (no way farther from the miner).</summary>
+        public float Cornered;
     }
 
     /// <summary>TOPSOIL DROP TICK: clings to a ceiling; a miner passing under makes it drop, then it hops after them.</summary>
@@ -82,6 +88,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 Remainder;
         public bool Grounded;
         public float LastHealth;
+        /// <summary>Bite / contact damage when awake (0 = 1, the classic bite; threat:new caverns mimics bite for 2).</summary>
+        public float Bite;
     }
 
     /// <summary>CAVERNS SPITTER: keeps its distance on the floor and lobs burning globs in an arc.</summary>
@@ -121,6 +129,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 Remainder;
         public float Orbit;
         public bool HitThisDive;
+        /// <summary>Dive damage (0 = DigReasonsRules.FireBatDamage; threat:new deep bats burn for 3).</summary>
+        public float Damage;
     }
 
     /// <summary>DEEP LISTENER WORM: lies still in the rock until it hears digging (drill loud, pickaxe quiet, bombs very loud), then tunnels to the sound.</summary>
@@ -130,6 +140,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 Remainder;
         public Vector2 LastHeard;
         public float Interest;
+        /// <summary>Hears a sound within its reach x this (0 = 1; threat:new worms hear further).</summary>
+        public float Hearing;
         public float RumbleTimer;
         /// <summary>Recent head positions (the body is drawn along them).</summary>
         public Vector2[] Trail;

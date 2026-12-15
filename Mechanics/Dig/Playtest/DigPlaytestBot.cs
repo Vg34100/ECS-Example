@@ -47,6 +47,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         {
             _name = name ?? "default";
             _scenario = scenario ?? new DigPlaytestScenario();
+            if (_name == "travel") DigHunters.Log = line => Console.WriteLine("[dig-threat] " + line); // footage: the default shift walk, with creature logs
         }
 
         public void Step(World world, float time, float deltaTime, BotInput input)

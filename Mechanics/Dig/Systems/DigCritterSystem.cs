@@ -8,6 +8,7 @@ using ECS_Base.Mechanics.Dig.Data;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Noise.Systems;
 using ECS_Base.Mechanics.PixelTerrain.Components;
+using ECS_Base.Mechanics.PixelTerrain.Data;
 using ECS_Base.Mechanics.PixelTerrain.Systems;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Stats.Systems;
@@ -69,6 +70,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             carved = false;
             var target = FindTarget(world);
+            DigHunters.Step(world, map, target, dt); // threat:new hunters (the kinds' own steps skip them while they hunt)
             StepGrubs(world, map, target, dt);
             StepThieves(world, map, target, dt);
             StepTicks(world, map, target, dt);
@@ -154,6 +156,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             foreach (var e in world.Query<DigGrubComponent, PositionComponent, ColliderComponent>().ToList())
             {
+                if (DigHunters.IsHunting(world, e)) continue;
                 var grub = world.GetComponent<DigGrubComponent>(e);
                 var pos = world.GetComponent<PositionComponent>(e);
                 var col = world.GetComponent<ColliderComponent>(e).Bounds;
@@ -189,9 +192,20 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
         }
 
+        /// <summary>Pilferer route rules: its 6x7 body, climbs tunnel walls, leaps up into shafts (PixelNavField).</summary>
+        public static PixelNavRules ThiefNav => PixelNavRules.For(6, 7, climbWalls: true, halfWidth: 168, halfHeight: 120, jumpHeight: (int)DigReasonsRules.ThiefJump);
+
+        /// <summary>How the pilferer expects the miner to move when it picks an escape: a walker their size (no wall climbing).</summary>
+        public static PixelNavRules MinerNav(Rectangle miner) => PixelNavRules.For(miner.Width, miner.Height, climbWalls: false, halfWidth: 168, halfHeight: 120);
+
+        /// <summary>Optional debug sink for pilferer decisions (footage bot <c>thief</c> sets it; null in the game and tests).</summary>
+        public static Action<string> ThiefLog;
+
         private static void StepThieves(World world, in DigWorldComponent map, Target target, float dt)
         {
             List<Entity> escaped = null;
+            var grid = new DigSolidGrid(map);
+            var rules = ThiefNav;
             foreach (var e in world.Query<DigThiefComponent, PositionComponent, ColliderComponent>().ToList())
             {
                 var thief = world.GetComponent<DigThiefComponent>(e);
@@ -201,17 +215,34 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var c = Center(b);
                 int gold = target.Exists ? world.GetComponent<DigPlayerComponent>(target.Entity).Gold : 0;
                 var d = target.Exists ? target.Center - c : new Vector2(9999f, 0f);
-                thief.TurnLock = Math.Max(0f, thief.TurnLock - dt);
+                if (!thief.Nav.IsReady) thief.Nav = PixelNavAgent.Create();
+                var topLeft = new Point(b.X, b.Y);
+                var state = thief.State;
                 switch (thief.State)
                 {
                     case DigThiefState.Wander:
                         thief.Walk.Speed = 11f;
-                        if (gold > 0 && d.Length() < DigReasonsRules.ThiefNoticeRadius && MathF.Abs(d.Y) < 30f) thief.State = DigThiefState.Chase;
+                        // Notices a miner with gold that it has a short route to (not just one on the same floor).
+                        if (gold > 0 && d.Length() < DigReasonsRules.ThiefNoticeRadius)
+                        {
+                            thief.Nav.RepathTimer -= dt;
+                            if (thief.Nav.RepathTimer <= 0f)
+                            {
+                                bool route = PixelNavigation.Repath(grid, ref thief.Nav, topLeft, rules, target.Center, null, 0f, 8f, DigReasonsRules.ThiefRepath);
+                                if (route && thief.Nav.RouteLength <= DigReasonsRules.ThiefNoticeRoute) { thief.State = DigThiefState.Chase; thief.NoRoute = 0f; }
+                            }
+                        }
                         break;
                     case DigThiefState.Chase:
-                        thief.Walk.Speed = DigReasonsRules.ThiefSpeed;
-                        if (thief.TurnLock <= 0f) thief.Walk.Direction = d.X < 0 ? -1 : 1;
-                        if (gold <= 0 || d.Length() > DigReasonsRules.ThiefNoticeRadius * 1.6f) { thief.State = DigThiefState.Wander; break; }
+                    {
+                        if (gold <= 0) { thief.State = DigThiefState.Wander; break; }
+                        if (thief.Nav.RepathTimer <= 0f)
+                        {
+                            bool route = PixelNavigation.Repath(grid, ref thief.Nav, topLeft, rules, target.Center, null, 0f, 8f, DigReasonsRules.ThiefRepath);
+                            thief.NoRoute = route ? 0f : thief.NoRoute + DigReasonsRules.ThiefRepath;
+                            if (route && thief.Nav.RouteLength > DigReasonsRules.ThiefChaseRoute) thief.NoRoute += DigReasonsRules.ThiefRepath;
+                        }
+                        if (thief.NoRoute >= DigReasonsRules.ThiefLoseRoute) { thief.State = DigThiefState.Wander; break; }
                         var touch = target.Bounds; touch.Inflate(2, 2);
                         if (touch.Intersects(b))
                         {
@@ -226,18 +257,46 @@ namespace ECS_Base.Mechanics.Dig.Systems
                             }
                             thief.State = DigThiefState.Flee;
                             thief.FleeTimer = 0f;
+                            thief.Cornered = 0f;
+                            thief.Nav.RepathTimer = 0f;
                         }
                         break;
+                    }
                     case DigThiefState.Flee:
-                        thief.Walk.Speed = DigReasonsRules.ThiefFleeSpeed;
-                        if (thief.TurnLock <= 0f) thief.Walk.Direction = d.X < 0 ? 1 : -1;
+                    {
                         thief.FleeTimer += dt;
-                        if (thief.FleeTimer > DigReasonsRules.ThiefEscapeAfter && d.Length() > 110f) (escaped ??= new List<Entity>()).Add(e);
+                        if (thief.Nav.RepathTimer <= 0f)
+                        {
+                            // Route round the miner, not through them (the circle shrinks when it is already that close).
+                            float avoid = Math.Min(DigReasonsRules.ThiefAvoidRadius, d.Length() - 4f);
+                            // The escape it picks is where it gets well before the miner (who walks and cannot scale a shaft wall).
+                            bool route = target.Exists && PixelNavigation.Repath(grid, ref thief.Nav, topLeft, rules, null, target.Center, avoid, 0f, DigReasonsRules.ThiefRepath,
+                                MinerNav(target.Bounds), new Point(target.Bounds.X, target.Bounds.Y), (int)DigReasonsRules.ThiefMinerReach);
+                            thief.Cornered = route ? 0f : thief.Cornered + DigReasonsRules.ThiefRepath;
+                        }
+                        bool far = d.Length() > 110f;
+                        if ((thief.FleeTimer > DigReasonsRules.ThiefEscapeAfter && far) || thief.Cornered >= DigReasonsRules.ThiefCorneredDigOut) (escaped ??= new List<Entity>()).Add(e);
                         break;
+                    }
                 }
-                int wanted = thief.Walk.Direction;
-                DigEnemySystem.StepCrawler(map, ref thief.Walk, ref pos, col, null, dt);
-                if (thief.Walk.Direction != wanted) thief.TurnLock = 0.8f;
+
+                if (thief.State == DigThiefState.Wander)
+                {
+                    // Pacing: the old floor walk (turns at walls and ledges).
+                    DigEnemySystem.StepCrawler(map, ref thief.Walk, ref pos, col, null, dt);
+                }
+                else
+                {
+                    float speed = thief.State == DigThiefState.Flee ? DigReasonsRules.ThiefFleeSpeed : DigReasonsRules.ThiefSpeed;
+                    if (!thief.Nav.Supported || IsClimbing(grid, topLeft, rules)) speed *= thief.Nav.Supported ? DigReasonsRules.ThiefClimbSpeedShare : 1f;
+                    var p = new Vector2(b.X, b.Y);
+                    float beforeX = p.X;
+                    PixelNavigation.Follow(grid, ref p, ref thief.Nav, rules, speed, Gravity, 170f, dt);
+                    pos.Value += p - new Vector2(b.X, b.Y);
+                    if (p.X != beforeX) thief.Walk.Direction = p.X > beforeX ? 1 : -1;
+                }
+                if (ThiefLog != null && (state != thief.State || ((int)(thief.FleeTimer * 2f) != (int)((thief.FleeTimer - dt) * 2f) && thief.State == DigThiefState.Flee)))
+                    ThiefLog($"{state}->{thief.State} at ({c.X:0},{c.Y:0}) route={(thief.Nav.HasRoute ? thief.Nav.RouteLength + "px" : "none")} supported={thief.Nav.Supported} cornered={thief.Cornered:0.0}");
                 world.AddComponent(e, pos);
                 world.AddComponent(e, thief);
             }
@@ -248,9 +307,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var c = Center(Bounds(world, e));
                 DigFeedbackUtils.TriggerCollapseDust(world, c, 4);
                 if (thief.Stolen > 0) DigFeedbackUtils.Announce(world, $"THE PILFERER GOT AWAY WITH {thief.Stolen} GOLD");
+                ThiefLog?.Invoke($"dug out at ({c.X:0},{c.Y:0}) with {thief.Stolen} gold after {thief.FleeTimer:0.0}s (cornered {thief.Cornered:0.0}s)");
                 world.RemoveEntity(e);
             }
         }
+
+        /// <summary>Nothing under the body but a wall beside it: climbing (slower).</summary>
+        private static bool IsClimbing(in DigSolidGrid grid, Point at, in PixelNavRules rules) =>
+            !PixelNavigation.Overlaps(grid, at.X, at.Y + rules.BodyHeight, rules.BodyWidth, 1);
 
         /// <summary>Takes the pilferer's share of carried gold (public for tests).</summary>
         public static int Steal(ref DigPlayerComponent player, ref DigThiefComponent thief)
@@ -303,6 +367,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             foreach (var e in world.Query<DigMimicComponent, PositionComponent, ColliderComponent>().ToList())
             {
+                if (DigHunters.IsHunting(world, e)) continue;
                 var mimic = world.GetComponent<DigMimicComponent>(e);
                 var pos = world.GetComponent<PositionComponent>(e);
                 var col = world.GetComponent<ColliderComponent>(e).Bounds;
@@ -315,9 +380,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     mimic.Awake = true;
                     mimic.AwakeTimer = DigReasonsRules.MimicAwakeTime;
                     mimic.HopTimer = 0.35f;
-                    enemy.ContactDamage = 1f;
+                    float bite = mimic.Bite > 0f ? mimic.Bite : 1f;
+                    enemy.ContactDamage = bite;
                     world.AddComponent(e, enemy);
-                    if (d < 14f) Hurt(world, stats, target, 1f, "an ore mimic", c); // the bite
+                    if (d < 14f) Hurt(world, stats, target, bite, "an ore mimic", c); // the bite
                     DigFeedbackUtils.EmitSparks(world, c, -Vector2.UnitY, 6, new Color(255, 214, 96), MathF.PI);
                 }
                 if (mimic.Awake)
@@ -568,7 +634,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         velocity = bat.DiveDirection * DigReasonsRules.FireBatDiveSpeed;
                         if (!bat.HitThisDive && target.Exists && b.Intersects(target.Bounds))
                         {
-                            Hurt(world, stats, target, DigReasonsRules.FireBatDamage, "a fire bat", c);
+                            Hurt(world, stats, target, bat.Damage > 0f ? bat.Damage : DigReasonsRules.FireBatDamage, "a fire bat", c);
                             bat.HitThisDive = true;
                             DigFeedbackUtils.EmitSparks(world, target.Center, -bat.DiveDirection, 8, new Color(255, 150, 50), MathF.PI);
                             bat.State = DigFireBatState.Recover;
@@ -615,7 +681,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var b = Bounds(world, e);
                 var c = Center(b);
                 var enemy = world.GetComponent<DigEnemyComponent>(e);
-                if (NoiseEvents.TryHear(world, c, out var heard, out _)) { worm.LastHeard = heard; worm.Interest = 4f; }
+                if (NoiseEvents.TryHear(world, c, worm.Hearing > 0f ? worm.Hearing : 1f, out var heard, out _)) { worm.LastHeard = heard; worm.Interest = 4f; }
                 if (enemy.HitFlash > 0f && target.Exists) { worm.LastHeard = target.Center; worm.Interest = 4f; }
                 worm.Interest = Math.Max(0f, worm.Interest - dt);
                 if (worm.Interest > 0f)

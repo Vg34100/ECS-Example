@@ -34,6 +34,7 @@ namespace ECS_Base.GameConfigs.Prototypes
         private readonly DigCollapsePreference _collapse = new DigCollapsePreference();
         /// <summary>HEAVY POCKETS on/off (F8, scenario heavy:) and the tremor start (scenario tremor:), kept across level rebuilds.</summary>
         private readonly DigReasonsPreference _reasons = new DigReasonsPreference();
+        private readonly DigThreatPreference _threat = new DigThreatPreference(); // threat:classic|new, dev key F9
         /// <summary>Ambience mix on/off and back-wall variant (scenario ambient:/backwall:, dev keys F10/F12), kept across rebuilds.</summary>
         private readonly ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference _presentation = new ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference();
 
@@ -61,6 +62,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             if (_scenario.LoadBearing.HasValue) _collapse.LoadBearing = _scenario.LoadBearing.Value;
             if (_scenario.HeavyPockets.HasValue) _reasons.HeavyPockets = _scenario.HeavyPockets.Value;
             if (_scenario.TremorStart.HasValue) _reasons.TremorStart = _scenario.TremorStart.Value;
+            if (_scenario.Threat.HasValue) _threat.Mode = _scenario.Threat.Value;
             _presentation.ApplyScenario(scenario);
             ECS_Base.Mechanics.Playtest.IPlaytestBot bot = new ECS_Base.Mechanics.Dig.Presentation.DigArtScenarioBot(scenario, new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot(name, _scenario), _artStyle);
             if (ECS_Base.Mechanics.Dig.Presentation.DigPresentationCycleBot.Wants(scenario))
@@ -110,6 +112,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigEnemySystem(statsSystem));
             systemManager.AddSystem(new DigCritterSystem(statsSystem)); // reasons-to-dig enemies, globs, slime, pocket recount
             systemManager.AddSystem(new ECS_Base.Mechanics.Noise.Systems.NoiseSystem());
+            systemManager.AddSystem(new DigThreatSwitchSystem(_threat)); // F9: classic / new creature set (next level)
             systemManager.AddSystem(new DigHeavyPocketsSystem(_reasons)); // before the player moves: load slows walk and jump
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
             systemManager.AddSystem(new DigSupportSystem(_collapse));
@@ -145,7 +148,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                     break;
                 case DigScreen.Run:
                     if (request.Mode == DigMode.Main) // a shift: one world per level, the request carries the rest
-                        DigShiftFactory.BuildLevel(world, request.Shift ?? DigShiftState.New(seed, FirstLevel()), DigMetaStore.Current, _reasons);
+                        DigShiftFactory.BuildLevel(world, request.Shift ?? DigShiftState.New(seed, FirstLevel()), DigMetaStore.Current, _reasons, _threat.Mode);
                     else
                         DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current, ContractLevel = Math.Max(1, request.Level) });
                     _scenario.ApplyToRun(world);

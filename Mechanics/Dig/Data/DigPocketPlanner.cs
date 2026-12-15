@@ -23,11 +23,18 @@ namespace ECS_Base.Mechanics.Dig.Data
     {
         public DigEnemyKind Kind;
         public Vector2 At;
+        /// <summary>threat:new only: damage override (0 = the kind's own), hunts by sound, placed on the route.</summary>
+        public float Damage;
+        public bool Hunter;
+        public bool Threat;
 
         public DigCritterSpawn(DigEnemyKind kind, Vector2 at)
         {
             Kind = kind;
             At = at;
+            Damage = 0f;
+            Hunter = false;
+            Threat = false;
         }
     }
 

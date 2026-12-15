@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// Keys: seed:N (run seeds), skip:title (start at the hub) | skip:hub (start in a run), iron:N and relics:N (hub
     /// currency), debtleft:N (debt nearly paid: see the win screen), hp:N (above the suit's max raises it: footage), air:N (DIVE air), closeup (start at max zoom),
     /// divefor:N (bot digs down N s before heading home), level:N (shift starts at level N), deeper:N (shift bot goes
-    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket), showcase (footage: start beside the nearest guarded pocket, facing the gem core; bot clarity), arena (footage: a stone room with the biome's three new enemies; bot critters). Progression (2026-12-15): debtpaid:N (N% of the debt paid, milestones fire and queue their warden cards), licenses:none|all|grapple+bombs (replaces the save's licenses), shortcut:N (N tunneller shortcuts owned, shifts start in biome N+1), tunnelpaid:G@I (gold/iron already paid toward the next shortcut), divert:N (DIVERT %), cards:off (drop pending warden cards), fresh (footage: start from a new save; autoplay saves are a sandbox copy). The art agent owns style:/zoom:/stylecycle:/map: keys; DigPresentation owns ambient:off|mix, backwall:A|B|C and the footage keys ambientcycle:N/backwallcycle:N.
+    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket), showcase (footage: start beside the nearest guarded pocket, facing the gem core; bot clarity), arena (footage: a stone room with the biome's three new enemies; bot critters), thiefcourse (footage: the pilferer route course; bot thief), threat:classic|new (creature set: classic, or travel danger along the route). Progression (2026-12-15): debtpaid:N (N% of the debt paid, milestones fire and queue their warden cards), licenses:none|all|grapple+bombs (replaces the save's licenses), shortcut:N (N tunneller shortcuts owned, shifts start in biome N+1), tunnelpaid:G@I (gold/iron already paid toward the next shortcut), divert:N (DIVERT %), cards:off (drop pending warden cards), fresh (footage: start from a new save; autoplay saves are a sandbox copy). The art agent owns style:/zoom:/stylecycle:/map: keys; DigPresentation owns ambient:off|mix, backwall:A|B|C and the footage keys ambientcycle:N/backwallcycle:N.
     /// </summary>
     public sealed class DigPlaytestScenario
     {
@@ -55,6 +55,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <summary>Footage (biome clips): a stone room around the start with the biome's three new enemies placed to
         /// do their jobs (DigReasonsFootage.BuildCritterArena; bot <c>critters</c> paces in it).</summary>
         public bool Arena;
+        /// <summary>Footage (pilferer route check, bot <c>thief</c>): stamp DigThiefCourse into the first level.</summary>
+        public bool ThiefCourse;
+        /// <summary>threat:classic|new: the creature set shift levels are built with (null = session default, classic).</summary>
+        public DigThreatMode? Threat;
         /// <summary>debtpaid:N: percent of the debt paid (milestones fire).</summary>
         public float? DebtPaidPercent;
         /// <summary>licenses:...: the save's licenses (null = leave them).</summary>
@@ -102,6 +106,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case "nearpocket": s.NearPocket = true; break;
                     case "showcase": s.Showcase = true; break;
                     case "arena": s.Arena = true; break;
+                    case "thiefcourse": s.ThiefCourse = true; break;
+                    case "threat": s.Threat = value == "new" ? DigThreatMode.New : DigThreatMode.Classic; break;
                     case "debtpaid": s.DebtPaidPercent = Math.Clamp(number, 0f, 99.9f); break;
                     case "licenses": case "license": s.Licenses = DigLicenses.Parse(value); break;
                     case "shortcut": s.Shortcuts = Math.Clamp((int)number, 0, DigShortcuts.All.Count); break;
@@ -211,6 +217,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 ECS_Base.Mechanics.Dig.Playtest.DigCollapseCourse.Build(world);
             if (Critters) ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.SpawnBiomeCritters(world);
             if (NearPocket && !laterLevel) { NearPocket = false; ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.MoveNearPocket(world); }
+            if (ThiefCourse && !laterLevel) { ThiefCourse = false; ECS_Base.Mechanics.Dig.Playtest.DigThiefCourse.Build(world); }
             if (Arena && !laterLevel) { Arena = false; ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.BuildCritterArena(world); }
             if (Showcase && !laterLevel) { Showcase = false; ECS_Base.Mechanics.Dig.Playtest.DigReasonsFootage.MoveNearPocket(world, DigPocketKind.Guarded, DigPocketKind.HardShell); }
             if (Closeup)
