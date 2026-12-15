@@ -66,38 +66,40 @@ namespace ECS_Base.Mechanics.Dig.Data
     /// </summary>
     public static class DigMilestones
     {
+        // Ids are save keys (never rename): "debt-10" etc. keep their old names after the economy pass (2026-12-15)
+        // moved the percentages earlier (5/12/20/30/40/50/62/75/88) for the 20000 debt: a milestone every shift or two.
         public static readonly IReadOnlyList<DigMilestone> All = new List<DigMilestone>
         {
             new DigMilestone { Id = "first-shift", AfterShifts = 1, Title = "FIRST SHIFT LOGGED",
                 Warden = "FIRST SHIFT DONE. YOU'VE BEEN ISSUED A GRAPPLE FOR CLIMBING TALL SHAFTS.",
                 Rewards = new[] { DigMilestoneReward.Grant(DigLicense.Grapple) } },
-            new DigMilestone { Id = "debt-10", Percent = 10, Title = "10% OF THE DEBT PAID",
+            new DigMilestone { Id = "debt-10", Percent = 5, Title = "5% OF THE DEBT PAID",
                 Warden = "BOMBS UNLOCKED. USE THEM TO BLAST THROUGH HARD ROCK.",
                 Rewards = new[] { DigMilestoneReward.Grant(DigLicense.Bombs) } },
-            new DigMilestone { Id = "debt-20", Percent = 20, Title = "20%: WORK CREW",
+            new DigMilestone { Id = "debt-20", Percent = 12, Title = "12%: WORK CREW",
                 Warden = "YOU'VE MOVED TO THE WORK CREW BUNKS. THE TUNNELLER WILL NOW DIG SHORTCUTS FOR IRON.",
                 Rewards = new[] { DigMilestoneReward.Standing(1), DigMilestoneReward.Route(1) } },
-            new DigMilestone { Id = "debt-30", Percent = 30, Title = "30% OF THE DEBT PAID",
+            new DigMilestone { Id = "debt-30", Percent = 20, Title = "20% OF THE DEBT PAID",
                 Warden = "DRILL UNLOCKED. IT RUNS ON FUEL, WHICH YOU CAN REFILL AT STATIONS.",
                 Rewards = new[] { DigMilestoneReward.Grant(DigLicense.Drill) } },
-            new DigMilestone { Id = "debt-40", Percent = 40, Title = "40% OF THE DEBT PAID",
+            new DigMilestone { Id = "debt-40", Percent = 30, Title = "30% OF THE DEBT PAID",
                 Warden = "SCANNER LICENSE GRANTED. THE WORKSHOP HASN'T BUILT ONE YET.",
                 Rewards = new[] { DigMilestoneReward.Grant(DigLicense.Scanner) } },
-            new DigMilestone { Id = "debt-50", Percent = 50, Title = "HALF THE DEBT PAID",
+            new DigMilestone { Id = "debt-50", Percent = 40, Title = "40% OF THE DEBT PAID",
                 Warden = "THE TUNNELLER CAN NOW DIG A ROUTE TO THE MAGMA DEEP. BONUS RATION ADDED.",
-                Rewards = new[] { DigMilestoneReward.Route(2), DigMilestoneReward.Iron(50) } },
-            new DigMilestone { Id = "debt-60", Percent = 60, Title = "60%: TRUSTEE",
+                Rewards = new[] { DigMilestoneReward.Route(2), DigMilestoneReward.Iron(150) } },
+            new DigMilestone { Id = "debt-60", Percent = 50, Title = "HALF PAID: TRUSTEE",
                 Warden = "YOU'RE A TRUSTEE NOW: YOUR OWN ROOM, AND YOU KEEP THE KEY.",
                 Rewards = new[] { DigMilestoneReward.Standing(2) } },
-            new DigMilestone { Id = "debt-70", Percent = 70, Title = "70% OF THE DEBT PAID",
+            new DigMilestone { Id = "debt-70", Percent = 62, Title = "62% OF THE DEBT PAID",
                 Warden = "THE MINING BOARD SENT YOU A BONUS: IRON ADDED TO YOUR BANK.",
-                Rewards = new[] { DigMilestoneReward.Iron(80) } },
-            new DigMilestone { Id = "debt-80", Percent = 80, Title = "80% OF THE DEBT PAID",
+                Rewards = new[] { DigMilestoneReward.Iron(250) } },
+            new DigMilestone { Id = "debt-80", Percent = 75, Title = "75% OF THE DEBT PAID",
                 Warden = "A RELIC FROM THE EVIDENCE LOCKER HAS BEEN ADDED TO YOUR STASH.",
                 Rewards = new[] { DigMilestoneReward.Relics(1) } },
-            new DigMilestone { Id = "debt-90", Percent = 90, Title = "90% OF THE DEBT PAID",
-                Warden = "ONLY 10% OF THE DEBT LEFT TO PAY.",
-                Rewards = new[] { DigMilestoneReward.Iron(100) } },
+            new DigMilestone { Id = "debt-90", Percent = 88, Title = "88% OF THE DEBT PAID",
+                Warden = "ONLY 12% OF THE DEBT LEFT TO PAY.",
+                Rewards = new[] { DigMilestoneReward.Iron(300) } },
         };
 
         public const int MaxStanding = 2;

@@ -20,7 +20,10 @@ namespace ECS_Base.Mechanics.Dig.Data
             {
                 case DigMode.Dive: return new[] { "DIVE AGAIN", "TITLE" };
                 case DigMode.Contract: return run.Outcome == DigRunOutcome.Extracted ? new[] { "NEXT CONTRACT", "TITLE" } : new[] { "RETRY CONTRACT 1", "TITLE" };
-                default: return new[] { meta != null && meta.SentenceServed ? "CONTINUE  (SENTENCE SERVED)" : "BACK TO THE CELL BLOCK" };
+                default:
+                    if (meta != null && meta.SentenceServed) return new[] { "CONTINUE  (SENTENCE SERVED)" };
+                    // Nothing to buy or choose in the hub yet: go straight to the next shift (DigHubAgenda).
+                    return DigHubAgenda.HasSomethingToDo(meta) ? new[] { "BACK TO THE CELL BLOCK" } : new[] { "NEXT SHIFT", "TITLE" };
             }
         }
 
@@ -40,6 +43,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         public static readonly Rectangle CardPanel = new Rectangle(300, 150, 680, 400);
         public static readonly Rectangle CardButton = new Rectangle(490, 482, 300, 44);
 
+        /// <summary>The first-shift intake card (title overlay) and its START SHIFT button.</summary>
+        public static readonly Rectangle IntroPanel = new Rectangle(290, 150, 700, 420);
+        public static readonly Rectangle IntroButton = new Rectangle(490, 486, 300, 48);
+
         public static int Count(DigScreen screen, DigRunComponent run, DigMetaState meta) => screen switch
         {
             DigScreen.Title => Title.Length,
@@ -49,26 +56,84 @@ namespace ECS_Base.Mechanics.Dig.Data
             _ => 0,
         };
 
-        public static Rectangle Row(DigScreen screen, int index)
+        public static Rectangle Row(DigScreen screen, int index) => Row(screen, index, DigFrontStyles.Default);
+
+        /// <summary>A row's rectangle in the given front-screen look (title, hub and summary differ per look).</summary>
+        public static Rectangle Row(DigScreen screen, int index, DigFrontStyle style)
         {
             switch (screen)
             {
-                case DigScreen.Title: return new Rectangle(450, 392 + index * 50, 380, 42);
-                case DigScreen.Summary: return new Rectangle(440, 560 + index * 50, 400, 42);
+                case DigScreen.Title:
+                    return style switch
+                    {
+                        DigFrontStyle.B => new Rectangle(150, 314 + index * 50, 420, 42),
+                        DigFrontStyle.C => new Rectangle(80, 352 + index * 56, 440, 46),
+                        _ => new Rectangle(64, 330 + index * 54, 380, 44),
+                    };
+                case DigScreen.Summary:
+                    return style switch
+                    {
+                        DigFrontStyle.B => new Rectangle(150, 566 + index * 46, 420, 40),
+                        DigFrontStyle.C => new Rectangle(80, 574 + index * 56, 440, 46),
+                        _ => new Rectangle(440, 592 + index * 52, 400, 44),
+                    };
                 case DigScreen.Win: return new Rectangle(450, 470 + index * 50, 380, 42);
-                case DigScreen.Hub:
-                    if (index < HubTunnelIndex) return new Rectangle(300, 108 + index * 42, 560, 38);
-                    if (index == HubTunnelIndex) return new Rectangle(300, 490, 275, 42);
-                    if (index == HubStartAtIndex) return new Rectangle(585, 490, 275, 42);
-                    if (index == HubStartIndex) return new Rectangle(300, 542, 560, 54);
-                    return new Rectangle(300, 604, 560, 30);
+                case DigScreen.Hub: return HubRow(index, style);
                 default: return Rectangle.Empty;
+            }
+        }
+
+        /// <summary>Hub shop: upgrade cards in a 3-column grid (A, C) or a catalogue list (B), then the tunneller,
+        /// START AT, START SHIFT and TITLE rows.</summary>
+        private static Rectangle HubRow(int index, DigFrontStyle style)
+        {
+            switch (style)
+            {
+                case DigFrontStyle.B:
+                    if (index < HubTunnelIndex) return new Rectangle(112, 150 + index * 34, 540, 30);
+                    if (index == HubTunnelIndex) return new Rectangle(112, 470, 265, 34);
+                    if (index == HubStartAtIndex) return new Rectangle(387, 470, 265, 34);
+                    if (index == HubStartIndex) return new Rectangle(112, 516, 540, 46);
+                    return new Rectangle(112, 572, 540, 30);
+                case DigFrontStyle.C:
+                    if (index < HubTunnelIndex) return new Rectangle(330 + index % 3 * 158, 112 + index / 3 * 104, 150, 96);
+                    if (index == HubTunnelIndex) return new Rectangle(330, 434, 229, 60);
+                    if (index == HubStartAtIndex) return new Rectangle(567, 434, 229, 60);
+                    if (index == HubStartIndex) return new Rectangle(330, 506, 466, 84);
+                    return new Rectangle(330, 602, 466, 34);
+                default:
+                    if (index < HubTunnelIndex) return new Rectangle(24 + index % 3 * 206, 96 + index / 3 * 124, 198, 116);
+                    if (index == HubTunnelIndex) return new Rectangle(24, 476, 302, 54);
+                    if (index == HubStartAtIndex) return new Rectangle(334, 476, 302, 54);
+                    if (index == HubStartIndex) return new Rectangle(652, 476, 604, 74);
+                    return new Rectangle(652, 646, 604, 34);
             }
         }
 
         public static Rectangle PauseRow(int index) => new Rectangle(450, 320 + index * 50, 380, 42);
 
         public static Rectangle PerkCard(int index) => new Rectangle(220 + index * 290, 250, 260, 190);
+
+        /// <summary>Spatial menu navigation: the rect nearest to <paramref name="current"/> in direction
+        /// (<paramref name="dx"/>, <paramref name="dy"/>), or <paramref name="current"/> when there is none.</summary>
+        public static int Spatial(IReadOnlyList<Rectangle> rects, int current, int dx, int dy)
+        {
+            if (rects == null || current < 0 || current >= rects.Count || (dx == 0 && dy == 0)) return current;
+            var from = rects[current].Center.ToVector2();
+            int best = current;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < rects.Count; i++)
+            {
+                if (i == current) continue;
+                var d = rects[i].Center.ToVector2() - from;
+                float along = d.X * dx + d.Y * dy;
+                if (along <= 4f) continue;
+                float across = System.Math.Abs(d.X * dy) + System.Math.Abs(d.Y * dx);
+                float score = along + across * 2.5f;
+                if (score < bestScore) { bestScore = score; best = i; }
+            }
+            return best;
+        }
 
         public static int HitTest(IEnumerable<Rectangle> rows, Point pointer)
         {

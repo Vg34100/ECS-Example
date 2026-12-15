@@ -16,10 +16,11 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         private static readonly Color Dust = new Color(196, 160, 118);
         private static readonly Color DustDark = new Color(54, 40, 30);
 
-        private void Clarity(World world, DigRunComponent run, Vector2 playerCenter)
+        private void Clarity(World world, DigRunComponent run, Vector2 playerCenter, DigAidView aids)
         {
             EdgeDust(world, run.Time);
-            PocketHint(world, playerCenter);
+            CaveInFront(world, run.Time);
+            foreach (var hint in DigClaritySystem.PocketHints(world, playerCenter, aids.PocketRange)) PocketHint(world, hint);
             Popups(world);
             Callout(world);
             TremorBanner(world, run.Time);
@@ -34,7 +35,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 bool show = t.Phase == DigTremorPhase.Warning || (t.Phase == DigTremorPhase.Falling && t.SinceStart < DigReasonsRules.TremorWarning + 2.5f);
                 if (!show) return;
                 float alpha = Math.Min(1f, t.SinceStart * 4f);
-                const string text = "TREMORS! GET TO A LIFT";
+                string text = DigTremorPressure.BannerText(t.Style);
                 var size = DigPixelFont.Measure(text, 3);
                 int shake = ((int)(time * 30f) & 1) == 0 ? 1 : -1;
                 var r = new Rectangle((int)(640 - size.X / 2 - 40) + shake, 158, (int)size.X + 80, (int)size.Y + 20);
@@ -48,6 +49,43 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 _ui.TextCentered(text, label.Center.ToVector2(), (flash ? Color.White : DigUiPalette.Amber) * alpha, 3);
                 return;
             }
+        }
+
+        /// <summary>
+        /// Rockfall C (CAVE-IN FRONT): the front drawn over the world (a dark band of settling dust behind a bright edge)
+        /// and a gauge of how far behind the player it is (red when close, flashing when the player is inside it).
+        /// </summary>
+        private void CaveInFront(World world, float time)
+        {
+            if (!DigTremorPressure.TryGetFront(world, out var t, out float gap)) return;
+            var axis = t.FrontAxis;
+            var side = new Vector2(-axis.Y, axis.X);
+            var view = CameraSystem.ScreenToWorld(world, new Vector2(640f, 360f));
+            float lateral = Vector2.Dot(view - t.FrontLift, side);
+            Vector2 P(float along, float lat) => CameraSystem.WorldToScreen(world, t.FrontLift + axis * along + side * lat);
+            const float Step = 6f, Reach = 1200f;
+            for (int k = 15; k >= 0; k--)
+            {
+                float along = t.FrontAt - k * Step;
+                var a = P(along, lateral - Reach);
+                var b = P(along, lateral + Reach);
+                float thick = Vector2.Distance(P(along, lateral), P(along - Step, lateral)) + 1f;
+                _ui.Line(a, b, thick, DustDark * (0.55f - k * 0.025f));
+            }
+            bool flicker = ((int)(time * 12f) & 1) == 0;
+            _ui.Line(P(t.FrontAt, lateral - Reach), P(t.FrontAt, lateral + Reach), 4f, (flicker ? Dust : new Color(230, 200, 150)) * 0.9f);
+
+            // Gauge: CAVE-IN and the distance, bottom centre.
+            bool caught = gap < 0f;
+            bool close = gap < DigTremorRules.FrontCloseDistance;
+            var r = new Rectangle(640 - 170, 612, 340, 40);
+            _ui.Rect(new Rectangle(r.X + 3, r.Y + 3, r.Width, r.Height), DigUiPalette.Shadow * 0.7f);
+            _ui.Rect(r, DigUiPalette.Edge);
+            _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), caught && flicker ? new Color(120, 24, 16) : DigUiPalette.HazardDark);
+            string label = caught ? "INSIDE THE CAVE-IN" : $"CAVE-IN {DigBiomes.Metres(gap)}M BEHIND";
+            _ui.Text(label, new Vector2(r.X + 12, r.Y + 6), caught || close ? Color.White : DigUiPalette.Amber, 2);
+            float fraction = caught ? 0f : Math.Clamp(gap / 240f, 0f, 1f);
+            _ui.Gauge(new Rectangle(r.X + 12, r.Y + 26, r.Width - 24, 8), fraction, close ? new Color(220, 60, 40) : DigUiPalette.Amber, 12);
         }
 
         /// <summary>Tremor dust at the screen edges: dark bands breathing in from the top and sides, grit falling.</summary>
@@ -81,10 +119,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             }
         }
 
-        /// <summary>The nearest pocket with ore left: a value tag over it on screen, an arrow at the edge off screen.</summary>
-        private void PocketHint(World world, Vector2 playerCenter)
+        /// <summary>A pocket with ore left (scanner ping / dev view only): a value tag over it on screen, an arrow at the edge off screen.</summary>
+        private void PocketHint(World world, DigPocketHint hint)
         {
-            if (!DigClaritySystem.TryPocketHint(world, playerCenter, out var hint)) return;
             var color = hint.Kind == DigPocketKind.HardShell ? DigClarityRules.Gem : DigClarityRules.Vein;
             var screen = CameraSystem.WorldToScreen(world, hint.Center);
             string label = hint.Label;

@@ -62,7 +62,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// gems:resource prices: the upgrades that cost gems instead of iron (the grapple and scanner lines: any upgrade
         /// that needs the GRAPPLE or SCANNER license, plus these ids), gems per rank. Other upgrades keep iron.
         /// </summary>
-        public static readonly int[] GemCosts = { 25, 60, 110, 170 };
+        public static readonly int[] GemCosts = { 40, 90, 160, 240 };
         public static readonly HashSet<string> GemPricedIds = new HashSet<string> { "cable", "grapple", "scanner" };
 
         public static bool CostsGems(DigUpgrade upgrade, DigGemMode mode) =>
@@ -126,7 +126,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>The 2026-12-15 first-sentence debt before this pass.</summary>
         public const int OldFirstSentenceDebt = 1200;
         /// <summary>Migration cap: debt a migrated save is credited per shift it worked (a typical early shift now).</summary>
-        public const int MigratedGoldPerShift = 500;
+        public const int MigratedGoldPerShift = 800;
 
         /// <summary>
         /// Version 2 -> 3: debt paid at the old (too fast) rates. The save keeps its share of the debt, but never more

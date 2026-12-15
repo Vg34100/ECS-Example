@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Dig.Data
     public sealed class DigMetaState
     {
         /// <summary>Was 1200 before the economy pass (2026-12-15, DigEconomy): the first sentence took about 3 shifts.</summary>
-        public const int FirstSentenceDebt = 8000;
+        public const int FirstSentenceDebt = 20000;
         public const float NextSentenceDebtFactor = 1.75f;
 
         /// <summary>2 = licenses and milestones, 3 = economy pass (bigger debt, slower pay; 2026-12-15). Older saves are
@@ -58,6 +58,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         public int TunnelDivert { get; set; }
         /// <summary>Biome index a shift starts in (0..<see cref="Shortcuts"/>).</summary>
         public int StartBiome { get; set; }
+        /// <summary>Keyboard/mouse rebinds of the tool actions (<see cref="DigControls"/>; null = defaults).</summary>
+        public Dictionary<string, string[]> Bindings { get; set; }
 
         public int DebtRemaining => Math.Max(0, DebtTotal - DebtPaid);
         public int RankOf(string id) => Ranks != null && Ranks.TryGetValue(id, out int r) ? r : 0;

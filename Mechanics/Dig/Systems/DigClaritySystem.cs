@@ -256,6 +256,24 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return found;
         }
 
+        /// <summary>Every pocket worth hinting within <paramref name="range"/> px of <paramref name="from"/>, nearest first
+        /// (the scanner ping shows them all).</summary>
+        public static List<DigPocketHint> PocketHints(World world, Vector2 from, float range)
+        {
+            var hints = new List<DigPocketHint>();
+            if (range <= 0f) return hints;
+            foreach (var e in world.Query<DigOrePocketComponent>())
+            {
+                var p = world.GetComponent<DigOrePocketComponent>(e);
+                if (!DigClarityRules.WorthHinting(p)) continue;
+                float d = Vector2.Distance(from, p.Center);
+                if (d > range) continue;
+                hints.Add(new DigPocketHint { PocketId = e.Id, Center = p.Center, Kind = p.Kind, Value = DigClarityRules.ValueLeft(p), Distance = d });
+            }
+            hints.Sort((x, y) => x.Distance.CompareTo(y.Distance));
+            return hints;
+        }
+
         // ---------------- tells ----------------
 
         /// <summary>

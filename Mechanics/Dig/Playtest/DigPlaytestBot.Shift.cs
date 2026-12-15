@@ -21,6 +21,8 @@ namespace ECS_Base.Mechanics.Dig.Playtest
     /// </summary>
     public sealed partial class DigPlaytestBot
     {
+        private float _nextProp, _nextShiftBomb;
+        private int _propSupports;
         private World _shiftWorld;
         private float _levelStart, _nextPlan, _panelSince, _nextPanelAct;
         private int _deepersTaken;
@@ -109,6 +111,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 var up = aim; up.Normalize();
                 if (DigWorldUtils.TryRaycastSolid(map, pos, up, dig.GrappleRange, out var hit) && hit.Y < pos.Y - 10) { tool = DigToolType.Grapple; grapple = true; }
             }
+            if (dig.GrappleAttached && aim.Y < -4f) { tool = DigToolType.Grapple; grapple = true; } // keep hanging while it pulls
             if (aim.Y < -5f && time >= _nextJump && !dig.GrappleAttached) { Jump(time); _nextJump = time + 0.45f; }
 
             float moved = Math.Abs(pos.X - _lastX) + Math.Abs(pos.Y - _lastY);
@@ -147,17 +150,22 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             if (aim.LengthSquared() < 0.01f) aim = new Vector2(0f, 1f);
             aim.Normalize();
             input.MousePosition = CameraSystem.WorldToScreen(world, pos + aim * 40f);
-            if (dig.SelectedTool != tool && ((int)(time * 10f)) % 2 == 0) input.Tap(Keys.E);
             if (walk < 0) input.Hold(Keys.A, true);
             if (walk > 0) input.Hold(Keys.D, true);
+            bool handsOff = _name == "critters" && onLevel < 16f && !hold; // hands off (no stray swings)
+            // Footage of the tool keys: a scanner ping whenever it is ready (after 2 s on a level), a prop every 14 s.
+            if (onLevel > 2f && dig.ScanCooldown <= 0f && DigLicenses.Allows(dig.Licenses, DigToolType.Scanner)) DigBotTools.Hold(input, DigControls.Scan, true);
+            if (onLevel > 4f && dig.Bombs > 0 && time >= _nextShiftBomb && DigLicenses.Allows(dig.Licenses, DigToolType.Bomb) && _name != "critters") { DigBotTools.Hold(input, DigControls.Bomb, true); _nextShiftBomb = time + 11f; }
+            if (onLevel > 6f && dig.Supports > 0 && dig.IsGrounded && time >= _nextProp) { input.MousePosition = CameraSystem.WorldToScreen(world, pos + new Vector2(dig.Facing * 6f, -12f)); DigBotTools.Hold(input, DigControls.Prop, true); _nextProp = time + 2f; _propSupports = dig.Supports; }
+            if (dig.Supports < _propSupports) { _nextProp = time + 14f; _propSupports = dig.Supports; } // placed: wait longer (a refused prop retries in 2 s)
             if (grapple)
             {
-                bool fire = dig.SelectedTool == DigToolType.Grapple && !dig.GrappleAttached;
+                // Press to fire, keep holding while the line pulls.
+                bool fire = !dig.GrappleAttached;
                 if (fire) _nextGrapple = time + 1.2f;
-                input.LeftButton = fire;
+                DigBotTools.Hold(input, DigToolType.Grapple, true);
             }
-            else input.LeftButton = dig.SelectedTool == tool && (hold || fighting || ((int)(time * 6f)) % 2 == 0);
-            if (_name == "critters" && onLevel < 16f && !hold) input.LeftButton = false; // hands off (no stray swings)
+            else if (!handsOff) DigBotTools.Hold(input, tool, hold || fighting || ((int)(time * 6f)) % 2 == 0);
             if (time < _jumpHoldUntil) input.Hold(Keys.Space, true); // held jumps (a tap is a short hop)
         }
 

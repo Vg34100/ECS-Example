@@ -113,7 +113,8 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                     tool = DigToolType.Grapple;
                     var anchor = DigFeelCourse.World(168, 63);
                     aim = anchor - pos;
-                    if (t > 0.5f && !_grappled && dig.SelectedTool == DigToolType.Grapple) { input.LeftButton = true; _grappled = true; }
+                    // Fire at 0.5 s, hang until the jump lets go at 2.4 s.
+                    if (t > 0.5f && t < 2.4f && (!_grappled || dig.GrappleAttached)) { DigBotTools.Hold(input, DigToolType.Grapple, true); _grappled = true; }
                     if (t > 0.9f && t < 3.2f) input.Hold(Keys.A, true);
                     if (t > 2.4f && t < 2.5f) _jumpUntil = runTime + 0.3f;
                     break;
@@ -133,14 +134,13 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             }
 
             if (runTime < _jumpUntil) input.Hold(Keys.Space, true);
-            if (dig.SelectedTool != tool && ((int)(runTime * 10f)) % 2 == 0) input.Tap(Keys.E);
             if (aim.LengthSquared() < 0.01f) aim = Vector2.UnitY;
             aim.Normalize();
             input.MousePosition = CameraSystem.WorldToScreen(world, pos + aim * 30f);
-            if (dig.SelectedTool == tool && !keyboardDig)
+            if (tool != DigToolType.Grapple && !keyboardDig)
             {
-                if (hold) input.LeftButton = true;
-                else if (click) input.LeftButton = ((int)(runTime * 8f)) % 2 == 0; // a press every 0.25 s
+                if (hold) DigBotTools.Hold(input, tool, true);
+                else if (click) DigBotTools.Hold(input, tool, ((int)(runTime * 8f)) % 2 == 0); // a press every 0.25 s
             }
         }
     }

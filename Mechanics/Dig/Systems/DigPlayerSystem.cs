@@ -20,9 +20,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
     public class DigPlayerSystem
     {
         private readonly StatsSystem _statsSystem;
-        private readonly DigToolType[] _toolCycle = new[] { DigToolType.Pickaxe, DigToolType.Drill, DigToolType.Grapple, DigToolType.Bomb };
-        /// <summary>The world being updated (for the "no other tools" notice from CycleTool).</summary>
-        private World _noToolsWorld;
         private KeyboardState _previousKeyboard;
         private MouseState _previousMouse;
         private GamePadState _previousGamePad;
@@ -78,9 +75,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 player.DigActiveTimer = Math.Max(0f, player.DigActiveTimer - deltaTime);
                 player.DigPulse = Math.Max(0f, player.DigPulse - deltaTime / Math.Max(0.05f, player.SwingInterval));
                 player.KeyboardAimTimer = Math.Max(0f, player.KeyboardAimTimer - deltaTime);
-
-                _noToolsWorld = world;
-                HandleToolSelection(ref player, keyboard, gamePad);
+                player.GrappleCooldown = Math.Max(0f, player.GrappleCooldown - deltaTime);
+                player.ScanTimer = Math.Max(0f, player.ScanTimer - deltaTime);
+                player.ScanCooldown = Math.Max(0f, player.ScanCooldown - deltaTime);
 
                 float inputX = 0f;
                 if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left))
@@ -105,40 +102,34 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 bool jumpHeld = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up)
                     || (gamePad.IsConnected && gamePad.Buttons.A == ButtonState.Pressed);
 
-                // Tool use: mouse (aims at the cursor), the dig key J (aims where you hold: A/D sideways, S down,
-                // W up, nothing = facing), pad right trigger (right stick, else the left stick's direction).
-                bool mousePressed = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
-                bool mouseHeld = mouse.LeftButton == ButtonState.Pressed;
-                bool keyPressed = Pressed(keyboard, _previousKeyboard, DigKey);
-                bool keyHeld = keyboard.IsKeyDown(DigKey);
-                bool padPressed = gamePad.IsConnected && gamePad.Triggers.Right > 0.45f && _previousGamePad.Triggers.Right <= 0.45f;
-                bool padHeld = gamePad.IsConnected && gamePad.Triggers.Right > 0.45f;
-                if (keyHeld || keyPressed)
+                // Tools, each on its own action (DigControls): a mouse button aims at the cursor, a key (J/K/L, Q)
+                // aims where the movement keys point (nothing = facing), a pad button the right stick, else the left
+                // stick's direction.
+                var tools = ReadTools(keyboard, mouse, gamePad);
+                if (tools.KeyAimed)
                 {
                     player.KeyboardAim = DirectionFromKeys(inputX, inputY, player.Facing);
                     player.KeyboardAimTimer = 0.6f;
                 }
-                else if (mousePressed || Math.Abs(mouse.X - _previousMouse.X) + Math.Abs(mouse.Y - _previousMouse.Y) > 2)
+                else if (tools.MouseAimed || Math.Abs(mouse.X - _previousMouse.X) + Math.Abs(mouse.Y - _previousMouse.Y) > 2)
                     player.KeyboardAimTimer = 0f; // the mouse moved: it aims again
-                bool attackPressed = mousePressed || keyPressed || padPressed;
-                bool attackHeld = mouseHeld || keyHeld || padHeld;
 
                 var colliderBounds = collider.Bounds;
-                player.AimDirection = GetAimDirection(world, GetPlayerCenter(position, collider), player, mouse, gamePad, padHeld ? leftStick : Vector2.Zero);
+                player.AimDirection = GetAimDirection(world, GetPlayerCenter(position, collider), player, mouse, gamePad, tools.PadAimed ? leftStick : Vector2.Zero);
 
                 // Jump while on the rope: let go with a hop (keeps the swing's momentum).
                 if (jumpPressed && player.GrappleAttached)
                 {
-                    player.GrappleAttached = false;
+                    ReleaseGrapple(ref player);
                     velocity.Value = new Vector2(velocity.Value.X + inputX * 20f, Math.Min(velocity.Value.Y, -player.JumpSpeed * 0.85f));
                     player.JumpCutAvailable = true;
                     jumpPressed = false;
                 }
 
-                HandleToolUsage(world, entity, ref digWorld, ref player, ref position, ref velocity, collider, attackPressed, attackHeld, ref terrainChanged);
+                HandleTools(world, entity, ref digWorld, ref player, ref position, collider, tools, ref terrainChanged);
 
                 if (player.GrappleAttached && !DigWorldUtils.IsSolid(digWorld, (int)player.GrappleAnchor.X, (int)player.GrappleAnchor.Y))
-                    player.GrappleAttached = false; // the rock it hooked was dug away
+                    ReleaseGrapple(ref player); // the rock it hooked was dug away
 
                 var motionInput = new DigMotionInput
                 {
@@ -146,7 +137,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     JumpPressed = jumpPressed,
                     JumpHeld = jumpHeld,
                     Down = inputY > 0f,
-                    Drilling = attackHeld && player.SelectedTool == DigToolType.Drill,
+                    Drilling = player.SelectedTool == DigToolType.Drill,
                 };
                 player.PreviousVelocityY = velocity.Value.Y;
                 var events = DigPlayerMotion.Step(ref player, ref position.Value, ref velocity.Value, colliderBounds, digWorld, motionInput, deltaTime);
@@ -166,7 +157,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (player.GrappleAttached && player.GrappleLength <= player.GrappleMinLength + 0.01f
                     && Vector2.Distance(GetPlayerCenter(position, collider), player.GrappleAnchor) <= player.GrappleMinLength + 3f)
                 {
-                    player.GrappleAttached = false;
+                    ReleaseGrapple(ref player);
                     velocity.Value.Y = Math.Min(velocity.Value.Y, -player.JumpSpeed * 0.7f);
                 }
 
@@ -195,8 +186,42 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _previousGamePad = gamePad;
         }
 
-        /// <summary>Keyboard dig key: digs toward the held direction (see Update).</summary>
-        public const Keys DigKey = Keys.J;
+        /// <summary>This frame's tool actions (held / just pressed) and which device fired them.</summary>
+        public struct DigToolInput
+        {
+            public bool DigHeld, DigPressed, DrillHeld, GrappleHeld, GrapplePressed, BombPressed, ScanPressed;
+            /// <summary>An aimed action came from a keyboard key (aim with the movement keys).</summary>
+            public bool KeyAimed;
+            /// <summary>An aimed action came from a mouse button (aim at the cursor).</summary>
+            public bool MouseAimed;
+            /// <summary>An aimed action came from the pad (left stick aims when the right stick is idle).</summary>
+            public bool PadAimed;
+        }
+
+        private DigToolInput ReadTools(KeyboardState keyboard, MouseState mouse, GamePadState pad)
+        {
+            bool Down(string a) => DigControls.IsDown(a, keyboard, mouse, pad);
+            bool Was(string a) => DigControls.IsDown(a, _previousKeyboard, _previousMouse, _previousGamePad);
+            var t = new DigToolInput
+            {
+                DigHeld = Down(DigControls.Dig),
+                DigPressed = Down(DigControls.Dig) && !Was(DigControls.Dig),
+                DrillHeld = Down(DigControls.Drill),
+                GrappleHeld = Down(DigControls.Grapple),
+                GrapplePressed = Down(DigControls.Grapple) && !Was(DigControls.Grapple),
+                BombPressed = Down(DigControls.Bomb) && !Was(DigControls.Bomb),
+                ScanPressed = Down(DigControls.Scan) && !Was(DigControls.Scan),
+            };
+            foreach (var a in AimedActions)
+            {
+                t.KeyAimed |= DigControls.KeyAimDown(a, keyboard);
+                t.MouseAimed |= DigControls.MouseDown(a, mouse) && !DigControls.MouseDown(a, _previousMouse);
+                t.PadAimed |= DigControls.PadDown(pad, a);
+            }
+            return t;
+        }
+
+        private static readonly string[] AimedActions = { DigControls.Dig, DigControls.Drill, DigControls.Grapple, DigControls.Bomb };
 
         /// <summary>8-way direction from held keys; nothing held = straight ahead.</summary>
         public static Vector2 DirectionFromKeys(float x, float y, int facing)
@@ -207,28 +232,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return dir;
         }
 
-        private void HandleToolSelection(ref DigPlayerComponent player, KeyboardState keyboard, GamePadState gamePad)
-        {
-            if (Pressed(keyboard, _previousKeyboard, Keys.Q) || (gamePad.IsConnected && gamePad.Buttons.LeftShoulder == ButtonState.Pressed && _previousGamePad.Buttons.LeftShoulder == ButtonState.Released))
-            {
-                CycleTool(ref player, -1);
-            }
-
-            if (Pressed(keyboard, _previousKeyboard, Keys.E) || (gamePad.IsConnected && gamePad.Buttons.RightShoulder == ButtonState.Pressed && _previousGamePad.Buttons.RightShoulder == ButtonState.Released))
-            {
-                CycleTool(ref player, 1);
-            }
-        }
-
-        private void CycleTool(ref DigPlayerComponent player, int delta)
-        {
-            // Locked tools (no license yet) are skipped; with nothing else licensed, say why once in a while.
-            var next = DigLicenses.Cycle(_toolCycle, player.SelectedTool, delta, player.Licenses);
-            if (next == player.SelectedTool && _noToolsWorld != null) DigLicenseNotices.NoOtherTools(_noToolsWorld);
-            player.SelectedTool = next;
-        }
-
-        private void HandleToolUsage(World world, Entity playerEntity, ref DigWorldComponent digWorld, ref DigPlayerComponent player, ref PositionComponent position, ref VelocityComponent velocity, ColliderComponent collider, bool attackPressed, bool attackHeld, ref bool terrainChanged)
+        /// <summary>
+        /// Every tool on its own action, all usable in the same frame: the drill (held, licensed, fuel) replaces the
+        /// pickaxe while it runs; the grapple fires on press, hangs while held and drops on release (then cools down);
+        /// bombs throw on press; the scanner pings on press. Unlicensed tools say why instead.
+        /// </summary>
+        internal static void HandleTools(World world, Entity playerEntity, ref DigWorldComponent digWorld, ref DigPlayerComponent player, ref PositionComponent position, ColliderComponent collider, DigToolInput tools, ref bool terrainChanged)
         {
             Vector2 playerCenter = GetPlayerCenter(position, collider);
             var bounds = DigWorldUtils.GetBounds(position, collider);
@@ -236,63 +245,88 @@ namespace ECS_Base.Mechanics.Dig.Systems
             // Digging sideways on foot keeps the floor (at most a one-pixel dip), so the tunnel stays walkable.
             int floorGuard = player.IsGrounded && MathF.Abs(aim.Y) < 0.45f ? bounds.Bottom : int.MaxValue;
 
-            if (!DigLicenses.Allows(player.Licenses, player.SelectedTool)) player.SelectedTool = DigToolType.Pickaxe; // never fire a locked tool
-            switch (player.SelectedTool)
+            // Grapple.
+            bool grappleOk = DigLicenses.Allows(player.Licenses, DigToolType.Grapple);
+            if (player.GrappleAttached && (!tools.GrappleHeld || !grappleOk))
+                ReleaseGrapple(ref player);
+            if (tools.GrapplePressed)
             {
-                case DigToolType.Pickaxe:
-                    // Hold to keep swinging on the rhythm; a click during the cooldown is remembered.
-                    if (attackPressed && player.SwingCooldown > 0f) player.SwingQueued = true;
-                    if ((attackHeld || attackPressed || player.SwingQueued) && player.SwingCooldown <= 0f)
+                if (!grappleOk) DigLicenseNotices.Locked(world, DigLicense.Grapple);
+                else if (!player.GrappleAttached && player.GrappleCooldown <= 0f)
+                {
+                    if (DigWorldUtils.TryRaycastSolid(digWorld, playerCenter, aim, player.GrappleRange, out var hit))
                     {
-                        if (Bite(world, ref digWorld, ref player, playerCenter, aim, player.PickReach, player.MiningRadius, drill: false, floorGuard))
-                            terrainChanged = true;
-                        player.SwingCooldown = player.SwingInterval;
-                        player.SwingQueued = false;
-                        player.DigPulse = 1f;
+                        player.GrappleAttached = true;
+                        player.GrappleAnchor = new Vector2(hit.X + 0.5f, hit.Y + 0.5f);
+                        player.GrappleLength = Vector2.Distance(playerCenter, player.GrappleAnchor);
+                        Console.WriteLine($"[dig-tool] grapple hooked {player.GrappleLength:0} px up the line (range {player.GrappleRange:0})");
                     }
-                    player.GrappleAttached = false;
-                    break;
-
-                case DigToolType.Drill:
-                    if (attackHeld && player.DrillTimer <= 0f && DigShiftRules.TryBurnFuel(world, ref player, player.DrillInterval)) // shift: fuel gate
-                    {
-                        if (Bite(world, ref digWorld, ref player, playerCenter, aim, player.DrillReach, player.DrillRadius + 2, drill: true, floorGuard))
-                            terrainChanged = true;
-                        player.DrillTimer = player.DrillInterval;
-                    }
-                    player.GrappleAttached = false;
-                    break;
-
-                case DigToolType.Grapple:
-                    if (attackPressed)
-                    {
-                        if (player.GrappleAttached)
-                        {
-                            player.GrappleAttached = false;
-                        }
-                        else if (DigWorldUtils.TryRaycastSolid(digWorld, playerCenter, aim, player.GrappleRange, out var hit))
-                        {
-                            player.GrappleAttached = true;
-                            player.GrappleAnchor = new Vector2(hit.X + 0.5f, hit.Y + 0.5f);
-                            player.GrappleLength = Vector2.Distance(playerCenter, player.GrappleAnchor);
-                        }
-                    }
-                    break;
-
-                case DigToolType.Bomb:
-                    if (attackPressed && player.BombCooldown <= 0f)
-                    {
-                        if (player.Bombs > 0)
-                        {
-                            SpawnBomb(world, playerEntity, position, collider, player);
-                            player.Bombs--;
-                        }
-                        else DigFeedbackUtils.Announce(world, "NO BOMBS LEFT  -  SHOPS SELL BOMB PACKS");
-                        player.BombCooldown = 0.35f;
-                    }
-                    player.GrappleAttached = false;
-                    break;
+                    else player.GrappleCooldown = DigToolTuning.GrappleMissCooldown;
+                }
             }
+
+            // Drill (held) or pickaxe.
+            bool drillOk = DigLicenses.Allows(player.Licenses, DigToolType.Drill);
+            if (tools.DrillHeld && !drillOk && !player.InventoryOpen) DigLicenseNotices.Locked(world, DigLicense.Drill);
+            bool drilling = tools.DrillHeld && drillOk;
+            if (drilling)
+            {
+                if (player.DrillTimer <= 0f && DigShiftRules.TryBurnFuel(world, ref player, player.DrillInterval)) // shift: fuel gate
+                {
+                    if (Bite(world, ref digWorld, ref player, playerCenter, aim, player.DrillReach, player.DrillRadius + 2, drill: true, floorGuard))
+                        terrainChanged = true;
+                    player.DrillTimer = player.DrillInterval;
+                }
+                player.SwingQueued = false;
+            }
+            else
+            {
+                // Hold to keep swinging on the rhythm; a click during the cooldown is remembered.
+                if (tools.DigPressed && player.SwingCooldown > 0f) player.SwingQueued = true;
+                if ((tools.DigHeld || tools.DigPressed || player.SwingQueued) && player.SwingCooldown <= 0f)
+                {
+                    if (Bite(world, ref digWorld, ref player, playerCenter, aim, player.PickReach, player.MiningRadius, drill: false, floorGuard))
+                        terrainChanged = true;
+                    player.SwingCooldown = player.SwingInterval;
+                    player.SwingQueued = false;
+                    player.DigPulse = 1f;
+                }
+            }
+
+            // Bomb.
+            if (tools.BombPressed)
+            {
+                if (!DigLicenses.Allows(player.Licenses, DigToolType.Bomb)) DigLicenseNotices.Locked(world, DigLicense.Bombs);
+                else if (player.BombCooldown <= 0f)
+                {
+                    if (player.Bombs > 0)
+                    {
+                        SpawnBomb(world, playerEntity, position, collider, player);
+                        player.Bombs--;
+                        Console.WriteLine($"[dig-tool] bomb thrown, {player.Bombs} left");
+                    }
+                    else DigFeedbackUtils.Announce(world, "NO BOMBS LEFT  -  SHOPS SELL BOMB PACKS");
+                    player.BombCooldown = 0.35f;
+                }
+            }
+
+            // Scanner.
+            if (tools.ScanPressed)
+            {
+                if (!DigLicenses.Allows(player.Licenses, DigToolType.Scanner)) DigLicenseNotices.Locked(world, DigLicense.Scanner);
+                else DigScanner.TryPing(world, ref player, playerCenter);
+            }
+
+            // The tool in hand for the art.
+            player.SelectedTool = drilling ? DigToolType.Drill : player.GrappleAttached ? DigToolType.Grapple : DigToolType.Pickaxe;
+        }
+
+        /// <summary>Lets go of the rope and starts the grapple cooldown.</summary>
+        public static void ReleaseGrapple(ref DigPlayerComponent player)
+        {
+            if (!player.GrappleAttached) return;
+            player.GrappleAttached = false;
+            player.GrappleCooldown = Math.Max(player.GrappleCooldown, player.GrappleCooldownTime);
         }
 
         private static void SpawnBomb(World world, Entity owner, PositionComponent position, ColliderComponent collider, DigPlayerComponent player)

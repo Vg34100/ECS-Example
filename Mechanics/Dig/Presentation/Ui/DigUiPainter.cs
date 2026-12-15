@@ -254,6 +254,112 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             Font.DrawCentered(Batch, label, new Vector2(r.Center.X, r.Center.Y - 1), DigUiPalette.HazardDark * alpha, scale);
         }
 
+        /// <summary>Width of one prompt (glyph + gap + action) at <paramref name="scale"/>.</summary>
+        public static int PromptWidth(ECS_Base.Mechanics.UI.Components.UIKeyHint hint, int scale = 2)
+        {
+            int glyph = GlyphWidth(hint.Key, scale);
+            return glyph + (glyph > 0 ? 8 : 0) + (int)DigPixelFont.Measure(hint.Action, scale).X;
+        }
+
+        private static int GlyphWidth(string key, int scale)
+        {
+            if (string.IsNullOrEmpty(key)) return 0;
+            if (ECS_Base.Mechanics.Dig.Data.DigPrompts.IsPadButton(key)) return 9 * scale + 4;
+            if (key == ECS_Base.Mechanics.Dig.Data.DigPrompts.PadDPad) return 9 * scale + 4;
+            return (int)DigPixelFont.Measure(key, scale - 1 < 1 ? 1 : scale - 1).X + 14;
+        }
+
+        /// <summary>A row of control prompts centred on <paramref name="center"/> (device-aware glyphs: keycaps,
+        /// round face buttons, a d-pad cross). Returns the drawn width.</summary>
+        public int Prompts(ECS_Base.Mechanics.UI.Components.UIKeyHint[] hints, Vector2 center, Color text, int scale = 2, float alpha = 1f)
+        {
+            if (hints == null || hints.Length == 0) return 0;
+            const int gap = 26;
+            int total = 0;
+            foreach (var h in hints) total += PromptWidth(h, scale);
+            total += gap * (hints.Length - 1);
+            int x = (int)(center.X - total / 2f);
+            int h7 = 7 * scale;
+            int y = (int)(center.Y - h7 / 2f);
+            foreach (var h in hints)
+            {
+                int glyph = PromptGlyph(h.Key, new Point(x, y), scale, alpha);
+                if (glyph > 0) x += glyph + 8;
+                Text(h.Action, new Vector2(x, y), text * alpha, scale);
+                x += (int)DigPixelFont.Measure(h.Action, scale).X + gap;
+            }
+            return total;
+        }
+
+        /// <summary>One prompt glyph with its top-left at <paramref name="at"/> (text-height aligned). Returns its width.</summary>
+        public int PromptGlyph(string key, Point at, int scale = 2, float alpha = 1f)
+        {
+            if (string.IsNullOrEmpty(key)) return 0;
+            int size = 9 * scale + 4;
+            int top = at.Y + (7 * scale - size) / 2;
+            if (ECS_Base.Mechanics.Dig.Data.DigPrompts.IsPadButton(key))
+            {
+                Color face = key switch
+                {
+                    "A" => new Color(92, 196, 84),
+                    "B" => new Color(228, 78, 60),
+                    "X" => new Color(70, 128, 228),
+                    _ => new Color(238, 196, 52),
+                };
+                Disc(new Rectangle(at.X, top, size, size), DigUiPalette.Edge * alpha);
+                Disc(new Rectangle(at.X + 2, top + 2, size - 4, size - 4), face * alpha);
+                Disc(new Rectangle(at.X + 4, top + 3, size - 8, size - 8), Color.Lerp(face, Color.White, 0.18f) * alpha);
+                Font.DrawCentered(Batch, key, new Vector2(at.X + size / 2f, top + size / 2f), DigUiPalette.Edge * alpha, Math.Max(1, scale - 1));
+                return size;
+            }
+            if (key == ECS_Base.Mechanics.Dig.Data.DigPrompts.PadDPad)
+            {
+                int arm = size / 3;
+                Rect(new Rectangle(at.X + arm - 1, top - 1, arm + 2, size + 2), DigUiPalette.Edge * alpha);
+                Rect(new Rectangle(at.X - 1, top + arm - 1, size + 2, arm + 2), DigUiPalette.Edge * alpha);
+                Rect(new Rectangle(at.X + arm, top, arm, size), DigUiPalette.SteelLight * alpha);
+                Rect(new Rectangle(at.X, top + arm, size, arm), DigUiPalette.SteelLight * alpha);
+                Rect(new Rectangle(at.X + arm + 1, top + arm + 1, arm - 2, arm - 2), DigUiPalette.Steel * alpha);
+                return size;
+            }
+            int keyScale = Math.Max(1, scale - 1);
+            int w = (int)DigPixelFont.Measure(key, keyScale).X + 14;
+            var r = new Rectangle(at.X, top, w, size);
+            Rect(r, DigUiPalette.Edge * alpha);
+            Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), DigUiPalette.Ink * alpha);
+            Rect(new Rectangle(r.X + 2, r.Bottom - 5, r.Width - 4, 3), DigUiPalette.Dim * alpha);
+            Font.DrawCentered(Batch, key, new Vector2(r.Center.X, r.Center.Y - 1), DigUiPalette.HazardDark * alpha, keyScale);
+            return w;
+        }
+
+        /// <summary>A filled pixel disc inside <paramref name="r"/> (row spans; no texture).</summary>
+        public void Disc(Rectangle r, Color c)
+        {
+            float rx = r.Width / 2f, ry = r.Height / 2f;
+            for (int y = 0; y < r.Height; y++)
+            {
+                float dy = (y + 0.5f - ry) / ry;
+                float half = rx * MathF.Sqrt(Math.Max(0f, 1f - dy * dy));
+                int x0 = (int)MathF.Round(rx - half);
+                Rect(new Rectangle(r.X + x0, r.Y + y, r.Width - 2 * x0, 1), c);
+            }
+        }
+
+        /// <summary>A recessed dark steel well (for text blocks on plates; replaces the old ledger paper).</summary>
+        public void Inset(Rectangle r, float alpha = 1f)
+        {
+            Rect(r, DigUiPalette.Edge * alpha);
+            Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), new Color(22, 23, 28) * alpha);
+            Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, 2), new Color(8, 8, 10) * alpha);
+            Rect(new Rectangle(r.X + 2, r.Bottom - 3, r.Width - 4, 1), DigUiPalette.SteelLight * (0.35f * alpha));
+        }
+
+        /// <summary>A texture (hand-drawn art) at an integer scale, point-sampled by the batch.</summary>
+        public void Texture(Texture2D texture, Rectangle destination, Color? tint = null)
+        {
+            if (texture != null) Batch.Draw(texture, destination, tint ?? Color.White);
+        }
+
         /// <summary>A pixel icon from a DigSprites mask, at an integer scale, in a main colour.</summary>
         public void Icon(string[] mask, string key, Vector2 at, int scale, Color main, float alpha = 1f)
         {

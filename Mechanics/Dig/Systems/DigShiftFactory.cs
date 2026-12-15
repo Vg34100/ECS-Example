@@ -4,6 +4,7 @@ using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Dig.Data;
+using ECS_Base.Mechanics.Dig.Presentation;
 using ECS_Base.Mechanics.Lighting.Components;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Rendering.Components;
@@ -19,7 +20,23 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// </summary>
     public static class DigShiftFactory
     {
-        public static Entity BuildLevel(World world, DigShiftState shift, DigMetaState meta, DigReasonsPreference reasons = null)
+        /// <summary>What level <paramref name="level"/> of the shift <paramref name="shiftSeed"/> is generated from (the
+        /// same spec every time: DigLevelPrefetcher builds it ahead from this).</summary>
+        public static DigLevelSpec SpecFor(int shiftSeed, int level)
+        {
+            level = Math.Clamp(level, 0, DigShiftRules.LevelCount - 1);
+            return new DigLevelSpec
+            {
+                Seed = DigShiftState.New(shiftSeed, level).LevelSeed,
+                BiomeIndex = DigShiftRules.BiomeIndexOf(level),
+                Station = DigShiftRules.IsStation(level),
+                Richness = DigShiftRules.Richness(level),
+            };
+        }
+
+        /// <param name="prefetch">Optional: takes the level from a background build (DigLevelPrefetcher) when one is
+        /// queued for it; null or no job = generate here. Same seed, same level either way.</param>
+        public static Entity BuildLevel(World world, DigShiftState shift, DigMetaState meta, DigReasonsPreference reasons = null, DigLevelPrefetcher prefetch = null)
         {
             meta ??= new DigMetaState();
             reasons ??= new DigReasonsPreference();
@@ -28,13 +45,22 @@ namespace ECS_Base.Mechanics.Dig.Systems
             shift.Level = level;
             int biome = DigShiftRules.BiomeIndexOf(level);
             bool station = DigShiftRules.IsStation(level);
-            var map = DigLevelGenerator.Generate(new DigLevelSpec
+            long perf = DigPerf.Start();
+            var spec = SpecFor(shift.Seed, level);
+            DigLevelResult map;
+            DigTerrainRaster prebuiltRaster = null;
+            if (prefetch != null)
             {
-                Seed = shift.LevelSeed,
-                BiomeIndex = biome,
-                Station = station,
-                Richness = DigShiftRules.Richness(level),
-            });
+                var taken = prefetch.Take(spec, out bool prefetched, out double waited);
+                map = taken.Map;
+                prebuiltRaster = taken.Raster;
+                DigPerf.Lap(ref perf, prefetched ? $"generate (prefetched, waited {waited:0.0})" : "generate");
+            }
+            else
+            {
+                map = DigLevelGenerator.Generate(spec);
+                DigPerf.Lap(ref perf, "generate");
+            }
             float toughness = DigRunRules.SentenceScale(meta.Sentence) * (1f + 0.08f * level);
             var random = new Random(shift.LevelSeed ^ 0x5bd1e995);
 
@@ -60,10 +86,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 PanelNotice = string.Empty,
             });
             world.AddComponent(runEntity, new DigReasonsSwitchComponent { HeavyPockets = reasons.HeavyPockets });
-            world.AddComponent(runEntity, new DigTremorComponent { StartAt = reasons.TremorStart });
+            world.AddComponent(runEntity, new DigTremorComponent { StartAt = reasons.TremorStart, Style = reasons.TremorStyle });
 
             var terrain = world.CreateEntity();
             world.AddComponent(terrain, new DigWorldComponent(map.Width, map.Height, map.SurfaceY, map.Cells, map.Walls, shift.LevelSeed) { FixedBiome = map.Biome });
+            if (prebuiltRaster != null) world.AddComponent(terrain, new DigPrebuiltRasterComponent { Raster = prebuiltRaster });
             world.AddComponent(world.CreateEntity(), new DigFeedbackStateComponent());
             DigRunFactory.AddCamera(world, DigRunFactory.DefaultZoom);
             DigRunFactory.AddModals(world);
@@ -147,6 +174,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             DigRunFactory.AddRunHud(world, player);
+            DigPerf.Lap(ref perf, "spawn");
             return runEntity;
         }
 

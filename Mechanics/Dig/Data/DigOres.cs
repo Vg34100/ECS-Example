@@ -27,7 +27,8 @@ namespace ECS_Base.Mechanics.Dig.Data
 
     /// <summary>
     /// The ore table. IRON is the common ore everywhere (pays iron, the upgrade currency); GOLD is the common credit ore.
-    /// Each biome also has a signature ore that pays credits at twice the biome's gold price: COPPER (TOPSOIL),
+    /// Each biome also has a signature ore: COBALT and EMBERITE pay twice the biome's gold price, COPPER the same as gold
+    /// (economy pass 2026-12-15: TOPSOIL pays little, depth pays the debt). COPPER (TOPSOIL),
     /// COBALT (STONE CAVERNS), EMBERITE (MAGMA DEEP). Signature ore replaces part of the gold, so a level's value goes up
     /// a little and each biome has its own look (DigLevelGenerator / DigPocketPlanner place it).
     /// </summary>
@@ -49,7 +50,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         };
         public static readonly DigOre Copper = new DigOre
         {
-            Name = "COPPER", Cell = DigCellType.Copper, Biome = 0, GoldMultiplier = 2, Toughness = 6, Atlas = 2,
+            Name = "COPPER", Cell = DigCellType.Copper, Biome = 0, GoldMultiplier = 1, // 2 before the economy pass: TOPSOIL pays little Toughness = 6, Atlas = 2,
             Main = new Color(208, 114, 66), Light = new Color(248, 172, 122), Dark = new Color(140, 70, 44),
         };
         public static readonly DigOre Cobalt = new DigOre

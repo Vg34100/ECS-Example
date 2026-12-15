@@ -49,7 +49,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// 4th +75%, the 9th +200%). Was +10% per level from the first (economy pass 2026-12-15: depth pays the debt).</summary>
         public const float DepthBonusPerLevel = 0.25f;
         /// <summary>No banking between lifts any more, so the satchel holds more than the old run's (loadout cap x this).</summary>
-        public const int CarryCapMultiplier = 4;
+        public const int CarryCapMultiplier = 6; // 4 before the economy pass: a shift satchel of 900 holds ~4 TOPSOIL levels or one good caverns level
         /// <summary>Ore pockets scale up inside a biome (level 1, 2, 3 of the biome).</summary>
         public const float RichnessPerLevel = 0.15f;
 

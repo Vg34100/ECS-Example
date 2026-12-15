@@ -45,6 +45,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         public int LastShadedChunks { get; private set; }
         public int LastShadedPixels { get; private set; }
         public bool LastWasFullRebuild { get; private set; }
+        /// <summary>Split of the last full rebuild (alloc / field), for the dev perf log.</summary>
+        public string LastPhases { get; private set; } = string.Empty;
 
         public Color[] GetChunkBuffer(int chunkIndex) => _buffers[chunkIndex];
 
@@ -75,11 +77,15 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
             bool layoutChanged = _cellsRef != world.Cells || _wallsRef != world.WallCells ||
                                  _width != world.Width || _height != world.Height || _style != style.Kind || _backWall != backWall;
+            LastPhases = string.Empty;
             if (layoutChanged)
             {
+                _pending.Clear(); // a recycled raster: every chunk is queued again below
                 Allocate(world);
                 Buffer.BlockCopy(world.Cells, 0, _shadow, 0, world.Cells.Length);
+                double allocMs = timer.Elapsed.TotalMilliseconds;
                 _field.RebuildAll(world.Cells, world.Width, world.Height);
+                LastPhases = $"alloc {allocMs:0.0}, field {timer.Elapsed.TotalMilliseconds - allocMs:0.0}";
                 for (int i = 0; i < _shadeRects.Length; i++)
                     _shadeRects[i] = GetChunkRect(i);
                 _style = style.Kind;
@@ -125,6 +131,16 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             LastSyncMs = timer.Elapsed.TotalMilliseconds;
             return chunks > 0;
         }
+
+        /// <summary>True if the last full build was for exactly this map (same arrays), style and back wall: a renderer
+        /// can adopt this raster without a rebuild (see <see cref="DigPrebuiltRasterComponent"/>).</summary>
+        public bool Matches(in DigWorldComponent world, DigArtStyleKind style, DigBackWallVariant backWall) =>
+            _cellsRef != null && _cellsRef == world.Cells && _wallsRef == world.WallCells &&
+            _width == world.Width && _height == world.Height && _style == style && _backWall == backWall;
+
+        /// <summary>Diffs the whole map against the shadow copy (about 1 ms): catches cell writes made after this raster
+        /// was shaded somewhere else (a prefetched level, see DigLevelPrefetcher).</summary>
+        public void VerifyAll(in DigWorldComponent world) => MarkEdited(world, new Rectangle(0, 0, _width, _height));
 
         /// <summary>Cells inside <paramref name="area"/> may have changed: diff them against the shadow copy, refresh the
         /// field around the exact edited box and queue the pixels it reaches.</summary>
@@ -220,5 +236,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     buffer[write++] = style.ShadeCell(context, x, y);
             }
         }
+    }
+
+    /// <summary>On the terrain entity of a freshly built level: a raster already shaded off the game thread
+    /// (DigLevelPrefetcher). The styled renderer adopts it on its first sync if it matches the map, style and back
+    /// wall, and removes the component either way.</summary>
+    public struct DigPrebuiltRasterComponent
+    {
+        public DigTerrainRaster Raster;
     }
 }

@@ -216,12 +216,30 @@ namespace ECS_Base.Mechanics.Dig.Data
             player.DrillRadius = loadout.DrillRadius;
             player.DrillCutsStone = loadout.DrillCutsStone;
             player.LanternRadius = loadout.LanternRadius;
-            player.GrappleRange = loadout.GrappleRange;
+            ApplyGrapple(ref player, DigToolTuning.GrappleAt(loadout.GrappleRank));
+            ApplyScanner(ref player, DigToolTuning.ScannerAt(loadout.ScannerRank));
             player.CarryCap = loadout.CarryCap;
             player.Bombs = loadout.Bombs;
             player.BombRadius = loadout.BombRadius;
             player.RelayRate = loadout.RelayRate;
             player.SecondWind = loadout.SecondWind;
+        }
+
+        public static void ApplyGrapple(ref DigPlayerComponent player, DigGrappleTier tier)
+        {
+            player.GrappleRange = tier.Range;
+            player.GrappleReelSpeed = tier.ReelSpeed;
+            player.GrappleSwingAcceleration = tier.SwingAcceleration;
+            player.GrappleMaxSpeed = tier.MaxSpeed;
+            player.GrappleCooldownTime = tier.Cooldown;
+        }
+
+        public static void ApplyScanner(ref DigPlayerComponent player, DigScannerTier tier)
+        {
+            player.ScanRange = tier.Range;
+            player.ScanDuration = tier.Duration;
+            player.ScanCooldownTime = tier.Cooldown;
+            player.ScanCompass = tier.Compass;
         }
 
         public static DigRunReport Report(DigRunComponent run, int surfaceY)

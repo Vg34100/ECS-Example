@@ -16,7 +16,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     public sealed class DigStyledTerrainRenderer
     {
         private readonly GraphicsDevice _device;
-        private readonly DigTerrainRaster _raster = new DigTerrainRaster();
+        private DigTerrainRaster _raster = new DigTerrainRaster();
         private readonly DigActorPainter _actors;
         private Texture2D[] _textures = Array.Empty<Texture2D>();
         private int _columns;
@@ -39,8 +39,22 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             if (!DigWorldUtils.TryGetWorld(world, out var worldEntity, out var digWorld))
                 return;
 
+            var backWall = DigPresentation.Get(world).BackWall;
+            if (world.TryGetComponent<DigPrebuiltRasterComponent>(worldEntity, out var prebuilt))
+            {
+                world.RemoveComponent<DigPrebuiltRasterComponent>(worldEntity);
+                if (prebuilt.Raster != null && prebuilt.Raster.Matches(digWorld, style.Kind, backWall))
+                {
+                    var adoptTimer = Stopwatch.StartNew();
+                    _raster = prebuilt.Raster;
+                    _raster.VerifyAll(digWorld);
+                    DigPerf.Log($"adopted the prefetched terrain raster (verify {adoptTimer.Elapsed.TotalMilliseconds:0.0} ms)");
+                }
+                else DigPerf.Log("prefetched terrain raster does not match (style / back wall changed): full rebuild");
+            }
+
             bool wasDirty = digWorld.TextureDirty;
-            _raster.Sync(ref digWorld, style, DigPresentation.Get(world).BackWall);
+            _raster.Sync(ref digWorld, style, backWall);
             if (wasDirty)
                 world.AddComponent(worldEntity, digWorld);
 
@@ -57,6 +71,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             var timer = Stopwatch.StartNew();
             Upload();
             _uploadTotal += timer.Elapsed.TotalMilliseconds;
+            if (_raster.LastWasFullRebuild)
+                DigPerf.Log($"terrain full rebuild {digWorld.Width}x{digWorld.Height}: shade {_raster.LastSyncMs:0.0} ms ({_raster.LastPhases}), upload {timer.Elapsed.TotalMilliseconds:0.0} ms");
         }
 
         public void Draw(World world, IDigArtStyle style, SpriteBatch batch, Matrix view)

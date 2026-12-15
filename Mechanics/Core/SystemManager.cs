@@ -15,6 +15,10 @@ namespace ECS_Base.Mechanics.Core
 
         // Startup profiling: time since the previous AddSystem (mostly this system's constructor). Slow ones are logged.
         private static readonly System.Diagnostics.Stopwatch _addTimer = System.Diagnostics.Stopwatch.StartNew();
+
+        /// <summary>Optional per-system timing for dev perf probes: called after every Update/Draw call with
+        /// (system, isDraw, milliseconds). Null (the default) = nothing is timed.</summary>
+        public Action<object, bool, double> Timing { get; set; }
         public T AddSystem<T>(T system) where T : class
         {
             _systems.Add(system);
@@ -57,6 +61,8 @@ namespace ECS_Base.Mechanics.Core
                     continue;
 
                 var parameters = updateMethod.GetParameters();
+                var timing = Timing;
+                long started = timing != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
 
                 try
                 {
@@ -77,6 +83,7 @@ namespace ECS_Base.Mechanics.Core
                     System.Diagnostics.Debug.WriteLine(message);
                     Console.WriteLine(message);
                 }
+                timing?.Invoke(system, false, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             }
         }
 
@@ -84,6 +91,8 @@ namespace ECS_Base.Mechanics.Core
         {
             foreach (var (system, drawMethod) in _drawSystems)
             {
+                var timing = Timing;
+                long started = timing != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 try
                 {
                     drawMethod.Invoke(system, new object[] { world });
@@ -95,6 +104,7 @@ namespace ECS_Base.Mechanics.Core
                     System.Diagnostics.Debug.WriteLine(message);
                     Console.WriteLine(message);
                 }
+                timing?.Invoke(system, true, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             }
         }
 

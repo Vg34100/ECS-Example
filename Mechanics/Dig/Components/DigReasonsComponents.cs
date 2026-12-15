@@ -1,5 +1,7 @@
 using Microsoft.Xna.Framework;
 
+using ECS_Base.Mechanics.Dig.Data;
+
 namespace ECS_Base.Mechanics.Dig.Components
 {
     public enum DigPocketKind
@@ -171,6 +173,34 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 PendingAt;
         public int Drops;
         public float RumbleTimer;
+
+        // ---- styles A/B/C (2026-12-15, DigTremorRules; CLASSIC uses only the fields above) ----
+        public DigTremorStyle Style;
+        /// <summary>Drops cracking now, each with its own release timer (A/B/C).</summary>
+        public System.Collections.Generic.List<DigTremorDrop> Queue;
+        /// <summary>Clusters (A) or failures (B) started so far.</summary>
+        public int Events;
+        /// <summary>B: where the player has been (breadcrumbs), newest last.</summary>
+        public System.Collections.Generic.List<Vector2> Trail;
+        public float TrailTimer;
+        /// <summary>C: the front line. Positions are distances along <see cref="FrontAxis"/> from <see cref="FrontLift"/>
+        /// (negative = before the lift); everything with a smaller value is behind the front.</summary>
+        public bool FrontReady;
+        public Vector2 FrontAxis;
+        public Vector2 FrontLift;
+        public float FrontAt;
+        public float FrontShakeTimer;
+    }
+
+    /// <summary>One queued tremor drop: cracking and trickling until <see cref="Timer"/> runs out, then detached as rubble.</summary>
+    public sealed class DigTremorDrop
+    {
+        public int[] Cells;
+        public Vector2 At;
+        public float Timer;
+        /// <summary>Total warning (for the trickle's progress).</summary>
+        public float Warning;
+        public string Kind;
     }
 
     /// <summary>
