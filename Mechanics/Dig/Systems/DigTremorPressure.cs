@@ -16,6 +16,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public bool HeavyPockets = true;
         /// <summary>Seconds on a level before tremors start (scenario tremor:N; tremor:off = never).</summary>
         public float TremorStart = DigReasonsRules.TremorStart;
+        /// <summary>Which rockfall (scenario tremorstyle:classic|A|B|C). CLASSIC until the user picks one.</summary>
+        public DigTremorStyle TremorStyle = DigTremorStyle.Classic;
     }
 
     /// <summary>
@@ -26,7 +28,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// goes on. Drops never start inside the player (they are ceiling cells) and never in bedrock or magma. Enough to
     /// make "one more vein" a gamble, not a death sentence.
     /// </summary>
-    public sealed class DigTremorPressure : IDigLevelPressure
+    public sealed partial class DigTremorPressure : IDigLevelPressure
     {
         private readonly Random _random;
 
@@ -50,14 +52,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <summary>One frame of the tremor clock (public for tests).</summary>
         public static void Advance(World world, ref DigTremorComponent tremor, float levelTime, float dt, Random random)
         {
+            if (tremor.Style == DigTremorStyle.Failing) RecordTrail(world, ref tremor, dt);
             if (tremor.StartAt >= float.MaxValue / 2f || levelTime < tremor.StartAt) return;
             if (tremor.Phase == DigTremorPhase.Calm)
             {
                 tremor.Phase = DigTremorPhase.Warning;
                 tremor.SinceStart = 0f;
                 tremor.NextDrop = DigReasonsRules.TremorWarning;
-                DigFeedbackUtils.Announce(world, "TREMORS  -  THE ROCK IS COMING DOWN, GET TO A LIFT");
-                Console.WriteLine($"[dig-tremor] warning at {levelTime:0.0}s");
+                DigFeedbackUtils.Announce(world, AnnounceText(tremor.Style));
+                Console.WriteLine($"[dig-tremor] warning at {levelTime:0.0}s (style {DigTremorRules.Letter(tremor.Style)})");
             }
             tremor.SinceStart += dt;
             tremor.RumbleTimer -= dt;
@@ -73,6 +76,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (tremor.Phase != DigTremorPhase.Falling) return;
 
             if (!DigWorldUtils.TryGetWorld(world, out var mapEntity, out var map)) return;
+            if (tremor.Style != DigTremorStyle.Classic)
+            {
+                StepStyle(world, ref tremor, mapEntity, ref map, dt, random);
+                return;
+            }
             if (tremor.PendingCells != null)
             {
                 tremor.PendingTimer -= dt;
@@ -140,28 +148,49 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     offset = Math.Max(offset, player.Width / 2f + width / 2f + 4f);
                     x = player.Center.X + (int)((random.Next(2) == 0 ? -1 : 1) * offset);
                 }
-                int y = player.Bottom - 1;
-                // Up through air to the ceiling (need at least a body's height of air under it).
-                int air = 0;
-                while (y > map.SurfaceY + 4 && !DigWorldUtils.IsSolid(map, x, y)) { y--; air++; }
-                if (air < 12 || y <= map.SurfaceY + 4) continue;
-                var list = new List<int>();
-                bool blocked = false;
-                for (int yy = y - height + 1; yy <= y && !blocked; yy++)
-                    for (int xx = x - width / 2; xx < x - width / 2 + width; xx++)
-                    {
-                        if (xx < 0 || yy < 0 || xx >= map.Width || yy >= map.Height) { blocked = true; break; }
-                        if (player.Contains(xx, yy)) continue;
-                        var cell = (DigCellType)map.Cells[yy * map.Width + xx];
-                        if (DigLevelSolver.IsBlocking((byte)cell)) { blocked = true; break; }
-                        if (cell != DigCellType.Empty) list.Add(yy * map.Width + xx);
-                    }
-                if (blocked || list.Count < 4) continue;
-                cells = list.ToArray();
-                at = new Vector2(x, y + 1);
-                return true;
+                if (TryPickCeiling(map, x, player.Bottom - 1, player, width, height, 12, out cells, out at)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// The ceiling over column <paramref name="x"/>: up through air from <paramref name="fromY"/> (which must be air,
+        /// with at least <paramref name="minAir"/> px of it) to the first rock, then a <paramref name="width"/> x
+        /// <paramref name="height"/> block of cuttable cells above that, minus any cell inside <paramref name="avoid"/>.
+        /// False on bedrock/magma, the map edge or fewer than 4 cells (public for tests).
+        /// </summary>
+        public static bool TryPickCeiling(in DigWorldComponent map, int x, int fromY, Rectangle avoid, int width, int height, int minAir, out int[] cells, out Vector2 at)
+        {
+            cells = null;
+            at = Vector2.Zero;
+            if (x < 0 || x >= map.Width || fromY < 0 || fromY >= map.Height) return false;
+            int y = fromY;
+            // Up through air to the ceiling (need at least a body's height of air under it).
+            int air = 0;
+            while (y > map.SurfaceY + 4 && !DigWorldUtils.IsSolid(map, x, y)) { y--; air++; }
+            if (air < minAir || y <= map.SurfaceY + 4) return false;
+            return TryCutBlock(map, x, y, avoid, width, height, out cells, out at);
+        }
+
+        /// <summary>A <paramref name="width"/> x <paramref name="height"/> block whose bottom row is <paramref name="bottomY"/>, centred on x.</summary>
+        public static bool TryCutBlock(in DigWorldComponent map, int x, int bottomY, Rectangle avoid, int width, int height, out int[] cells, out Vector2 at)
+        {
+            cells = null;
+            at = Vector2.Zero;
+            var list = new List<int>();
+            for (int yy = bottomY - height + 1; yy <= bottomY; yy++)
+                for (int xx = x - width / 2; xx < x - width / 2 + width; xx++)
+                {
+                    if (xx < 0 || yy < 0 || xx >= map.Width || yy >= map.Height) return false;
+                    if (avoid.Contains(xx, yy)) continue;
+                    var cell = (DigCellType)map.Cells[yy * map.Width + xx];
+                    if (DigLevelSolver.IsBlocking((byte)cell)) return false;
+                    if (cell != DigCellType.Empty) list.Add(yy * map.Width + xx);
+                }
+            if (list.Count < 4) return false;
+            cells = list.ToArray();
+            at = new Vector2(x, bottomY + 1);
+            return true;
         }
 
         /// <summary>Seconds until the tremors start, while inside the wrist's countdown window (null = not counting).</summary>
@@ -194,6 +223,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var t = world.GetComponent<DigTremorComponent>(e);
                 if (t.Phase == DigTremorPhase.Warning) return 1f;
+                if (t.Phase == DigTremorPhase.Falling && t.Style == DigTremorStyle.Front) return FrontEdgeDust(world, t);
                 if (t.Phase == DigTremorPhase.Falling) return t.Drops == 0 ? 1f : 0.55f;
                 var left = Countdown(world);
                 return left.HasValue && left.Value < 10f ? 0.35f * (1f - left.Value / 10f) : 0f;
@@ -207,7 +237,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
             foreach (var e in world.Query<DigTremorComponent>())
             {
                 var t = world.GetComponent<DigTremorComponent>(e);
-                return t.Phase switch { DigTremorPhase.Warning => "TREMORS: GET TO A LIFT", DigTremorPhase.Falling => "ROCKFALL: GET TO A LIFT", _ => null };
+                if (t.Phase == DigTremorPhase.Calm) return null;
+                return t.Style switch
+                {
+                    DigTremorStyle.Hunted => t.Phase == DigTremorPhase.Warning ? "TREMORS: GET TO A LIFT" : "ROCKFALL AHEAD OF YOU: GET TO A LIFT",
+                    DigTremorStyle.Failing => t.Phase == DigTremorPhase.Warning ? "TREMORS: GET TO A LIFT" : "TUNNELS CAVING IN: GET TO A LIFT",
+                    DigTremorStyle.Front => FrontWristText(world, t),
+                    _ => t.Phase == DigTremorPhase.Warning ? "TREMORS: GET TO A LIFT" : "ROCKFALL: GET TO A LIFT",
+                };
             }
             return null;
         }

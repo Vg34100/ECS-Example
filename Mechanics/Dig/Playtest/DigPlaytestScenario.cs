@@ -45,6 +45,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public bool? HeavyPockets;
         /// <summary>tremor:N seconds on a level before tremors; tremor:off = never (float.MaxValue).</summary>
         public float? TremorStart;
+        /// <summary>Rockfall style (tremorstyle:classic|A|B|C).</summary>
+        public DigTremorStyle? TremorStyle;
+        /// <summary>Bot `reasons`: keep detouring this many s after the tremors start (linger:N, footage of the pressure).</summary>
+        public float Linger;
         /// <summary>Footage: the biome's new enemies spawn a short walk from the start (every level).</summary>
         public bool Critters;
         /// <summary>Footage: the first level starts beside its nearest ore pocket.</summary>
@@ -98,6 +102,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case "fuel": s.Fuel = number; break;
                     case "heavy": s.HeavyPockets = value != "off"; break;
                     case "tremor": s.TremorStart = value == "off" ? float.MaxValue : Math.Max(0f, number); break;
+                    case "tremorstyle": s.TremorStyle = DigTremorRules.Parse(value); break;
+                    case "linger": s.Linger = number; break;
                     case "critters": s.Critters = true; break;
                     case "nearpocket": s.NearPocket = true; break;
                     case "showcase": s.Showcase = true; break;

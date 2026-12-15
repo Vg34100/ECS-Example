@@ -61,6 +61,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             if (_scenario.LoadBearing.HasValue) _collapse.LoadBearing = _scenario.LoadBearing.Value;
             if (_scenario.HeavyPockets.HasValue) _reasons.HeavyPockets = _scenario.HeavyPockets.Value;
             if (_scenario.TremorStart.HasValue) _reasons.TremorStart = _scenario.TremorStart.Value;
+            if (_scenario.TremorStyle.HasValue) _reasons.TremorStyle = _scenario.TremorStyle.Value;
             _presentation.ApplyScenario(scenario);
             ECS_Base.Mechanics.Playtest.IPlaytestBot bot = new ECS_Base.Mechanics.Dig.Presentation.DigArtScenarioBot(scenario, new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot(name, _scenario), _artStyle);
             if (ECS_Base.Mechanics.Dig.Presentation.DigPresentationCycleBot.Wants(scenario))

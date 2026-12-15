@@ -60,7 +60,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 PanelNotice = string.Empty,
             });
             world.AddComponent(runEntity, new DigReasonsSwitchComponent { HeavyPockets = reasons.HeavyPockets });
-            world.AddComponent(runEntity, new DigTremorComponent { StartAt = reasons.TremorStart });
+            world.AddComponent(runEntity, new DigTremorComponent { StartAt = reasons.TremorStart, Style = reasons.TremorStyle });
 
             var terrain = world.CreateEntity();
             world.AddComponent(terrain, new DigWorldComponent(map.Width, map.Height, map.SurfaceY, map.Cells, map.Walls, shift.LevelSeed) { FixedBiome = map.Biome });
