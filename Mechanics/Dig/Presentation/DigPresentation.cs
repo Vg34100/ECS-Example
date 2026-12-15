@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
     /// <summary>The back wall seen behind the miner in tunnels and caves (hand-drawn tiles, Content/Dig/Art/backwalls.png):
     /// A = natural rock face (roots, damp stone, cooled basalt), B = worked mine wall (timber shoring, rails, pipes),
-    /// C = layered strata with fossils / crystals / glowing veins; Mix (default since 2026-12-15) = all three looks of
+    /// C = layered strata with fossils / crystals / glowing veins; Mix (tried 2026-12-15, rejected as too noisy; C is the default) = all three looks of
     /// the biome in deterministic patches across the wall, so neighbouring areas differ (DigBackWalls.MixVariantAt).
     /// Stone-brick walls (cavern slate blocks, shop planks) stay exactly as they are under every variant.</summary>
     public enum DigBackWallVariant { A = 0, B = 1, C = 2, Mix = 3 }
@@ -52,7 +52,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     public static class DigPresentation
     {
         public const DigAmbientMode DefaultAmbient = DigAmbientMode.Mix;
-        public const DigBackWallVariant DefaultBackWall = DigBackWallVariant.Mix;
+        public const DigBackWallVariant DefaultBackWall = DigBackWallVariant.C; // user 2026-12-15: the mix was too noisy; back to one noise-pattern look
 
         public static DigPresentationComponent Get(World world)
         {

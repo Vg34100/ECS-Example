@@ -53,8 +53,12 @@ namespace ECS_Base.Mechanics.Dig.Data
 
         public static string GemModeId(DigGemMode mode) => mode == DigGemMode.Resource ? "resource" : "gold";
 
+        /// <summary>Default gems:resource (the user's pick, 2026-12-15); only an explicit "gold" keeps gems paying gold.</summary>
+        public const DigGemMode DefaultGemMode = DigGemMode.Resource;
+
         public static DigGemMode ParseGemMode(string id) =>
-            string.Equals(id, "resource", StringComparison.OrdinalIgnoreCase) ? DigGemMode.Resource : DigGemMode.Gold;
+            string.Equals(id, "gold", StringComparison.OrdinalIgnoreCase) ? DigGemMode.Gold
+            : string.Equals(id, "resource", StringComparison.OrdinalIgnoreCase) ? DigGemMode.Resource : DefaultGemMode;
 
         public static DigGemMode GemModeOf(DigMetaState meta) => ParseGemMode(meta?.GemMode);
 
@@ -152,7 +156,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             meta.DebtTotal = newTotal;
             meta.DebtPaid = Math.Max(0, paid);
             meta.TunnelGold = Math.Max(0, meta.TunnelGold); // partial tunneller payments are in gold already: kept
-            meta.GemMode ??= GemModeId(DigGemMode.Gold);
+            meta.GemMode ??= GemModeId(DefaultGemMode);
             meta.Version = 3;
             DigMilestones.Check(meta, queueCards: false);
             return true;

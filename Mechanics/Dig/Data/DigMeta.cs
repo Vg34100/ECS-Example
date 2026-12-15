@@ -28,7 +28,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>Banked gems (gems:resource only; see <see cref="DigEconomy"/>).</summary>
         public int Gems { get; set; }
         /// <summary>What gems are: "gold" (default) or "resource" (pending pick; scenario gems:, dev key F9 on the hub).</summary>
-        public string GemMode { get; set; } = "gold";
+        public string GemMode { get; set; } = "resource"; // gems are their own currency by default (user pick 2026-12-15)
         public Dictionary<string, int> Ranks { get; set; } = new Dictionary<string, int>();
         public int Runs { get; set; }
         public int Deaths { get; set; }
