@@ -86,14 +86,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var card = DigMenus.PerkCard(i);
                 _ui.Plate(card);
-                _ui.Key(new Rectangle(card.Center.X - 14, card.Y + 12, 28, 28), $"{i + 1}");
+                if (i == run.PerkIndex) _ui.Frame(card, DigUiPalette.Orange, 3);
+                string key = DigPrompts.PerkKey(DigPrompts.Pad, i);
+                if (key != null) _ui.Key(new Rectangle(card.Center.X - 14, card.Y + 12, 28, 28), key);
                 string name = DigVariantRules.PerkName((DigPerk)options[i]).ToUpperInvariant();
                 _ui.TextCentered(name, new Vector2(card.Center.X, card.Y + 70), DigUiPalette.Hazard, DigUiPainter.FitScale(name, card.Width - 20, 2));
                 var lines = DigPixelFont.Wrap(DigVariantRules.PerkText((DigPerk)options[i]).ToUpperInvariant(), card.Width - 24, 2);
                 for (int l = 0; l < lines.Count && l < 3; l++) _ui.TextCentered(lines[l], new Vector2(card.Center.X, card.Y + 102 + l * 20), DigUiPalette.Ink, 2);
                 _ui.TextCentered($"+{DigVariantRules.PerkAirRefill:0}S AIR", new Vector2(card.Center.X, card.Y + 168), DigUiPalette.Amber, 2);
             }
-            _ui.TextCentered("1 / 2 / 3 OR CLICK", new Vector2(640, 470), DigUiPalette.Dim, 2);
+            _ui.Prompts(DigPrompts.Perks(DigPrompts.Pad), new Vector2(640, 470), DigUiPalette.Ink, 2);
         }
 
         private void DrawPause(DigScreenComponent screen)

@@ -580,10 +580,17 @@ namespace ECS_Base.Mechanics.Dig.Data
                     int cx = x0 + random.Next(30, DigRoomTemplates.RoomCellsX - 30), cy = y0 + random.Next(30, DigRoomTemplates.RoomCellsY - 30);
                     int r = random.Next(5, 10);
                     if (level.Cells[cy * level.Width + cx] == (byte)DigCellType.Empty) continue;
+                    // A lumpy blob, not a perfect circle (a buried round pocket read as a disc floating in the rock).
+                    // The wobble comes from the centre, not the random stream, so every other roll stays the same.
+                    float p1 = (cx * 73 + cy * 37) % 628 * 0.01f, p2 = (cx * 19 + cy * 91) % 628 * 0.01f;
                     for (int y = cy - r; y <= cy + r; y++)
                         for (int x = cx - r; x <= cx + r; x++)
-                            if (InArea(level, x, y) && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r && level.Cells[y * level.Width + x] != (byte)DigCellType.Empty)
-                                level.Cells[y * level.Width + x] = (byte)DigCellType.Magma;
+                        {
+                            if (!InArea(level, x, y) || level.Cells[y * level.Width + x] == (byte)DigCellType.Empty) continue;
+                            float a = MathF.Atan2(y - cy, x - cx);
+                            float edge = r * (0.68f + 0.32f * (0.5f + 0.3f * MathF.Sin(3f * a + p1) + 0.2f * MathF.Sin(5f * a + p2)));
+                            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= edge * edge) level.Cells[y * level.Width + x] = (byte)DigCellType.Magma;
+                        }
                     level.MagmaGlows.Add(new Vector2(cx, cy));
                 }
             }

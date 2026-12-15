@@ -41,6 +41,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float NextPerkDepth;
         public int PerkOptionA, PerkOptionB, PerkOptionC;
         public bool PerkPending;
+        /// <summary>The highlighted perk card (0-2) while <see cref="PerkPending"/>: arrows / d-pad move it, confirm picks it.</summary>
+        public int PerkIndex;
         public int PerksTaken;
 
         // CONTRACT

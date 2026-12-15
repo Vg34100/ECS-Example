@@ -116,12 +116,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 SpawnCrawler(world, spot, random.Next(2) == 0 ? -1 : 1, toughness);
             foreach (var spot in generated.BurrowerSpawns)
                 SpawnBurrower(world, spot, toughness);
-            foreach (var pocket in generated.MagmaPockets)
-            {
-                var glow = world.CreateEntity();
-                world.AddComponent(glow, new PositionComponent(pocket.X, pocket.Y));
-                world.AddComponent(glow, new LightSourceComponent(26f, 0.75f, 0.2f));
-            }
+            foreach (var pocket in generated.MagmaPockets) DigMagmaLights.Spawn(world, pocket); // lit only while exposed
             if (generated.NestHeart.HasValue) SpawnNestHeart(world, generated.NestHeart.Value, toughness);
             if (generated.Relic.HasValue) SpawnRelic(world, generated.Relic.Value);
 
@@ -313,8 +308,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             world.AddComponent(toolPalette, new UIToolPaletteComponent(
                 new Rectangle(16, 628, 216, 52),
                 new[] { UIIconType.Pickaxe, UIIconType.Drill, UIIconType.Grapple, UIIconType.Bomb, UIIconType.Prop },
-                new[] { "Pickaxe", "Drill", "Grapple", "Bomb", "Prop (R)" },
-                0, "Q", "E"));
+                new[] { "Pickaxe", "Drill", "Grapple", "Bomb", "Prop" },
+                0, string.Empty, string.Empty)); // Dig draws its own tool strip (keys from DigControls)
 
             world.AddComponent(world.CreateEntity(), new UIContextPromptComponent(new Rectangle(430, 628, 420, 44)));
             world.AddComponent(world.CreateEntity(), new UISelectionMenuComponent(new Rectangle(320, 188, 640, 220), "Shop") { HorizontalLayout = true });

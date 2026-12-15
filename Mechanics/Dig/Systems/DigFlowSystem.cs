@@ -345,8 +345,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             int choice = input.Number;
             int hover = DigMenus.HitTest(Enumerable.Range(0, 3).Select(DigMenus.PerkCard), input.Pointer);
+            if (hover >= 0 && input.PointerMoved) run.PerkIndex = hover;
+            if (input.Left) run.PerkIndex = (run.PerkIndex + 2) % 3;
+            if (input.Right) run.PerkIndex = (run.PerkIndex + 1) % 3;
+            if (input.Confirm) choice = Math.Clamp(run.PerkIndex, 0, 2) + 1;
             if (input.Click && hover >= 0) choice = hover + 1;
-            if (choice == 0) return;
+            if (choice == 0) { world.AddComponent(runEntity, run); return; }
+            run.PerkIndex = 0;
             var perk = (DigPerk)(choice == 1 ? run.PerkOptionA : choice == 2 ? run.PerkOptionB : run.PerkOptionC);
             foreach (var p in world.Query<DigPlayerComponent, StatsComponent>().ToList())
             {

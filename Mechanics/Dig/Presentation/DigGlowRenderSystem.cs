@@ -153,7 +153,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 Glow(world.GetComponent<ECS_Base.Mechanics.PixelTerrain.Components.PixelProjectileComponent>(e).Position, 5f, new Color(150, 255, 90) * 0.4f);
         }
 
-        /// <summary>Magma on screen breathes a hot glow (sampled on a coarse grid, capped).</summary>
+        /// <summary>Exposed magma on screen breathes a hot glow (sampled on a coarse grid, capped; magma buried in rock,
+        /// e.g. an off-route MAGMA DEEP pocket nobody has dug to, does not glow through it).</summary>
         private void DrawMagmaGlow(in DigWorldComponent map, Matrix view, float time)
         {
             var viewport = _batch.GraphicsDevice.Viewport;
@@ -167,6 +168,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 for (int x = x0 - (x0 % 6); x < x1 && drawn < 90; x += 6)
                 {
                     if (x < 0 || y < 0 || map.Cells[y * map.Width + x] != (byte)DigCellType.Magma) continue;
+                    if (!Systems.DigMagmaLights.NearAir(map, x, y, 6)) continue; // buried magma does not glow through the rock
                     float breathe = 0.75f + 0.25f * MathF.Sin(time * 1.7f + x * 0.21f + y * 0.13f);
                     Glow(new Vector2(x, y), 13f * breathe, new Color(255, 96, 32) * 0.16f);
                     drawn++;

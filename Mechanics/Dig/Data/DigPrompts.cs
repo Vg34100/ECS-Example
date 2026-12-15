@@ -35,6 +35,23 @@ namespace ECS_Base.Mechanics.Dig.Data
                 ? new[] { Choose(pad), ChooseSideways(pad, "START AT"), Back(pad, "TITLE") }
                 : new[] { Choose(pad), Confirm(pad, "SELECT"), Back(pad, "TITLE") };
 
+        /// <summary>Use / talk / buy in the world (shop counter, lift, relay): F, pad X.</summary>
+        public static UIKeyHint Interact(bool pad, string action = "USE") => new UIKeyHint(pad ? PadX : "F", action);
+
+        /// <summary>The in-run commissary: wares side by side, buy on the interact key, leave.</summary>
+        public static UIKeyHint[] Shop(bool pad) =>
+            new[] { ChooseSideways(pad, "CHOOSE"), Interact(pad, "BUY"), Back(pad, "LEAVE") };
+
+        /// <summary>The CLOCK OUT / GO DEEPER panel at a lift.</summary>
+        public static UIKeyHint[] LiftPanel(bool pad) => Menu(pad, "CHOOSE", "CLOSE");
+
+        /// <summary>DIVE perk cards: sideways to choose, confirm to pick (the cards also show their number key and
+        /// take a click, see <see cref="PerkKey"/>).</summary>
+        public static UIKeyHint[] Perks(bool pad) => new[] { ChooseSideways(pad, "CHOOSE"), Confirm(pad, "PICK") };
+
+        /// <summary>The number key of perk card <paramref name="index"/> (0-2) on the keyboard; none on a pad.</summary>
+        public static string PerkKey(bool pad, int index) => pad ? null : (index + 1).ToString();
+
         public static bool IsPadButton(string key) => key == PadA || key == PadB || key == PadX || key == PadY;
     }
 }

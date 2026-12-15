@@ -206,7 +206,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 int w = Math.Min(r.Width, (int)size.X + 56);
                 var box = new Rectangle(r.Center.X - w / 2, r.Y, w, r.Height);
                 Shade(box);
-                _ui.Key(new Rectangle(box.X + 6, box.Y + 6, 28, 28), string.IsNullOrEmpty(prompt.KeyText) ? "F" : prompt.KeyText);
+                string key = string.IsNullOrEmpty(prompt.KeyText) ? DigPrompts.Interact(DigPrompts.Pad).Key : prompt.KeyText;
+                if (DigPrompts.IsPadButton(key)) _ui.PromptGlyph(key, new Point(box.X + 9, box.Y + 13), 2);
+                else _ui.Key(new Rectangle(box.X + 6, box.Y + 6, 28, 28), key);
                 _ui.Text(text, new Vector2(box.X + 44, box.Center.Y - size.Y / 2), DigUiPalette.Ink, scale);
                 return;
             }

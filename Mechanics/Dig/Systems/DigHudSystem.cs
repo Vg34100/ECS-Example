@@ -237,7 +237,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var prompt = world.GetComponent<UIContextPromptComponent>(entity);
                 prompt.Visible = !modalOpen && !string.IsNullOrWhiteSpace(contextText);
-                prompt.KeyText = "F";
+                prompt.KeyText = DigPrompts.Interact(DigPrompts.Pad).Key;
                 prompt.ActionText = string.Empty;
                 prompt.DetailText = string.Empty;
 

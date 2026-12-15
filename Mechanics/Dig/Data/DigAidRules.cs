@@ -12,15 +12,29 @@ namespace ECS_Base.Mechanics.Dig.Data
     ///            range, NEST and LIFT within the ping range. Rank 3 adds a passive compass (LIFT + RELIC arrows always).
     /// Dev only:  F4 or the scenario key <c>aids:all</c> shows everything (DevMode builds only).
     /// </summary>
+    public enum DigMarkerShape { None, Chevron, EdgeArrow }
+
     public static class DigAidRules
     {
         /// <summary>RELIC / NEST markers show without a scanner this close (px).</summary>
         public const float SightRange = 110f;
         /// <summary>The LIFT marker shows without a scanner this close (px).</summary>
         public const float LiftNearRange = 200f;
+        /// <summary>The LIFT marker is an edge arrow only: it shows while the lift is off screen (outside the HUD's
+        /// marker band) and never as a chevron over a lift that is in view (2026-12-15). RELIC / NEST keep their
+        /// chevrons (small, easy to miss in the rock).</summary>
+        public const bool LiftChevronOnScreen = false;
         /// <summary>The ping ring grows out to the ping range over this many seconds.</summary>
         public const float PingRingTime = 0.8f;
         /// <summary>Range of everything while the dev "all aids" view is on (px).</summary>
         public const float DevRange = 2000f;
+
+        /// <summary>How a marker shows for a point at <paramref name="screen"/>: a chevron over it inside the marker
+        /// area (if the kind has one), an edge arrow outside it.</summary>
+        public static DigMarkerShape MarkerShape(Microsoft.Xna.Framework.Rectangle area, Microsoft.Xna.Framework.Vector2 screen, bool chevronOnScreen)
+        {
+            if (area.Contains(screen.ToPoint())) return chevronOnScreen ? DigMarkerShape.Chevron : DigMarkerShape.None;
+            return (screen - area.Center.ToVector2()).LengthSquared() < 1f ? DigMarkerShape.None : DigMarkerShape.EdgeArrow;
+        }
     }
 }
