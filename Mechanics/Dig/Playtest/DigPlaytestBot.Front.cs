@@ -1,4 +1,5 @@
 using System.Linq;
+using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Dig.Data;
@@ -77,9 +78,10 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             if (!_shopPlaced)
             {
                 _shopPlaced = true;
-                foreach (var e in world.Query<DigShopItemComponent, PositionComponent>().ToList())
+                foreach (var e in world.Query<DigShopCounterComponent, PositionComponent>().ToList())
                 {
-                    var pos = world.GetComponent<PositionComponent>(e).Value;
+                    // Just right of the counter (the keeper stands at its left), feet on the floor: (pos.X - 9, pos.Y - 2) below.
+                    var pos = world.GetComponent<PositionComponent>(e).Value + new Vector2(world.GetComponent<ColliderComponent>(e).Bounds.Width + 11f, -4f);
                     foreach (var p in world.Query<DigPlayerComponent, PositionComponent>().ToList())
                     {
                         world.AddComponent(p, new PositionComponent(pos.X - 9f, pos.Y - 2f));

@@ -92,16 +92,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static bool InCage(DigContractComponent contract, Rectangle playerBounds) =>
             new Rectangle((int)contract.LiftFloor.X - 9, (int)contract.LiftFloor.Y - 18, 18, 18).Intersects(playerBounds);
 
-        private static bool NearRack(World world, Rectangle playerBounds)
-        {
-            foreach (var e in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
-            {
-                var b = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(e), world.GetComponent<ColliderComponent>(e));
-                b.Inflate(12, 12);
-                if (b.Intersects(playerBounds)) return true;
-            }
-            return false;
-        }
+        private static bool NearRack(World world, Rectangle playerBounds) => DigShopSystem.NearCounter(world, playerBounds);
 
         public static bool TryGet(World world, out Entity runEntity, out DigRunComponent run, out Entity contractEntity, out DigContractComponent contract)
         {

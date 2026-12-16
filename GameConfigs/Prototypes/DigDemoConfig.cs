@@ -207,7 +207,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             // The session's look from the first frame: the restart frame draws before any system updates, and a prefetched
             // terrain raster is only adopted if the style and back wall match.
             if (_artStyle.Kind is ECS_Base.Mechanics.Dig.Presentation.DigArtStyleKind styleKind) ECS_Base.Mechanics.Dig.Presentation.DigArtStyles.Set(world, styleKind);
-            ECS_Base.Mechanics.Dig.Presentation.DigPresentation.Set(world, new ECS_Base.Mechanics.Dig.Presentation.DigPresentationComponent { Ambient = _presentation.Ambient, BackWall = _presentation.BackWall });
+            ECS_Base.Mechanics.Dig.Presentation.DigPresentation.Set(world, new ECS_Base.Mechanics.Dig.Presentation.DigPresentationComponent { Ambient = _presentation.Ambient, BackWall = _presentation.BackWall, TitleArt = _presentation.TitleArt });
             DigPerf.Lap(ref perf, "rest");
             DigPerf.Log($"initialize {request.Screen}: {DigPerf.TakePhases()} (ms)");
         }

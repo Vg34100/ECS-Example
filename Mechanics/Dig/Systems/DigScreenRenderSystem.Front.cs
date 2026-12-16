@@ -1,6 +1,8 @@
 using System;
+using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Dig.Data;
+using ECS_Base.Mechanics.Dig.Presentation;
 using ECS_Base.Mechanics.Dig.Presentation.Ui;
 using Microsoft.Xna.Framework;
 
@@ -9,25 +11,35 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// <summary>
     /// The title (with the first-shift intake card) and the pieces the front screens share: the shaft view, the
     /// prompt bar, the debt rule. One design (2026-12-15 picks): a minimal terminal menu (<see cref="DigTerminal"/>,
-    /// calm green-grey, orange only on the focused row) beside a framed, slowly scrolling cutaway of the real shaft.
+    /// calm green-grey, orange only on the focused row). Beside it (2026-12-16, <see cref="DigTitleArt"/>): A = a real
+    /// level scrolling slowly behind the menu, dimmed (default); B = no art, the shaft's depth view.
     /// No portrait of the inmate anywhere; the record is one short line of text. Prompts follow the last device.
     /// </summary>
     public partial class DigScreenRenderSystem
     {
         // ---------- title ----------
-        private void DrawTitle(DigScreenComponent screen, DigMetaState meta)
+        private void DrawTitle(World world, DigScreenComponent screen, DigMetaState meta)
         {
-            // Terminal black everywhere but the framed window: the live shaft shows only there (DigCameraSystem.Cutaway).
-            var w = DigFrontScreens.CutawayWindow;
-            _ui.Rect(new Rectangle(0, 0, 1280, w.Y), DigTerminal.Back);
-            _ui.Rect(new Rectangle(0, w.Bottom, 1280, 720 - w.Bottom), DigTerminal.Back);
-            _ui.Rect(new Rectangle(0, w.Y, w.X, w.Height), DigTerminal.Back);
-            _ui.Rect(new Rectangle(w.Right, w.Y, 1280 - w.Right, w.Height), DigTerminal.Back);
-            _ui.Frame(new Rectangle(w.X - 4, w.Y - 4, w.Width + 8, w.Height + 8), DigTerminal.Line, 1);
-            _ui.Frame(new Rectangle(w.X - 1, w.Y - 1, w.Width + 2, w.Height + 2), DigTerminal.LineBright, 1);
-            for (int y = w.Y + 20, n = 0; y < w.Bottom - 4; y += 40, n++)
-                _ui.Rect(new Rectangle(w.X - 16, y, n % 2 == 0 ? 10 : 6, 1), DigTerminal.Dim);
-            _ui.Text("SHAFT CROSS-SECTION", new Vector2(w.X, w.Bottom + 12), DigTerminal.Dim, 1, false);
+            if (DigPresentation.Get(world).TitleArt == DigTitleArt.B)
+            {
+                // B: no art. Terminal black, the shaft's depth view right of the menu.
+                _ui.Rect(new Rectangle(0, 0, 1280, 720), DigTerminal.Back);
+                ShaftView(DigFrontScreens.TitleShaft, MarksFor(meta));
+            }
+            else
+            {
+                // A: the live level (DigCameraSystem.Cutaway) behind everything, dimmed in the terminal palette: near-solid
+                // on the menu side, fading toward the right where the route scrolls by.
+                int solid = DigFrontScreens.CutawayShadeSolid, clear = DigFrontScreens.CutawayShadeClear;
+                _ui.Rect(new Rectangle(0, 0, solid, 720), DigTerminal.Back * DigFrontScreens.CutawayShadeMax);
+                for (int x = solid; x < 1280; x += 8)
+                {
+                    float k = MathHelper.Clamp((x - solid) / (float)(clear - solid), 0f, 1f);
+                    float alpha = MathHelper.Lerp(DigFrontScreens.CutawayShadeMax, DigFrontScreens.CutawayShadeMin, k * k * (3f - 2f * k));
+                    _ui.Rect(new Rectangle(x, 0, 8, 720), DigTerminal.Back * alpha);
+                }
+                _ui.Rect(new Rectangle(0, 0, 1280, 720), DigTerminal.Dim * DigFrontScreens.CutawayTint);
+            }
 
             _ui.Text("PENAL COLONY 9  -  MINING DETAIL", new Vector2(80, 46), DigTerminal.Dim, 2, false);
             _ui.Font.Draw(_batch, "DIG", new Vector2(80, 80), DigTerminal.Bright, 28);

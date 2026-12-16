@@ -172,33 +172,18 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 return $"Bank gold and iron\nRelay pays {(int)System.MathF.Round(deposit.ConversionRate * 100f)}% of gold";
             }
 
-            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
+            if (DigShopSystem.TryNearCounter(world, playerBounds, out var counter))
             {
-                var item = world.GetComponent<DigShopItemComponent>(entity);
-                var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
-                var interactionBounds = new Rectangle(bounds.X - 8, bounds.Y - 10, bounds.Width + 16, bounds.Height + 20);
-                if (!interactionBounds.Intersects(playerBounds))
-                    continue;
-
-                if (item.Purchased)
-                    return $"Browse wares\n{DigWares.Name(item.Type)} is sold";
-
-                return $"Browse wares\n{DigWares.Name(item.Type)}  {item.Cost} gold";
+                int left = 0;
+                foreach (var ware in DigShopSystem.WaresOn(world, counter))
+                    if (!world.GetComponent<DigShopItemComponent>(ware).Purchased) left++;
+                return left > 0 ? $"Browse wares\n{left} for sale" : "Browse wares\nSold out";
             }
 
             return string.Empty;
         }
 
-        private static bool NearShopItem(World world, Rectangle playerBounds)
-        {
-            foreach (var e in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
-            {
-                var b = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(e), world.GetComponent<ColliderComponent>(e));
-                b.Inflate(12, 12);
-                if (b.Intersects(playerBounds)) return true;
-            }
-            return false;
-        }
+        private static bool NearShopItem(World world, Rectangle playerBounds) => DigShopSystem.NearCounter(world, playerBounds);
 
         private void UpdateResourceDisplays(World world, int gold, int iron, int carryCap)
         {

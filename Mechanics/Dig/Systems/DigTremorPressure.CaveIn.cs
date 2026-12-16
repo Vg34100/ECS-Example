@@ -15,8 +15,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// <summary>
     /// Rockfall D "CAVE-IN" (2026-12-15, the default; numbers in <see cref="DigCaveInRules"/>). B's failing mine runs
     /// ahead of the player (sags, floors, refills between them and the lift, on their own slower clock) and a real
-    /// cave-in comes from behind: a straight line across the whole level (a row or a column) that starts slow and
-    /// accelerates. Just behind the line rubble pours from the ceilings (new loose rock appearing under each ceiling
+    /// cave-in comes from above: a whole row of the level that starts slow and
+    /// accelerates. Since 2026-12-16 it is always a row coming down from the top of the level. Just behind the line rubble pours from the ceilings (new loose rock appearing under each ceiling
     /// and falling as DigRubble bodies, every few pours a real ceiling slab instead), and once the line is
     /// <see cref="DigCaveInRules.CaveSettleDepth"/> px past, every open cell left there is filled with rubble (dirt with
     /// rock clumps) through SetCell, so the band behind the front really is solid again. Dust ahead of the line lowers
@@ -27,19 +27,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
     {
         private static readonly StatsSystem CaveStats = new StatsSystem();
 
-        /// <summary>Sets the D front up: a row/column axis from the player toward the lift, the start line behind the player.</summary>
+        /// <summary>Sets the D front up: a row coming down, starting <see cref="DigCaveInRules.CaveStartGap"/> above the player.</summary>
         public static void InitCaveIn(ref DigTremorComponent tremor, in DigWorldComponent map, Vector2 player, Vector2? lift)
         {
             var l = lift ?? new Vector2(player.X, map.Height);
-            var axis = DigCaveInRules.Axis(player, l);
-            float far = float.MaxValue;
-            foreach (var corner in new[] { new Vector2(0, map.SurfaceY), new Vector2(map.Width, map.SurfaceY), new Vector2(0, map.Height), new Vector2(map.Width, map.Height) })
-                far = Math.Min(far, DigTremorRules.Along(corner, l, axis));
+            var axis = DigCaveInRules.Axis;
             float gap = tremor.FrontGap > 0f ? tremor.FrontGap : DigCaveInRules.CaveStartGap;
             tremor.FrontReady = true;
             tremor.FrontAxis = axis;
             tremor.FrontLift = l;
-            tremor.FrontAt = Math.Min(-DigCaveInRules.CaveStopShort, DigCaveInRules.Start(DigTremorRules.Along(player, l, axis), far, gap));
+            tremor.FrontAt = Math.Min(-DigCaveInRules.CaveStopShort, DigCaveInRules.Start(DigTremorRules.Along(player, l, axis), gap));
             tremor.FillAt = MathF.Floor(tremor.FrontAt - DigCaveInRules.CaveSettleDepth);
             tremor.FrontSpeed = DigCaveInRules.CaveSpeedStart;
         }

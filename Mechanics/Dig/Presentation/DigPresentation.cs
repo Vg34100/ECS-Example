@@ -17,11 +17,17 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// Stone-brick walls (cavern slate blocks, shop planks) stay exactly as they are under every variant.</summary>
     public enum DigBackWallVariant { A = 0, B = 1, C = 2, Mix = 3 }
 
+    /// <summary>What the title shows beside its menu (2026-12-16; the painted art and the framed window are gone):
+    /// A = a real generated level scrolling slowly down its route behind the menu, dimmed in the terminal palette;
+    /// B = no art, the shaft's depth view (as on the hub).</summary>
+    public enum DigTitleArt { A = 0, B = 1 }
+
     /// <summary>The presentation choices of a world (one entity; missing = defaults).</summary>
     public struct DigPresentationComponent
     {
         public DigAmbientMode Ambient;
         public DigBackWallVariant BackWall;
+        public DigTitleArt TitleArt;
     }
 
     /// <summary>Choices made this session (scenario keys ambient:/backwall:A|B|C|mix, dev keys F10/F12), kept by the config
@@ -30,8 +36,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     {
         public DigAmbientMode Ambient = DigPresentation.DefaultAmbient;
         public DigBackWallVariant BackWall = DigPresentation.DefaultBackWall;
+        public DigTitleArt TitleArt = DigPresentation.DefaultTitleArt;
 
-        /// <summary>Reads ambient:off|mix and backwall:A|B|C from a '/'-separated scenario string.</summary>
+        /// <summary>Reads ambient:off|mix, backwall:A|B|C and titleart:A|B from a '/'-separated scenario string.</summary>
         public void ApplyScenario(string scenario)
         {
             if (string.IsNullOrWhiteSpace(scenario)) return;
@@ -44,6 +51,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 {
                     case "ambient": if (DigPresentation.TryParse(value, out DigAmbientMode ambient)) Ambient = ambient; break;
                     case "backwall": if (DigPresentation.TryParse(value, out DigBackWallVariant wall)) BackWall = wall; break;
+                    case "titleart": if (DigPresentation.TryParse(value, out DigTitleArt art)) TitleArt = art; break;
                 }
             }
         }
@@ -53,12 +61,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     {
         public const DigAmbientMode DefaultAmbient = DigAmbientMode.Mix;
         public const DigBackWallVariant DefaultBackWall = DigBackWallVariant.C; // user 2026-12-15: the mix was too noisy; back to one noise-pattern look
+        public const DigTitleArt DefaultTitleArt = DigTitleArt.A;
 
         public static DigPresentationComponent Get(World world)
         {
             foreach (var e in world.Query<DigPresentationComponent>())
                 return world.GetComponent<DigPresentationComponent>(e);
-            return new DigPresentationComponent { Ambient = DefaultAmbient, BackWall = DefaultBackWall };
+            return new DigPresentationComponent { Ambient = DefaultAmbient, BackWall = DefaultBackWall, TitleArt = DefaultTitleArt };
         }
 
         public static void Set(World world, DigPresentationComponent value)
@@ -95,11 +104,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             DigBackWallVariant.Mix => "BACK WALL: MIX (A/B/C PATCHES)",
             _ => "BACK WALL A: ROCK FACE",
         };
+
+        public static string Name(DigTitleArt v) => v == DigTitleArt.B ? "TITLE B: DEPTH VIEW" : "TITLE A: LIVE LEVEL";
     }
 
     /// <summary>
     /// Keeps the world's <see cref="DigPresentationComponent"/> in step with the session preference, and (dev builds)
-    /// F10 toggles the ambience (mix / off), F12 cycles the back wall, each with a short label.
+    /// F10 toggles the ambience (mix / off), F12 cycles the back wall, F9 the title art, each with a short label.
     /// </summary>
     public sealed class DigPresentationSystem
     {
@@ -113,9 +124,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
         public void Update(World world, float deltaTime)
         {
-            var want = new DigPresentationComponent { Ambient = _preference.Ambient, BackWall = _preference.BackWall };
+            var want = new DigPresentationComponent { Ambient = _preference.Ambient, BackWall = _preference.BackWall, TitleArt = _preference.TitleArt };
             var have = DigPresentation.Get(world);
-            if (!world.Query<DigPresentationComponent>().Any() || have.Ambient != want.Ambient || have.BackWall != want.BackWall)
+            if (!world.Query<DigPresentationComponent>().Any() || have.Ambient != want.Ambient || have.BackWall != want.BackWall || have.TitleArt != want.TitleArt)
                 DigPresentation.Set(world, want);
 
             var keyboard = InputDevices.Keyboard();
@@ -124,6 +135,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             {
                 if (Pressed(Keys.F10)) { _preference.Ambient = DigPresentation.Next(_preference.Ambient); Label(world, DigPresentation.Name(_preference.Ambient) + "   (F10)"); }
                 if (Pressed(Keys.F12)) { _preference.BackWall = DigPresentation.Next(_preference.BackWall); Label(world, DigPresentation.Name(_preference.BackWall) + "   (F12)"); }
+                if (Pressed(Keys.F9)) { _preference.TitleArt = DigPresentation.Next(_preference.TitleArt); Label(world, DigPresentation.Name(_preference.TitleArt) + "   (F9)"); }
             }
             _previous = keyboard;
         }
