@@ -70,6 +70,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             if (_scenario.HeavyPockets.HasValue) _reasons.HeavyPockets = _scenario.HeavyPockets.Value;
             if (_scenario.TremorStart.HasValue) _reasons.TremorStart = _scenario.TremorStart.Value;
             if (_scenario.TremorStyle.HasValue) _reasons.TremorStyle = _scenario.TremorStyle.Value;
+            if (_scenario.FrontGap > 0f) _reasons.FrontGap = _scenario.FrontGap;
+            if (_scenario.FailEvery > 0f) _reasons.FailEvery = _scenario.FailEvery;
             if (_scenario.Threat.HasValue) _threat.Mode = _scenario.Threat.Value;
             _presentation.ApplyScenario(scenario);
             _front.ApplyScenario(scenario);
