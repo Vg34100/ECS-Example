@@ -86,8 +86,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 bool B(Buttons b) => enabled && g.IsConnected && g.IsButtonDown(b) && pg.IsButtonUp(b);
                 Up = P(Keys.W) || P(Keys.Up) || B(Buttons.DPadUp) || B(Buttons.LeftThumbstickUp);
                 Down = P(Keys.S) || P(Keys.Down) || B(Buttons.DPadDown) || B(Buttons.LeftThumbstickDown);
-                Left = P(Keys.A) || P(Keys.Left) || B(Buttons.DPadLeft);
-                Right = P(Keys.D) || P(Keys.Right) || B(Buttons.DPadRight);
+                Left = P(Keys.A) || P(Keys.Left) || B(Buttons.DPadLeft) || B(Buttons.LeftThumbstickLeft);
+                Right = P(Keys.D) || P(Keys.Right) || B(Buttons.DPadRight) || B(Buttons.LeftThumbstickRight);
                 Confirm = P(Keys.Enter) || P(Keys.Space) || B(Buttons.A);
                 Back = P(Keys.Escape) || B(Buttons.B);
                 Pause = P(Keys.Escape) || P(Keys.P) || B(Buttons.Start);

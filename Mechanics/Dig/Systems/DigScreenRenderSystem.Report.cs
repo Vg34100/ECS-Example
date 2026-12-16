@@ -36,7 +36,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             bool good = run.Outcome == DigRunOutcome.Extracted;
             string word = run.Mode switch
             {
-                DigMode.Dive => "LOGGED",
+                DigMode.Dive => DigDiveRules.NewBest(run) ? "NEW BEST" : "LOGGED",
                 DigMode.Contract => good ? "COMPLETE" : "FAILED",
                 _ => good ? "CLOCKED OUT" : run.Outcome == DigRunOutcome.Abandoned ? "WALKED AWAY" : run.Outcome == DigRunOutcome.TimeUp ? "TIME UP" : "DIED",
             };
@@ -45,6 +45,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         private static string ReportCause(DigRunComponent run)
         {
+            if (run.Mode == DigMode.Dive) // the score line: DEPTH N - BEST M (after what ended it)
+                return string.IsNullOrEmpty(run.Cause) ? DigDiveRules.DepthLine(run)
+                    : $"{(run.Outcome == DigRunOutcome.Abandoned ? "WALKED AWAY" : run.Cause == "no air" ? "OUT OF AIR" : $"KILLED BY {run.Cause.ToUpperInvariant()}")}  -  {DigDiveRules.DepthLine(run)}";
             if (run.Outcome == DigRunOutcome.Extracted || string.IsNullOrEmpty(run.Cause)) return null;
             return run.Outcome == DigRunOutcome.Abandoned ? "YOU WALKED AWAY: EVERYTHING YOU CARRIED IS LOST"
                 : run.Outcome == DigRunOutcome.TimeUp ? "THE CONTRACT CLOCK RAN OUT"

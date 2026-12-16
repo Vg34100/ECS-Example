@@ -19,7 +19,7 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// <summary>
     /// DIG: its own game (title "DIG", saves in %LOCALAPPDATA%\Dig, no test-bed keys). Main loop `dig`: title, prison
     /// hub (iron upgrades, debt), runs with a new seed each time, summary, win at full debt then NG+ sentences.
-    /// Variant prototypes `dig-dive` (timed descent) and `dig-contract` (quota + extraction timer) start straight in
+    /// Variant prototypes `dig-dive` (endless descent, DigDiveRules) and `dig-contract` (quota + extraction timer) start straight in
     /// a run and are also on the title screen. Each screen change rebuilds the world (Game1.RequestRestart).
     /// </summary>
     public class DigDemoConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IDigHost
@@ -139,6 +139,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigPlayerSystem(statsSystem));
             systemManager.AddSystem(new DigSupportSystem(_collapse));
             systemManager.AddSystem(new DigAidsDevToggleSystem()); // F4: all aids (dev builds only)
+            systemManager.AddSystem(new DigDiveSystem(this)); // DIVE: pickups and the drop into the next segment (before the run reads the void)
             systemManager.AddSystem(new DigRunSystem(statsSystem, meta));
             systemManager.AddSystem(new DigShopSystem(meta));
             systemManager.AddSystem(new DigShiftSystem(this, meta) { Pressure = new DigTremorPressure() }); // shift levels: lift panel, pickups, tremors
@@ -178,6 +179,12 @@ namespace ECS_Base.GameConfigs.Prototypes
                         DigShiftFactory.BuildLevel(world, shift, DigMetaStore.Current, _reasons, _prefetch, _threat.Mode);
                         if (!DigShiftRules.IsLast(shift.Level)) // GO DEEPER: build the next level while this one is played
                             _prefetch.Prefetch(DigShiftFactory.SpecFor(shift.Seed, shift.Level + 1, _threat.Mode), RasterRequest());
+                    }
+                    else if (request.Mode == DigMode.Dive) // endless shaft: one world per segment, the request carries the rest
+                    {
+                        var dive = request.Dive ?? DigDiveState.New(seed, _scenario.TakeStartLevel());
+                        DigDiveFactory.BuildSegment(world, dive, DigMetaStore.Current, _prefetch);
+                        _prefetch.Prefetch(DigDiveRules.SpecFor(dive.Seed, dive.Segment + 1), RasterRequest()); // the drop: build the next segment now
                     }
                     else
                         DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current, ContractLevel = Math.Max(1, request.Level) });

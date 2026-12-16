@@ -152,6 +152,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             if (!DigWorldUtils.TryGetRun(world, out _, out var run) || run.Ended) return;
             if (run.Mode == DigMode.Main && DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel)) { StepShift(world, time, dt, shiftLevel, screen, input); return; }
             if (run.PerkPending) { if (((int)(time * 4)) % 4 == 0) input.Tap(Keys.D1); return; }
+            if (run.Mode == DigMode.Dive && _name != "abandon" && DigDive.TryGet(world, out _, out var dive)) { StepDive(world, time, dt, dive, screen, input); return; }
 
             if (_name == "abandon" && runTime > _scenario.DiveFor)
             {

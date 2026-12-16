@@ -212,7 +212,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             if (now / 1000f > _emptyNoticeCooldown)
             {
                 _emptyNoticeCooldown = now / 1000f + 3f;
-                ECS_Base.Mechanics.Dig.Systems.DigFeedbackUtils.Announce(world, "DRILL OUT OF FUEL  -  REFILL AT A STATION");
+                ECS_Base.Mechanics.Dig.Systems.DigFeedbackUtils.Announce(world, ECS_Base.Mechanics.Dig.Systems.DigDive.IsDive(world) ? DigDiveRules.OutOfFuelText : "DRILL OUT OF FUEL  -  REFILL AT A STATION");
             }
             return false;
         }

@@ -28,8 +28,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         public int Level;
         /// <summary>Main loop: the shift so far (null = a fresh shift starting at level 1).</summary>
         public DigShiftState Shift;
+        /// <summary>DIVE: the dive so far (null = a fresh dive from the first segment).</summary>
+        public DigDiveState Dive;
 
-        public DigScreenRequest(DigScreen screen, DigMode mode, int seed = 0, int level = 1) { Screen = screen; Mode = mode; Seed = seed; Level = level; Shift = null; }
+        public DigScreenRequest(DigScreen screen, DigMode mode, int seed = 0, int level = 1) { Screen = screen; Mode = mode; Seed = seed; Level = level; Shift = null; Dive = null; }
     }
 
     /// <summary>What the Dig flow asks of the game (Game1 in the real game, a fake in tests).</summary>

@@ -4,6 +4,7 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Dig.Data;
 using ECS_Base.Mechanics.Stats.Components;
+using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
@@ -12,7 +13,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// Keys: seed:N (run seeds), skip:title (start at the hub) | skip:hub (start in a run), iron:N and relics:N (hub
     /// currency), debtleft:N (debt nearly paid: see the win screen), hp:N (above the suit's max raises it: footage), air:N (DIVE air), closeup (start at max zoom),
     /// divefor:N (bot digs down N s before heading home), level:N (shift starts at level N), deeper:N (shift bot goes
-    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket), showcase (footage: start beside the nearest guarded pocket, facing the gem core; bot clarity), arena (footage: a stone room with the biome's three new enemies; bot critters), thiefcourse (footage: the pilferer route course; bot thief), threat:classic|new (creature set: classic, or travel danger along the route). Progression (2026-12-15): debtpaid:N (N% of the debt paid, milestones fire and queue their warden cards), licenses:none|all|grapple+bombs (replaces the save's licenses), shortcut:N (N tunneller shortcuts owned, shifts start in biome N+1), tunnelpaid:G@I (gold/iron already paid toward the next shortcut), divert:N (DIVERT %), cards:off (drop pending warden cards), fresh (footage: start from a new save; autoplay saves are a sandbox copy), aids:all (every navigation/info aid on without the scanner; dev builds only). The art agent owns style:/zoom:/stylecycle:/map: keys; DigPresentation owns ambient:off|mix, backwall:A|B|C and the footage keys ambientcycle:N/backwallcycle:N.
+    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay, a dive beside its drop shaft), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket), showcase (footage: start beside the nearest guarded pocket, facing the gem core; bot clarity), arena (footage: a stone room with the biome's three new enemies; bot critters), thiefcourse (footage: the pilferer route course; bot thief), threat:classic|new (creature set: classic, or travel danger along the route). Progression (2026-12-15): debtpaid:N (N% of the debt paid, milestones fire and queue their warden cards), licenses:none|all|grapple+bombs (replaces the save's licenses), shortcut:N (N tunneller shortcuts owned, shifts start in biome N+1), tunnelpaid:G@I (gold/iron already paid toward the next shortcut), divert:N (DIVERT %), cards:off (drop pending warden cards), fresh (footage: start from a new save; autoplay saves are a sandbox copy), aids:all (every navigation/info aid on without the scanner; dev builds only). The art agent owns style:/zoom:/stylecycle:/map: keys; DigPresentation owns ambient:off|mix, backwall:A|B|C and the footage keys ambientcycle:N/backwallcycle:N.
     /// </summary>
     public sealed class DigPlaytestScenario
     {
@@ -32,7 +33,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <summary>stress:off|on: the LOAD-BEARING hook (null = leave the session preference alone).</summary>
         public bool? LoadBearing;
         public float DiveFor = 12f;
-        /// <summary>Shift: start at this level (0-based; key <c>level:N</c> is 1-based), only for the first shift built.</summary>
+        /// <summary>Shift: start at this level (0-based; key <c>level:N</c> is 1-based), only for the first shift built.
+        /// DIVE: the segment the first dive starts at (footage: level:5 starts at 268 m).</summary>
         public int StartLevel;
         /// <summary>Shift bot: how many times it picks GO DEEPER before it clocks out (default 2).</summary>
         public int Deeper = 2;
@@ -183,7 +185,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public void ApplyToRun(World world)
         {
             // A shift's later levels carry the player over: hp:/gold: only set up its first level.
-            bool laterLevel = DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel) && shiftLevel.Shift?.Player != null;
+            bool laterLevel = (DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel) && shiftLevel.Shift?.Player != null)
+                || (DigDive.TryGet(world, out _, out var diveSegment) && diveSegment.State?.Player != null); // DIVE: later segments carry over too
             foreach (var e in world.Query<DigPlayerComponent>())
             {
                 if ((!Gold.HasValue && !Fuel.HasValue) || laterLevel) break;
@@ -204,7 +207,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
             foreach (var e in world.Query<DigRunComponent>())
             {
-                if (!Air.HasValue) break;
+                if (!Air.HasValue || laterLevel) break;
                 var run = world.GetComponent<DigRunComponent>(e);
                 if (run.Mode == DigMode.Dive) { run.Oxygen = Math.Min(run.OxygenMax, Air.Value); world.AddComponent(e, run); }
                 break;
@@ -225,6 +228,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         world.AddComponent(p, moved);
                         break;
                     }
+                    break;
+                }
+            if (nearLift && DigDive.TryGet(world, out _, out var diveNear)) // DIVE: start beside the drop shaft
+                foreach (var p in world.Query<DigPlayerComponent>())
+                {
+                    var at = diveNear.Exit + new Vector2(-DigDiveRules.DropHalfWidth - 14, -11);
+                    world.AddComponent(p, new ECS_Base.Mechanics.Movement.Components.PositionComponent(at.X, at.Y));
+                    var moved = world.GetComponent<DigPlayerComponent>(p);
+                    moved.FallStartY = at.Y;
+                    world.AddComponent(p, moved);
                     break;
                 }
             if (Collapse)
