@@ -133,6 +133,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigBatSystem(statsSystem));
             systemManager.AddSystem(new DigEnemySystem(statsSystem));
             systemManager.AddSystem(new DigCritterSystem(statsSystem)); // reasons-to-dig enemies, globs, slime, pocket recount
+            systemManager.AddSystem(new DigAiMonitor()); // DevMode: [dig-ai] turn / decision counts per creature every 10 s
             systemManager.AddSystem(new ECS_Base.Mechanics.Noise.Systems.NoiseSystem());
             systemManager.AddSystem(new DigThreatSwitchSystem(_threat)); // F2: classic / new creature set (next level)
             systemManager.AddSystem(new DigHeavyPocketsSystem(_reasons)); // before the player moves: load slows walk and jump

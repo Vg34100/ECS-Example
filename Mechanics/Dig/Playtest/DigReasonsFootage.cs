@@ -174,6 +174,53 @@ namespace ECS_Base.Mechanics.Dig.Playtest
         }
 
         /// <summary>
+        /// Footage key <c>molecourse</c> (mole tells): the <see cref="BuildCritterArena"/> room with only a mole, buried
+        /// in a 22 px stone floor 90 px to the right of the miner, so it is tracked under the floor and breaks out beside
+        /// them. Never gameplay.
+        /// </summary>
+        public static void BuildMoleCourse(World world)
+        {
+            BuildCritterArena(world);
+            if (!DigWorldUtils.TryGetWorld(world, out var mapEntity, out var map)) return;
+            var player = DigCritterSystem.FindTarget(world);
+            if (!player.Exists) return;
+            int cx = player.Bounds.Center.X, floor = player.Bounds.Bottom;
+            foreach (var e in world.Query<DigEnemyComponent, PositionComponent>().ToList())
+            {
+                var at = world.GetComponent<PositionComponent>(e).Value;
+                if (MathF.Abs(at.X - cx) < 200 && MathF.Abs(at.Y - floor) < 120) world.RemoveEntity(e);
+            }
+            for (int y = floor; y <= floor + 22; y++)
+                for (int x = cx - 106; x <= cx + 106; x++)
+                    DigWorldUtils.SetCell(ref map, x, y, DigCellType.Stone);
+            world.AddComponent(mapEntity, map);
+            DigCritterFactory.Spawn(world, DigEnemyKind.Mole, new Vector2(cx + 90, floor + 10), 1f);
+            Console.WriteLine($"[dig-footage] mole course: floor y {floor}, miner x {cx}, mole at ({cx + 90},{floor + 10})");
+        }
+
+        /// <summary>
+        /// Footage key <c>jittercourse</c> (creatures turning round): the <see cref="BuildCritterArena"/> room with a
+        /// spitter backed against the left wall, a slug and a mole out on the floor, all close to where the critters bot
+        /// paces. Never gameplay.
+        /// </summary>
+        public static void BuildJitterCourse(World world)
+        {
+            BuildCritterArena(world);
+            var player = DigCritterSystem.FindTarget(world);
+            if (!player.Exists) return;
+            int cx = player.Bounds.Center.X, floor = player.Bounds.Bottom;
+            foreach (var e in world.Query<DigEnemyComponent, PositionComponent>().ToList())
+            {
+                var at = world.GetComponent<PositionComponent>(e).Value;
+                if (MathF.Abs(at.X - cx) < 200 && MathF.Abs(at.Y - floor) < 120) world.RemoveEntity(e);
+            }
+            DigCritterFactory.Spawn(world, DigEnemyKind.Spitter, new Vector2(cx - 94, floor), 1f);
+            DigCritterFactory.Spawn(world, DigEnemyKind.Slug, new Vector2(cx + 30, floor), 1f);
+            DigCritterFactory.Spawn(world, DigEnemyKind.Mole, new Vector2(cx + 70, floor - 4), 1f); // in the air: it starts out on the floor
+            Console.WriteLine($"[dig-footage] jitter course: floor y {floor}, miner x {cx}");
+        }
+
+        /// <summary>
         /// Footage key <c>lineup</c> (before/after stills): a 260 x 34 px stone room with all nine creatures standing on
         /// the floor in a row, held still (<see cref="DigFootageHoldComponent"/>), the miner in the middle. Never gameplay.
         /// </summary>

@@ -142,6 +142,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return grounded;
         }
 
+        /// <summary>Sideways speed for a hop of <paramref name="up"/> px/s that lands about <paramref name="across"/> px over
+        /// (on the miner, not past them: overshooting made hoppers bounce back and forth over the miner), capped.</summary>
+        public static float LungeSpeed(float across, float up, float max)
+        {
+            float airtime = 2f * MathF.Abs(up) / Gravity;
+            return Math.Min(max, across / Math.Max(0.1f, airtime));
+        }
+
         private static void Hurt(World world, StatsSystem stats, Target target, float damage, string cause, Vector2 from)
         {
             if (!target.Exists || stats == null) return;
@@ -182,7 +190,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     {
                         var goal = away ? grub.Home : target.Center;
                         float dx = goal.X - c.X;
-                        grub.Velocity = new Vector2(Math.Sign(dx) * Math.Min(48f, 18f + MathF.Abs(dx) * 1.2f), away ? -55f : -90f);
+                        // Right under / over the goal it hops straight up and keeps its facing (no flip on the spot).
+                        int side = MathF.Abs(dx) > DigCritterAiRules.HopFacingDeadzone ? Math.Sign(dx) : 0;
+                        if (side != 0) grub.Facing = side;
+                        float up = away ? -55f : -90f;
+                        grub.Velocity = new Vector2(side * LungeSpeed(MathF.Abs(dx), up, 48f), up);
                         grub.HopTimer = DigReasonsRules.GrubHopInterval;
                     }
                 }
@@ -285,6 +297,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 {
                     // Pacing: the old floor walk (turns at walls and ledges).
                     DigEnemySystem.StepCrawler(map, ref thief.Walk, ref pos, col, null, dt);
+                    thief.FacingAnchor = pos.Value.X;
                 }
                 else
                 {
@@ -294,7 +307,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     float beforeX = p.X;
                     PixelNavigation.Follow(grid, ref p, ref thief.Nav, rules, speed, Gravity, 170f, dt);
                     pos.Value += p - new Vector2(b.X, b.Y);
-                    if (p.X != beforeX) thief.Walk.Direction = p.X > beforeX ? 1 : -1;
+                    thief.Walk.Direction = RouteFacing(thief.Walk.Direction, ref thief.FacingAnchor, pos.Value.X);
                 }
                 if (ThiefLog != null && (state != thief.State || ((int)(thief.FleeTimer * 2f) != (int)((thief.FleeTimer - dt) * 2f) && thief.State == DigThiefState.Flee)))
                     ThiefLog($"{state}->{thief.State} at ({c.X:0},{c.Y:0}) route={(thief.Nav.HasRoute ? thief.Nav.RouteLength + "px" : "none")} supported={thief.Nav.Supported} cornered={thief.Cornered:0.0}");
@@ -311,6 +324,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 ThiefLog?.Invoke($"dug out at ({c.X:0},{c.Y:0}) with {thief.Stolen} gold after {thief.FleeTimer:0.0}s (cornered {thief.Cornered:0.0}s)");
                 world.RemoveEntity(e);
             }
+        }
+
+        /// <summary>The way a route follower faces: it keeps its facing while it moves that way (the anchor follows it) and
+        /// turns only after going <see cref="DigCritterAiRules.RouteTurnDistance"/> px back (public for tests).</summary>
+        public static int RouteFacing(int facing, ref float anchor, float x)
+        {
+            if (facing == 0) facing = 1;
+            if ((x - anchor) * facing > 0f) { anchor = x; return facing; }
+            if (MathF.Abs(x - anchor) >= DigCritterAiRules.RouteTurnDistance) { anchor = x; return -facing; }
+            return facing;
         }
 
         /// <summary>Nothing under the body but a wall beside it: climbing (slower).</summary>
@@ -344,7 +367,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 tick.HopTimer -= dt;
                 if (tick.Grounded && tick.HopTimer <= 0f && target.Exists && Vector2.Distance(target.Center, c) < 140f)
                 {
-                    tick.Velocity = new Vector2(Math.Sign(target.Center.X - c.X) * 36f, -78f);
+                    float dx = target.Center.X - c.X;
+                    int side = MathF.Abs(dx) > DigCritterAiRules.HopFacingDeadzone ? Math.Sign(dx) : 0;
+                    if (side != 0) tick.Facing = side;
+                    tick.Velocity = new Vector2(side * LungeSpeed(MathF.Abs(dx), -78f, 36f), -78f);
                     tick.HopTimer = DigReasonsRules.TickHopInterval;
                 }
                 if (tick.Grounded && tick.Velocity.Y >= 0f) tick.Velocity.X *= MathF.Max(0f, 1f - dt * 10f);
@@ -393,7 +419,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     mimic.HopTimer -= dt;
                     if (mimic.Grounded && mimic.HopTimer <= 0f && target.Exists)
                     {
-                        mimic.Velocity = new Vector2(Math.Sign(target.Center.X - c.X) * 42f, -82f);
+                        float dx = target.Center.X - c.X;
+                        mimic.Velocity = new Vector2((MathF.Abs(dx) > DigCritterAiRules.HopFacingDeadzone ? Math.Sign(dx) : 0) * LungeSpeed(MathF.Abs(dx), -82f, 42f), -82f);
                         mimic.HopTimer = 0.75f;
                     }
                     if (mimic.AwakeTimer <= 0f)
@@ -421,13 +448,23 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 var c = Center(b);
                 var d = target.Exists ? target.Center - c : new Vector2(9999f, 0f);
                 float dist = d.Length();
-                // Keep range: back off when close, close in when far (on the same level), else hold and shoot.
+                // Keep range: back off when close, close in when far (on the same level), else hold facing the miner and shoot.
+                // Each choice holds a while and only ends past a dead band; a ledge or wall stops it (cornered: it stands and spits).
+                spitter.ModeTimer = Math.Max(0f, spitter.ModeTimer - dt);
+                int mode = SpitterMode(spitter.Mode, dist, d.Y, target.Exists);
+                if (mode != spitter.Mode && spitter.ModeTimer <= 0f) { spitter.Mode = mode; spitter.ModeTimer = DigCritterAiRules.SpitterCommit; }
+                int toward = MathF.Abs(d.X) > DigCritterAiRules.CrawlerChaseDeadzone ? Math.Sign(d.X) : 0;
                 float speed = spitter.Walk.Speed;
-                if (dist < DigReasonsRules.SpitterMinRange) spitter.Walk.Direction = d.X < 0 ? 1 : -1;
-                else if (dist > DigReasonsRules.SpitterMaxRange && dist < 200f && MathF.Abs(d.Y) < 40f) spitter.Walk.Direction = d.X < 0 ? -1 : 1;
-                else spitter.Walk.Speed = 0f;
-                if (spitter.Windup > 0f) spitter.Walk.Speed = 0f;
-                DigEnemySystem.StepCrawler(map, ref spitter.Walk, ref pos, col, null, dt);
+                // Backed into a ledge or wall on this side of the miner: it turns to face them and stands (until they cross over).
+                bool cornered = spitter.Mode == -1 && toward != 0 && spitter.CorneredSide == toward;
+                if (spitter.Mode != -1) spitter.CorneredSide = 0;
+                bool hold = spitter.Mode == 0 || cornered;
+                if (!hold && spitter.Mode == -1 && toward != 0) spitter.Walk.Direction = -toward;
+                else if (!hold && spitter.Mode == 1 && toward != 0) spitter.Walk.Direction = toward;
+                else if (hold && toward != 0 && toward != spitter.Walk.Direction && spitter.Walk.TurnLock <= 0f) { spitter.Walk.Direction = toward; spitter.Walk.TurnLock = DigCritterAiRules.CrawlerTurnCommit; }
+                if (hold || spitter.Windup > 0f) spitter.Walk.Speed = 0f;
+                bool edge = DigEnemySystem.StepCrawler(map, ref spitter.Walk, ref pos, col, null, dt, turnAtEdges: false);
+                if (edge && spitter.Mode == -1 && !hold) spitter.CorneredSide = toward;
                 spitter.Walk.Speed = speed;
 
                 spitter.ShotTimer -= dt;
@@ -450,6 +487,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.AddComponent(e, pos);
                 world.AddComponent(e, spitter);
             }
+        }
+
+        /// <summary>The spitter's range choice with a dead band: -1 back off, 1 close in, 0 hold (public for tests).</summary>
+        public static int SpitterMode(int current, float dist, float dy, bool hasTarget)
+        {
+            if (!hasTarget) return 0;
+            float band = DigCritterAiRules.SpitterRangeBand;
+            if (dist < DigReasonsRules.SpitterMinRange || (current == -1 && dist < DigReasonsRules.SpitterMinRange + band)) return -1;
+            bool reachable = dist < 200f && MathF.Abs(dy) < 40f;
+            if (reachable && (dist > DigReasonsRules.SpitterMaxRange || (current == 1 && dist > DigReasonsRules.SpitterMaxRange - band))) return 1;
+            return 0;
         }
 
         private static void StepGlobs(World world, in DigWorldComponent map, Target target, float dt, StatsSystem stats)
@@ -544,11 +592,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
             Vector2 c = pos.Value + half;
             var rock = new MoleRock(map);
             mole.RestTimer = Math.Max(0f, mole.RestTimer - dt);
+            mole.TurnLock = Math.Max(0f, mole.TurnLock - dt);
             mole.StateTimer += dt;
             void Go(ref DigMoleComponent m, DigMoleState state)
             {
                 if (ECS_Base.Mechanics.Core.DevMode.Enabled) Console.WriteLine($"[dig-mole] {m.State} -> {state} at ({c.X:0},{c.Y:0})");
-                m.State = state; m.StateTimer = 0f; m.DigTimer = 0f; m.Remainder = Vector2.Zero;
+                m.State = state; m.StateTimer = 0f; m.DigTimer = 0f; m.Remainder = Vector2.Zero; m.BreachTimer = 0f;
             }
             Rectangle keepOut = target.Exists ? target.Bounds : Rectangle.Empty;
             switch (mole.State)
@@ -565,7 +614,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     bool hollow = TryCeilingOver(map, target.Center, out var spot);
                     var goal = hollow ? spot : target.Center;
                     float arrive = hollow ? 6f : DigReasonsRules.MoleSurfaceReach;
-                    if (PixelBurrowRoute.TryFind(rock, c, goal, DigReasonsRules.MoleRouteStep, DigReasonsRules.MoleRouteMargin, DigReasonsRules.MoleRouteWindow, arrive, out var route))
+                    bool found = PixelBurrowRoute.TryFind(rock, c, goal, DigReasonsRules.MoleRouteStep, DigReasonsRules.MoleRouteMargin, DigReasonsRules.MoleRouteWindow, arrive, out var route);
+                    if (!found && hollow)
+                    {
+                        // The rock over the miner is not joined to its rock: come up beside them instead.
+                        hollow = false;
+                        goal = target.Center;
+                        arrive = DigReasonsRules.MoleSurfaceReach;
+                        found = PixelBurrowRoute.TryFind(rock, c, goal, DigReasonsRules.MoleRouteStep, DigReasonsRules.MoleRouteMargin, DigReasonsRules.MoleRouteWindow, arrive, out route);
+                    }
+                    if (found)
                     {
                         mole.Route = route;
                         mole.RouteIndex = 0;
@@ -592,7 +650,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     var to = mole.Route[mole.RouteIndex] - c;
                     if (to.Length() < 1f) { mole.RouteIndex++; break; }
                     var dir = Vector2.Normalize(to);
-                    if (dir.X != 0f) mole.Facing = Math.Sign(dir.X);
+                    if (MathF.Abs(dir.X) > DigCritterAiRules.MoleBurrowTurnShare) mole.Facing = Math.Sign(dir.X); // the route's 45° zigzags do not flip it
                     if (!MoveInRock(ref map, ref mole, ref pos, half, dir * Math.Min(DigReasonsRules.MoleSpeed * dt, to.Length()), DigReasonsRules.MoleTunnelRadius, keepOut, ref carved))
                     {
                         // The rock changed under it (a bomb, a miner's tunnel): plan again after a short pause.
@@ -635,29 +693,47 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                 case DigMoleState.Surfacing:
                 {
-                    // Dig toward the miner until the rock ahead opens into air, then break out.
-                    if (target.Exists) mole.Target = target.Center;
-                    var to = mole.Target - c;
-                    var dir = to.LengthSquared() > 1f ? Vector2.Normalize(to) : Vector2.UnitY;
-                    if (dir.X != 0f) mole.Facing = Math.Sign(dir.X);
+                    // Dig toward the miner until the rock ahead opens into air; then sit at the breach a moment (the tell:
+                    // cracks, dust, red, "!"), then break out the way it committed to.
+                    Vector2 dir;
+                    if (mole.BreachTimer > 0f) dir = mole.BreachDir;
+                    else
+                    {
+                        if (target.Exists) mole.Target = target.Center;
+                        var to = mole.Target - c;
+                        dir = to.LengthSquared() > 1f ? Vector2.Normalize(to) : Vector2.UnitY;
+                        if (MathF.Abs(dir.X) > DigCritterAiRules.MoleBurrowTurnShare) mole.Facing = Math.Sign(dir.X);
+                    }
                     var head = c + dir * (col.Height / 2f + 1f);
                     // Open = real air ahead, room for its whole body (its own narrow tunnel does not count).
                     var ahead = pos.Value + new Vector2(col.X, col.Y) + dir * col.Height;
-                    bool open = !DigWorldUtils.CollidesWithTerrain(map, new Rectangle((int)MathF.Round(ahead.X), (int)MathF.Round(ahead.Y), col.Width, col.Height));
-                    if (open || mole.StateTimer > 4f)
+                    bool open = mole.BreachTimer > 0f || !DigWorldUtils.CollidesWithTerrain(map, new Rectangle((int)MathF.Round(ahead.X), (int)MathF.Round(ahead.Y), col.Width, col.Height));
+                    if (open)
                     {
-                        if (open)
+                        if (mole.BreachTimer <= 0f) { mole.BreachDir = dir; mole.BreachAt = FirstAir(map, c, dir, DigReasonsRules.MoleTunnelRadius + 1, col.Height + 6); }
+                        mole.BreachTimer += dt;
+                        mole.RumbleTimer -= dt;
+                        if (mole.RumbleTimer <= 0f)
                         {
-                            BreakOut(ref map, pos.Value + new Vector2(col.X, col.Y), col.Width, col.Height, keepOut, ref carved);
-                            // Out of a ceiling it just drops; out of a wall or floor it hops at the miner.
-                            mole.Velocity = dir.Y > 0.5f ? new Vector2(dir.X * 20f, 0f) : new Vector2(dir.X * DigReasonsRules.MolePopSpeed * 0.6f, Math.Min(-30f, dir.Y * DigReasonsRules.MolePopSpeed));
-                            mole.Grounded = false;
-                            DigFeedbackUtils.EmitSparks(world, head, dir, 6, DigFeedbackUtils.MaterialColor(world, DigFeedbackUtils.MaterialOf(DigCellType.Stone)), MathF.PI * 0.7f);
-                            Go(ref mole, DigMoleState.Exposed);
+                            mole.RumbleTimer = DigReasonsRules.MoleDirtEvery;
+                            DigCollapseFeedback.Trickle(world, mole.BreachAt, DigCellType.Dirt, 0.4f + mole.BreachTimer);
                         }
-                        else { mole.RestTimer = DigReasonsRules.MoleRest * 0.5f; Go(ref mole, DigMoleState.Buried); }
+                        if (mole.BreachTimer < DigCritterAiRules.MoleBreachTell) break;
+                        var before = pos.Value;
+                        BreakOut(ref map, pos.Value + new Vector2(col.X, col.Y), col.Width, col.Height, keepOut, ref carved);
+                        // Up through a floor: it climbs right out onto it and plugs its hole behind it (no pit to rattle in).
+                        if (dir.Y < -0.5f) carved |= ClimbOut(ref map, ref pos, col, (int)MathF.Round(mole.BreachAt.Y), keepOut);
+                        // Out of a ceiling it just drops; out of a wall or floor it hops at the miner.
+                        mole.Velocity = dir.Y > 0.5f ? new Vector2(dir.X * 20f, 0f) : new Vector2(dir.X * DigReasonsRules.MolePopSpeed * 0.6f, Math.Min(-30f, dir.Y * DigReasonsRules.MolePopSpeed));
+                        mole.Grounded = false;
+                        if (MathF.Abs(dir.X) > 0.2f) mole.Facing = Math.Sign(dir.X);
+                        mole.TurnLock = DigCritterAiRules.MoleTurnCommit;
+                        DigFeedbackUtils.EmitSparks(world, head, dir, 8, DigFeedbackUtils.MaterialColor(world, DigFeedbackUtils.MaterialOf(DigCellType.Stone)), MathF.PI * 0.7f);
+                        DigFeedbackUtils.TriggerCollapseDust(world, mole.BreachAt, 2);
+                        Go(ref mole, DigMoleState.Exposed);
                         break;
                     }
+                    if (mole.StateTimer > 4f) { mole.RestTimer = DigReasonsRules.MoleRest * 0.5f; Go(ref mole, DigMoleState.Buried); break; }
                     if (!MoveInRock(ref map, ref mole, ref pos, half, dir * DigReasonsRules.MoleSpeed * 1.5f * dt, DigReasonsRules.MoleTunnelRadius + 1, keepOut, ref carved))
                     {
                         mole.RestTimer = DigReasonsRules.MoleRest * 0.5f;
@@ -669,16 +745,25 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                 case DigMoleState.Exposed:
                 {
-                    // Out in the open: a body with gravity on the floor, walking at the miner.
+                    // Out in the open: a body with gravity on the floor, walking at the miner. It stops on top of them,
+                    // turns only past a dead band and holds a turn; a wall stops it (it digs down sooner) instead of
+                    // turning it round every frame.
                     if (mole.Grounded && target.Exists)
                     {
                         float dx = target.Center.X - c.X;
-                        if (MathF.Abs(dx) > 2f) mole.Facing = Math.Sign(dx);
-                        mole.Velocity.X = mole.Facing * DigReasonsRules.MoleWalkSpeed;
+                        int want = Math.Sign(dx);
+                        if (MathF.Abs(dx) <= DigCritterAiRules.MoleStopReach) mole.Velocity.X = 0f;
+                        else if (want != mole.Facing)
+                        {
+                            mole.Velocity.X = 0f;
+                            if (MathF.Abs(dx) > DigCritterAiRules.MoleTurnDeadzone && mole.TurnLock <= 0f) { mole.Facing = want; mole.TurnLock = DigCritterAiRules.MoleTurnCommit; }
+                        }
+                        else mole.Velocity.X = mole.Facing * DigReasonsRules.MoleWalkSpeed;
                     }
                     else if (mole.Grounded) mole.Velocity.X = 0f;
+                    if (mole.Facing == 0) mole.Facing = 1;
                     mole.Grounded = MoveBody(map, ref pos.Value, col, ref mole.Velocity, ref mole.Remainder, Gravity, dt, out bool wall);
-                    if (wall) mole.Facing = -mole.Facing;
+                    if (wall && mole.Grounded) mole.StateTimer = Math.Max(mole.StateTimer, DigReasonsRules.MoleExposedTime - DigCritterAiRules.MoleWallDiveAfter);
                     if (mole.Grounded && mole.StateTimer > DigReasonsRules.MoleExposedTime)
                     {
                         var b = new Rectangle((int)pos.Value.X + col.X, (int)pos.Value.Y + col.Y, col.Width, col.Height);
@@ -724,7 +809,59 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     break;
                 }
             }
+            RecordTrail(ref mole, pos.Value + half, dt);
             return carved;
+        }
+
+        /// <summary>The buried mole's recent centres (the crack trail the painter fades out behind it).</summary>
+        private static void RecordTrail(ref DigMoleComponent mole, Vector2 center, float dt)
+        {
+            if (!mole.IsBuried) { mole.TrailCount = 0; return; }
+            int n = DigCritterAiRules.MoleTrailLength;
+            if (mole.Trail == null || mole.Trail.Length != n) { mole.Trail = new Vector2[n]; mole.TrailCount = 0; }
+            mole.TrailTimer -= dt;
+            if (mole.TrailTimer > 0f) return;
+            mole.TrailTimer = DigCritterAiRules.MoleTrailEvery;
+            if (mole.TrailCount > 0 && Vector2.DistanceSquared(mole.Trail[mole.TrailHead], center) < 1f) return;
+            mole.TrailHead = (mole.TrailHead + 1) % n;
+            mole.Trail[mole.TrailHead] = center;
+            mole.TrailCount = Math.Min(n, mole.TrailCount + 1);
+        }
+
+        /// <summary>The first open cell from <paramref name="from"/> along <paramref name="dir"/>, past <paramref name="skip"/> px
+        /// (its own tunnel), within <paramref name="reach"/> px; else the far end.</summary>
+        public static Vector2 FirstAir(in DigWorldComponent map, Vector2 from, Vector2 dir, int skip, int reach)
+        {
+            for (int k = skip + 1; k <= reach; k++)
+            {
+                var p = from + dir * k;
+                if (!DigWorldUtils.IsSolid(map, (int)MathF.Round(p.X), (int)MathF.Round(p.Y))) return p;
+            }
+            return from + dir * reach;
+        }
+
+        /// <summary>After breaking out upward through a floor whose surface is at <paramref name="surfaceY"/> (the first open
+        /// row): lifts the body onto it (at most its height + 3 px, never into rock) and fills the hole under it with dirt,
+        /// so it stands on the floor instead of rattling in a pit its own size.</summary>
+        private static bool ClimbOut(ref DigWorldComponent map, ref PositionComponent pos, Rectangle col, int surfaceY, Rectangle keepOut)
+        {
+            var start = new Rectangle((int)pos.Value.X + col.X, (int)pos.Value.Y + col.Y, col.Width, col.Height);
+            int want = Math.Clamp(start.Bottom - (surfaceY + 1), 0, col.Height + 3);
+            int lift = 0;
+            for (int up = 1; up <= want; up++)
+            {
+                var r = start; r.Offset(0, -up);
+                if (DigWorldUtils.CollidesWithTerrain(map, r)) break;
+                lift = up;
+            }
+            if (lift <= 0) return false;
+            pos.Value.Y -= lift;
+            bool any = false;
+            for (int y = start.Bottom - lift; y < start.Bottom; y++)
+                for (int x = start.Left; x < start.Right; x++)
+                    if (DigWorldUtils.GetCell(map, x, y) == DigCellType.Empty && !keepOut.Contains(x, y) && x >= 9 && x < map.Width - 9)
+                    { DigWorldUtils.SetCell(ref map, x, y, DigCellType.Dirt); any = true; }
+            return any;
         }
 
         /// <summary>Moves a buried mole by <paramref name="step"/> one pixel at a time, carving its tunnel; false if bedrock, magma or the map edge is in the way.</summary>

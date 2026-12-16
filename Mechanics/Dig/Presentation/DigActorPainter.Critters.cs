@@ -18,7 +18,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// use the masks (DigCritterSprites, family Mob) at their <see cref="DigClarityRules.Look"/> scale. Either way the
     /// sprite is pinned to the collider's foot, centre or top. No outline (the miner has none): a wind-up glows red over
     /// the creature's own pixels (<see cref="DigClaritySystem.Telegraph"/>, a "!" over it at full), and it flashes white
-    /// and jolts when hurt. A buried mole is not drawn: only the dirt it churns up shows where it is digging.
+    /// and jolts when hurt. A buried mole has no body: near the miner it shows as cracks, a crack trail and a bump on the
+    /// rock surface it is under (DigMoleTell), red with a "!" while it sits at the breach.
     /// </summary>
     public sealed partial class DigActorPainter
     {
@@ -119,7 +120,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 case DigEnemyKind.Grub:
                 {
                     var grub = world.TryGetComponent<DigGrubComponent>(e, out var g) ? g : default;
-                    bool left = grub.Velocity.X < -0.5f;
+                    bool left = DigCritterFacing.Of(world, e, enemy.Kind) < 0;
                     if (!grub.Awake) Mob(style, "grub-s", DigCritterSprites.GrubSleep, main, x, y, false, flash, DigCritterSheet.GrubSleep);
                     else
                     {
@@ -132,7 +133,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 case DigEnemyKind.Thief:
                 {
                     var thief = world.TryGetComponent<DigThiefComponent>(e, out var t) ? t : default;
-                    bool left = thief.Walk.Direction < 0;
+                    bool left = DigCritterFacing.Of(world, e, enemy.Kind) < 0;
                     int f = ((int)(pos.X * 0.6f)) & 1;
                     if (thief.Stolen > 0)
                     {
@@ -153,7 +154,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     bool moving = dropped && (!t.Grounded || MathF.Abs(t.Velocity.X) > 2f);
                     int legs = dropped ? (moving ? ((int)(time * 14f) & 1) : 0) : (_tell > 0.2f ? ((int)(time * 16f) & 1) : ((int)(time * 2f + e.Id) % 5 == 0 ? 1 : 0));
                     int frame = dropped ? DigCritterSheet.TickWalk0 + legs : DigCritterSheet.TickHang0 + legs;
-                    bool tickLeft = dropped && t.Velocity.X < -0.5f;
+                    bool tickLeft = DigCritterFacing.Of(world, e, enemy.Kind) < 0;
                     Mob(style, dropped ? "tick-w" : "tick-h", dropped ? DigCritterSprites.TickWalk : DigCritterSprites.TickHang, main, x + twitch, y, tickLeft, flash, frame);
                     break;
                 }
@@ -169,7 +170,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     var s = world.TryGetComponent<DigSpitterComponent>(e, out var sp) ? sp : default;
                     bool rear = s.Windup > 0f;
                     int walk = ((int)(pos.X * 0.5f)) & 1;
-                    Mob(style, rear ? "spit-r" : "spit", rear ? DigCritterSprites.SpitterRear : DigCritterSprites.Spitter0, main, x, y, s.Walk.Direction < 0, flash,
+                    Mob(style, rear ? "spit-r" : "spit", rear ? DigCritterSprites.SpitterRear : DigCritterSprites.Spitter0, main, x, y, DigCritterFacing.Of(world, e, enemy.Kind) < 0, flash,
                         rear ? DigCritterSheet.SpitterRear : DigCritterSheet.SpitterWalk0 + walk);
                     if (rear) Glow(new Vector2(_mobRect.Center.X, _mobRect.Top), 3, new Color(170, 255, 110), time);
                     break;
@@ -179,11 +180,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     var mole = world.TryGetComponent<DigMoleComponent>(e, out var mo) ? mo : default;
                     if (mole.IsBuried)
                     {
-                        // In the rock: no body, only the dirt it churns at the digging head (and its fresh tunnel).
+                        // In the rock: no body. Near the miner it shows as cracks over it, a crack trail behind it and a
+                        // bump on the rock surface it is under; at the breach the cracks go red with a "!".
+                        var tell = DigMoleTell.Of(_map, mole, new Vector2(pos.X + 3, pos.Y + 3), MinerCenter(world));
+                        if (tell.Visible) MoleTell(mole, tell, time, e.Id, flash);
                         if (mole.Digging) Churn(new Vector2(pos.X + 3, pos.Y + 3), time, e.Id, flash);
                         break;
                     }
-                    bool left = mole.Facing < 0;
+                    bool left = DigCritterFacing.Of(world, e, enemy.Kind) < 0;
                     bool walking = mole.State == DigMoleState.Exposed && mole.Grounded && MathF.Abs(mole.Velocity.X) > 1f;
                     int f = mole.State == DigMoleState.Diving ? ((int)(time * 12f)) & 1 : walking ? ((int)(pos.X * 0.5f)) & 1 : 0;
                     Rectangle? part = null;
@@ -239,17 +243,101 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 {
                     var slug = world.TryGetComponent<DigSlugComponent>(e, out var s) ? s : default;
                     int f = ((int)(time * 3f)) & 1;
-                    Mob(style, "slug-" + f, f == 0 ? DigCritterSprites.Slug0 : DigCritterSprites.Slug1, main, x - 1, y, slug.Walk.Direction < 0, flash, DigCritterSheet.SlugCrawl0 + f);
+                    Mob(style, "slug-" + f, f == 0 ? DigCritterSprites.Slug0 : DigCritterSprites.Slug1, main, x - 1, y, DigCritterFacing.Of(world, e, enemy.Kind) < 0, flash, DigCritterSheet.SlugCrawl0 + f);
                     break;
                 }
             }
             // Full tell: a "!" over its head (1 px wide stroke and dot, rimmed).
-            if (_tell >= 0.95f && !_mobRect.IsEmpty && !flash)
+            if (_tell >= 0.95f && !_mobRect.IsEmpty && !flash) Bang(_mobRect.Center.X, _mobRect.Top - 7, time);
+        }
+
+        /// <summary>The "!" of a full tell, its top at (x, y) (1 px wide stroke and dot, rimmed, bobbing).</summary>
+        private void Bang(int bx, int y, float time)
+        {
+            int by = y - (((int)(time * 6f)) & 1);
+            Fill(bx - 1, by - 1, 3, 7, DigClarityRules.Rim);
+            Fill(bx, by, 1, 3, new Color(255, 230, 120));
+            Fill(bx, by + 4, 1, 1, new Color(255, 230, 120));
+        }
+
+        private Vector2? MinerCenter(World world)
+        {
+            var t = DigCritterSystem.FindTarget(world);
+            return t.Exists ? t.Center : (Vector2?)null;
+        }
+
+        private static readonly Point[][] CrackArms =
+        {
+            new[] { new Point(1, 0), new Point(2, -1), new Point(3, -1), new Point(4, -2), new Point(5, -2), new Point(6, -3) },
+            new[] { new Point(-1, 0), new Point(-2, 1), new Point(-3, 1), new Point(-4, 1), new Point(-5, 2), new Point(-6, 2) },
+            new[] { new Point(0, -1), new Point(-1, -2), new Point(-1, -3), new Point(0, -4), new Point(-1, -5), new Point(-1, -6) },
+            new[] { new Point(0, 1), new Point(1, 2), new Point(1, 3), new Point(2, 4), new Point(2, 5), new Point(3, 6) },
+        };
+
+        /// <summary>A buried mole near the miner: fading crack trail, cracks over its body (longer while it digs, red at a
+        /// breach), a dirt bump with crumbs on the nearest rock surface, and the breach "!".</summary>
+        private void MoleTell(in DigMoleComponent mole, in DigMoleTellView tell, float time, int seed, bool flash)
+        {
+            // Light crack lines with a dark lip under them: they read on dark stone as well as on pale dirt.
+            var crack = new Color(226, 196, 150);
+            var dust = new Color(30, 20, 14);
+            var hot = DigClarityRules.RimHot;
+            // Trail: older points fainter.
+            if (mole.Trail != null && mole.TrailCount > 1)
             {
-                int bx = _mobRect.Center.X, by = _mobRect.Top - 7 - (((int)(time * 6f)) & 1);
-                Fill(bx - 1, by - 1, 3, 7, DigClarityRules.Rim);
-                Fill(bx, by, 1, 3, new Color(255, 230, 120));
-                Fill(bx, by + 4, 1, 1, new Color(255, 230, 120));
+                int n = mole.Trail.Length;
+                for (int i = 1; i < mole.TrailCount; i++)
+                {
+                    var p = mole.Trail[(mole.TrailHead - i + n) % n];
+                    float a = tell.Strength * (1f - i / (float)mole.TrailCount) * 0.7f;
+                    Fill((int)p.X, (int)p.Y, 1, 1, crack * a);
+                    Fill((int)p.X + 1 - (i & 1) * 2, (int)p.Y + 1, 1, 1, dust * a);
+                }
+            }
+            // Cracks over the body: 4 jagged arms; they shiver while it digs and grow red at the breach.
+            int length = tell.Breaching ? 4 + (int)(tell.Breach * 2.99f) : tell.Moving ? 5 : 4;
+            int jx = tell.Moving && ((int)(time * 14f + seed) & 1) == 0 ? 1 : 0;
+            int cx = (int)tell.At.X + jx, cy = (int)tell.At.Y;
+            var lineColor = flash ? Color.White : tell.Breaching ? Color.Lerp(crack, hot, 0.4f + 0.6f * tell.Breach) : crack;
+            for (int arm = 0; arm < CrackArms.Length; arm++)
+                for (int k = 0; k < length; k++)
+                {
+                    var o = CrackArms[(arm + seed) % CrackArms.Length][k];
+                    Fill(cx + o.X, cy + o.Y, 1, 1, lineColor * tell.Strength);
+                    if (k == length - 1 || (k & 1) == 0) Fill(cx + o.X, cy + o.Y + 1, 1, 1, dust * (0.7f * tell.Strength));
+                }
+            if (!tell.HasBump) return;
+            // The bump: a little mound of dirt pushed out of the rock surface (into the air only), crumbs popping off it.
+            var nrm = tell.BumpNormal;
+            var tan = new Vector2(-nrm.Y, nrm.X);
+            float rise = tell.Breaching ? 2f + tell.Breach * 2f : tell.Moving ? 2f + (((int)(time * 10f + seed)) & 1) : 1.5f;
+            var dirt = flash ? Color.White : tell.Breaching ? Color.Lerp(new Color(176, 140, 100), hot, tell.Breach * 0.6f) : new Color(176, 140, 100);
+            var crest = new Color(232, 204, 160);
+            for (int t = -4; t <= 4; t++)
+            {
+                int h = (int)MathF.Round(rise * (1f - MathF.Abs(t) / 5f));
+                for (int k = 0; k <= h; k++)
+                {
+                    var p = tell.Bump + tan * t + nrm * k;
+                    FillAir((int)MathF.Round(p.X), (int)MathF.Round(p.Y), 1, 1, (k == h ? crest : dirt) * tell.Strength);
+                }
+            }
+            if (tell.Moving || tell.Breaching)
+            {
+                float hop = (time * (tell.Breaching ? 9f : 6f) + seed * 0.37f) % 1f;
+                var crumb = tell.Bump + nrm * (2f + hop * 5f) + tan * (MathF.Sin(seed + time * 3f) * 3f);
+                FillAir((int)MathF.Round(crumb.X), (int)MathF.Round(crumb.Y), 1, 1, crest * (1f - hop));
+            }
+            if (tell.Breaching)
+            {
+                Glow(tell.Bump + nrm * 2f, 4, hot, time);
+                if (tell.Breach >= 0.3f && !flash)
+                {
+                    // "!" just outside the breach, on the air side (above it for a floor or a wall).
+                    var at = tell.Bump + nrm * 6f;
+                    int top = nrm.Y > 0.5f ? (int)at.Y : (int)at.Y - 7;
+                    Bang((int)MathF.Round(at.X), top, time);
+                }
             }
         }
 
