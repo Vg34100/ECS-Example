@@ -20,7 +20,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             switch (run.Mode)
             {
                 case DigMode.Dive: return new[] { "DIVE AGAIN", "TITLE" };
-                case DigMode.Contract: return run.Outcome == DigRunOutcome.Extracted ? new[] { "NEXT CONTRACT", "TITLE" } : new[] { "RETRY CONTRACT 1", "TITLE" };
+                case DigMode.Contract: return DigContractRules.SummaryRows(run.Contract);
                 default:
                     if (meta != null && meta.SentenceServed) return new[] { "CONTINUE  (SENTENCE SERVED)" };
                     // Nothing to buy or choose in the hub yet: go straight to the next shift (DigHubAgenda).

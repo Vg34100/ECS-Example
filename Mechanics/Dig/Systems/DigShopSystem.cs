@@ -122,11 +122,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                             var item = world.GetComponent<DigShopItemComponent>(entity);
                             var shape = world.GetComponent<ShapeComponent>(entity);
-                            if (item.Purchased || player.Gold < item.Cost)
-                                DigFeedbackUtils.Announce(world, DigShop.StateText(DigShop.WareOffer(item, player.Gold)));
+                            if (item.Purchased || !DigShopPayment.TryPay(world, ref player, item)) // CONTRACT pays from the bank
+                                DigFeedbackUtils.Announce(world, DigShop.StateText(DigShop.WareOffer(item, DigShopPayment.Balance(world, player), DigShopPayment.Currency(world))));
                             else
                             {
-                                player.Gold -= item.Cost;
                                 item.Purchased = true;
                                 ApplyItem(ref player, ref stats, item.Type);
                                 shape.Color = GetItemColor(item.Type, true, false);
@@ -209,8 +208,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     {
                         if (run.Mode == DigMode.Dive)
                             DigFeedbackUtils.Announce(world, "NO WAY BACK UP  -  DIVE!");
-                        else if (run.Mode == DigMode.Contract && !DigVariantRules.QuotaMet(run, player))
-                            DigFeedbackUtils.Announce(world, $"QUOTA NOT MET  -  {run.GoldBanked + player.Gold}/{run.Quota} GOLD");
                         else
                         {
                             int carried = player.Gold + player.Iron;

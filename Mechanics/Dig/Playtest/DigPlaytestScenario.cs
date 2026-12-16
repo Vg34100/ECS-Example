@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// Keys: seed:N (run seeds), skip:title (start at the hub) | skip:hub (start in a run), iron:N and relics:N (hub
     /// currency), debtleft:N (debt nearly paid: see the win screen), hp:N (above the suit's max raises it: footage), air:N (DIVE air), closeup (start at max zoom),
     /// divefor:N (bot digs down N s before heading home), level:N (shift starts at level N), deeper:N (shift bot goes
-    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket), showcase (footage: start beside the nearest guarded pocket, facing the gem core; bot clarity), arena (footage: a stone room with the biome's three new enemies; bot critters), thiefcourse (footage: the pilferer route course; bot thief), threat:classic|new (creature set: classic, or travel danger along the route). Progression (2026-12-15): debtpaid:N (N% of the debt paid, milestones fire and queue their warden cards), licenses:none|all|grapple+bombs (replaces the save's licenses), shortcut:N (N tunneller shortcuts owned, shifts start in biome N+1), tunnelpaid:G@I (gold/iron already paid toward the next shortcut), divert:N (DIVERT %), cards:off (drop pending warden cards), fresh (footage: start from a new save; autoplay saves are a sandbox copy), aids:all (every navigation/info aid on without the scanner; dev builds only). The art agent owns style:/zoom:/stylecycle:/map: keys; DigPresentation owns ambient:off|mix, backwall:A|B|C and the footage keys ambientcycle:N/backwallcycle:N.
+    /// deeper N times, then clocks out), levelfor:N (shift bot mines N s per level before the lift), nearlift (footage: shift levels start in the lift bay), gold:N / fuel:N (carried gold / drill fuel at the start), feel (stamp the feel test course; use with bot feel), collapse (stamp the cave-in course; use with bot collapse), stress:off (LOAD-BEARING rock off: the simple support rule), heavy:off|on (HEAVY POCKETS), tremor:N|off (tremors start after N s on a level), tremorstyle:classic|A|B|C|D (rockfall, D default), frontgap:N (footage: the C/D front starts N px behind), stay:N (footage: the shift bot stands still N s per level), failevery:N (footage: D failures every N s), critters (footage: the biome's new enemies spawn around the start), nearpocket (footage: start beside the nearest ore pocket), showcase (footage: start beside the nearest guarded pocket, facing the gem core; bot clarity), arena (footage: a stone room with the biome's three new enemies; bot critters), thiefcourse (footage: the pilferer route course; bot thief), threat:classic|new (creature set: classic, or travel danger along the route). Progression (2026-12-15): debtpaid:N (N% of the debt paid, milestones fire and queue their warden cards), licenses:none|all|grapple+bombs (replaces the save's licenses), shortcut:N (N tunneller shortcuts owned, shifts start in biome N+1), tunnelpaid:G@I (gold/iron already paid toward the next shortcut), divert:N (DIVERT %), cards:off (drop pending warden cards), fresh (footage: start from a new save; autoplay saves are a sandbox copy), aids:all (every navigation/info aid on without the scanner; dev builds only). The art agent owns style:/zoom:/stylecycle:/map: keys; DigPresentation owns ambient:off|mix, backwall:A|B|C and the footage keys ambientcycle:N/backwallcycle:N.
     /// </summary>
     public sealed class DigPlaytestScenario
     {
@@ -45,8 +45,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public bool? HeavyPockets;
         /// <summary>tremor:N seconds on a level before tremors; tremor:off = never (float.MaxValue).</summary>
         public float? TremorStart;
-        /// <summary>Rockfall style (tremorstyle:classic|A|B|C).</summary>
+        /// <summary>Rockfall style (tremorstyle:classic|A|B|C|D; D CAVE-IN is the default).</summary>
         public DigTremorStyle? TremorStyle;
+        /// <summary>Footage (frontgap:N): the C/D front starts N px behind the player.</summary>
+        public float FrontGap;
+        /// <summary>Footage (stay:N): the shift bot stands still for the first N s of each level (lets the cave-in reach it).</summary>
+        public float Stay;
+        /// <summary>Footage (failevery:N): D's B-style failures every N s.</summary>
+        public float FailEvery;
         /// <summary>Bot `reasons`: keep detouring this many s after the tremors start (linger:N, footage of the pressure).</summary>
         public float Linger;
         /// <summary>Footage: the biome's new enemies spawn a short walk from the start (every level).</summary>
@@ -110,6 +116,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     case "tremor": s.TremorStart = value == "off" ? float.MaxValue : Math.Max(0f, number); break;
                     case "tremorstyle": s.TremorStyle = DigTremorRules.Parse(value); break;
                     case "linger": s.Linger = number; break;
+                    case "frontgap": s.FrontGap = Math.Max(0f, number); break;
+                    case "stay": s.Stay = Math.Max(0f, number); break;
+                    case "failevery": s.FailEvery = Math.Max(0f, number); break;
                     case "critters": s.Critters = true; break;
                     case "nearpocket": s.NearPocket = true; break;
                     case "showcase": s.Showcase = true; break;

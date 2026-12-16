@@ -88,7 +88,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 PanelNotice = string.Empty,
             });
             world.AddComponent(runEntity, new DigReasonsSwitchComponent { HeavyPockets = reasons.HeavyPockets });
-            world.AddComponent(runEntity, new DigTremorComponent { StartAt = reasons.TremorStart, Style = reasons.TremorStyle });
+            world.AddComponent(runEntity, new DigTremorComponent { StartAt = reasons.TremorStart, Style = reasons.TremorStyle, FrontGap = reasons.FrontGap, FailEvery = reasons.FailEvery });
             world.AddComponent(runEntity, new DigThreatComponent { Mode = threat });
 
             var terrain = world.CreateEntity();

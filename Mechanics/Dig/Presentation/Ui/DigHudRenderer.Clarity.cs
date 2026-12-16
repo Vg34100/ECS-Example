@@ -58,6 +58,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
         private void CaveInFront(World world, float time)
         {
             if (!DigTremorPressure.TryGetFront(world, out var t, out float gap)) return;
+            if (t.Style == DigTremorStyle.CaveIn) { CaveInDust(world, t, gap, time); return; }
             var axis = t.FrontAxis;
             var side = new Vector2(-axis.Y, axis.X);
             var view = CameraSystem.ScreenToWorld(world, new Vector2(640f, 360f));
@@ -85,6 +86,76 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             string label = caught ? "INSIDE THE CAVE-IN" : $"CAVE-IN {DigBiomes.Metres(gap)}M BEHIND";
             _ui.Text(label, new Vector2(r.X + 12, r.Y + 6), caught || close ? Color.White : DigUiPalette.Amber, 2);
             float fraction = caught ? 0f : Math.Clamp(gap / 240f, 0f, 1f);
+            _ui.Gauge(new Rectangle(r.X + 12, r.Y + 26, r.Width - 24, 8), fraction, close ? new Color(220, 60, 40) : DigUiPalette.Amber, 12);
+        }
+
+        /// <summary>
+        /// Rockfall D (CAVE-IN): dust over the world from <see cref="DigCaveInRules.Fog"/> (thickening toward the line,
+        /// thinner over the pour band so falling rock shows through, clearing over the refilled rock), a ragged bright
+        /// edge on the line, whole-screen haze while the player is inside the dust, and the distance gauge with 1-3
+        /// speed chevrons.
+        /// </summary>
+        private void CaveInDust(World world, DigTremorComponent t, float gap, float time)
+        {
+            var axis = t.FrontAxis;
+            var side = new Vector2(-axis.Y, axis.X);
+            var view = CameraSystem.ScreenToWorld(world, new Vector2(640f, 360f));
+            float lateral = Vector2.Dot(view - t.FrontLift, side);
+            Vector2 P(float along, float lat) => CameraSystem.WorldToScreen(world, t.FrontLift + axis * along + side * lat);
+            // Smooth dust bands (screen rects, 2 world px deep, no seams); the drifting grit is particles (DigTremorPressure).
+            const float Step = 2f, Reach = 400f;
+            float from = t.FrontAt - DigCaveInRules.CaveSettleDepth - DigCaveInRules.CaveDustClear;
+            float to = t.FrontAt + DigCaveInRules.CaveFogAhead;
+            Rectangle Band(float a0, float a1, float l0, float l1)
+            {
+                var p = P(a0, l0);
+                var q = P(a1, l1);
+                // Rounded edges, so neighbouring bands share an edge exactly (no overlap seams).
+                int x0 = (int)MathF.Round(Math.Min(p.X, q.X)), y0 = (int)MathF.Round(Math.Min(p.Y, q.Y));
+                int x1 = (int)MathF.Round(Math.Max(p.X, q.X)), y1 = (int)MathF.Round(Math.Max(p.Y, q.Y));
+                return new Rectangle(x0, y0, x1 - x0, y1 - y0);
+            }
+            for (float along = from; along < to; along += Step)
+            {
+                float fog = DigCaveInRules.Fog(along + Step * 0.5f - t.FrontAt);
+                if (fog <= 0.01f) continue;
+                var band = Band(along, along + Step, lateral - Reach, lateral + Reach);
+                if (band.Width <= 0 || band.Height <= 0) continue;
+                _ui.Rect(band, Color.Lerp(DustDark, Dust, along > t.FrontAt ? 0.5f : 0.2f) * fog);
+            }
+            // The line: a ragged lighter edge (rock face breaking).
+            const float Seg = 6f;
+            for (float lat = lateral - 400f; lat < lateral + 400f; lat += Seg)
+            {
+                uint h = (uint)((int)MathF.Floor(lat / Seg) * 2654435761u) ^ (uint)((int)(time * 10f) * 40503);
+                float jag = ((h >> 8) & 7) - 3f;
+                _ui.Line(P(t.FrontAt + jag, lat), P(t.FrontAt + jag, lat + Seg), 3f, new Color(210, 180, 140) * 0.75f);
+            }
+            if (gap < DigCaveInRules.CaveFogAhead)
+            {
+                float haze = DigCaveInRules.CaveHazeMax * Math.Clamp(1f - gap / DigCaveInRules.CaveFogAhead, 0f, 1f);
+                _ui.Rect(new Rectangle(0, 0, 1280, 720), Dust * haze);
+            }
+
+            // Gauge: CAVE-IN, the distance and the speed, bottom centre.
+            bool flicker = ((int)(time * 12f) & 1) == 0;
+            bool caught = gap < 0f;
+            bool close = gap < DigCaveInRules.CaveCloseDistance;
+            var r = new Rectangle(640 - 170, 612, 340, 40);
+            _ui.Rect(new Rectangle(r.X + 3, r.Y + 3, r.Width, r.Height), DigUiPalette.Shadow * 0.7f);
+            _ui.Rect(r, DigUiPalette.Edge);
+            _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), caught && flicker ? new Color(120, 24, 16) : DigUiPalette.HazardDark);
+            string label = caught ? "INSIDE THE CAVE-IN" : $"CAVE-IN {DigBiomes.Metres(gap)}M BEHIND";
+            _ui.Text(label, new Vector2(r.X + 12, r.Y + 6), caught || close ? Color.White : DigUiPalette.Amber, 2);
+            int tier = DigCaveInRules.SpeedTier(t.FrontSpeed);
+            for (int i = 0; i < 3; i++)
+            {
+                var a = new Vector2(r.Right - 52 + i * 13, r.Y + 8);
+                var col = i < tier ? (tier == 3 ? new Color(220, 60, 40) : DigUiPalette.Amber) : DigUiPalette.Edge;
+                _ui.Line(a, a + new Vector2(6, 6), 3f, col);
+                _ui.Line(a + new Vector2(6, 6), a + new Vector2(0, 12), 3f, col);
+            }
+            float fraction = caught ? 0f : Math.Clamp(gap / DigCaveInRules.CaveGaugeRange, 0f, 1f);
             _ui.Gauge(new Rectangle(r.X + 12, r.Y + 26, r.Width - 24, 8), fraction, close ? new Color(220, 60, 40) : DigUiPalette.Amber, 12);
         }
 

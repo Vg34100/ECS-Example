@@ -5,8 +5,9 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Dig.Data
 {
-    /// <summary>What a shop price is paid in: carried gold (in-run shops) or banked iron / relics / gems (the hub).</summary>
-    public enum DigShopCurrency { Gold, Iron, Relic, Gem }
+    /// <summary>What a shop price is paid in: carried gold (in-run shops), CONTRACT's banked haul (its supply rack) or
+    /// banked iron / relics / gems (the hub).</summary>
+    public enum DigShopCurrency { Gold, Iron, Relic, Gem, Banked }
 
     /// <summary>Where an offer stands for the player right now.</summary>
     public enum DigShopOfferState { Buy, CantAfford, Locked, Maxed, Sold }
@@ -148,6 +149,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             DigShopCurrency.Gold => "GOLD",
             DigShopCurrency.Iron => "IRON",
             DigShopCurrency.Gem => amount == 1 ? "GEM" : "GEMS",
+            DigShopCurrency.Banked => "BANKED",
             _ => amount == 1 ? "RELIC" : "RELICS",
         };
 
@@ -211,8 +213,9 @@ namespace ECS_Base.Mechanics.Dig.Data
             return wallet;
         }
 
-        /// <summary>An in-run ware as a shop offer, paid with carried gold.</summary>
-        public static DigShopOffer WareOffer(DigShopItemComponent item, int carriedGold)
+        /// <summary>An in-run ware as a shop offer, paid with carried gold (or, in CONTRACT, the banked haul: pass
+        /// DigShopPayment.Balance / Currency).</summary>
+        public static DigShopOffer WareOffer(DigShopItemComponent item, int carriedGold, DigShopCurrency currency = DigShopCurrency.Gold)
         {
             var ware = DigWares.Get(item.Type);
             return new DigShopOffer
@@ -220,7 +223,7 @@ namespace ECS_Base.Mechanics.Dig.Data
                 Name = ware.Name,
                 Description = ware.Line,
                 Price = item.Cost,
-                Currency = DigShopCurrency.Gold,
+                Currency = currency,
                 Ware = item.Type,
                 State = item.Purchased ? DigShopOfferState.Sold : carriedGold >= item.Cost ? DigShopOfferState.Buy : DigShopOfferState.CantAfford,
             };

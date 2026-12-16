@@ -133,8 +133,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (modalOpen)
                 return string.Empty;
 
+            // CONTRACT site lift (DigContractSystem): the cage banks, the interact key twice leaves.
+            if (DigContractSystem.TryGet(world, out _, out _, out _, out var contract))
+            {
+                if (DigShiftSystem.NearLift(world, playerBounds) && !NearShopItem(world, playerBounds))
+                {
+                    var player = world.Query<DigPlayerComponent>().Select(e => world.GetComponent<DigPlayerComponent>(e)).FirstOrDefault();
+                    return DigContractRules.LiftPrompt(contract.State, player, contract.LeaveArmed > 0f);
+                }
+            }
             // Shift lift (DigShiftSystem opens its panel on F).
-            if (DigShiftSystem.TryGetLevel(world, out _, out var level))
+            else if (DigShiftSystem.TryGetLevel(world, out _, out var level))
             {
                 if (level.PanelOpen || level.Leaving) return string.Empty;
                 if (DigShiftSystem.NearLift(world, playerBounds))
@@ -178,6 +187,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             return string.Empty;
+        }
+
+        private static bool NearShopItem(World world, Rectangle playerBounds)
+        {
+            foreach (var e in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>())
+            {
+                var b = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(e), world.GetComponent<ColliderComponent>(e));
+                b.Inflate(12, 12);
+                if (b.Intersects(playerBounds)) return true;
+            }
+            return false;
         }
 
         private void UpdateResourceDisplays(World world, int gold, int iron, int carryCap)

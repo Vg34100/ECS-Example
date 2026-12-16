@@ -16,8 +16,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public bool HeavyPockets = true;
         /// <summary>Seconds on a level before tremors start (scenario tremor:N; tremor:off = never).</summary>
         public float TremorStart = DigReasonsRules.TremorStart;
-        /// <summary>Which rockfall (scenario tremorstyle:classic|A|B|C). CLASSIC until the user picks one.</summary>
-        public DigTremorStyle TremorStyle = DigTremorStyle.Classic;
+        /// <summary>Which rockfall (scenario tremorstyle:classic|A|B|C|D). D CAVE-IN since 2026-12-15 (the others stay behind the key).</summary>
+        public DigTremorStyle TremorStyle = DigTremorStyle.CaveIn;
+        /// <summary>Footage (frontgap:N): the C/D front starts N px behind the player (0 = the rule's gap).</summary>
+        public float FrontGap;
+        /// <summary>Footage (failevery:N): D's failures come every N s (0 = the rule's interval).</summary>
+        public float FailEvery;
     }
 
     /// <summary>
@@ -52,7 +56,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <summary>One frame of the tremor clock (public for tests).</summary>
         public static void Advance(World world, ref DigTremorComponent tremor, float levelTime, float dt, Random random)
         {
-            if (tremor.Style == DigTremorStyle.Failing) RecordTrail(world, ref tremor, dt);
+            if (DigTremorRules.HasFailures(tremor.Style)) RecordTrail(world, ref tremor, dt);
             if (tremor.StartAt >= float.MaxValue / 2f || levelTime < tremor.StartAt) return;
             if (tremor.Phase == DigTremorPhase.Calm)
             {
@@ -223,7 +227,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var t = world.GetComponent<DigTremorComponent>(e);
                 if (t.Phase == DigTremorPhase.Warning) return 1f;
-                if (t.Phase == DigTremorPhase.Falling && t.Style == DigTremorStyle.Front) return FrontEdgeDust(world, t);
+                if (t.Phase == DigTremorPhase.Falling && DigTremorRules.HasFront(t.Style)) return FrontEdgeDust(world, t);
                 if (t.Phase == DigTremorPhase.Falling) return t.Drops == 0 ? 1f : 0.55f;
                 var left = Countdown(world);
                 return left.HasValue && left.Value < 10f ? 0.35f * (1f - left.Value / 10f) : 0f;
@@ -242,7 +246,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 {
                     DigTremorStyle.Hunted => t.Phase == DigTremorPhase.Warning ? "TREMORS: GET TO A LIFT" : "ROCKFALL AHEAD OF YOU: GET TO A LIFT",
                     DigTremorStyle.Failing => t.Phase == DigTremorPhase.Warning ? "TREMORS: GET TO A LIFT" : "TUNNELS CAVING IN: GET TO A LIFT",
-                    DigTremorStyle.Front => FrontWristText(world, t),
+                    DigTremorStyle.Front or DigTremorStyle.CaveIn => FrontWristText(world, t),
                     _ => t.Phase == DigTremorPhase.Warning ? "TREMORS: GET TO A LIFT" : "ROCKFALL: GET TO A LIFT",
                 };
             }

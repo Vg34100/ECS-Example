@@ -202,6 +202,22 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 FrontLift;
         public float FrontAt;
         public float FrontShakeTimer;
+
+        // ---- D CAVE-IN (DigCaveInRules; uses the C front fields above too) ----
+        /// <summary>Along value up to which the band behind the front has been filled in.</summary>
+        public float FillAt;
+        /// <summary>Front start distance behind the player (0 = <see cref="DigCaveInRules.CaveStartGap"/>; footage key frontgap:N).</summary>
+        public float FrontGap;
+        /// <summary>Current front speed (px/s), for the HUD.</summary>
+        public float FrontSpeed;
+        public float PourTimer;
+        public int Pours;
+        public int CellsFilled;
+        public float BuriedTimer;
+        /// <summary>B failures in D run on their own clock.</summary>
+        public float NextFailure;
+        /// <summary>Footage (failevery:N): seconds between D's failures (0 = <see cref="DigTremorRules.FailInterval"/> x the D scale).</summary>
+        public float FailEvery;
     }
 
     /// <summary>One queued tremor drop: cracking and trickling until <see cref="Timer"/> runs out, then detached as rubble.</summary>
