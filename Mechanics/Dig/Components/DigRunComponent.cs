@@ -44,6 +44,10 @@ namespace ECS_Base.Mechanics.Dig.Components
         /// <summary>The highlighted perk card (0-2) while <see cref="PerkPending"/>: arrows / d-pad move it, confirm picks it.</summary>
         public int PerkIndex;
         public int PerksTaken;
+        /// <summary>FAST BIT ranks taken (capped, each smaller: DigDiveRules.FastBitSteps).</summary>
+        public int FastBitRanks;
+        /// <summary>The save's DIVE best (metres) when this dive started (report: NEW BEST, "DEPTH N - BEST M").</summary>
+        public int DiveBestBefore;
 
         // CONTRACT
         public int Quota;

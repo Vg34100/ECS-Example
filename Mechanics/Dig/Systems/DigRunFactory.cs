@@ -27,8 +27,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
     /// <summary>
     /// Builds Dig worlds (entities only, no graphics, so tests can build real runs): a run for any mode, the title
-    /// backdrop, the hub. Map size per mode: MAIN 640x1440 (about 8 screens deep at the default zoom), DIVE a narrow
-    /// 360x2400 shaft. CONTRACT days are room-template sites (DigContractFactory, size DigContractRules.SiteSize).
+    /// backdrop, the hub. Map size per mode: MAIN 640x1440 (about 8 screens deep at the default zoom), DIVE one
+    /// segment of the endless shaft (DigDiveFactory). CONTRACT days are room-template sites (DigContractFactory, size DigContractRules.SiteSize).
     /// </summary>
     public static class DigRunFactory
     {
@@ -38,14 +38,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public static Point MapSize(DigMode mode) => mode switch
         {
-            DigMode.Dive => new Point(360, 2400),
+            DigMode.Dive => DigDiveRules.SegmentSize, // one segment of the endless shaft (DigDiveFactory)
             DigMode.Contract => DigContractRules.SiteSize,
             _ => new Point(640, 1440),
         };
 
         // DIVE
-        public const float DiveOxygen = 75f;
-        public const float DivePerkEvery = 25f * DigBiomes.PixelsPerMetre;
+        public const float DiveOxygen = DigDiveRules.Oxygen;
+        public static float DivePerkEvery => DigDiveRules.PerkEvery;
         /// <summary>The title backdrop: a small generated site framed whole (the old CONTRACT map size).</summary>
         public static readonly Point BackdropSize = new Point(520, 560);
 
@@ -54,6 +54,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
             // The main loop is a shift of room-template levels (no relays, no climb back to the surface).
             if (setup.Mode == DigMode.Main)
                 return DigShiftFactory.BuildLevel(world, DigShiftState.New(setup.Seed), setup.Meta);
+            // DIVE is an endless shaft of room-template segments.
+            if (setup.Mode == DigMode.Dive)
+                return DigDiveFactory.BuildSegment(world, DigDiveState.New(setup.Seed), setup.Meta);
             if (setup.Mode == DigMode.Contract) // a contract day: room-template site, lift at the top (DigContractFactory)
                 return DigContractFactory.BuildDay(world, DigContractState.New(setup.Seed, setup.ContractLevel), setup.Meta);
             var meta = setup.Meta ?? new DigMetaState();

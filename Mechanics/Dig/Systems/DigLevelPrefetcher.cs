@@ -53,7 +53,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public bool Background { get; set; } = true;
 
         public static string KeyOf(DigLevelSpec spec) =>
-            $"{spec.Seed}/{spec.BiomeIndex}/{spec.Station}/{spec.Richness:R}/{spec.Columns}x{spec.Rows}/{spec.Threat}/{spec.LevelInBiome}";
+            $"{spec.Seed}/{spec.BiomeIndex}/{spec.Station}/{spec.Richness:R}/{spec.Columns}x{spec.Rows}/{spec.Threat}/{spec.LevelInBiome}/{spec.DiveSegment}";
 
         /// <summary>Starts building <paramref name="spec"/> unless it is already queued. Returns the job.</summary>
         public Task<DigPrefetchedLevel> Prefetch(DigLevelSpec spec, DigRasterRequest? raster = null)

@@ -21,6 +21,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         public DigThreatMode Threat { get; init; }
         /// <summary>Which level of its biome this is (0..2): the creature counts grow with it.</summary>
         public int LevelInBiome { get; init; }
+        /// <summary>DIVE: which segment of the endless shaft this is (-1 = a shift level). The dive pass
+        /// (<see cref="DigDiveGenerator.Finish"/>) hardens rock, adds creatures, sets the fuel canisters and opens the
+        /// drop shaft out of the bottom.</summary>
+        public int DiveSegment { get; init; } = -1;
     }
 
     /// <summary>One room of the level grid: which template went there and whether the guaranteed route crosses it.</summary>
@@ -127,6 +131,7 @@ namespace ECS_Base.Mechanics.Dig.Data
             PaintWalls(level, spec.Seed);
             PlaceEnemiesAndPickups(level, random);
             ECS_Base.Mechanics.Dig.Systems.DigPerf.Lap(ref perf, "gen.walls+spawns");
+            if (spec.DiveSegment >= 0) DigDiveGenerator.Finish(level, spec); // DIVE: harder per segment, open bottom
             return level;
         }
 

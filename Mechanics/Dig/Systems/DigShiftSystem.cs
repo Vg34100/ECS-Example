@@ -194,7 +194,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
         }
 
-        private static void CollectPickups(World world, Entity playerEntity, Rectangle bounds)
+        internal static void CollectPickups(World world, Entity playerEntity, Rectangle bounds)
         {
             var touch = bounds;
             touch.Inflate(3, 3);

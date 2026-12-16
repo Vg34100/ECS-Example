@@ -52,6 +52,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             float depth = Math.Max(0f, pos.Y - map.SurfaceY);
             bool shift = DigShiftSystem.TryGetLevel(world, out _, out var shiftLevel);
             if (shift) depth += shiftLevel.Shift?.DepthOffset ?? 0f; // shift: metres across levels
+            depth += DigDive.DepthOffset(world); // DIVE: metres across segments
             var biome = DigBiomes.At(map, pos.Y);
             world.TryGetComponent<StatsComponent>(player, out var stats);
 
@@ -454,7 +455,13 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 5);
                 if (aids.ShowNest(Vector2.Distance(at, playerCenter))) Marker(world, at, new Color(255, 90, 130), "NEST");
             }
-            if (run.Mode == DigMode.Dive) return;
+            if (run.Mode == DigMode.Dive)
+            {
+                // The drop shaft out of the segment: an edge arrow while it is off screen and near (or pinged).
+                if (DigDive.TryGet(world, out _, out var dive) && aids.ShowLift(Vector2.Distance(dive.Exit, playerCenter), false))
+                    Marker(world, dive.Exit, new Color(140, 255, 215), "DROP", DigAidRules.LiftChevronOnScreen);
+                return;
+            }
             bool reasonToGo = run.ObjectiveDone || dig.CarryingRelic || (run.Mode == DigMode.Contract && DigContractRules.ReasonToGo(run, dig));
             foreach (var e in world.Query<DigDepositPointComponent, PositionComponent>())
             {

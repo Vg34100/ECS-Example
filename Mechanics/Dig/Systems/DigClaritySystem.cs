@@ -79,7 +79,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
             foreach (var e in world.Query<DigClarityComponent>()) return e;
             var seen = DigShiftSystem.TryGetLevel(world, out _, out var level) && level.Shift != null
                 ? (level.Shift.SeenCallouts ??= new HashSet<string>())
-                : new HashSet<string>();
+                : DigDive.TryGet(world, out _, out var dive) && dive.State != null // DIVE: once per dive, not per segment
+                    ? (dive.State.SeenCallouts ??= new HashSet<string>())
+                    : new HashSet<string>();
             var entity = world.CreateEntity();
             world.AddComponent(entity, new DigClarityComponent { Seen = seen, Queue = new List<DigCalloutEntry>(), ShownBank = float.NaN });
             return entity;

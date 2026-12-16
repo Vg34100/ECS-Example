@@ -43,7 +43,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var position = world.GetComponent<PositionComponent>(playerEntity);
             var bounds = DigWorldUtils.GetBounds(position, world.GetComponent<ColliderComponent>(playerEntity));
             var center = new Vector2(bounds.Center.X, bounds.Center.Y);
-            float depth = Math.Max(0f, center.Y - map.SurfaceY);
+            float depth = Math.Max(0f, center.Y - map.SurfaceY) + DigDive.DepthOffset(world); // DIVE: the segments above count
             run.MaxDepth = Math.Max(run.MaxDepth, depth);
 
             if (run.Objective == DigObjectiveType.Depth && !run.ObjectiveDone && depth >= run.ObjectiveDepth)
@@ -82,14 +82,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
             var meta = run.Mode == DigMode.Main ? _meta?.Invoke() : null;
             var stats = world.GetComponent<StatsComponent>(playerEntity);
 
-            if (center.Y > map.Height + 16) stats.Health = 0f;
+            if (center.Y > map.Height + 16 && !DigDive.IsLeaving(world)) stats.Health = 0f; // DIVE drops out of the bottom on purpose
 
             if (run.Mode == DigMode.Dive)
             {
-                bool outOfAir = DigVariantRules.StepDive(ref run, depth, deltaTime);
+                bool outOfAir = DigVariantRules.StepDive(ref run, depth, deltaTime, DigDive.AirDrain(world));
                 if (run.PerkPending)
                 {
-                    var (a, b, c) = DigVariantRules.Roll(WorldRandom.Get(world), player.DrillCutsStone);
+                    var (a, b, c) = DigVariantRules.Roll(WorldRandom.Get(world), player, run);
                     run.PerkOptionA = (int)a; run.PerkOptionB = (int)b; run.PerkOptionC = (int)c;
                 }
                 if (outOfAir) { run.LastHurtCause = "no air"; stats.Health = 0f; }
