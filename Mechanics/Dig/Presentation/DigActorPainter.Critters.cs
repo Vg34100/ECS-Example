@@ -16,8 +16,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// The reasons-to-dig enemies, their globs and slime. Outside CLASSIC each kind is its hand-drawn Aseprite sheet
     /// (<see cref="DigCritterSheet"/>, loaded by <see cref="DigArtAssets"/>, drawn 1:1); CLASSIC, tests and missing files
     /// use the masks (DigCritterSprites, family Mob) at their <see cref="DigClarityRules.Look"/> scale. Either way the
-    /// sprite is pinned to the collider's foot, centre or top, with a dark rim that heats up red as it winds up an attack
-    /// (<see cref="DigClaritySystem.Telegraph"/>, a "!" over it at full), and a white flash with a red rim when hurt.
+    /// sprite is pinned to the collider's foot, centre or top. No outline (the miner has none): a wind-up glows red over
+    /// the creature's own pixels (<see cref="DigClaritySystem.Telegraph"/>, a "!" over it at full), and it flashes white
+    /// and jolts when hurt. A buried mole is not drawn: only the dirt it churns up shows where it is digging.
     /// </summary>
     public sealed partial class DigActorPainter
     {
@@ -26,17 +27,25 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         private DigCritterTextures _art;
         private DigCritterLook.Pin _pin;
         private float _tell;
-        private bool _hurt, _rim;
+        private bool _hurt;
         private Rectangle _mobRect;
 
-        private string[] MobMask(string key, string[] mask, int scale, bool rim)
+        private string[] MobMask(string key, string[] mask, int scale)
         {
-            string k = key + "@" + scale + (rim ? "o" : "");
+            string k = key + "@" + scale;
             if (_mobMasks.TryGetValue(k, out var m)) return m;
             m = DigMask.Scale(mask, scale);
-            if (rim) m = DigMask.Dilate(m);
             _mobMasks[k] = m;
             return m;
+        }
+
+        /// <summary>The wind-up glow over the sprite's own pixels (0 = none): ramps with the tell, blinking while it builds.</summary>
+        private Color TellGlow()
+        {
+            if (_hurt || _tell <= 0.05f) return Color.Transparent;
+            float a = DigClarityRules.TellGlow * _tell;
+            if (_tell < 0.95f && ((int)(_clock.Elapsed.TotalSeconds * 12.0) & 1) == 0) a *= 0.5f;
+            return DigClarityRules.RimHot * a;
         }
 
         /// <summary>The sprite rectangle a 1x mask at (x, y) becomes at the current look's scale and pin.</summary>
@@ -68,16 +77,11 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             int scale = Math.Max(1, _look.Scale);
             var r = Scaled(x, y, DigSpriteBank.MaskWidth(mask), mask.Length, scale, _pin);
             if (flash) r.X += ((int)(_clock.Elapsed.TotalSeconds * 40.0) & 1) == 0 ? 1 : -1; // hurt: a jolt
-            var scaled = MobMask(key, mask, scale, false);
+            var scaled = MobMask(key, mask, scale);
             string skey = key + "@" + scale;
-            if (_rim)
-            {
-                var rimMask = MobMask(key, mask, scale, true);
-                Color rim = _hurt ? DigClarityRules.RimHurt : Color.Lerp(DigClarityRules.Rim, DigClarityRules.RimHot, _tell);
-                if (!_hurt && _tell > 0.05f && _tell < 0.95f && ((int)(_clock.Elapsed.TotalSeconds * 12.0) & 1) == 0) rim = Color.Lerp(rim, DigClarityRules.Rim, 0.5f);
-                SpriteSilhouette(skey + "o", rimMask, r.X - 1, r.Y - 1, flip, rim);
-            }
             Sprite(style, skey, scaled, DigSpriteFamily.Mob, (int)(main.PackedValue & 0xffffff), r.X, r.Y, flip, flash ? Color.White : (Color?)null);
+            var glow = TellGlow();
+            if (glow.A > 0) SpriteSilhouette(skey, scaled, r.X, r.Y, flip, glow);
             _mobRect = _mobRect.IsEmpty ? r : Rectangle.Union(_mobRect, r);
         }
 
@@ -92,17 +96,11 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             if (flash) r.X += ((int)(_clock.Elapsed.TotalSeconds * 40.0) & 1) == 0 ? 1 : -1; // hurt: a jolt
             var source = part.HasValue ? new Rectangle(cell.X + part.Value.X, part.Value.Y, part.Value.Width, part.Value.Height) : cell;
             var fx = flip ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
-            if (_rim)
-            {
-                Color rim = _hurt ? DigClarityRules.RimHurt : Color.Lerp(DigClarityRules.Rim, DigClarityRules.RimHot, _tell);
-                if (!_hurt && _tell > 0.05f && _tell < 0.95f && ((int)(_clock.Elapsed.TotalSeconds * 12.0) & 1) == 0) rim = Color.Lerp(rim, DigClarityRules.Rim, 0.5f);
-                int cw = info.FrameWidth + 2;
-                var rimSource = new Rectangle(frame * cw + source.X - cell.X, source.Y, source.Width + 2, source.Height + 2);
-                _batch.Draw(_art.Rim, new Vector2(r.X - 1, r.Y - 1), rimSource, rim, 0f, Vector2.Zero, 1f, fx, 0f);
-            }
             // SCANNER reads creatures as cyan-tinted scans, like the miner.
             Color tint = flash ? Color.White : style.Kind == DigArtStyleKind.Scanner ? new Color(150, 255, 240) : Color.White;
             _batch.Draw(flash ? _art.Flash : _art.Sheet, new Vector2(r.X, r.Y), source, tint, 0f, Vector2.Zero, 1f, fx, 0f);
+            var glow = TellGlow();
+            if (glow.A > 0) _batch.Draw(_art.Flash, new Vector2(r.X, r.Y), source, glow, 0f, Vector2.Zero, 1f, fx, 0f);
             _mobRect = _mobRect.IsEmpty ? r : Rectangle.Union(_mobRect, r);
         }
 
@@ -115,7 +113,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             _pin = _look.Anchor;
             _tell = DigClaritySystem.Telegraph(world, e, enemy);
             _hurt = flash;
-            _rim = _look.Outline;
             _mobRect = Rectangle.Empty;
             switch (enemy.Kind)
             {
@@ -163,7 +160,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 case DigEnemyKind.Mimic:
                 {
                     bool awake = world.TryGetComponent<DigMimicComponent>(e, out var m) && m.Awake;
-                    if (!awake) _rim = false; // asleep it is a gold vein: no rim to give it away
                     var rock = new Color(96, 98, 108);
                     Mob(style, awake ? "mimic-a" : "mimic-s", awake ? DigCritterSprites.MimicAwake : DigCritterSprites.MimicSleep, rock, x, y, false, flash, awake ? DigCritterSheet.MimicAwake : DigCritterSheet.MimicSleep);
                     break;
@@ -180,8 +176,28 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 }
                 case DigEnemyKind.Mole:
                 {
-                    int f = ((int)(time * 9f)) & 1;
-                    Mob(style, "mole-" + f, f == 0 ? DigCritterSprites.Mole0 : DigCritterSprites.Mole1, main, x, y, false, flash, DigCritterSheet.MoleDig0 + f);
+                    var mole = world.TryGetComponent<DigMoleComponent>(e, out var mo) ? mo : default;
+                    if (mole.IsBuried)
+                    {
+                        // In the rock: no body, only the dirt it churns at the digging head (and its fresh tunnel).
+                        if (mole.Digging) Churn(new Vector2(pos.X + 3, pos.Y + 3), time, e.Id, flash);
+                        break;
+                    }
+                    bool left = mole.Facing < 0;
+                    bool walking = mole.State == DigMoleState.Exposed && mole.Grounded && MathF.Abs(mole.Velocity.X) > 1f;
+                    int f = mole.State == DigMoleState.Diving ? ((int)(time * 12f)) & 1 : walking ? ((int)(pos.X * 0.5f)) & 1 : 0;
+                    Rectangle? part = null;
+                    if (mole.State == DigMoleState.Diving && _art != null)
+                    {
+                        // Sinking: only the part still above the floor shows.
+                        var info = _art.Info;
+                        var whole = Pinned(x, y, DigSpriteBank.MaskWidth(DigCritterSprites.Mole0), DigCritterSprites.Mole0.Length, info.FrameWidth, info.FrameHeight, _pin);
+                        int above = Math.Clamp((int)mole.Target.Y - whole.Y, 0, info.FrameHeight);
+                        if (above <= 0) { Churn(new Vector2(pos.X + 3, mole.Target.Y), time, e.Id, flash); break; }
+                        part = new Rectangle(0, 0, info.FrameWidth, above);
+                    }
+                    Mob(style, "mole-" + f, f == 0 ? DigCritterSprites.Mole0 : DigCritterSprites.Mole1, main, x, y, left, flash, DigCritterSheet.MoleDig0 + f, part);
+                    if (mole.State == DigMoleState.Diving) Churn(new Vector2(pos.X + 3, mole.Target.Y), time, e.Id, flash);
                     break;
                 }
                 case DigEnemyKind.FireBat:
@@ -208,7 +224,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                             var p = worm.Trail[(worm.TrailHead - i + n) % n];
                             int r = Math.Max(1, (3 - i / 4) * k);
                             var c = (i & 1) == 0 ? main : DigArtMath.Mix(main, Color.Black, 0.35f);
-                            FillAir((int)p.X - r - 1, (int)p.Y - r - 1, r * 2 + 3, r * 2 + 3, DigClarityRules.Rim);
                             FillAir((int)p.X - r, (int)p.Y - r, r * 2 + 1, r * 2 + 1, flash ? Color.White : c);
                         }
                         // It heard you: a pulsing ring where the sound came from (where it is heading).
@@ -235,6 +250,20 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 Fill(bx - 1, by - 1, 3, 7, DigClarityRules.Rim);
                 Fill(bx, by, 1, 3, new Color(255, 230, 120));
                 Fill(bx, by + 4, 1, 1, new Color(255, 230, 120));
+            }
+        }
+
+        /// <summary>Dirt kicked up where a mole is digging: a few rock-coloured crumbs jumping around the head.</summary>
+        private void Churn(Vector2 at, float time, int seed, bool flash)
+        {
+            var dark = new Color(70, 52, 40);
+            var light = new Color(150, 120, 92);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * 1.047f + time * (5f + (seed % 3));
+                float r = 2.5f + 1.5f * MathF.Sin(time * 17f + i * 2.1f + seed);
+                int px = (int)MathF.Round(at.X + MathF.Cos(a) * r), py = (int)MathF.Round(at.Y + MathF.Sin(a) * r * 0.8f);
+                Fill(px, py, 1, 1, flash ? Color.White : (i & 1) == 0 ? light : dark);
             }
         }
 

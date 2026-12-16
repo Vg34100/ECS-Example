@@ -53,8 +53,20 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>A dead mimic pays this much gold (it was a vein after all).</summary>
         public const int MimicGold = 18;
         public const float SpitterHealth = 3f, SpitterMinRange = 50f, SpitterMaxRange = 120f, SpitterInterval = 2.2f, GlobGravity = 220f;
-        public const float MoleHealth = 4f, MoleSpeed = 14f, MoleAggro = 120f, MoleRest = 8f, MoleCeilingAbove = 22f;
+        public const float MoleHealth = 4f, MoleSpeed = 18f, MoleAggro = 120f, MoleRest = 8f, MoleCeilingAbove = 22f;
+        /// <summary>Mole in the rock: its tunnel radius (px), the route lattice step (px) and how much solid rock (px) a
+        /// route point needs on every side (so the tunnel never breaks into a cave on the way), how long it hollows,
+        /// how often it sheds dirt, and the search margin (px) around start and goal.</summary>
+        public const int MoleTunnelRadius = 2, MoleRouteStep = 3, MoleRouteMargin = 4, MoleRouteWindow = 30;
+        public const float MoleHollowTime = 1.6f, MoleDirtEvery = 0.12f;
+        /// <summary>Mole in the open: break-out hop (px/s), walk speed, seconds out before it digs back down, and how fast
+        /// it sinks into the floor (px/s). It only surfaces at a miner within <see cref="MoleSurfaceReach"/> px of rock it can reach.</summary>
+        public const float MolePopSpeed = 60f, MoleWalkSpeed = 22f, MoleExposedTime = 3.5f, MoleSinkSpeed = 10f, MoleSurfaceReach = 40f;
         public const float FireBatHealth = 2f, FireBatStalk = 52f, FireBatWindup = 0.55f, FireBatDiveSpeed = 125f, FireBatDiveTime = 0.8f, FireBatRecover = 1.4f, FireBatDamage = 2f;
+        /// <summary>Rock dwellers (worm, burrower) stay in the ground: a point with no rock within
+        /// <see cref="BurrowAirReach"/> px (square) is open cave, not a tunnel, so they turn along the rock instead of
+        /// moving their centre there (the head can still poke that far out of a wall to bite).</summary>
+        public const int BurrowAirReach = 4;
         public const float WormHealth = 8f, WormSpeed = 24f, WormDamage = 2f;
         /// <summary>How far each tool is heard (px): the drill is loud, the pickaxe quiet, bombs very loud (worm, hook 4 lite).</summary>
         public const float PickNoise = 70f, DrillNoise = 220f, BombNoise = 320f, NoiseLife = 1.5f;

@@ -118,7 +118,8 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             if (!DigShiftSystem.TryGetLevel(world, out _, out var level) || !DigWorldUtils.TryGetWorld(world, out var mapEntity, out var map)) return;
             var player = DigCritterSystem.FindTarget(world);
             if (!player.Exists) return;
-            int cx = Math.Clamp((int)player.Center.X, 120, map.Width - 120), floor = Math.Clamp(player.Bounds.Bottom, 70, map.Height - 40);
+            // Deep enough under the level's top for 50 px of rock over the room (the mole lives in it).
+            int cx = Math.Clamp((int)player.Center.X, 120, map.Width - 120), floor = Math.Clamp(Math.Max(player.Bounds.Bottom, map.SurfaceY + 100), 70, map.Height - 40);
             const int half = 100, height = 40;
             int top = floor - height;
             for (int y = top - 6; y <= floor + 6; y++)
@@ -150,7 +151,12 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 case 1:
                     DigCritterFactory.Spawn(world, DigEnemyKind.Mimic, new Vector2(cx - 66, floor), 1f);
                     DigCritterFactory.Spawn(world, DigEnemyKind.Spitter, new Vector2(cx + 88, floor), 1f);
-                    DigCritterFactory.Spawn(world, DigEnemyKind.Mole, new Vector2(cx + 30, top - 14), 1f);
+                    // The mole lives in a thick stone roof over the room (it tunnels in rock, never through air).
+                    for (int y = top - 44; y < top - 6; y++) for (int x = cx - 70; x <= cx + 100; x++) DigWorldUtils.SetCell(ref map, x, y, DigCellType.Stone);
+                    // ...and a stone floor on the right it can dig back down into.
+                    for (int y = floor + 1; y <= floor + 22; y++) for (int x = cx + 24; x <= cx + half; x++) DigWorldUtils.SetCell(ref map, x, y, DigCellType.Stone);
+                    DigCritterFactory.Spawn(world, DigEnemyKind.Mole, new Vector2(cx + 60, top - 24), 1f);
+                    Console.WriteLine($"[dig-footage] arena room x {cx - half}..{cx + half}, y {top}..{floor}; mole at ({cx + 60},{top - 24})");
                     break;
                 default:
                     DigCritterFactory.Spawn(world, DigEnemyKind.Slug, new Vector2(cx - 70, floor), 1f);
