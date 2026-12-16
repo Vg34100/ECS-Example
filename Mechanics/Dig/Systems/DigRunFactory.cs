@@ -21,14 +21,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public DigMode Mode = DigMode.Main;
         public int Seed = 1337;
         public DigMetaState Meta;
-        /// <summary>CONTRACT: which contract of the chain (quota and timer grow).</summary>
+        /// <summary>CONTRACT: which contract of the chain (the quota grows); days are built by DigContractFactory.</summary>
         public int ContractLevel = 1;
     }
 
     /// <summary>
     /// Builds Dig worlds (entities only, no graphics, so tests can build real runs): a run for any mode, the title
     /// backdrop, the hub. Map size per mode: MAIN 640x1440 (about 8 screens deep at the default zoom), DIVE a narrow
-    /// 360x2400 shaft, CONTRACT a small 520x560 site.
+    /// 360x2400 shaft. CONTRACT days are room-template sites (DigContractFactory, size DigContractRules.SiteSize).
     /// </summary>
     public static class DigRunFactory
     {
@@ -39,23 +39,23 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static Point MapSize(DigMode mode) => mode switch
         {
             DigMode.Dive => new Point(360, 2400),
-            DigMode.Contract => new Point(520, 560),
+            DigMode.Contract => DigContractRules.SiteSize,
             _ => new Point(640, 1440),
         };
 
         // DIVE
         public const float DiveOxygen = 75f;
         public const float DivePerkEvery = 25f * DigBiomes.PixelsPerMetre;
-        // CONTRACT
-        // More than one satchel (150): every contract needs at least one trip to a terminal or the lift.
-        public static int ContractQuota(int level) => 220 + 110 * (Math.Max(1, level) - 1);
-        public static float ContractTime(int level) => Math.Max(90f, 160f - 10f * (Math.Max(1, level) - 1));
+        /// <summary>The title backdrop: a small generated site framed whole (the old CONTRACT map size).</summary>
+        public static readonly Point BackdropSize = new Point(520, 560);
 
         public static Entity BuildRun(World world, DigRunSetup setup)
         {
             // The main loop is a shift of room-template levels (no relays, no climb back to the surface).
             if (setup.Mode == DigMode.Main)
                 return DigShiftFactory.BuildLevel(world, DigShiftState.New(setup.Seed), setup.Meta);
+            if (setup.Mode == DigMode.Contract) // a contract day: room-template site, lift at the top (DigContractFactory)
+                return DigContractFactory.BuildDay(world, DigContractState.New(setup.Seed, setup.ContractLevel), setup.Meta);
             var meta = setup.Meta ?? new DigMetaState();
             var size = MapSize(setup.Mode);
             var objective = setup.Mode == DigMode.Main ? DigRunRules.PickObjective(setup.Seed) : DigObjectiveType.None;
@@ -64,8 +64,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 Width = size.X, Height = size.Y, SurfaceY = SurfaceY, Seed = setup.Seed, Mode = setup.Mode, Objective = objective,
             });
             var random = new Random(setup.Seed ^ 0x5bd1e995);
-            float toughness = setup.Mode == DigMode.Main ? DigRunRules.SentenceScale(meta.Sentence)
-                : setup.Mode == DigMode.Contract ? 1f + 0.15f * (setup.ContractLevel - 1) : 1f;
+            float toughness = setup.Mode == DigMode.Main ? DigRunRules.SentenceScale(meta.Sentence) : 1f;
 
             var run = new DigRunComponent(setup.Mode, setup.Seed) { Objective = objective };
             if (objective == DigObjectiveType.Depth)
@@ -75,12 +74,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 run.OxygenMax = DiveOxygen;
                 run.Oxygen = DiveOxygen;
                 run.NextPerkDepth = DivePerkEvery;
-            }
-            if (setup.Mode == DigMode.Contract)
-            {
-                run.ContractLevel = Math.Max(1, setup.ContractLevel);
-                run.Quota = ContractQuota(run.ContractLevel);
-                run.TimeLimit = ContractTime(run.ContractLevel);
             }
             var runEntity = world.CreateEntity();
             world.AddComponent(runEntity, run);
@@ -105,7 +98,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             SpawnDeposit(world, generated.PlayerSpawn.X + 16, SurfaceY + 2, isSurface: true, conversionRate: DigRunRules.SurfaceRate);
             if (setup.Mode != DigMode.Dive)
             {
-                float relayRate = setup.Mode == DigMode.Contract ? 1f : world.GetComponent<DigPlayerComponent>(player).RelayRate;
+                float relayRate = world.GetComponent<DigPlayerComponent>(player).RelayRate;
                 foreach (var relay in generated.RelayDeposits)
                     SpawnDeposit(world, relay.X, relay.Y - 9, isSurface: false, conversionRate: relayRate);
             }
@@ -162,7 +155,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <summary>Title backdrop: a small generated site, no player, framed whole.</summary>
         public static void BuildBackdrop(World world, int seed, DigMode mode)
         {
-            var size = MapSize(DigMode.Contract);
+            var size = BackdropSize;
             var generated = DigWorldGenerator.Generate(new DigWorldSpec { Width = size.X, Height = size.Y, SurfaceY = SurfaceY, Seed = seed, Mode = DigMode.Contract });
             var terrain = world.CreateEntity();
             world.AddComponent(terrain, new DigWorldComponent(size.X, size.Y, SurfaceY, generated.Cells, generated.WallCells, seed));

@@ -19,7 +19,7 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// <summary>
     /// DIG: its own game (title "DIG", saves in %LOCALAPPDATA%\Dig, no test-bed keys). Main loop `dig`: title, prison
     /// hub (iron upgrades, debt), runs with a new seed each time, summary, win at full debt then NG+ sentences.
-    /// Variant prototypes `dig-dive` (timed descent) and `dig-contract` (quota + extraction timer) start straight in
+    /// Variant prototypes `dig-dive` (timed descent) and `dig-contract` (quota days on a dig site, DigContractRules) start straight in
     /// a run and are also on the title screen. Each screen change rebuilds the world (Game1.RequestRestart).
     /// </summary>
     public class DigDemoConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IDigHost
@@ -28,6 +28,7 @@ namespace ECS_Base.GameConfigs.Prototypes
         private DigScreenRequest _pending;
         private Game1 _game;
         private DigPlaytestScenario _scenario = new DigPlaytestScenario();
+        private DigContractScenario _contractScenario = new DigContractScenario();
         /// <summary>F6 art style, kept across the per-screen world rebuilds (session only).</summary>
         private readonly ECS_Base.Mechanics.Dig.Presentation.DigArtStylePreference _artStyle = new ECS_Base.Mechanics.Dig.Presentation.DigArtStylePreference();
         /// <summary>LOAD-BEARING rock on/off (F7, scenario stress:off), kept across world rebuilds (session only).</summary>
@@ -63,6 +64,7 @@ namespace ECS_Base.GameConfigs.Prototypes
         public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario)
         {
             _scenario = DigPlaytestScenario.Parse(scenario);
+            _contractScenario = DigContractScenario.Parse(scenario); // contract:/day:/banked:/dayfor:
             DigPerf.Enabled = true; // [dig-perf] level-change timings in stdout.txt
             if (_scenario.Seed != 0) _pending.Seed = _scenario.Seed;
             if (_scenario.StartScreen.HasValue) _pending.Screen = _scenario.StartScreen.Value;
@@ -140,6 +142,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigSupportSystem(_collapse));
             systemManager.AddSystem(new DigAidsDevToggleSystem()); // F4: all aids (dev builds only)
             systemManager.AddSystem(new DigRunSystem(statsSystem, meta));
+            systemManager.AddSystem(new DigContractSystem()); // CONTRACT days: bank in the lift cage, leave, the day clock
             systemManager.AddSystem(new DigShopSystem(meta));
             systemManager.AddSystem(new DigShiftSystem(this, meta) { Pressure = new DigTremorPressure() }); // shift levels: lift panel, pickups, tremors
             systemManager.AddSystem(new DigClaritySystem()); // first-sighting callouts, pickup popups, BANK ticker, lift count-up
@@ -179,8 +182,13 @@ namespace ECS_Base.GameConfigs.Prototypes
                         if (!DigShiftRules.IsLast(shift.Level)) // GO DEEPER: build the next level while this one is played
                             _prefetch.Prefetch(DigShiftFactory.SpecFor(shift.Seed, shift.Level + 1, _threat.Mode), RasterRequest());
                     }
+                    else if (request.Mode == DigMode.Contract) // a contract day: one world per day, the request carries the contract
+                    {
+                        DigContractFactory.BuildDay(world, request.Contract ?? _contractScenario.FirstContract(seed, Math.Max(1, request.Level)), DigMetaStore.Current);
+                        _contractScenario.ApplyToDay(world);
+                    }
                     else
-                        DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current, ContractLevel = Math.Max(1, request.Level) });
+                        DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current });
                     DigPerf.Lap(ref perf, "build");
                     _scenario.ApplyToRun(world);
                     DigPerf.Lap(ref perf, "scenario");

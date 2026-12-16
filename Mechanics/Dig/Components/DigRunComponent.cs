@@ -49,6 +49,11 @@ namespace ECS_Base.Mechanics.Dig.Components
         public int Quota;
         public float TimeLimit;
         public int ContractLevel;
+        /// <summary>CONTRACT: 0-based day of the contract this world is, and the contract's day count (HUD).</summary>
+        public int ContractDay;
+        public int ContractDays;
+        /// <summary>CONTRACT: the contract this day belongs to (shared reference; null outside CONTRACT).</summary>
+        public DigContractState Contract;
 
         public bool Ended => Outcome != DigRunOutcome.None;
 

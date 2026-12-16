@@ -237,9 +237,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                     return run.ObjectiveDone ? "OBJECTIVE DONE" : $"BEST {f.Meta?.DiveBestMetres ?? 0}M";
                 case DigMode.Contract:
                 {
-                    float left = DigVariantRules.ContractTimeLeft(run);
-                    urgent = left < 20f;
-                    return DigVariantRules.QuotaMet(run, dig) ? $"QUOTA MET  {Clock(left)}  TO THE LIFT" : $"C{run.ContractLevel}  {Clock(left)}  BANKED {run.GoldBanked}/{run.Quota}";
+                    urgent = DigContractRules.TimeLeft(run) < DigContractRules.HurryAt;
+                    return DigContractRules.HudLine(run.Contract, run, dig);
                 }
                 default:
                     urgent = run.ObjectiveDone || dig.CarryingRelic;
