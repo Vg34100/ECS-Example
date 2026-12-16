@@ -8,8 +8,11 @@ using ECS_Base.Mechanics.Movement.Components;
 
 namespace ECS_Base.Mechanics.Rendering.Systems
 {
-    public class ParallaxBackgroundSystem
+    public class ParallaxBackgroundSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free its own SpriteBatch (the white pixel is shared).</summary>
+        public void Dispose() => _spriteBatch?.Dispose();
+
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly GraphicsDevice _graphicsDevice;
@@ -20,8 +23,7 @@ namespace ECS_Base.Mechanics.Rendering.Systems
             _graphicsDevice = graphicsDevice;
             _spriteBatch = new SpriteBatch(graphicsDevice);
             _cameraSystem = cameraSystem;
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Draw(World world)

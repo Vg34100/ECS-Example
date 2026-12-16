@@ -20,8 +20,7 @@ namespace ECS_Base.Mechanics.Particles.Systems
         {
             if (graphicsDevice != null)
             {
-                _pixelTexture = new Texture2D(graphicsDevice, 1, 1);
-                _pixelTexture.SetData(new[] { Color.White });
+                _pixelTexture = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
             }
         }
 

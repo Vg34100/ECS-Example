@@ -20,8 +20,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// nuggets a blast knocked loose (with a twinkle); and rock a bomb brought down flickers its outline while it
     /// cracks, before it drops.
     /// </summary>
-    public sealed class DigBombRenderSystem
+    public sealed class DigBombRenderSystem : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _batch?.Dispose();
+        }
+
         private static readonly Color Arc = new Color(255, 240, 190), Ring = new Color(255, 84, 64), Crack = new Color(255, 226, 180);
         private readonly SpriteBatch _batch;
         private readonly CameraSystem _camera;
@@ -34,8 +40,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         {
             _batch = new SpriteBatch(device);
             _camera = camera;
-            _pixel = new Texture2D(device, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(device);
         }
 
         public void Draw(World world)

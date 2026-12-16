@@ -16,8 +16,11 @@ namespace ECS_Base.Mechanics.Editor.Systems
     /// <summary>
     /// Basic Mario-Maker style UI: draw/erase buttons, hotbar, and palette grid.
     /// </summary>
-    public class EditorUISystem : IAlwaysUpdateSystem
+    public class EditorUISystem : IAlwaysUpdateSystem, System.IDisposable
     {
+        /// <summary>World restarts drop this system: free the sprite it loaded (Game1 owns the SpriteBatch).</summary>
+        public void Dispose() { _slimeTexture?.Dispose(); _slimeTexture = null; }
+
         private readonly GraphicsDevice _graphicsDevice;
         private readonly SpriteBatch _spriteBatch;
         private readonly SpriteFont _font;
@@ -40,8 +43,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
             _graphicsDevice = graphicsDevice;
             _spriteBatch = spriteBatch;
             _font = font;
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Update(World world, float deltaTime)

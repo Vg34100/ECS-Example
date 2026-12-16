@@ -11,8 +11,15 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ECS_Base.Mechanics.Pikmin3D.Systems
 {
-    public class Pikmin3DRenderSystem
+    public class Pikmin3DRenderSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _effect?.Dispose();
+            _spriteBatch?.Dispose();
+        }
+
         private readonly GraphicsDevice _graphicsDevice;
         private readonly BasicEffect _effect;
         private readonly SpriteBatch _spriteBatch;

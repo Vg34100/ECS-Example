@@ -9,8 +9,16 @@ using ECS_Base.GameConfigs.Prototypes;
 
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
-    public class HikeMenuSystem
+    public class HikeMenuSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _spriteBatch?.Dispose();
+            _roundedSquareMask?.Dispose();
+            _diamondMask?.Dispose();
+        }
+
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly Texture2D _roundedSquareMask;
@@ -32,8 +40,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         {
             _graphicsDevice = graphicsDevice;
             _spriteBatch = new SpriteBatch(graphicsDevice);
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
 
             _roundedSquareMask = CreateRoundedSquareMask(graphicsDevice, 128, 0.25f);
             _diamondMask = CreateDiamondMask(graphicsDevice, 128);

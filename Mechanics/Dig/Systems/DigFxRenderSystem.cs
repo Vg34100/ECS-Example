@@ -8,8 +8,14 @@ using Microsoft.Xna.Framework.Graphics;
 namespace ECS_Base.Mechanics.Dig.Systems
 {
     /// <summary>Draws Dig's feel particles in world space (over the darkness, under the HUD): chunks, sparks, dashed rings, dust.</summary>
-    public class DigFxRenderSystem
+    public class DigFxRenderSystem : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _batch?.Dispose();
+        }
+
         private readonly SpriteBatch _batch;
         private readonly CameraSystem _camera;
         private readonly Texture2D _pixel;
@@ -18,8 +24,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             _batch = new SpriteBatch(device);
             _camera = camera;
-            _pixel = new Texture2D(device, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(device);
         }
 
         public void Draw(World world)

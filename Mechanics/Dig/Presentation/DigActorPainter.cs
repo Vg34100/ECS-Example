@@ -20,8 +20,15 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// bombs and the animated miner with the tool in hand, grapple line and dig bracket. Structures only paint air
     /// cells, so nothing drawn here ever covers rock or ore. The ShapeComponent rectangles are hidden meanwhile.
     /// </summary>
-    public sealed partial class DigActorPainter
+    public sealed partial class DigActorPainter : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _bank.Dispose();
+            _font.Dispose();
+        }
+
         private readonly Texture2D _pixel;
         private readonly DigSpriteBank _bank;
         private readonly DigPixelFont _font;
@@ -33,8 +40,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
 
         public DigActorPainter(GraphicsDevice graphicsDevice)
         {
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
             _bank = new DigSpriteBank(graphicsDevice);
             DigArtAssets.EnsureLoaded(graphicsDevice); // hand-drawn sheets/tiles, before the first terrain raster
             _font = new DigPixelFont(graphicsDevice);

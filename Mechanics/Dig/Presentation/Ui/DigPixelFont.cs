@@ -10,8 +10,14 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
     /// into a small atlas. Text is upper-cased; whole-number scales keep every font pixel square. Advance 6, line 9
     /// (font pixels). The look: stamped/stencilled prison-issue lettering with a hard 1 px drop shadow.
     /// </summary>
-    public sealed class DigPixelFont
+    public sealed class DigPixelFont : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _atlas?.Dispose();
+        }
+
         public const int GlyphWidth = 5;
         public const int GlyphHeight = 7;
         public const int Advance = 6;

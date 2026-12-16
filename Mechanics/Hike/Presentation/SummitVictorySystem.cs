@@ -8,8 +8,14 @@ using ECS_Base.Mechanics.Collision.Components;
 
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
-    public class SummitVictorySystem
+    public class SummitVictorySystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _spriteBatch?.Dispose();
+        }
+
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly GraphicsDevice _graphicsDevice;
@@ -21,8 +27,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         {
             _graphicsDevice = graphicsDevice;
             _spriteBatch = new SpriteBatch(graphicsDevice);
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
             _font = font;
         }
 

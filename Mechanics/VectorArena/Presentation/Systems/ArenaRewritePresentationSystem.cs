@@ -24,8 +24,11 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
     /// ring and a small key prompt (the REWRITE key or pad button, for the device in use); a ring when a rewrite lands
     /// and a shatter (the outline's edges flying apart) when an ally breaks down. Outlines and straight lines only.
     /// </summary>
-    public class ArenaRewritePresentationSystem
+    public class ArenaRewritePresentationSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free its own GPU objects (masks and the white pixel are shared).</summary>
+        public void Dispose() { _spriteBatch?.Dispose(); }
+
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly CameraSystem _cameraSystem;
@@ -39,8 +42,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             _content = content;
             if (graphicsDevice == null) return;
             _spriteBatch = new SpriteBatch(graphicsDevice);
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Update(World world, float deltaTime) => Tick(world, deltaTime);

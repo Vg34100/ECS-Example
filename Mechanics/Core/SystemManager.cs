@@ -129,8 +129,16 @@ namespace ECS_Base.Mechanics.Core
             }
         }
 
+        /// <summary>Drop every system. Systems that own GPU objects or sound instances implement IDisposable and are
+        /// disposed here, so a world restart frees what the old world's systems made instead of leaving it to the GC.</summary>
         public void Clear()
         {
+            foreach (var system in _systems.Distinct().ToList())
+            {
+                if (system is not IDisposable disposable) continue;
+                try { disposable.Dispose(); }
+                catch (Exception ex) { Console.WriteLine($"Error disposing system {system.GetType().Name}: {ex.Message}"); }
+            }
             _systems.Clear();
             _updateSystems.Clear();
             _drawSystems.Clear();

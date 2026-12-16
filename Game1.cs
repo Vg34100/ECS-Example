@@ -272,6 +272,21 @@ namespace ECS_Base
             _restartedSinceDraw = true;
             afterRestart?.Invoke(_world);
             System.Console.WriteLine($"[restart] {restartTimer.ElapsedMilliseconds} ms");
+            if (_playtest != null && _playtest.Options.GpuCensus) LogGpuCensus();
+        }
+
+        private int _restartCount;
+        private float _forcedRestartClock;
+
+        /// <summary>Restart-leak measurement (--gpu-census / --restart-every): live GPU objects right after a restart,
+        /// first as they are (undisposed garbage included), then after a GC (what is really kept alive).</summary>
+        private void LogGpuCensus()
+        {
+            _restartCount++;
+            var raw = GraphicsResourceCensus.Count(GraphicsDevice, collectFirst: false);
+            var kept = GraphicsResourceCensus.Count(GraphicsDevice, collectFirst: true);
+            System.Console.WriteLine($"[gpu] restart {_restartCount} undisposed: {GraphicsResourceCensus.Format(raw)}");
+            System.Console.WriteLine($"[gpu] restart {_restartCount} after GC: {GraphicsResourceCensus.Format(kept)}");
         }
 
         /// <summary>
@@ -412,6 +427,15 @@ namespace ECS_Base
 
         protected override void Update(GameTime gameTime)
         {
+            if (_playtest != null && _playtest.Options.RestartEvery > 0)
+            {
+                _forcedRestartClock += PlaytestSession.StepSeconds;
+                if (_forcedRestartClock >= _playtest.Options.RestartEvery)
+                {
+                    _forcedRestartClock = 0f;
+                    _restartRequested = true;
+                }
+            }
             if (_restartRequested)
             {
                 _restartRequested = false;

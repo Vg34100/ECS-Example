@@ -282,8 +282,15 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// Draws the ambient field over the darkness (world overlay, before the gameplay FX): 1-world-pixel points, a
     /// soft additive halo on the glowing kinds. Runs only in styled art and in a run (the field lives per world).
     /// </summary>
-    public sealed class DigAmbientSystem
+    public sealed class DigAmbientSystem : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _batch?.Dispose();
+            _halo?.Dispose();
+        }
+
         private readonly SpriteBatch _batch;
         private readonly CameraSystem _camera;
         private readonly Texture2D _pixel;
@@ -296,8 +303,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         {
             _batch = new SpriteBatch(device);
             _camera = camera;
-            _pixel = new Texture2D(device, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(device);
             const int size = 9;
             var data = new Color[size * size];
             for (int y = 0; y < size; y++)
