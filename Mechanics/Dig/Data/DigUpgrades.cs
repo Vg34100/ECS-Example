@@ -35,8 +35,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>SCANNER rank: picks the row of <see cref="DigToolTuning.Scanner"/>.</summary>
         public int ScannerRank;
         public int CarryCap = 150;
-        public int Bombs = 2;
-        public int BombRadius = 11;
+        /// <summary>CHARGE RACK rank: picks the row of <see cref="DigToolTuning.Bombs"/>.</summary>
+        public int BombRank;
         public float RelayRate = 0.75f;
         /// <summary>Extra drill fuel tank (FUEL TANK upgrade), added to <see cref="DigShiftRules.FuelTank"/> in a shift.</summary>
         public float FuelTankBonus;
@@ -70,8 +70,8 @@ namespace ECS_Base.Mechanics.Dig.Data
                 Apply = (l, r) => l.GrappleRank = r },
             new DigUpgrade { Id = "satchel", Name = "ORE SATCHEL", Description = "Satchel holds +600 gold a shift per rank", Costs = new[] { 150, 350, 700 },
                 Apply = (l, r) => l.CarryCap += 100 * r },
-            new DigUpgrade { Id = "bombs", Name = "CHARGE RACK", Description = "+2 bombs per run, bigger blast", License = DigLicense.Bombs, Costs = new[] { 120, 280, 550 },
-                Apply = (l, r) => { l.Bombs += 2 * r; l.BombRadius += 2 * r; } },
+            new DigUpgrade { Id = "bombs", Name = "CHARGE RACK", Description = "+2 bombs per run and a bigger blast per rank", License = DigLicense.Bombs, Costs = new[] { 120, 280, 550 },
+                Apply = (l, r) => l.BombRank = r },
             new DigUpgrade { Id = FuelTankId, Name = "FUEL TANK", Description = $"+{(int)FuelPerRank} drill fuel per rank", License = DigLicense.Drill, Costs = new[] { 150, 320, 600 },
                 Apply = (l, r) => l.FuelTankBonus += FuelPerRank * r },
             new DigUpgrade { Id = "scanner", Name = "SCANNER", Description = "Rank 1: wider ping. 2: longer ping. 3: compass to the lift and relic", License = DigLicense.Scanner, Costs = new[] { 150, 320, 650 },

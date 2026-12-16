@@ -189,7 +189,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
         /// <summary>This frame's tool actions (held / just pressed) and which device fired them.</summary>
         public struct DigToolInput
         {
-            public bool DigHeld, DigPressed, DrillHeld, GrappleHeld, GrapplePressed, BombPressed, ScanPressed;
+            public bool DigHeld, DigPressed, DrillHeld, GrappleHeld, GrapplePressed, BombHeld, BombPressed, ScanPressed;
             /// <summary>An aimed action came from a keyboard key (aim with the movement keys).</summary>
             public bool KeyAimed;
             /// <summary>An aimed action came from a mouse button (aim at the cursor).</summary>
@@ -209,6 +209,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 DrillHeld = Down(DigControls.Drill),
                 GrappleHeld = Down(DigControls.Grapple),
                 GrapplePressed = Down(DigControls.Grapple) && !Was(DigControls.Grapple),
+                BombHeld = Down(DigControls.Bomb),
                 BombPressed = Down(DigControls.Bomb) && !Was(DigControls.Bomb),
                 ScanPressed = Down(DigControls.Scan) && !Was(DigControls.Scan),
             };
@@ -293,21 +294,21 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
             }
 
-            // Bomb.
+            // Bomb: press to aim (the arc and blast ring show), let go to throw; a tap throws at once.
             if (tools.BombPressed)
             {
                 if (!DigLicenses.Allows(player.Licenses, DigToolType.Bomb)) DigLicenseNotices.Locked(world, DigLicense.Bombs);
-                else if (player.BombCooldown <= 0f)
-                {
-                    if (player.Bombs > 0)
-                    {
-                        SpawnBomb(world, playerEntity, position, collider, player);
-                        player.Bombs--;
-                        Console.WriteLine($"[dig-tool] bomb thrown, {player.Bombs} left");
-                    }
-                    else DigFeedbackUtils.Announce(world, "NO BOMBS LEFT  -  SHOPS SELL BOMB PACKS");
-                    player.BombCooldown = 0.35f;
-                }
+                else if (player.Bombs <= 0) DigFeedbackUtils.Announce(world, "NO BOMBS LEFT  -  SHOPS SELL BOMB PACKS");
+                else player.BombAiming = true;
+            }
+            if (player.BombAiming && (!DigLicenses.Allows(player.Licenses, DigToolType.Bomb) || player.Bombs <= 0)) player.BombAiming = false;
+            if (player.BombAiming && !tools.BombHeld && player.BombCooldown <= 0f)
+            {
+                player.BombAiming = false;
+                SpawnBomb(world, playerEntity, position, collider, player);
+                player.Bombs--;
+                player.BombCooldown = DigToolTuning.BombCooldown;
+                Console.WriteLine($"[dig-tool] bomb thrown, {player.Bombs} left");
             }
 
             // Scanner.
@@ -332,12 +333,19 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private static void SpawnBomb(World world, Entity owner, PositionComponent position, ColliderComponent collider, DigPlayerComponent player)
         {
             var bomb = world.CreateEntity();
-            Vector2 center = GetPlayerCenter(position, collider) + (player.AimDirection * 6f);
-            Vector2 throwVelocity = new Vector2(player.AimDirection.X * 42f, (player.AimDirection.Y * 28f) - 16f);
-            world.AddComponent(bomb, new PositionComponent(center.X - 2f, center.Y - 2f));
-            world.AddComponent(bomb, new ColliderComponent(new Rectangle(0, 0, 4, 4), ColliderComponent.ColliderType.Dynamic));
-            world.AddComponent(bomb, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(32, 32, 32), new Vector2(4, 4)));
-            world.AddComponent(bomb, new DigBombComponent(1.1f, player.BombRadius, owner, throwVelocity));
+            Vector2 aim = player.AimDirection.LengthSquared() > 0.0001f ? Vector2.Normalize(player.AimDirection) : new Vector2(player.Facing, 0f);
+            Vector2 start = DigBlast.ThrowStart(GetPlayerCenter(position, collider), aim);
+            world.AddComponent(bomb, new PositionComponent(start.X, start.Y));
+            world.AddComponent(bomb, new ColliderComponent(new Rectangle(0, 0, DigBlast.BombSize, DigBlast.BombSize), ColliderComponent.ColliderType.Dynamic));
+            world.AddComponent(bomb, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(32, 32, 32), new Vector2(DigBlast.BombSize, DigBlast.BombSize)));
+            world.AddComponent(bomb, new DigBombComponent(DigToolTuning.BombFuse, player.BombRadius, owner, DigBlast.ThrowVelocity(aim), player.BombDamage));
+        }
+
+        /// <summary>Where a bomb thrown now goes (centre each frame) and where it blows: the aim preview (DigBombRenderSystem).</summary>
+        public static Vector2 PredictThrow(in DigWorldComponent map, PositionComponent position, ColliderComponent collider, DigPlayerComponent player, List<Vector2> path)
+        {
+            Vector2 aim = player.AimDirection.LengthSquared() > 0.0001f ? Vector2.Normalize(player.AimDirection) : new Vector2(player.Facing, 0f);
+            return DigBlast.Predict(map, DigBlast.ThrowStart(GetPlayerCenter(position, collider), aim), DigBlast.ThrowVelocity(aim), DigToolTuning.BombFuse, path);
         }
 
         /// <summary>The hitbox's true centre (pixel edges: a 6 px wide box at x spans x..x+6, centre x+3).</summary>

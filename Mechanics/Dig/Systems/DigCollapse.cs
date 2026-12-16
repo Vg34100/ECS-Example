@@ -199,11 +199,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
             int cap = DigStressTable.PillarDepth, rowCap = DigStressTable.RowCap;
             for (int x = x0; x <= x1; x++)
             {
-                int prev = DownRun(cells, W, H, x, y1 + 1);
+                int prev = DownRun(cells, flags, W, H, x, y1 + 1, out bool hang);
                 for (int y = y1; y >= y0; y--)
                 {
                     byte c = cells[y * W + x];
-                    int run = c == 0 ? 0 : DigStressTable.IsAnchor((DigCellType)c) ? cap : Math.Min(cap, prev + 1);
+                    if (c == 0) hang = false;
+                    int run = c == 0 ? 0 : DigStressTable.IsAnchor((DigCellType)c) ? cap : RunOver(prev, flags[y * W + x], ref hang);
                     s.Down[(y - y0) * w + (x - x0)] = (byte)run;
                     prev = run;
                 }
@@ -316,7 +317,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                             int local = (y - y0) * w + (x - x0);
                             int layer = Math.Min(rowCap, s.Up[local] + Math.Min(rowCap, (int)s.Down[local]) - 1);
                             bool loose = (flags[i] & DigCollapseState.Loose) != 0;
-                            over = stress[i] > DigStressTable.Span((DigCellType)c, layer, loose);
+                            float span = DigStressTable.Span((DigCellType)c, layer, loose);
+                            if ((flags[i] & DigCollapseState.Shaken) != 0) span *= DigStressTable.BlastSpanScale; // fractured by a bomb
+                            over = stress[i] > span;
                         }
                     }
                     if (over) { if (runStart < 0) runStart = y; continue; }
@@ -332,18 +335,43 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
         }
 
-        private static int DownRun(byte[] cells, int W, int H, int x, int y)
+        /// <summary>
+        /// Solid run of a cell over a cell with run <paramref name="below"/>. A cell a bomb fractured
+        /// (<see cref="DigCollapseState.Shaken"/>) adds nothing to the run and, when it is not itself on ground, leaves
+        /// the rest of its solid stretch above it hanging (<paramref name="hang"/>: never deep enough to count as ground).
+        /// So a pillar whose foot was blasted away stops holding up what hangs from it, however tall what is left.
+        /// </summary>
+        private static int RunOver(int below, byte flags, ref bool hang)
         {
-            int cap = DigStressTable.PillarDepth, count = 0;
-            for (int yy = y; count < cap; yy++)
+            int cap = DigStressTable.PillarDepth;
+            if ((flags & DigCollapseState.Shaken) != 0)
             {
-                if (yy >= H) return cap; // the map floor holds
-                byte c = cells[yy * W + x];
-                if (c == 0) return count;
-                if (DigStressTable.IsAnchor((DigCellType)c)) return cap;
-                count++;
+                if (below >= cap && !hang) return cap;
+                hang = true;
+                return Math.Min(below, cap - 1);
             }
-            return cap;
+            int run = Math.Min(cap, below + 1);
+            return hang ? Math.Min(run, cap - 1) : run;
+        }
+
+        private static int DownRun(byte[] cells, byte[] flags, int W, int H, int x, int y, out bool hang)
+        {
+            int cap = DigStressTable.PillarDepth;
+            hang = false;
+            // Walk down to the end of the solid run (far enough to know), then fold it back up with RunOver.
+            int end = y, counted = 0, bottom;
+            for (; ; end++)
+            {
+                if (end >= H) { bottom = cap; break; } // the map floor holds
+                byte c = cells[end * W + x];
+                if (c == 0) { bottom = 0; break; }
+                if (DigStressTable.IsAnchor((DigCellType)c)) { bottom = cap; break; }
+                if ((flags[end * W + x] & DigCollapseState.Shaken) == 0 && ++counted > cap) { bottom = cap; break; } // deep enough
+                if (end - y > 4 * cap) { bottom = cap; break; }
+            }
+            int run = bottom;
+            for (int yy = end - 1; yy >= y; yy--) run = RunOver(run, flags[yy * W + x], ref hang);
+            return run;
         }
 
         private static int UpRun(byte[] cells, int W, int x, int y)
@@ -490,6 +518,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     target.WarningScale = Math.Min(target.WarningScale, scale);
                 }
                 foreach (int i in component) { target.Cells.Add(i); state.Owner[i] = target; }
+                if (!target.FromBlast && state.RecentBlasts.Count > 0)
+                    target.FromBlast = component.Any(i =>
+                    {
+                        float x = i % W, y = i / W;
+                        foreach (var b in state.RecentBlasts)
+                            if ((x - b.Center.X) * (x - b.Center.X) + (y - b.Center.Y) * (y - b.Center.Y) <= b.Radius * b.Radius) return true;
+                        return false;
+                    });
             }
 
             foreach (var group in state.Pending) group.FireAt = FireTime(group, state.LoadBearing);
@@ -519,8 +555,62 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     continue;
                 }
                 foreach (int i in group.Cells) state.Owner.Remove(i);
+                ReleaseHangers(map, state, group.Cells);
                 state.Pending.Remove(group);
                 state.CollapsesFired++;
+            }
+        }
+
+        /// <summary>
+        /// Rock touching a group that just fell, which had no support path even when the map was made (a settled
+        /// overhang beyond <see cref="DigStressTable.MaxCost"/>), loses its tolerance: what hung from the fallen rock
+        /// follows it down instead of floating.
+        /// </summary>
+        private static void ReleaseHangers(in DigWorldComponent map, DigCollapseState state, List<int> fell)
+        {
+            int W = map.Width, n = map.Cells.Length;
+            foreach (int i in fell)
+            {
+                int x = i % W;
+                foreach (int nb in new[] { i - W, i + W, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1 })
+                    if (nb >= 0 && nb < n && map.Cells[nb] != 0 && state.Baseline[nb] >= DigCollapseState.Unsupported) state.Baseline[nb] = 0;
+            }
+        }
+
+        /// <summary>
+        /// After a shake: rock connected to the shaken box that had no support path even as made (baseline Unsupported:
+        /// a settled overhang) loses its tolerance too, so a slab whose pillar was blasted falls as one piece instead of
+        /// leaving its far end floating. Bounded flood (<see cref="DigStressTable.BlastReleaseCells"/>).
+        /// </summary>
+        private static void ReleaseUnsupportedFrom(ref DigWorldComponent map, DigCollapseState state, int x0, int y0, int x1, int y1)
+        {
+            int W = map.Width, n = map.Cells.Length, budget = DigStressTable.BlastReleaseCells;
+            var queue = new Queue<int>();
+            var seen = new HashSet<int>();
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    int i = y * W + x;
+                    if (map.Cells[i] != 0 && state.Stress[i] != 0 && seen.Add(i)) queue.Enqueue(i);
+                }
+            while (queue.Count > 0 && budget > 0)
+            {
+                int i = queue.Dequeue();
+                int x = i % W;
+                foreach (int nb in new[] { i - W, i + W, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1 })
+                {
+                    if (nb < 0 || nb >= n || map.Cells[nb] == 0 || !seen.Add(nb)) continue;
+                    // Walk through rock that hangs within reach of support (it fails or holds on its own), stop at rock
+                    // that stands on ground (stress 0: thick rock, the rest of the map).
+                    if (state.Stress[nb] == 0) continue;
+                    if (state.Baseline[nb] >= DigCollapseState.Unsupported)
+                    {
+                        state.Baseline[nb] = 0;
+                        map.MarkSettle(nb % W, nb / W);
+                    }
+                    queue.Enqueue(nb);
+                    budget--;
+                }
             }
         }
 
@@ -533,12 +623,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 if (!state.SeenExplosions.Add(e.Id)) continue;
                 var blast = world.GetComponent<ExplosionComponent>(e);
-                Shake(ref map, state, blast.Center, blast.MaxRadius * DigStressTable.BlastShakeRadii);
+                Shake(ref map, state, blast.Center, blast.MaxRadius * DigStressTable.BlastShakeRadii, blast.MaxRadius * DigStressTable.BlastWeakenRadii);
             }
+            state.RecentBlasts.RemoveAll(b => state.Time - b.Time > DigStressTable.BlastMarkTime);
         }
 
-        /// <summary>A bomb's shock: cells in the disc lose their settled tolerance, their chunks get re-checked, and cracking groups in reach fall soon.</summary>
-        public static void Shake(ref DigWorldComponent map, DigCollapseState state, Vector2 center, float radius)
+        /// <summary>
+        /// A bomb's shock: cells in the disc lose their settled tolerance, cells within <paramref name="weakenRadius"/>
+        /// are fractured (<see cref="DigCollapseState.Shaken"/>: shorter span), their chunks get re-checked, and
+        /// cracking groups in reach fall soon. Groups that fail in reach over the next moments are marked as the bomb's.
+        /// </summary>
+        public static void Shake(ref DigWorldComponent map, DigCollapseState state, Vector2 center, float radius, float weakenRadius = 0f)
         {
             if (!state.Initialized || state.Baseline == null) return;
             int W = map.Width, H = map.Height;
@@ -549,8 +644,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 for (int x = x0; x <= x1; x++)
                 {
                     float dx = x - center.X, dy = y - center.Y;
-                    if (dx * dx + dy * dy <= r2) state.Baseline[y * W + x] = 0;
+                    float d2 = dx * dx + dy * dy;
+                    if (d2 > r2) continue;
+                    int i = y * W + x;
+                    state.Baseline[i] = 0;
+                    if (d2 <= weakenRadius * weakenRadius && map.Cells[i] != 0) state.Flags[i] |= DigCollapseState.Shaken;
                 }
+            state.RecentBlasts.Add((center, radius, state.Time));
+            ReleaseUnsupportedFrom(ref map, state, x0, y0, x1, y1);
             int size = DigWorldComponent.ChunkSize;
             for (int cy = y0 / size; cy <= y1 / size; cy++)
                 for (int cx = x0 / size; cx <= x1 / size; cx++)
@@ -559,6 +660,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 if (!group.Cells.Any(i => { float dx = i % W - center.X, dy = i / W - center.Y; return dx * dx + dy * dy <= r2; })) continue;
                 group.Blasted = true;
+                group.FromBlast = true;
                 group.BlastFireAt = Math.Min(group.BlastFireAt <= 0f ? float.MaxValue : group.BlastFireAt, state.Time + DigStressTable.BlastWarning);
                 group.FireAt = Math.Min(group.FireAt, group.BlastFireAt);
             }

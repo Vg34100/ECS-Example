@@ -209,7 +209,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.RemoveEntity(e);
                 var at = new Vector2(pb.Center.X, pb.Center.Y);
                 DigFeedbackUtils.TriggerRewardBurst(world, at, pickup.Kind == DigPickupKind.Fuel ? new Color(120, 230, 255) : new Color(255, 140, 80), 8);
-                DigFeedbackUtils.Announce(world, pickup.Kind == DigPickupKind.Fuel ? $"FUEL +{(int)pickup.Amount}" : "+1 BOMB CHARGE");
+                DigFeedbackUtils.Announce(world, pickup.Kind == DigPickupKind.Fuel ? $"FUEL +{(int)pickup.Amount}" : $"BOMBS +{Math.Max(1, (int)pickup.Amount)}");
             }
         }
 

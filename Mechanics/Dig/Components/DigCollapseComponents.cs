@@ -50,6 +50,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public bool Creaked;
         public bool Blasted;
         public float BlastFireAt;
+        /// <summary>A bomb brought this down (it was in a blast's reach): the slab's outline flickers before it drops (DigBombRenderSystem).</summary>
+        public bool FromBlast;
 
         public float Progress(float now) => FireAt <= Start ? 1f : System.Math.Clamp((now - Start) / (FireAt - Start), 0f, 1f);
     }
@@ -58,12 +60,14 @@ namespace ECS_Base.Mechanics.Dig.Components
     /// Per-map stress bookkeeping. <see cref="Stress"/> per cell: 255 air, 254 solid with no support path, else the
     /// sideways distance (px) to the nearest grounded column. <see cref="Baseline"/>: the stress a cell had when the
     /// map was made (it holds up to that; 0 for rubble and anything a bomb shook). <see cref="Flags"/>:
-    /// <see cref="Loose"/> (rubble that fell and landed: weaker).
+    /// <see cref="Loose"/> (rubble that fell and landed: weaker), <see cref="Shaken"/> (fractured by a bomb: its span is
+    /// cut to <see cref="Data.DigStressTable.BlastSpanScale"/>).
     /// </summary>
     public sealed class DigCollapseState
     {
         public const byte Air = 255, Unsupported = 254;
         public const byte Loose = 2;
+        public const byte Shaken = 4;
 
         /// <summary>The map these arrays belong to (a new map array = start over).</summary>
         public byte[] Cells;
@@ -78,6 +82,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public readonly List<DigPendingCollapse> Pending = new List<DigPendingCollapse>();
         public readonly Dictionary<int, DigPendingCollapse> Owner = new Dictionary<int, DigPendingCollapse>();
         public readonly HashSet<int> SeenExplosions = new HashSet<int>();
+        /// <summary>Recent blasts (centre, reach, time): new failing groups in reach are marked <see cref="DigPendingCollapse.FromBlast"/>.</summary>
+        public readonly List<(Microsoft.Xna.Framework.Vector2 Center, float Radius, float Time)> RecentBlasts = new();
         /// <summary>Cells the last tick's stress pass looked at (0 = nothing changed: a still map costs nothing).</summary>
         public int LastRecomputeCells;
         public int BodiesSpawned;

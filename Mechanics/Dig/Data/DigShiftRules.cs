@@ -60,8 +60,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         public const float CanisterFuel = 35f;
         public const float ShopCanisterFuel = 60f;
         public const int ShopCanisterCost = 12;
-        // Bomb charges: the loadout's bombs at the start, +1 per charge found, +3 per shop pack.
-        public const int BombChargePickup = 1;
+        // Bomb charges: the loadout's bombs at the start (DigToolTuning.Bombs), +2 per charge found (1 before 2026-12-15), +3 per shop pack.
+        public const int BombChargePickup = 2;
         // Station heal.
         public const int HealCost = 15;
         public const float HealAmount = 1f;

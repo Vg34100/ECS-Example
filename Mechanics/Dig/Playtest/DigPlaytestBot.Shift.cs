@@ -47,6 +47,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             }
             if (screen.Paused || level.Leaving) return;
             if (_name == "thief") { (_thief ??= new DigThiefBot()).Step(world, time - _levelStart, dt, input); return; }
+            if (_name.StartsWith("bombs-")) { (_bombs ??= new DigBombBot(_name)).Step(world, time - _levelStart, dt, input); return; }
 
             if (level.PanelOpen)
             {

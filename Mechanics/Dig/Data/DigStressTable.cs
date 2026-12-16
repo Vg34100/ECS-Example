@@ -85,10 +85,18 @@ namespace ECS_Base.Mechanics.Dig.Data
         public const float AddedWarning = 0.35f;
         /// <summary>Loose rubble sliding off an edge.</summary>
         public const float LooseWarning = 0.12f;
-        /// <summary>A bomb within reach cuts any warning down to this.</summary>
-        public const float BlastWarning = 0.3f;
+        /// <summary>A bomb within reach cuts any warning down to this (0.3 s before 2026-12-15: too quick to read).</summary>
+        public const float BlastWarning = 0.6f;
         /// <summary>Bombs shake settled rock loose (it loses its starting tolerance) out to this many blast radii.</summary>
         public const float BlastShakeRadii = 2.5f;
+        /// <summary>Rock within this many blast radii is fractured: its span is cut to <see cref="BlastSpanScale"/>, so a
+        /// bomb in a ceiling or beside an overhang reliably brings the rock over it down (2026-12-15, untuned).</summary>
+        public const float BlastWeakenRadii = 1.6f;
+        public const float BlastSpanScale = 0.6f;
+        /// <summary>For this long after a blast, rock that starts to fail in its reach counts as the bomb's (telegraphed outline).</summary>
+        public const float BlastMarkTime = 3f;
+        /// <summary>At most this many settled-but-unsupported cells connected to a blast lose their tolerance with it (DigCollapse.Shake).</summary>
+        public const int BlastReleaseCells = 6000;
 
         public static float Warning(int cells, float scale) => Math.Clamp(WarningMin + cells * WarningPerCell, WarningMin, WarningMax) * scale;
 
@@ -109,8 +117,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         public const float PlayerHurtMomentum = 2500f;
         /// <summary>Momentum for the heavy hit (2 HP).</summary>
         public const float PlayerHeavyMomentum = 9000f;
-        public const float EnemyMomentumPerDamage = 600f;
-        public const int MinEnemyMass = 6;
+        /// <summary>Rock is a weapon (2026-12-15: 600 / 6 before; a 20-cell slab at 100 px/s now deals 8, enough for any guard).</summary>
+        public const float EnemyMomentumPerDamage = 250f;
+        public const int MinEnemyMass = 4;
 
         /// <summary>0 (pebbles), 1 or 2 HP from a body of <paramref name="mass"/> cells hitting at <paramref name="speed"/> px/s.</summary>
         public static float PlayerDamage(int mass, float speed)

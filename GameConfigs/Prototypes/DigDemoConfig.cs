@@ -158,6 +158,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             game.WorldOverlaySystems.Add(new DigCrackOverlaySystem(game.GraphicsDevice, cameraSystem)); // dig progress cracks, under the darkness
             game.WorldOverlaySystems.Add(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem));
             game.WorldOverlaySystems.Add(new ECS_Base.Mechanics.Dig.Presentation.DigGlowRenderSystem(game.GraphicsDevice, cameraSystem));
+            game.WorldOverlaySystems.Add(new ECS_Base.Mechanics.Dig.Presentation.DigBombRenderSystem(game.GraphicsDevice, cameraSystem)); // bomb arc, blast ring, nuggets, blast cave-in outline
             game.WorldOverlaySystems.Add(new ECS_Base.Mechanics.Dig.Presentation.DigAmbientSystem(game.GraphicsDevice, cameraSystem)); // ambient motes / drips / glow (ambient:)
             game.WorldOverlaySystems.Add(new DigFxRenderSystem(game.GraphicsDevice, cameraSystem));
             game.ScreenOverlaySystems.Add(new DigScreenRenderSystem(game.GraphicsDevice, game.Content, meta));

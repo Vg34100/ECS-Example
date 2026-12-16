@@ -63,6 +63,10 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float GrappleRange;
         public int DrillRadius;
         public int BombRadius;
+        /// <summary>Damage a bomb deals to every creature in its blast (CHARGE RACK rank, DigToolTuning.Bombs).</summary>
+        public float BombDamage;
+        /// <summary>BOMB is held: the throw arc shows; letting go throws (a tap throws at once).</summary>
+        public bool BombAiming;
         public float PreviousVelocityY;
         public float FallDamageThreshold;
         public float GrapplePullSpeed;
@@ -194,7 +198,9 @@ namespace ECS_Base.Mechanics.Dig.Components
             GrappleAnchor = Vector2.Zero;
             GrappleRange = DigToolTuning.Grapple[0].Range;
             DrillRadius = 3;
-            BombRadius = 11;
+            BombRadius = DigToolTuning.Bombs[0].Radius;
+            BombDamage = DigToolTuning.Bombs[0].Damage;
+            BombAiming = false;
             PreviousVelocityY = 0f;
             FallDamageThreshold = 135f; // legacy (speed-based, old gravity); falls now use FallDamageHeight
             GrapplePullSpeed = 155f;
@@ -208,7 +214,7 @@ namespace ECS_Base.Mechanics.Dig.Components
             DrillCutsStone = false;
             LanternRadius = 46f;
             CarryCap = 150;
-            Bombs = 2;
+            Bombs = DigToolTuning.Bombs[0].Charges;
             Supports = ECS_Base.Mechanics.Dig.Data.DigStressTable.StartingSupports;
             RelayRate = 0.75f;
             SecondWind = false;

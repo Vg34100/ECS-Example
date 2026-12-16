@@ -40,6 +40,22 @@ namespace ECS_Base.Mechanics.Dig.Data
         }
     }
 
+    /// <summary>Bomb numbers at one CHARGE RACK rank.</summary>
+    public readonly struct DigBombTier
+    {
+        /// <summary>Blast radius (px): everything but bedrock inside it is cleared, ore drops as nuggets.</summary>
+        public readonly int Radius;
+        /// <summary>Bombs at the start of a run.</summary>
+        public readonly int Charges;
+        /// <summary>Damage to every creature in the blast.</summary>
+        public readonly float Damage;
+
+        public DigBombTier(int radius, int charges, float damage)
+        {
+            Radius = radius; Charges = charges; Damage = damage;
+        }
+    }
+
     /// <summary>
     /// Tool tuning by upgrade rank (2026-12-15, untuned). The grapple used to be one fixed kit: 110 px range
     /// (+28 per GRAPPLE CABLE rank), reel 125 px/s, swing 260 px/s², speed cap 230 px/s, no cooldown.
@@ -68,6 +84,45 @@ namespace ECS_Base.Mechanics.Dig.Data
             new DigScannerTier(range: 280f, duration: 7f, cooldown: 12f, compass: false), // 2: duration
             new DigScannerTier(range: 280f, duration: 7f, cooldown: 12f, compass: true),  // 3: passive compass
         };
+
+        /// <summary>
+        /// Index = CHARGE RACK rank (2026-12-15 "bombs worth using", untuned). Before: 11 px radius (+2 per rank),
+        /// 2 bombs a run (+2 per rank), 6 damage, and the blast destroyed any ore it touched.
+        /// </summary>
+        public static readonly DigBombTier[] Bombs =
+        {
+            new DigBombTier(radius: 16, charges: 4, damage: 8f),   // base
+            new DigBombTier(radius: 18, charges: 6, damage: 9f),   // 1
+            new DigBombTier(radius: 20, charges: 8, damage: 10f),  // 2
+            new DigBombTier(radius: 23, charges: 10, damage: 12f), // 3
+        };
+
+        // ---- bomb throw and fuse (px, px/s, px/s², s) ----
+        /// <summary>Fuse from the throw to the blast.</summary>
+        public const float BombFuse = 1.4f;
+        /// <summary>The bomb blinks hot for the last part of its fuse.</summary>
+        public const float BombHotFuse = 0.6f;
+        /// <summary>The blast radius ring shows for the last part of the fuse.</summary>
+        public const float BombRingFuse = 0.7f;
+        /// <summary>Throw speed along the aim, plus a lift upward so a level throw still arcs.</summary>
+        public const float BombThrowSpeed = 110f, BombThrowLift = 40f;
+        public const float BombGravity = 260f, BombMaxFall = 200f;
+        /// <summary>Speed kept on a wall hit (sideways: a bomb thrown at a wall drops at its foot instead of bouncing back at you) and a floor bounce (upward).</summary>
+        public const float BombWallBounce = 0.05f, BombFloorBounce = 0.2f;
+        /// <summary>Sideways speed kept per frame rolling on a floor.</summary>
+        public const float BombRollFriction = 0.82f;
+        /// <summary>Wait between throws.</summary>
+        public const float BombCooldown = 0.35f;
+
+        // ---- ore knocked loose by a blast (nuggets) ----
+        /// <summary>Ore cells in a blast are grouped into one nugget per square of this many px (same ore only).</summary>
+        public const int NuggetGrid = 4;
+        /// <summary>Nuggets fly out from the blast at up to this speed (plus <see cref="NuggetLift"/> upward).</summary>
+        public const float NuggetSpray = 40f, NuggetLift = 30f, NuggetGravity = 300f, NuggetMaxFall = 200f;
+        /// <summary>After this long a nugget is pulled to a miner within <see cref="NuggetMagnetRadius"/> (through rock) and taken at <see cref="NuggetTakeRadius"/>.</summary>
+        public const float NuggetPickupDelay = 0.35f, NuggetMagnetRadius = 40f, NuggetMagnetSpeed = 170f, NuggetTakeRadius = 6f;
+
+        public static DigBombTier BombAt(int rank) => Bombs[Math.Clamp(rank, 0, Bombs.Length - 1)];
 
         public static DigGrappleTier GrappleAt(int rank) => Grapple[Math.Clamp(rank, 0, Grapple.Length - 1)];
         public static DigScannerTier ScannerAt(int rank) => Scanner[Math.Clamp(rank, 0, Scanner.Length - 1)];
