@@ -108,13 +108,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             // The supply rack: wares paid from the banked haul (DigShopSystem's counter, priced from DigContractRules.Wares).
             var rack = DigContractRules.Rack(state);
-            for (int i = 0; i < rack.Count && i < rackSlots.Count; i++)
-                DigRunFactory.SpawnShopItem(world, rackSlots[i].X - 2, rackSlots[i].Y - 6, rack[i].Type, rack[i].Price);
-            if (rackSlots.Count > 0)
+            if (rackSlots.Count > 0 && rack.Count > 0)
             {
-                var lamp = world.CreateEntity();
-                world.AddComponent(lamp, new PositionComponent(rackSlots[rackSlots.Count / 2].X, rackSlots[0].Y - 14));
-                world.AddComponent(lamp, new LightSourceComponent(40f, 0.85f, 0.35f));
+                var wares = new List<(DigShopItemType, int)>();
+                for (int i = 0; i < rack.Count && i < rackSlots.Count; i++) wares.Add((rack[i].Type, rack[i].Price));
+                var floor = new Vector2((rackSlots[0].X + rackSlots[wares.Count - 1].X) / 2f, rackSlots[0].Y);
+                DigRunFactory.SpawnShopCounter(world, floor, wares, DigCounterKind.Rack);
             }
 
             DigRunFactory.AddRunHud(world, player);

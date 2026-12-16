@@ -17,9 +17,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// <summary>
     /// Terminals and shops. Surface lift: EXTRACT (bank 100%, objective reward, end the run; CONTRACT only once the
     /// quota is met). Relays: bank carried gold at their rate and iron at 100% without ending the run. Shops (nooks,
-    /// stations, DIVE, CONTRACT): the wares next to the counter, paid with carried gold (gold spent here is gold not
-    /// banked), browsed in the one shop panel (<see cref="DigShop"/>): interact opens it; up/down choose, confirm (or
-    /// interact, or a click on BUY) buys, back leaves.
+    /// stations, DIVE, CONTRACT): one counter each (<see cref="DigShopCounterComponent"/>) holding all its wares, paid
+    /// with carried gold (gold spent here is gold not banked), browsed in the one shop panel (<see cref="DigShop"/>):
+    /// interact at the counter opens it; up/down choose, confirm (or interact, or a click on BUY) buys, back leaves.
     /// </summary>
     public class DigShopSystem
     {
@@ -115,25 +115,28 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     if (buy && shopMenu.EntryEntityIds != null && shopMenu.SelectedIndex < shopMenu.EntryEntityIds.Length)
                     {
                         int targetId = shopMenu.EntryEntityIds[shopMenu.SelectedIndex];
-                        foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent, ShapeComponent>().ToList())
+                        foreach (var entity in world.Query<DigShopItemComponent>().ToList())
                         {
                             if (entity.Id != targetId)
                                 continue;
 
                             var item = world.GetComponent<DigShopItemComponent>(entity);
-                            var shape = world.GetComponent<ShapeComponent>(entity);
                             if (item.Purchased || !DigShopPayment.TryPay(world, ref player, item)) // CONTRACT pays from the bank
                                 DigFeedbackUtils.Announce(world, DigShop.StateText(DigShop.WareOffer(item, DigShopPayment.Balance(world, player), DigShopPayment.Currency(world))));
                             else
                             {
                                 item.Purchased = true;
                                 ApplyItem(ref player, ref stats, item.Type);
-                                shape.Color = GetItemColor(item.Type, true, false);
-                                DigFeedbackUtils.TriggerRewardBurst(world, GetEntityCenter(world, entity), GetItemColor(item.Type, false, false), 9);
+                                if (world.TryGetComponent<ShapeComponent>(entity, out var shape))
+                                {
+                                    shape.Color = GetItemColor(item.Type, true, false);
+                                    world.AddComponent(entity, shape);
+                                }
+                                if (world.HasComponent<PositionComponent>(entity))
+                                    DigFeedbackUtils.TriggerRewardBurst(world, world.GetComponent<PositionComponent>(entity).Value + new Vector2(2f, 2f), GetItemColor(item.Type, false, false), 9);
                                 world.AddComponent(playerEntity, player);
                                 world.AddComponent(playerEntity, stats);
                                 world.AddComponent(entity, item);
-                                world.AddComponent(entity, shape);
                                 RebuildShopMenu(world, ref shopMenu, playerBounds);
                             }
                             break;
@@ -145,22 +148,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 _previousKeyboard = keyboard;
                 _previousGamePad = gamePad;
                 return;
-            }
-
-            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent, ShapeComponent>().ToList())
-            {
-                var item = world.GetComponent<DigShopItemComponent>(entity);
-                var position = world.GetComponent<PositionComponent>(entity);
-                var collider = world.GetComponent<ColliderComponent>(entity);
-                var shape = world.GetComponent<ShapeComponent>(entity);
-                var bounds = DigWorldUtils.GetBounds(position, collider);
-                var interactionBounds = new Rectangle(bounds.X - 8, bounds.Y - 10, bounds.Width + 16, bounds.Height + 20);
-                bool near = interactionBounds.Intersects(playerBounds);
-
-                shape.Color = GetItemColor(item.Type, item.Purchased, near);
-
-                world.AddComponent(entity, item);
-                world.AddComponent(entity, shape);
             }
 
             // Banking wins over browsing: a relay in reach with something to bank (or the lift) takes the F press.
@@ -235,35 +222,40 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _previousGamePad = gamePad;
         }
 
-        private static List<Entity> GetNearbyShopItems(World world, Rectangle playerBounds)
+        /// <summary>The shop counter within reach of <paramref name="playerBounds"/> (the nearest one), if any.</summary>
+        public static bool TryNearCounter(World world, Rectangle playerBounds, out Entity counter)
         {
-            var anchorItems = new List<(Entity entity, Rectangle bounds)>();
-            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>().ToList())
+            counter = null;
+            float best = float.MaxValue;
+            foreach (var entity in world.Query<DigShopCounterComponent, PositionComponent, ColliderComponent>())
             {
                 var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
-                var interactionBounds = new Rectangle(bounds.X - 12, bounds.Y - 12, bounds.Width + 24, bounds.Height + 24);
-                if (interactionBounds.Intersects(playerBounds))
-                    anchorItems.Add((entity, bounds));
+                var reach = bounds;
+                reach.Inflate(DigShop.CounterReach, DigShop.CounterReach);
+                if (!reach.Intersects(playerBounds)) continue;
+                float d = Vector2.DistanceSquared(new Vector2(bounds.Center.X, bounds.Center.Y), new Vector2(playerBounds.Center.X, playerBounds.Center.Y));
+                if (d < best) { best = d; counter = entity; }
             }
+            return counter != null;
+        }
 
+        public static bool NearCounter(World world, Rectangle playerBounds) => TryNearCounter(world, playerBounds, out _);
+
+        /// <summary>Every ware on <paramref name="counter"/>, left to right.</summary>
+        public static List<Entity> WaresOn(World world, Entity counter)
+        {
             var items = new List<Entity>();
-            if (anchorItems.Count == 0)
-                return items;
-
-            var anchor = anchorItems[0].bounds;
-            foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent>().ToList())
-            {
-                var bounds = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(entity), world.GetComponent<ColliderComponent>(entity));
-                if (System.Math.Abs(bounds.Center.Y - anchor.Center.Y) <= 8 &&
-                    System.Math.Abs(bounds.Center.X - anchor.Center.X) <= 40)
-                {
-                    items.Add(entity);
-                }
-            }
-
-            items.Sort((a, b) => world.GetComponent<PositionComponent>(a).Value.X.CompareTo(world.GetComponent<PositionComponent>(b).Value.X));
+            if (counter == null) return items;
+            foreach (var entity in world.Query<DigShopItemComponent>())
+                if (world.GetComponent<DigShopItemComponent>(entity).CounterId == counter.Id) items.Add(entity);
+            items.Sort((a, b) => X(world, a).CompareTo(X(world, b)));
             return items;
         }
+
+        private static float X(World world, Entity e) => world.TryGetComponent<PositionComponent>(e, out var p) ? p.Value.X : e.Id;
+
+        private static List<Entity> GetNearbyShopItems(World world, Rectangle playerBounds) =>
+            TryNearCounter(world, playerBounds, out var counter) ? WaresOn(world, counter) : new List<Entity>();
 
         private static void RebuildShopMenu(World world, ref UISelectionMenuComponent menu, Rectangle playerBounds)
         {
@@ -287,14 +279,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
             menu.EntryEntityIds = ids.ToArray();
             menu.EntryIcons = icons.ToArray();
             menu.SelectedIndex = menu.Entries.Length == 0 ? 0 : System.Math.Clamp(menu.SelectedIndex, 0, menu.Entries.Length - 1);
-        }
-
-        private static Vector2 GetEntityCenter(World world, Entity entity)
-        {
-            var pos = world.GetComponent<PositionComponent>(entity);
-            var col = world.GetComponent<ColliderComponent>(entity);
-            var bounds = DigWorldUtils.GetBounds(pos, col);
-            return new Vector2(bounds.Center.X, bounds.Center.Y);
         }
 
         public static void ApplyItem(ref DigPlayerComponent player, ref StatsComponent stats, DigShopItemType type)

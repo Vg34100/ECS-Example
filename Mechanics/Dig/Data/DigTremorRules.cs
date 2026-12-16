@@ -149,7 +149,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>Front speed (px/s along the line to the lift): <see cref="FrontSpeedStart"/> up to <see cref="FrontSpeedEnd"/>
         /// over <see cref="FrontRamp"/> s. The miner walks 36 px/s, so it is outrun on foot but not while digging or detouring.</summary>
         public const float FrontSpeedStart = 7f, FrontSpeedEnd = 13f, FrontRamp = 60f;
-        /// <summary>The front starts this far behind the player (px), or at the far edge of the level if that is nearer.</summary>
+        /// <summary>The front starts this far above the player (px).</summary>
         public const float FrontStartGap = 150f;
         /// <summary>The front stops this short of the lift (px): the lift itself is never buried.</summary>
         public const float FrontStopShort = 36f;
@@ -186,20 +186,22 @@ namespace ECS_Base.Mechanics.Dig.Data
     }
 
     /// <summary>
-    /// Numbers for D "CAVE-IN" (DigTremorPressure.CaveIn). The front is a straight line across the whole level
-    /// (perpendicular to the main direction from the player to the lift, snapped to rows or columns). It starts
-    /// <see cref="CaveStartGap"/> px behind the player at <see cref="CaveSpeedStart"/> px/s and gains
-    /// <see cref="CaveAccel"/> px/s every second up to <see cref="CaveSpeedMax"/> (the miner walks 36 px/s). In the
-    /// <see cref="CavePourDepth"/> px behind the line rubble pours from the ceilings and real ceiling slabs drop;
-    /// <see cref="CaveSettleDepth"/> px behind it every open cell left is filled with rubble. Untuned first pass.
+    /// Numbers for D "CAVE-IN" (DigTremorPressure.CaveIn). The front is a whole row of the level coming down from the
+    /// top (the mine's roof caving in: always top to bottom, never sideways, 2026-12-16). It starts
+    /// <see cref="CaveStartGap"/> px above the player (or at the top of the level) at <see cref="CaveSpeedStart"/> px/s and
+    /// gains <see cref="CaveAccel"/> px/s every second up to <see cref="CaveSpeedMax"/>. In the
+    /// <see cref="CavePourDepth"/> px above the line rubble pours from the ceilings and real ceiling slabs drop;
+    /// <see cref="CaveSettleDepth"/> px above it every open cell left is filled with rubble. The line stops
+    /// <see cref="CaveStopShort"/> px above the lift floor (lifts sit in the bottom row of rooms). Speeds are kept under
+    /// a known-route player's descent on real generated levels (DigPolish3Tests).
     /// </summary>
     public static class DigCaveInRules
     {
         /// <summary>Front speed (px/s): start, gain per second, cap.</summary>
-        public const float CaveSpeedStart = 4f, CaveAccel = 0.35f, CaveSpeedMax = 30f;
+        public const float CaveSpeedStart = 3f, CaveAccel = 0.1f, CaveSpeedMax = 16f;
         /// <summary>A front this far behind the player (px) moves <see cref="CaveCatchUpFactor"/>x faster, so it never drops out of the level's story.</summary>
         public const float CaveCatchUpGap = 220f, CaveCatchUpFactor = 2.5f;
-        /// <summary>The front starts this far behind the player (px), or at the far edge of the level if that is nearer.</summary>
+        /// <summary>The front starts this far above the player (px).</summary>
         public const float CaveStartGap = 140f;
         /// <summary>The front stops this short of the lift (px): the lift and its bay are never buried.</summary>
         public const float CaveStopShort = 40f;
@@ -232,7 +234,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>HUD: the distance turns urgent under this many px; the gauge is full at <see cref="CaveGaugeRange"/>.</summary>
         public const float CaveCloseDistance = 64f, CaveGaugeRange = 240f;
         /// <summary>HUD speed chevrons: 1 below <see cref="CaveSpeedTier2"/> px/s, 2 below <see cref="CaveSpeedTier3"/>, else 3.</summary>
-        public const float CaveSpeedTier2 = 12f, CaveSpeedTier3 = 22f;
+        public const float CaveSpeedTier2 = 8f, CaveSpeedTier3 = 15f;
 
         /// <summary>Front speed <paramref name="since"/> s after the rock started falling (no catch-up).</summary>
         public static float Speed(float since) => Math.Min(CaveSpeedMax, CaveSpeedStart + CaveAccel * Math.Max(0f, since));
@@ -254,16 +256,13 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>The front's position after a frame (never closer than <see cref="CaveStopShort"/> to the lift).</summary>
         public static float Advance(float front, float since, float gap, float dt) => Math.Min(-CaveStopShort, front + Speed(since, gap) * dt);
 
-        /// <summary>The direction the front travels: the main axis from the player toward the lift (a row or a column).</summary>
-        public static Vector2 Axis(Vector2 from, Vector2 lift)
-        {
-            var d = lift - from;
-            if (d.LengthSquared() < 1f) return Vector2.UnitY;
-            return Math.Abs(d.X) >= Math.Abs(d.Y) ? new Vector2(Math.Sign(d.X), 0f) : new Vector2(0f, Math.Sign(d.Y));
-        }
+        /// <summary>The direction the front travels: always straight down (whole rows collapse from the top).</summary>
+        public static readonly Vector2 Axis = Vector2.UnitY;
 
-        /// <summary>Where the front starts (along the axis): <paramref name="gap"/> behind the player, not past the far edge.</summary>
-        public static float Start(float playerAlong, float farEdgeAlong, float gap) => Math.Max(farEdgeAlong, playerAlong - gap);
+        /// <summary>Where the front starts (along the axis): always <paramref name="gap"/> above the player, even when that
+        /// is above the top of the level (it then comes in from the roof a little later): a miner still near the top
+        /// gets the full head start.</summary>
+        public static float Start(float playerAlong, float gap) => playerAlong - gap;
 
         /// <summary>Fog over a point <paramref name="ahead"/> px in front of the line (negative = behind it), 0..1.</summary>
         public static float Fog(float ahead)

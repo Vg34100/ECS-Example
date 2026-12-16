@@ -55,7 +55,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             Begin(Matrix.Identity);
             switch (screen.Screen)
             {
-                case DigScreen.Title: DrawTitle(screen, meta); break;
+                case DigScreen.Title: DrawTitle(world, screen, meta); break;
                 case DigScreen.Hub: DrawHub(screen, meta); break;
                 case DigScreen.Run:
                     _hud.DrawRun(world, run, meta, showPanels: true);

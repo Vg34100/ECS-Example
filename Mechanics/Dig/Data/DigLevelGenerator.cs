@@ -520,10 +520,13 @@ namespace ECS_Base.Mechanics.Dig.Data
                     if (InArea(level, x, y)) level.Cells[y * level.Width + x] = (byte)DigCellType.Empty;
             Paint(level, lx - LiftBayHalfWidth - 2, ly, LiftBayHalfWidth * 2 + 5, 6, DigCellType.Bedrock);
             CarveBox(level, (int)level.Spawn.X - 7, (int)level.Spawn.Y - 8, 14, 16);
-            foreach (var slot in level.ShopSlots)
+            // One shop counter per nook (DigShop.Counters): a clear bay for the keeper and the counter, a bedrock floor.
+            foreach (var (floor, slots) in DigShop.Counters(level.ShopSlots))
             {
-                CarveBox(level, (int)slot.X - 7, (int)slot.Y - 14, 14, 14);
-                Paint(level, (int)slot.X - 5, (int)slot.Y, 10, 4, DigCellType.Bedrock);
+                int w = DigShop.CounterWidth(slots);
+                int left = (int)MathF.Round(floor.X - w / 2f);
+                CarveBox(level, left - 12, (int)floor.Y - 26, w + 24, 26); // room for the board over it
+                Paint(level, left - 2, (int)floor.Y, w + 4, 4, DigCellType.Bedrock);
             }
         }
 

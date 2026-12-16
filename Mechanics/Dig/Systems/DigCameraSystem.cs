@@ -6,6 +6,7 @@ using ECS_Base.Mechanics.Dig.Components;
 using ECS_Base.Mechanics.Dig.Data;
 using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Rendering;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Dig.Systems
@@ -86,28 +87,53 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         /// <summary>
         /// The title's cutaway (public for tests): a fixed whole-step zoom (<see cref="DigFrontScreens.CutawayZoom"/>), no
-        /// wheel, the map's middle column centred in <see cref="DigFrontScreens.CutawayWindow"/>, easing slowly down the
-        /// shaft and back up. The title frames it as an illustration.
+        /// wheel, the whole frame. It eases slowly down the level and back up, keeping the route
+        /// (<see cref="DigTitleCutawayComponent"/>) at <see cref="DigFrontScreens.CutawayFocusX"/> on screen, right of the
+        /// menu; the view lands on whole output pixels.
         /// </summary>
         public void Cutaway(World world, ref DigCameraComponent dig, ref CameraComponent camera, float deltaTime)
         {
             int width = 1280, height = 720, surfaceY = 0;
             if (DigWorldUtils.TryGetWorld(world, out _, out var map)) { width = map.Width; height = map.Height; surfaceY = map.SurfaceY; }
             float zoom = DigFrontScreens.CutawayZoom;
-            var window = DigFrontScreens.CutawayWindow;
             dig.TargetZoom = zoom;
             camera.Zoom = zoom;
             dig.ShowcaseTime += deltaTime;
-            float top = surfaceY - 28f; // a strip of sky over the surface outpost, no empty space above it
-            float viewH = window.Height / zoom;
-            float span = Math.Max(0f, height - top - viewH);
+            Vector2 view = _screen / zoom;
+            float top = surfaceY - 28f; // a strip of sky over the level, no empty space above it
+            float span = Math.Max(0f, height - top - view.Y);
             float period = Math.Max(1f, 2f * span / DigFrontScreens.CutawaySpeed);
             float t = 0.5f - 0.5f * MathF.Cos(dig.ShowcaseTime / period * MathHelper.TwoPi);
-            var position = new Vector2(width / 2f - (window.X + window.Width / 2f) / zoom, top + span * t - window.Y / zoom);
+            float y = top + span * t;
+            float routeX = RouteX(world, y + view.Y / 2f, width / 2f);
+            float x = view.X >= width ? (width - view.X) / 2f : MathHelper.Clamp(routeX - DigFrontScreens.CutawayFocusX / zoom, 0f, width - view.X);
+            var position = new Vector2(x, y);
             dig.BasePosition = position;
             dig.Initialized = true;
-            camera.Position = position;
+            camera.Position = PixelSnap(position, zoom * RenderResolution.LastFrameScale);
             camera.TargetPosition = position;
+        }
+
+        /// <summary>The title route's x at height <paramref name="y"/> (linear between its points), or <paramref name="fallback"/>.</summary>
+        public static float RouteX(World world, float y, float fallback)
+        {
+            foreach (var e in world.Query<DigTitleCutawayComponent>())
+            {
+                var path = world.GetComponent<DigTitleCutawayComponent>(e).Path;
+                if (path == null || path.Length == 0) break;
+                if (y <= path[0].Y) return path[0].X;
+                for (int i = 1; i < path.Length; i++)
+                    if (y <= path[i].Y)
+                    {
+                        float span = path[i].Y - path[i - 1].Y;
+                        float k = span <= 0.001f ? 1f : (y - path[i - 1].Y) / span;
+                        // Smoothstep: the camera eases between rooms instead of turning sharp corners.
+                        k = k * k * (3f - 2f * k);
+                        return MathHelper.Lerp(path[i - 1].X, path[i].X, k);
+                    }
+                return path[^1].X;
+            }
+            return fallback;
         }
 
         /// <summary>One camera step (public for tests): wheel, zoom limits, follow, clamp, kick.</summary>
@@ -129,42 +155,69 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (wheelEnabled && wheelDelta != 0)
                 current = Math.Clamp(current + Math.Sign(wheelDelta) * Math.Max(1, Math.Abs(wheelDelta) / 120), 0, levels.Length - 1);
             dig.TargetZoom = levels[current];
-            float zoomBlend = dig.Initialized ? 1f - MathF.Exp(-deltaTime * 9f) : 1f;
+            float zoomBlend = dig.Initialized ? Ease(DigCameraTuning.ZoomRate, deltaTime) : 1f;
             // Ease in log space so zooming in and out feel the same speed.
             camera.Zoom = MathF.Exp(MathHelper.Lerp(MathF.Log(Math.Max(0.01f, camera.Zoom)), MathF.Log(dig.TargetZoom), zoomBlend));
 
             Vector2 focus = new Vector2(width / 2f, surfaceY);
+            Vector2 aim = Vector2.Zero;
             foreach (var p in world.Query<DigPlayerComponent, PositionComponent>())
             {
                 var pos = world.GetComponent<PositionComponent>(p).Value;
                 var player = world.GetComponent<DigPlayerComponent>(p);
                 if (world.TryGetComponent<ColliderComponent>(p, out var col))
                     pos += new Vector2(col.Bounds.X + col.Bounds.Width / 2f, col.Bounds.Y + col.Bounds.Height / 2f);
-                // A little look-ahead toward the aim, so the tunnel ahead is on screen.
-                focus = pos + player.AimDirection * 10f;
+                focus = pos;
+                aim = player.AimDirection;
                 break;
             }
 
-            Vector2 view = _screen / camera.Zoom;
-            Vector2 target = focus - view / 2f;
-            float top = surfaceY - SkyMargin;
-            target.X = view.X >= width ? (width - view.X) / 2f : MathHelper.Clamp(target.X, 0f, width - view.X);
-            float spanY = height - top;
-            target.Y = view.Y >= spanY ? top + (spanY - view.Y) / 2f : MathHelper.Clamp(target.Y, top, height - view.Y);
+            // Teleports, warps and swaps snap: only ordinary movement glides.
+            bool snap = !dig.Initialized || Vector2.Distance(focus, dig.PreviousFocus) > DigCameraTuning.SnapDistance;
+            dig.PreviousFocus = focus;
 
-            float follow = dig.Initialized ? 1f - MathF.Exp(-deltaTime * 7f) : 1f;
-            dig.BasePosition = Vector2.Lerp(dig.BasePosition, target, follow);
-            // While the zoom is still easing, keep the focus exactly centred (no swimming).
-            if (MathF.Abs(camera.Zoom - dig.TargetZoom) > 0.002f) dig.BasePosition = Vector2.Lerp(dig.BasePosition, target, 0.5f);
+            // A look-ahead toward the aim (the cursor or the stick), eased on its own so flicks glide.
+            Vector2 lookTarget = aim * DigCameraTuning.LookAhead;
+            dig.LookOffset = snap ? lookTarget : Vector2.Lerp(dig.LookOffset, lookTarget, Ease(DigCameraTuning.LookAheadRate, deltaTime));
+
+            Vector2 target = ClampView(focus + dig.LookOffset, camera.Zoom, width, height, surfaceY);
+
+            float rate = DigCameraTuning.FollowRate;
+            // While the zoom is still easing, follow much tighter so the focus stays centred (no swimming).
+            if (MathF.Abs(camera.Zoom - dig.TargetZoom) > 0.002f) rate *= DigCameraTuning.ZoomFollowBoost;
+            dig.BasePosition = snap ? target : Vector2.Lerp(dig.BasePosition, target, Ease(rate, deltaTime));
 
             // Kick: a damped spring back to zero.
             dig.KickVelocity += (-dig.KickOffset * 260f - dig.KickVelocity * 22f) * deltaTime;
             dig.KickOffset += dig.KickVelocity * deltaTime;
             if (dig.KickOffset.LengthSquared() > 36f) dig.KickOffset = Vector2.Normalize(dig.KickOffset) * 6f;
 
-            camera.Position = dig.BasePosition + dig.KickOffset;
+            // The drawn view lands on whole output pixels (zoom x render scale): point-sampled art never shimmers.
+            camera.Position = PixelSnap(dig.BasePosition + dig.KickOffset, camera.Zoom * RenderResolution.LastFrameScale);
             camera.TargetPosition = target;
             dig.Initialized = true;
+        }
+
+        /// <summary>Framerate-independent exponential ease: the share of the gap closed in <paramref name="deltaTime"/>.</summary>
+        public static float Ease(float rate, float deltaTime) => 1f - MathF.Exp(-rate * Math.Max(0f, deltaTime));
+
+        /// <summary>Rounds a view position so it falls on whole output pixels at <paramref name="pixelsPerMapPixel"/>.</summary>
+        public static Vector2 PixelSnap(Vector2 position, float pixelsPerMapPixel)
+        {
+            if (pixelsPerMapPixel <= 0.0001f) return position;
+            return new Vector2(MathF.Round(position.X * pixelsPerMapPixel) / pixelsPerMapPixel, MathF.Round(position.Y * pixelsPerMapPixel) / pixelsPerMapPixel);
+        }
+
+        /// <summary>The view's top-left that centres <paramref name="focus"/>, kept inside the map (plus the sky margin).</summary>
+        private Vector2 ClampView(Vector2 focus, float zoom, int width, int height, int surfaceY)
+        {
+            Vector2 view = _screen / zoom;
+            Vector2 target = focus - view / 2f;
+            float top = surfaceY - SkyMargin;
+            target.X = view.X >= width ? (width - view.X) / 2f : MathHelper.Clamp(target.X, 0f, width - view.X);
+            float spanY = height - top;
+            target.Y = view.Y >= spanY ? top + (spanY - view.Y) / 2f : MathHelper.Clamp(target.Y, top, height - view.Y);
+            return target;
         }
     }
 }

@@ -73,6 +73,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 .Concat(world.Query<DigDepositPointComponent>())
                 .Concat(world.Query<DigBombComponent>())
                 .Concat(world.Query<DigShopItemComponent>())
+                .Concat(world.Query<DigShopCounterComponent>())
                 .Concat(world.Query<DigShopkeeperComponent>())
                 .Concat(world.Query<DigDecorComponent>())
                 .Concat(world.Query<DigLiftComponent>())

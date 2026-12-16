@@ -47,7 +47,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public const float DiveOxygen = DigDiveRules.Oxygen;
         public static float DivePerkEvery => DigDiveRules.PerkEvery;
         /// <summary>The title backdrop: a small generated site framed whole (the old CONTRACT map size).</summary>
-        public static readonly Point BackdropSize = new Point(520, 560);
 
         public static Entity BuildRun(World world, DigRunSetup setup)
         {
@@ -132,42 +131,63 @@ namespace ECS_Base.Mechanics.Dig.Systems
             pool.Remove(DigShopItemType.FuelCanister); // no fuel tank outside a shift
             foreach (var shop in generated.Shops)
             {
-                var keeper = world.CreateEntity();
-                world.AddComponent(keeper, new PositionComponent(shop.RoomTopLeft.X + 5, shop.RoomTopLeft.Y + 10));
-                world.AddComponent(keeper, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(65, 85, 100), new Vector2(5, 8)));
-                world.AddComponent(keeper, new DigShopkeeperComponent());
-                var lamp = world.CreateEntity();
-                world.AddComponent(lamp, new PositionComponent(shop.RoomTopLeft.X + shop.RoomSize.X / 2f, shop.RoomTopLeft.Y + shop.RoomSize.Y / 2f));
-                world.AddComponent(lamp, new LightSourceComponent(42f, 0.9f, 0.4f));
-
-                // Three different wares per shop, from the seeded pool.
+                // Three different wares per shop, from the seeded pool, on one counter.
                 var stock = new List<DigShopItemType>(pool);
+                var wares = new List<(DigShopItemType, int)>();
                 for (int i = 0; i < 3 && stock.Count > 0; i++)
                 {
                     int pick = random.Next(stock.Count);
                     var type = stock[pick];
                     stock.RemoveAt(pick);
-                    SpawnShopItem(world, shop.RoomTopLeft.X + 10 + i * 14, shop.RoomTopLeft.Y + 15, type, ShopCost(type));
+                    wares.Add((type, ShopCost(type)));
                 }
+                SpawnShopCounter(world, new Vector2(shop.RoomTopLeft.X + 26, shop.RoomTopLeft.Y + 22), wares);
             }
 
             AddRunHud(world, player);
             return runEntity;
         }
 
-        /// <summary>Title backdrop: a small generated site, no player, framed whole.</summary>
+        /// <summary>
+        /// Title backdrop (2026-12-16): a real shift level (the first level of a biome picked by the seed, from
+        /// <see cref="DigLevelGenerator"/>), no player or creatures, its lift lit. The title camera scrolls slowly down
+        /// its route (<see cref="DigTitleCutawayComponent"/>); title look B draws over it with no art.
+        /// </summary>
         public static void BuildBackdrop(World world, int seed, DigMode mode)
         {
-            var size = BackdropSize;
-            var generated = DigWorldGenerator.Generate(new DigWorldSpec { Width = size.X, Height = size.Y, SurfaceY = SurfaceY, Seed = seed, Mode = DigMode.Contract });
+            int biome = (int)((uint)seed % (uint)DigShiftRules.Biomes.Length);
+            var map = DigLevelGenerator.Generate(DigShiftFactory.SpecFor(seed, biome * DigShiftRules.LevelsPerBiome));
             var terrain = world.CreateEntity();
-            world.AddComponent(terrain, new DigWorldComponent(size.X, size.Y, SurfaceY, generated.Cells, generated.WallCells, seed));
+            world.AddComponent(terrain, new DigWorldComponent(map.Width, map.Height, map.SurfaceY, map.Cells, map.Walls, seed) { FixedBiome = map.Biome });
             world.AddComponent(world.CreateEntity(), new DigFeedbackStateComponent());
-            AddCamera(world, 0.1f); // clamped up to "whole map fits"
-            BuildSurfaceOutpost(world, generated.PlayerSpawn.X, SurfaceY);
-            foreach (var batSpawn in generated.BatSpawns) SpawnBat(world, batSpawn, 1f);
+            AddCamera(world, DigFrontScreens.CutawayZoom);
+            DigShiftFactory.SpawnLift(world, map.Lift, false);
+            foreach (var p in map.MagmaGlows) DigMagmaLights.Spawn(world, p);
             var screen = world.CreateEntity();
             world.AddComponent(screen, new DigScreenComponent(DigScreen.Title, mode));
+            world.AddComponent(screen, new DigTitleCutawayComponent { Path = TitleRoute(map) });
+        }
+
+        /// <summary>The route the title camera follows: the entry, the centre of each route room top to bottom, the lift
+        /// (sorted by height; rooms on one row merged into their middle).</summary>
+        public static Vector2[] TitleRoute(DigLevelResult map)
+        {
+            var points = new List<Vector2> { map.Spawn };
+            foreach (var room in map.Route)
+                points.Add(new Vector2(map.OffsetX + (room.X + 0.5f) * DigRoomTemplates.RoomCellsX, map.SurfaceY + (room.Y + 0.5f) * DigRoomTemplates.RoomCellsY));
+            points.Add(map.Lift);
+            points.Sort((a, b) => a.Y.CompareTo(b.Y)); // the camera looks it up by height
+            // Rooms side by side on one row become one point (their middle): x must be a function of height.
+            var merged = new List<Vector2>();
+            for (int i = 0; i < points.Count;)
+            {
+                int j = i;
+                float sum = 0f;
+                while (j < points.Count && points[j].Y - points[i].Y < 1f) sum += points[j++].X;
+                merged.Add(new Vector2(sum / (j - i), points[i].Y));
+                i = j;
+            }
+            return merged.ToArray();
         }
 
         public static void BuildHub(World world, DigMode mode)
@@ -307,16 +327,43 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 world.AddComponent(e, new UICustomDrawnComponent());
         }
 
-        internal static void SpawnShopItem(World world, float x, float y, DigShopItemType type, int cost)
+        /// <summary>
+        /// One shop stand (2026-12-16): a counter centred on <paramref name="floor"/> (the floor point under it) with the
+        /// wares shown on top, a shopkeeper beside it (not at a CONTRACT rack) and a lamp. Wares are stock of the
+        /// counter (<see cref="DigShopItemComponent.CounterId"/>): walking up to the counter and pressing interact opens
+        /// the one shop panel with all of them. Returns the counter.
+        /// </summary>
+        internal static Entity SpawnShopCounter(World world, Vector2 floor, IReadOnlyList<(DigShopItemType Type, int Price)> wares, DigCounterKind kind = DigCounterKind.Shop)
         {
-            SpawnRectangle(world, x - 2, y + 4, 8, 2, new Color(78, 70, 58));
-            SpawnRectangle(world, x - 1, y + 2, 6, 2, new Color(108, 96, 82));
+            int width = DigShop.CounterWidth(wares.Count);
+            float left = MathF.Round(floor.X - width / 2f), top = floor.Y - DigShop.CounterHeight;
+            var counter = world.CreateEntity();
+            world.AddComponent(counter, new PositionComponent(left, top));
+            world.AddComponent(counter, new ColliderComponent(new Rectangle(0, 0, width, DigShop.CounterHeight), ColliderComponent.ColliderType.Static));
+            world.AddComponent(counter, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(108, 86, 62), new Vector2(width, DigShop.CounterHeight)));
+            world.AddComponent(counter, new DigShopCounterComponent { Kind = kind, Wares = wares.Count });
 
-            var entity = world.CreateEntity();
-            world.AddComponent(entity, new PositionComponent(x, y));
-            world.AddComponent(entity, new ColliderComponent(new Rectangle(0, 0, 4, 5), ColliderComponent.ColliderType.Static));
-            world.AddComponent(entity, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, DigShopSystem.GetItemColor(type, false, false), new Vector2(4, 5)));
-            world.AddComponent(entity, new DigShopItemComponent(type, cost));
+            // Wares on the counter top (positions = their 4x5 box; the styled painter draws the ware sprite there).
+            float first = floor.X - (wares.Count - 1) * DigShop.CounterWarePitch / 2f;
+            for (int i = 0; i < wares.Count; i++)
+            {
+                var ware = world.CreateEntity();
+                world.AddComponent(ware, new PositionComponent(MathF.Round(first + i * DigShop.CounterWarePitch) - 2, top - 5));
+                world.AddComponent(ware, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, DigShopSystem.GetItemColor(wares[i].Type, false, false), new Vector2(4, 5)));
+                world.AddComponent(ware, new DigShopItemComponent(wares[i].Type, wares[i].Price, counter.Id));
+            }
+
+            if (kind == DigCounterKind.Shop)
+            {
+                var keeper = world.CreateEntity(); // stands left of the counter, under the SHOP board
+                world.AddComponent(keeper, new PositionComponent(left - 9, floor.Y - 12));
+                world.AddComponent(keeper, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(65, 85, 100), new Vector2(5, 8)));
+                world.AddComponent(keeper, new DigShopkeeperComponent());
+            }
+            var lamp = world.CreateEntity();
+            world.AddComponent(lamp, new PositionComponent(floor.X, floor.Y - 20));
+            world.AddComponent(lamp, new LightSourceComponent(kind == DigCounterKind.Shop ? 56f : 40f, 0.9f, 0.4f));
+            return counter;
         }
 
         private static void SpawnDeposit(World world, float x, float y, bool isSurface, float conversionRate)

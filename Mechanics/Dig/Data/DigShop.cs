@@ -142,6 +142,40 @@ namespace ECS_Base.Mechanics.Dig.Data
             return confirm;
         }
 
+        // ---------- in-level counters (one stand per shop) ----------
+
+        /// <summary>Counter look: built of 9 px supply crates, wares shown on top every <see cref="CounterWarePitch"/> px.</summary>
+        public const int CounterCrate = 9, CounterHeight = 4, CounterWarePitch = 7;
+        /// <summary>The counter answers the interact key within this many px of its box.</summary>
+        public const int CounterReach = 12;
+        /// <summary>Template shop slots on one floor within this many px of each other belong to one counter.</summary>
+        public const float CounterGroupGap = 64f;
+
+        /// <summary>Counter width for <paramref name="wares"/> wares: whole crates, at least two.</summary>
+        public static int CounterWidth(int wares) => CounterCrate * Math.Max(2, (wares * CounterWarePitch + 4 + CounterCrate - 1) / CounterCrate);
+
+        /// <summary>
+        /// The room templates mark one <c>S</c> per ware; a shop is one counter. Groups the slots (same floor, at most
+        /// <see cref="CounterGroupGap"/> apart) into counters: floor point at the group's middle, and how many wares.
+        /// </summary>
+        public static List<(Vector2 Floor, int Slots)> Counters(IReadOnlyList<Vector2> slots)
+        {
+            var result = new List<(Vector2, int)>();
+            if (slots == null || slots.Count == 0) return result;
+            var sorted = new List<Vector2>(slots);
+            sorted.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
+            int start = 0;
+            for (int i = 1; i <= sorted.Count; i++)
+            {
+                bool split = i == sorted.Count || sorted[i].Y != sorted[i - 1].Y || sorted[i].X - sorted[i - 1].X > CounterGroupGap;
+                if (!split) continue;
+                float x = (sorted[start].X + sorted[i - 1].X) / 2f;
+                result.Add((new Vector2(MathF.Round(x), sorted[start].Y), i - start));
+                start = i;
+            }
+            return result;
+        }
+
         // ---------- offers ----------
 
         public static string CurrencyName(DigShopCurrency currency, int amount) => currency switch

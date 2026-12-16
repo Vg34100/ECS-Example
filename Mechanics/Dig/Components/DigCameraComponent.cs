@@ -21,6 +21,10 @@ namespace ECS_Base.Mechanics.Dig.Components
         public bool Initialized;
         /// <summary>Seconds of the title cutaway's slow scroll (title screen only).</summary>
         public float ShowcaseTime;
+        /// <summary>The smoothed look-ahead offset (map pixels) toward the aim.</summary>
+        public Vector2 LookOffset;
+        /// <summary>Last frame's follow point (the miner's centre), to spot teleports and swaps (snap, no glide).</summary>
+        public Vector2 PreviousFocus;
 
         public DigCameraComponent(float defaultZoom, float maxZoom)
         {
@@ -33,6 +37,15 @@ namespace ECS_Base.Mechanics.Dig.Components
             KickVelocity = Vector2.Zero;
             PreviousWheel = 0;
             Initialized = false;
+            ShowcaseTime = 0f;
+            LookOffset = Vector2.Zero;
+            PreviousFocus = Vector2.Zero;
         }
+    }
+
+    /// <summary>On the title's screen entity: the level route the title camera scrolls down (points sorted top to bottom).</summary>
+    public struct DigTitleCutawayComponent
+    {
+        public Vector2[] Path;
     }
 }

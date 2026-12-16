@@ -84,8 +84,8 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             foreach (var e in world.Query<DigNestHeartComponent, PositionComponent>())
                 Glow(world.GetComponent<PositionComponent>(e).Value + new Vector2(5f, 5f), 22f + 5f * MathF.Sin(time * 6f), new Color(255, 60, 120) * 0.45f);
 
-            foreach (var e in world.Query<DigShopkeeperComponent, PositionComponent>())
-                Glow(world.GetComponent<PositionComponent>(e).Value + new Vector2(16f, 2f), 34f, new Color(255, 200, 130) * 0.22f);
+            foreach (var e in world.Query<DigShopCounterComponent, PositionComponent, ColliderComponent>())
+                Glow(world.GetComponent<PositionComponent>(e).Value + new Vector2(world.GetComponent<ColliderComponent>(e).Bounds.Width / 2f, -8f), 34f, new Color(255, 200, 130) * 0.22f);
 
             foreach (var e in world.Query<DigOutpostComponent, PositionComponent>())
             {

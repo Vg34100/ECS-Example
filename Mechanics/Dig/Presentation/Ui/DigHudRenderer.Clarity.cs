@@ -103,7 +103,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             float lateral = Vector2.Dot(view - t.FrontLift, side);
             Vector2 P(float along, float lat) => CameraSystem.WorldToScreen(world, t.FrontLift + axis * along + side * lat);
             // Smooth dust bands (screen rects, 2 world px deep, no seams); the drifting grit is particles (DigTremorPressure).
-            const float Step = 2f, Reach = 400f;
+            const float Step = 2f, Reach = 1400f; // the row spans the whole view at any zoom
             float from = t.FrontAt - DigCaveInRules.CaveSettleDepth - DigCaveInRules.CaveDustClear;
             float to = t.FrontAt + DigCaveInRules.CaveFogAhead;
             Rectangle Band(float a0, float a1, float l0, float l1)
@@ -125,7 +125,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             }
             // The line: a ragged lighter edge (rock face breaking).
             const float Seg = 6f;
-            for (float lat = lateral - 400f; lat < lateral + 400f; lat += Seg)
+            for (float lat = lateral - Reach; lat < lateral + Reach; lat += Seg)
             {
                 uint h = (uint)((int)MathF.Floor(lat / Seg) * 2654435761u) ^ (uint)((int)(time * 10f) * 40503);
                 float jag = ((h >> 8) & 7) - 3f;
@@ -145,7 +145,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             _ui.Rect(new Rectangle(r.X + 3, r.Y + 3, r.Width, r.Height), DigUiPalette.Shadow * 0.7f);
             _ui.Rect(r, DigUiPalette.Edge);
             _ui.Rect(new Rectangle(r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4), caught && flicker ? new Color(120, 24, 16) : DigUiPalette.HazardDark);
-            string label = caught ? "INSIDE THE CAVE-IN" : $"CAVE-IN {DigBiomes.Metres(gap)}M BEHIND";
+            string label = caught ? "INSIDE THE CAVE-IN" : $"CAVE-IN {DigBiomes.Metres(gap)}M ABOVE";
             _ui.Text(label, new Vector2(r.X + 12, r.Y + 6), caught || close ? Color.White : DigUiPalette.Amber, 2);
             int tier = DigCaveInRules.SpeedTier(t.FrontSpeed);
             for (int i = 0; i < 3; i++)

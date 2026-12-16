@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Collision.Components;
@@ -127,9 +128,10 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             if (!_shopOpened)
             {
                 _shopOpened = true;
-                foreach (var e in world.Query<DigShopItemComponent, PositionComponent>())
+                foreach (var e in world.Query<DigShopCounterComponent, PositionComponent>().ToList())
                 {
-                    var pos = world.GetComponent<PositionComponent>(e).Value;
+                    // Just right of the counter (the keeper stands at its left), feet on the floor: (pos.X - 9, pos.Y - 2) below.
+                    var pos = world.GetComponent<PositionComponent>(e).Value + new Vector2(world.GetComponent<ColliderComponent>(e).Bounds.Width + 11f, -4f);
                     foreach (var p in world.Query<DigPlayerComponent, PositionComponent>())
                     {
                         world.AddComponent(p, new PositionComponent(pos.X - 9f, pos.Y - 2f));

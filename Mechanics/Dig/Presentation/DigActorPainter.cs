@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
 using ECS_Base.Mechanics.Dig.Systems;
 using ECS_Base.Mechanics.Dig.Presentation.Sprites;
 using ECS_Base.Mechanics.Dig.Presentation.Ui;
@@ -82,18 +83,18 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             foreach (var e in world.Query<DigShopkeeperComponent, PositionComponent>())
                 DrawKeeper(style, world.GetComponent<PositionComponent>(e).Value, time, e.Id);
 
+            // One counter per shop (crates in a row, a board over it); its wares stand on top.
+            foreach (var e in world.Query<DigShopCounterComponent, PositionComponent, ColliderComponent>())
+                DrawCounter(style, world.GetComponent<DigShopCounterComponent>(e), world.GetComponent<PositionComponent>(e).Value, world.GetComponent<ColliderComponent>(e).Bounds.Width);
+
             foreach (var e in world.Query<DigShopItemComponent, PositionComponent>())
             {
                 var item = world.GetComponent<DigShopItemComponent>(e);
                 var pos = world.GetComponent<PositionComponent>(e).Value;
-                // Wares sit on the generator's bedrock pedestals (top = item y + 2), centred on them.
-                int x = (int)pos.X - 1, y = (int)pos.Y - 3;
-                if (!item.Purchased)
-                {
-                    int bob = ((int)(time * 2f + x) & 1);
-                    Sprite(style, "ware-" + item.Type, DigSpritePalettes.WareMask(item.Type), DigSpriteFamily.Ware, (int)item.Type, x, y - bob, false, null);
-                }
-                else FillAir(x + 1, y + 4, 3, 1, new Color(90, 80, 70)); // SOLD: an empty tag
+                // The ware's 4x5 box sits on the counter top; the 5x5 sprite fills it.
+                int x = (int)pos.X, y = (int)pos.Y;
+                if (!item.Purchased) Sprite(style, "ware-" + item.Type, DigSpritePalettes.WareMask(item.Type), DigSpriteFamily.Ware, (int)item.Type, x, y, false, null);
+                else Fill(x + 1, y + 4, 3, 1, new Color(90, 80, 70)); // SOLD: an empty tag
             }
 
             foreach (var e in world.Query<DigResourceBarComponent, PositionComponent>())
@@ -601,13 +602,25 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         private void DrawKeeper(IDigArtStyle style, Vector2 pos, float time, int id)
         {
             bool blink = ((int)(time * 0.8f + id) % 5) == 0;
-            int x = (int)pos.X - 1, y = (int)pos.Y + 2; // stands on the shop floor (room top + 22)
+            int x = (int)pos.X - 1, y = (int)pos.Y + 2; // stands on the shop floor, left of the counter
             Sprite(style, blink ? "keeper-1" : "keeper-0", blink ? DigSprites.Keeper1 : DigSprites.Keeper0, DigSpriteFamily.Keeper, 0, x, y, false, null);
-            // Hanging board above the wares.
-            int bx = (int)pos.X + 10, by = (int)pos.Y - 8;
-            FillAir(bx - 2, by - 2, 28, 11, new Color(70, 46, 32));
-            FillAir(bx - 2, by + 8, 28, 1, new Color(44, 28, 20));
-            if (IsAirAt(bx + 2, by - 2)) _font.Draw(_batch, "SHOP", new Vector2(bx + 1, by), new Color(255, 214, 120), 1);
+        }
+
+        /// <summary>A shop counter: supply crates side by side (<paramref name="width"/> px, whole crates) and a hanging
+        /// board above the wares (SHOP, or SUPPLY at a CONTRACT rack).</summary>
+        private void DrawCounter(IDigArtStyle style, DigShopCounterComponent counter, Vector2 pos, int width)
+        {
+            int x = (int)pos.X, y = (int)pos.Y;
+            for (int cx = 0; cx + DigShop.CounterCrate <= width; cx += DigShop.CounterCrate)
+                Sprite(style, "crate", DigSprites.Crate, DigSpriteFamily.Crate, 0, x + cx, y, false, null);
+            string label = counter.Kind == DigCounterKind.Rack ? "SUPPLY" : "SHOP";
+            int bw = label.Length * DigPixelFont.Advance + 3;
+            int bx = x + width / 2 - bw / 2, by = y - 20;
+            FillAir(bx, by, bw, 11, new Color(70, 46, 32));
+            FillAir(bx, by + 10, bw, 1, new Color(44, 28, 20));
+            FillAir(bx + 2, by - 3, 1, 3, new Color(60, 60, 66)); // chains
+            FillAir(bx + bw - 3, by - 3, 1, 3, new Color(60, 60, 66));
+            if (IsAirAt(bx + 2, by) && IsAirAt(bx + bw - 2, by)) _font.Draw(_batch, label, new Vector2(bx + 2, by + 2), new Color(255, 214, 120), 1);
         }
 
         private void DrawNestHeart(Vector2 pos, float time, bool flash, float health)

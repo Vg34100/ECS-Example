@@ -28,9 +28,13 @@ namespace ECS_Base.Mechanics.Rendering
         public static float Scale { get; private set; } = 1f;
         public static Matrix Matrix { get; private set; } = Matrix.Identity;
 
+        /// <summary>The scale of the last Draw (kept after it ends): lets Update code round a camera to whole output pixels.</summary>
+        public static float LastFrameScale { get; private set; } = 1f;
+
         public static void BeginFrame(float scale)
         {
             Scale = scale > 0f ? scale : 1f;
+            LastFrameScale = Scale;
             Matrix = Math.Abs(Scale - 1f) < .0001f ? Matrix.Identity : Matrix.CreateScale(Scale, Scale, 1f);
         }
 

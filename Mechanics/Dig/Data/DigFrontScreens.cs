@@ -5,20 +5,30 @@ namespace ECS_Base.Mechanics.Dig.Data
 {
     /// <summary>
     /// Dig's front screens (title, start-shift hub, shift report), one design since 2026-12-15: the title is a minimal
-    /// terminal menu beside a framed, slowly scrolling cutaway of the real shaft; the hub is the terminal workshop (the
+    /// terminal menu over a slowly scrolling real level (look A) or beside the shaft's depth view (look B); the hub is the terminal workshop (the
     /// one shop panel, <see cref="DigShop"/>) with the shaft view on its left; the report is a steel plate over the
     /// still-visible level with the shift's depth beside it. Numbers for those layouts live here.
     /// </summary>
     public static class DigFrontScreens
     {
-        /// <summary>The title's framed cutaway window: the live shaft shows only inside it.</summary>
-        public static readonly Rectangle CutawayWindow = new Rectangle(724, 40, 500, 640);
+        /// <summary>Title look A (default): a real generated shift level fills the frame behind the menu, scrolling
+        /// slowly down its route (whole-step zoom: crisp pixels), dimmed with the terminal palette.</summary>
+        public const float CutawayZoom = 2f;
 
-        /// <summary>Zoom of the title cutaway (whole step: crisp pixels).</summary>
-        public const float CutawayZoom = 3f;
+        /// <summary>Title cutaway scroll speed (map pixels per second); it eases down the level and back up.</summary>
+        public const float CutawaySpeed = 12f;
 
-        /// <summary>Title cutaway scroll speed (map pixels per second); it eases down the shaft and back up.</summary>
-        public const float CutawaySpeed = 14f;
+        /// <summary>Where on screen (x) the route being followed sits: right of the menu.</summary>
+        public const float CutawayFocusX = 900f;
+
+        /// <summary>Title look A shading: the menu side (left of <see cref="CutawayShadeSolid"/>) is near-solid terminal
+        /// black, fading to <see cref="CutawayShadeMin"/> by <see cref="CutawayShadeClear"/>; the whole frame gets a
+        /// light terminal tint on top.</summary>
+        public const int CutawayShadeSolid = 560, CutawayShadeClear = 820;
+        public const float CutawayShadeMax = 0.93f, CutawayShadeMin = 0.42f, CutawayTint = 0.12f;
+
+        /// <summary>Title look B: no art, the depth view of the shaft (the hub's) right of the menu.</summary>
+        public static readonly Rectangle TitleShaft = new Rectangle(860, 130, 96, 470);
 
         /// <summary>The hub's shaft view (left of the workshop): biome bands, a tick per level, the start level, the
         /// shortcuts owned and the deepest point reached.</summary>

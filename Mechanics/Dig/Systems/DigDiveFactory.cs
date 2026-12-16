@@ -108,20 +108,19 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (map.ShopSlots.Count > 0)
             {
                 var pool = new List<DigShopItemType>((DigShopItemType[])Enum.GetValues(typeof(DigShopItemType)));
-                foreach (var slot in map.ShopSlots)
+                bool canisterFirst = pool.Contains(DigShopItemType.FuelCanister);
+                foreach (var (floor, slots) in DigShop.Counters(map.ShopSlots))
                 {
-                    if (pool.Count == 0) break;
-                    var type = slot == map.ShopSlots[0] && pool.Contains(DigShopItemType.FuelCanister) ? DigShopItemType.FuelCanister : pool[random.Next(pool.Count)];
-                    pool.Remove(type);
-                    DigRunFactory.SpawnShopItem(world, slot.X - 2, slot.Y - 6, type, DigRunFactory.ShopCost(type));
+                    var wares = new List<(DigShopItemType, int)>();
+                    for (int i = 0; i < slots && pool.Count > 0; i++)
+                    {
+                        var type = canisterFirst ? DigShopItemType.FuelCanister : pool[random.Next(pool.Count)];
+                        canisterFirst = false;
+                        pool.Remove(type);
+                        wares.Add((type, DigRunFactory.ShopCost(type)));
+                    }
+                    if (wares.Count > 0) DigRunFactory.SpawnShopCounter(world, floor, wares);
                 }
-                var keeper = world.CreateEntity();
-                world.AddComponent(keeper, new PositionComponent(map.ShopSlots[0].X - 15, map.ShopSlots[0].Y - 12));
-                world.AddComponent(keeper, new ShapeComponent(ShapeComponent.ShapeType.Rectangle, new Color(65, 85, 100), new Vector2(5, 8)));
-                world.AddComponent(keeper, new DigShopkeeperComponent());
-                var lamp = world.CreateEntity();
-                world.AddComponent(lamp, new PositionComponent(map.ShopSlots[map.ShopSlots.Count / 2].X, map.ShopSlots[0].Y - 20));
-                world.AddComponent(lamp, new LightSourceComponent(56f, 0.9f, 0.4f));
             }
 
             // The drop: a lamp over the shaft so it reads as the way on.
