@@ -176,7 +176,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             if (!_returning && (_crumbs.Count == 0 || Vector2.Distance(_crumbs[^1], pos) > 6f)) _crumbs.Add(pos);
             bool full = dig.Gold >= dig.CarryCap;
             bool homeward = run.Mode != DigMode.Dive && (runTime > _scenario.DiveFor || full || dig.CarryingRelic
-                || (run.Mode == DigMode.Contract && DigVariantRules.QuotaMet(run, dig)));
+                || (run.Mode == DigMode.Contract && DigContractRules.ReasonToGo(run, dig)));
             if (homeward && !_returning) { _returning = true; _bestUpY = pos.Y; _bestUpTime = time; }
 
             Vector2 aim;
@@ -192,6 +192,8 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 Vector2? lift = null;
                 foreach (var e in world.Query<DigDepositPointComponent, PositionComponent>())
                     if (world.GetComponent<DigDepositPointComponent>(e).IsSurface) lift = world.GetComponent<PositionComponent>(e).Value + new Vector2(3, 5);
+                if (run.Mode == DigMode.Contract) // CONTRACT: the site lift at the top (the cage banks, F twice leaves)
+                    foreach (var e in world.Query<DigLiftComponent, PositionComponent>()) lift = world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 9);
                 if (lift.HasValue && (_crumbs.Count <= 1 || Vector2.Distance(lift.Value, pos) < 24f)) target = lift.Value;
                 if (lift.HasValue && Vector2.Distance(lift.Value, pos) < 14f && ((int)(time * 4)) % 2 == 0) input.Tap(Keys.F);
                 aim = target - pos;

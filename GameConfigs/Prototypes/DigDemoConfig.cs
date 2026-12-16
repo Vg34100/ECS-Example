@@ -19,7 +19,7 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// <summary>
     /// DIG: its own game (title "DIG", saves in %LOCALAPPDATA%\Dig, no test-bed keys). Main loop `dig`: title, prison
     /// hub (iron upgrades, debt), runs with a new seed each time, summary, win at full debt then NG+ sentences.
-    /// Variant prototypes `dig-dive` (endless descent, DigDiveRules) and `dig-contract` (quota + extraction timer) start straight in
+    /// Variant prototypes `dig-dive` (endless descent, DigDiveRules) and `dig-contract` (quota days on a dig site, DigContractRules) start straight in
     /// a run and are also on the title screen. Each screen change rebuilds the world (Game1.RequestRestart).
     /// </summary>
     public class DigDemoConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IDigHost
@@ -28,6 +28,7 @@ namespace ECS_Base.GameConfigs.Prototypes
         private DigScreenRequest _pending;
         private Game1 _game;
         private DigPlaytestScenario _scenario = new DigPlaytestScenario();
+        private DigContractScenario _contractScenario = new DigContractScenario();
         /// <summary>F6 art style, kept across the per-screen world rebuilds (session only).</summary>
         private readonly ECS_Base.Mechanics.Dig.Presentation.DigArtStylePreference _artStyle = new ECS_Base.Mechanics.Dig.Presentation.DigArtStylePreference();
         /// <summary>LOAD-BEARING rock on/off (F7, scenario stress:off), kept across world rebuilds (session only).</summary>
@@ -63,6 +64,7 @@ namespace ECS_Base.GameConfigs.Prototypes
         public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario)
         {
             _scenario = DigPlaytestScenario.Parse(scenario);
+            _contractScenario = DigContractScenario.Parse(scenario); // contract:/day:/banked:/dayfor:
             DigPerf.Enabled = true; // [dig-perf] level-change timings in stdout.txt
             if (_scenario.Seed != 0) _pending.Seed = _scenario.Seed;
             if (_scenario.StartScreen.HasValue) _pending.Screen = _scenario.StartScreen.Value;
@@ -70,6 +72,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             if (_scenario.HeavyPockets.HasValue) _reasons.HeavyPockets = _scenario.HeavyPockets.Value;
             if (_scenario.TremorStart.HasValue) _reasons.TremorStart = _scenario.TremorStart.Value;
             if (_scenario.TremorStyle.HasValue) _reasons.TremorStyle = _scenario.TremorStyle.Value;
+            if (_scenario.FrontGap > 0f) _reasons.FrontGap = _scenario.FrontGap;
+            if (_scenario.FailEvery > 0f) _reasons.FailEvery = _scenario.FailEvery;
             if (_scenario.Threat.HasValue) _threat.Mode = _scenario.Threat.Value;
             _presentation.ApplyScenario(scenario);
             _front.ApplyScenario(scenario);
@@ -141,6 +145,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DigAidsDevToggleSystem()); // F4: all aids (dev builds only)
             systemManager.AddSystem(new DigDiveSystem(this)); // DIVE: pickups and the drop into the next segment (before the run reads the void)
             systemManager.AddSystem(new DigRunSystem(statsSystem, meta));
+            systemManager.AddSystem(new DigContractSystem()); // CONTRACT days: bank in the lift cage, leave, the day clock
             systemManager.AddSystem(new DigShopSystem(meta));
             systemManager.AddSystem(new DigShiftSystem(this, meta) { Pressure = new DigTremorPressure() }); // shift levels: lift panel, pickups, tremors
             systemManager.AddSystem(new DigClaritySystem()); // first-sighting callouts, pickup popups, BANK ticker, lift count-up
@@ -186,8 +191,13 @@ namespace ECS_Base.GameConfigs.Prototypes
                         DigDiveFactory.BuildSegment(world, dive, DigMetaStore.Current, _prefetch);
                         _prefetch.Prefetch(DigDiveRules.SpecFor(dive.Seed, dive.Segment + 1), RasterRequest()); // the drop: build the next segment now
                     }
+                    else if (request.Mode == DigMode.Contract) // a contract day: one world per day, the request carries the contract
+                    {
+                        DigContractFactory.BuildDay(world, request.Contract ?? _contractScenario.FirstContract(seed, Math.Max(1, request.Level)), DigMetaStore.Current);
+                        _contractScenario.ApplyToDay(world);
+                    }
                     else
-                        DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current, ContractLevel = Math.Max(1, request.Level) });
+                        DigRunFactory.BuildRun(world, new DigRunSetup { Mode = request.Mode, Seed = seed, Meta = DigMetaStore.Current });
                     DigPerf.Lap(ref perf, "build");
                     _scenario.ApplyToRun(world);
                     DigPerf.Lap(ref perf, "scenario");

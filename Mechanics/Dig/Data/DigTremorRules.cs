@@ -1,4 +1,5 @@
 using System;
+using ECS_Base.Mechanics.Dig.Components;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Dig.Data
@@ -18,6 +19,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         Failing,
         /// <summary>C "CAVE-IN FRONT": a collapse front advances from the far side toward the lift; behind it rock falls all the time.</summary>
         Front,
+        /// <summary>D "CAVE-IN" (2026-12-15, the default): B's failing mine ahead of you plus a real cave-in behind you: a
+        /// whole band of the level collapses (rubble pours from the ceilings, then everything behind it is filled), with
+        /// dust ahead of it; the front starts slow and accelerates.</summary>
+        CaveIn,
     }
 
     /// <summary>
@@ -31,7 +36,8 @@ namespace ECS_Base.Mechanics.Dig.Data
         {
             "a" or "hunted" => DigTremorStyle.Hunted,
             "b" or "failing" or "mine" => DigTremorStyle.Failing,
-            "c" or "front" or "cavein" => DigTremorStyle.Front,
+            "c" or "front" => DigTremorStyle.Front,
+            "d" or "cavein" or "collapse" => DigTremorStyle.CaveIn,
             _ => DigTremorStyle.Classic,
         };
 
@@ -40,8 +46,15 @@ namespace ECS_Base.Mechanics.Dig.Data
             DigTremorStyle.Hunted => "A",
             DigTremorStyle.Failing => "B",
             DigTremorStyle.Front => "C",
+            DigTremorStyle.CaveIn => "D",
             _ => "CLASSIC",
         };
+
+        /// <summary>The styles with an advancing front (C and D): HUD gauge, wrist distance, front fields on the component.</summary>
+        public static bool HasFront(DigTremorStyle style) => style == DigTremorStyle.Front || style == DigTremorStyle.CaveIn;
+
+        /// <summary>The styles that run B's failures (B and D) and so keep the player's trail.</summary>
+        public static bool HasFailures(DigTremorStyle style) => style == DigTremorStyle.Failing || style == DigTremorStyle.CaveIn;
 
         private static float Ramp(float since, float ramp) => Math.Clamp(since / ramp, 0f, 1f);
         private static float Lerp(float a, float b, float t) => a + (b - a) * t;
@@ -170,6 +183,105 @@ namespace ECS_Base.Mechanics.Dig.Data
 
         /// <summary>The front's position after a frame (never past <see cref="FrontStopShort"/> before the lift).</summary>
         public static float AdvanceFront(float front, float since, float dt) => Math.Min(-FrontStopShort, front + FrontSpeed(since) * dt);
+    }
+
+    /// <summary>
+    /// Numbers for D "CAVE-IN" (DigTremorPressure.CaveIn). The front is a straight line across the whole level
+    /// (perpendicular to the main direction from the player to the lift, snapped to rows or columns). It starts
+    /// <see cref="CaveStartGap"/> px behind the player at <see cref="CaveSpeedStart"/> px/s and gains
+    /// <see cref="CaveAccel"/> px/s every second up to <see cref="CaveSpeedMax"/> (the miner walks 36 px/s). In the
+    /// <see cref="CavePourDepth"/> px behind the line rubble pours from the ceilings and real ceiling slabs drop;
+    /// <see cref="CaveSettleDepth"/> px behind it every open cell left is filled with rubble. Untuned first pass.
+    /// </summary>
+    public static class DigCaveInRules
+    {
+        /// <summary>Front speed (px/s): start, gain per second, cap.</summary>
+        public const float CaveSpeedStart = 4f, CaveAccel = 0.35f, CaveSpeedMax = 30f;
+        /// <summary>A front this far behind the player (px) moves <see cref="CaveCatchUpFactor"/>x faster, so it never drops out of the level's story.</summary>
+        public const float CaveCatchUpGap = 220f, CaveCatchUpFactor = 2.5f;
+        /// <summary>The front starts this far behind the player (px), or at the far edge of the level if that is nearer.</summary>
+        public const float CaveStartGap = 140f;
+        /// <summary>The front stops this short of the lift (px): the lift and its bay are never buried.</summary>
+        public const float CaveStopShort = 40f;
+        /// <summary>Pour zone (px behind the line): rubble falls from the ceilings here, on screen.</summary>
+        public const float CavePourDepth = 48f;
+        /// <summary>Settle line (px behind the front): any open cell left behind it is filled.</summary>
+        public const float CaveSettleDepth = 60f;
+        /// <summary>One pour every <see cref="CavePourInterval"/> s, centred on the player's row/column within
+        /// <see cref="CavePourLateral"/> px; every <see cref="CaveSlabEvery"/>th one drops a real ceiling slab instead.</summary>
+        public const float CavePourInterval = 0.05f, CavePourLateral = 170f;
+        public const int CaveSlabEvery = 4;
+        /// <summary>Pour body size (cells): new rubble appearing under the ceiling, then falling.</summary>
+        public const int CavePourMinWidth = 8, CavePourMaxWidth = 18, CavePourMinHeight = 6, CavePourMaxHeight = 12;
+        /// <summary>A slab cut from the ceiling (cells).</summary>
+        public const int CaveSlabWidth = 14, CaveSlabHeight = 7;
+        /// <summary>Pours stop while fewer than this many falling-body slots are free (B's failures and dug collapses need them).</summary>
+        public const int CavePourBodyReserve = 10;
+        /// <summary>Rubble fill: this share of cells are rock (in 4 px clumps), the rest dirt (soft, quick to dig out).</summary>
+        public const float CaveRockShare = 0.3f;
+        /// <summary>Dust ahead of the front: from nothing <see cref="CaveFogAhead"/> px ahead to <see cref="CaveFogMax"/> at the line.</summary>
+        public const float CaveFogAhead = 110f, CaveFogMax = 0.62f;
+        /// <summary>Dust in the pour zone (rock stays visible through it), and how far behind the settle line it thins out.</summary>
+        public const float CavePourFog = 0.34f, CaveDustClear = 90f;
+        /// <summary>A player inside the dust: whole-screen haze up to this much at the line.</summary>
+        public const float CaveHazeMax = 0.16f;
+        /// <summary>Behind the settle line (buried): <see cref="CaveBuriedDamage"/> every <see cref="CaveBuriedEvery"/> s.</summary>
+        public const float CaveBuriedEvery = 2f, CaveBuriedDamage = 1f;
+        /// <summary>B's failures run at this x their own interval in D (the front is the main threat).</summary>
+        public const float CaveFailIntervalScale = 1.25f;
+        /// <summary>HUD: the distance turns urgent under this many px; the gauge is full at <see cref="CaveGaugeRange"/>.</summary>
+        public const float CaveCloseDistance = 64f, CaveGaugeRange = 240f;
+        /// <summary>HUD speed chevrons: 1 below <see cref="CaveSpeedTier2"/> px/s, 2 below <see cref="CaveSpeedTier3"/>, else 3.</summary>
+        public const float CaveSpeedTier2 = 12f, CaveSpeedTier3 = 22f;
+
+        /// <summary>Front speed <paramref name="since"/> s after the rock started falling (no catch-up).</summary>
+        public static float Speed(float since) => Math.Min(CaveSpeedMax, CaveSpeedStart + CaveAccel * Math.Max(0f, since));
+
+        /// <summary>Front speed with the catch-up rule (<paramref name="gap"/> = px from the front to the player).</summary>
+        public static float Speed(float since, float gap) => Speed(since) * (gap > CaveCatchUpGap ? CaveCatchUpFactor : 1f);
+
+        /// <summary>Px travelled in the first <paramref name="since"/> s (no catch-up): accelerating, then at the cap.</summary>
+        public static float Travel(float since)
+        {
+            since = Math.Max(0f, since);
+            float capAt = (CaveSpeedMax - CaveSpeedStart) / CaveAccel;
+            if (since <= capAt) return CaveSpeedStart * since + 0.5f * CaveAccel * since * since;
+            return CaveSpeedStart * capAt + 0.5f * CaveAccel * capAt * capAt + CaveSpeedMax * (since - capAt);
+        }
+
+        public static int SpeedTier(float speed) => speed < CaveSpeedTier2 ? 1 : speed < CaveSpeedTier3 ? 2 : 3;
+
+        /// <summary>The front's position after a frame (never closer than <see cref="CaveStopShort"/> to the lift).</summary>
+        public static float Advance(float front, float since, float gap, float dt) => Math.Min(-CaveStopShort, front + Speed(since, gap) * dt);
+
+        /// <summary>The direction the front travels: the main axis from the player toward the lift (a row or a column).</summary>
+        public static Vector2 Axis(Vector2 from, Vector2 lift)
+        {
+            var d = lift - from;
+            if (d.LengthSquared() < 1f) return Vector2.UnitY;
+            return Math.Abs(d.X) >= Math.Abs(d.Y) ? new Vector2(Math.Sign(d.X), 0f) : new Vector2(0f, Math.Sign(d.Y));
+        }
+
+        /// <summary>Where the front starts (along the axis): <paramref name="gap"/> behind the player, not past the far edge.</summary>
+        public static float Start(float playerAlong, float farEdgeAlong, float gap) => Math.Max(farEdgeAlong, playerAlong - gap);
+
+        /// <summary>Fog over a point <paramref name="ahead"/> px in front of the line (negative = behind it), 0..1.</summary>
+        public static float Fog(float ahead)
+        {
+            if (ahead >= CaveFogAhead) return 0f;
+            if (ahead >= 0f) { float t = 1f - ahead / CaveFogAhead; return CaveFogMax * t * t; }
+            float behind = -ahead;
+            if (behind <= CaveSettleDepth) return CavePourFog;
+            return CavePourFog * Math.Max(0.25f, 1f - (behind - CaveSettleDepth) / CaveDustClear);
+        }
+
+        /// <summary>The rubble a filled cell becomes (stable per cell: rock in 4 px clumps, dirt elsewhere).</summary>
+        public static byte FillCell(int x, int y)
+        {
+            uint h = (uint)((x >> 2) * 73856093) ^ (uint)((y >> 2) * 19349663);
+            h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+            return (h % 1000) < CaveRockShare * 1000f ? (byte)DigCellType.Rock : (byte)DigCellType.Dirt;
+        }
     }
 
     public enum DigFailureKind { Sag, Floor, Refill }

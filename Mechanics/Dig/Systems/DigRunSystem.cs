@@ -13,7 +13,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
 {
     /// <summary>
     /// The run's rules each frame: clock, deepest point, the depth objective, the relic pickup, magma burns, falling out
-    /// of the map, SECOND WIND, death (DigRunRules.Die) and the variant clocks (DIVE air and perks, CONTRACT timer).
+    /// of the map, SECOND WIND, death (DigRunRules.Die) and the variant clocks (DIVE air and perks; CONTRACT's day clock is DigContractSystem).
     /// The flow system turns an ended run into the summary screen.
     /// </summary>
     public class DigRunSystem
@@ -94,11 +94,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
                 if (outOfAir) { run.LastHurtCause = "no air"; stats.Health = 0f; }
             }
-            else if (run.Mode == DigMode.Contract && DigVariantRules.ContractTimeLeft(run) <= 0f)
-            {
-                DigVariantRules.TimeUp(ref player, ref run);
-                DigFeedbackUtils.Announce(world, "TIME UP  -  CONTRACT FAILED");
-            }
+            // CONTRACT's day clock: DigContractSystem (left behind unless in the lift's cage).
 
             if (stats.Health <= 0f && !run.Ended)
             {

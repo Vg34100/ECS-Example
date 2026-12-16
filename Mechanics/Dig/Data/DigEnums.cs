@@ -7,7 +7,7 @@ namespace ECS_Base.Mechanics.Dig.Data
         Main,
         /// <summary>Variant DIVE: oxygen drains, score = depth, a perk pick every 25 m. No hub.</summary>
         Dive,
-        /// <summary>Variant CONTRACT: short runs with a gold quota and an extraction timer. Contracts chain.</summary>
+        /// <summary>Variant CONTRACT: days on a dig site, haul banked at the lift toward a quota due after the last day. Contracts chain (DigContractRules).</summary>
         Contract,
     }
 
@@ -30,8 +30,10 @@ namespace ECS_Base.Mechanics.Dig.Data
         public DigShiftState Shift;
         /// <summary>DIVE: the dive so far (null = a fresh dive from the first segment).</summary>
         public DigDiveState Dive;
+        /// <summary>CONTRACT: the contract so far (null = a fresh contract <see cref="Level"/>).</summary>
+        public DigContractState Contract;
 
-        public DigScreenRequest(DigScreen screen, DigMode mode, int seed = 0, int level = 1) { Screen = screen; Mode = mode; Seed = seed; Level = level; Shift = null; Dive = null; }
+        public DigScreenRequest(DigScreen screen, DigMode mode, int seed = 0, int level = 1) { Screen = screen; Mode = mode; Seed = seed; Level = level; Shift = null; Dive = null; Contract = null; }
     }
 
     /// <summary>What the Dig flow asks of the game (Game1 in the real game, a fake in tests).</summary>

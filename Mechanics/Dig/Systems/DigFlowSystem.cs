@@ -379,7 +379,18 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 meta.BestDepthMetres = Math.Max(meta.BestDepthMetres, report.DepthMetres);
             }
             else if (run.Mode == DigMode.Dive) meta.DiveBestMetres = Math.Max(meta.DiveBestMetres, report.DepthMetres);
-            else if (run.Mode == DigMode.Contract && run.Outcome == DigRunOutcome.Extracted) meta.ContractBest = Math.Max(meta.ContractBest, run.ContractLevel);
+            else if (run.Mode == DigMode.Contract && run.Contract != null)
+            {
+                // The day is over: keep the kit, decide the contract on its last day (DigContractRules.CloseDay).
+                foreach (var p in world.Query<DigPlayerComponent, StatsComponent>().ToList())
+                {
+                    DigContractRules.CloseDay(run.Contract, run, world.GetComponent<DigPlayerComponent>(p), world.GetComponent<StatsComponent>(p));
+                    break;
+                }
+                var c = run.Contract;
+                Console.WriteLine($"[dig-contract] day closed: contract={c.Contract} day={c.Day + 1}/{c.Days} end={c.LastDay} banked={c.BankedToday} lost={c.LostToday} spent={c.SpentToday} total={c.Banked}/{c.Quota} verdict={c.Verdict}");
+                if (c.Verdict == DigContractVerdict.Paid) meta.ContractBest = Math.Max(meta.ContractBest, c.Contract);
+            }
             _save();
         }
 
@@ -395,8 +406,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     _host.Request(index == 0 ? new DigScreenRequest(DigScreen.Run, DigMode.Dive) : new DigScreenRequest(DigScreen.Title, DigMode.Dive));
                     break;
                 case DigMode.Contract:
-                    int next = run.Outcome == DigRunOutcome.Extracted ? run.ContractLevel + 1 : 1;
-                    _host.Request(index == 0 ? new DigScreenRequest(DigScreen.Run, DigMode.Contract, 0, next) : new DigScreenRequest(DigScreen.Title, DigMode.Contract));
+                    // NEXT DAY / NEXT CONTRACT / NEW CONTRACT: the next world is built from the carried contract.
+                    if (index == 0 && run.Contract != null)
+                    {
+                        var next = DigContractRules.Next(run.Contract);
+                        _host.Request(new DigScreenRequest(DigScreen.Run, DigMode.Contract, next.SiteSeed, next.Contract) { Contract = next });
+                    }
+                    else if (index == 0) _host.Request(new DigScreenRequest(DigScreen.Run, DigMode.Contract, 0, 1));
+                    else _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Contract));
                     break;
                 default:
                     if (meta.SentenceServed) { screen.Screen = DigScreen.Win; screen.MenuIndex = 0; screen.ScreenTime = 0f; }

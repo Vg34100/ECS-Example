@@ -235,10 +235,9 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                 }
                 case DigMode.Contract:
                 {
-                    float left = DigVariantRules.ContractTimeLeft(run);
-                    bool met = DigVariantRules.QuotaMet(run, dig);
-                    string text = met ? $"QUOTA MET  {Clock(left)}  TO THE LIFT" : $"C{run.ContractLevel}  {Clock(left)}  BANKED {run.GoldBanked}/{run.Quota}";
-                    Color c = left < 20f && ((int)(left * 4) & 1) == 0 ? DigUiPalette.Bad : amber;
+                    float left = DigContractRules.TimeLeft(run);
+                    string text = DigContractRules.HudLine(run.Contract, run, dig);
+                    Color c = left < DigContractRules.HurryAt && ((int)(left * 4) & 1) == 0 ? DigUiPalette.Bad : amber;
                     _ui.Font.Draw(_ui.Batch, text, line, c, DigUiPainter.FitScale(text, lineWidth, 2), glow);
                     break;
                 }
@@ -486,7 +485,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
                     Marker(world, dive.Exit, new Color(140, 255, 215), "DROP", DigAidRules.LiftChevronOnScreen);
                 return;
             }
-            bool reasonToGo = run.ObjectiveDone || dig.CarryingRelic || (run.Mode == DigMode.Contract && DigVariantRules.QuotaMet(run, dig));
+            bool reasonToGo = run.ObjectiveDone || dig.CarryingRelic || (run.Mode == DigMode.Contract && DigContractRules.ReasonToGo(run, dig));
             foreach (var e in world.Query<DigDepositPointComponent, PositionComponent>())
             {
                 if (!world.GetComponent<DigDepositPointComponent>(e).IsSurface) continue;
@@ -497,7 +496,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             foreach (var e in world.Query<DigLiftComponent, PositionComponent>())
             {
                 var at = world.GetComponent<PositionComponent>(e).Value + new Vector2(5, 7);
-                if (aids.ShowLift(Vector2.Distance(at, playerCenter), dig.CarryingRelic)) Marker(world, at, new Color(140, 255, 215), "LIFT", DigAidRules.LiftChevronOnScreen);
+                if (aids.ShowLift(Vector2.Distance(at, playerCenter), dig.CarryingRelic || reasonToGo)) Marker(world, at, new Color(140, 255, 215), "LIFT", DigAidRules.LiftChevronOnScreen);
             }
         }
 

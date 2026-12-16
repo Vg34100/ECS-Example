@@ -54,6 +54,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 return;
             }
             _panelSince = -1f;
+            if (_scenario.Stay > 0f && time - _levelStart < _scenario.Stay) return; // footage: stand still, let the cave-in come
             if (!DigWorldUtils.TryGetWorld(world, out _, out var map)) return;
             Entity player = null;
             foreach (var e in world.Query<DigPlayerComponent, PositionComponent, ColliderComponent>()) { player = e; break; }

@@ -26,13 +26,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
         private static string ReportTitle(DigRunComponent run) => run.Mode switch
         {
             DigMode.Dive => "DIVE LOG",
-            DigMode.Contract => $"CONTRACT {run.ContractLevel} REPORT",
+            DigMode.Contract => DigContractRules.ReportTitle(run.Contract),
             _ => "SHIFT REPORT",
         };
 
         /// <summary>The outcome in one or two words, and whether it was a good one.</summary>
         private static (string word, bool good) ReportOutcome(DigRunComponent run)
         {
+            if (run.Mode == DigMode.Contract) return DigContractRules.Outcome(run.Contract);
             bool good = run.Outcome == DigRunOutcome.Extracted;
             string word = run.Mode switch
             {
@@ -48,6 +49,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (run.Mode == DigMode.Dive) // the score line: DEPTH N - BEST M (after what ended it)
                 return string.IsNullOrEmpty(run.Cause) ? DigDiveRules.DepthLine(run)
                     : $"{(run.Outcome == DigRunOutcome.Abandoned ? "WALKED AWAY" : run.Cause == "no air" ? "OUT OF AIR" : $"KILLED BY {run.Cause.ToUpperInvariant()}")}  -  {DigDiveRules.DepthLine(run)}";
+            if (run.Mode == DigMode.Contract) return DigContractRules.Cause(run.Contract, run);
             if (run.Outcome == DigRunOutcome.Extracted || string.IsNullOrEmpty(run.Cause)) return null;
             return run.Outcome == DigRunOutcome.Abandoned ? "YOU WALKED AWAY: EVERYTHING YOU CARRIED IS LOST"
                 : run.Outcome == DigRunOutcome.TimeUp ? "THE CONTRACT CLOCK RAN OUT"
@@ -58,7 +60,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
         {
             var lines = new List<ReportLine>();
             void Add(string l, string v, ReportTone t = ReportTone.Ink) => lines.Add(new ReportLine(l, v, t));
-            if (run.Mode == DigMode.Dive)
+            if (run.Mode == DigMode.Contract && run.Contract != null)
+            {
+                // CONTRACT rows come from its rules table (tone 0 ink, 1 gold, 2 good, 3 bad).
+                foreach (var (label, value, tone) in DigContractRules.ReportLines(run.Contract, run))
+                    Add(label, value, tone switch { 1 => ReportTone.Gold, 2 => ReportTone.Good, 3 => ReportTone.Bad, _ => ReportTone.Ink });
+            }
+            else if (run.Mode == DigMode.Dive)
             {
                 Add("DEPTH", $"{DigBiomes.Metres(run.MaxDepth)}M", ReportTone.Gold);
                 Add("BEST", $"{meta.DiveBestMetres}M");
