@@ -49,6 +49,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 Velocity;
         public Vector2 Remainder;
         public bool Grounded;
+        /// <summary>The way it faces (-1/1): set when a hop starts, kept while it lands and waits (0 = right).</summary>
+        public int Facing;
     }
 
     public enum DigThiefState { Wander, Chase, Flee }
@@ -68,6 +70,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float NoRoute;
         /// <summary>Seconds it has been cornered while fleeing (no way farther from the miner).</summary>
         public float Cornered;
+        /// <summary>x where it last moved the way it faces: it turns only after going DigCritterAiRules.RouteTurnDistance px back.</summary>
+        public float FacingAnchor;
     }
 
     /// <summary>TOPSOIL DROP TICK: clings to a ceiling; a miner passing under makes it drop, then it hops after them.</summary>
@@ -78,6 +82,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 Velocity;
         public Vector2 Remainder;
         public bool Grounded;
+        /// <summary>The way it faces once dropped (-1/1): set when a hop starts (0 = right).</summary>
+        public int Facing;
     }
 
     /// <summary>CAVERNS ORE MIMIC: looks like a gold vein; touch it or hit it and it bites, chases a while, then sits still again (pays gold when killed).</summary>
@@ -100,6 +106,12 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float ShotTimer;
         public float Windup;
         public DigCrawlerComponent Walk;
+        /// <summary>Its range choice: -1 backing off, 1 closing in, 0 holding (facing the miner). Changes at most every
+        /// DigCritterAiRules.SpitterCommit s (<see cref="ModeTimer"/>) and only past a dead band.</summary>
+        public int Mode;
+        public float ModeTimer;
+        /// <summary>Backing off, a ledge or wall stopped it with the miner on this side (-1/1; 0 = not cornered): it faces them and stands.</summary>
+        public int CorneredSide;
     }
 
     /// <summary>A spitter's glob in flight (a PixelProjectileComponent carries the motion).</summary>
@@ -149,6 +161,17 @@ namespace ECS_Base.Mechanics.Dig.Components
         public Vector2 Velocity;
         public int Facing;
         public bool Grounded;
+        /// <summary>Seconds before it may turn again (open floor).</summary>
+        public float TurnLock;
+        /// <summary>Breach tell: seconds it has sat at the point it will break out (<see cref="BreachAt"/>, along <see cref="BreachDir"/>).</summary>
+        public float BreachTimer;
+        public Vector2 BreachAt;
+        public Vector2 BreachDir;
+        /// <summary>Recent centres while buried (the crack trail; DigCritterAiRules.MoleTrail*), newest at <see cref="TrailHead"/>.</summary>
+        public Vector2[] Trail;
+        public int TrailHead;
+        public int TrailCount;
+        public float TrailTimer;
 
         /// <summary>Under the rock: no contact damage, not drawn as a body (the painter shows the churned dirt instead).</summary>
         public bool IsBuried => State == DigMoleState.Buried || State == DigMoleState.Burrowing || State == DigMoleState.Hollowing || State == DigMoleState.Surfacing;

@@ -40,6 +40,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float Speed;
         public float VelocityY;
         public Vector2 Remainder;
+        /// <summary>Seconds before the miner can turn it again (DigCritterAiRules.CrawlerTurnCommit after every turn).</summary>
+        public float TurnLock;
 
         public DigCrawlerComponent(int direction, float speed)
         {
@@ -47,6 +49,7 @@ namespace ECS_Base.Mechanics.Dig.Components
             Speed = speed;
             VelocityY = 0f;
             Remainder = Vector2.Zero;
+            TurnLock = 0f;
         }
     }
 

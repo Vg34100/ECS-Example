@@ -101,7 +101,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     PixelNavigation.Follow(grid, ref p, ref h.Nav, rules, speed, DigCritterSystem.Gravity, 170f, dt);
                     pos.Value += p - new Vector2(b.X, b.Y);
                     world.AddComponent(e, pos);
+                    h.Facing = DigCritterSystem.RouteFacing(h.Facing, ref h.FacingAnchor, pos.Value.X);
                 }
+                else h.FacingAnchor = pos.Value.X;
                 if (h.State != DigHunterState.Idle) Dress(world, e, h, moving);
                 if (Log != null && before != h.State) Log($"{enemy.Kind} {before}->{h.State} at ({c.X:0},{c.Y:0}) goal ({h.Goal.X:0},{h.Goal.Y:0}) route={(h.Nav.HasRoute ? h.Nav.RouteLength + "px" : "none")} miner {(target.Exists ? Vector2.Distance(c, target.Center).ToString("0") : "-")} px away");
                 world.AddComponent(e, h);
@@ -135,6 +137,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 grub.Grounded = !moving || h.Nav.Supported;
                 grub.HopTimer = tell;
                 grub.Velocity = Vector2.Zero;
+                if (h.Facing != 0) grub.Facing = h.Facing;
                 world.AddComponent(e, grub);
             }
             if (world.TryGetComponent<DigMimicComponent>(e, out var mimic))

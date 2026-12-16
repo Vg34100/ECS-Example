@@ -31,5 +31,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         /// <summary>After the tell: chase the miner (true) or go to the sound (false).</summary>
         public bool ChaseAfterAlert;
         public PixelNavAgent Nav;
+        /// <summary>The way it faces while it hunts (-1/1) and where it last moved that way (DigCritterSystem.RouteFacing).</summary>
+        public int Facing;
+        public float FacingAnchor;
     }
 }

@@ -157,7 +157,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 break;
             }
             // Critter footage: now and then drill the dirt patch in the floor (the drill is loud: the listener worm comes for it).
-            if (_name == "critters" && !fighting && ((int)(onLevel / 1.5f)) % 3 == 2 && _levelStartPos.HasValue && MathF.Abs(pos.X - _levelStartPos.Value.X) < 14f) { aim = new Vector2(0f, 1f); tool = dig.Fuel > 0f ? DigToolType.Drill : DigToolType.Pickaxe; hold = dig.Fuel > 0f; grapple = false; }
+            if (_name == "critters" && !fighting && !_scenario.NoFloorDrill && ((int)(onLevel / 1.5f)) % 3 == 2 && _levelStartPos.HasValue && MathF.Abs(pos.X - _levelStartPos.Value.X) < 14f) { aim = new Vector2(0f, 1f); tool = dig.Fuel > 0f ? DigToolType.Drill : DigToolType.Pickaxe; hold = dig.Fuel > 0f; grapple = false; }
             if (!DigLicenses.Allows(dig.Licenses, tool)) { tool = DigToolType.Pickaxe; grapple = false; } // licenses: pickaxe-only shifts
             if (aim.LengthSquared() < 0.01f) aim = new Vector2(0f, 1f);
             aim.Normalize();

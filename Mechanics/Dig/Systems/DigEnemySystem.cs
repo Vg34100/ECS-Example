@@ -4,6 +4,7 @@ using System.Linq;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Data;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Rendering.Components;
 using ECS_Base.Mechanics.Stats.Systems;
@@ -128,31 +129,50 @@ namespace ECS_Base.Mechanics.Dig.Systems
             world.AddComponent(e, enemy);
         }
 
-        /// <summary>One crawler step (public for tests): walk, turn at walls/ledges, gravity.</summary>
-        public static void StepCrawler(DigWorldComponent map, ref DigCrawlerComponent crawler, ref PositionComponent pos, ColliderComponent col, Vector2? player, float deltaTime)
+        /// <summary>One crawler step (public for tests): walk, turn at walls/ledges, gravity. With a miner in view on its
+        /// floor it hurries at them; a turn holds <see cref="DigCritterAiRules.CrawlerTurnCommit"/> s; a chaser (or any walker
+        /// with <paramref name="turnAtEdges"/> false) stops at a ledge or wall instead of turning round. Returns true when a
+        /// ledge or wall stopped or turned it this frame.</summary>
+        public static bool StepCrawler(DigWorldComponent map, ref DigCrawlerComponent crawler, ref PositionComponent pos, ColliderComponent col, Vector2? player, float deltaTime, bool turnAtEdges = true)
         {
             var bounds = DigWorldUtils.GetBounds(pos, col);
             var below = bounds; below.Offset(0, 1);
             bool grounded = DigWorldUtils.CollidesWithTerrain(map, below);
             float speed = crawler.Speed;
+            crawler.TurnLock = Math.Max(0f, crawler.TurnLock - deltaTime);
+            bool chasing = false;
             if (grounded && player.HasValue)
             {
                 var d = player.Value - new Vector2(bounds.Center.X, bounds.Center.Y);
                 if (MathF.Abs(d.X) < 70f && MathF.Abs(d.Y) < 16f)
                 {
-                    crawler.Direction = Math.Sign(d.X) == 0 ? crawler.Direction : Math.Sign(d.X);
+                    chasing = true;
                     speed *= 1.8f;
+                    int want = Math.Sign(d.X);
+                    if (MathF.Abs(d.X) <= DigCritterAiRules.CrawlerChaseDeadzone) speed = 0f; // on the miner: wait, no turning on the spot
+                    else if (want != crawler.Direction)
+                    {
+                        if (crawler.TurnLock <= 0f) Turn(ref crawler, want);
+                        else speed = 0f; // committed to the last turn: pause rather than walk away
+                    }
                 }
             }
+            bool hold = chasing || !turnAtEdges;
+            bool edge = false;
 
             if (grounded)
             {
                 crawler.VelocityY = 0f;
-                // Ledge ahead (no ground one step forward within 3 px drop) or wall (higher than a 2 px step): turn.
+                // Ledge ahead (no ground one step forward within 3 px drop) or wall (higher than a 2 px step): turn (or wait).
                 int aheadX = crawler.Direction > 0 ? bounds.Right : bounds.Left - 1;
                 bool ground = false;
                 for (int dy = 0; dy <= 3 && !ground; dy++) ground = DigWorldUtils.IsSolid(map, aheadX, bounds.Bottom + dy);
-                if (!ground) crawler.Direction = -crawler.Direction;
+                if (!ground)
+                {
+                    edge = true;
+                    if (hold || crawler.TurnLock > 0f || Blocked(map, bounds, -crawler.Direction)) speed = 0f; // wait (boxed in: stand still)
+                    else Turn(ref crawler, -crawler.Direction);
+                }
             }
             else
             {
@@ -160,6 +180,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
 
             crawler.Remainder.X += crawler.Direction * speed * deltaTime;
+            if (speed <= 0f) crawler.Remainder.X = 0f;
             int moveX = (int)crawler.Remainder.X;
             crawler.Remainder.X -= moveX;
             while (moveX != 0)
@@ -175,7 +196,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         var lifted = b; lifted.Offset(0, -up);
                         if (!DigWorldUtils.CollidesWithTerrain(map, lifted)) { pos.Value.Y -= up; stepped = true; }
                     }
-                    if (!stepped) { pos.Value.X -= step; crawler.Direction = -crawler.Direction; crawler.Remainder.X = 0f; break; }
+                    if (!stepped)
+                    {
+                        pos.Value.X -= step;
+                        crawler.Remainder.X = 0f;
+                        edge = true;
+                        if (!hold && crawler.TurnLock <= 0f && !Blocked(map, DigWorldUtils.GetBounds(pos, col), -crawler.Direction)) Turn(ref crawler, -crawler.Direction);
+                        break;
+                    }
                 }
                 moveX -= step;
             }
@@ -195,6 +223,24 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
                 moveY--;
             }
+            return edge;
+        }
+
+        /// <summary>A ledge (no ground within 3 px down) or a wall (over a 2 px step) right beside <paramref name="b"/> on side <paramref name="direction"/>.</summary>
+        private static bool Blocked(in DigWorldComponent map, Rectangle b, int direction)
+        {
+            int x = direction > 0 ? b.Right : b.Left - 1;
+            bool ground = false;
+            for (int dy = 0; dy <= 3 && !ground; dy++) ground = DigWorldUtils.IsSolid(map, x, b.Bottom + dy);
+            if (!ground) return true;
+            for (int y = b.Top; y < b.Bottom - 2; y++) if (DigWorldUtils.IsSolid(map, x, y)) return true;
+            return false;
+        }
+
+        private static void Turn(ref DigCrawlerComponent crawler, int direction)
+        {
+            crawler.Direction = direction == 0 ? crawler.Direction : direction;
+            crawler.TurnLock = DigCritterAiRules.CrawlerTurnCommit;
         }
 
         /// <summary>One burrower step: heads for a close player (else wanders), carving a radius-2 tunnel through anything but bedrock and magma.</summary>
