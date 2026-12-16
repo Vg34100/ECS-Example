@@ -5,6 +5,32 @@ namespace ECS_Base.Mechanics.UI.Components
     public enum UIPreviewShape { None, RoundedSquare, Triangle, Diamond, Octagon, Circle, Pentagon, Hexagon, Plus, TripleDot, Bullseye, Ring, Star, Burst,
         // Glyphs for rank icons (UIPreviewIcon): appended so stored values of the older shapes keep their meaning.
         Capsule, Chevron, Slash, Bar, Arc, Fork, Hook, ThinRing }
+    /// <summary>A button under the large cards: key (device-aware text), label, uses left / max (pips; max 0 = none), usable.</summary>
+    public struct UICardAction
+    {
+        public string Key;
+        public string Label;
+        public int Left;
+        public int Max;
+        public bool Enabled;
+
+        public UICardAction(string key, string label, int left, int max, bool enabled)
+        {
+            Key = key; Label = label; Left = left; Max = max; Enabled = enabled;
+        }
+    }
+
+    /// <summary>A module chip on the Arcade loadout: name, state badge (EQUIPPED / OWNED), icon, colour, the detail line, rank.</summary>
+    public struct UIModuleChip
+    {
+        public string Name;
+        public string Badge;
+        public UIPreviewShape Shape;
+        public Color Color;
+        public string Detail;
+        public int Rank, MaxRank;
+    }
+
     public struct UISelectionMenuComponent
     {
         public Rectangle Bounds;
@@ -153,6 +179,18 @@ namespace ECS_Base.Mechanics.UI.Components
         public bool RunSetupOpen;
         /// <summary>Shop layout: the module inventory grid (CONFIRM equips owned modules) instead of the shop catalogue.</summary>
         public bool ShopEquipMode;
+        /// <summary>
+        /// Large card layout: buttons under the cards (e.g. REROLL, BANISH), each with its key, a label and uses left as
+        /// segmented pips (<see cref="Systems.UIMenuGeometry.CardAction"/>). Empty: none.
+        /// </summary>
+        public UICardAction[] CardActions;
+        /// <summary>Large card layout: the card action under the pointer (drawn hot), or -1.</summary>
+        public int HoveredCardAction;
+        /// <summary>
+        /// Arcade loadout: the module chips (every owned module, five per row), drawn at <see cref="Systems.UILoadoutPart.ModuleChip"/>
+        /// parts; the focused one's name and line show in the detail box.
+        /// </summary>
+        public UIModuleChip[] LoadoutModules;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -187,6 +225,9 @@ namespace ECS_Base.Mechanics.UI.Components
             ArcadeLoadout = false;
             RunSetupOpen = false;
             ShopEquipMode = false;
+            CardActions = System.Array.Empty<UICardAction>();
+            HoveredCardAction = -1;
+            LoadoutModules = System.Array.Empty<UIModuleChip>();
             ScrollOffset = 0;
             PrinterTab = 0;
             StorySP = 0;

@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 {
     /// <summary>
     /// vector_arcade.json (version 1): meta module ranks and VOLTAGE progress. Kept out of vector-arena-meta.json, whose
-    /// format is pinned. { "Version": 1, "ModuleRanks": [8 ints], "UnlockedTier": n, "SelectedTier": n, "BestScores": [11 ints] }.
+    /// format is pinned. { "Version": 1, "ModuleRanks": [one int per module (17 since 2026-12-16; shorter files pad with 0)], "UnlockedTier": n, "SelectedTier": n, "BestScores": [11 ints] }.
     /// Modes (2026-12-13, additive: older files load with ARCADE selected and no mode bests): "SelectedMode": "arcade",
     /// "ModeBests": { "boss-rush": n, "blitz": n }, "Daily": { "RankedDay": 20261213, "Bests": { "20261213": n } }.
     /// </summary>
@@ -45,7 +45,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             var ranks = new int[ArenaMetaModules.Count];
             if (ModuleRanks != null) Array.Copy(ModuleRanks, ranks, Math.Min(ModuleRanks.Length, ranks.Length));
-            for (int i = 0; i < ranks.Length; i++) ranks[i] = Math.Clamp(ranks[i], 0, ArenaMetaModules.MaxRank);
+            for (int i = 0; i < ranks.Length; i++) ranks[i] = Math.Clamp(ranks[i], 0, ArenaMetaModules.MaxRankOf(i));
             ModuleRanks = ranks;
             Voltage ??= new DifficultyRecord();
             Voltage.Normalize(ArenaVoltage.Ladder);

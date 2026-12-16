@@ -249,6 +249,21 @@ namespace ECS_Base.Mechanics.UI.Systems
             return new Rectangle(bounds.X + 70 + index * (width + gap), bounds.Y + 145, width, 420);
         }
 
+        /// <summary>Level-up: action button <paramref name="index"/> of <paramref name="count"/> (REROLL, BANISH), centred under the cards.</summary>
+        public static Rectangle CardAction(Rectangle bounds, int index, int count)
+        {
+            const int width = 300, height = 48, gap = 24;
+            count = System.Math.Max(1, count);
+            int row = count * width + (count - 1) * gap;
+            return new Rectangle(bounds.Center.X - row / 2 + index * (width + gap), bounds.Y + 584, width, height);
+        }
+
+        public static int FindCardAction(Rectangle bounds, int count, Point point)
+        {
+            for (int i = 0; i < count; i++) if (CardAction(bounds, i, count).Contains(point)) return i;
+            return -1;
+        }
+
         public static int FindLevelUpCard(Rectangle bounds, int count, Point point)
         {
             for (int i = 0; i < count; i++) if (LevelUpCard(bounds, i, count).Contains(point)) return i;

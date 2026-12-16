@@ -49,6 +49,12 @@ namespace ECS_Base.Mechanics.UI.Systems
             if (s == menu.LoadoutSideStepperIndex) return (menu.LoadoutSideStepperLabel, menu.LoadoutSideStepperDetail);
             if (s == menu.LoadoutCornerIndex) return (menu.LoadoutCornerLabel, menu.LoadoutCornerDetail);
             if (s == UILoadoutPart.PanelDone) return ("DONE", "Back to the loadout.");
+            int chip = UILoadoutPart.ChipOf(s);
+            if (chip >= 0)
+            {
+                var modules = menu.LoadoutModules ?? Array.Empty<UIModuleChip>();
+                return chip < modules.Length ? (modules[chip].Name, modules[chip].Detail) : (string.Empty, string.Empty);
+            }
             string kicker = At(menu.EntryKickers, s);
             string name = At(menu.Entries, s);
             return (string.IsNullOrEmpty(kicker) ? name : $"{kicker}  {name}", At(menu.Details, s));
@@ -95,29 +101,31 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         /// <summary>
         /// A module chip: icon, name (on two lines when one is too narrow: "HULL / PLATING", never cut), and its state as a
-        /// coloured word and base line (EQUIPPED / OWNED / LOCKED).
+        /// coloured edge and base line (EQUIPPED green, OWNED cyan; an unequipped module's icon is dimmed); tall chips also
+        /// write the state. Short chips (three or more rows) drop the state word and use a smaller icon.
         /// </summary>
-        private void DrawModuleChip(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, int i, Rectangle chip)
+        private void DrawModuleChip(SpriteBatch spriteBatch, SpriteFont font, UIModuleChip module, bool selected, Rectangle chip)
         {
-            bool selected = menu.SelectedIndex == i;
-            string badge = At(menu.EntryBadges, i);
+            string badge = module.Badge ?? string.Empty;
             bool locked = badge == "LOCKED";
+            bool tall = chip.Height >= 90;
             Color state = StateColor(badge);
             DrawArcadeCard(spriteBatch, chip, selected, badge == "EQUIPPED" ? ArcadeGreen * .7f : null);
             spriteBatch.Draw(_pixel, new Rectangle(chip.X + 1, chip.Bottom - 4, chip.Width - 2, 3), state * (locked ? .45f : .9f));
-            Color tint = ColorAt(menu.EntryPreviewColors, i, Color.White);
+            Color tint = module.Color;
             if (locked) tint = Color.Lerp(tint, new Color(60, 66, 80), .65f);
-            DrawPreviewShape(spriteBatch, new Vector2(chip.Center.X, chip.Y + 24), At2(menu.EntryPreviewShapes, i), tint, .95f);
+            else if (badge != "EQUIPPED") tint = Color.Lerp(tint, new Color(60, 66, 80), .35f);
+            DrawPreviewShape(spriteBatch, new Vector2(chip.Center.X, chip.Y + (tall ? 24 : 14)), module.Shape, tint, tall ? .95f : .6f);
             float nameScale = TextScale(UIArcadeMenuGeometry.ModuleNameScale);
-            var lines = UIArcadeMenuGeometry.ModuleNameLines(At(menu.Entries, i), text => font == null ? 0f : UIFonts.Measure(font, text, nameScale).X, UIArcadeMenuGeometry.ModuleNameWidth(chip));
+            var lines = UIArcadeMenuGeometry.ModuleNameLines(module.Name, text => font == null ? 0f : UIFonts.Measure(font, text, nameScale).X, UIArcadeMenuGeometry.ModuleNameWidth(chip));
             Color nameColor = locked ? ArcadeLocked : selected ? Color.White : new Color(214, 220, 232);
-            float lineY = chip.Y + (lines.Length > 1 ? 42 : 50);
+            float lineY = tall ? chip.Y + (lines.Length > 1 ? 42 : 50) : chip.Y + (lines.Length > 1 ? 26 : 32);
             foreach (string line in lines)
             {
                 DrawFittedText(spriteBatch, font, line, new Vector2(chip.Center.X, lineY), UIArcadeMenuGeometry.ModuleNameWidth(chip), nameColor, nameScale, TextAlignment.Center);
-                lineY += UIArcadeMenuGeometry.ModuleNameLineStep;
+                lineY += tall ? UIArcadeMenuGeometry.ModuleNameLineStep : 12;
             }
-            DrawFittedText(spriteBatch, font, badge, new Vector2(chip.Center.X, chip.Y + 76), chip.Width - 10, state, .5f, TextAlignment.Center);
+            if (tall) DrawFittedText(spriteBatch, font, badge, new Vector2(chip.Center.X, chip.Y + 76), chip.Width - 10, state, .5f, TextAlignment.Center);
             if (locked) DrawLock(spriteBatch, new Vector2(chip.Right - 13, chip.Y + 15), ArcadeLocked);
         }
 
@@ -144,7 +152,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawArcadeTitle(spriteBatch, font, menu, menu.Title, 1.6f);
             var b = menu.Bounds;
             DrawText(spriteBatch, font, "KIT", new Vector2(b.X + 590, b.Y + 96), SettingsMuted, .66f);
-            DrawText(spriteBatch, font, "MODULES", new Vector2(b.X + 590, b.Y + 350), SettingsMuted, .66f);
+            DrawText(spriteBatch, font, "MODULES", new Vector2(b.X + 590, b.Y + UIArcadeMenuGeometry.ModuleGridTop - 18), SettingsMuted, .66f);
             bool panelOpen = menu.RunSetupOpen;
             int hero = UILoadoutPart.Hero;
             var heroRect = UIArcadeMenuGeometry.Loadout(b, hero, false);
@@ -170,15 +178,19 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawText(spriteBatch, font, menu.LoadoutCornerDetail, new Vector2(corner.Right - 18, corner.Y + 14), new Color(255, 204, 92), .64f, TextAlignment.Right);
 
             for (int i = 0; i < 3; i++) DrawKitRow(spriteBatch, font, panelOpen ? Unselected(menu) : menu, i, UIArcadeMenuGeometry.Loadout(b, i, false));
-            for (int i = 0; i < UILoadoutPart.ModuleCount; i++)
-                DrawModuleChip(spriteBatch, font, panelOpen ? Unselected(menu) : menu, UILoadoutPart.Module0 + i, UIArcadeMenuGeometry.Loadout(b, UILoadoutPart.Module0 + i, false));
+            var chips = menu.LoadoutModules ?? Array.Empty<UIModuleChip>();
+            for (int i = 0; i < Math.Min(chips.Length, UILoadoutPart.MaxModules); i++)
+            {
+                int part = UILoadoutPart.ModuleChip(i);
+                DrawModuleChip(spriteBatch, font, chips[i], !panelOpen && menu.SelectedIndex == part, UIArcadeMenuGeometry.Loadout(b, part, false, chips.Length));
+            }
             DrawShopChip(spriteBatch, font, panelOpen ? Unselected(menu) : menu, UIArcadeMenuGeometry.Loadout(b, UILoadoutPart.Shop, false));
 
             var detail = UIArcadeMenuGeometry.LoadoutDetail(b);
             DrawPanel(spriteBatch, detail, new Color(16, 19, 28, 240), new Color(54, 62, 80));
             var (name, line) = LoadoutFocus(menu);
-            DrawFittedText(spriteBatch, font, name, new Vector2(detail.X + 18, detail.Y + 14), detail.Width - 36, Color.White, .9f);
-            DrawWrappedTextLeft(spriteBatch, font, line, new Rectangle(detail.X + 18, detail.Y + 44, detail.Width - 36, 56), new Color(184, 194, 212), .7f);
+            DrawFittedText(spriteBatch, font, name, new Vector2(detail.X + 18, detail.Y + 9), detail.Width - 36, Color.White, .9f);
+            DrawWrappedTextLeft(spriteBatch, font, line, new Rectangle(detail.X + 18, detail.Y + 33, detail.Width - 36, 34), new Color(184, 194, 212), .7f);
 
             if (!panelOpen) return;
             spriteBatch.Draw(_pixel, b, new Color(4, 4, 10, 190));
@@ -343,19 +355,38 @@ namespace ECS_Base.Mechanics.UI.Systems
         private Color ShopTint(UISelectionMenuComponent menu, int i) =>
             At(menu.EntryBadges, i) == "LOCKED" ? Color.Lerp(ColorAt(menu.EntryPreviewColors, i, Color.White), new Color(60, 66, 80), .6f) : ColorAt(menu.EntryPreviewColors, i, Color.White);
 
-        /// <summary>Module inventory: a 4 x 2 grid of tiles and a detail pane for the focused module (CONFIRM equips).</summary>
+        /// <summary>Module inventory: a grid of tiles (4 x 2, five columns past eight modules) and a detail pane for the focused module (CONFIRM equips).</summary>
         private void DrawInventoryGrid(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
             int count = menu.Entries.Length;
             for (int i = 0; i < count; i++)
             {
-                var tile = UIArcadeMenuGeometry.InventoryItem(menu.Bounds, i);
+                var tile = UIArcadeMenuGeometry.InventoryItem(menu.Bounds, i, count);
                 string badge = At(menu.EntryBadges, i);
                 bool selected = menu.SelectedIndex == i;
                 DrawStateFrame(spriteBatch, tile, badge, selected);
-                DrawPreviewShape(spriteBatch, new Vector2(tile.Center.X, tile.Y + 46), At2(menu.EntryPreviewShapes, i), ShopTint(menu, i), 1.6f);
-                DrawFittedText(spriteBatch, font, At(menu.Entries, i), new Vector2(tile.Center.X, tile.Y + 86), tile.Width - 14, badge == "LOCKED" ? ArcadeLocked : selected ? Color.White : new Color(220, 226, 236), .7f, TextAlignment.Center);
-                DrawRankPips(spriteBatch, font, menu, i, new Point(tile.Center.X, tile.Y + 118), 24, 8, 6, ColorAt(menu.EntryPreviewColors, i, Color.White));
+                // Eight modules: 150 px tiles. More: shorter, narrower tiles; the icon sits under the state word and
+                // long names wrap onto two lines instead of being cut.
+                Color nameColor = badge == "LOCKED" ? ArcadeLocked : selected ? Color.White : new Color(220, 226, 236);
+                if (tile.Height >= 140)
+                {
+                    DrawPreviewShape(spriteBatch, new Vector2(tile.Center.X, tile.Y + 46), At2(menu.EntryPreviewShapes, i), ShopTint(menu, i), 1.6f);
+                    DrawFittedText(spriteBatch, font, At(menu.Entries, i), new Vector2(tile.Center.X, tile.Y + 86), tile.Width - 14, nameColor, .7f, TextAlignment.Center);
+                    DrawRankPips(spriteBatch, font, menu, i, new Point(tile.Center.X, tile.Y + 118), 24, 8, 6, ColorAt(menu.EntryPreviewColors, i, Color.White));
+                }
+                else
+                {
+                    DrawPreviewShape(spriteBatch, new Vector2(tile.Center.X, tile.Y + 40), At2(menu.EntryPreviewShapes, i), ShopTint(menu, i), 1.0f);
+                    float nameScale = TextScale(.62f);
+                    var lines = UIArcadeMenuGeometry.ModuleNameLines(At(menu.Entries, i), text => font == null ? 0f : UIFonts.Measure(font, text, nameScale).X, tile.Width - 12);
+                    float lineY = tile.Y + (lines.Length > 1 ? 58 : 64);
+                    foreach (string line in lines)
+                    {
+                        DrawFittedText(spriteBatch, font, line, new Vector2(tile.Center.X, lineY), tile.Width - 12, nameColor, nameScale, TextAlignment.Center);
+                        lineY += 14;
+                    }
+                    DrawRankPips(spriteBatch, font, menu, i, new Point(tile.Center.X, tile.Bottom - 14), 22, 7, 5, ColorAt(menu.EntryPreviewColors, i, Color.White));
+                }
                 if (badge == "LOCKED")
                 {
                     DrawLock(spriteBatch, new Vector2(tile.X + 16, tile.Y + 18), ArcadeLocked);
@@ -396,26 +427,30 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (At(menu.EntryBadges, i) != "EQUIPPED") continue;
                 var socket = UIArcadeMenuGeometry.ShopSocket(b, filled++, sockets);
                 DrawPanel(spriteBatch, socket, new Color(20, 40, 34, 245), ArcadeGreen * .8f);
-                DrawPreviewShape(spriteBatch, new Vector2(socket.Center.X, socket.Y + 30), At2(menu.EntryPreviewShapes, i), ColorAt(menu.EntryPreviewColors, i, Color.White), 1.1f);
-                DrawFittedText(spriteBatch, font, At(menu.Entries, i), new Vector2(socket.Center.X, socket.Y + 56), socket.Width - 10, new Color(220, 240, 228), .54f, TextAlignment.Center);
+                bool named = socket.Width >= UIArcadeMenuGeometry.ShopSocketNamedWidth;
+                DrawPreviewShape(spriteBatch, new Vector2(named ? socket.X + 24 : socket.Center.X, socket.Center.Y), At2(menu.EntryPreviewShapes, i), ColorAt(menu.EntryPreviewColors, i, Color.White), .9f);
+                if (named) DrawFittedText(spriteBatch, font, At(menu.Entries, i), new Vector2(socket.X + 44, socket.Center.Y - 7), socket.Width - 50, new Color(220, 240, 228), .54f);
             }
             for (int s = filled; s < sockets; s++)
             {
                 var socket = UIArcadeMenuGeometry.ShopSocket(b, s, sockets);
                 DrawPanel(spriteBatch, socket, new Color(14, 16, 24, 200), new Color(46, 52, 66));
-                DrawText(spriteBatch, font, "EMPTY", new Vector2(socket.Center.X, socket.Center.Y - 7), new Color(70, 78, 94), .55f, TextAlignment.Center);
+                if (socket.Width >= UIArcadeMenuGeometry.ShopSocketNamedWidth)
+                    DrawText(spriteBatch, font, "EMPTY", new Vector2(socket.Center.X, socket.Center.Y - 7), new Color(70, 78, 94), .55f, TextAlignment.Center);
             }
-            DrawText(spriteBatch, font, "CATALOGUE", new Vector2(b.X + 70, b.Y + 230), SettingsMuted, .6f);
+            DrawText(spriteBatch, font, "CATALOGUE", new Vector2(b.X + 70, b.Y + UIArcadeMenuGeometry.ShopCatalogueTop - 18), SettingsMuted, .6f);
             for (int i = 0; i < count; i++)
             {
                 var row = UIArcadeMenuGeometry.ShopItem(b, i, count);
                 string badge = At(menu.EntryBadges, i);
                 bool selected = menu.SelectedIndex == i;
                 DrawStateFrame(spriteBatch, row, badge, selected);
-                DrawPreviewShape(spriteBatch, new Vector2(row.X + 36, row.Center.Y), At2(menu.EntryPreviewShapes, i), ShopTint(menu, i), 1.2f);
-                DrawText(spriteBatch, font, At(menu.Entries, i), new Vector2(row.X + 72, row.Y + 12), badge == "LOCKED" ? ArcadeLocked : selected ? Color.White : new Color(220, 226, 236), .84f);
-                DrawText(spriteBatch, font, badge, new Vector2(row.X + 72, row.Y + 40), StateColor(badge), .52f);
-                DrawRankPips(spriteBatch, font, menu, i, new Point(row.Right - 150, row.Center.Y), 20, 8, 5, ColorAt(menu.EntryPreviewColors, i, Color.White));
+                bool shortRow = row.Height < 60;
+                DrawPreviewShape(spriteBatch, new Vector2(row.X + 32, row.Center.Y), At2(menu.EntryPreviewShapes, i), ShopTint(menu, i), shortRow ? 1f : 1.2f);
+                // Name and state on the left, rank pips then price on the right (the name shrinks to the room it has).
+                DrawFittedText(spriteBatch, font, At(menu.Entries, i), new Vector2(row.X + 62, row.Y + (shortRow ? 7 : 12)), row.Width - 62 - 156, badge == "LOCKED" ? ArcadeLocked : selected ? Color.White : new Color(220, 226, 236), .84f);
+                DrawText(spriteBatch, font, badge, new Vector2(row.X + 62, row.Y + (shortRow ? 30 : 40)), StateColor(badge), .52f);
+                DrawRankPips(spriteBatch, font, menu, i, new Point(row.Right - 112, row.Center.Y), 16, 8, 4, ColorAt(menu.EntryPreviewColors, i, Color.White));
                 if (RankOf(menu, i) >= MaxRankOf(menu, i)) DrawBadge(spriteBatch, font, new Vector2(row.Right - 14, row.Center.Y - 8), "MAX", TextAlignment.Right);
                 else DrawCurrency(spriteBatch, font, new Vector2(row.Right - 14, row.Center.Y - 9), CostOf(menu, i).ToString(), TextAlignment.Right, .74f);
             }

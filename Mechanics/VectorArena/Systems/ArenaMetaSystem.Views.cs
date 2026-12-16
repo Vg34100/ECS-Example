@@ -108,14 +108,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 else
                 {
-                    var modules = ArenaMetaModules.All;
-                    menu.Entries = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Name, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Name, ArenaLoadouts.Ability(meta.Ability).Name, modules[0].Name, modules[1].Name, modules[2].Name, modules[3].Name, modules[4].Name, "SHOP", "BEGIN ENDLESS RUN" };
+                    // Module chips: every owned module (menu.LoadoutModules, parts UILoadoutPart.ModuleChip(i)); entries 3-7 mirror
+                    // the first five chips' names for anything reading Entries.
+                    var chips = LoadoutModuleChips(meta);
+                    _loadoutModuleCount = chips.Length;
+                    menu.LoadoutModules = chips;
+                    string ChipName(int i) => i < chips.Length ? chips[i].Name : string.Empty;
+                    string ChipBadge(int i) => i < chips.Length ? chips[i].Badge : string.Empty;
+                    string ChipDetail(int i) => i < chips.Length ? chips[i].Detail : string.Empty;
+                    UIPreviewShape ChipShape(int i) => i < chips.Length ? chips[i].Shape : UIPreviewShape.None;
+                    Color ChipColor(int i) => i < chips.Length ? chips[i].Color : Color.White;
+                    menu.Entries = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Name, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Name, ArenaLoadouts.Ability(meta.Ability).Name, ChipName(0), ChipName(1), ChipName(2), ChipName(3), ChipName(4), "SHOP", "BEGIN ENDLESS RUN" };
                     menu.EntryKickers = new[] { "PRIMARY", "SECONDARY", "ABILITY" };
-                    menu.EntryBadges = new[] { "", "", "", MetaBadge(meta, 0), MetaBadge(meta, 1), MetaBadge(meta, 2), MetaBadge(meta, 3), MetaBadge(meta, 4) };
+                    menu.EntryBadges = new[] { "", "", "", ChipBadge(0), ChipBadge(1), ChipBadge(2), ChipBadge(3), ChipBadge(4) };
                     // Shop button: the balance under the label (a drawn core glyph in front of it).
-                    menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", "Open meta inventory.", $"{meta.Currency} CORE", "Launch this endless run." };
-                    menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), UIPreviewShape.Circle, UIPreviewShape.Octagon, UIPreviewShape.Hexagon, UIPreviewShape.Diamond, UIPreviewShape.Triangle, UIPreviewShape.None, UIPreviewShape.None };
-                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), new Color(245, 239, 184), new Color(201, 128, 132), new Color(255, 163, 92), new Color(183, 219, 255), new Color(157, 226, 213), Color.White, Color.White, new Color(255, 176, 84) };
+                    menu.Details = new[] { "Choose primary weapon.", "Choose secondary weapon.", "Choose ability.", ChipDetail(0), ChipDetail(1), ChipDetail(2), ChipDetail(3), ChipDetail(4), $"{meta.Currency} CORE", "Launch this endless run." };
+                    menu.EntryPreviewShapes = new[] { WeaponPreview(meta.PrimaryWeapon), WeaponPreview(meta.SecondaryWeapon), AbilityPreview(meta.Ability), ChipShape(0), ChipShape(1), ChipShape(2), ChipShape(3), ChipShape(4), UIPreviewShape.None, UIPreviewShape.None };
+                    menu.EntryPreviewColors = new[] { ArenaLoadouts.Weapon(meta.PrimaryWeapon).Color, ArenaLoadouts.Weapon(meta.SecondaryWeapon).Color, AbilityColor(meta.Ability), ChipColor(0), ChipColor(1), ChipColor(2), ChipColor(3), ChipColor(4), Color.White, Color.White, new Color(255, 176, 84) };
                     ApplyDailyKitToLoadout(ref menu, out var dailyShip); // DAILY: the day's fixed kit in the slots
                     FillLoadoutVoltage(ref menu); // entry 10
                     AppendShipHero(ref menu, LoadoutShipEntryArcade, dailyShip); // entry 11

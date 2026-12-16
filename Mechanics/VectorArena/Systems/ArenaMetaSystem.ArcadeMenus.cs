@@ -22,15 +22,55 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static readonly int[] LoadoutParts = Enumerable.Range(0, UILoadoutPart.Count).ToArray();
 
+        /// <summary>Module chips the Arcade loadout shows (every owned module), kept by the loadout's view sync for hit-tests.</summary>
+        private static int _loadoutModuleCount = UILoadoutPart.ModuleCount;
+
+        /// <summary>The modules the Arcade loadout shows as chips, in table order: every owned one.</summary>
+        internal static int[] LoadoutModuleIndices(in ArenaMetaProgressionComponent meta)
+        {
+            var copy = meta;
+            return Enumerable.Range(0, ArenaMetaModules.Count).Where(i => ArenaMetaModules.IsOwned(copy, i)).Take(UILoadoutPart.MaxModules).ToArray();
+        }
+
+        /// <summary>The module (table index) behind loadout part <paramref name="part"/>, or -1.</summary>
+        internal static int LoadoutModuleAt(in ArenaMetaProgressionComponent meta, int part)
+        {
+            int chip = UILoadoutPart.ChipOf(part);
+            var shown = LoadoutModuleIndices(meta);
+            return chip >= 0 && chip < shown.Length ? shown[chip] : -1;
+        }
+
+        /// <summary>The loadout chips: name, EQUIPPED / OWNED, icon, the line under them in the detail box.</summary>
+        internal static UIModuleChip[] LoadoutModuleChips(in ArenaMetaProgressionComponent meta)
+        {
+            var copy = meta;
+            var ranks = ArenaArcadeProgress.Data.ModuleRanks;
+            return LoadoutModuleIndices(meta).Select(i =>
+            {
+                var module = ArenaMetaModules.All[i];
+                int rank = ArenaMetaModules.Rank(copy, ranks, i), max = ArenaMetaModules.MaxRankOf(i);
+                bool equipped = ArenaMetaModules.IsEquipped(copy, i);
+                string rankText = max > 1 ? $"RANK {rank}: {ArenaMetaModules.RankLine(i, rank)}. " : string.Empty;
+                return new UIModuleChip
+                {
+                    Name = module.Name, Badge = MetaBadge(copy, i), Shape = module.Shape, Color = module.Color, Rank = rank, MaxRank = max,
+                    Detail = $"{(equipped ? "EQUIPPED" : "NOT EQUIPPED")}. {rankText}{module.Description}",
+                };
+            }).ToArray();
+        }
+
         /// <summary>An Arcade loadout part's rectangle (with the run setup panel as it is now).</summary>
-        internal static Rectangle LoadoutPartRect(int part) => UIArcadeMenuGeometry.Loadout(Screen, part, _runSetupOpen);
+        internal static Rectangle LoadoutPartRect(int part) => UIArcadeMenuGeometry.Loadout(Screen, part, _runSetupOpen, _loadoutModuleCount);
 
         /// <summary>The Arcade launch button (playtest bots click it).</summary>
         public static Rectangle ArcadeLaunchRect => UIArcadeMenuGeometry.Loadout(Screen, UILoadoutPart.Launch, false);
 
         /// <summary>Arrow keys / d-pad between the loadout's rectangles; in the open panel the steppers keep left/right for their values.</summary>
         internal static int NavigateArcadeLoadout(bool panelOpen, int selected, UISelectionCommandComponent command) =>
-            UISpatialNavigation.Move(selected, LoadoutParts, part => UIArcadeMenuGeometry.Loadout(Screen, part, panelOpen), command,
+            NavigateArcadeLoadout(panelOpen, selected, command, _loadoutModuleCount);
+
+        internal static int NavigateArcadeLoadout(bool panelOpen, int selected, UISelectionCommandComponent command, int moduleCount) =>
+            UISpatialNavigation.Move(selected, LoadoutParts, part => UIArcadeMenuGeometry.Loadout(Screen, part, panelOpen, moduleCount), command,
                 part => panelOpen && (part == UILoadoutPart.Stepper || part == UILoadoutPart.SideStepper));
 
         /// <summary>
@@ -83,7 +123,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.EntryPreviewColors = MetaColors();
             var ranks = ArenaArcadeProgress.Data.ModuleRanks;
             menu.EntryCurrentRanks = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ArenaMetaModules.IsOwned(meta, i) ? ArenaMetaModules.Rank(meta, ranks, i) : 0).ToArray();
-            menu.EntryMaxRanks = Enumerable.Repeat(ArenaMetaModules.MaxRank, ArenaMetaModules.Count).ToArray();
+            menu.EntryMaxRanks = Enumerable.Range(0, ArenaMetaModules.Count).Select(ArenaMetaModules.MaxRankOf).ToArray();
             menu.EntryCosts = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => Math.Max(0, ArenaMetaModules.NextPrice(meta, ranks, i))).ToArray();
             menu.Details = Enumerable.Range(0, ArenaMetaModules.Count).Select(i => ShopRankLine(meta, ranks, i)).ToArray();
             menu.SideTitle = "CURRENT LOADOUT";

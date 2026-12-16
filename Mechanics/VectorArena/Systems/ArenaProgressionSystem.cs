@@ -34,6 +34,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     {
         private static readonly Rectangle Screen = new Rectangle(0, 0, 1280, 720);
         private MouseState _previousMouse;
+        private KeyboardState _previousKeyboard;
+        private GamePadState _previousGamePad;
         private UIClickGate _clickGate;
         private float _cardTime;
 
@@ -46,6 +48,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var mouse = InputDevices.Mouse();
             var previousMouse = _previousMouse;
             _previousMouse = mouse;
+            var keyboard = InputDevices.Keyboard();
+            var gamePad = InputDevices.GamePad();
+            // REROLL (R / pad Y) and BANISH (X / pad X): fresh presses only, so a key held from play does nothing.
+            bool rerollPressed = (keyboard.IsKeyDown(Keys.R) && _previousKeyboard.IsKeyUp(Keys.R)) ||
+                                 (gamePad.IsConnected && gamePad.Buttons.Y == ButtonState.Pressed && _previousGamePad.Buttons.Y == ButtonState.Released);
+            bool banishPressed = (keyboard.IsKeyDown(Keys.X) && _previousKeyboard.IsKeyUp(Keys.X)) ||
+                                 (gamePad.IsConnected && gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released);
+            _previousKeyboard = keyboard;
+            _previousGamePad = gamePad;
             if (ArenaStorySystem.IsInStoryRun(world))
             {
                 bool isStoryPaused = ArenaPauseSystem.IsPaused(world);
@@ -99,12 +110,37 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 bool accepting = experience.InputLockout <= 0f && !ArenaPauseSystem.IsPaused(world);
                 int hovered = PointerCard(mouse.Position, UIScaling.Scale, cards);
                 if (hovered >= 0 && mouse.Position != previousMouse.Position) cursor.Index = hovered;
+                // REROLL / BANISH buttons under the cards: a full click (press and release) on the button.
+                int actionCount = ArenaOfferActions.Count(world, player);
+                var pointer = UIScaling.MenuPointer(mouse.Position, UIScaling.Scale);
+                _hoveredAction = UIMenuGeometry.FindCardAction(Screen, actionCount, pointer);
+                bool pressedNow = mouse.LeftButton == ButtonState.Pressed && previousMouse.LeftButton == ButtonState.Released;
+                bool releasedNow = mouse.LeftButton == ButtonState.Released && previousMouse.LeftButton == ButtonState.Pressed;
+                if (pressedNow) _actionPressStarted = _hoveredAction;
+                bool actionClick = releasedNow && _hoveredAction >= 0 && _hoveredAction == _actionPressStarted;
+                if (releasedNow) _actionPressStarted = -1;
                 int clicked = _clickGate.Update(accepting, hovered,
                     mouse.LeftButton == ButtonState.Pressed && previousMouse.LeftButton == ButtonState.Released,
                     mouse.LeftButton == ButtonState.Released && previousMouse.LeftButton == ButtonState.Pressed);
                 if (clicked >= 0) cursor.Index = clicked;
                 experience.SelectedIndex = cursor.Index;
-                int choice = accepting && (command.Confirm || clicked >= 0) ? experience.SelectedIndex + 1 : 0;
+                if (accepting)
+                {
+                    var action = ArenaOfferActions.None;
+                    if (rerollPressed || (actionClick && ArenaOfferActions.At(world, player, _hoveredAction) == ArenaOfferActions.Reroll)) action = ArenaOfferActions.Reroll;
+                    else if (banishPressed || (actionClick && ArenaOfferActions.At(world, player, _hoveredAction) == ArenaOfferActions.Banish)) action = ArenaOfferActions.Banish;
+                    if (action != ArenaOfferActions.None)
+                    {
+                        if (ArenaOfferActions.TryUse(world, player, ref experience, action, ArenaModeRun.UpgradeRandom(world)))
+                        {
+                            VectorAudioService.PlayUpgrade();
+                            experience.InputLockout = ArenaOfferActions.LockoutAfterUse;
+                            _cardTime = 0f;
+                        }
+                        else VectorAudioService.PlayWarning();
+                    }
+                }
+                int choice = accepting && experience.InputLockout <= 0f && (command.Confirm || clicked >= 0) ? experience.SelectedIndex + 1 : 0;
                 if (choice != 0)
                 {
                     var card = Cards(world, experience)[Math.Clamp(choice - 1, 0, cards - 1)];
@@ -176,6 +212,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.EntryPreviewIcons = offers.Select(card => card.Evolution.HasValue ? ArenaUpgradeIcons.EvolvedIcon(card.Evolution.Value)
                     : ArenaUpgradeIcons.Icon(card.Upgrade, ArenaUpgradeIcons.OfferedRank(card.Upgrade, UpgradeRank(world, player, card.Upgrade)))).ToArray();
                 menu.EntryMaxRanks = offers.Select(card => card.Evolution.HasValue ? 1 : UpgradeMaxRank(card.Upgrade)).ToArray();
+                menu.CardActions = ArenaOfferActions.Buttons(world, player, experience);
+                menu.HoveredCardAction = _hoveredAction;
                 menu.HorizontalLayout = true;
                 menu.UseLargeCardLayout = true;
                 menu.SelectedIndex = experience.SelectedIndex;
@@ -186,6 +224,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         private bool _syncedChoosing;
+        private int _hoveredAction = -1, _actionPressStarted = -1;
 
         /// <summary>
         /// Late pass (<see cref="ArenaViewSyncSystem"/>, end of the update): XP is gained after this system runs, so the cards
@@ -248,7 +287,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// Three distinct random upgrade offers from the upgrades the player can still rank up.
         /// Pads with ReinforcedHull (a heal) when fewer than three remain.
         /// </summary>
-        internal static ArenaUpgradeKind[] AvailableUpgrades(World world, Entity player, Random random = null)
+        internal static ArenaUpgradeKind[] AvailableUpgrades(World world, Entity player, Random random = null) => AvailableUpgrades(world, player, random, null);
+
+        /// <summary>
+        /// As above, never offering a BANISHed upgrade, and avoiding <paramref name="avoid"/> (the cards on screen, for a
+        /// REROLL) while enough others are left.
+        /// </summary>
+        internal static ArenaUpgradeKind[] AvailableUpgrades(World world, Entity player, Random random, ICollection<ArenaUpgradeKind> avoid)
         {
             var available = new List<ArenaUpgradeKind>
             {
@@ -265,6 +310,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 available.Add(ArenaUpgradeKind.RayCapacitor);
             if (world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) && ranks.Ranks != null)
                 available = available.Where(upgrade => (int)upgrade >= ranks.Ranks.Length || ranks.Ranks[(int)upgrade] < UpgradeMaxRank(upgrade)).ToList();
+            if (world.TryGetComponent<ECS_Base.Mechanics.Progression.Components.OfferTokensComponent>(player, out var tokens))
+                available = available.Where(upgrade => !ECS_Base.Mechanics.Progression.Data.OfferTokens.IsBanned(tokens, (int)upgrade)).ToList();
+            if (avoid != null && avoid.Count > 0 && available.Count(upgrade => !avoid.Contains(upgrade)) >= 3)
+                available = available.Where(upgrade => !avoid.Contains(upgrade)).ToList();
             random ??= UpgradeRandom;
             // Weighted draw without replacement: rare one-level upgrades show up less often than normal ones.
             var offers = new List<ArenaUpgradeKind>();

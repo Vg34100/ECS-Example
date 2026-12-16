@@ -117,7 +117,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 for (int i = 0; i < 5; i++) if (UIMenuGeometry.HomeEntry(Screen, i).Contains(point)) return i;
                 return UIMenuGeometry.HomeSandbox(Screen).Contains(point) ? 5 : -1;
             }
-            if (screen == 1 && !isStory) return UIArcadeMenuGeometry.FindLoadout(Screen, _runSetupOpen, point);
+            if (screen == 1 && !isStory) return UIArcadeMenuGeometry.FindLoadout(Screen, _runSetupOpen, point, _loadoutModuleCount);
             if (screen == 4 || screen == 5) return UIArcadeMenuGeometry.FindModule(screen == 4, Screen, ArenaMetaModules.Count, point);
             if (screen == 1)
             {

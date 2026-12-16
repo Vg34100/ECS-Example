@@ -184,7 +184,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             // Only the running game (autoplay: a sandboxed copy of the saves). Tests share the in-memory progress: leave it alone.
             if (ArenaArcadeProgress.Store is not ECS_Base.Mechanics.SaveLoad.FileTextSaveStore) return;
             var data = ArenaArcadeProgress.Data;
-            int[] ranks = { 3, 2, 1, 1, 0, 2, 0, 1 };
+            int[] ranks = { 3, 2, 1, 1, 0, 2, 0, 1, 1, 3, 1, 1, 2, 0, 1, 2, 1 }; // the 2026-12-16 modules too (all but ABILITY OVERFLOW)
             for (int i = 0; i < ranks.Length && i < data.ModuleRanks.Length; i++) data.ModuleRanks[i] = Math.Max(data.ModuleRanks[i], ranks[i]);
             var record = data.Voltage;
             record.UnlockedTier = Math.Max(record.UnlockedTier, 4);
@@ -223,6 +223,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             ArenaChallengeProgress.Persist();
         }
 
+        private static bool ModifierFlagsHas(int mask, int bit) => (mask & (1 << bit)) != 0;
+
         private static void OpenArcadeEconomy(World world, int screen, string key = null)
         {
             PrepareArcadeEconomy();
@@ -244,6 +246,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     meta.PrimaryWeapon = ArenaLoadoutWeapon.SingleShot; meta.SecondaryWeapon = ArenaLoadoutWeapon.RayGun; meta.Ability = ArenaLoadoutAbility.Bomb;
                 }
                 if (screen == 2 || screen == 3) meta.InventorySlot = 0;
+                // A few of the 2026-12-16 modules equipped, so the loadout shows them lit.
+                foreach (var module in new[] { ArenaMetaUpgrade.LongDash, ArenaMetaUpgrade.DashCharge, ArenaMetaUpgrade.Reroll })
+                    if (ModifierFlagsHas(meta.UnlockedMetaMask, (int)module)) meta.EquippedMetaMask |= 1 << (int)module;
                 meta.MenuSelection = key == "modes" || key == "runsetup" ? ArenaMetaSystem.LoadoutModeEntry : screen == 4 ? 2 : screen == 1 ? ArenaMetaSystem.LoadoutVoltageEntry : screen == 5 ? 1
                     : screen == ArenaMetaSystem.ShipScreen ? (int)ArenaShipProgress.Selected
                     : screen == 2 ? (int)ArenaLoadoutWeapon.Piercer : screen == 3 ? (int)ArenaLoadoutAbility.Shield
