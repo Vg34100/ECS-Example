@@ -85,23 +85,23 @@ namespace ECS_Base.Mechanics.Dig.Systems
         }
 
         /// <summary>
-        /// The title's cutaway (public for tests): a fixed whole-step zoom (<see cref="DigFrontStyles.CutawayZoom"/>), no
-        /// wheel, the map's middle column centred in <see cref="DigFrontStyles.CutawayWindow"/>, easing slowly down the
-        /// shaft and back up. Title looks A and B cover it with their own art; C frames it as an illustration.
+        /// The title's cutaway (public for tests): a fixed whole-step zoom (<see cref="DigFrontScreens.CutawayZoom"/>), no
+        /// wheel, the map's middle column centred in <see cref="DigFrontScreens.CutawayWindow"/>, easing slowly down the
+        /// shaft and back up. The title frames it as an illustration.
         /// </summary>
         public void Cutaway(World world, ref DigCameraComponent dig, ref CameraComponent camera, float deltaTime)
         {
             int width = 1280, height = 720, surfaceY = 0;
             if (DigWorldUtils.TryGetWorld(world, out _, out var map)) { width = map.Width; height = map.Height; surfaceY = map.SurfaceY; }
-            float zoom = DigFrontStyles.CutawayZoom;
-            var window = DigFrontStyles.CutawayWindow;
+            float zoom = DigFrontScreens.CutawayZoom;
+            var window = DigFrontScreens.CutawayWindow;
             dig.TargetZoom = zoom;
             camera.Zoom = zoom;
             dig.ShowcaseTime += deltaTime;
             float top = surfaceY - 28f; // a strip of sky over the surface outpost, no empty space above it
             float viewH = window.Height / zoom;
             float span = Math.Max(0f, height - top - viewH);
-            float period = Math.Max(1f, 2f * span / DigFrontStyles.CutawaySpeed);
+            float period = Math.Max(1f, 2f * span / DigFrontScreens.CutawaySpeed);
             float t = 0.5f - 0.5f * MathF.Cos(dig.ShowcaseTime / period * MathHelper.TwoPi);
             var position = new Vector2(width / 2f - (window.X + window.Width / 2f) / zoom, top + span * t - window.Y / zoom);
             dig.BasePosition = position;

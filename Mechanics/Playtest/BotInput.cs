@@ -21,6 +21,14 @@ namespace ECS_Base.Mechanics.Playtest
         public int ScrollWheel;
 
         private readonly HashSet<InputMouseButton> _heldButtons = new HashSet<InputMouseButton>();
+        private readonly HashSet<Buttons> _tappedPad = new HashSet<Buttons>();
+
+        /// <summary>A virtual controller: off by default (mouse owns aim). Bots that film pad navigation turn it on and
+        /// tap buttons with <see cref="TapButton"/>; prompts then follow the pad.</summary>
+        public bool PadConnected;
+
+        /// <summary>Presses a pad button for one frame (needs <see cref="PadConnected"/>).</summary>
+        public void TapButton(Buttons button) => _tappedPad.Add(button);
 
         public void Hold(Keys key, bool down) { if (down) _held.Add(key); else _held.Remove(key); }
         public bool IsHeld(Keys key) => _held.Contains(key);
@@ -59,6 +67,7 @@ namespace ECS_Base.Mechanics.Playtest
         public void EndFrame()
         {
             _tapped.Clear();
+            _tappedPad.Clear();
             if (_clickFrames > 0) _clickFrames--;
         }
 
@@ -71,6 +80,8 @@ namespace ECS_Base.Mechanics.Playtest
             _heldButtons.Contains(InputMouseButton.XButton1) ? ButtonState.Pressed : ButtonState.Released,
             _heldButtons.Contains(InputMouseButton.XButton2) ? ButtonState.Pressed : ButtonState.Released);
 
-        public GamePadState GamePad() => GamePadState.Default; // disconnected: mouse owns aim
+        public GamePadState GamePad() => PadConnected
+            ? new GamePadState(Vector2.Zero, Vector2.Zero, 0f, 0f, _tappedPad.ToArray())
+            : GamePadState.Default; // disconnected unless a bot plugs the virtual pad in: mouse owns aim
     }
 }
