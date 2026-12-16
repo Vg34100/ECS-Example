@@ -18,13 +18,38 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const string MoveSpeed = "move-speed";
         public const string MagnetRange = "pickup-magnet-range";
         public const string ScoreMultiplier = "score-multiplier";
+        // 2026-12-16 meta upgrades. Base value 0 (or 1 for the distance multiplier) = off.
+        /// <summary>Extra ability charges, each recharging on its own.</summary>
+        public const string AbilityCharges = "ability-charges";
+        /// <summary>Dash distance multiplier.</summary>
+        public const string DashDistance = "dash-distance";
+        /// <summary>Extra stored dashes.</summary>
+        public const string DashCharges = "dash-charges";
+        /// <summary>1 = a fire press ends the dash.</summary>
+        public const string DashCancel = "dash-cancel";
+        /// <summary>Seconds between "hit restores the dash" (0 = off).</summary>
+        public const string EmergencyDashCooldown = "emergency-dash-cooldown";
+        /// <summary>Seconds fully charged before a bonus ability charge builds (0 = off).</summary>
+        public const string AbilityOverflowSeconds = "ability-overflow-seconds";
+        /// <summary>Random rank-1 round upgrades at the start of a run.</summary>
+        public const string QuickStartUpgrades = "quick-start-upgrades";
+        /// <summary>Level-up rerolls per run.</summary>
+        public const string Rerolls = "rerolls";
+        /// <summary>Level-up banishes per run.</summary>
+        public const string Banishes = "banishes";
     }
 
-    /// <summary>One Arcade meta module: rank r (1-based) applies <see cref="Ranks"/>[r - 1]; rank r costs Price x RankPriceMultipliers[r - 1].</summary>
-    public sealed record ArenaMetaModule(ArenaMetaUpgrade Kind, string Name, string Description, int Price, UIPreviewShape Shape, Color Color, ModifierDefinition[] Ranks)
+    /// <summary>
+    /// One Arcade meta module: rank r (1-based) applies <see cref="Ranks"/>[r - 1]; rank r costs Price x RankPriceMultipliers[r - 1].
+    /// <see cref="MaxRank"/> = Ranks.Length (1 for the rule modules that have nothing to grow, 3 for the rest).
+    /// <see cref="RankLines"/>: what each rank gives, as the shop shows it.
+    /// </summary>
+    public sealed record ArenaMetaModule(ArenaMetaUpgrade Kind, string Name, string Description, int Price, UIPreviewShape Shape, Color Color, ModifierDefinition[] Ranks,
+        string[] RankLines = null)
     {
         /// <summary>Rank 1 (the original unlock).</summary>
         public ModifierDefinition Modifier => Ranks[0];
+        public int MaxRank => Ranks.Length;
     }
 
     /// <summary>
@@ -34,9 +59,16 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// </summary>
     public static class ArenaMetaModules
     {
+        /// <summary>The highest rank any module has (rule modules stop at 1, see <see cref="MaxRankOf"/>).</summary>
         public const int MaxRank = 3;
         /// <summary>Rank 1 costs the base price, rank 2 five times it, rank 3 twelve times it.</summary>
         public static readonly int[] RankPriceMultipliers = { 1, 5, 12 };
+
+        /// <summary>Ranks module <paramref name="index"/> has (1-3; 0 for an unknown index).</summary>
+        public static int MaxRankOf(int index) => index < 0 || index >= All.Length ? 0 : Math.Min(MaxRank, All[index].MaxRank);
+
+        /// <summary>The price multipliers of one module's ranks (the first <see cref="MaxRankOf"/> of <see cref="RankPriceMultipliers"/>).</summary>
+        private static int[] MultipliersOf(int index) => RankPriceMultipliers[..MaxRankOf(index)];
 
         private static ModifierDefinition[] Ranked(string id, Func<float, StatModifier> effect, params float[] values)
         {
@@ -63,9 +95,37 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Ranked("magnet-lens", v => StatModifier.Set(ArenaMetaStats.MagnetRange, v), 145f, 190f, 240f)),
             new(ArenaMetaUpgrade.ScoreRelay, "SCORE RELAY", "Increase score earned from every run.", 36, UIPreviewShape.RoundedSquare, new Color(255, 215, 115),
                 Ranked("score-relay", v => StatModifier.Multiply(ArenaMetaStats.ScoreMultiplier, v), 1.2f, 1.35f, 1.5f)),
+            // 2026-12-16 meta upgrades (first-pass prices; Arcade only, never Story or DAILY).
+            new(ArenaMetaUpgrade.SecondCharge, "SECOND CHARGE", "Your ability holds two charges that recharge separately.", 60, UIPreviewShape.TripleDot, new Color(206, 150, 255),
+                Ranked("second-charge", v => StatModifier.Add(ArenaMetaStats.AbilityCharges, v), 1f), new[] { "2 ability charges" }),
+            new(ArenaMetaUpgrade.LongDash, "LONG DASH", "Your dash travels farther.", 30, UIPreviewShape.Chevron, new Color(120, 236, 214),
+                Ranked("long-dash", v => StatModifier.Set(ArenaMetaStats.DashDistance, v), 1.35f, 1.7f, 2f), new[] { "Dash distance x1.35", "Dash distance x1.7", "Dash distance x2" }),
+            new(ArenaMetaUpgrade.DashCharge, "DASH CHARGE", "Store a second dash. Each recharges separately.", 50, UIPreviewShape.Capsule, new Color(150, 240, 200),
+                Ranked("dash-charge", v => StatModifier.Add(ArenaMetaStats.DashCharges, v), 1f), new[] { "2 dashes" }),
+            new(ArenaMetaUpgrade.DashCancel, "DASH CANCEL", "Pressing fire during a dash ends it at once.", 20, UIPreviewShape.Slash, new Color(255, 196, 120),
+                Ranked("dash-cancel", v => StatModifier.Set(ArenaMetaStats.DashCancel, v), 1f), new[] { "Fire ends the dash" }),
+            new(ArenaMetaUpgrade.EmergencyDash, "EMERGENCY DASH", "Taking damage gives your dash back. Has its own cooldown.", 40, UIPreviewShape.Burst, new Color(255, 128, 128),
+                Ranked("emergency-dash", v => StatModifier.Set(ArenaMetaStats.EmergencyDashCooldown, v), 12f, 9f, 6f), new[] { "Once every 12 s", "Once every 9 s", "Once every 6 s" }),
+            new(ArenaMetaUpgrade.AbilityOverflow, "ABILITY OVERFLOW", "Keep your ability full long enough to build a bonus charge. Lost between waves.", 45, UIPreviewShape.Bullseye, new Color(236, 170, 255),
+                Ranked("ability-overflow", v => StatModifier.Set(ArenaMetaStats.AbilityOverflowSeconds, v), 10f, 7.5f, 5f), new[] { "Bonus after 10 s full", "Bonus after 7.5 s full", "Bonus after 5 s full" }),
+            new(ArenaMetaUpgrade.QuickStart, "QUICK START", "Start each run with one random level 1 round upgrade.", 35, UIPreviewShape.Star, new Color(255, 226, 130),
+                Ranked("quick-start", v => StatModifier.Add(ArenaMetaStats.QuickStartUpgrades, v), 1f), new[] { "1 random upgrade" }),
+            new(ArenaMetaUpgrade.Reroll, "REROLL", "Draw new level-up cards. Uses per run.", 25, UIPreviewShape.ThinRing, new Color(140, 210, 255),
+                Ranked("reroll", v => StatModifier.Add(ArenaMetaStats.Rerolls, v), 1f, 2f, 3f), new[] { "1 reroll per run", "2 rerolls per run", "3 rerolls per run" }),
+            new(ArenaMetaUpgrade.Banish, "BANISH", "Remove an offered upgrade from the rest of the run. Uses per run.", 30, UIPreviewShape.Bar, new Color(255, 150, 170),
+                Ranked("banish", v => StatModifier.Add(ArenaMetaStats.Banishes, v), 1f, 2f, 3f), new[] { "1 banish per run", "2 banishes per run", "3 banishes per run" }),
         };
 
         public static int Count => All.Length;
+
+        /// <summary>What rank <paramref name="rank"/> (1-based) of module <paramref name="index"/> gives: its rank line, else its effects as text.</summary>
+        public static string RankLine(int index, int rank)
+        {
+            var module = All[index];
+            if (rank < 1 || rank > module.MaxRank) return string.Empty;
+            if (module.RankLines != null && rank - 1 < module.RankLines.Length) return module.RankLines[rank - 1];
+            return string.Join(", ", System.Linq.Enumerable.Select(module.Ranks[rank - 1].Effects, Codex.VectorCodexContent.Describe));
+        }
 
         private static readonly ModifierDefinition[][] RankTable = Array.ConvertAll(All, module => module.Ranks);
 
@@ -76,7 +136,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             bool held = ModifierFlags.Has(meta.UnlockedMetaMask, index) || ModifierFlags.Has(meta.EquippedMetaMask, index);
             if (!held) return 0;
             int saved = ranks != null && index < ranks.Length ? ranks[index] : 0;
-            return Math.Clamp(saved, 1, MaxRank);
+            return Math.Clamp(saved, 1, MaxRankOf(index));
         }
 
         /// <summary>Rank from the live Arcade progress.</summary>
@@ -96,17 +156,17 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static bool IsOwned(in ArenaMetaProgressionComponent meta, int index) => ModifierFlags.Has(meta.UnlockedMetaMask, index);
         public static bool IsEquipped(in ArenaMetaProgressionComponent meta, int index) => ModifierFlags.Has(meta.EquippedMetaMask, index);
 
-        public static int PriceOfRank(int index, int rank) => RankedModifiers.PriceOfRank(All[index].Price, rank, RankPriceMultipliers);
+        public static int PriceOfRank(int index, int rank) => RankedModifiers.PriceOfRank(All[index].Price, rank, MultipliersOf(index));
 
         /// <summary>CORE for the next rank of a module, or -1 when it is at max rank.</summary>
         public static int NextPrice(in ArenaMetaProgressionComponent meta, int[] ranks, int index) =>
-            index < 0 || index >= All.Length ? -1 : RankedModifiers.NextRankPrice(All[index].Price, IsOwned(meta, index) ? Rank(meta, ranks, index) : 0, RankPriceMultipliers);
+            index < 0 || index >= All.Length ? -1 : RankedModifiers.NextRankPrice(All[index].Price, IsOwned(meta, index) ? Rank(meta, ranks, index) : 0, MultipliersOf(index));
 
         /// <summary>CORE for every rank of every module.</summary>
         public static int TotalPrice()
         {
             int total = 0;
-            foreach (var module in All) total += RankedModifiers.TotalPrice(module.Price, RankPriceMultipliers);
+            for (int i = 0; i < All.Length; i++) total += RankedModifiers.TotalPrice(All[i].Price, MultipliersOf(i));
             return total;
         }
 
@@ -128,7 +188,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 return true;
             }
             int rank = Rank(meta, ranks, index);
-            if (!RankedModifiers.TryBuyNextRank(ref meta.Currency, ref rank, All[index].Price, RankPriceMultipliers)) return false;
+            if (!RankedModifiers.TryBuyNextRank(ref meta.Currency, ref rank, All[index].Price, MultipliersOf(index))) return false;
             ranks[index] = rank;
             return true;
         }

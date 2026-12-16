@@ -63,6 +63,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.TryGetComponent<StatsComponent>(player, out var stats)) watch.Health = stats.Health;
                 if (world.TryGetComponent<GrazerComponent>(player, out var grazer)) watch.Grazes = grazer.TotalGrazes;
                 if (world.TryGetComponent<ArenaWeaponComponent>(player, out var weapon)) watch.AbilityCooldown = weapon.AbilityCooldown;
+                if (world.TryGetComponent<ECS_Base.Mechanics.Combat.Components.AbilityChargesComponent>(player, out var charges)) watch.AbilityExtraUses = charges.Bank.Uses;
             }
             foreach (var ally in world.Query<ArenaRewrittenComponent>()) watch.Rewritten.Add(ally.Id);
             watch.BossUp = ArenaBossSystem.HasBoss(world);
@@ -130,6 +131,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     // The ability cooldown only ever jumps up when the ability fires.
                     if (weapon.AbilityCooldown > watch.AbilityCooldown + .05f) Add(ArenaChallenges.Counters.AbilityUses);
                     watch.AbilityCooldown = weapon.AbilityCooldown;
+                }
+                if (world.TryGetComponent<ECS_Base.Mechanics.Combat.Components.AbilityChargesComponent>(player, out var charges))
+                {
+                    for (int use = watch.AbilityExtraUses; use < charges.Bank.Uses; use++) Add(ArenaChallenges.Counters.AbilityUses);
+                    watch.AbilityExtraUses = charges.Bank.Uses;
                 }
             }
 

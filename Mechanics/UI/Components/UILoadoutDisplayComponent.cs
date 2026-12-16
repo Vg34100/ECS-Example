@@ -34,11 +34,18 @@ namespace ECS_Base.Mechanics.UI.Components
         public float ReadyPulse;
         /// <summary>Reduced Flashing: the READY pulse is a steady tag, no flash or ring.</summary>
         public bool CalmPulse;
+        /// <summary>
+        /// Charges for slots with more than one use (e.g. two ability charges): <see cref="Charges"/> ready of
+        /// <see cref="ChargesMax"/>, drawn as segmented pips; <see cref="ChargeBonus"/> adds one bonus pip. ChargesMax 1 or less
+        /// and no bonus: no pips.
+        /// </summary>
+        public int Charges, ChargesMax;
+        public bool ChargeBonus;
 
         public UILoadoutDisplayComponent(Rectangle bounds, string hint)
         {
             Bounds = bounds; Shape = UIPreviewShape.None; Accent = Color.White; Label = string.Empty; Hint = hint; KeyLabel = string.Empty;
-            Visible = true; Compact = false; CooldownRemaining = 0f; CooldownTotal = 0f; ShowFillAbove = .3f; ShowSecondsAbove = 1f; ReadyPulse = 0f; CalmPulse = false;
+            Visible = true; Compact = false; CooldownRemaining = 0f; CooldownTotal = 0f; ShowFillAbove = .3f; ShowSecondsAbove = 1f; ReadyPulse = 0f; CalmPulse = false; Charges = 0; ChargesMax = 0; ChargeBonus = false;
         }
     }
 }

@@ -84,6 +84,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(player, new LoadoutSlotsComponent(meta.PrimaryWeapon.ToString(), meta.SecondaryWeapon.ToString(), meta.Ability.ToString()));
                 if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = ArenaMetaModules.Resolve(meta, ArenaMetaStats.DashCooldown, .65f); world.AddComponent(player, dash); }
                 if (world.TryGetComponent<TopDownMovementComponent>(player, out var movement)) { movement.MoveSpeed = ArenaMetaModules.Resolve(meta, ArenaMetaStats.MoveSpeed, 155f); world.AddComponent(player, movement); }
+                ArenaMetaPerks.Apply(world, player, meta); // SECOND CHARGE, dash modules, QUICK START, REROLL, BANISH (DAILY: none)
                 if (world.TryGetComponent<ArenaExperienceComponent>(player, out var experience))
                 {
                     experience.Required = 6;

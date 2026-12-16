@@ -53,6 +53,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// mode    play this Arcade mode (arcade, daily, boss-rush, blitz), unlocked for the footage if it is not (sandboxed save);
     ///         a DAILY gets the day's ranked attempt back, so the footage shows a ranked run
     /// timer   footage: a timed mode's clock starts with this many seconds left (timer:12 = BLITZ about to end)
+    /// meta    footage: Arcade meta modules for this run, Module@rank joined with + (meta:LongDash@3+DashCharge+Reroll@2;
+    ///         ArenaMetaUpgrade names, rank 1 by default), applied like equipped modules on the first playing frame
+    ///         (QUICK START then fires on the next frame)
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -75,6 +78,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private int _grazeFill;
         private bool _grazeFilled;
         private bool _applied;
+        private readonly List<(ArenaMetaUpgrade module, int rank)> _meta = new List<(ArenaMetaUpgrade, int)>();
         private ArenaShip? _ship;
         private int _allies;
         private ArenaEnemyRole _allyRole = ArenaEnemyRole.Tank;
@@ -179,6 +183,15 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         }
                         break;
                     case "mode": if (ArenaModes.TryParse(value, out var mode)) scenario._mode = mode; else scenario._problems.Add($"unknown mode {value}"); break;
+                    case "meta":
+                        foreach (var entry in value.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            var bits = entry.Split('@');
+                            int rank = bits.Length > 1 ? int.Parse(bits[1], CultureInfo.InvariantCulture) : 1;
+                            if (TryEnum(bits[0], out ArenaMetaUpgrade module)) scenario._meta.Add((module, rank));
+                            else scenario._problems.Add($"unknown meta module {bits[0]}");
+                        }
+                        break;
                     case "timer": scenario._timer = Math.Max(.1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
@@ -241,6 +254,19 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     ArenaShipProgress.Unlock(_ship.Value);
                     ArenaShipProgress.Select(_ship.Value);
                     ArenaShips.Apply(world, player, _ship.Value);
+                }
+                if (_meta.Count > 0)
+                {
+                    var ranks = new int[ArenaMetaModules.Count];
+                    var meta = new ArenaMetaProgressionComponent();
+                    foreach (var (module, rank) in _meta)
+                    {
+                        ranks[(int)module] = Math.Clamp(rank, 1, ArenaMetaModules.MaxRankOf((int)module));
+                        meta.UnlockedMetaMask |= 1 << (int)module;
+                        meta.EquippedMetaMask |= 1 << (int)module;
+                    }
+                    ArenaMetaPerks.Apply(world, player, ArenaMetaPerks.Resolve(meta, ranks));
+                    yield return "scenario meta modules " + string.Join("+", _meta.Select(m => $"{m.module}@{ranks[(int)m.module]}"));
                 }
                 foreach (var (kind, rank) in _upgrades)
                     for (int i = 0; i < rank; i++) ArenaProgressionSystem.ChangeUpgradeRank(world, player, kind, 1);

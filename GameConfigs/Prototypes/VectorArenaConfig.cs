@@ -204,6 +204,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             // First-run Arcade tutorial (shared Tutorial mechanic, Vector steps). Before ArenaRunSystem: waves wait for it.
             systemManager.AddSystem(new ArenaTutorialSystem(arena));
             systemManager.AddSystem(new ArenaRunSystem(arena));
+            systemManager.AddSystem(new ArenaMetaPerkSystem()); // Arcade meta modules: QUICK START on the first live frame, ABILITY OVERFLOW bonus lost between waves
             systemManager.AddSystem(new ArenaBossSystem(arena));
             systemManager.AddSystem(new ArenaChallengeSystem()); // Arcade challenges: after the boss system (boss defeated = it was up and is gone)
             systemManager.AddSystem(new ArenaModeSystem()); // Arcade modes: BLITZ clock, BOSS RUSH banking / level-ups (after bosses and challenges)

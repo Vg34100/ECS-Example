@@ -1,3 +1,5 @@
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Combat.Data;
 using ECS_Base.Mechanics.Rendering;
 using System;
 using System.Linq;
@@ -239,6 +241,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             ArenaWeaponComponent weapon = default;
             ArenaDashComponent dash = default;
             bool hasLoadout = false, hasDash = false;
+            ChargeBank abilityCharges = default, dashCharges = default;
             Entity playerEntity = null;
             foreach (var player in world.Query<PlayerComponent, ArenaLoadoutComponent>())
             {
@@ -246,6 +249,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 loadout = world.GetComponent<ArenaLoadoutComponent>(player); hasLoadout = true;
                 world.TryGetComponent(player, out weapon);
                 hasDash = world.TryGetComponent(player, out dash);
+                if (world.TryGetComponent<AbilityChargesComponent>(player, out var abilityBank)) abilityCharges = abilityBank.Bank;
+                if (world.TryGetComponent<DashModifiersComponent>(player, out var dashMods)) dashCharges = dashMods.Charges;
                 break;
             }
             foreach (var entity in world.Query<UILoadoutDisplayComponent, ArenaLoadoutHudSlotComponent>())
@@ -254,7 +259,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 int slot = world.GetComponent<ArenaLoadoutHudSlotComponent>(entity).Slot;
                 display.Visible = hasLoadout && !frontEndOpen && !upgradeOpen && !run.IsGameOver && (slot != 3 || hasDash);
                 display.CalmPulse = reducedFlashing;
-                ApplySlot(ref display, slot, loadout, weapon, dash, frame, InputDeviceTracker.Current);
+                ApplySlot(ref display, slot, loadout, weapon, dash, frame, InputDeviceTracker.Current, abilityCharges, dashCharges);
                 world.AddComponent(entity, display);
             }
 
@@ -338,8 +343,10 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         }
 
         /// <summary>One frame of a loadout card: names, the key for the device in use, and the recharge readout.</summary>
-        internal static void ApplySlot(ref UILoadoutDisplayComponent display, int slot, ArenaLoadoutComponent loadout, ArenaWeaponComponent weapon, ArenaDashComponent dash, float deltaTime, InputDeviceKind device)
+        internal static void ApplySlot(ref UILoadoutDisplayComponent display, int slot, ArenaLoadoutComponent loadout, ArenaWeaponComponent weapon, ArenaDashComponent dash, float deltaTime, InputDeviceKind device,
+            ChargeBank abilityCharges = default, ChargeBank dashCharges = default)
         {
+            display.Charges = 0; display.ChargesMax = 0; display.ChargeBonus = false;
             switch (slot)
             {
                 case 0:
@@ -358,12 +365,21 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                     display.Label = "DASH"; display.Accent = new Color(157, 226, 213); display.Shape = UIPreviewShape.Chevron;
                     display.Hint = "DASH"; display.KeyLabel = VectorPrompts.Label(VectorControls.Dash, device);
                     display.ShowFillAbove = .2f;
-                    UICooldownReadout.Feed(ref display, dash.Cooldown, deltaTime, pulseAbove: 99f); // fill only: dash comes back too often to pulse
+                    // DASH CHARGE: the card waits only when no dash is stored; pips show how many are ready.
+                    UICooldownReadout.Feed(ref display, ChargeBank.WaitFor(dash.Cooldown, dashCharges), deltaTime, pulseAbove: 99f); // fill only: dash comes back too often to pulse
+                    if (dashCharges.Extra > 0) { display.ChargesMax = dashCharges.Max; display.Charges = dashCharges.Ready(dash.Cooldown <= 0f) - (dashCharges.Bonus ? 1 : 0); }
                     break;
                 default:
                     display.Label = ArenaLoadouts.Ability(loadout.Ability).Name; display.Accent = AbilityColor(loadout.Ability); display.Shape = AbilityShape(loadout.Ability);
                     display.Hint = "ABILITY"; display.KeyLabel = VectorPrompts.Label(VectorControls.Ability, device);
-                    UICooldownReadout.Feed(ref display, weapon.AbilityCooldown, deltaTime, pulseAbove: .5f);
+                    // SECOND CHARGE / ABILITY OVERFLOW: the card waits only when no charge is left; pips show the charges.
+                    UICooldownReadout.Feed(ref display, ChargeBank.WaitFor(weapon.AbilityCooldown, abilityCharges), deltaTime, pulseAbove: .5f);
+                    if (abilityCharges.IsActive)
+                    {
+                        display.ChargesMax = abilityCharges.Max;
+                        display.Charges = abilityCharges.Ready(weapon.AbilityCooldown <= 0f) - (abilityCharges.Bonus ? 1 : 0);
+                        display.ChargeBonus = abilityCharges.Bonus;
+                    }
                     break;
             }
         }

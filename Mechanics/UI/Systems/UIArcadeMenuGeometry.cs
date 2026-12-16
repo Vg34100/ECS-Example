@@ -11,7 +11,19 @@ namespace ECS_Base.Mechanics.UI.Systems
     public static class UILoadoutPart
     {
         public const int Slot0 = 0, Module0 = 3, ModuleCount = 5, Shop = 8, Launch = 9, Stepper = 10, Hero = 11, Corner = 12, SideStepper = 13, PanelDone = 14;
-        public const int Count = 15;
+        /// <summary>Module chips after the first <see cref="ModuleCount"/> (parts 3-7) continue from here (2026-12-16: every owned module shows).</summary>
+        public const int MoreModules0 = 15;
+        /// <summary>Most module chips the loadout can show.</summary>
+        public const int MaxModules = 25;
+        public const int Count = MoreModules0 + MaxModules - ModuleCount;
+
+        /// <summary>The part of module chip <paramref name="chip"/> (0-based, in display order).</summary>
+        public static int ModuleChip(int chip) => chip < ModuleCount ? Module0 + chip : MoreModules0 + chip - ModuleCount;
+
+        /// <summary>The module chip a part is (0-based), or -1 when it is not a module chip.</summary>
+        public static int ChipOf(int part) =>
+            part >= Module0 && part < Module0 + ModuleCount ? part - Module0 :
+            part >= MoreModules0 && part < Count ? ModuleCount + part - MoreModules0 : -1;
     }
 
     /// <summary>
@@ -57,12 +69,28 @@ namespace ECS_Base.Mechanics.UI.Systems
             return best;
         }
 
+        /// <summary>As <see cref="Loadout(Rectangle, int, bool, int)"/> with a full first row of module chips.</summary>
+        public static Rectangle Loadout(Rectangle b, int part, bool panelOpen) => Loadout(b, part, panelOpen, UILoadoutPart.ModuleCount);
+
+        /// <summary>Module chips per row on the loadout.</summary>
+        public const int ModuleColumns = 5;
+        /// <summary>Room the module grid has (the chips shrink to fit more rows), and the gap between chips.</summary>
+        public const int ModuleGridTop = 324, ModuleGridHeight = 258, ModuleGap = 6, ModuleColumnStep = 104;
+
+        /// <summary>Height of each module chip when <paramref name="moduleCount"/> chips show (100 for one or two rows).</summary>
+        public static int ModuleChipHeightFor(int moduleCount)
+        {
+            int rows = Math.Max(1, (Math.Max(1, moduleCount) + ModuleColumns - 1) / ModuleColumns);
+            return Math.Min(ModuleChipHeight, (ModuleGridHeight - (rows - 1) * ModuleGap) / rows);
+        }
+
         /// <summary>
         /// Rectangle of a loadout <paramref name="part"/>, or <see cref="Rectangle.Empty"/> when the part is not shown.
-        /// Closed: two columns. Left: ship, run setup chip, launch, challenges. Right: the kit list, modules, a detail box.
+        /// Closed: two columns. Left: ship, run setup chip, launch, challenges. Right: the kit list, a grid of
+        /// <paramref name="moduleCount"/> module chips (five per row, shorter chips for more rows), a detail box.
         /// Open (<paramref name="panelOpen"/>): only the run setup panel's MODE, VOLTAGE and DONE.
         /// </summary>
-        public static Rectangle Loadout(Rectangle b, int part, bool panelOpen)
+        public static Rectangle Loadout(Rectangle b, int part, bool panelOpen, int moduleCount)
         {
             int left = b.X + 70, right = b.X + 590;
             if (panelOpen)
@@ -76,11 +104,17 @@ namespace ECS_Base.Mechanics.UI.Systems
                     _ => Rectangle.Empty,
                 };
             }
-            if (part >= UILoadoutPart.Slot0 && part < UILoadoutPart.Module0) return new Rectangle(right, b.Y + 118 + part * 74, 620, 66);
-            if (part >= UILoadoutPart.Module0 && part < UILoadoutPart.Shop) return new Rectangle(right + (part - UILoadoutPart.Module0) * 104, b.Y + 368, 96, ModuleChipHeight);
+            if (part >= UILoadoutPart.Slot0 && part < UILoadoutPart.Module0) return new Rectangle(right, b.Y + 118 + part * 62, 620, 56);
+            int chip = UILoadoutPart.ChipOf(part);
+            if (chip >= 0)
+            {
+                if (chip >= Math.Min(moduleCount, UILoadoutPart.MaxModules)) return Rectangle.Empty;
+                int height = ModuleChipHeightFor(moduleCount);
+                return new Rectangle(right + chip % ModuleColumns * ModuleColumnStep, b.Y + ModuleGridTop + chip / ModuleColumns * (height + ModuleGap), 96, height);
+            }
             return part switch
             {
-                UILoadoutPart.Shop => new Rectangle(right + 520, b.Y + 368, 100, ModuleChipHeight),
+                UILoadoutPart.Shop => new Rectangle(right + 520, b.Y + ModuleGridTop, 100, ModuleChipHeight),
                 UILoadoutPart.Hero => new Rectangle(left, b.Y + 118, 470, 236),
                 UILoadoutPart.SideStepper => new Rectangle(left, b.Y + 370, 470, 58),
                 UILoadoutPart.Launch => new Rectangle(left, b.Y + 444, 470, 84),
@@ -91,14 +125,16 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         /// <summary>The run setup panel (MODE + VOLTAGE + DONE), drawn over the dimmed loadout.</summary>
         public static Rectangle LoadoutPanel(Rectangle b) => new Rectangle(b.Center.X - 300, b.Y + 170, 600, 330);
-        /// <summary>The detail box under the modules (the focused entry's text).</summary>
-        public static Rectangle LoadoutDetail(Rectangle b) => new Rectangle(b.X + 590, b.Y + 482, 620, 106);
+        /// <summary>The detail box under the modules (the focused entry's name and one or two lines).</summary>
+        public static Rectangle LoadoutDetail(Rectangle b) => new Rectangle(b.X + 590, b.Y + 592, 620, 70);
 
-        public static int FindLoadout(Rectangle b, bool panelOpen, Point point)
+        public static int FindLoadout(Rectangle b, bool panelOpen, Point point) => FindLoadout(b, panelOpen, point, UILoadoutPart.ModuleCount);
+
+        public static int FindLoadout(Rectangle b, bool panelOpen, Point point, int moduleCount)
         {
             for (int part = 0; part < UILoadoutPart.Count; part++)
             {
-                var rect = Loadout(b, part, panelOpen);
+                var rect = Loadout(b, part, panelOpen, moduleCount);
                 if (rect != Rectangle.Empty && rect.Contains(point)) return part;
             }
             return -1;
@@ -112,29 +148,61 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         // ---------------- Shop (catalogue) ----------------
 
-        /// <summary>Shop module <paramref name="index"/> of <paramref name="count"/>: a two-column catalogue under the equipped sockets.</summary>
+        /// <summary>Where the shop catalogue goes (under the equipped strip, above the detail strip).</summary>
+        public const int ShopCatalogueTop = 200, ShopCatalogueHeight = 348;
+
+        /// <summary>Catalogue columns: two for up to ten modules, three beyond.</summary>
+        public static int ShopColumns(int count) => count > 10 ? 3 : 2;
+
+        /// <summary>
+        /// Shop module <paramref name="index"/> of <paramref name="count"/>: a catalogue (two columns, three past ten modules;
+        /// filled column by column) under the equipped strip. Rows shrink to fit (66 px at most).
+        /// </summary>
         public static Rectangle ShopItem(Rectangle b, int index, int count)
         {
-            int rows = Math.Max(1, (count + 1) / 2);
-            return new Rectangle(b.X + 70 + index / rows * 576, b.Y + 252 + index % rows * 74, 564, 66);
+            const int gapX = 12, gapY = 8;
+            int columns = ShopColumns(count);
+            int rows = Math.Max(1, (count + columns - 1) / columns);
+            int width = (1140 - (columns - 1) * gapX) / columns;
+            int height = Math.Min(66, (ShopCatalogueHeight - (rows - 1) * gapY) / rows);
+            return new Rectangle(b.X + 70 + index / rows * (width + gapX), b.Y + ShopCatalogueTop + index % rows * (height + gapY), width, height);
         }
 
         /// <summary>The shop's detail strip under the catalogue.</summary>
         public static Rectangle ShopDetail(Rectangle b) => new Rectangle(b.X + 70, b.Y + 556, 880, 74);
 
-        /// <summary>Equipped socket <paramref name="slot"/> of <paramref name="slots"/> (display only).</summary>
+        /// <summary>
+        /// Equipped socket <paramref name="slot"/> of <paramref name="slots"/> (display only): a strip under the title, as many
+        /// sockets as modules; narrow sockets (under <see cref="ShopSocketNamedWidth"/>) show the icon only.
+        /// </summary>
         public static Rectangle ShopSocket(Rectangle b, int slot, int slots)
         {
-            int width = (1140 - 10 * (slots - 1)) / Math.Max(1, slots);
-            return new Rectangle(b.X + 70 + slot * (width + 10), b.Y + 136, width, 84);
+            int width = Math.Min(140, (1140 - 8 * (slots - 1)) / Math.Max(1, slots));
+            return new Rectangle(b.X + 70 + slot * (width + 8), b.Y + 132, width, 46);
         }
+
+        /// <summary>Sockets at least this wide also write the module's name.</summary>
+        public const int ShopSocketNamedWidth = 100;
 
         // ---------------- Module inventory (grid) ----------------
 
-        /// <summary>Inventory module <paramref name="index"/>: a 4-column grid of tiles left of the detail pane.</summary>
-        public static Rectangle InventoryItem(Rectangle b, int index)
+        /// <summary>The inventory grid's room (left of the detail pane).</summary>
+        public const int InventoryGridHeight = 478;
+
+        /// <summary>Inventory grid columns: four for up to eight modules, five beyond.</summary>
+        public static int InventoryColumns(int count) => count > 8 ? 5 : 4;
+
+        /// <summary>
+        /// Inventory module <paramref name="index"/> of <paramref name="count"/>: a grid of tiles left of the detail pane (4 x 2
+        /// of 168 x 150 for up to eight modules; five columns of shorter tiles beyond).
+        /// </summary>
+        public static Rectangle InventoryItem(Rectangle b, int index, int count = 8)
         {
-            const int columns = 4, width = 168, height = 150, gap = 14;
+            int columns = InventoryColumns(count);
+            int gap = columns == 4 ? 14 : 10;
+            int width = columns == 4 ? 168 : (726 - gap * (columns - 1)) / columns;
+            int rows = Math.Max(1, (count + columns - 1) / columns);
+            int height = Math.Min(150, (InventoryGridHeight - gap * (rows - 1)) / rows);
             return new Rectangle(b.X + 70 + index % columns * (width + gap), b.Y + 136 + index / columns * (height + gap), width, height);
         }
 
@@ -146,7 +214,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         /// <summary>Module <paramref name="index"/> in the inventory grid (<paramref name="inventory"/>) or the shop catalogue.</summary>
         public static Rectangle ModuleItem(bool inventory, Rectangle b, int index, int count) =>
-            inventory ? InventoryItem(b, index) : ShopItem(b, index, count);
+            inventory ? InventoryItem(b, index, count) : ShopItem(b, index, count);
 
         /// <summary>Module index under <paramref name="point"/>, 999 for BACK, or -1.</summary>
         public static int FindModule(bool inventory, Rectangle b, int count, Point point)

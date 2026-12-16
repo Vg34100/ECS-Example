@@ -123,9 +123,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var module = ArenaMetaModules.All[index];
             int rank = ArenaMetaModules.IsOwned(meta, index) ? ArenaMetaModules.Rank(meta, ranks, index) : 0;
-            if (rank >= ArenaMetaModules.MaxRank) return module.Description + " MAX RANK.";
-            var next = module.Ranks[rank].Effects.Select(Codex.VectorCodexContent.Describe);
-            return $"{module.Description} RANK {rank + 1}: {string.Join(", ", next)}.";
+            if (rank >= ArenaMetaModules.MaxRankOf(index)) return module.Description + (module.MaxRank > 1 ? " MAX RANK." : string.Empty);
+            return $"{module.Description} RANK {rank + 1}: {ArenaMetaModules.RankLine(index, rank + 1)}.";
         }
 
         /// <summary>Game-over line under GAME OVER: mode, tier and score multiplier (or that the sandbox records nothing).</summary>

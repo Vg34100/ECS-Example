@@ -36,6 +36,23 @@ namespace ECS_Base.Mechanics.UI.Systems
             ? IconWell(bounds, true)
             : new Rectangle(bounds.Right - 8 - SecondsWidth, bounds.Y + 27, SecondsWidth, 22);
 
+        /// <summary>A card shows charge pips when it has more than one charge or a bonus charge.</summary>
+        public static bool ShowsCharges(in UILoadoutDisplayComponent display) => display.ChargesMax > 1 || display.ChargeBonus;
+
+        public const int ChargePipWidth = 9, ChargePipHeight = 5, ChargePipGap = 3;
+
+        /// <summary>
+        /// Charge pip <paramref name="pip"/> of <paramref name="count"/> (the bonus pip last). Full cards: a row at the right end of
+        /// the hint line; compact cards: centred along the bottom of the icon well.
+        /// </summary>
+        public static Rectangle ChargePip(Rectangle bounds, bool compact, int pip, int count)
+        {
+            int row = count * ChargePipWidth + (count - 1) * ChargePipGap;
+            int x = compact ? bounds.Center.X - row / 2 : bounds.Right - 8 - row;
+            int y = compact ? bounds.Bottom - 11 : bounds.Y + 11;
+            return new Rectangle(x + pip * (ChargePipWidth + ChargePipGap), y, ChargePipWidth, ChargePipHeight);
+        }
+
         /// <summary>"7", "2.4", "0.3": whole seconds (rounded up) from 3 s, tenths below. Empty when ready.</summary>
         public static string SecondsText(float remaining)
         {

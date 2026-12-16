@@ -47,7 +47,10 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     }
     public enum ArenaLoadoutWeapon { SingleShot, SpreadShot, RayGun, Piercer, Pulse, Ricochet, MineLayer, ArcGun, Lance, Boomerang, OrbitShot, BurstShot, Splitter }
     public enum ArenaLoadoutAbility { Bomb, Freeze, Shield, BlackHole, Blink, DashBurst, PhaseDash, Overdrive, Repulse, Decoy, TimeSlow, Drone, MissileBarrage }
-    public enum ArenaMetaUpgrade { FireCircuit, HullPlating, BombCell, RayCapacitor, DashCore, KineticDrive, MagnetLens, ScoreRelay }
+    /// <summary>Arcade meta modules. Value i is bit i of the saved masks and index i of vector_arcade.json's ranks: only append.</summary>
+    public enum ArenaMetaUpgrade { FireCircuit, HullPlating, BombCell, RayCapacitor, DashCore, KineticDrive, MagnetLens, ScoreRelay,
+        // 2026-12-16 meta upgrades (temp-explain "meta upgrades").
+        SecondCharge, LongDash, DashCharge, DashCancel, EmergencyDash, AbilityOverflow, QuickStart, Reroll, Banish }
 
     public struct ArenaExperienceComponent
     {
@@ -250,6 +253,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float BufferedTime;
         public int DistanceLevel;
         public Vector2 Direction;
+        /// <summary>Seconds into the current dash (DASH CANCEL waits a moment before a trigger pull can end it).</summary>
+        public float Elapsed;
 
         public ArenaDashComponent()
         {
@@ -260,6 +265,7 @@ namespace ECS_Base.Mechanics.VectorArena.Components
             BufferedTime = 0f;
             DistanceLevel = 0;
             Direction = Vector2.UnitX;
+            Elapsed = 0f;
         }
 
         public bool IsDashing => ActiveTime > 0f;

@@ -52,6 +52,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     {
         private readonly bool _passive;
         private readonly bool _reckless;
+        // Meta module footage (2026-12-16): "offers" rerolls and banishes on each level-up before taking a card;
+        // "dashdemo" dashes every 2 s, taps fire 0.1 s in (DASH CANCEL) and dashes again 0.35 s in (DASH CHARGE);
+        // "dashdemo-reckless" also walks into enemies (EMERGENCY DASH).
+        private readonly bool _offers, _dashDemo;
+        private int _offerStep;
+        private float _dashDemoNext = 1.5f;
+        private int _dashDemoFrame = -1;
         private readonly bool _settingsTour;
         private readonly bool _tutorial;
         private bool _tutorialQueued;
@@ -94,8 +101,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         {
             _scenario = VectorPlaytestScenario.Parse(scenario);
             _passive = string.Equals(name, "passive", StringComparison.OrdinalIgnoreCase);
-            _reckless = string.Equals(name, "reckless", StringComparison.OrdinalIgnoreCase);
             string lower = (name ?? "").ToLowerInvariant();
+            _reckless = lower == "reckless" || lower == "dashdemo-reckless";
+            _offers = lower == "offers";
+            _dashDemo = lower.StartsWith("dashdemo");
             _hardMode = lower.StartsWith("hardboss-");
             int dash = lower.IndexOf("boss-", StringComparison.Ordinal);
             if (dash >= 0 && Enum.TryParse(lower.Substring(dash + 5), true, out ArenaBossKind kind)) _bossWarp = kind;
@@ -522,7 +531,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 : ArenaRunSystem.IsGameOver(world) ? "game over"
                 : ArenaPauseSystem.IsPaused(world) ? "paused"
                 : "playing";
-            if (state != _lastState) { Log(world, time, $"state: {state}"); _lastState = state; }
+            if (state != _lastState) { Log(world, time, $"state: {state}"); _lastState = state; _offerStep = 0; }
             foreach (var line in _scenario.ApplyEarly()) Log(world, time, line);
             WarpToBoss(world, state, time);
             if ((_tutorial || _scenario.QueueTutorial) && !_tutorialQueued) { ArenaTutorial.RequestReplay(); _tutorialQueued = true; Log(world, time, "tutorial queued"); }
@@ -588,6 +597,20 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         // Title: ARCADE, then LAUNCH (window pixels at 1280x720).
                         if (_homeClicks++ % 2 == 0) ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 0)); else ClickAt(input, ArenaMetaSystem.ArcadeLaunchRect);
                         _nextMenuAction = time + 1.6f;
+                        break;
+                    case "upgrade" when _offers && _offerStep < 4:
+                        // A beat to read the cards (the opening input lockout), REROLL [R], then point at the middle card and
+                        // BANISH it [X], then take a card.
+                        if (_offerStep == 0) { }
+                        else if (_offerStep == 1) { input.Tap(Keys.R); Log(world, time, "offers: reroll"); }
+                        else if (_offerStep == 2)
+                        {
+                            input.MousePosition = UIScaling.MenuToScreen(UIMenuGeometry.LevelUpCard(Screen, 1, ArenaProgressionSystem.CardCount(world, LevelUpState(world))).Center.ToVector2());
+                            Log(world, time, "offers: pointing at card 2");
+                        }
+                        else { input.Tap(Keys.X); Log(world, time, "offers: banish"); }
+                        _offerStep++;
+                        _nextMenuAction = time + 1.3f;
                         break;
                     case "upgrade":
                         // An EVOLVED card is on offer: point at it first (hover selects it, and the footage shows the card
@@ -769,6 +792,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _frame++;
             input.Hold(controls, VectorControls.Ability, !_passive && !rewriting && enemies > 0 && nearestDist < 260f && _frame % 2 == 0);
             bool dashHeld = dashThroughFrame >= 0 ? dashThroughFrame == 1 : !_passive && !rewriting && crowd.Length() > .7f && _frame % 2 == 0;
+            if (_dashDemo && enemies > 0) DashDemo(time, input, controls, self, nearest, ref dashHeld);
             input.Hold(controls, VectorControls.Dash, dashHeld);
 
             // ECHOES: log echo count and charge changes (footage notes).
@@ -793,6 +817,26 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     Log(world, time, $"features: grazes={grazes} meter={meter:0} payoffs={features.GrazePayoffs} wreckage={ECS_Base.Mechanics.Debris.Systems.DebrisSystem.Count(world)} blocked={features.WreckBlocks}");
                 }
             }
+        }
+
+        /// <summary>Footage for the dash modules: a dash across the nearest enemy's line every 2 s, a fresh fire press 0.1 s in
+        /// and a second dash press 0.35 s in (each does nothing without its module).</summary>
+        private void DashDemo(float time, BotInput input, ECS_Base.Mechanics.Input.InputBindingMap controls, Vector2 self, Vector2 nearest, ref bool dashHeld)
+        {
+            dashHeld = false;
+            if (time >= _dashDemoNext) { _dashDemoNext = time + 2f; _dashDemoFrame = 0; }
+            if (_dashDemoFrame < 0 || _dashDemoFrame > 36) return;
+            int frame = _dashDemoFrame++;
+            Vector2 side = nearest - self;
+            side = side.LengthSquared() > 1f ? Vector2.Normalize(new Vector2(-side.Y, side.X)) : Vector2.UnitX;
+            if (_reckless) side = Vector2.Normalize(nearest - self + new Vector2(.01f, 0f));
+            input.Hold(controls, VectorControls.MoveLeft, side.X < -.3f);
+            input.Hold(controls, VectorControls.MoveRight, side.X > .3f);
+            input.Hold(controls, VectorControls.MoveUp, side.Y < -.3f);
+            input.Hold(controls, VectorControls.MoveDown, side.Y > .3f);
+            dashHeld = frame == 0 || frame == 21;
+            bool firing = !(frame >= 1 && frame < 6); // release, then a fresh press at 0.1 s
+            input.Hold(controls, VectorControls.Fire, firing);
         }
 
         private int _echoesLogged, _echoChargeLogged;

@@ -235,7 +235,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 else if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; PushMenuScreen(ref meta, 2); }
                                 else if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; PushMenuScreen(ref meta, 2); }
                                 else if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
-                                else if (confirm && meta.MenuSelection >= 3 && meta.MenuSelection <= 7) PushMenuScreen(ref meta, 4);
+                                else if (confirm && UILoadoutPart.ChipOf(meta.MenuSelection) >= 0)
+                                {
+                                    // A module chip opens the module inventory on that module.
+                                    int module = LoadoutModuleAt(meta, meta.MenuSelection);
+                                    PushMenuScreen(ref meta, 4);
+                                    if (module >= 0) meta.MenuSelection = module;
+                                }
                                 else if (confirm && meta.MenuSelection == 8) PushMenuScreen(ref meta, 5);
                                 else if (confirm && meta.MenuSelection == LoadoutShipEntryArcade) PushMenuScreen(ref meta, ShipScreen);
                                 else if (confirm && meta.MenuSelection == LoadoutChallengesEntry) PushMenuScreen(ref meta, ChallengeScreen);

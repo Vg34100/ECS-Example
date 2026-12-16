@@ -562,6 +562,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                     dash.CooldownDuration = StoryAttachments.IsEquipped(story, StoryAttachments.ShieldBuffer) ? .45f : .65f;
                     world.AddComponent(player, dash);
                 }
+                ArenaMetaPerks.Clear(world, player); // Arcade meta modules never reach Story (firmware only)
                 if (StoryAttachments.IsEquipped(story, StoryAttachments.ReflectiveCoil))
                     world.AddComponent(player, new ProjectileReflectorComponent(StoryAttachments.CoilRadius, StoryAttachments.CoilChance));
                 else if (world.HasComponent<ProjectileReflectorComponent>(player))

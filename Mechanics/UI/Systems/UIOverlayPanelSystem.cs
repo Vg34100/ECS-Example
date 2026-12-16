@@ -190,9 +190,27 @@ namespace ECS_Base.Mechanics.UI.Systems
                     DrawFittedText(spriteBatch, font, display.Label, new Vector2(textX, b.Y + 30), nameRight - textX, charging ? new Color(150, 158, 174) : Color.White, .86f);
                 }
 
+                // Charges (e.g. two ability uses): one segment per charge, filled when ready; a bonus charge is a white-edged extra.
+                int chargePips = 0;
+                if (UICooldownReadout.ShowsCharges(display))
+                {
+                    int normal = Math.Max(1, display.ChargesMax);
+                    chargePips = normal + (display.ChargeBonus ? 1 : 0);
+                    int ready = Math.Clamp(display.Charges, 0, normal);
+                    for (int pip = 0; pip < chargePips; pip++)
+                    {
+                        var part = UICooldownReadout.ChargePip(b, display.Compact, pip, chargePips);
+                        bool bonus = pip >= normal;
+                        bool filled = bonus || pip < ready;
+                        spriteBatch.Draw(_pixel, new Rectangle(part.X - 1, part.Y - 1, part.Width + 2, part.Height + 2), bonus ? Color.White : new Color(8, 10, 17, 235));
+                        spriteBatch.Draw(_pixel, part, filled ? (bonus ? Color.Lerp(display.Accent, Color.White, .45f) : display.Accent) : new Color(52, 58, 72));
+                    }
+                }
+
                 if (pulse > 0f)
                 {
-                    var tag = display.Compact ? new Vector2(b.Center.X, b.Y - 16) : new Vector2(b.Right - 8, b.Y + 9);
+                    var tag = display.Compact ? new Vector2(b.Center.X, b.Y - 16)
+                        : new Vector2(chargePips > 0 ? UICooldownReadout.ChargePip(b, false, 0, chargePips).X - 6 : b.Right - 8, b.Y + 9);
                     DrawText(spriteBatch, font, "READY", tag, Color.Lerp(display.Accent, Color.White, .5f) * Math.Min(1f, pulse * 1.6f), .68f, display.Compact ? TextAlignment.Center : TextAlignment.Right);
                 }
             }
@@ -1506,7 +1524,30 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (evolved) DrawEvolvedTag(spriteBatch, font, new Point(card.Center.X, card.Bottom - 36), menu.EvolvedAccent, 14);
                 else DrawRankPips(spriteBatch, font, menu, i, new Point(card.Center.X, card.Bottom - 36), 34, 14, 10, color);
             }
+            int actions = menu.CardActions?.Length ?? 0;
+            for (int a = 0; a < actions; a++) DrawCardAction(spriteBatch, font, menu.CardActions[a], UIMenuGeometry.CardAction(menu.Bounds, a, actions), menu.HoveredCardAction == a);
             DrawMenuHints(spriteBatch, font, menu, UIKeyHints.Horizontal("BROWSE"), UIKeyHints.Confirm("SELECT"));
+        }
+
+        /// <summary>A button under the level-up cards: keycap, label, and the uses left as segments (filled = left).</summary>
+        private void DrawCardAction(SpriteBatch spriteBatch, SpriteFont font, UICardAction action, Rectangle rect, bool hot)
+        {
+            bool enabled = action.Enabled && action.Left > 0;
+            Color edge = enabled ? (hot ? Color.White : new Color(137, 214, 237)) : new Color(70, 76, 92);
+            DrawPanel(spriteBatch, rect, enabled ? (hot ? new Color(48, 92, 118, 250) : new Color(30, 52, 70, 245)) : new Color(24, 26, 36, 235), edge);
+            float x = rect.X + 12;
+            if (!string.IsNullOrEmpty(action.Key)) x += DrawKeycapAt(spriteBatch, font, new Vector2(x, rect.Center.Y - 10), action.Key, 20, TextAlignment.Left) + 10;
+            float lineHeight = UIFonts.Measure(font, "A", .9f).Y;
+            int pips = Math.Max(0, action.Max);
+            const int pipWidth = 16, pipHeight = 8, pipGap = 5;
+            int pipRow = pips > 0 ? pips * pipWidth + (pips - 1) * pipGap : 0;
+            DrawFittedText(spriteBatch, font, action.Label, new Vector2(x, rect.Center.Y - lineHeight / 2f), rect.Right - 16 - pipRow - 10 - x, enabled ? Color.White : new Color(112, 120, 138), .9f);
+            for (int p = 0; p < pips; p++)
+            {
+                var pip = new Rectangle(rect.Right - 14 - pipRow + p * (pipWidth + pipGap), rect.Center.Y - pipHeight / 2, pipWidth, pipHeight);
+                bool left = p < action.Left;
+                DrawPanel(spriteBatch, pip, left ? new Color(137, 214, 237) : new Color(40, 44, 56), left ? Color.White : new Color(70, 76, 92));
+            }
         }
 
         /// <summary>

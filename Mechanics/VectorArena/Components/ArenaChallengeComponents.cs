@@ -9,6 +9,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Health = -1f, AbilityCooldown, DashActive;
         public bool HitThisWave, HitThisRun, BossUp, Ended;
         public int UnhitKills;
+        /// <summary>Uses taken from the ability's extra charges (SECOND CHARGE / ABILITY OVERFLOW), which leave the base cooldown alone.</summary>
+        public int AbilityExtraUses;
         public float SinceSave;
         public readonly HashSet<int> Rewritten = new();
     }

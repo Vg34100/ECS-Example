@@ -20,6 +20,7 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Camera.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Combat.Components;
+using ECS_Base.Mechanics.Combat.Data;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
@@ -76,6 +77,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 weapon.FireCooldown = Math.Max(0f, weapon.FireCooldown - deltaTime);
                 weapon.SecondaryCooldown = Math.Max(0f, weapon.SecondaryCooldown - deltaTime);
                 weapon.AbilityCooldown = Math.Max(0f, weapon.AbilityCooldown - deltaTime);
+                // SECOND CHARGE / ABILITY OVERFLOW: extra ability uses beside the base cooldown (ArenaMetaPerks).
+                bool hasCharges = world.TryGetComponent<AbilityChargesComponent>(entity, out var charges);
+                if (hasCharges)
+                {
+                    bool hadBonus = charges.Bank.Bonus;
+                    charges.Bank.Tick(deltaTime, weapon.AbilityCooldown <= 0f);
+                    if (!hadBonus && charges.Bank.Bonus) Console.WriteLine("[vector-meta] overflow bonus charge ready");
+                }
                 var loadout = world.TryGetComponent<ArenaLoadoutComponent>(entity, out var equipped)
                     ? equipped
                     : new ArenaLoadoutComponent(ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.RayGun, ArenaLoadoutAbility.Bomb);
@@ -114,7 +123,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     weapon.SecondaryCooldown = CooldownOverride.Apply(world, cooldown * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
                         * (loadout.Secondary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f), NoCooldownSecondaryGap);
                 }
-                if (abilityPressed && weapon.AbilityCooldown <= 0f)
+                if (abilityPressed && (weapon.AbilityCooldown <= 0f || (hasCharges && charges.Bank.Ready(false) > 0)))
                 {
                     var center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                     var definition = ArenaLoadouts.Ability(loadout.Ability);
@@ -208,11 +217,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(drone, new OwnerAutoFireComponent(entity.Id, ArenaAbilityTuning.DroneSeconds, ArenaAbilityTuning.DroneInterval, ArenaAbilityTuning.DroneRange, ArenaAbilityTuning.DroneDamage, 340f, Faction.Enemy, Faction.Player, new Vector2(34f, -30f)));
                         world.AddComponent(drone, new ArenaVisualComponent(new Vector2(15, 15), new Color(135, 218, 255), Color.Black, 2f, ArenaGlyphType.Diamond));
                     }
-                    weapon.AbilityCooldown = CooldownOverride.Apply(world, definition.Cooldown * weapon.AbilityCooldownScale);
+                    float recharge = CooldownOverride.Apply(world, definition.Cooldown * weapon.AbilityCooldownScale);
+                    if (hasCharges)
+                    {
+                        bool bonus = charges.Bank.Bonus;
+                        int usesBefore = charges.Bank.Uses;
+                        ChargeBank.TryConsume(ref weapon.AbilityCooldown, ref charges.Bank, recharge);
+                        if (charges.Bank.Uses != usesBefore)
+                            Console.WriteLine($"[vector-meta] ability {(bonus && !charges.Bank.Bonus ? "overflow bonus" : "stored charge")} used");
+                    }
+                    else weapon.AbilityCooldown = recharge;
                     ArenaShotUpgrades.OnAbilityUsed(world, entity);
                     Codex.VectorCodex.AbilityUsed(loadout.Ability);
                 }
                 world.AddComponent(entity, weapon);
+                if (hasCharges) world.AddComponent(entity, charges);
             }
         }
 
