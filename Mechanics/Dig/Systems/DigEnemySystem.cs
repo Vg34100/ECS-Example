@@ -107,6 +107,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     }
                 }
                 if (player == null || enemy.Kind == DigEnemyKind.Bat || enemy.ContactDamage <= 0f) continue;
+                if (world.TryGetComponent<DigMoleComponent>(e, out var mole) && mole.IsBuried) continue; // under the rock: no bite
                 var eb = DigWorldUtils.GetBounds(world.GetComponent<PositionComponent>(e), world.GetComponent<ColliderComponent>(e));
                 if (!eb.Intersects(playerBounds)) continue;
                 float dealt = DigCombat.HurtPlayer(world, _stats, player, enemy.ContactDamage, enemy.Name, e);
@@ -218,6 +219,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
             }
 
+            // It lives in the rock: across open cave it turns along the rock face instead of swimming through the air.
+            var inGround = DigCritterSystem.KeepInGround(map, center, burrower.Heading, 4f);
+            if (inGround.HasValue) burrower.Heading = inGround.Value;
+            else burrower.Heading = Vector2.UnitY; // stranded in a cave: drop back to the floor and dig in
             float speed = hunting ? burrower.Speed : burrower.Speed * 0.35f;
             Vector2 move = burrower.Heading * speed * deltaTime + burrower.Remainder;
             var whole = new Vector2(MathF.Truncate(move.X), MathF.Truncate(move.Y));

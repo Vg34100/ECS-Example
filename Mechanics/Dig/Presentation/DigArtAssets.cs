@@ -96,7 +96,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     var sheet = Load(device, info.File);
                     if (sheet.Width < info.FrameWidth * info.Frames || sheet.Height < info.FrameHeight)
                         throw new InvalidDataException(info.File + " is " + sheet.Width + "x" + sheet.Height);
-                    Critters[kind] = new DigCritterTextures(info, sheet, Silhouette(device, sheet), Rim(device, sheet, info));
+                    Critters[kind] = new DigCritterTextures(info, sheet, Silhouette(device, sheet));
                     loaded++;
                 }
                 catch (Exception ex)
@@ -105,40 +105,6 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                 }
             }
             Console.WriteLine("[dig-art] creature sheets loaded: " + loaded + "/" + DigCritterSheet.Kinds.Length);
-        }
-
-        /// <summary>White silhouette of each frame grown by 1 px (8 neighbours), in cells of (w+2)x(h+2): the clarity rim.</summary>
-        private static Texture2D Rim(GraphicsDevice device, Texture2D sheet, DigCritterSheetInfo info)
-        {
-            var src = new Color[sheet.Width * sheet.Height];
-            sheet.GetData(src);
-            var mask = new bool[src.Length];
-            for (int i = 0; i < src.Length; i++) mask[i] = src[i].A > 0;
-            var rim = DilateFrames(mask, sheet.Width, info.FrameWidth, info.FrameHeight, info.Frames);
-            int cw = info.FrameWidth + 2, ch = info.FrameHeight + 2;
-            var data = new Color[rim.Length];
-            for (int i = 0; i < rim.Length; i++) data[i] = rim[i] ? Color.White : Color.Transparent;
-            var texture = new Texture2D(device, cw * info.Frames, ch);
-            texture.SetData(data);
-            return texture;
-        }
-
-        /// <summary>Per-frame 1 px dilation of an opaque mask (sheet row of <paramref name="frames"/> frames of fw x fh),
-        /// returned as cells of (fw+2)x(fh+2) side by side. Frames never bleed into each other.</summary>
-        internal static bool[] DilateFrames(bool[] opaque, int sheetWidth, int fw, int fh, int frames)
-        {
-            int cw = fw + 2, ch = fh + 2, ow = cw * frames;
-            var outMask = new bool[ow * ch];
-            for (int f = 0; f < frames; f++)
-                for (int y = 0; y < fh; y++)
-                    for (int x = 0; x < fw; x++)
-                    {
-                        if (!opaque[y * sheetWidth + f * fw + x]) continue;
-                        for (int dy = 0; dy <= 2; dy++)
-                            for (int dx = 0; dx <= 2; dx++)
-                                outMask[(y + dy) * ow + f * cw + x + dx] = true;
-                    }
-            return outMask;
         }
 
         /// <summary>Ground tile pixel for biome column 0..2 and row (0 soil, 1 rock, 2 strata) at world cell (x, y).</summary>
@@ -195,18 +161,18 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         }
     }
 
-    /// <summary>A loaded creature sheet: the art, its white flash silhouette and its 1 px rim (cells (w+2)x(h+2)).</summary>
+    /// <summary>A loaded creature sheet: the art and its white silhouette (hurt flash, wind-up glow). No outline: like the
+    /// miner, creatures read against the rock by their own values.</summary>
     public sealed class DigCritterTextures
     {
         public readonly DigCritterSheetInfo Info;
-        public readonly Texture2D Sheet, Flash, Rim;
+        public readonly Texture2D Sheet, Flash;
 
-        public DigCritterTextures(DigCritterSheetInfo info, Texture2D sheet, Texture2D flash, Texture2D rim)
+        public DigCritterTextures(DigCritterSheetInfo info, Texture2D sheet, Texture2D flash)
         {
             Info = info;
             Sheet = sheet;
             Flash = flash;
-            Rim = rim;
         }
     }
 }

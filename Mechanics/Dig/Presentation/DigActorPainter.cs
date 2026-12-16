@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Dig.Components;
+using ECS_Base.Mechanics.Dig.Systems;
 using ECS_Base.Mechanics.Dig.Presentation.Sprites;
 using ECS_Base.Mechanics.Dig.Presentation.Ui;
 using ECS_Base.Mechanics.Movement.Components;
@@ -134,6 +135,12 @@ namespace ECS_Base.Mechanics.Dig.Presentation
                     }
                     case DigEnemyKind.Burrower:
                     {
+                        // In its tunnel it is not seen, only the dirt it churns; the body shows where it breaks into a cave.
+                        if (DigWorldUtils.TryGetWorld(world, out _, out var rockMap) && DigCritterSystem.IsInRock(rockMap, (int)pos.X + 3, (int)pos.Y + 3))
+                        {
+                            Churn(new Vector2(pos.X + 3, pos.Y + 3), time, e.Id, flash);
+                            break;
+                        }
                         var heading = world.TryGetComponent<DigBurrowerComponent>(e, out var burrower) ? burrower.Heading : Vector2.UnitX;
                         int f = ((int)(time * 10f)) & 1;
                         var mask = f == 0 ? DigSprites.Burrower0 : DigSprites.Burrower1;

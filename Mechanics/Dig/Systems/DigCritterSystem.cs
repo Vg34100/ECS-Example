@@ -50,6 +50,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (DigFeedbackUtils.IsHitStopActive(world)) return;
             if (!DigWorldUtils.TryGetWorld(world, out var mapEntity, out var map)) return;
             if (DigWorldUtils.TryGetRun(world, out _, out var run) && run.Ended) return;
+            if (Playtest.DigFootageHold.IsHeld(world)) return; // footage lineup: creatures stand still
             Step(world, ref map, deltaTime, _stats, out bool carved);
             if (carved) world.AddComponent(mapEntity, map);
         }
@@ -474,6 +475,52 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (done != null) foreach (var e in done) world.RemoveEntity(e);
         }
 
+        /// <summary>Open cave (not a narrow tunnel): no rock within DigReasonsRules.BurrowAirReach px. Rock dwellers do not move their centre there.</summary>
+        public static bool IsOpenAir(in DigWorldComponent map, int cx, int cy)
+        {
+            int r = DigReasonsRules.BurrowAirReach;
+            for (int y = cy - r; y <= cy + r; y++)
+                for (int x = cx - r; x <= cx + r; x++)
+                    if (DigWorldUtils.IsSolid(map, x, y)) return false;
+            return true;
+        }
+
+        /// <summary>Inside the rock or its own narrow tunnel: no open cave within 6 px on any side (the body is out of sight).</summary>
+        public static bool IsInRock(in DigWorldComponent map, int cx, int cy)
+        {
+            const int d = 6;
+            return !IsOpenAir(map, cx, cy) && !IsOpenAir(map, cx + d, cy) && !IsOpenAir(map, cx - d, cy) && !IsOpenAir(map, cx, cy + d) && !IsOpenAir(map, cx, cy - d);
+        }
+
+        /// <summary>The heading turned the least (45° steps, alternating sides) so the next step stays in the ground; the
+        /// heading itself when it already does, null when every way is open air.</summary>
+        public static Vector2? KeepInGround(in DigWorldComponent map, Vector2 center, Vector2 heading, float lookAhead)
+        {
+            for (int k = 0; k <= 4; k++)
+                for (int side = 1; side >= -1; side -= 2)
+                {
+                    if (k == 0 && side < 0) continue;
+                    float a = side * k * MathF.PI / 4f;
+                    var h = new Vector2(heading.X * MathF.Cos(a) - heading.Y * MathF.Sin(a), heading.X * MathF.Sin(a) + heading.Y * MathF.Cos(a));
+                    var p = center + h * lookAhead;
+                    if (!IsOpenAir(map, (int)MathF.Round(p.X), (int)MathF.Round(p.Y))) return h;
+                }
+            return null;
+        }
+
+        /// <summary>Dig cells a mole can tunnel through: solid, not bedrock or magma, off the map's border and surface.</summary>
+        public readonly struct MoleRock : IPixelBurrowGrid
+        {
+            private readonly DigWorldComponent _map;
+            public MoleRock(in DigWorldComponent map) { _map = map; }
+            public bool CanBurrow(int x, int y)
+            {
+                if (x < 9 || x >= _map.Width - 9 || y >= _map.Height - 9 || y < _map.SurfaceY + 6) return false;
+                var cell = DigWorldUtils.GetCell(_map, x, y);
+                return cell != DigCellType.Empty && !DigLevelSolver.IsBlocking((byte)cell);
+            }
+        }
+
         private static bool StepMoles(World world, ref DigWorldComponent map, Target target, float dt)
         {
             bool carved = false;
@@ -481,41 +528,82 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var mole = world.GetComponent<DigMoleComponent>(e);
                 var pos = world.GetComponent<PositionComponent>(e);
-                var b = Bounds(world, e);
-                var c = Center(b);
-                mole.RestTimer = Math.Max(0f, mole.RestTimer - dt);
-                if (!mole.Digging)
+                var col = world.GetComponent<ColliderComponent>(e).Bounds;
+                carved |= StepMole(world, ref map, target, dt, ref mole, ref pos, col);
+                world.AddComponent(e, pos);
+                world.AddComponent(e, mole);
+            }
+            return carved;
+        }
+
+        /// <summary>One mole, one frame (see <see cref="DigMoleState"/>). Public for tests.</summary>
+        public static bool StepMole(World world, ref DigWorldComponent map, Target target, float dt, ref DigMoleComponent mole, ref PositionComponent pos, Rectangle col)
+        {
+            bool carved = false;
+            Vector2 half = new Vector2(col.X + col.Width / 2f, col.Y + col.Height / 2f);
+            Vector2 c = pos.Value + half;
+            var rock = new MoleRock(map);
+            mole.RestTimer = Math.Max(0f, mole.RestTimer - dt);
+            mole.StateTimer += dt;
+            void Go(ref DigMoleComponent m, DigMoleState state)
+            {
+                if (ECS_Base.Mechanics.Core.DevMode.Enabled) Console.WriteLine($"[dig-mole] {m.State} -> {state} at ({c.X:0},{c.Y:0})");
+                m.State = state; m.StateTimer = 0f; m.DigTimer = 0f; m.Remainder = Vector2.Zero;
+            }
+            Rectangle keepOut = target.Exists ? target.Bounds : Rectangle.Empty;
+            switch (mole.State)
+            {
+                case DigMoleState.Start:
+                    Go(ref mole, DigWorldUtils.IsSolid(map, (int)c.X, (int)c.Y) ? DigMoleState.Buried : DigMoleState.Exposed);
+                    mole.Facing = 1;
+                    break;
+
+                case DigMoleState.Buried:
                 {
-                    if (mole.RestTimer <= 0f && target.Exists && Vector2.Distance(c, target.Center) < DigReasonsRules.MoleAggro && TryCeilingOver(map, target.Center, out var ceiling))
+                    if (mole.RestTimer > 0f || !target.Exists || Vector2.Distance(c, target.Center) > DigReasonsRules.MoleAggro) break;
+                    // Plan a dig through rock only: to the rock over the miner (hollow it), else just to rock near them (break out).
+                    bool hollow = TryCeilingOver(map, target.Center, out var spot);
+                    var goal = hollow ? spot : target.Center;
+                    float arrive = hollow ? 6f : DigReasonsRules.MoleSurfaceReach;
+                    if (PixelBurrowRoute.TryFind(rock, c, goal, DigReasonsRules.MoleRouteStep, DigReasonsRules.MoleRouteMargin, DigReasonsRules.MoleRouteWindow, arrive, out var route))
                     {
-                        mole.Target = ceiling;
-                        mole.Digging = true;
-                        mole.DigTimer = 0f;
-                    }
-                    world.AddComponent(e, mole);
-                    continue;
-                }
-                var to = mole.Target - c;
-                if (to.Length() > 3f)
-                {
-                    // Tunnel toward the rock over the miner.
-                    var move = Vector2.Normalize(to) * DigReasonsRules.MoleSpeed * dt + mole.Remainder;
-                    var whole = new Vector2(MathF.Truncate(move.X), MathF.Truncate(move.Y));
-                    mole.Remainder = move - whole;
-                    var next = pos.Value + whole;
-                    var nb = new Rectangle((int)next.X, (int)next.Y, b.Width, b.Height);
-                    if (DigRunSystem.Touches(map, nb, DigCellType.Bedrock) || DigRunSystem.Touches(map, nb, DigCellType.Magma) || nb.Top < map.SurfaceY + 4)
-                    {
-                        mole.Digging = false;
-                        mole.RestTimer = DigReasonsRules.MoleRest * 0.5f;
+                        mole.Route = route;
+                        mole.RouteIndex = 0;
+                        mole.HollowAtEnd = hollow;
+                        mole.Target = goal;
+                        Go(ref mole, DigMoleState.Burrowing);
                     }
                     else
                     {
-                        pos.Value = next;
-                        carved |= Carve(ref map, nb.Center.X, nb.Center.Y, 3, target.Bounds);
+                        mole.RestTimer = 1.5f; // no way through the rock from here: listen again shortly
+                        if (ECS_Base.Mechanics.Core.DevMode.Enabled) Console.WriteLine($"[dig-mole] no route from ({c.X:0},{c.Y:0}) to ({goal.X:0},{goal.Y:0}) hollow={hollow}");
                     }
+                    break;
                 }
-                else
+
+                case DigMoleState.Burrowing:
+                {
+                    if (mole.Route == null || mole.RouteIndex >= mole.Route.Length)
+                    {
+                        if (mole.HollowAtEnd) Go(ref mole, DigMoleState.Hollowing);
+                        else { mole.Target = target.Exists ? target.Center : c; Go(ref mole, DigMoleState.Surfacing); }
+                        break;
+                    }
+                    var to = mole.Route[mole.RouteIndex] - c;
+                    if (to.Length() < 1f) { mole.RouteIndex++; break; }
+                    var dir = Vector2.Normalize(to);
+                    if (dir.X != 0f) mole.Facing = Math.Sign(dir.X);
+                    if (!MoveInRock(ref map, ref mole, ref pos, half, dir * Math.Min(DigReasonsRules.MoleSpeed * dt, to.Length()), DigReasonsRules.MoleTunnelRadius, keepOut, ref carved))
+                    {
+                        // The rock changed under it (a bomb, a miner's tunnel): plan again after a short pause.
+                        mole.RestTimer = 0.6f;
+                        Go(ref mole, DigMoleState.Buried);
+                    }
+                    Shed(world, map, ref mole, pos.Value + half, dt, target);
+                    break;
+                }
+
+                case DigMoleState.Hollowing:
                 {
                     // Hollow out the rock over the ceiling: the slab under the hollow loses its hold (DigCollapse).
                     mole.DigTimer += dt;
@@ -526,7 +614,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         {
                             var cell = DigWorldUtils.GetCell(map, x, yy);
                             if (cell == DigCellType.Empty || DigLevelSolver.IsBlocking((byte)cell)) continue;
-                            if (target.Exists && target.Bounds.Contains(x, yy)) continue;
+                            if (keepOut.Contains(x, yy)) continue;
+                            if (x < 9 || x >= map.Width - 9) continue;
                             DigWorldUtils.SetCell(ref map, x, yy, DigCellType.Empty);
                             carved = true;
                         }
@@ -536,16 +625,151 @@ namespace ECS_Base.Mechanics.Dig.Systems
                         mole.RumbleTimer = 0.18f;
                         DigCollapseFeedback.Trickle(world, new Vector2(mole.Target.X + (float)(mole.DigTimer * 7 % 9) - 4, mole.Target.Y + 8), DigCellType.Stone, Math.Min(1f, mole.DigTimer));
                     }
-                    if (mole.DigTimer > 1.6f)
+                    if (mole.DigTimer > DigReasonsRules.MoleHollowTime)
                     {
-                        mole.Digging = false;
-                        mole.RestTimer = DigReasonsRules.MoleRest;
+                        mole.Target = target.Exists ? target.Center : c + new Vector2(0f, 20f);
+                        Go(ref mole, DigMoleState.Surfacing);
                     }
+                    break;
                 }
-                world.AddComponent(e, pos);
-                world.AddComponent(e, mole);
+
+                case DigMoleState.Surfacing:
+                {
+                    // Dig toward the miner until the rock ahead opens into air, then break out.
+                    if (target.Exists) mole.Target = target.Center;
+                    var to = mole.Target - c;
+                    var dir = to.LengthSquared() > 1f ? Vector2.Normalize(to) : Vector2.UnitY;
+                    if (dir.X != 0f) mole.Facing = Math.Sign(dir.X);
+                    var head = c + dir * (col.Height / 2f + 1f);
+                    // Open = real air ahead, room for its whole body (its own narrow tunnel does not count).
+                    var ahead = pos.Value + new Vector2(col.X, col.Y) + dir * col.Height;
+                    bool open = !DigWorldUtils.CollidesWithTerrain(map, new Rectangle((int)MathF.Round(ahead.X), (int)MathF.Round(ahead.Y), col.Width, col.Height));
+                    if (open || mole.StateTimer > 4f)
+                    {
+                        if (open)
+                        {
+                            BreakOut(ref map, pos.Value + new Vector2(col.X, col.Y), col.Width, col.Height, keepOut, ref carved);
+                            // Out of a ceiling it just drops; out of a wall or floor it hops at the miner.
+                            mole.Velocity = dir.Y > 0.5f ? new Vector2(dir.X * 20f, 0f) : new Vector2(dir.X * DigReasonsRules.MolePopSpeed * 0.6f, Math.Min(-30f, dir.Y * DigReasonsRules.MolePopSpeed));
+                            mole.Grounded = false;
+                            DigFeedbackUtils.EmitSparks(world, head, dir, 6, DigFeedbackUtils.MaterialColor(world, DigFeedbackUtils.MaterialOf(DigCellType.Stone)), MathF.PI * 0.7f);
+                            Go(ref mole, DigMoleState.Exposed);
+                        }
+                        else { mole.RestTimer = DigReasonsRules.MoleRest * 0.5f; Go(ref mole, DigMoleState.Buried); }
+                        break;
+                    }
+                    if (!MoveInRock(ref map, ref mole, ref pos, half, dir * DigReasonsRules.MoleSpeed * 1.5f * dt, DigReasonsRules.MoleTunnelRadius + 1, keepOut, ref carved))
+                    {
+                        mole.RestTimer = DigReasonsRules.MoleRest * 0.5f;
+                        Go(ref mole, DigMoleState.Buried);
+                    }
+                    Shed(world, map, ref mole, pos.Value + half, dt, target);
+                    break;
+                }
+
+                case DigMoleState.Exposed:
+                {
+                    // Out in the open: a body with gravity on the floor, walking at the miner.
+                    if (mole.Grounded && target.Exists)
+                    {
+                        float dx = target.Center.X - c.X;
+                        if (MathF.Abs(dx) > 2f) mole.Facing = Math.Sign(dx);
+                        mole.Velocity.X = mole.Facing * DigReasonsRules.MoleWalkSpeed;
+                    }
+                    else if (mole.Grounded) mole.Velocity.X = 0f;
+                    mole.Grounded = MoveBody(map, ref pos.Value, col, ref mole.Velocity, ref mole.Remainder, Gravity, dt, out bool wall);
+                    if (wall) mole.Facing = -mole.Facing;
+                    if (mole.Grounded && mole.StateTimer > DigReasonsRules.MoleExposedTime)
+                    {
+                        var b = new Rectangle((int)pos.Value.X + col.X, (int)pos.Value.Y + col.Y, col.Width, col.Height);
+                        // Needs diggable floor right under it, deep enough to hide in.
+                        if (PixelBurrowRoute.IsOpen(rock, b.Center.X, b.Bottom + 8, DigReasonsRules.MoleRouteMargin))
+                        {
+                            mole.Target = new Vector2(b.Center.X, b.Bottom); // the floor surface it dives through
+                            mole.Velocity = Vector2.Zero;
+                            Go(ref mole, DigMoleState.Diving);
+                        }
+                    }
+                    break;
+                }
+
+                case DigMoleState.Diving:
+                {
+                    // Sinks into the floor, then pulls loose dirt in over itself (no pit left behind).
+                    var move = new Vector2(0f, DigReasonsRules.MoleSinkSpeed * dt) + mole.Remainder;
+                    int dy = (int)move.Y;
+                    mole.Remainder = move - new Vector2(0f, dy);
+                    for (int i = 0; i < dy; i++)
+                    {
+                        pos.Value.Y += 1f;
+                        var cc = pos.Value + half;
+                        carved |= Carve(ref map, (int)cc.X, (int)cc.Y, 3, keepOut);
+                    }
+                    mole.RumbleTimer -= dt;
+                    if (mole.RumbleTimer <= 0f)
+                    {
+                        mole.RumbleTimer = DigReasonsRules.MoleDirtEvery;
+                        DigCollapseFeedback.Trickle(world, new Vector2(mole.Target.X + (mole.StateTimer * 37f % 7f) - 3f, mole.Target.Y - 2f), DigCellType.Dirt, 0.5f);
+                    }
+                    int top = (int)pos.Value.Y + col.Y;
+                    if (top > mole.Target.Y + 2)
+                    {
+                        int fx = (int)mole.Target.X, fy = (int)mole.Target.Y;
+                        for (int y = fy; y < top; y++)
+                            for (int x = fx - 4; x <= fx + 4; x++)
+                                if (DigWorldUtils.GetCell(map, x, y) == DigCellType.Empty && !keepOut.Contains(x, y)) { DigWorldUtils.SetCell(ref map, x, y, DigCellType.Dirt); carved = true; }
+                        mole.RestTimer = DigReasonsRules.MoleRest;
+                        Go(ref mole, DigMoleState.Buried);
+                    }
+                    break;
+                }
             }
             return carved;
+        }
+
+        /// <summary>Moves a buried mole by <paramref name="step"/> one pixel at a time, carving its tunnel; false if bedrock, magma or the map edge is in the way.</summary>
+        private static bool MoveInRock(ref DigWorldComponent map, ref DigMoleComponent mole, ref PositionComponent pos, Vector2 half, Vector2 step, int radius, Rectangle keepOut, ref bool carved)
+        {
+            var move = step + mole.Remainder;
+            var whole = new Vector2(MathF.Truncate(move.X), MathF.Truncate(move.Y));
+            mole.Remainder = move - whole;
+            if (whole == Vector2.Zero) return true;
+            var next = pos.Value + whole;
+            var c = next + half;
+            for (int dy = -radius; dy <= radius; dy++)
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    int x = (int)c.X + dx, y = (int)c.Y + dy;
+                    if (DigLevelSolver.IsBlocking((byte)DigWorldUtils.GetCell(map, x, y)) || x < 9 || x >= map.Width - 9 || y >= map.Height - 9 || y < map.SurfaceY + 4) return false;
+                }
+            pos.Value = next;
+            carved |= Carve(ref map, (int)c.X, (int)c.Y, radius, keepOut);
+            return true;
+        }
+
+        /// <summary>Breaking out: clears the mole's own box so it drops free of the rock.</summary>
+        private static void BreakOut(ref DigWorldComponent map, Vector2 topLeft, int w, int h, Rectangle keepOut, ref bool carved)
+        {
+            for (int y = (int)topLeft.Y; y < topLeft.Y + h; y++)
+                for (int x = (int)topLeft.X; x < topLeft.X + w; x++)
+                {
+                    var cell = DigWorldUtils.GetCell(map, x, y);
+                    if (cell == DigCellType.Empty || DigLevelSolver.IsBlocking((byte)cell) || keepOut.Contains(x, y)) continue;
+                    DigWorldUtils.SetCell(ref map, x, y, DigCellType.Empty);
+                    carved = true;
+                }
+        }
+
+        /// <summary>Dirt shed at the digging head, and a faint rumble when the miner is close.</summary>
+        private static void Shed(World world, in DigWorldComponent map, ref DigMoleComponent mole, Vector2 head, float dt, Target target)
+        {
+            mole.RumbleTimer -= dt;
+            if (mole.RumbleTimer > 0f) return;
+            mole.RumbleTimer = DigReasonsRules.MoleDirtEvery;
+            var cell = DigWorldUtils.GetCell(map, (int)head.X + mole.Facing * 3, (int)head.Y);
+            DigCollapseFeedback.Trickle(world, head, cell == DigCellType.Empty ? DigCellType.Dirt : cell, 0.6f);
+            if (target.Exists && Vector2.Distance(head, target.Center) < 70f && ((int)(mole.StateTimer * 3f) & 1) == 0)
+                DigFeedbackUtils.TriggerCollapseDust(world, head, 1);
         }
 
         /// <summary>The spot a mole hollows: inside the rock about 8 px over the first ceiling above the miner (public for tests).</summary>
@@ -688,6 +912,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 {
                     var to = worm.LastHeard - c;
                     if (to.LengthSquared() > 4f) worm.Heading = Vector2.Normalize(Vector2.Lerp(worm.Heading, Vector2.Normalize(to), MathHelper.Clamp(dt * 3f, 0f, 1f)));
+                    // It lives in the rock: across open cave it turns along the rock face instead of swimming through the air.
+                    var inGround = KeepInGround(map, c, worm.Heading, 4f);
+                    if (inGround.HasValue) worm.Heading = inGround.Value;
+                    else worm.Heading = Vector2.UnitY; // stranded in a cave (a bomb opened it up): drop back to the floor and dig in
                     var move = worm.Heading * DigReasonsRules.WormSpeed * dt + worm.Remainder;
                     var whole = new Vector2(MathF.Truncate(move.X), MathF.Truncate(move.Y));
                     worm.Remainder = move - whole;

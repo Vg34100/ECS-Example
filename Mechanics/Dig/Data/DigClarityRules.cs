@@ -24,8 +24,9 @@ namespace ECS_Base.Mechanics.Dig.Data
         public string JobFor(int value) => Job.Contains("{0}") ? string.Format(Job, DigClarityRules.Estimate(value)) : Job;
     }
 
-    /// <summary>How a reasons-to-dig enemy is drawn: pixel scale of its mask (Scale2x-smoothed at 2), the dark rim, and
-    /// which point of its collider the bigger sprite stays pinned to.</summary>
+    /// <summary>How a reasons-to-dig enemy is drawn: pixel scale of its mask (Scale2x-smoothed at 2), whether it gets a
+    /// drawn outline (none do since 2026-12-15: the miner has none, so creatures read by value contrast, the wind-up glow
+    /// and the hurt flash), and which point of its collider the bigger sprite stays pinned to.</summary>
     public readonly struct DigCritterLook
     {
         public enum Pin { Bottom, Center, Top }
@@ -160,26 +161,27 @@ namespace ECS_Base.Mechanics.Dig.Data
         public const float FirstDropMinOffset = 26f, FirstDropMaxOffset = 60f;
 
         // ---------------- enemies ----------------
-        /// <summary>Scale (of the fallback masks; the hand-drawn sheets are drawn 1:1, see DigCritterSheet), rim and anchor per enemy (half the miner's 11 px or more at 1x; guards and small ones at 2x).</summary>
+        /// <summary>Scale (of the fallback masks; the hand-drawn sheets are drawn 1:1, see DigCritterSheet), no outline, anchor per enemy (half the miner's 11 px or more at 1x; guards and small ones at 2x).</summary>
         public static DigCritterLook Look(DigEnemyKind kind) => kind switch
         {
-            DigEnemyKind.Grub => new DigCritterLook(2, true, DigCritterLook.Pin.Bottom),
-            DigEnemyKind.Mimic => new DigCritterLook(2, true, DigCritterLook.Pin.Bottom),
-            DigEnemyKind.Tick => new DigCritterLook(2, true, DigCritterLook.Pin.Top),
-            DigEnemyKind.Slug => new DigCritterLook(2, true, DigCritterLook.Pin.Bottom),
-            DigEnemyKind.FireBat => new DigCritterLook(2, true, DigCritterLook.Pin.Center),
-            DigEnemyKind.Thief => new DigCritterLook(1, true, DigCritterLook.Pin.Bottom),
-            DigEnemyKind.Spitter => new DigCritterLook(1, true, DigCritterLook.Pin.Bottom),
-            DigEnemyKind.Mole => new DigCritterLook(2, true, DigCritterLook.Pin.Center),
-            DigEnemyKind.Worm => new DigCritterLook(2, true, DigCritterLook.Pin.Center),
+            DigEnemyKind.Grub => new DigCritterLook(2, false, DigCritterLook.Pin.Bottom),
+            DigEnemyKind.Mimic => new DigCritterLook(2, false, DigCritterLook.Pin.Bottom),
+            DigEnemyKind.Tick => new DigCritterLook(2, false, DigCritterLook.Pin.Top),
+            DigEnemyKind.Slug => new DigCritterLook(2, false, DigCritterLook.Pin.Bottom),
+            DigEnemyKind.FireBat => new DigCritterLook(2, false, DigCritterLook.Pin.Center),
+            DigEnemyKind.Thief => new DigCritterLook(1, false, DigCritterLook.Pin.Bottom),
+            DigEnemyKind.Spitter => new DigCritterLook(1, false, DigCritterLook.Pin.Bottom),
+            DigEnemyKind.Mole => new DigCritterLook(2, false, DigCritterLook.Pin.Bottom),
+            DigEnemyKind.Worm => new DigCritterLook(2, false, DigCritterLook.Pin.Center),
             _ => new DigCritterLook(1, false, DigCritterLook.Pin.Bottom),
         };
 
         public static bool IsCritter(DigEnemyKind kind) => kind >= DigEnemyKind.Grub;
 
-        /// <summary>Dark rim colour, and the hot rim of a telegraph (lerped by its strength).</summary>
+        /// <summary>Dark backing of the "!" tell (not drawn around creatures any more).</summary>
         public static readonly Color Rim = new Color(10, 8, 12);
+        /// <summary>A wind-up glows over the creature's own pixels in this colour, up to <see cref="TellGlow"/> opacity at a full tell (it blinks half-way while it builds).</summary>
         public static readonly Color RimHot = new Color(255, 70, 40);
-        public static readonly Color RimHurt = new Color(255, 40, 40);
+        public const float TellGlow = 0.5f;
     }
 }

@@ -108,15 +108,52 @@ namespace ECS_Base.Mechanics.Dig.Components
         public float Damage;
     }
 
-    /// <summary>CAVERNS MOLE: tunnels through rock to the ceiling over a miner and hollows it out, so the slab under its tunnel comes down on them; rests between digs.</summary>
+    public enum DigMoleState
+    {
+        /// <summary>Not placed yet: the first step buries it if it starts in rock, else it starts on the surface.</summary>
+        Start,
+        /// <summary>In the rock, hidden; rests, then listens for a miner in reach.</summary>
+        Buried,
+        /// <summary>Tunnelling along a route through rock (never through open air), carving a narrow tunnel and shedding dirt.</summary>
+        Burrowing,
+        /// <summary>At the rock over the miner: hollows it so the slab under it loses its hold.</summary>
+        Hollowing,
+        /// <summary>Digging toward the miner until it breaks out into the air.</summary>
+        Surfacing,
+        /// <summary>Out in the open: falls with gravity, walks the floor, bites on contact, can be hit.</summary>
+        Exposed,
+        /// <summary>Digging itself back down into the floor under it.</summary>
+        Diving,
+    }
+
+    /// <summary>
+    /// CAVERNS MOLE: lives inside the rock. Buried it is hidden; it tunnels (on a route through solid rock only) to the
+    /// rock over a miner and hollows it so the slab under it comes down, then breaks out and drops into the room, walks
+    /// and bites for a few seconds, and digs back down into the floor. Numbers in DigReasonsRules.Mole*.
+    /// </summary>
     public struct DigMoleComponent
     {
+        public DigMoleState State;
+        /// <summary>Where the current dig is headed (the hollow spot, or the miner when surfacing).</summary>
         public Vector2 Target;
-        public bool Digging;
+        /// <summary>The planned route through rock (centre points), and the next point on it.</summary>
+        public Vector2[] Route;
+        public int RouteIndex;
+        /// <summary>The route ends under the ceiling over the miner (hollow it), or just in rock near them (surface straight away).</summary>
+        public bool HollowAtEnd;
         public float RestTimer;
         public float DigTimer;
         public float RumbleTimer;
+        public float StateTimer;
         public Vector2 Remainder;
+        public Vector2 Velocity;
+        public int Facing;
+        public bool Grounded;
+
+        /// <summary>Under the rock: no contact damage, not drawn as a body (the painter shows the churned dirt instead).</summary>
+        public bool IsBuried => State == DigMoleState.Buried || State == DigMoleState.Burrowing || State == DigMoleState.Hollowing || State == DigMoleState.Surfacing;
+        /// <summary>Busy digging toward the miner (the clarity telegraph).</summary>
+        public bool Digging => State == DigMoleState.Burrowing || State == DigMoleState.Hollowing || State == DigMoleState.Surfacing;
     }
 
     public enum DigFireBatState { Perch, Stalk, Windup, Dive, Recover }

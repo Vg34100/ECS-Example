@@ -123,6 +123,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (enemy.Health <= 0f || !(DigClarityRules.IsCritter(enemy.Kind) || enemy.Kind == DigEnemyKind.NestHeart)) continue;
                 // A sleeping mimic is a gold vein as far as anyone can tell: it is named when it shows its teeth.
                 if (enemy.Kind == DigEnemyKind.Mimic && !(world.TryGetComponent<DigMimicComponent>(e, out var m) && m.Awake)) continue;
+                // A mole resting in the rock cannot be seen; digging, its churned dirt can.
+                if (world.TryGetComponent<DigMoleComponent>(e, out var mole) && mole.State == DigMoleState.Buried) continue;
                 var at = Center(world, e);
                 if (!visible(at) || !Near(at, DigClarityRules.CalloutEnemyRange)) continue;
                 Offer(ref c, DigClarityRules.Key(enemy.Kind), e.Id, at, 0);
@@ -309,7 +311,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 case DigEnemyKind.Thief when world.TryGetComponent<DigThiefComponent>(e, out var th):
                     return th.State == DigThiefState.Chase ? 1f : 0f;
                 case DigEnemyKind.Mole when world.TryGetComponent<DigMoleComponent>(e, out var mo):
-                    return mo.Digging ? Math.Clamp(0.4f + mo.DigTimer * 0.4f, 0.4f, 1f) : 0f;
+                    return mo.State == DigMoleState.Hollowing ? Math.Clamp(0.4f + mo.DigTimer * 0.4f, 0.4f, 1f)
+                        : mo.State == DigMoleState.Exposed && mo.Grounded ? 0.3f : 0f;
                 case DigEnemyKind.Worm when world.TryGetComponent<DigWormComponent>(e, out var w):
                     return w.Interest > 0f ? Math.Clamp(w.Interest / 3f, 0.3f, 1f) : 0f;
                 default:
