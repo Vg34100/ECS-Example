@@ -219,10 +219,16 @@ namespace ECS_Base.Mechanics.Dig.Data
             ApplyGrapple(ref player, DigToolTuning.GrappleAt(loadout.GrappleRank));
             ApplyScanner(ref player, DigToolTuning.ScannerAt(loadout.ScannerRank));
             player.CarryCap = loadout.CarryCap;
-            player.Bombs = loadout.Bombs;
-            player.BombRadius = loadout.BombRadius;
+            ApplyBombs(ref player, DigToolTuning.BombAt(loadout.BombRank));
             player.RelayRate = loadout.RelayRate;
             player.SecondWind = loadout.SecondWind;
+        }
+
+        public static void ApplyBombs(ref DigPlayerComponent player, DigBombTier tier)
+        {
+            player.Bombs = tier.Charges;
+            player.BombRadius = tier.Radius;
+            player.BombDamage = tier.Damage;
         }
 
         public static void ApplyGrapple(ref DigPlayerComponent player, DigGrappleTier tier)

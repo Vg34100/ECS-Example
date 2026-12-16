@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System;
 using System.Linq;
+using ECS_Base.Mechanics.Dig.Data;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Combat.Components;
@@ -38,7 +40,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
             bool terrainChanged = false;
             var bombsToRemove = new List<Entity>();
-            var batsToRemove = new List<Entity>();
+            var nuggets = new List<DigNuggetSpawn>();
             var barsToRemove = new List<Entity>();
             var pendingExplosions = new List<PendingExplosion>();
 
@@ -46,10 +48,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 var bomb = world.GetComponent<DigBombComponent>(entity);
                 var position = world.GetComponent<PositionComponent>(entity);
-                var collider = world.GetComponent<ColliderComponent>(entity);
                 var shape = world.GetComponent<ShapeComponent>(entity);
 
-                SimulateBomb(ref bomb, ref position, collider, digWorld, deltaTime);
+                DigBlast.StepBomb(digWorld, ref position.Value, ref bomb.Velocity, ref bomb.Remainder, deltaTime);
                 bomb.Fuse -= deltaTime;
                 if (bomb.Fuse > 0f)
                 {
@@ -57,13 +58,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     world.AddComponent(entity, position);
                     shape.Color = bomb.Fuse < 0.28f
                         ? Color.Lerp(new Color(32, 32, 32), new Color(255, 160, 80), 0.75f)
-                        : (bomb.Fuse < 0.6f ? new Color(76, 48, 36) : new Color(32, 32, 32));
+                        : (bomb.Fuse < DigToolTuning.BombHotFuse ? new Color(76, 48, 36) : new Color(32, 32, 32));
                     world.AddComponent(entity, shape);
                     continue;
                 }
 
-                Vector2 center = position.Value + new Vector2(2f, 2f);
-                Explode(ref digWorld, center, bomb.Radius, world, batsToRemove, barsToRemove, pendingExplosions);
+                Vector2 center = position.Value + new Vector2(DigBlast.BombSize / 2f, DigBlast.BombSize / 2f);
+                Explode(ref digWorld, center, bomb.Radius, bomb.Damage, world, barsToRemove, pendingExplosions, nuggets);
                 terrainChanged = true;
                 bombsToRemove.Add(entity);
             }
@@ -78,24 +79,26 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 SpawnExplosionVisual(world, explosion.Center, explosion.Radius);
                 DigFeedbackUtils.TriggerExplosionBurst(world, explosion.Center);
             }
+            DigBlast.SpawnNuggets(world, nuggets);
 
             if (terrainChanged)
                 world.AddComponent(worldEntity, digWorld);
+
+            DigBlast.StepNuggets(world, digWorld, deltaTime);
         }
 
         private static void Explode(
             ref DigWorldComponent digWorld,
             Vector2 center,
             int radius,
+            float damage,
             World world,
-            List<Entity> batsToRemove,
             List<Entity> barsToRemove,
-            List<PendingExplosion> pendingExplosions)
+            List<PendingExplosion> pendingExplosions,
+            List<DigNuggetSpawn> nuggets)
         {
-            int cx = (int)center.X;
-            int cy = (int)center.Y;
             int radiusSq = radius * radius;
-            ECS_Base.Mechanics.Noise.Systems.NoiseEvents.Emit(world, center, ECS_Base.Mechanics.Dig.Data.DigReasonsRules.BombNoise, 2.5f); // bombs are very loud
+            ECS_Base.Mechanics.Noise.Systems.NoiseEvents.Emit(world, center, DigReasonsRules.BombNoise, 2.5f); // bombs are very loud
 
             foreach (var entity in world.Query<DigResourceBarComponent, PositionComponent, ColliderComponent>())
             {
@@ -106,23 +109,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     barsToRemove.Add(entity);
             }
 
-            for (int y = cy - radius; y <= cy + radius; y++)
-            {
-                for (int x = cx - radius; x <= cx + radius; x++)
-                {
-                    int dx = x - cx;
-                    int dy = y - cy;
-                    if ((dx * dx) + (dy * dy) > radiusSq)
-                        continue;
+            // Rock goes; ore, crystal and gems are knocked loose as nuggets (worth what mining them pays).
+            var loose = new List<DigLooseOre>();
+            int removed = DigBlast.Carve(ref digWorld, center, radius, loose);
+            var planned = DigBlast.PlanNuggets(digWorld, center, radius, loose);
+            nuggets.AddRange(planned);
 
-                    DigCellType cell = DigWorldUtils.GetCell(digWorld, x, y);
-                    if (cell == DigCellType.Empty || cell == DigCellType.Bedrock)
-                        continue;
-                    DigWorldUtils.SetCell(ref digWorld, x, y, DigCellType.Empty);
-                }
-            }
-
-            DigCombat.DamageEnemiesInRadius(world, center, radius, DigCombat.BombDamage, Vector2.Zero);
+            int hits = DigCombat.DamageEnemiesInRadius(world, center, radius, damage, Vector2.Zero);
+            Console.WriteLine($"[dig-bomb] blast r{radius} at {center.X:0},{center.Y:0}: {removed} cells, {loose.Count} ore cells -> {planned.Count} nuggets ({planned.Sum(n => n.Nugget.Gold)} gold, {planned.Sum(n => n.Nugget.Iron)} iron), {hits} creatures hit");
 
             pendingExplosions.Add(new PendingExplosion(center, radius));
         }
@@ -133,53 +127,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
             world.AddComponent(explosion, new PositionComponent(center.X, center.Y));
             world.AddComponent(explosion, new ExplosionComponent(center, duration: 0.32f, maxRadius: radius, color: new Color(255, 160, 80)));
             world.AddComponent(explosion, new ShapeComponent(ShapeComponent.ShapeType.Circle, new Color(255, 160, 80), new Vector2(8, 8)));
-        }
-
-        private static void SimulateBomb(ref DigBombComponent bomb, ref PositionComponent position, ColliderComponent collider, DigWorldComponent digWorld, float deltaTime)
-        {
-            bomb.Velocity.Y = System.MathF.Min(bomb.Velocity.Y + (92f * deltaTime), 88f);
-
-            bomb.Remainder.X += bomb.Velocity.X * deltaTime;
-            int moveX = (int)System.MathF.Round(bomb.Remainder.X);
-            if (moveX != 0)
-            {
-                bomb.Remainder.X -= moveX;
-                int step = System.Math.Sign(moveX);
-                while (moveX != 0)
-                {
-                    position.Value.X += step;
-                    if (DigWorldUtils.CollidesWithTerrain(digWorld, DigWorldUtils.GetBounds(position, collider)))
-                    {
-                        position.Value.X -= step;
-                        bomb.Velocity.X *= -0.28f;
-                        bomb.Remainder.X = 0f;
-                        break;
-                    }
-                    moveX -= step;
-                }
-            }
-
-            bomb.Remainder.Y += bomb.Velocity.Y * deltaTime;
-            int moveY = (int)System.MathF.Round(bomb.Remainder.Y);
-            if (moveY != 0)
-            {
-                bomb.Remainder.Y -= moveY;
-                int step = System.Math.Sign(moveY);
-                while (moveY != 0)
-                {
-                    position.Value.Y += step;
-                    if (DigWorldUtils.CollidesWithTerrain(digWorld, DigWorldUtils.GetBounds(position, collider)))
-                    {
-                        position.Value.Y -= step;
-                        if (step > 0)
-                            bomb.Velocity.X *= 0.82f;
-                        bomb.Velocity.Y = step > 0 ? -System.MathF.Abs(bomb.Velocity.Y) * 0.18f : 0f;
-                        bomb.Remainder.Y = 0f;
-                        break;
-                    }
-                    moveY -= step;
-                }
-            }
         }
     }
 }
