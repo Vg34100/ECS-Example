@@ -16,8 +16,16 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// the facing direction, terminal and lantern glows, the lift beacon, the relic and nest heart, and the hot
     /// breath of magma on screen. Kept faint so silhouettes and collision always read (findings.md).
     /// </summary>
-    public sealed class DigGlowRenderSystem
+    public sealed class DigGlowRenderSystem : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _batch?.Dispose();
+            _radial?.Dispose();
+            _cone?.Dispose();
+        }
+
         private readonly SpriteBatch _batch;
         private readonly CameraSystem _camera;
         private readonly Texture2D _radial;
@@ -31,8 +39,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
             _camera = camera;
             _radial = MakeRadial(device, 64);
             _cone = MakeCone(device, 96, 64);
-            _pixel = new Texture2D(device, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(device);
         }
 
         public void Draw(World world)

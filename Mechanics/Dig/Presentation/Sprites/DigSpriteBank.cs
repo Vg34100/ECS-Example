@@ -10,8 +10,15 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Sprites
     /// as a white silhouette for hit flashes. Point-sampled, drawn at whole world pixels, so they stay crisp at any
     /// whole zoom. The pure <see cref="Bake"/> step has no GPU types (tests use it).
     /// </summary>
-    public sealed class DigSpriteBank
+    public sealed class DigSpriteBank : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            foreach (var texture in _cache.Values) texture?.Dispose();
+            _cache.Clear();
+        }
+
         private readonly GraphicsDevice _device;
         private readonly Dictionary<string, Texture2D> _cache = new Dictionary<string, Texture2D>();
 

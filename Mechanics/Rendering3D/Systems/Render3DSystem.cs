@@ -7,8 +7,16 @@ using System.Linq;
 
 namespace ECS_Base.Mechanics.Rendering3D.Systems
 {
-    public class Render3DSystem
+    public class Render3DSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _effect?.Dispose();
+            _cubeVertexBuffer?.Dispose();
+            _cubeIndexBuffer?.Dispose();
+        }
+
         private readonly GraphicsDevice _graphicsDevice;
         private readonly BasicEffect _effect;
         private readonly VertexBuffer _cubeVertexBuffer;

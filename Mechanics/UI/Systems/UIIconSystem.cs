@@ -158,8 +158,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         public UIIconSystem(GraphicsDevice graphicsDevice)
         {
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Draw(World world, SpriteBatch spriteBatch)

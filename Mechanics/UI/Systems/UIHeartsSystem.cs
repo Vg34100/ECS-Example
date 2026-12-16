@@ -17,9 +17,8 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         public UIHeartsSystem(GraphicsDevice graphicsDevice)
         {
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
-            _pip = CreateRoundedPip(graphicsDevice);
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
+            _pip = ECS_Base.Mechanics.Rendering.DeviceTextureCache.Get(graphicsDevice, "ui-hearts-pip", CreateRoundedPip);
         }
 
         public void Draw(World world, SpriteBatch spriteBatch, SpriteFont font = null)

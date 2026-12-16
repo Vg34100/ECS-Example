@@ -18,8 +18,7 @@ namespace ECS_Base.Mechanics.Level.Systems
         {
             _spriteBatch = spriteBatch;
             _cameraSystem = cameraSystem;
-            _pixel = new Texture2D(spriteBatch.GraphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(spriteBatch.GraphicsDevice);
         }
 
         public void Draw(World world)

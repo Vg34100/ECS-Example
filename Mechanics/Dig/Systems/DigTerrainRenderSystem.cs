@@ -9,8 +9,17 @@ using ECS_Base.Mechanics.Dig.Presentation;
 
 namespace ECS_Base.Mechanics.Dig.Systems
 {
-    public class DigTerrainRenderSystem
+    public class DigTerrainRenderSystem : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            DisposeTextures();
+            _styled?.Dispose();
+            _styled = null;
+            _spriteBatch?.Dispose();
+        }
+
         private readonly SpriteBatch _spriteBatch;
         private readonly CameraSystem _cameraSystem;
         private Texture2D[] _cellTextures;

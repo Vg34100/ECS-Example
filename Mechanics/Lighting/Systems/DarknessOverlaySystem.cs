@@ -14,7 +14,7 @@ namespace ECS_Base.Mechanics.Lighting.Systems
     /// render target). Place it in the draw order right after the world and before anything that must stay readable
     /// (telegraphs, HUD). Uses the camera's view matrix, which already includes RenderResolution.Matrix.
     /// </summary>
-    public class DarknessOverlaySystem
+    public class DarknessOverlaySystem : IDisposable
     {
         private readonly GraphicsDevice _device;
         private readonly CameraSystem _camera;
@@ -31,6 +31,9 @@ namespace ECS_Base.Mechanics.Lighting.Systems
             _camera = camera;
             _effect = new BasicEffect(device) { VertexColorEnabled = true, TextureEnabled = false, LightingEnabled = false };
         }
+
+        /// <summary>World restarts drop this system: free its effect.</summary>
+        public void Dispose() => _effect?.Dispose();
 
         public void Draw(World world)
         {

@@ -23,8 +23,7 @@ namespace ECS_Base.Mechanics.Collision.Systems
             _collisionSystem = collisionSystem;
 
             // Create a 1x1 white texture for drawing
-            _whiteTexture = new Texture2D(graphicsDevice, 1, 1);
-            _whiteTexture.SetData(new[] { Color.White });
+            _whiteTexture = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Draw(World world)

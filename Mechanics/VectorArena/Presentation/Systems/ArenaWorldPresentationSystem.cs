@@ -26,8 +26,11 @@ using Microsoft.Xna.Framework.Graphics;
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
 
-    public class ArenaVisualSystem
+    public class ArenaVisualSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free its own GPU objects (masks and the white pixel are shared).</summary>
+        public void Dispose() { _spriteBatch?.Dispose(); }
+
         /// <summary>Extra layer drawn on the arena floor, under trails, shots and ships (WRECKAGE pieces), inside the world batch.</summary>
         public Action<World, SpriteBatch> FloorLayer;
         private readonly SpriteBatch _spriteBatch;
@@ -55,8 +58,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             _graphicsDevice = graphicsDevice;
             _spriteBatch = new SpriteBatch(graphicsDevice);
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
             // Generated masks are kept across world restarts (rebuilding them cost ~0.6 s every return to the menu).
             if (!_maskCache.TryGetValue(graphicsDevice, out var masks) || masks[0].IsDisposed)
             {

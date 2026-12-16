@@ -24,8 +24,11 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
     /// are gone in ~.3 s), graze sparks, the PULSE ring (snaps out to the damage radius), and the GRAZE meter (a row of
     /// pips under the ship, above it near the bottom HUD cards, that breaks apart when it fires).
     /// </summary>
-    public class ArenaFeaturePresentationSystem
+    public class ArenaFeaturePresentationSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free its own GPU objects (masks and the white pixel are shared).</summary>
+        public void Dispose() { _spriteBatch?.Dispose(); }
+
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly CameraSystem _cameraSystem;
@@ -36,8 +39,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             _cameraSystem = cameraSystem;
             if (graphicsDevice == null) return;
             _spriteBatch = new SpriteBatch(graphicsDevice);
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Update(World world, float deltaTime)
@@ -272,7 +274,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 {
                     float r = size * .5f;
                     var hex = Regular(center, r, 6, MathF.PI / 6f);
-                    DrawPolygonRing(center, r + 4f, 6, glow, 3f, MathF.PI / 6f);
+                    // No outer glow band here: at play size it blurred into a grey disc behind the capsule (user report 2026-12-15).
                     FillPolygon(_spriteBatch, hex, color * (.12f * alpha));
                     Outline(hex, line, 1.8f);
                     DrawPlus(center, r * .5f, 3f, core);

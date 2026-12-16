@@ -17,8 +17,15 @@ namespace ECS_Base.Mechanics.Dig.Systems
     /// (DigHudRenderer), notices, pause, DIVE perk cards, run summary, win. Rows come from DigMenus, so what is drawn
     /// is what the flow hit-tests. Drawn last, point-sampled, through RenderResolution.Matrix.
     /// </summary>
-    public partial class DigScreenRenderSystem
+    public partial class DigScreenRenderSystem : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _ui?.Dispose();
+            _batch?.Dispose();
+        }
+
         private readonly SpriteBatch _batch;
         private readonly Func<DigMetaState> _meta;
         private readonly DigUiPainter _ui;

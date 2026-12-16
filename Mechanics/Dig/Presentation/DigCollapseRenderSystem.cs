@@ -16,8 +16,16 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// it came from), baked once into a texture (again only when it loses cells) and drawn at whole pixels. Props are
     /// steel struts with hazard bands and head/foot plates.
     /// </summary>
-    public sealed class DigCollapseRenderSystem
+    public sealed class DigCollapseRenderSystem : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _batch?.Dispose();
+            foreach (var body in _bodies.Values) body.Texture?.Dispose();
+            _bodies.Clear();
+        }
+
         private const int Pad = 6;
         private static readonly Color Steel = new Color(118, 128, 148), SteelDark = new Color(58, 64, 80), SteelLight = new Color(176, 186, 206), Hazard = new Color(242, 192, 44), HazardDark = new Color(34, 28, 22);
 
@@ -32,8 +40,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation
         {
             _batch = new SpriteBatch(device);
             _camera = camera;
-            _pixel = new Texture2D(device, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(device);
         }
 
         public void Draw(World world)

@@ -19,8 +19,11 @@ using Microsoft.Xna.Framework.Graphics;
 namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 {
     /// <summary>Draws only the modal backdrop; gameplay systems never own overlay rendering.</summary>
-    public class ArenaMenuScreenSystem
+    public class ArenaMenuScreenSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free its own GPU objects (masks and the white pixel are shared).</summary>
+        public void Dispose() { _spriteBatch?.Dispose(); }
+
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly GraphicsDevice _graphicsDevice;
@@ -29,8 +32,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         {
             _graphicsDevice = graphicsDevice;
             _spriteBatch = new SpriteBatch(graphicsDevice);
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
         public void Draw(World world)
         {

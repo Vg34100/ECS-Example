@@ -21,8 +21,11 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
     /// the player that fills up to the next echo (EARNED: one pip per kill) and echoes shattering. Also moves and fades
     /// the world popups ("PULSE", UI texts). Drawn after the world (ArenaVisualSystem), outlines only.
     /// </summary>
-    public class ArenaHookPresentationSystem
+    public class ArenaHookPresentationSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free its own GPU objects (masks and the white pixel are shared).</summary>
+        public void Dispose() { _spriteBatch?.Dispose(); }
+
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly CameraSystem _cameraSystem;
@@ -32,8 +35,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             _cameraSystem = cameraSystem;
             if (graphicsDevice == null) return;
             _spriteBatch = new SpriteBatch(graphicsDevice);
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Update(World world, float deltaTime) => Tick(world, deltaTime);

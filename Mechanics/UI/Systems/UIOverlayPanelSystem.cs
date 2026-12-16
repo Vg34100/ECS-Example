@@ -26,8 +26,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         public UIOverlayPanelSystem(GraphicsDevice graphicsDevice, UIIconSystem iconSystem)
         {
             _iconSystem = iconSystem;
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
             _trianglePreviewMask = CreateTrianglePreviewMask(graphicsDevice);
             _diamondPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Diamond);
             _octagonPreviewMask = CreatePreviewMask(graphicsDevice, UIPreviewShape.Octagon);

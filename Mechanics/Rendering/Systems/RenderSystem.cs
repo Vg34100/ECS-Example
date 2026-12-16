@@ -19,8 +19,7 @@ namespace ECS_Base.Mechanics.Rendering.Systems
             _cameraSystem = cameraSystem;
 
             // Create a 1x1 white texture for drawing shapes
-            _whiteTexture = new Texture2D(graphicsDevice, 1, 1);
-            _whiteTexture.SetData(new[] { Color.White });
+            _whiteTexture = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Draw(World world)

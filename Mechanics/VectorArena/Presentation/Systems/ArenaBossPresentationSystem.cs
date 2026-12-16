@@ -21,8 +21,11 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
     /// confusion zones and the confused-player marker, and syncing the King's drawn size to its shrinking collider.
     /// Drawn after ArenaVisualSystem, so everything here is outlines and faint fills only.
     /// </summary>
-    public class ArenaBossPresentationSystem
+    public class ArenaBossPresentationSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free its own GPU objects (masks and the white pixel are shared).</summary>
+        public void Dispose() { _spriteBatch?.Dispose(); }
+
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly Texture2D _disc;
@@ -34,9 +37,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             _cameraSystem = cameraSystem;
             if (graphicsDevice == null) return;
             _spriteBatch = new SpriteBatch(graphicsDevice);
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
-            _disc = CreateDisc(graphicsDevice, 64);
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
+            _disc = ECS_Base.Mechanics.Rendering.DeviceTextureCache.Get(graphicsDevice, "arena-boss-disc-64", device => CreateDisc(device, 64));
         }
 
         public void Update(World world, float deltaTime)

@@ -13,8 +13,16 @@ namespace ECS_Base.Mechanics.Dig.Presentation
     /// one texture per 64x64 chunk, re-uploaded only for chunks the raster re-shaded, then the styled actors.
     /// Drawn with point sampling so cells stay crisp at any zoom. Logs timings to stdout every ~10 s.
     /// </summary>
-    public sealed class DigStyledTerrainRenderer
+    public sealed class DigStyledTerrainRenderer : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            foreach (var t in _textures) t?.Dispose();
+            _textures = Array.Empty<Texture2D>();
+            _actors.Dispose();
+        }
+
         private readonly GraphicsDevice _device;
         private DigTerrainRaster _raster = new DigTerrainRaster();
         private readonly DigActorPainter _actors;

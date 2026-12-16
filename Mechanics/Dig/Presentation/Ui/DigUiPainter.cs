@@ -41,8 +41,16 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
     }
 
     /// <summary>Drawing primitives in Dig's UI style (screen space, inside a batch begun with point sampling).</summary>
-    public sealed class DigUiPainter
+    public sealed class DigUiPainter : System.IDisposable
     {
+        /// <summary>World restarts (every Dig screen change) drop this: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            Font?.Dispose();
+            _icons?.Dispose();
+            _hazard?.Dispose();
+        }
+
         private readonly Texture2D _pixel;
         private readonly Texture2D _hazard;
         private readonly DigSpriteBank _icons;
@@ -51,8 +59,7 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
 
         public DigUiPainter(GraphicsDevice device)
         {
-            _pixel = new Texture2D(device, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(device);
             Font = new DigPixelFont(device);
             _icons = new DigSpriteBank(device);
             const int tile = 8;

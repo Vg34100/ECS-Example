@@ -10,8 +10,14 @@ using ECS_Base.Mechanics.Particles.Components;
 
 namespace ECS_Base.Mechanics.Particles.Systems
 {
-    public class HikeParticleSystem
+    public class HikeParticleSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system: free the GPU objects it made (the white pixel is shared).</summary>
+        public void Dispose()
+        {
+            _spriteBatch?.Dispose();
+        }
+
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
         private readonly CameraSystem _cameraSystem;
@@ -23,8 +29,7 @@ namespace ECS_Base.Mechanics.Particles.Systems
         {
             _spriteBatch = new SpriteBatch(graphicsDevice);
             _cameraSystem = cameraSystem;
-            _pixel = new Texture2D(graphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Update(World world, float deltaTime)

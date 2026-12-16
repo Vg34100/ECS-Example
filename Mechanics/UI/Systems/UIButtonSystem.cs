@@ -18,8 +18,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         public UIButtonSystem(GraphicsDevice graphicsDevice)
         {
             // Create a 1x1 white pixel texture for drawing rectangles
-            _pixelTexture = new Texture2D(graphicsDevice, 1, 1);
-            _pixelTexture.SetData(new[] { Color.White });
+            _pixelTexture = ECS_Base.Mechanics.Rendering.WhitePixel.For(graphicsDevice);
         }
 
         public void Update(World world)

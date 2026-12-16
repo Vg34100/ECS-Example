@@ -13,8 +13,11 @@ namespace ECS_Base.Mechanics.Rendering.Systems
     /// <summary>
     /// Initializes and updates slime sprite animations for top-down chaser enemies.
     /// </summary>
-    public class TopdownSlimeSpriteSystem
+    public class TopdownSlimeSpriteSystem : System.IDisposable
     {
+        /// <summary>World restarts drop this system (and the sprites that used the texture): free it.</summary>
+        public void Dispose() { _slimeTexture?.Dispose(); _slimeTexture = null; }
+
         private readonly GraphicsDevice _graphicsDevice;
         private Texture2D _slimeTexture;
         private const int FrameSize = 16;
