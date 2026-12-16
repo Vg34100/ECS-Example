@@ -57,110 +57,53 @@ namespace ECS_Base.Mechanics.Dig.Data
             _ => 0,
         };
 
-        public static Rectangle Row(DigScreen screen, int index) => Row(screen, index, DigFrontStyles.Default);
-
-        /// <summary>A row's rectangle in the given front-screen look (title, hub and summary differ per look).</summary>
-        public static Rectangle Row(DigScreen screen, int index, DigFrontStyle style)
+        /// <summary>A row's rectangle (hub shop rows assume no scroll; the flow passes the selection, see <see cref="HubRow"/>).</summary>
+        public static Rectangle Row(DigScreen screen, int index)
         {
             switch (screen)
             {
-                case DigScreen.Title:
-                    return style switch
-                    {
-                        DigFrontStyle.B => new Rectangle(150, 314 + index * 50, 420, 42),
-                        DigFrontStyle.C => new Rectangle(80, 352 + index * 56, 440, 46),
-                        _ => new Rectangle(64, 330 + index * 54, 380, 44),
-                    };
-                case DigScreen.Summary:
-                    return style switch
-                    {
-                        DigFrontStyle.B => new Rectangle(150, 566 + index * 46, 420, 40),
-                        DigFrontStyle.C => new Rectangle(80, 574 + index * 56, 440, 46),
-                        _ => new Rectangle(440, 592 + index * 52, 400, 44),
-                    };
+                case DigScreen.Title: return new Rectangle(80, 352 + index * 56, 440, 46);
+                case DigScreen.Summary: return new Rectangle(440, 592 + index * 52, 400, 44);
                 case DigScreen.Win: return new Rectangle(450, 470 + index * 50, 380, 42);
-                case DigScreen.Hub: return HubRow(index, style);
+                case DigScreen.Hub: return HubRow(index, 0);
                 default: return Rectangle.Empty;
             }
         }
 
-        /// <summary>Hub shop: the upgrade items (fitted into the look's shop area, see <see cref="HubItem"/>), then the
-        /// tunneller, START AT, START SHIFT and TITLE rows.</summary>
-        private static Rectangle HubRow(int index, DigFrontStyle style)
+        /// <summary>The hub's workshop: the one shop panel (<see cref="DigShop"/>), right of the shaft view.</summary>
+        public static readonly Rectangle HubShopPanel = new Rectangle(300, 96, 940, 424);
+
+        /// <summary>Hub row <paramref name="index"/>: upgrades are the shop panel's list rows (scrolled for
+        /// <paramref name="selected"/>); then TUNNELLER, START AT, START SHIFT and TITLE side by side under the panel.</summary>
+        public static Rectangle HubRow(int index, int selected)
         {
-            if (index < HubTunnelIndex) return HubItem(index, DigUpgrades.All.Count, style);
-            switch (style)
-            {
-                case DigFrontStyle.B:
-                    if (index == HubTunnelIndex) return new Rectangle(112, 470, 265, 34);
-                    if (index == HubStartAtIndex) return new Rectangle(387, 470, 265, 34);
-                    if (index == HubStartIndex) return new Rectangle(112, 516, 540, 46);
-                    return new Rectangle(112, 572, 540, 30);
-                case DigFrontStyle.C:
-                    if (index == HubTunnelIndex) return new Rectangle(330, 434, 229, 60);
-                    if (index == HubStartAtIndex) return new Rectangle(567, 434, 229, 60);
-                    if (index == HubStartIndex) return new Rectangle(330, 506, 466, 84);
-                    return new Rectangle(330, 602, 466, 34);
-                default:
-                    if (index == HubTunnelIndex) return new Rectangle(24, 476, 302, 54);
-                    if (index == HubStartAtIndex) return new Rectangle(334, 476, 302, 54);
-                    if (index == HubStartIndex) return new Rectangle(652, 476, 604, 74);
-                    return new Rectangle(652, 646, 604, 34);
-            }
+            int items = DigUpgrades.All.Count;
+            if (index < items) return DigShop.Row(HubShopPanel, index, items, selected < items ? selected : -1);
+            const int y = 536, h = 56;
+            if (index == HubTunnelIndex) return new Rectangle(300, y, 228, h);
+            if (index == HubStartAtIndex) return new Rectangle(540, y, 228, h);
+            if (index == HubStartIndex) return new Rectangle(780, y, 300, h);
+            if (index == HubTitleIndex) return new Rectangle(1092, y, 148, h);
+            return Rectangle.Empty;
         }
 
-        /// <summary>The part of the hub each look gives to the shop items (above the tunneller / START AT rows, left
-        /// of the detail panel). Every item is fitted inside it, whatever the count.</summary>
-        public static Rectangle HubShopArea(DigFrontStyle style) => style switch
-        {
-            DigFrontStyle.B => new Rectangle(112, 150, 540, 312),
-            DigFrontStyle.C => new Rectangle(330, 112, 466, 314),
-            _ => new Rectangle(24, 96, 612, 372),
-        };
-
-        /// <summary>Gap between shop items (px).</summary>
-        public const int HubItemGap = 8;
-
-        /// <summary>Card height below which a card look (A, C) adds a column instead of shrinking further.</summary>
-        public const int HubCardMinHeightA = 84, HubCardMinHeightC = 64;
-
-        /// <summary>B: list row pitch below which the list splits into two columns.</summary>
-        public const int HubListMinPitch = 20;
-
         /// <summary>
-        /// Item <paramref name="index"/> of <paramref name="count"/> shop items, fitted into <see cref="HubShopArea"/>:
-        /// A and C are a grid of cards that starts at 3 columns and adds a column whenever the rows would get shorter
-        /// than the look's minimum card (9 = 3x3, 10-12 = 3x4, 13-16 = 4x4 ...); B is a list whose rows get tighter
-        /// (34 px pitch for 9, down to 20) and then splits into two columns. Never overlaps, never leaves the area,
-        /// so the economy can add items without touching the layout.
+        /// Hub navigation (pad and keys): up/down walk the shop list; down from its last row (or from anywhere in the
+        /// list with the bottom row's own key) drops to START SHIFT; in the bottom row left/right step along it and up
+        /// goes back to the list (the last item looked at). Returns the new index.
         /// </summary>
-        public static Rectangle HubItem(int index, int count, DigFrontStyle style)
+        public static int HubMove(int index, int dx, int dy, int lastItem)
         {
-            count = Math.Max(1, count);
-            var area = HubShopArea(style);
-            int cols, rows;
-            if (style == DigFrontStyle.B)
+            int items = DigUpgrades.All.Count;
+            if (index < items)
             {
-                cols = 1;
-                while (cols < 4 && area.Height / (int)Math.Ceiling(count / (double)cols) < HubListMinPitch) cols++;
-                rows = (int)Math.Ceiling(count / (double)cols);
-                int pitch = Math.Min(34, area.Height / rows);
-                int colW = (area.Width - HubItemGap * 2 * (cols - 1)) / cols;
-                int col = index / rows, row = index % rows; // columns read top to bottom
-                return new Rectangle(area.X + col * (colW + HubItemGap * 2), area.Y + row * pitch, colW, pitch - 4);
+                if (dy < 0) return Math.Max(0, index - 1);
+                if (dy > 0) return index + 1 < items ? index + 1 : HubStartIndex;
+                return index;
             }
-            int minH = style == DigFrontStyle.C ? HubCardMinHeightC : HubCardMinHeightA;
-            cols = 3;
-            while (true)
-            {
-                rows = (int)Math.Ceiling(count / (double)cols);
-                int h = (area.Height - HubItemGap * (rows - 1)) / rows;
-                if (h >= minH || cols >= 8) break;
-                cols++;
-            }
-            int cardW = (area.Width - HubItemGap * (cols - 1)) / cols;
-            int cardH = Math.Min(style == DigFrontStyle.C ? 96 : 116, (area.Height - HubItemGap * (rows - 1)) / rows);
-            return new Rectangle(area.X + index % cols * (cardW + HubItemGap), area.Y + index / cols * (cardH + HubItemGap), cardW, cardH);
+            if (dy < 0) return items == 0 ? index : Math.Clamp(lastItem, 0, items - 1);
+            if (dx != 0) return Math.Clamp(index + dx, HubTunnelIndex, HubTitleIndex);
+            return index;
         }
 
         public static Rectangle PauseRow(int index) => new Rectangle(450, 320 + index * 50, 380, 42);

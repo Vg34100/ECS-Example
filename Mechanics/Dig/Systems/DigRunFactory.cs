@@ -173,17 +173,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             world.AddComponent(screen, new DigScreenComponent(DigScreen.Hub, mode));
         }
 
-        public static int ShopCost(DigShopItemType type) => type switch
-        {
-            DigShopItemType.DrillMod => 30,
-            DigShopItemType.BombPack => 18,
-            DigShopItemType.ReinforcedSuit => 26,
-            DigShopItemType.PatchKit => 15,
-            DigShopItemType.LanternOil => 14,
-            DigShopItemType.SatchelStrap => 20,
-            DigShopItemType.FuelCanister => DigShiftRules.ShopCanisterCost,
-            _ => 20,
-        };
+        public static int ShopCost(DigShopItemType type) => DigWares.Cost(type); // prices: Data/DigWares
 
         internal static void AddCamera(World world, float zoom)
         {

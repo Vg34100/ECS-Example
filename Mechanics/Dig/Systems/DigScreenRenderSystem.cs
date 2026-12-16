@@ -51,13 +51,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
             if (!found) return;
             var meta = _meta() ?? new DigMetaState();
             DigWorldUtils.TryGetRun(world, out _, out var run);
-            var styles = DigFrontStyles.Get(world);
 
             Begin(Matrix.Identity);
             switch (screen.Screen)
             {
-                case DigScreen.Title: DrawTitle(screen, meta, styles.Title); break;
-                case DigScreen.Hub: DrawHub(screen, meta, styles.Hub); break;
+                case DigScreen.Title: DrawTitle(screen, meta); break;
+                case DigScreen.Hub: DrawHub(screen, meta); break;
                 case DigScreen.Run:
                     _hud.DrawRun(world, run, meta, showPanels: true);
                     if (!screen.Paused && !run.Ended) _hud.LiftPanel(world);
@@ -66,12 +65,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     break;
                 case DigScreen.Summary:
                     _hud.DrawRun(world, run, meta, showPanels: false);
-                    DrawSummary(screen, run, meta, styles.Report);
+                    DrawSummary(screen, run, meta);
                     break;
                 case DigScreen.Win: DrawWin(screen, meta); break;
             }
             if (screen.NoticeTime > 0f && !string.IsNullOrEmpty(screen.Notice) && (screen.Screen == DigScreen.Hub || (screen.Screen == DigScreen.Run && !screen.Paused)))
-                _hud.Notice(screen.Notice.ToUpperInvariant(), screen.Screen == DigScreen.Hub ? HubNoticeY(styles.Hub) : 118f, Math.Min(1f, screen.NoticeTime * 2f));
+                _hud.Notice(screen.Notice.ToUpperInvariant(), screen.Screen == DigScreen.Hub ? HubNoticeY : 118f, Math.Min(1f, screen.NoticeTime * 2f));
             if (screen.Screen != DigScreen.Run) _hud.StyleLabelOutsideRun(world);
             _batch.End();
         }

@@ -64,7 +64,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 if (screen.Screen == DigScreen.Run) { _runStart = time; _bestY = 0f; _bestYTime = time; _crumbs.Clear(); _returning = false; _paused = false; }
             }
             float onScreen = time - _screenStart;
-            if (_name == "front") { StepFront(world, screen, onScreen, input); return; }
+            if (_name == "front" || _name == "shop") { StepFront(world, screen, onScreen, input); return; }
 
             switch (screen.Screen)
             {
@@ -101,24 +101,22 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 return;
             }
             if (_name == "hub") { StepHubTour(world, onScreen, input, meta); return; }
-            // Buy the cheapest affordable upgrades (one every 0.5 s), then start.
-            if (onScreen > 1.0f && onScreen < 3.2f && onScreen > 1.0f + _bought * 0.5f)
+            // Buy the cheapest affordable upgrades (select the row, then BUY; one every 0.5 s), then start.
+            if (onScreen > 1.0f && onScreen < 3.2f && onScreen > 1.0f + _bought * 0.25f)
             {
                 int best = -1, bestCost = int.MaxValue;
                 for (int i = 0; i < DigUpgrades.All.Count; i++)
+                    if (DigShop.UpgradeOffer(meta, DigUpgrades.All[i]) is { CanBuy: true } offer && offer.Price < bestCost) { best = i; bestCost = offer.Price; }
+                if (best >= 0)
                 {
-                    var u = DigUpgrades.All[i];
-                    int cost = DigRunRules.NextCost(meta, u);
-                    if (!DigLicenses.Has(meta, u.License)) continue;
-                    int have = u.Currency == DigCurrency.Iron ? meta.Iron : meta.Relics;
-                    if (cost >= 0 && cost <= have && cost < bestCost) { best = i; bestCost = cost; }
+                    if (_bought % 2 == 0) input.Click(DigMenus.Row(DigScreen.Hub, best).Center.ToVector2());
+                    else input.Click(DigShop.BuyButton(DigMenus.HubShopPanel).Center.ToVector2());
                 }
                 _bought++;
-                if (best >= 0) input.Click(DigMenus.Row(DigScreen.Hub, best, DigFrontStyles.For(world, DigScreen.Hub)).Center.ToVector2());
                 return;
             }
-            if (onScreen > 3.6f) input.Click(DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex, DigFrontStyles.For(world, DigScreen.Hub)).Center.ToVector2());
-            else input.MousePosition = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex, DigFrontStyles.For(world, DigScreen.Hub)).Center.ToVector2();
+            if (onScreen > 3.6f) input.Click(DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex).Center.ToVector2());
+            else input.MousePosition = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartIndex).Center.ToVector2();
         }
 
         /// <summary>Bot <c>hub</c> (footage): reads the warden cards, idles on the hub, opens the tunneller, pays iron, steps
@@ -129,7 +127,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
             foreach (var e in world.Query<DigScreenComponent>()) { screen = world.GetComponent<DigScreenComponent>(e); break; }
             if (_calmSince < 0f || onScreen < _calmSince) _calmSince = onScreen;
             float t = onScreen - _calmSince;
-            var tunnel = DigMenus.Row(DigScreen.Hub, DigMenus.HubTunnelIndex, DigFrontStyles.For(world, DigScreen.Hub)).Center.ToVector2();
+            var tunnel = DigMenus.Row(DigScreen.Hub, DigMenus.HubTunnelIndex).Center.ToVector2();
             if (t < 3f) { input.MousePosition = tunnel; return; }
             if (!screen.Tunneller && t < 3.2f) { input.Click(tunnel); return; }
             if (screen.Tunneller)
@@ -144,7 +142,7 @@ namespace ECS_Base.Mechanics.Dig.Playtest
                 else if (t < 9.2f) input.Tap(Keys.Escape);
                 return;
             }
-            input.MousePosition = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartAtIndex, DigFrontStyles.For(world, DigScreen.Hub)).Center.ToVector2();
+            input.MousePosition = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartAtIndex).Center.ToVector2();
         }
 
         private void StepRun(World world, float time, float dt, float runTime, DigScreenComponent screen, BotInput input)

@@ -39,8 +39,6 @@ namespace ECS_Base.GameConfigs.Prototypes
         /// <summary>Ambience mix on/off and back-wall variant (scenario ambient:/backwall:, dev keys F10/F12), kept across rebuilds.</summary>
         private readonly ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference _presentation = new ECS_Base.Mechanics.Dig.Presentation.DigPresentationPreference();
 
-        /// <summary>Front-screen looks A/B/C (scenario title:/hubstyle:/report:/shop:, dev key F9), kept across rebuilds.</summary>
-        private readonly DigFrontPreference _front = new DigFrontPreference();
         /// <summary>Builds the next shift level (map + shaded terrain) on a background thread while this one is played,
         /// so GO DEEPER does not freeze (kept across world rebuilds).</summary>
         private readonly DigLevelPrefetcher _prefetch = new DigLevelPrefetcher();
@@ -76,7 +74,6 @@ namespace ECS_Base.GameConfigs.Prototypes
             if (_scenario.FailEvery > 0f) _reasons.FailEvery = _scenario.FailEvery;
             if (_scenario.Threat.HasValue) _threat.Mode = _scenario.Threat.Value;
             _presentation.ApplyScenario(scenario);
-            _front.ApplyScenario(scenario);
             ECS_Base.Mechanics.Playtest.IPlaytestBot bot = new ECS_Base.Mechanics.Dig.Presentation.DigArtScenarioBot(scenario, new ECS_Base.Mechanics.Dig.Playtest.DigPlaytestBot(name, _scenario), _artStyle);
             if (ECS_Base.Mechanics.Dig.Presentation.DigPresentationCycleBot.Wants(scenario))
                 bot = new ECS_Base.Mechanics.Dig.Presentation.DigPresentationCycleBot(scenario, bot, _presentation);
@@ -122,7 +119,6 @@ namespace ECS_Base.GameConfigs.Prototypes
 
             var statsSystem = new StatsSystem();
             systemManager.AddSystem(new ECS_Base.Mechanics.Input.InputDeviceTrackerSystem()); // prompts follow the last device
-            systemManager.AddSystem(new DigFrontStyleSystem(_front)); // before the flow: menus hit-test the current look
             systemManager.AddSystem(new DigFlowSystem(this, meta, save));
             systemManager.AddSystem(new DigGemModeSystem(meta, save)); // dev F1: gems:gold / gems:resource (pick pending)
             systemManager.AddSystem(statsSystem);

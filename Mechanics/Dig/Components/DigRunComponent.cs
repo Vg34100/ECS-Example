@@ -87,6 +87,8 @@ namespace ECS_Base.Mechanics.Dig.Components
         /// <summary>Hub: the tunneller overlay is open (and its selected row).</summary>
         public bool Tunneller;
         public int TunnelIndex;
+        /// <summary>Hub: the shop row last looked at (up from the bottom row returns there).</summary>
+        public int ShopIndex;
         /// <summary>Title: the first-shift intake card is open (PLAY on a fresh save; confirm starts the shift).</summary>
         public bool Intro;
 

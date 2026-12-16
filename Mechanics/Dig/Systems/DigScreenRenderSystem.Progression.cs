@@ -8,85 +8,15 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.Dig.Systems
 {
     /// <summary>
-    /// Hub pieces for plan step 3 (licenses, milestones, standing, tunneller). Plate/text placeholders in Dig's UI
-    /// style; art wanted is listed in the step 3 report (cell / crew bunk / trustee room backdrops, warden portrait,
-    /// license badges, tunneller portrait, padlock icon).
+    /// Hub overlays for plan step 3: the warden's milestone cards and the tunneller (plates in Dig's UI style).
     /// </summary>
     public partial class DigScreenRenderSystem
     {
-        /// <summary>The hub room wall by standing: grey cell bricks (CELL BLOCK), warm barracks bricks (WORK CREW),
-        /// wood panelling (TRUSTEE). Only the wall: the standing itself is named on the top bar's tag, so no
-        /// unlabelled furniture boxes (the old rug / window / bunk placeholders read as glitches and were removed).</summary>
-        private void HubBackdrop(int standing)
-        {
-            if (standing >= 2)
-            {
-                _ui.Rect(new Rectangle(0, 0, 1280, 720), new Color(46, 34, 28));
-                for (int y = 0; y < 720; y += 24)
-                {
-                    int shade = (y / 24 % 3) * 4;
-                    _ui.Rect(new Rectangle(0, y + 1, 1280, 22), new Color(70 + shade, 50 + shade, 38 + shade));
-                }
-                return;
-            }
-            _ui.Rect(new Rectangle(0, 0, 1280, 720), standing == 1 ? new Color(34, 32, 30) : new Color(30, 30, 36));
-            for (int y = 0; y < 720; y += 20)
-            {
-                int offset = (y / 20 % 2) * 30;
-                for (int x = -offset; x < 1280; x += 60)
-                {
-                    int shade = (Math.Abs(x * 7 + y * 13) / 60 % 3) * 3;
-                    var brick = standing == 1 ? new Color(52 + shade, 46 + shade, 40 + shade) : new Color(40 + shade, 41 + shade, 48 + shade);
-                    _ui.Rect(new Rectangle(x + 2, y + 2, 56, 16), brick);
-                }
-            }
-        }
-
         private static string RewardSummary(DigMilestone m)
         {
             var parts = new List<string>();
             foreach (var r in m.Rewards) parts.Add(r.Text);
             return string.Join(", ", parts);
-        }
-
-        /// <summary>TUNNELLER and START AT, side by side above START SHIFT.</summary>
-        private void HubTunnelRows(DigScreenComponent screen, DigMetaState meta, DigFrontStyle style)
-        {
-            var tunnel = DigMenus.Row(DigScreen.Hub, DigMenus.HubTunnelIndex, style);
-            bool open = DigShortcuts.Open(meta);
-            bool sel = screen.MenuIndex == DigMenus.HubTunnelIndex;
-            _ui.Plate(tunnel, 1f, sel ? new Color(70, 54, 38) : open ? (Color?)null : new Color(30, 30, 34), rivets: false);
-            if (sel) _ui.Frame(tunnel, DigUiPalette.Orange, 2);
-            string label = open ? "TUNNELLER" : "TUNNELLER: LOCKED";
-            _ui.Text(label, new Vector2(tunnel.X + 12, tunnel.Y + 7), sel ? DigUiPalette.Hazard : open ? DigUiPalette.Ink : DigUiPalette.Dim, DigUiPainter.FitScale(label, tunnel.Width - 24, 2));
-            string sub = !open ? "OPENS WITH THE WORK CREW"
-                : DigShortcuts.Project(meta) is DigShortcut p ? $"{p.Name}: {meta.TunnelGold}/{p.Gold}G {meta.TunnelIron}/{p.Iron} IRON"
-                : meta.Shortcuts >= DigShortcuts.All.Count ? "EVERY SHORTCUT DUG" : "NEXT ROUTE NOT OPEN YET";
-            _ui.Text(sub, new Vector2(tunnel.X + 12, tunnel.Y + 27), DigUiPalette.Dim, 1);
-
-            var startAt = DigMenus.Row(DigScreen.Hub, DigMenus.HubStartAtIndex, style);
-            bool any = meta.Shortcuts > 0;
-            bool selStart = screen.MenuIndex == DigMenus.HubStartAtIndex;
-            _ui.Plate(startAt, 1f, selStart ? new Color(70, 54, 38) : any ? (Color?)null : new Color(30, 30, 34), rivets: false);
-            if (selStart) _ui.Frame(startAt, DigUiPalette.Orange, 2);
-            var biome = DigShiftRules.Biomes[DigShortcuts.StartBiome(meta)];
-            string start = $"START: {biome.Name}";
-            _ui.Text(start, new Vector2(startAt.X + 12, startAt.Y + 7), any ? biome.Accent : DigUiPalette.Dim, DigUiPainter.FitScale(start, startAt.Width - 24, 2));
-            if (any)
-            {
-                var change = DigPrompts.ChooseSideways(DigPrompts.Pad, "CHANGE");
-                _ui.Prompts(new[] { change }, new Vector2(startAt.X + 12 + DigUiPainter.PromptWidth(change, 1) / 2f, startAt.Y + 30), DigUiPalette.Dim, 1);
-            }
-            else _ui.Text("NO SHORTCUTS YET", new Vector2(startAt.X + 12, startAt.Y + 27), DigUiPalette.Dim, 1);
-        }
-
-        private static string WhereFrom(DigLicense license)
-        {
-            foreach (var m in DigMilestones.All)
-                foreach (var r in m.Rewards)
-                    if (r.Kind == DigRewardKind.License && r.License == license)
-                        return m.AfterShifts > 0 ? "AFTER 1 SHIFT" : $"AT {m.Percent}% DEBT";
-            return "LOCKED";
         }
 
         /// <summary>The front pending warden card (one at a time; the flow pops it on confirm).</summary>

@@ -101,13 +101,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public void Step(World world, ref DigScreenComponent screen, MenuInput input)
         {
             var meta = _meta();
-            var style = DigFrontStyles.For(world, screen.Screen);
             switch (screen.Screen)
             {
-                case DigScreen.Title: StepTitle(ref screen, input, meta, style); break;
-                case DigScreen.Hub: StepHub(ref screen, input, meta, style); break;
+                case DigScreen.Title: StepTitle(ref screen, input, meta); break;
+                case DigScreen.Hub: StepHub(ref screen, input, meta); break;
                 case DigScreen.Run: StepRun(world, ref screen, input, meta); break;
-                case DigScreen.Summary: StepSummary(world, ref screen, input, meta, style); break;
+                case DigScreen.Summary: StepSummary(world, ref screen, input, meta); break;
                 case DigScreen.Win: StepWin(ref screen, input, meta); break;
             }
         }
@@ -125,22 +124,29 @@ namespace ECS_Base.Mechanics.Dig.Systems
             return screen.MenuIndex;
         }
 
-        /// <summary>Like <see cref="Navigate"/>, but arrows move to the nearest row on screen in that direction (grids).</summary>
-        private static int NavigateSpatial(ref DigScreenComponent screen, MenuInput input, int count, Func<int, Rectangle> row, out bool clicked)
+        /// <summary>
+        /// Hub navigation: the workshop list is the one shop (<see cref="DigShop"/>: up/down, hover, confirm or a click
+        /// on BUY buys), with TUNNELLER / START AT / START SHIFT / TITLE in a row under it (<see cref="DigMenus.HubMove"/>).
+        /// Returns the selected index; <paramref name="activate"/> is true on confirm / click / BUY.
+        /// </summary>
+        private static int NavigateHub(ref DigScreenComponent screen, MenuInput input, out bool activate)
         {
-            clicked = false;
-            if (count <= 0) return -1;
-            var rects = Enumerable.Range(0, count).Select(row).ToList();
+            activate = false;
+            int count = DigMenus.HubCount, items = DigUpgrades.All.Count;
             screen.MenuIndex = Math.Clamp(screen.MenuIndex, 0, count - 1);
             int dx = input.Left ? -1 : input.Right ? 1 : 0, dy = input.Up ? -1 : input.Down ? 1 : 0;
-            if (dx != 0 || dy != 0) screen.MenuIndex = DigMenus.Spatial(rects, screen.MenuIndex, dx, dy);
-            int hover = DigMenus.HitTest(rects, input.Pointer);
+            if (dx != 0 || dy != 0) screen.MenuIndex = DigMenus.HubMove(screen.MenuIndex, dx, dy, screen.ShopIndex);
+            int selected = screen.MenuIndex;
+            int hover = DigMenus.HitTest(Enumerable.Range(0, count).Select(i => DigMenus.HubRow(i, selected)), input.Pointer);
             if (hover >= 0 && input.PointerMoved) screen.MenuIndex = hover;
-            if (input.Click && hover >= 0) { screen.MenuIndex = hover; clicked = true; }
+            if (input.Click && hover >= 0) { activate = hover == screen.MenuIndex || hover >= items; screen.MenuIndex = hover; }
+            if (input.Click && screen.MenuIndex < items && DigShop.BuyButton(DigMenus.HubShopPanel).Contains(input.Pointer)) activate = true;
+            if (screen.MenuIndex < items) screen.ShopIndex = screen.MenuIndex;
+            activate |= input.Confirm;
             return screen.MenuIndex;
         }
 
-        private void StepTitle(ref DigScreenComponent screen, MenuInput input, DigMetaState meta, DigFrontStyle style)
+        private void StepTitle(ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
         {
             if (screen.Intro)
             {
@@ -150,7 +156,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 if (go && screen.ScreenTime > 0.4f) StartShift(meta, 0);
                 return;
             }
-            int index = Navigate(ref screen, input, DigMenus.Title.Length, i => DigMenus.Row(DigScreen.Title, i, style), out bool clicked);
+            int index = Navigate(ref screen, input, DigMenus.Title.Length, i => DigMenus.Row(DigScreen.Title, i), out bool clicked);
             if (!(input.Confirm || clicked)) return;
             switch (index)
             {
@@ -180,7 +186,7 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _host.Request(request);
         }
 
-        private void StepHub(ref DigScreenComponent screen, MenuInput input, DigMetaState meta, DigFrontStyle style)
+        private void StepHub(ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
         {
             if (meta.SentenceServed) { screen.Screen = DigScreen.Win; screen.MenuIndex = 0; screen.ScreenTime = 0f; return; }
             // Warden cards first: one per confirm, nothing else until they are read.
@@ -197,21 +203,14 @@ namespace ECS_Base.Mechanics.Dig.Systems
             }
             if (screen.Tunneller) { StepTunneller(ref screen, input, meta); return; }
             if (input.Back) { _host.Request(new DigScreenRequest(DigScreen.Title, DigMode.Main)); return; }
-            if (screen.MenuIndex == DigMenus.HubStartAtIndex && (input.Left || input.Right))
-            {
-                CycleStart(ref screen, meta, input.Left ? -1 : 1);
-                return;
-            }
-            int index = NavigateSpatial(ref screen, input, DigMenus.HubCount, i => DigMenus.Row(DigScreen.Hub, i, style), out bool clicked);
-            if (!(input.Confirm || clicked)) return;
+            int index = NavigateHub(ref screen, input, out bool activate);
+            if (!activate) return;
             if (index < DigMenus.HubTunnelIndex)
             {
                 var upgrade = DigUpgrades.All[index];
-                int cost = DigRunRules.NextCost(meta, upgrade);
-                if (!DigLicenses.Has(meta, upgrade.License)) Notice(ref screen, $"NEEDS THE {DigLicenses.Info(upgrade.License)?.Name} LICENSE");
-                else if (cost < 0) Notice(ref screen, $"{upgrade.Name} IS MAXED");
-                else if (DigRunRules.BuyUpgrade(meta, upgrade.Id)) { Notice(ref screen, $"{upgrade.Name} RANK {meta.RankOf(upgrade.Id)}"); _save(); }
-                else Notice(ref screen, $"NOT ENOUGH {DigEconomy.CurrencyName(DigRunRules.NextCurrency(meta, upgrade))}");
+                var offer = DigShop.UpgradeOffer(meta, upgrade);
+                if (offer.CanBuy && DigRunRules.BuyUpgrade(meta, upgrade.Id)) { Notice(ref screen, $"{upgrade.Name} RANK {meta.RankOf(upgrade.Id)}"); _save(); }
+                else Notice(ref screen, offer.State == DigShopOfferState.Maxed ? $"{upgrade.Name} IS MAXED" : DigShop.StateText(offer));
             }
             else if (index == DigMenus.HubTunnelIndex)
             {
@@ -394,11 +393,11 @@ namespace ECS_Base.Mechanics.Dig.Systems
             _save();
         }
 
-        private void StepSummary(World world, ref DigScreenComponent screen, MenuInput input, DigMetaState meta, DigFrontStyle style)
+        private void StepSummary(World world, ref DigScreenComponent screen, MenuInput input, DigMetaState meta)
         {
             if (!TryGetRun(world, out _, out var run)) return;
             var rows = DigMenus.Summary(run, meta);
-            int index = Navigate(ref screen, input, rows.Length, i => DigMenus.Row(DigScreen.Summary, i, style), out bool clicked);
+            int index = Navigate(ref screen, input, rows.Length, i => DigMenus.Row(DigScreen.Summary, i), out bool clicked);
             if (!(input.Confirm || clicked) || screen.ScreenTime < 0.8f) return;
             switch (run.Mode)
             {

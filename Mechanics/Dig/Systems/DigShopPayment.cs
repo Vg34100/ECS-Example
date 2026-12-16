@@ -29,6 +29,10 @@ namespace ECS_Base.Mechanics.Dig.Systems
         public static int Balance(World world, DigPlayerComponent player) =>
             DigWorldUtils.TryGetRun(world, out _, out var run) && run.Contract != null ? run.Contract.Banked : player.Gold;
 
+        /// <summary>The shop panel's currency at this counter (carried gold, or CONTRACT's banked haul).</summary>
+        public static DigShopCurrency Currency(World world) =>
+            DigWorldUtils.TryGetRun(world, out _, out var run) && run.Contract != null ? DigShopCurrency.Banked : DigShopCurrency.Gold;
+
         /// <summary>The currency word for prompts ("GOLD", or "BANKED" in CONTRACT).</summary>
         public static string CurrencyWord(World world) =>
             DigWorldUtils.TryGetRun(world, out _, out var run) && run.Contract != null ? "BANKED" : "GOLD";

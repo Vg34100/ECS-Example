@@ -16,13 +16,16 @@ namespace ECS_Base.Mechanics.Dig.Systems
 {
     /// <summary>
     /// Terminals and shops. Surface lift: EXTRACT (bank 100%, objective reward, end the run; CONTRACT only once the
-    /// quota is met). Relays: bank carried gold at their rate and iron at 100% without ending the run. Shops: three
-    /// wares each, paid with carried gold (gold spent here is gold not banked).
+    /// quota is met). Relays: bank carried gold at their rate and iron at 100% without ending the run. Shops (nooks,
+    /// stations, DIVE, CONTRACT): the wares next to the counter, paid with carried gold (gold spent here is gold not
+    /// banked), browsed in the one shop panel (<see cref="DigShop"/>): interact opens it; up/down choose, confirm (or
+    /// interact, or a click on BUY) buys, back leaves.
     /// </summary>
     public class DigShopSystem
     {
         private KeyboardState _previousKeyboard;
         private GamePadState _previousGamePad;
+        private MouseState _previousMouse;
         private readonly System.Func<DigMetaState> _meta;
 
         public DigShopSystem(System.Func<DigMetaState> meta = null) { _meta = meta; }
@@ -33,20 +36,17 @@ namespace ECS_Base.Mechanics.Dig.Systems
             {
                 _previousKeyboard = InputDevices.Keyboard();
                 _previousGamePad = InputDevices.GamePad();
+                _previousMouse = InputDevices.Mouse();
                 return;
             }
             var keyboard = InputDevices.Keyboard();
             var gamePad = InputDevices.GamePad();
+            var mouse = InputDevices.Mouse();
+            var menuInput = new DigFlowSystem.MenuInput(keyboard, _previousKeyboard, mouse, _previousMouse, gamePad, _previousGamePad, true);
+            _previousMouse = mouse;
             bool interactPressed = (keyboard.IsKeyDown(Keys.F) && _previousKeyboard.IsKeyUp(Keys.F)) ||
                                   (gamePad.IsConnected && gamePad.Buttons.X == ButtonState.Pressed && _previousGamePad.Buttons.X == ButtonState.Released);
-            bool cancelPressed = (keyboard.IsKeyDown(Keys.Escape) && _previousKeyboard.IsKeyUp(Keys.Escape)) ||
-                                 (gamePad.IsConnected && gamePad.Buttons.B == ButtonState.Pressed && _previousGamePad.Buttons.B == ButtonState.Released);
-            bool moveRight = (keyboard.IsKeyDown(Keys.D) && _previousKeyboard.IsKeyUp(Keys.D)) ||
-                             (keyboard.IsKeyDown(Keys.Right) && _previousKeyboard.IsKeyUp(Keys.Right)) ||
-                             (gamePad.IsConnected && gamePad.DPad.Right == ButtonState.Pressed && _previousGamePad.DPad.Right == ButtonState.Released);
-            bool moveLeft = (keyboard.IsKeyDown(Keys.A) && _previousKeyboard.IsKeyUp(Keys.A)) ||
-                            (keyboard.IsKeyDown(Keys.Left) && _previousKeyboard.IsKeyUp(Keys.Left)) ||
-                            (gamePad.IsConnected && gamePad.DPad.Left == ButtonState.Pressed && _previousGamePad.DPad.Left == ButtonState.Released);
+            bool cancelPressed = menuInput.Back;
 
             Entity playerEntity = null;
             DigPlayerComponent player = default;
@@ -106,12 +106,13 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                 if (shopMenu.Entries.Length > 0)
                 {
-                    if (moveRight)
-                        shopMenu.SelectedIndex = (shopMenu.SelectedIndex + 1) % shopMenu.Entries.Length;
-                    if (moveLeft)
-                        shopMenu.SelectedIndex = (shopMenu.SelectedIndex - 1 + shopMenu.Entries.Length) % shopMenu.Entries.Length;
+                    int selected = shopMenu.SelectedIndex;
+                    bool buy = DigShop.Navigate(DigShop.RunPanel, shopMenu.Entries.Length, ref selected,
+                        menuInput.Up || menuInput.Left, menuInput.Down || menuInput.Right, menuInput.Confirm || interactPressed,
+                        menuInput.Click, menuInput.Pointer, menuInput.PointerMoved);
+                    shopMenu.SelectedIndex = selected;
 
-                    if (interactPressed && shopMenu.EntryEntityIds != null && shopMenu.SelectedIndex < shopMenu.EntryEntityIds.Length)
+                    if (buy && shopMenu.EntryEntityIds != null && shopMenu.SelectedIndex < shopMenu.EntryEntityIds.Length)
                     {
                         int targetId = shopMenu.EntryEntityIds[shopMenu.SelectedIndex];
                         foreach (var entity in world.Query<DigShopItemComponent, PositionComponent, ColliderComponent, ShapeComponent>().ToList())
@@ -121,7 +122,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
                             var item = world.GetComponent<DigShopItemComponent>(entity);
                             var shape = world.GetComponent<ShapeComponent>(entity);
-                            if (!item.Purchased && DigShopPayment.TryPay(world, ref player, item)) // CONTRACT pays from the bank
+                            if (item.Purchased || !DigShopPayment.TryPay(world, ref player, item)) // CONTRACT pays from the bank
+                                DigFeedbackUtils.Announce(world, DigShop.StateText(DigShop.WareOffer(item, DigShopPayment.Balance(world, player), DigShopPayment.Currency(world))));
+                            else
                             {
                                 item.Purchased = true;
                                 ApplyItem(ref player, ref stats, item.Type);
@@ -273,8 +276,8 @@ namespace ECS_Base.Mechanics.Dig.Systems
             foreach (var entity in nearby)
             {
                 var item = world.GetComponent<DigShopItemComponent>(entity);
-                entries.Add(item.Purchased ? $"{GetItemName(item.Type)} SOLD" : $"{GetItemName(item.Type)}");
-                details.Add(GetItemDescription(item));
+                entries.Add(DigWares.Name(item.Type));
+                details.Add(DigWares.Get(item.Type).Line);
                 ids.Add(entity.Id);
                 icons.Add(GetItemIcon(item.Type));
             }
@@ -341,56 +344,12 @@ namespace ECS_Base.Mechanics.Dig.Systems
 
         public static Color GetItemColor(DigShopItemType type, bool purchased, bool near)
         {
-            Color baseColor = type switch
-            {
-                DigShopItemType.DrillMod => new Color(100, 180, 255),
-                DigShopItemType.BombPack => new Color(255, 140, 80),
-                DigShopItemType.ReinforcedSuit => new Color(160, 220, 120),
-                DigShopItemType.PatchKit => new Color(255, 110, 120),
-                DigShopItemType.LanternOil => new Color(255, 236, 140),
-                DigShopItemType.SatchelStrap => new Color(200, 160, 110),
-                DigShopItemType.FuelCanister => new Color(120, 230, 255),
-                _ => Color.White
-            };
-
+            Color baseColor = DigWares.Get(type).Color;
             if (purchased)
                 return new Color(baseColor.R / 3, baseColor.G / 3, baseColor.B / 3);
             if (near)
                 return Color.Lerp(baseColor, Color.White, 0.35f);
             return baseColor;
-        }
-
-        private static string GetItemName(DigShopItemType type)
-        {
-            return type switch
-            {
-                DigShopItemType.DrillMod => "Drill Mod",
-                DigShopItemType.BombPack => "Bomb Pack",
-                DigShopItemType.ReinforcedSuit => "Reinforced Suit",
-                DigShopItemType.PatchKit => "Patch Kit",
-                DigShopItemType.LanternOil => "Lantern Oil",
-                DigShopItemType.SatchelStrap => "Satchel Strap",
-                DigShopItemType.FuelCanister => "Fuel Canister",
-                _ => type.ToString()
-            };
-        }
-
-        private static string GetItemDescription(DigShopItemComponent item)
-        {
-            if (item.Purchased)
-                return "Already purchased.";
-
-            return item.Type switch
-            {
-                DigShopItemType.DrillMod => $"{item.Cost}g\nFaster cuts",
-                DigShopItemType.BombPack => $"{item.Cost}g\nLarger blast",
-                DigShopItemType.ReinforcedSuit => $"{item.Cost}g\nExtra hit",
-                DigShopItemType.PatchKit => $"{item.Cost}g\nHeal 2",
-                DigShopItemType.LanternOil => $"{item.Cost}g\nWider light",
-                DigShopItemType.SatchelStrap => $"{item.Cost}g\nCarry +80",
-                DigShopItemType.FuelCanister => $"{item.Cost}g\nDrill fuel +{(int)DigShiftRules.ShopCanisterFuel}",
-                _ => "No description."
-            };
         }
 
         private static UIIconType GetItemIcon(DigShopItemType type)

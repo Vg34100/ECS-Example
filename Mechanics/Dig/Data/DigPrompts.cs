@@ -29,18 +29,19 @@ namespace ECS_Base.Mechanics.Dig.Data
         /// <summary>A single "press to go on" prompt.</summary>
         public static UIKeyHint[] Continue(bool pad, string action = "CONTINUE") => new[] { Confirm(pad, action) };
 
-        /// <summary>The start-shift hub: choose, buy/confirm, sideways on START AT, back to the title.</summary>
-        public static UIKeyHint[] Hub(bool pad, bool onStartAt) =>
-            onStartAt
-                ? new[] { Choose(pad), ChooseSideways(pad, "START AT"), Back(pad, "TITLE") }
-                : new[] { Choose(pad), Confirm(pad, "SELECT"), Back(pad, "TITLE") };
+        /// <summary>The start-shift hub: on the workshop list the shop prompts (choose, buy, back to the title); on the
+        /// row under it choose (any direction), confirm (CHANGE on START AT), back.</summary>
+        public static UIKeyHint[] Hub(bool pad, bool onShopItem, bool onStartAt = false) =>
+            onShopItem ? Shop(pad, "TITLE")
+            : new[] { new UIKeyHint(pad ? PadDPad : "WASD", "CHOOSE"), Confirm(pad, onStartAt ? "CHANGE START" : "SELECT"), Back(pad, "TITLE") };
 
         /// <summary>Use / talk / buy in the world (shop counter, lift, relay): F, pad X.</summary>
         public static UIKeyHint Interact(bool pad, string action = "USE") => new UIKeyHint(pad ? PadX : "F", action);
 
-        /// <summary>The in-run commissary: wares side by side, buy on the interact key, leave.</summary>
-        public static UIKeyHint[] Shop(bool pad) =>
-            new[] { ChooseSideways(pad, "CHOOSE"), Interact(pad, "BUY"), Back(pad, "LEAVE") };
+        /// <summary>Every shop (hub workshop, nooks, stations, DIVE, CONTRACT): choose, buy, leave. In-run shops also
+        /// take the interact key as buy (it opened them), not shown to keep one prompt set.</summary>
+        public static UIKeyHint[] Shop(bool pad, string back = "LEAVE") =>
+            new[] { Choose(pad), Confirm(pad, "BUY"), Back(pad, back) };
 
         /// <summary>The CLOCK OUT / GO DEEPER panel at a lift.</summary>
         public static UIKeyHint[] LiftPanel(bool pad) => Menu(pad, "CHOOSE", "CLOSE");

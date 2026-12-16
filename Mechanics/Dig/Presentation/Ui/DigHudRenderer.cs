@@ -316,61 +316,38 @@ namespace ECS_Base.Mechanics.Dig.Presentation.Ui
             {
                 var menu = world.GetComponent<UISelectionMenuComponent>(e);
                 if (!menu.Visible || menu.Entries == null) continue;
+                if (menu.Title == "Shop") { Commissary(world, menu, dig); continue; } // frame space: DigShop hit-tests it
                 if (UIScaling.IsActive) _restart(UIScaling.MenuMatrix());
-                if (menu.Title == "Shop") Commissary(world, menu, dig);
-                else Manifest(menu);
+                Manifest(menu);
                 Unpin();
             }
         }
 
+        private DigShopPanel _shopPanel;
+
+        /// <summary>The in-run shop (nooks, stations, DIVE, CONTRACT) in the one shop panel: the wares at this counter,
+        /// paid with carried gold.</summary>
         private void Commissary(World world, UISelectionMenuComponent menu, DigPlayerComponent dig)
         {
-            var r = new Rectangle(menu.Bounds.X, menu.Bounds.Y - 20, menu.Bounds.Width, menu.Bounds.Height + 50);
-            _ui.HeaderPlate(r, "COMMISSARY");
-            int top = r.Y + _ui.HeaderHeight() + 8;
-            string purse = $"{dig.Gold} GOLD";
-            int purseW = (int)DigPixelFont.Measure(purse, 2).X + 40;
-            var purseRect = new Rectangle(r.Right - purseW - 12, r.Y + 5, purseW, 20);
-            _ui.Rect(purseRect, DigUiPalette.HazardDark);
-            _ui.Icon(DigSprites.IconGold, "gold", new Vector2(purseRect.X + 4, purseRect.Y + 2), 2, DigUiPalette.Gold);
-            _ui.Text(purse, new Vector2(purseRect.X + 26, purseRect.Y + 3), DigUiPalette.Gold, 2);
-
-            int count = menu.Entries.Length;
-            int gap = 12;
-            int cardW = (r.Width - 32 - gap * (Math.Max(1, count) - 1)) / Math.Max(1, count);
-            int cardH = r.Bottom - top - 40;
-            for (int i = 0; i < count; i++)
+            _shopPanel ??= new DigShopPanel(_ui);
+            bool contract = DigShopPayment.Currency(world) == DigShopCurrency.Banked;
+            var currency = DigShopPayment.Currency(world);
+            int balance = DigShopPayment.Balance(world, dig);
+            var view = new DigShopView { Title = contract ? "SUPPLY RACK" : "COMMISSARY", Selected = menu.SelectedIndex, EmptyText = "SOLD OUT" };
+            view.Wallet.Add((currency, balance));
+            for (int i = 0; i < menu.Entries.Length; i++)
             {
-                var card = new Rectangle(r.X + 16 + i * (cardW + gap), top, cardW, cardH);
-                bool on = i == menu.SelectedIndex;
-                bool sold = menu.Entries[i].EndsWith(" SOLD", StringComparison.Ordinal);
-                _ui.Rect(card, DigUiPalette.Edge);
-                _ui.Rect(new Rectangle(card.X + 2, card.Y + 2, card.Width - 4, card.Height - 4), on ? new Color(66, 50, 36) : DigUiPalette.SteelDark);
-                if (on) _ui.Frame(card, DigUiPalette.Orange, 3);
-
-                DigShopItemType type = DigShopItemType.PatchKit;
-                int cost = 0;
+                DigShopItemComponent item = default;
+                bool found = false;
                 if (menu.EntryEntityIds != null && i < menu.EntryEntityIds.Length)
-                    foreach (var item in world.Query<DigShopItemComponent>())
-                        if (item.Id == menu.EntryEntityIds[i]) { var c = world.GetComponent<DigShopItemComponent>(item); type = c.Type; cost = c.Cost; break; }
-
-                _ui.Sprite(DigSpritePalettes.WareMask(type), "ware-" + type, DigSpriteFamily.Ware, (int)type, new Vector2(card.Center.X - 25, card.Y + 12), 10, sold ? 0.3f : 1f);
-                string name = menu.Entries[i].Replace(" SOLD", string.Empty).ToUpperInvariant();
-                _ui.TextCentered(name, new Vector2(card.Center.X, card.Y + 84), DigUiPalette.Ink, DigUiPainter.FitScale(name, card.Width - 12, 2));
-                string detail = menu.Details != null && i < menu.Details.Length ? menu.Details[i] : string.Empty;
-                string[] lines = detail.Split('\n');
-                string what = (lines.Length > 1 ? lines[1] : lines[0]).ToUpperInvariant();
-                _ui.TextCentered(what, new Vector2(card.Center.X, card.Y + 106), DigUiPalette.Dim, DigUiPainter.FitScale(what, card.Width - 12, 2));
-                if (sold) _ui.Stamp("SOLD", new Vector2(card.Center.X, card.Y + 40), 3, -0.25f, DigUiPalette.Stamp * 0.9f);
-                else
-                {
-                    bool afford = dig.Gold >= cost;
-                    var price = new Rectangle(card.Center.X - 46, card.Bottom - 28, 92, 20);
-                    _ui.Rect(price, DigUiPalette.HazardDark);
-                    _ui.TextCentered($"{cost} GOLD", price.Center.ToVector2(), afford ? DigUiPalette.Gold : DigUiPalette.Bad, 2);
-                }
+                    foreach (var e in world.Query<DigShopItemComponent>())
+                        if (e.Id == menu.EntryEntityIds[i]) { item = world.GetComponent<DigShopItemComponent>(e); found = true; break; }
+                if (found) view.Offers.Add(DigShop.WareOffer(item, balance, currency));
             }
-            _ui.Prompts(DigPrompts.Shop(DigPrompts.Pad), new Vector2(r.Center.X, r.Bottom - 20), DigUiPalette.Dim, 2);
+            _ui.Rect(new Rectangle(0, 0, 1280, 720), Color.Black * 0.45f);
+            var panel = DigShop.RunPanel;
+            _shopPanel.Draw(panel, view, DigPrompts.Pad);
+            _ui.Prompts(DigPrompts.Shop(DigPrompts.Pad), new Vector2(panel.Center.X, panel.Bottom + 24), DigTerminal.Text, 2);
         }
 
         private void Manifest(UISelectionMenuComponent menu)

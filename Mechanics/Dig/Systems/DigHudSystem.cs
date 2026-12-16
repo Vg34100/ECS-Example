@@ -181,9 +181,9 @@ namespace ECS_Base.Mechanics.Dig.Systems
                     continue;
 
                 if (item.Purchased)
-                    return $"Browse wares\n{GetItemName(item.Type)} is sold";
+                    return $"Browse wares\n{DigWares.Name(item.Type)} is sold";
 
-                return $"Browse wares\n{GetItemName(item.Type)}  {item.Cost} gold";
+                return $"Browse wares\n{DigWares.Name(item.Type)}  {item.Cost} gold";
             }
 
             return string.Empty;
@@ -300,17 +300,6 @@ namespace ECS_Base.Mechanics.Dig.Systems
                 }
                 world.AddComponent(entity, menu);
             }
-        }
-
-        private static string GetItemName(DigShopItemType type)
-        {
-            return type switch
-            {
-                DigShopItemType.DrillMod => "Drill Mod",
-                DigShopItemType.BombPack => "Bomb Pack",
-                DigShopItemType.ReinforcedSuit => "Reinforced Suit",
-                _ => type.ToString()
-            };
         }
     }
 }
