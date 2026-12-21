@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using ECS_Base.Mechanics.SideScroller.Data;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.PipMote.Data
+{
+    /// <summary>What a level tile looks like and how it blocks.</summary>
+    public enum PipTile : byte
+    {
+        Empty, Ground, Stone, OneWay, Spikes, Cracked, Prize, PrizeCoat, PrizeUsed, Red, Blue, Switch, Lantern, Thorns,
+    }
+
+    public enum PipSpawn : byte
+    {
+        Start, Flag, Goal, Seed, Sunstone, Heart, Coat, Sign, Npc,
+        Beetle, Spikeshell, Hopper, Flitter, Spitter, Roller, Boss,
+        BotRight, BotLeft, BotJump, BotThrow, BotThrowUp, BotWait, BotDrop, BotShort,
+    }
+
+    public readonly struct PipSpawnPoint
+    {
+        public readonly PipSpawn Kind;
+        public readonly Point Tile;
+        /// <summary>Order among spawns of the same kind (sunstone index, sign index...).</summary>
+        public readonly int Index;
+        public PipSpawnPoint(PipSpawn kind, Point tile, int index) { Kind = kind; Tile = tile; Index = index; }
+    }
+
+    /// <summary>A parsed level: tiles + spawn points.</summary>
+    public sealed class PipLayout
+    {
+        public int Width, Height;
+        public PipTile[] Tiles;
+        public List<PipSpawnPoint> Spawns = new List<PipSpawnPoint>();
+        public PipTile At(int x, int y) => x < 0 || y < 0 || x >= Width || y >= Height ? PipTile.Empty : Tiles[y * Width + x];
+        public void Set(int x, int y, PipTile t) { if (x >= 0 && y >= 0 && x < Width && y < Height) Tiles[y * Width + x] = t; }
+    }
+
+    /// <summary>
+    /// The level text legend.
+    /// Tiles: <c>#</c> ground, <c>=</c> stone, <c>-</c> one-way (cloud / plank), <c>^</c> spikes, <c>*</c> thorns (hazard, solid),
+    /// <c>X</c> cracked block (Mote breaks it), <c>?</c> prize block (seeds), <c>$</c> prize block (thorn coat),
+    /// <c>R</c>/<c>B</c> red / blue switch blocks, <c>S</c> switch, <c>L</c> lantern.
+    /// Things: <c>P</c> start, <c>F</c> checkpoint flag, <c>G</c> goal, <c>o</c> seed, <c>1 2 3</c> sunstones, <c>h</c> heart,
+    /// <c>c</c> thorn coat, <c>!</c> sign, <c>@</c> character.
+    /// Enemies: <c>w</c> beetle, <c>s</c> spikeshell, <c>f</c> hopper, <c>b</c> flitter, <c>p</c> spitter, <c>r</c> roller, <c>K</c> boss.
+    /// Footage-bot hints (invisible): <c>&gt;</c> <c>&lt;</c> run right / left, <c>j</c> jump, <c>i</c> short hop, <c>t</c> throw ahead,
+    /// <c>u</c> throw up, <c>q</c> wait for a platform then jump, <c>d</c> drop through.
+    /// </summary>
+    public static class PipLegend
+    {
+        public const int TileSize = 16;
+
+        public static PipLayout Parse(string[] rows)
+        {
+            int height = rows.Length;
+            int width = 0;
+            foreach (var r in rows) width = Math.Max(width, r.Length);
+            var layout = new PipLayout { Width = width, Height = height, Tiles = new PipTile[width * height] };
+            var counts = new Dictionary<PipSpawn, int>();
+            void Add(PipSpawn kind, int x, int y, int index = -1)
+            {
+                counts.TryGetValue(kind, out int n);
+                layout.Spawns.Add(new PipSpawnPoint(kind, new Point(x, y), index >= 0 ? index : n));
+                counts[kind] = n + 1;
+            }
+            for (int y = 0; y < height; y++)
+            {
+                string row = rows[y];
+                for (int x = 0; x < width; x++)
+                {
+                    char ch = x < row.Length ? row[x] : '.';
+                    PipTile tile = ch switch
+                    {
+                        '#' => PipTile.Ground,
+                        '=' => PipTile.Stone,
+                        '-' => PipTile.OneWay,
+                        '^' => PipTile.Spikes,
+                        '*' => PipTile.Thorns,
+                        'X' => PipTile.Cracked,
+                        '?' => PipTile.Prize,
+                        '$' => PipTile.PrizeCoat,
+                        'R' => PipTile.Red,
+                        'B' => PipTile.Blue,
+                        'S' => PipTile.Switch,
+                        'L' => PipTile.Lantern,
+                        _ => PipTile.Empty,
+                    };
+                    layout.Tiles[y * width + x] = tile;
+                    switch (ch)
+                    {
+                        case 'P': Add(PipSpawn.Start, x, y); break;
+                        case 'F': Add(PipSpawn.Flag, x, y); break;
+                        case 'G': Add(PipSpawn.Goal, x, y); break;
+                        case 'o': Add(PipSpawn.Seed, x, y); break;
+                        case '1': Add(PipSpawn.Sunstone, x, y, 0); break;
+                        case '2': Add(PipSpawn.Sunstone, x, y, 1); break;
+                        case '3': Add(PipSpawn.Sunstone, x, y, 2); break;
+                        case 'h': Add(PipSpawn.Heart, x, y); break;
+                        case 'c': Add(PipSpawn.Coat, x, y); break;
+                        case '!': Add(PipSpawn.Sign, x, y); break;
+                        case '@': Add(PipSpawn.Npc, x, y); break;
+                        case 'w': Add(PipSpawn.Beetle, x, y); break;
+                        case 's': Add(PipSpawn.Spikeshell, x, y); break;
+                        case 'f': Add(PipSpawn.Hopper, x, y); break;
+                        case 'b': Add(PipSpawn.Flitter, x, y); break;
+                        case 'p': Add(PipSpawn.Spitter, x, y); break;
+                        case 'r': Add(PipSpawn.Roller, x, y); break;
+                        case 'K': Add(PipSpawn.Boss, x, y); break;
+                        case '>': Add(PipSpawn.BotRight, x, y); break;
+                        case '<': Add(PipSpawn.BotLeft, x, y); break;
+                        case 'j': Add(PipSpawn.BotJump, x, y); break;
+                        case 'i': Add(PipSpawn.BotShort, x, y); break;
+                        case 't': Add(PipSpawn.BotThrow, x, y); break;
+                        case 'u': Add(PipSpawn.BotThrowUp, x, y); break;
+                        case 'q': Add(PipSpawn.BotWait, x, y); break;
+                        case 'd': Add(PipSpawn.BotDrop, x, y); break;
+                    }
+                }
+            }
+            return layout;
+        }
+
+        /// <summary>How a tile blocks with the switch in <paramref name="redSolid"/> state.</summary>
+        public static TileCollision CollisionOf(PipTile tile, bool redSolid) => tile switch
+        {
+            PipTile.Ground or PipTile.Stone or PipTile.Cracked or PipTile.Prize or PipTile.PrizeCoat or PipTile.PrizeUsed
+                or PipTile.Switch or PipTile.Thorns => TileCollision.Solid,
+            PipTile.OneWay => TileCollision.OneWay,
+            PipTile.Red => redSolid ? TileCollision.Solid : TileCollision.Empty,
+            PipTile.Blue => redSolid ? TileCollision.Empty : TileCollision.Solid,
+            _ => TileCollision.Empty,
+        };
+
+        public static TileCollisionMap BuildCollision(PipLayout layout, bool redSolid)
+        {
+            var map = new TileCollisionMap(layout.Width, layout.Height, TileSize);
+            for (int y = 0; y < layout.Height; y++)
+                for (int x = 0; x < layout.Width; x++)
+                    map.Set(x, y, CollisionOf(layout.At(x, y), redSolid));
+            return map;
+        }
+    }
+}

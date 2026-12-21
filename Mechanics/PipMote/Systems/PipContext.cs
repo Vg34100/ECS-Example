@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.PipMote.Data;
+using ECS_Base.Mechanics.SideScroller.Data;
+
+namespace ECS_Base.Mechanics.PipMote.Systems
+{
+    public enum PipScreen : byte { Title, Map, Level, Ending }
+
+    /// <summary>What the next world should be (the config rebuilds the world for every screen).</summary>
+    public sealed class PipRequest
+    {
+        public PipScreen Screen;
+        public string LevelId;
+        /// <summary>Footage / tests: start at this checkpoint flag (0 = level start).</summary>
+        public int StartFlag;
+        public PipRequest(PipScreen screen, string levelId = null, int startFlag = 0) { Screen = screen; LevelId = levelId; StartFlag = startFlag; }
+    }
+
+    /// <summary>What the game asks of its host (the config / Game1).</summary>
+    public interface IPipHost
+    {
+        void Go(PipRequest request);
+        void SetFullscreen(bool fullscreen);
+        void Quit();
+    }
+
+    /// <summary>A host that only records requests (tests).</summary>
+    public sealed class PipNullHost : IPipHost
+    {
+        public PipRequest Last;
+        public void Go(PipRequest request) => Last = request;
+        public void SetFullscreen(bool fullscreen) { }
+        public void Quit() { }
+    }
+
+    /// <summary>Overlays that own input and stop gameplay.</summary>
+    public enum PipOverlay : byte { None, Pause, Settings, Controls, Results, Shop, Confirm, Credits }
+
+    public enum PipLevelPhase : byte { Intro, Playing, Clearing, Done }
+
+    /// <summary>One level in progress.</summary>
+    public sealed class PipLevelState
+    {
+        public PipLevelDef Def;
+        public PipLayout Layout;
+        public TileCollisionMap Map;
+        public bool RedSolid = true;
+        public PipLevelPhase Phase = PipLevelPhase.Intro;
+        public float PhaseTime;
+        public float Time;
+        public int Seeds;
+        public int SunstonesThisRun;
+        /// <summary>Sunstones found before this run (bit mask, from the save).</summary>
+        public int SunstonesBefore;
+        public int Deaths;
+        public int Flag;
+        public int SeedsTotal;
+        public bool BossDefeated;
+        public float SwitchFlash;
+
+        public int SunstonesNow => SunstonesThisRun | SunstonesBefore;
+    }
+
+    /// <summary>
+    /// Per-world game state shared by PIP &amp; MOTE's systems: the save, input, current screen, the level in progress,
+    /// open overlay and dialogue queue. Created by the config for every world; tests build one with a <see cref="PipNullHost"/>.
+    /// </summary>
+    public sealed class PipContext
+    {
+        public PipSaveData Save;
+        public PipInput Input = new PipInput();
+        public IPipHost Host;
+        public PipScreen Screen;
+        public PipLevelState Level;
+        public PipOverlay Overlay;
+        /// <summary>Overlay to go back to when a sub-menu closes (settings from pause...).</summary>
+        public PipOverlay OverlayReturn;
+        public int MenuIndex;
+        public int SubIndex;
+        public bool Rebinding;
+        public int RebindSlot;
+        public float ScreenTime;
+        public float Clock;
+        public readonly List<PipLine> Dialogue = new List<PipLine>();
+        public int DialogueIndex;
+        public float DialogueChars;
+        public Action OnDialogueDone;
+        public string Toast;
+        public float ToastTime;
+        public PipAudio Audio = new PipAudio();
+        public bool Autoplay;
+        // Counters for the tutorial and logs (this world only).
+        public int StatJumps, StatHighJumps, StatStomps, StatThrows;
+        public float StatDistance;
+        public ECS_Base.Mechanics.Companion.Components.CompanionState MoteBefore;
+        /// <summary>Footage scenario flags (from --scenario).</summary>
+        public PipScenario Scenario = new PipScenario();
+
+        public PipContext(PipSaveData save, IPipHost host, PipScreen screen)
+        {
+            Save = save ?? new PipSaveData();
+            Host = host ?? new PipNullHost();
+            Screen = screen;
+            Input.Map.LoadSaveData(Save.Bindings);
+        }
+
+        public bool DialogueOpen => DialogueIndex < Dialogue.Count;
+
+        /// <summary>True while gameplay must not advance (menus, dialogue, intro card, results).</summary>
+        public bool Suspended(World world) =>
+            Overlay != PipOverlay.None || DialogueOpen || Screen != PipScreen.Level || Level == null || Level.Phase != PipLevelPhase.Playing;
+
+        public void Say(IEnumerable<PipLine> lines, Action onDone = null)
+        {
+            Dialogue.Clear();
+            Dialogue.AddRange(lines);
+            DialogueIndex = 0;
+            DialogueChars = 0f;
+            OnDialogueDone = onDone;
+        }
+
+        /// <summary>Shows dialogue <paramref name="id"/> once per save.</summary>
+        public bool SayOnce(string id, IEnumerable<PipLine> lines, Action onDone = null)
+        {
+            if (Save.SeenDialogue.Contains(id)) { onDone?.Invoke(); return false; }
+            Save.SeenDialogue.Add(id);
+            Say(lines, onDone);
+            return true;
+        }
+
+        public void ShowToast(string text, float seconds = 2.2f) { Toast = text; ToastTime = seconds; }
+
+        public void Persist()
+        {
+            Save.Bindings = Input.Map.ToSaveData();
+            PipSaveStore.Save(Save);
+        }
+    }
+
+    /// <summary>Footage-only setup parsed from --scenario (keys joined by '/').</summary>
+    public sealed class PipScenario
+    {
+        public string Level;
+        public int Flag;
+        public bool SkipTitle;
+        public bool SkipIntro;
+        public bool AllOpen;
+        public int Seeds = -1;
+        public bool Invincible;
+        public string Screen;
+        public int Badges = -1;
+        public bool Fresh;
+
+        public static PipScenario Parse(string text)
+        {
+            var s = new PipScenario();
+            if (string.IsNullOrWhiteSpace(text)) return s;
+            foreach (var raw in text.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = raw.Split(':', 2);
+                string key = parts[0].Trim().ToLowerInvariant();
+                string value = parts.Length > 1 ? parts[1].Trim() : "";
+                switch (key)
+                {
+                    case "level": s.Level = value; s.SkipTitle = true; break;
+                    case "flag": int.TryParse(value, out s.Flag); break;
+                    case "skip": if (value == "title") s.SkipTitle = true; if (value == "intro") s.SkipIntro = true; break;
+                    case "open": s.AllOpen = true; break;
+                    case "seeds": int.TryParse(value, out s.Seeds); break;
+                    case "god": s.Invincible = true; break;
+                    case "screen": s.Screen = value; s.SkipTitle = value != "title"; break;
+                    case "badges": int.TryParse(value, out s.Badges); break;
+                    case "fresh": s.Fresh = true; break;
+                }
+            }
+            return s;
+        }
+    }
+}
