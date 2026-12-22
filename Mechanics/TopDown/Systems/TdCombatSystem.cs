@@ -237,7 +237,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 pos.Value += vel.Value * deltaTime;
                 proj.TimeAlive += deltaTime;
                 char c = session.Tile(TdSession.TileAt(pos.Value));
-                bool gone = proj.TimeAlive >= proj.Lifetime || TdTiles.BlocksFlyer(c) || !TdSession.RoomRect(session.Room).Contains(pos.Value);
+                bool gone = proj.TimeAlive >= proj.Lifetime || TdTiles.BlocksFlyer(c) || !session.ActiveRect.Contains(pos.Value);
                 if (!gone && proj.Owner == ProjectileComponent.ProjectileOwner.Enemy && Overlaps(playerBounds, pos.Value, look.Radius))
                 {
                     TdActions.HurtPlayer(world, session, (int)MathF.Max(1f, proj.Damage), pos.Value - vel.Value * 0.05f);

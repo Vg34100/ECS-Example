@@ -60,13 +60,15 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             }
             if (pc.Action == TdPlayerAction.Dead) return;
 
+            if (session.IsOpen) TdOpenWorld.Tick(world, session, player, pc, center);
+
             // Room edges
-            var rect = TdSession.RoomRect(session.Room);
+            var rect = session.IsOpen ? session.AreaRect : TdSession.RoomRect(session.Room);
             if (!rect.Contains(center) && (pc.Action == TdPlayerAction.Free || pc.Action == TdPlayerAction.Dash || pc.Action == TdPlayerAction.HookPull))
             {
                 var dir = new Point(center.X < rect.Left ? -1 : center.X >= rect.Right ? 1 : 0, center.Y < rect.Top ? -1 : center.Y >= rect.Bottom ? 1 : 0);
                 var next = new Point(session.Room.X + dir.X, session.Room.Y + dir.Y);
-                if (session.Area.HasRoom(next)) { BeginScroll(world, session, player, next, dir); return; }
+                if (!session.IsOpen && session.Area.HasRoom(next)) { BeginScroll(world, session, player, next, dir); return; }
                 var pos = world.GetComponent<PositionComponent>(player);
                 pos.Value = new Vector2(Math.Clamp(pos.Value.X, rect.Left, rect.Right - TdTuning.PlayerBox), Math.Clamp(pos.Value.Y, rect.Top, rect.Bottom - TdTuning.PlayerBox));
                 world.AddComponent(player, pos);
@@ -82,7 +84,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             else session.ArrivedOnStairs = false;
 
             // Pits
-            if (c == TdTiles.Pit && pc.Action != TdPlayerAction.Dash && pc.Action != TdPlayerAction.HookPull)
+            if (c == TdTiles.Pit && pc.Action != TdPlayerAction.Dash && pc.Action != TdPlayerAction.HookPull && pc.Action != TdPlayerAction.Hop)
             {
                 pc.Action = TdPlayerAction.Falling;
                 pc.ActionTime = 0f;
@@ -92,6 +94,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 return;
             }
 
+            if (session.IsOpen) return;
             CloseShuttersWhenInside(world, session, player);
             UpdateRoomState(world, session);
         }
@@ -162,12 +165,13 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             }
             session.ArrivedOnStairs = session.Tile(tile) == TdTiles.Stairs;
             var room = TdAreaDef.RoomOfTile(tile);
-            RoomCameraSystem.SnapTo(world, room);
+            TdCamera.UseFor(world, session, room);
             if (previous != areaId)
             {
-                session.AreaTitle = session.Area.Name;
+                session.AreaTitle = session.IsOpen ? session.Area.RegionAt(tile)?.Name ?? session.Area.Name : session.Area.Name;
                 session.AreaTitleTime = 2.6f;
             }
+            if (session.IsOpen) { TdOpenWorld.Enter(world, session, room); return; }
             EnterRoom(world, session, room);
         }
 
@@ -176,6 +180,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             DespawnRoom(world);
             if (TdLog.Enabled) Console.WriteLine($"[thornvale] room {session.Area?.Id} {room.X},{room.Y}");
             session.Room = room;
+            session.ActiveRect = TdSession.RoomRect(room);
             session.ShuttersClosed = false;
             session.ShuttersPending = false;
             session.RoomHadEnemies = false;
@@ -273,7 +278,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         public static Vector2 NearestFloor(TdSession session, Vector2 near)
         {
             var start = TdSession.TileAt(near);
-            var room = TdSession.RoomRect(session.Room);
+            var room = session.IsOpen ? session.AreaRect : TdSession.RoomRect(session.Room);
             for (int r = 0; r < 8; r++)
                 for (int dy = -r; dy <= r; dy++)
                     for (int dx = -r; dx <= r; dx++)
@@ -310,7 +315,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 SpawnClearReward(world, session, session.LastKillSpot);
         }
 
-        private static void Respawn(World world, TdSession session, Entity player)
+        public static void Respawn(World world, TdSession session, Entity player)
         {
             var pc = world.GetComponent<TdPlayerComponent>(player);
             bool fatal = TdRules.Hurt(session.Save, TdTuning.PitDamage);
@@ -340,13 +345,16 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         {
             if (session.Grid == null) return;
             var walls = new List<Rectangle>();
-            var origin = new Point(session.Room.X * TdTiles.RoomW, session.Room.Y * TdTiles.RoomH);
-            for (int ly = 0; ly < TdTiles.RoomH; ly++)
+            var window = session.IsOpen && session.NavWindow.Width > 0
+                ? session.NavWindow
+                : new Rectangle(session.Room.X * TdTiles.RoomW, session.Room.Y * TdTiles.RoomH, TdTiles.RoomW, TdTiles.RoomH);
+            var origin = window.Location;
+            for (int ly = 0; ly < window.Height; ly++)
             {
                 int runStart = -1;
-                for (int lx = 0; lx <= TdTiles.RoomW; lx++)
+                for (int lx = 0; lx <= window.Width; lx++)
                 {
-                    bool solid = lx < TdTiles.RoomW && TdTiles.BlocksWalker(session.Tile(origin.X + lx, origin.Y + ly));
+                    bool solid = lx < window.Width && TdTiles.BlocksWalker(session.Tile(origin.X + lx, origin.Y + ly));
                     if (solid && runStart < 0) runStart = lx;
                     if (!solid && runStart >= 0)
                     {
@@ -361,7 +369,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 var holder = world.CreateEntity();
                 world.AddComponent(holder, new NavigationFieldComponent(field));
             }
-            field.SetLayout(walls, TdSession.RoomRect(session.Room));
+            field.SetLayout(walls, new Rectangle(window.X * TdTiles.Size, window.Y * TdTiles.Size, window.Width * TdTiles.Size, window.Height * TdTiles.Size));
         }
     }
 }

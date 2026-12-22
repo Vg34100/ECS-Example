@@ -35,6 +35,13 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public Point? BossExitTile;
         public TdWarp BossExit;
 
+        /// <summary>Warp to a global tile of the target area (the open overworld uses global tiles).</summary>
+        public TdRoomDef WarpTo(string area, Point globalTile)
+        {
+            Warps.Add(new TdWarp(area, globalTile));
+            return this;
+        }
+
         public TdRoomDef Warp(string area, int roomX, int roomY, int tileX, int tileY)
         {
             Warps.Add(new TdWarp(area, new Point(roomX * TdTiles.RoomW + tileX, roomY * TdTiles.RoomH + tileY)));
@@ -46,6 +53,13 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public TdRoomDef Ware(params string[] wares) { Wares.AddRange(wares); return this; }
         public TdRoomDef Clear(string reward) { ClearReward = reward; return this; }
         public TdRoomDef Named(string name) { Name = name; return this; }
+        public TdRoomDef AfterBossTo(int tileX, int tileY, string area, Point globalTile)
+        {
+            BossExitTile = new Point(tileX, tileY);
+            BossExit = new TdWarp(area, globalTile);
+            return this;
+        }
+
         public TdRoomDef AfterBoss(int tileX, int tileY, string area, int roomX, int roomY, int toX, int toY)
         {
             BossExitTile = new Point(tileX, tileY);
@@ -54,9 +68,73 @@ namespace ECS_Base.Mechanics.TopDown.Data
         }
     }
 
+    /// <summary>A named part of the open overworld: camera clamp, name banner, ground tint (rectangle in tiles).</summary>
+    public sealed class TdRegion
+    {
+        public string Name;
+        public Rectangle Tiles;
+        public Color Tint;
+        public TdRegion(string name, Rectangle tiles, Color tint) { Name = name; Tiles = tiles; Tint = tint; }
+        public Rectangle WorldRect => new Rectangle(Tiles.X * TdTiles.Size, Tiles.Y * TdTiles.Size, Tiles.Width * TdTiles.Size, Tiles.Height * TdTiles.Size);
+    }
+
+    /// <summary>An open map as written (one block of rows) with its special tiles keyed by global tile.</summary>
+    public sealed class TdOpenMap
+    {
+        public string[] Rows;
+        public readonly Dictionary<Point, string> Chests = new Dictionary<Point, string>();
+        public readonly Dictionary<Point, string> Npcs = new Dictionary<Point, string>();
+        public readonly Dictionary<Point, string> Signs = new Dictionary<Point, string>();
+        public readonly Dictionary<Point, string> Wares = new Dictionary<Point, string>();
+        public readonly Dictionary<Point, TdWarp> Warps = new Dictionary<Point, TdWarp>();
+        public readonly List<TdRegion> Regions = new List<TdRegion>();
+    }
+
     /// <summary>An area: the overworld, a dungeon or an interior, a grid of rooms.</summary>
     public sealed class TdAreaDef
     {
+        /// <summary>Open map: a follow camera, no screen edges, things spawn near the view (rooms are only 20x10 chunks).</summary>
+        public bool Open;
+        public readonly List<TdRegion> Regions = new List<TdRegion>();
+
+        public TdRegion RegionAt(Point tile)
+        {
+            foreach (var r in Regions) if (r.Tiles.Contains(tile)) return r;
+            return null;
+        }
+
+        /// <summary>
+        /// Builds an open area from one block of rows: sliced into 20x10 chunks (rooms), each chunk's special-tile data
+        /// listed in reading order so the room-based loading, flags and saves work unchanged.
+        /// </summary>
+        public static TdAreaDef FromOpenMap(string id, string name, TdTheme theme, string music, TdOpenMap map)
+        {
+            int h = map.Rows.Length, w = map.Rows[0].Length;
+            if (w % TdTiles.RoomW != 0 || h % TdTiles.RoomH != 0) throw new ArgumentException($"open map {id} must be a multiple of {TdTiles.RoomW}x{TdTiles.RoomH}");
+            var area = new TdAreaDef { Id = id, Name = name, Theme = theme, Music = music, Open = true, RoomsW = w / TdTiles.RoomW, RoomsH = h / TdTiles.RoomH };
+            area.Regions.AddRange(map.Regions);
+            for (int cy = 0; cy < area.RoomsH; cy++)
+                for (int cx = 0; cx < area.RoomsW; cx++)
+                {
+                    var rows = new string[TdTiles.RoomH];
+                    for (int ly = 0; ly < TdTiles.RoomH; ly++) rows[ly] = map.Rows[cy * TdTiles.RoomH + ly].Substring(cx * TdTiles.RoomW, TdTiles.RoomW);
+                    var room = area.Room(cx, cy, rows);
+                    for (int ly = 0; ly < TdTiles.RoomH; ly++)
+                        for (int lx = 0; lx < TdTiles.RoomW; lx++)
+                        {
+                            var p = new Point(cx * TdTiles.RoomW + lx, cy * TdTiles.RoomH + ly);
+                            if (map.Chests.TryGetValue(p, out var chest)) room.Chests.Add(chest);
+                            if (map.Npcs.TryGetValue(p, out var npc)) room.Npcs.Add(npc);
+                            if (map.Signs.TryGetValue(p, out var sign)) room.Signs.Add(sign);
+                            if (map.Wares.TryGetValue(p, out var ware)) room.Wares.Add(ware);
+                            if (map.Warps.TryGetValue(p, out var warp)) room.Warps.Add(warp);
+                        }
+                    var center = new Point(cx * TdTiles.RoomW + TdTiles.RoomW / 2, cy * TdTiles.RoomH + TdTiles.RoomH / 2);
+                    room.Name = area.RegionAt(center)?.Name;
+                }
+            return area;
+        }
+
         public string Id;
         public string Name;
         public TdTheme Theme;
@@ -116,7 +194,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
 
         private static Dictionary<string, TdAreaDef> Build()
         {
-            var list = new List<TdAreaDef> { BuildOverworld(), BuildCellar(), BuildMire(), BuildShop(), BuildCliffCave(), BuildHermitCave(), BuildRuinsCave() };
+            var list = new List<TdAreaDef> { BuildOverworld(), BuildCellar(), BuildMire(), BuildShop(), BuildCliffCave(), BuildHermitCave(), BuildRuinsCave(), BuildWoodCave(), BuildMarshCellar() };
             var map = new Dictionary<string, TdAreaDef>();
             foreach (var a in list) map[a.Id] = a;
             return map;

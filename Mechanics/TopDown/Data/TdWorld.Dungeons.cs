@@ -1,3 +1,5 @@
+using Microsoft.Xna.Framework;
+
 namespace ECS_Base.Mechanics.TopDown.Data
 {
     public static partial class TdWorld
@@ -24,7 +26,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 "#......*....*......#",
                 "#..................#",
                 "#..*.....>......*..#",
-                "####################").Named("ENTRY").Warp(Overworld, 4, 2, 7, 4);
+                "####################").Named("ENTRY").WarpTo(Overworld, OwCellarGate);
 
             a.Room(0, 2,
                 "####################",
@@ -132,7 +134,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 "#..................#",
                 "#..................#",
                 "#..................#",
-                "#########EE#########").Named("BRAMBLE NEST").AfterBoss(9, 2, Overworld, 4, 2, 7, 4);
+                "#########EE#########").Named("BRAMBLE NEST").AfterBossTo(9, 2, Overworld, OwCellarGate);
 
             return a;
         }
@@ -156,7 +158,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 "#......*....*......#",
                 "#~................~#",
                 "#~~......>.......~~#",
-                "####################").Named("TEMPLE STEPS").Warp(Overworld, 0, 0, 9, 5);
+                "####################").Named("TEMPLE STEPS").WarpTo(Overworld, OwMireGate);
 
             a.Room(2, 2,
                 "####################",
@@ -252,7 +254,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 "#..................#",
                 "#~................~#",
                 "#~~..............~~#",
-                "#########EE#########").Named("MOTH ROOST").AfterBoss(9, 2, Overworld, 0, 0, 9, 5);
+                "#########EE#########").Named("MOTH ROOST").AfterBossTo(9, 2, Overworld, OwMireGate);
 
             return a;
         }

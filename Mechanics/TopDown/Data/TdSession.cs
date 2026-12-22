@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ECS_Base.Mechanics.Exploration.Data;
 using ECS_Base.Mechanics.PixelTerrain.Data;
 using Microsoft.Xna.Framework;
 
@@ -94,6 +95,25 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public Point EntryTile;
         public float DeadTime;
 
+        // ---------------------------------------------------------------- open overworld
+        /// <summary>The current open-map region (null in rooms).</summary>
+        public TdRegion Region;
+        /// <summary>Where shots and room things live this frame (world px): the room, or the view plus a margin outside.</summary>
+        public Rectangle ActiveRect;
+        /// <summary>Tiles the shared NavigationField covers right now (open maps: a window around the hero).</summary>
+        public Rectangle NavWindow;
+        /// <summary>Open maps: spawn points by proximity to the view (tags index <see cref="OpenSpawns"/>).</summary>
+        public readonly ProximitySpawner Spawner = new ProximitySpawner();
+        public readonly List<TdSpawn> OpenSpawns = new List<TdSpawn>();
+        /// <summary>Open maps: the map screen's fog (4x4-tile cells), saved in <see cref="TdSave.Seen"/>.</summary>
+        public DiscoveryGrid Seen;
+        public const int SeenCell = 4;
+
+        public bool IsOpen => Area?.Open == true;
+        public Rectangle AreaRect => new Rectangle(0, 0, Width * TdTiles.Size, Height * TdTiles.Size);
+        /// <summary>Where non-player bodies may go: their room, or the whole open map.</summary>
+        public Rectangle BodyBounds => IsOpen ? AreaRect : RoomRect(Room);
+
         public int Width => Grid?.GetLength(0) ?? 0;
         public int Height => Grid?.GetLength(1) ?? 0;
 
@@ -125,6 +145,10 @@ namespace ECS_Base.Mechanics.TopDown.Data
             Chests.Clear(); Npcs.Clear(); Signs.Clear(); Wares.Clear(); Warps.Clear(); Spawns.Clear(); Cleared.Clear();
             ShuttersClosed = false;
             ShuttersPending = false;
+            Region = null;
+            Spawner.Clear();
+            OpenSpawns.Clear();
+            Seen = null;
             foreach (var room in Area.Rooms.Values)
             {
                 int chest = 0, npc = 0, sign = 0, ware = 0, warp = 0;
@@ -188,6 +212,25 @@ namespace ECS_Base.Mechanics.TopDown.Data
                     Warps[p] = room.BossExit;
                 }
             }
+            if (Area.Open)
+            {
+                foreach (var list in Spawns.Values)
+                    foreach (var spawn in list)
+                    {
+                        OpenSpawns.Add(spawn);
+                        Spawner.Add(TileCenter(spawn.Tile), OpenSpawns.Count - 1);
+                    }
+                Seen = new DiscoveryGrid(Width * TdTiles.Size, Height * TdTiles.Size, SeenCell * TdTiles.Size, SeenCell * TdTiles.Size);
+                if (Save.Seen != null && Save.Seen.TryGetValue(Area.Id, out var seen)) Seen.Load(seen);
+            }
+        }
+
+        /// <summary>Writes the open map's fog into the save.</summary>
+        public void StoreSeen()
+        {
+            if (Seen == null || Area == null) return;
+            Save.Seen ??= new Dictionary<string, string>();
+            Save.Seen[Area.Id] = Seen.Save();
         }
 
         public void ShowBanner(string title, string sub = null, float seconds = TdTuning.BannerSeconds)

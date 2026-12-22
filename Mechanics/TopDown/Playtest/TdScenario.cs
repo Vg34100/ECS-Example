@@ -16,6 +16,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     ///   items:seeds+boots+hook   hearts:N   hp:N (half hearts)   glints:N   seeds:N   keys:N   greatkey   stones:N
     ///   tutorial           keep the first-minutes tutorial (off otherwise)
     ///   flag:name          set a save flag (repeatable, e.g. flag:talked:elder needs no '@')
+    ///   tile:X@Y           global tile of the area (open overworld)     time:N   play time so far, in minutes
     ///   ending             open the ending screen
     ///   plan:step+step...  what the bot does (see <see cref="TdPlaytestBot"/>)
     /// </summary>
@@ -25,6 +26,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public string Area;
         public Point? Room;
         public Point? At;
+        public Point? Tile;
+        public float Minutes = -1f;
         public readonly HashSet<string> Items = new HashSet<string>();
         public int Hearts = -1, Health = -1, Glints = -1, Seeds = -1, Keys = -1, Stones = -1;
         public bool GreatKey, Tutorial, Ending;
@@ -48,6 +51,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     case "area": s.Area = value; break;
                     case "room": s.Room = ParsePoint(value); break;
                     case "at": s.At = ParsePoint(value); break;
+                    case "tile": s.Tile = ParsePoint(value); break;
+                    case "time": s.Minutes = float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var m) ? m : 0f; break;
                     case "items": foreach (var i in value.Split('+', StringSplitOptions.RemoveEmptyEntries)) s.Items.Add(i.ToLowerInvariant()); break;
                     case "hearts": s.Hearts = Int(value); break;
                     case "hp": s.Health = Int(value); break;
@@ -94,7 +99,14 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 if (Keys > 0) save.SmallKeys[dungeon] = Keys;
                 if (GreatKey) save.GreatKeys.Add(dungeon);
             }
-            if (Area != null)
+            if (Minutes >= 0f) save.PlaySeconds = Minutes * 60f;
+            if (Area != null && Tile.HasValue)
+            {
+                save.Area = Area;
+                save.TileX = Tile.Value.X;
+                save.TileY = Tile.Value.Y;
+            }
+            else if (Area != null)
             {
                 save.Area = Area;
                 var room = Room ?? new Point(0, 0);
@@ -136,6 +148,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 world.AddComponent(player, pos);
                 session.RoomEntrySpot = pos.Value;
                 session.AreaTitleTime = 0f;
+                ECS_Base.Mechanics.Camera.Systems.FollowCameraSystem.SnapAll(world);
             }
             if (scenario.Ending) TdFlowSystem.BeginEnding(world, session);
             Console.WriteLine($"[thornvale] scenario applied: area={session.Area?.Id} room={session.Room}");

@@ -13,7 +13,9 @@ namespace ECS_Base.Mechanics.TopDown.Data
             Bush = 'o', BushStairs = 'O', Grass = ',', Cracked = '%', Brittle = 'B', Post = 'P', Bridge = '=',
             Locked = 'D', GreatDoor = 'E', Shutter = 'S', ShutterOpen = '|', Switch = 'x', SwitchOn = 'X', Stairs = '>',
             Sign = 's', HouseWall = 'H', Roof = 'R', Pedestal = 'W', Statue = '*', Chest = 'C', ChestOpen = 'c',
-            Npc = 'N', Ware = '$';
+            Npc = 'N', Ware = '$',
+            /// <summary>One-way ledge (open maps): solid, but walking south onto it hops you down over it.</summary>
+            Ledge = 'v';
 
         // Entity letters
         public const char PlayerStart = '@', SmallKey = 'K', HeartPiece = 'h', Boss = 'Z';
@@ -27,7 +29,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public static bool BlocksPlayer(char c) => c switch
         {
             Wall or Tree or Water or Bush or BushStairs or Cracked or Brittle or Post or Locked or GreatDoor or Shutter or
-            Switch or SwitchOn or Sign or HouseWall or Roof or Pedestal or Statue or Chest or ChestOpen or Npc or Ware => true,
+            Switch or SwitchOn or Sign or HouseWall or Roof or Pedestal or Statue or Chest or ChestOpen or Npc or Ware or Ledge => true,
             _ => false,
         };
 

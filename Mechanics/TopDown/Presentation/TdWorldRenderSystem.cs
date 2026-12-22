@@ -97,9 +97,43 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
 
         // ------------------------------------------------------------------ tiles
 
+        private Color[,] _tint;
+        private TdAreaDef _tintArea;
+
+        /// <summary>Open maps: each region's ground color, blended over a few tiles at the borders (cached per area).</summary>
+        private Color[,] RegionTint(TdSession session)
+        {
+            if (_tintArea == session.Area && _tint != null) return _tint;
+            _tintArea = session.Area;
+            int w = session.Width, h = session.Height;
+            _tint = new Color[w, h];
+            var raw = new Color?[w, h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    raw[x, y] = session.Area.RegionAt(new Point(x, y))?.Tint;
+            // A 9x9 box blur: borders fade over about four tiles each way.
+            const int Radius = 4;
+            var fallback = PaletteFor(session.Area.Theme).Floor;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float r = 0, g = 0, b = 0; int n = 0;
+                    for (int oy = -Radius; oy <= Radius; oy++)
+                        for (int ox = -Radius; ox <= Radius; ox++)
+                        {
+                            int sx = Math.Clamp(x + ox, 0, w - 1), sy = Math.Clamp(y + oy, 0, h - 1);
+                            var c = raw[sx, sy] ?? fallback;
+                            r += c.R; g += c.G; b += c.B; n++;
+                        }
+                    _tint[x, y] = new Color((int)(r / n), (int)(g / n), (int)(b / n));
+                }
+            return _tint;
+        }
+
         private void DrawTiles(TdSession session, Rectangle view)
         {
             var pal = PaletteFor(session.Area.Theme);
+            var tint = session.IsOpen ? RegionTint(session) : null;
             int x0 = Math.Max(0, view.Left / TdTiles.Size), y0 = Math.Max(0, view.Top / TdTiles.Size);
             int x1 = Math.Min(session.Width - 1, view.Right / TdTiles.Size), y1 = Math.Min(session.Height - 1, view.Bottom / TdTiles.Size);
             for (int ty = y0; ty <= y1; ty++)
@@ -107,7 +141,9 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 {
                     var room = TdAreaDef.RoomOfTile(new Point(tx, ty));
                     if (!session.Area.HasRoom(room)) { _p.Rect(tx * 16, ty * 16, 16, 16, Color.Black); continue; }
-                    DrawTile(session, pal, tx, ty, session.Tile(tx, ty));
+                    var tilePal = pal;
+                    if (tint != null) { tilePal.Floor = tint[tx, ty]; tilePal.FloorDot = TdPaint.Shade(tint[tx, ty], 1.1f); }
+                    DrawTile(session, tilePal, tx, ty, session.Tile(tx, ty));
                 }
         }
 
@@ -181,6 +217,12 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                         _p.Rect(gx + 1, gy - 2, 1, 8, new Color(70, 150, 60));
                         _p.Rect(gx + 2, gy + 1, 1, 5, new Color(50, 120, 50));
                     }
+                    break;
+                case TdTiles.Ledge:
+                    Ground(pal, x, y, tx, ty);
+                    _p.Rect(x, y + 8, 16, 8, TdPaint.Shade(pal.Floor, 0.62f));
+                    _p.Rect(x, y + 7, 16, 2, TdPaint.Shade(pal.Floor, 1.18f));
+                    for (int i = 0; i < 4; i++) _p.Rect(x + 1 + i * 4, y + 11, 2, 1, TdPaint.Shade(pal.Floor, 0.45f));
                     break;
                 case TdTiles.Post:
                     Ground(pal, x, y, tx, ty);
@@ -690,6 +732,13 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 for (int i = 1; i <= 3; i++) _p.Rect(c.X - 4 - pc.DashDirection.X * i * 5, c.Y - 4 - pc.DashDirection.Y * i * 5, 8, 9, new Color(120, 220, 200) * (0.35f / i));
             }
             if (blink) return;
+            if (pc.Action == TdPlayerAction.Hop)
+            {
+                // Ledge hop: the shadow stays on the ground line, the body arcs above it.
+                float ht = MathHelper.Clamp(pc.ActionTime / TdTuning.HopSeconds, 0f, 1f);
+                _p.Ellipse(c + new Vector2(0, 6), 4, 2, new Color(0, 0, 0, 70));
+                c.Y -= MathF.Sin(ht * MathF.PI) * TdTuning.HopHeight;
+            }
 
             Color tunic = pc.HurtFlash > 0f ? new Color(255, 140, 140) : new Color(60, 170, 150);
             Color hair = new Color(230, 140, 60);
@@ -700,7 +749,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             bool swordBehind = f.Y < -0.3f;
             if (pc.Action == TdPlayerAction.Sword && swordBehind) DrawSword(c, pc);
 
-            _p.Ellipse(c + new Vector2(0, 6), 5, 2, new Color(0, 0, 0, 80));
+            if (pc.Action != TdPlayerAction.Hop) _p.Ellipse(c + new Vector2(0, 6), 5, 2, new Color(0, 0, 0, 80));
             _p.Rect(c.X - 4, c.Y - 1 + bob, 8, 7, tunic);
             _p.Rect(c.X - 4, c.Y + 2 + bob, 8, 1, new Color(120, 80, 40)); // belt
             _p.Rect(c.X - 4, c.Y + 5 + bob, 3, 1, new Color(60, 40, 30)); _p.Rect(c.X + 1, c.Y + 5 + bob, 3, 1, new Color(60, 40, 30));

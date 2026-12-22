@@ -49,6 +49,8 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             _clock += 1f / 60f;
             _p.Pixel = WhitePixel.For(_device);
             _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, RenderResolution.UiSampler, null, null, null, RenderResolution.Matrix);
+            var hero = TdQuery.Player(world);
+            _heroTile = hero != null ? TdQuery.Center(world, hero) / TdTiles.Size - new Vector2(0.5f) : null;
             if (session.Screen == TdScreen.Title) DrawTitle(session);
             else
             {
@@ -208,16 +210,20 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             }
         }
 
+        /// <summary>The keeper's health sits in the HUD band (round 1 drew it over the room's bottom door).</summary>
         private void DrawBossBar(TdSession session)
         {
             if (!session.BossAlive || session.Screen != TdScreen.Play) return;
-            float w = 520, x = (W - w) / 2f, y = H - 44;
-            TextCentered(session.BossName, W / 2f, y - 30, new Color(255, 200, 180), 1.1f);
-            _p.Rect(x - 3, y - 3, w + 6, 20, Ink);
-            _p.Rect(x, y, w, 14, new Color(70, 30, 30));
-            _p.Rect(x, y, w * session.BossHealthFraction, 14, new Color(220, 60, 60));
-            for (int i = 1; i < 10; i++) _p.Rect(x + w * i / 10f, y, 2, 14, Ink);
+            var r = BossBarRect;
+            _p.Rect(r.X - 3, r.Y - 3, r.Width + 6, r.Height + 6, Ink);
+            _p.Rect(r.X, r.Y, r.Width, r.Height, new Color(70, 30, 30));
+            _p.Rect(r.X, r.Y, r.Width * session.BossHealthFraction, r.Height, new Color(220, 60, 60));
+            for (int i = 1; i < 10; i++) _p.Rect(r.X + r.Width * i / 10f, r.Y, 2, r.Height, Ink);
+            TextCentered(session.BossName, r.Center.X, r.Y - 1, new Color(255, 225, 210), 0.7f);
         }
+
+        /// <summary>Screen rectangle of the boss bar: inside the HUD band, under the counters.</summary>
+        public static readonly Rectangle BossBarRect = new Rectangle(380, 52, 400, 18);
 
         private void DrawAreaTitle(TdSession session)
         {
@@ -458,6 +464,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
         {
             _p.Rect(0, 0, W, H, new Color(10, 12, 16, 230));
             var area = session.Area;
+            if (area.Open) { DrawOpenMap(session); return; }
             TextCentered(area.Name, W / 2f, 60, Gold, 1.8f);
             float cell = Math.Min(140f, Math.Min(900f / area.RoomsW, 440f / area.RoomsH));
             float cw = cell, ch = cell * 0.5f;
@@ -477,6 +484,67 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             string legend = area.Dungeon != null ? "RED DOT: GUARDIAN" : "";
             TextCentered(legend, W / 2f, H - 110, Dim, 0.9f);
             TextCentered($"{TdControls.Prompt(TdControls.Map)}  CLOSE", W / 2f, H - 70, Gold, 1f);
+        }
+
+        /// <summary>The open overworld's map: the real tiles, revealed where the hero has looked (DiscoveryGrid fog).</summary>
+        private void DrawOpenMap(TdSession session)
+        {
+            var area = session.Area;
+            TextCentered(area.Name, W / 2f, 34, Gold, 1.6f);
+            float cell = MathF.Floor(Math.Min(1100f / session.Width, 560f / session.Height));
+            float mw = cell * session.Width, mh = cell * session.Height;
+            float gx = MathF.Round((W - mw) / 2f), gy = 96;
+            _p.Rect(gx - 4, gy - 4, mw + 8, mh + 8, new Color(40, 34, 30));
+            for (int ty = 0; ty < session.Height; ty++)
+                for (int tx = 0; tx < session.Width; tx++)
+                {
+                    bool seen = session.Seen == null || session.Seen.IsSeenAt(tx * TdTiles.Size + 8, ty * TdTiles.Size + 8);
+                    if (!seen) { _p.Rect(gx + tx * cell, gy + ty * cell, cell, cell, new Color(24, 24, 30)); continue; }
+                    _p.Rect(gx + tx * cell, gy + ty * cell, cell, cell, MapColor(session, tx, ty));
+                }
+            // Region names where something of the region has been seen.
+            foreach (var region in area.Regions)
+            {
+                var r = region.Tiles;
+                bool any = false;
+                for (int y = r.Top; y < r.Bottom && !any; y += 2)
+                    for (int x = r.Left; x < r.Right && !any; x += 2)
+                        any = session.Seen == null || session.Seen.IsSeenAt(x * TdTiles.Size + 8, y * TdTiles.Size + 8);
+                if (!any) continue;
+                TextCentered(region.Name, gx + (r.Center.X) * cell, gy + r.Center.Y * cell - 10, Paper * 0.9f, 0.62f);
+            }
+            if ((int)(_clock * 3f) % 2 == 0)
+            {
+                var tile = new Vector2(session.Save.TileX, session.Save.TileY);
+                if (_heroTile.HasValue) tile = _heroTile.Value;
+                _p.Disc(new Vector2(gx + (tile.X + 0.5f) * cell, gy + (tile.Y + 0.5f) * cell), cell * 0.9f + 2f, Gold);
+            }
+            int percent = session.Seen == null ? 100 : (int)MathF.Round(session.Seen.Fraction * 100f);
+            TextCentered($"EXPLORED {percent}%    GOLD DOT: YOU    {TdControls.Prompt(TdControls.Map)}  CLOSE", W / 2f, H - 48, Dim, 0.9f);
+        }
+
+        private Vector2? _heroTile;
+
+        private static Color MapColor(TdSession session, int tx, int ty)
+        {
+            char c = session.Tile(tx, ty);
+            return c switch
+            {
+                TdTiles.Water => new Color(60, 110, 190),
+                TdTiles.Bridge => new Color(150, 110, 70),
+                TdTiles.Tree => new Color(30, 80, 40),
+                TdTiles.Wall or TdTiles.Cracked or TdTiles.Ledge => new Color(120, 116, 108),
+                TdTiles.Brittle => new Color(150, 130, 110),
+                TdTiles.Path => new Color(196, 174, 120),
+                TdTiles.Roof or TdTiles.HouseWall => new Color(170, 80, 64),
+                TdTiles.Stairs or TdTiles.BushStairs => new Color(250, 240, 200),
+                TdTiles.Pit => new Color(10, 8, 12),
+                TdTiles.Chest => new Color(255, 214, 110),
+                TdTiles.Post => new Color(200, 200, 120),
+                TdTiles.Npc => new Color(240, 150, 200),
+                TdTiles.Statue or TdTiles.Pedestal => new Color(190, 190, 200),
+                _ => session.Area.RegionAt(new Point(tx, ty))?.Tint ?? new Color(90, 150, 70),
+            };
         }
 
         private void DrawDead(TdSession session)

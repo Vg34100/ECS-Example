@@ -24,7 +24,7 @@ namespace ECS_Base.Mechanics.TopDown.Components
         public bool NoClip;
     }
 
-    public enum TdPlayerAction : byte { Free, Sword, Dash, HookOut, HookPull, ItemGet, Falling, Talking, Dead }
+    public enum TdPlayerAction : byte { Free, Sword, Dash, HookOut, HookPull, ItemGet, Falling, Talking, Dead, Hop }
 
     public struct TdPlayerComponent
     {
@@ -49,6 +49,9 @@ namespace ECS_Base.Mechanics.TopDown.Components
         /// <summary>Where a pit fall respawns the player (world, top-left).</summary>
         public Vector2 SafeSpot;
         public float BlinkTime;
+        /// <summary>Ledge hop: top-left from / to.</summary>
+        public Vector2 HopFrom;
+        public Vector2 HopTo;
     }
 
     /// <summary>Data side of an enemy: what it is and how it hurts. Behaviour comes from the shared AI components its recipe adds.</summary>

@@ -22,7 +22,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         {
             var session = TdQuery.Session(world);
             if (session == null || session.Grid == null || TdQuery.Frozen(world, session)) return;
-            var roomRect = TdSession.RoomRect(session.Room);
+            var roomRect = session.BodyBounds;
             foreach (var e in world.Query<TdBodyComponent, PositionComponent, VelocityComponent>())
             {
                 var body = world.GetComponent<TdBodyComponent>(e);

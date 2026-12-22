@@ -69,7 +69,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                     var s = TdQuery.Session(w);
                     if (s == null) return false;
                     var tile = TdSession.TileAt(spot);
-                    return TdSession.RoomRect(s.Room).Contains(spot) && !TdTiles.BlocksWalker(s.Tile(tile)) && s.Tile(tile) != TdTiles.Grass;
+                    return s.ActiveRect.Contains(spot) && !TdTiles.BlocksWalker(s.Tile(tile)) && s.Tile(tile) != TdTiles.Grass;
                 },
             };
             var tutorialSteps = TdTutorial.Steps();
@@ -99,6 +99,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             systemManager.AddSystem(new TdFxSystem());
             systemManager.AddSystem(new TutorialSequenceSystem(tutorialSteps, TdTutorial.Suspended, null, TdTutorial.Finished));
             systemManager.AddSystem(new RoomCameraSystem());
+            systemManager.AddSystem(new FollowCameraSystem());
             systemManager.AddSystem(new CameraShakeSystem());
             systemManager.AddSystem(new TdMusicSystem());
             return tutorialSteps;

@@ -10,7 +10,9 @@ namespace ECS_Base.Mechanics.TopDown.Data
     /// <summary>One THORNVALE adventure (thornvale_save.json). A class with properties: serialized as-is by System.Text.Json.</summary>
     public sealed class TdSave
     {
-        public int Version { get; set; } = 1;
+        public int Version { get; set; } = CurrentVersion;
+        /// <summary>2 = the open overworld (round 2): overworld tiles changed, so v1 overworld flags/spots are dropped.</summary>
+        public const int CurrentVersion = 2;
         public int Hearts { get; set; } = TdTuning.StartHearts;
         public int HeartPieces { get; set; }
         /// <summary>Half hearts.</summary>
@@ -27,6 +29,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public Dictionary<string, int> SmallKeys { get; set; } = new Dictionary<string, int>();
         public HashSet<string> GreatKeys { get; set; } = new HashSet<string>();
         public HashSet<string> Visited { get; set; } = new HashSet<string>();
+        /// <summary>Open maps' fog for the map screen, per area id (DiscoveryGrid strings).</summary>
+        public Dictionary<string, string> Seen { get; set; } = new Dictionary<string, string>();
         /// <summary>Where Continue starts: area id + global tile.</summary>
         public string Area { get; set; } = TdWorld.StartArea;
         public int TileX { get; set; } = -1;
@@ -109,6 +113,20 @@ namespace ECS_Base.Mechanics.TopDown.Data
             catch (Exception ex) { Console.WriteLine($"[thornvale] settings save failed: {ex.Message}"); }
         }
 
+        /// <summary>
+        /// v1 -> v2: the overworld was re-laid out as one open map, so its tile-keyed flags (opened chests, blown walls,
+        /// picked-up pieces) and the saved overworld spot no longer mean anything. Items, hearts, dungeon progress stay.
+        /// </summary>
+        public static void Migrate(TdSave save)
+        {
+            if (save.Version >= TdSave.CurrentVersion) return;
+            string ow = ":" + TdWorld.Overworld + ":";
+            save.Flags.RemoveWhere(f => f.Contains(ow));
+            save.Visited.RemoveWhere(v => v.StartsWith(TdWorld.Overworld + ":"));
+            if (save.Area == TdWorld.Overworld) { save.TileX = -1; save.TileY = -1; }
+            save.Version = TdSave.CurrentVersion;
+        }
+
         public static TdSave Clone(TdSave save) => Sanitize(JsonSerializer.Deserialize<TdSave>(JsonSerializer.Serialize(save, Json), Json));
 
         private static TdSave Sanitize(TdSave save)
@@ -118,9 +136,11 @@ namespace ECS_Base.Mechanics.TopDown.Data
             save.SmallKeys ??= new Dictionary<string, int>();
             save.GreatKeys ??= new HashSet<string>();
             save.Visited ??= new HashSet<string>();
+            save.Seen ??= new Dictionary<string, string>();
             save.Hearts = Math.Clamp(save.Hearts, 1, 20);
             save.Health = Math.Clamp(save.Health, 1, save.MaxHealth);
             if (string.IsNullOrEmpty(save.Area)) save.Area = TdWorld.StartArea;
+            Migrate(save);
             return save;
         }
     }
