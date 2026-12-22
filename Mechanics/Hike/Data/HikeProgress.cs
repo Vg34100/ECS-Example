@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
 using ECS_Base.Mechanics.SaveLoad;
 
 namespace ECS_Base.Mechanics.Hike.Data
@@ -12,11 +11,11 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// </summary>
     public sealed class HikeProgress
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public int Version { get; set; } = CurrentVersion;
         public int Coins { get; set; }
-        /// <summary><see cref="MoveAbility"/> bits.</summary>
+        /// <summary><see cref="HikeGear"/> bits.</summary>
         public int Gear { get; set; }
         /// <summary>Extra stamina segments from sunseeds (start segments are in <see cref="HikeTuning.StartSegments"/>).</summary>
         public int Seeds { get; set; }
@@ -36,9 +35,9 @@ namespace ECS_Base.Mechanics.Hike.Data
         public float PlayTime { get; set; }
         public int Critters { get; set; }
 
-        public MoveAbility Abilities => (MoveAbility)Gear;
-        public bool HasGear(MoveAbility a) => (Gear & (int)a) == (int)a;
-        public void GiveGear(MoveAbility a) => Gear |= (int)a;
+        public HikeGear Abilities => (HikeGear)Gear;
+        public bool HasGear(HikeGear a) => (Gear & (int)a) == (int)a;
+        public void GiveGear(HikeGear a) => Gear |= (int)a;
         public bool Has(string flag) => Flags.Contains(flag);
         public void Set(string flag) => Flags.Add(flag);
         public int Segments => HikeTuning.StartSegments + Seeds;
@@ -54,6 +53,20 @@ namespace ECS_Base.Mechanics.Hike.Data
             p.Campfires ??= new HashSet<string>();
             p.LastCampfire ??= string.Empty;
             p.Discovery ??= string.Empty;
+            if (p.Version < 2)
+            {
+                // Round 2 rebuilt the island: everything stored by map position points at the old map. Keep gear,
+                // coins, seeds, errands and stats; forget pickups, broken walls, campfires and the explored map.
+                p.Collected.Clear();
+                p.Broken.Clear();
+                p.Campfires.Clear();
+                p.LastCampfire = string.Empty;
+                p.Discovery = string.Empty;
+                // Found sunseeds are on the map again; keep only the ones that were rewards.
+                p.Seeds = (p.Has("bought:seed") ? 1 : 0) + (p.Has(HikeFlags.KiteDelivered) ? 1 : 0);
+                p.Set(HikeFlags.MovedToNewIsland);
+                p.Version = CurrentVersion;
+            }
             return p;
         }
     }
@@ -70,6 +83,11 @@ namespace ECS_Base.Mechanics.Hike.Data
         public const string KiteAsked = "kite:asked", KiteCarried = "kite:carried", KiteDelivered = "kite:done";
         public const string RaceWon = "race:won";
         public const string FishingDone = "fish:done";
+        public const string LetterCarried = "letter:carried", LetterDelivered = "letter:done", LetterThanked = "letter:thanked";
+        public const string BellAsked = "bell:asked", BellCarried = "bell:carried", BellDelivered = "bell:done";
+        public const string BeesAsked = "bees:asked", BeesDelivered = "bees:done";
+        /// <summary>A round 1 save was moved onto the round 2 island (pickups and campfires reset).</summary>
+        public const string MovedToNewIsland = "moved:2";
         public static string Met(int npc) => "met:" + npc;
     }
 

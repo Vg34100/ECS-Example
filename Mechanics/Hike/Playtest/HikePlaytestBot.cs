@@ -6,8 +6,8 @@ using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
 using ECS_Base.Mechanics.Hike.Systems;
 using ECS_Base.Mechanics.Playtest;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -15,7 +15,8 @@ namespace ECS_Base.Mechanics.Hike.Playtest
 {
     /// <summary>
     /// Footage bot. "tour" (default) plays the trailer beats in order: title, beach + Odo, bonk, climb, shop, glide up the
-    /// updraft, pound, dash, swim, fishing, map, summit + ending. "beat-&lt;name&gt;" plays one beat; "shell" tours the
+    /// updraft, pound, dash, swim, fishing, map, the old watch (Tansy), the hive vents, the lake dive, a lost bee, the
+    /// summit chimney, summit + ending. "beat-&lt;name&gt;" plays one beat; "shell" tours the
     /// menus. Each beat sets itself up (warp + gear) so a run never depends on the bot's platforming.
     /// Logs "[hike-beat] name" to stdout.
     /// </summary>
@@ -44,8 +45,8 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                 if (T < offset) return;
                 if ((T - offset) % period < on) Hold(action);
             }
-            public PixelBodyComponent Body => Game.PlayerBody;
-            public PixelPlatformerComponent Motor => World.GetComponent<PixelPlatformerComponent>(Game.Player);
+            public SideScrollerBodyComponent Body => Game.PlayerBody;
+            public SideMoveStateComponent Motor => World.GetComponent<SideMoveStateComponent>(Game.Player);
         }
 
         private readonly List<Beat> _beats;
@@ -142,7 +143,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                 {
                     // Walk to Odo with two hops, talk, read the lines.
                     var odo = HikeCheats.Spot(c.Game, "odo") ?? Vector2.Zero;
-                    bool there = c.Body.Feet.X >= odo.X - 4f;
+                    bool there = c.Body.Feet().X >= odo.X - 4f;
                     if (c.Game.Mode == HikeMode.Play && !there && c.T > .8f) c.Hold(HikeControls.Right);
                     if (c.T > 1.4f && c.T < 1.6f || c.T > 2.4f && c.T < 2.7f) c.Hold(HikeControls.Jump);
                     if (there || c.Game.Mode == HikeMode.Dialogue) c.Pulse(HikeControls.Talk, .9f, .08f);
@@ -156,7 +157,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     // The village beetle by Nettle: make sure it is up, then stand a few steps from it.
                     var nettle = HikeCheats.Spot(g, "nettle") ?? Vector2.Zero;
                     Entity pick = null; float best = float.MaxValue;
-                    foreach (var e in w.Query<HikeCritterComponent, PixelBodyComponent>())
+                    foreach (var e in w.Query<HikeCritterComponent, SideScrollerBodyComponent>())
                     {
                         var k = w.GetComponent<HikeCritterComponent>(e);
                         if (k.Kind != HikeCritterKind.Beetle) continue;
@@ -165,9 +166,9 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     }
                     if (pick == null) { HikeCheats.Warp(w, g, "nettle"); return; }
                     var critter = w.GetComponent<HikeCritterComponent>(pick);
-                    var body = w.GetComponent<PixelBodyComponent>(pick);
+                    var body = w.GetComponent<SideScrollerBodyComponent>(pick);
                     critter.Dead = false;
-                    body.Position = critter.Home;
+                    body.Pixel = critter.Home;
                     body.Velocity = Vector2.Zero;
                     w.AddComponent(pick, critter);
                     w.AddComponent(pick, body);
@@ -187,18 +188,18 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             new Beat
             {
                 Name = "climb", Seconds = 10f,
-                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Climb); HikeCheats.Warp(w, g, "face"); },
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.Climb); HikeCheats.Warp(w, g, "face"); },
                 Drive = c =>
                 {
                     if (c.T < .4f) return;
                     // Like a player: catch your breath on each ledge, then hop onto the next wall and climb.
                     var stamina = c.World.GetComponent<ECS_Base.Mechanics.Stats.Components.StaminaComponent>(c.Game.Player);
-                    bool onGround = c.Body.Grounded && c.Motor.State == PlatformerState.Normal;
+                    bool onGround = c.Body.Grounded && c.Motor.Move == SideMove.None;
                     if (onGround && stamina.CurrentStamina < stamina.TotalMaxStamina - .05f) return;
                     c.Hold(HikeControls.Right);
                     c.Hold(HikeControls.Up);
                     if (onGround) c.Pulse(HikeControls.Jump, .5f, .12f);
-                    else if (c.Motor.State == PlatformerState.Normal && c.Body.Velocity.Y < 0f) c.Hold(HikeControls.Jump);
+                    else if (c.Motor.Move == SideMove.None && c.Body.Velocity.Y < 0f) c.Hold(HikeControls.Jump);
                 },
             },
             new Beat
@@ -220,22 +221,22 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             new Beat
             {
                 Name = "glide", Seconds = 10f,
-                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Glide); HikeCheats.Warp(w, g, "updraft"); },
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.Glide); HikeCheats.Warp(w, g, "updraft"); },
                 Drive = c =>
                 {
                     if (c.T < .5f) return;
                     var b = c.Body;
-                    // Run off into the updraft, glide (hold jump), drift right onto the terrace once above it.
-                    bool aboveTerrace = b.Feet.Y < 19 * 32 - 30;
-                    if (b.Feet.X < 58 * 32 || aboveTerrace) c.Hold(HikeControls.Right);
+                    // Jump into the updraft and glide (hold jump); drift right onto the terrace once above it.
+                    float terrace = Tile("race-finish").Y * 32 + 32;
+                    if (b.Feet().Y < terrace - 30) c.Hold(HikeControls.Right);
                     if (c.T > .9f) c.Hold(HikeControls.Jump);
-                    if (b.Grounded && c.T > 2f && b.Feet.Y < 19 * 32 + 4) c.Input.ReleaseAll();
+                    if (b.Grounded && c.T > 2f && b.Feet().Y < terrace + 4) c.Input.ReleaseAll();
                 },
             },
             new Beat
             {
                 Name = "pound", Seconds = 4.5f,
-                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Pound); HikeCheats.Warp(w, g, "crack"); },
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.Pound); HikeCheats.Warp(w, g, "crack"); },
                 Drive = c =>
                 {
                     if (c.T > .6f && c.T < .8f) c.Hold(HikeControls.Jump);
@@ -246,20 +247,21 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             new Beat
             {
                 Name = "dash", Seconds = 4.5f,
-                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Dash); HikeCheats.Warp(w, g, "hollow"); },
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.Dash); HikeCheats.Warp(w, g, "hollow"); },
                 Drive = c =>
                 {
                     if (c.T > .4f && c.T < 3.2f) c.Hold(HikeControls.Right);
-                    if (c.T > .9f && c.T < 1f || c.T > 1.7f && c.T < 1.8f) c.Hold(HikeControls.Dash);
+                    c.Pulse(HikeControls.Dash, .8f, .08f, 1f);
                 },
             },
             new Beat
             {
                 Name = "swim", Seconds = 6f,
-                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Swim); HikeCheats.Warp(w, g, "sea", -1); },
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.Swim); HikeCheats.Warp(w, g, "sea", 1); },
                 Drive = c =>
                 {
-                    c.Hold(HikeControls.Left);
+                    // Into the sea cave under the shore.
+                    c.Hold(HikeControls.Right);
                     if (c.T > 1.5f && c.T < 3f) c.Hold(HikeControls.Down);
                     if (c.T > 3.6f) c.Hold(HikeControls.Up);
                 },
@@ -290,29 +292,103 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             },
             new Beat
             {
-                Name = "summit", Seconds = 32f,
-                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.All); HikeCheats.SetSeeds(w, g, 4); HikeCheats.Warp(w, g, "chimney"); },
+                Name = "watch", Seconds = 8f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.Climb | HikeGear.Glide); g.Progress.Set(HikeFlags.LetterCarried); HikeCheats.Warp(w, g, "tansy"); },
+                Drive = c =>
+                {
+                    // Up on the old watch: hand Tansy Wren's letter, read her lines.
+                    if (c.T > .8f) c.Pulse(HikeControls.Talk, 1.1f, .08f);
+                },
+            },
+            new Beat
+            {
+                Name = "hive", Seconds = 9f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.Climb | HikeGear.Glide); HikeCheats.Warp(w, g, "vent"); },
+                Drive = c =>
+                {
+                    // Ride the hive hollow's middle vent, then glide left onto the high shelf.
+                    if (c.T < .5f) return;
+                    var b = c.Body;
+                    float shelf = Tile("vent").Y * 32 - 9 * 32;
+                    c.Hold(HikeControls.Jump);
+                    if (b.Feet().Y < shelf + 40 || c.T > 5f) c.Hold(HikeControls.Left);
+                },
+            },
+            new Beat
+            {
+                Name = "lake", Seconds = 8f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.Swim | HikeGear.Glide | HikeGear.Climb); HikeCheats.Warp(w, g, "lake"); },
+                Drive = c =>
+                {
+                    // Dive from the lake into the shaft that drains to the deep spring.
+                    var shaft = Tile("lake");
+                    float target = (146.5f) * 32f;
+                    var b = c.Body;
+                    if (b.Center.X < target - 6f) c.Hold(HikeControls.Right);
+                    else if (b.Center.X > target + 6f) c.Hold(HikeControls.Left);
+                    if (c.T > .8f) c.Hold(HikeControls.Down);
+                    _ = shaft;
+                },
+            },
+            new Beat
+            {
+                Name = "bees", Seconds = 6f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); g.Progress.Set(HikeFlags.BeesAsked); HikeCheats.Warp(w, g, "bees"); },
+                Drive = c =>
+                {
+                    // Walk over to the lost bee in the meadow (it follows you home).
+                    Vector2? bee = null;
+                    foreach (var e in c.World.Query<HikePickupComponent>())
+                    {
+                        var p = c.World.GetComponent<HikePickupComponent>(e);
+                        if (p.Kind == HikeMarker.Bee && (bee == null || Vector2.Distance(p.Center, c.Body.Center) < Vector2.Distance(bee.Value, c.Body.Center))) bee = p.Center;
+                    }
+                    if (bee.HasValue && c.T > .6f)
+                    {
+                        float dx = bee.Value.X - c.Body.Center.X;
+                        if (Math.Abs(dx) > 6f) c.Hold(dx > 0 ? HikeControls.Right : HikeControls.Left);
+                        if (bee.Value.Y < c.Body.Center.Y - 24f) c.Pulse(HikeControls.Jump, .6f, .15f);
+                    }
+                },
+            },
+            new Beat
+            {
+                Name = "chimney", Seconds = 9f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); HikeCheats.SetSeeds(w, g, HikeTuning.SummitSegments - HikeTuning.StartSegments); HikeCheats.Warp(w, g, "chimney"); },
+                Drive = c =>
+                {
+                    // The best way up: jump straight up beside the wall and grab it at the top of the jump.
+                    if (c.T < .5f) return;
+                    var b = c.Body;
+                    bool climbing = c.Motor.Move == SideMove.Climb;
+                    bool rising = c.Motor.Move == SideMove.None && b.Velocity.Y < -15f;
+                    if (b.Grounded && !climbing && c.T < 1.5f) { c.Hold(HikeControls.Right); if (c.T > .9f) c.Hold(HikeControls.Jump); return; }
+                    if (rising) { c.Hold(HikeControls.Jump); return; }
+                    c.Hold(HikeControls.Right);
+                    c.Hold(HikeControls.Up);
+                },
+            },
+            new Beat
+            {
+                Name = "summit", Seconds = 22f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); HikeCheats.SetSeeds(w, g, 4); HikeCheats.Warp(w, g, "summit-approach", -1); },
                 Drive = c =>
                 {
                     if (c.Game.Mode != HikeMode.Play) return;
                     var b = c.Body;
                     var summit = HikeCheats.Spot(c.Game, "summit") ?? Vector2.Zero;
-                    if (b.Feet.Y > 8 * 32 + 2)
-                    {
-                        // Up the chimney on the right wall.
-                        c.Hold(HikeControls.Right);
-                        c.Hold(HikeControls.Up);
-                        if (c.T > .4f && c.T < .55f) c.Hold(HikeControls.Jump);
-                    }
-                    else
-                    {
-                        // Out on top: walk up the peak slope to the cairn, hop over bumps.
-                        c.Hold(b.Feet.X < summit.X + 20 ? HikeControls.Right : HikeControls.Left);
-                        c.Pulse(HikeControls.Jump, .9f, .2f);
-                    }
+                    if (c.T < .6f) return;
+                    // Climb the last rock step on the left, then walk up to the cairn.
+                    c.Hold(b.Feet().X > summit.X + 20 ? HikeControls.Left : HikeControls.Right);
+                    c.Hold(HikeControls.Up);
+                    bool onGround = b.Grounded && c.Motor.Move == SideMove.None;
+                    if (onGround) c.Pulse(HikeControls.Jump, .7f, .15f);
+                    else if (c.Motor.Move == SideMove.None && b.Velocity.Y < 0f) c.Hold(HikeControls.Jump);
                 },
             },
         };
+
+        private static Point Tile(string spot) => HikeWorldMap.Spots.First(s => s.Name == spot).Tile;
 
         private List<Beat> ShellBeats() => new List<Beat>
         {
@@ -346,11 +422,11 @@ namespace ECS_Base.Mechanics.Hike.Playtest
         {
             Vector2? best = null;
             float bestD = 400f;
-            foreach (var e in c.World.Query<HikeCritterComponent, PixelBodyComponent>())
+            foreach (var e in c.World.Query<HikeCritterComponent, SideScrollerBodyComponent>())
             {
                 var critter = c.World.GetComponent<HikeCritterComponent>(e);
                 if (critter.Dead || critter.Kind != kind) continue;
-                var p = c.World.GetComponent<PixelBodyComponent>(e).Center;
+                var p = c.World.GetComponent<SideScrollerBodyComponent>(e).Center;
                 float d = Vector2.Distance(p, c.Body.Center);
                 if (d < bestD) { bestD = d; best = p; }
             }

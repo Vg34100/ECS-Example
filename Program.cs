@@ -42,6 +42,20 @@ if (renderMusicArg >= 0)
     return 0;
 }
 
+// --export-map <dir>: draw the prototype's whole map to PNG files and exit (no window).
+int exportMapArg = System.Array.IndexOf(args, "--export-map");
+if (exportMapArg >= 0)
+{
+    if (config is not ECS_Base.Mechanics.MapExport.Data.IMapExportable exportable)
+    {
+        System.Console.Error.WriteLine($"{config.Name} has no map to export.");
+        return 1;
+    }
+    string mapDir = exportMapArg + 1 < args.Length ? args[exportMapArg + 1] : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "map-export");
+    foreach (var file in exportable.ExportMap(Path.GetFullPath(mapDir))) System.Console.WriteLine($"[export-map] {file}");
+    return 0;
+}
+
 var playtestOptions = ECS_Base.Mechanics.Playtest.PlaytestOptions.Parse(args);
 ECS_Base.Mechanics.Playtest.PlaytestSession playtest = null;
 if (playtestOptions.Autoplay)

@@ -7,7 +7,8 @@ using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
 using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Minigames.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
 using ECS_Base.Mechanics.Stats.Components;
 using Microsoft.Xna.Framework;
 
@@ -162,14 +163,14 @@ namespace ECS_Base.Mechanics.Hike.Systems
         public static void TravelTo(World world, HikeGame game, HikeMarkerSpot fire)
         {
             if (!game.HasPlayer) return;
-            var body = world.GetComponent<PixelBodyComponent>(game.Player);
+            var body = world.GetComponent<SideScrollerBodyComponent>(game.Player);
             var foot = fire.Foot + new Vector2(14f, 0f);
-            body.Position = new Point((int)foot.X - body.Box.Width / 2, (int)foot.Y - body.Box.Height);
+            body.Pixel = new Point((int)foot.X - body.Box.Width / 2, (int)foot.Y - body.Box.Height);
             body.Velocity = Vector2.Zero;
             body.Remainder = Vector2.Zero;
             world.AddComponent(game.Player, body);
-            var safe = world.GetComponent<SafeGroundComponent>(game.Player);
-            safe.Position = body.Position; safe.Valid = true;
+            var safe = world.GetComponent<SideSafeGroundComponent>(game.Player);
+            safe.Pixel = body.Pixel; safe.Valid = true;
             world.AddComponent(game.Player, safe);
             game.CameraSnap = true;
             game.Fade = 1f;
@@ -425,7 +426,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             {
                 var c = game.PlayerBody.Center;
                 var region = HikeContent.RegionAt((int)(c.X / HikeTerrain.TileSize), (int)(c.Y / HikeTerrain.TileSize));
-                bool cave = region.Name is "LOWER CAVE" or "SEA CAVE" or "ROOT HOLLOW";
+                bool cave = region.Cave;
                 track = cave ? HikeMusic.Cave : HikeMusic.Trail;
                 intensity = game.Race.IsActive ? 1f : Math.Abs(game.PlayerBody.Velocity.X) > 40f ? .6f : .4f;
             }

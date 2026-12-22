@@ -3,9 +3,9 @@ using System.Linq;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Systems;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
+
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike.Systems
@@ -23,21 +23,20 @@ namespace ECS_Base.Mechanics.Hike.Systems
             if (game == null) return;
             bool playing = game.IsPlaying || game.Mode == HikeMode.Title;
             if (!playing || dt <= 0f) return;
-            var grid = game.Terrain.Grid;
             Vector2? target = null;
-            PixelBodyComponent hero = default;
+            SideScrollerBodyComponent hero = default;
             HikePlayerComponent heroState = default;
             if (game.HasPlayer)
             {
-                hero = world.GetComponent<PixelBodyComponent>(game.Player);
+                hero = world.GetComponent<SideScrollerBodyComponent>(game.Player);
                 heroState = world.GetComponent<HikePlayerComponent>(game.Player);
                 if (!heroState.Respawning) target = hero.Center;
             }
 
-            foreach (var e in world.Query<HikeCritterComponent, PixelBodyComponent>().ToList())
+            foreach (var e in world.Query<HikeCritterComponent, SideScrollerBodyComponent>().ToList())
             {
                 var critter = world.GetComponent<HikeCritterComponent>(e);
-                var body = world.GetComponent<PixelBodyComponent>(e);
+                var body = world.GetComponent<SideScrollerBodyComponent>(e);
                 critter.Anim += dt;
                 critter.Flash = Math.Max(0f, critter.Flash - dt);
                 if (critter.Dead)
@@ -47,27 +46,18 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     if (critter.RespawnTimer <= 0f && unseen)
                     {
                         critter.Dead = false;
-                        body.Position = critter.Home;
+                        body.Pixel = critter.Home;
                         body.Velocity = Vector2.Zero;
+                        body.Remainder = Vector2.Zero;
+                        world.AddComponent(e, new SideScrollerIntentComponent());
                     }
                     world.AddComponent(e, critter);
                     world.AddComponent(e, body);
                     continue;
                 }
 
-                if (world.TryGetComponent<PixelWalkerComponent>(e, out var walker))
-                {
-                    PixelCritterMotion.StepWalker(grid, ref body, ref walker, target, dt);
-                    world.AddComponent(e, walker);
-                }
-                else if (world.TryGetComponent<PixelFlyerComponent>(e, out var flyer))
-                {
-                    PixelCritterMotion.StepFlyer(grid, ref body, ref flyer, target, game.Time, dt);
-                    world.AddComponent(e, flyer);
-                }
-
                 if (game.HasPlayer && !heroState.Respawning && game.IsPlaying)
-                    Contact(world, game, ref critter, ref body, ref hero, ref heroState);
+                    Contact(world, game, e, ref critter, ref body, ref hero, ref heroState);
 
                 world.AddComponent(e, critter);
                 world.AddComponent(e, body);
@@ -80,25 +70,34 @@ namespace ECS_Base.Mechanics.Hike.Systems
             }
         }
 
-        /// <summary>The bonk swipe in front of the hero (world pixels).</summary>
-        public static Rectangle BonkBox(PixelBodyComponent hero, int direction)
+        /// <summary>Who the critter AI aims at: the hero (not while the respawn fade runs).</summary>
+        public static Vector2? Target(World world)
         {
-            int w = (int)HikeTuning.BonkReach, h = (int)HikeTuning.BonkHeight;
-            int x = direction > 0 ? hero.Position.X + hero.Box.Width - 2 : hero.Position.X - w + 2;
-            return new Rectangle(x, hero.Position.Y + hero.Box.Height / 2 - h / 2, w, h);
+            var game = HikeGame.Of(world);
+            if (game == null || !game.HasPlayer) return null;
+            if (world.GetComponent<HikePlayerComponent>(game.Player).Respawning) return null;
+            return world.GetComponent<SideScrollerBodyComponent>(game.Player).Center;
         }
 
-        private static void Contact(World world, HikeGame game, ref HikeCritterComponent critter, ref PixelBodyComponent body,
-            ref PixelBodyComponent hero, ref HikePlayerComponent heroState)
+        /// <summary>The bonk swipe in front of the hero (world pixels).</summary>
+        public static Rectangle BonkBox(SideScrollerBodyComponent hero, int direction)
+        {
+            int w = (int)HikeTuning.BonkReach, h = (int)HikeTuning.BonkHeight;
+            int x = direction > 0 ? hero.Pixel.X + hero.Box.Width - 2 : hero.Pixel.X - w + 2;
+            return new Rectangle(x, hero.Pixel.Y + hero.Box.Height / 2 - h / 2, w, h);
+        }
+
+        private static void Contact(World world, HikeGame game, Entity entity, ref HikeCritterComponent critter, ref SideScrollerBodyComponent body,
+            ref SideScrollerBodyComponent hero, ref HikePlayerComponent heroState)
         {
             var bounds = body.Bounds;
             var heroBounds = hero.Bounds;
 
             // Stomp: falling onto its top half.
             bool falling = hero.Velocity.Y > 60f;
-            if (falling && heroBounds.Intersects(new Rectangle(bounds.X - 2, bounds.Y - 4, bounds.Width + 4, bounds.Height / 2 + 4)) && hero.Position.Y + hero.Box.Height <= bounds.Y + bounds.Height / 2 + 4)
+            if (falling && heroBounds.Intersects(new Rectangle(bounds.X - 2, bounds.Y - 4, bounds.Width + 4, bounds.Height / 2 + 4)) && hero.Bottom <= bounds.Y + bounds.Height / 2 + 4)
             {
-                KnockOut(world, game, ref critter, body);
+                KnockOut(world, game, entity, ref critter, body);
                 hero.Velocity.Y = -HikeTuning.StompBounce;
                 hero.Remainder.Y = 0f;
                 return;
@@ -119,7 +118,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     }
                     return;
                 }
-                KnockOut(world, game, ref critter, body);
+                KnockOut(world, game, entity, ref critter, body);
                 return;
             }
 
@@ -130,17 +129,19 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 hero.Velocity = new Vector2(away * HikeTuning.HurtKnockbackX, -HikeTuning.HurtKnockbackY);
                 hero.Remainder = Vector2.Zero;
                 heroState.Invulnerable = HikeTuning.HurtInvulnerable;
-                var motor = world.GetComponent<PixelPlatformerComponent>(game.Player);
-                if (motor.State != PlatformerState.Swimming) { motor.State = PlatformerState.Normal; world.AddComponent(game.Player, motor); }
+                var moves = world.GetComponent<SideMoveStateComponent>(game.Player);
+                if (moves.Move != SideMove.Swim) { moves.Move = SideMove.None; world.AddComponent(game.Player, moves); }
                 game.Sounds.Play(HikeSound.Hurt);
                 game.Shake = Math.Max(game.Shake, 3f);
                 HitStop.Trigger(world, .05f, .3f);
             }
         }
 
-        public static void KnockOut(World world, HikeGame game, ref HikeCritterComponent critter, PixelBodyComponent body)
+        public static void KnockOut(World world, HikeGame game, Entity entity, ref HikeCritterComponent critter, SideScrollerBodyComponent body)
         {
             critter.Dead = true;
+            // Knocked-out critters stop moving until they come back (no intent = the motion system skips them).
+            if (world.HasComponent<SideScrollerIntentComponent>(entity)) world.RemoveComponent<SideScrollerIntentComponent>(entity);
             critter.RespawnTimer = HikeTuning.CritterRespawn;
             game.Progress.Critters++;
             game.Bonks++;
@@ -160,14 +161,14 @@ namespace ECS_Base.Mechanics.Hike.Systems
         /// <summary>A ground pound knocks out critters standing close to the landing spot.</summary>
         public static void PoundShock(World world, HikeGame game, Vector2 feet)
         {
-            foreach (var e in world.Query<HikeCritterComponent, PixelBodyComponent>().ToList())
+            foreach (var e in world.Query<HikeCritterComponent, SideScrollerBodyComponent>().ToList())
             {
                 var critter = world.GetComponent<HikeCritterComponent>(e);
                 if (critter.Dead) continue;
-                var body = world.GetComponent<PixelBodyComponent>(e);
-                if (Math.Abs(body.Feet.Y - feet.Y) < 20f && Math.Abs(body.Center.X - feet.X) < 44f)
+                var body = world.GetComponent<SideScrollerBodyComponent>(e);
+                if (Math.Abs(body.Feet().Y - feet.Y) < 20f && Math.Abs(body.Center.X - feet.X) < 44f)
                 {
-                    KnockOut(world, game, ref critter, body);
+                    KnockOut(world, game, e, ref critter, body);
                     world.AddComponent(e, critter);
                 }
             }

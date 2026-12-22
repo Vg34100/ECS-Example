@@ -20,7 +20,7 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// All game code lives in Mechanics/Hike; this file only wires the pipeline and handles title / new game /
     /// continue / quit requests by rebuilding the world.
     /// </summary>
-    public class HikeConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IMusicShowcase
+    public class HikeConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IMusicShowcase, ECS_Base.Mechanics.MapExport.Data.IMapExportable
     {
         public string Name => "Highpine";
         public string Title => HikeContent.Title;
@@ -60,6 +60,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             var hike = HikeSession.Build(world, store, start);
             hike.Autoplay = InputDevices.Override != null;
             if (start != HikeStart.Title) _scenario?.Apply(world, hike);
+            hike.PostLook = !(_scenario?.LookOff ?? false);
             if (hike.Settings.Fullscreen != game.IsFullscreen && !hike.Autoplay) game.SetFullscreen(hike.Settings.Fullscreen);
 
             var font = game.Content.Load<SpriteFont>("Default");
@@ -68,8 +69,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new InputDeviceTrackerSystem());
             systemManager.AddSystem(new HikeFlowSystem { SetFullscreen = game.SetFullscreen, IsFullscreen = () => game.IsFullscreen });
             systemManager.AddSystem(new RequestSystem(this));
-            systemManager.AddSystem(new HikePlayerSystem());
-            systemManager.AddSystem(new HikeCritterSystem());
+            foreach (var system in HikeSession.GameplaySystems()) systemManager.AddSystem(system);
             systemManager.AddSystem(tutorial);
             systemManager.AddSystem(new HikeCameraSystem());
             systemManager.AddSystem(new ProceduralMusicSystem(HikeSession.Music, () => HikeGame.Of(world) is { } g ? g.Settings.Master * g.Settings.Music : 0f));
@@ -91,6 +91,8 @@ namespace ECS_Base.GameConfigs.Prototypes
         }
 
         /// <summary>Turns the flow's requests (new game, continue, title, quit) into world rebuilds.</summary>
+        public string[] ExportMap(string directory) => ECS_Base.Mechanics.Hike.Presentation.HikeMapExport.Write(directory);
+
         private sealed class RequestSystem : IRealtimeSystem, IAlwaysUpdateSystem
         {
             private readonly HikeConfig _config;

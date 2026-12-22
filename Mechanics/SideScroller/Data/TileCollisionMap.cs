@@ -36,6 +36,9 @@ namespace ECS_Base.Mechanics.SideScroller.Data
         /// <summary>Extra solids for this frame (moving platforms...). Cleared and refilled by the owner.</summary>
         public List<SolidRect> Solids { get; } = new List<SolidRect>();
 
+        /// <summary>Optional per-pixel collision (slopes, carved terrain) checked before the tiles. Null = tiles only.</summary>
+        public IPixelCollisionLayer PixelLayer { get; set; }
+
         public TileCollisionMap(int width, int height, int tileSize)
         {
             Width = width;
@@ -87,6 +90,12 @@ namespace ECS_Base.Mechanics.SideScroller.Data
 
         public bool IsSolid(int x, int y)
         {
+            var layer = Map.PixelLayer;
+            if (layer != null)
+            {
+                if (layer.IsSolidPixel(x, y)) return true;
+                if (!IgnoreOneWay && y > OneWayBelow && layer.IsOneWayPixel(x, y)) return true;
+            }
             int size = Map.TileSize;
             int tx = x >= 0 ? x / size : (x - size + 1) / size;
             int ty = y >= 0 ? y / size : (y - size + 1) / size;

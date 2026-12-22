@@ -7,8 +7,8 @@ using ECS_Base.Mechanics.Hike.Data;
 using ECS_Base.Mechanics.Hike.Systems;
 using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Minigames.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
 using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Tutorial.Components;
@@ -121,7 +121,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         {
             if (!game.HasPlayer) return;
             var stamina = world.GetComponent<StaminaComponent>(game.Player);
-            var body = world.GetComponent<PixelBodyComponent>(game.Player);
+            var body = world.GetComponent<SideScrollerBodyComponent>(game.Player);
             var p = game.Progress;
 
             // Stamina seeds + coins.
@@ -151,6 +151,10 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             if (p.Has(HikeFlags.LunchCarried) && !p.Has(HikeFlags.LunchDelivered)) carried.Add("BRAM'S LUNCH");
             if (p.Has(HikeFlags.SpoolCarried) && !p.Has(HikeFlags.SpoolDelivered)) carried.Add("JUNIPER'S SPOOL");
             if (p.Has(HikeFlags.KiteCarried) && !p.Has(HikeFlags.KiteDelivered)) carried.Add("PEBBLE'S KITE");
+            if (p.Has(HikeFlags.LetterCarried) && !p.Has(HikeFlags.LetterDelivered)) carried.Add("WREN'S LETTER");
+            if (p.Has(HikeFlags.BellCarried) && !p.Has(HikeFlags.BellDelivered)) carried.Add("TANSY'S BELL");
+            int bees = HikeContent.BeesFound(p);
+            if (bees > 0 && !p.Has(HikeFlags.BeesDelivered)) carried.Add($"{bees} LOST BEE{(bees == 1 ? "" : "S")}");
             for (int i = 0; i < carried.Count; i++) Write("CARRYING " + carried[i], 20, 102 + i * 22, 1f, Accent);
 
             // Gear slots.
@@ -174,21 +178,36 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     Pill(ToScreen(game, target.at - new Vector2(0, lift)), game.Controls.Prompt(HikeControls.Talk), verb);
                 }
             }
-            // "New" markers over NPCs with something for you.
+            // Menus that cover the screen hide everything anchored to the world (it showed through behind their titles).
+            bool covered = game.Mode is HikeMode.Shop or HikeMode.Map or HikeMode.Pause or HikeMode.Settings or HikeMode.Controls;
+
+            // Over NPCs: a name tag when you're near (so they read from a distance), "!" when they have something for you.
             foreach (var e in world.Query<HikeNpcComponent>())
             {
+                if (covered) break;
                 var npc = world.GetComponent<HikeNpcComponent>(e);
                 var data = HikeContent.Npc(npc.Id);
-                if (data == null || !HikeContent.Talk(npc.Id, p).HasNews) continue;
+                if (data == null) continue;
                 var at = ToScreen(game, npc.Foot - new Vector2(0, data.Height + 10));
-                if (at.X < -20 || at.X > 1300 || at.Y < -20 || at.Y > 740) continue;
+                if (at.X < -60 || at.X > 1340 || at.Y < -20 || at.Y > 760) continue;
+                float near = Vector2.Distance(npc.Foot, body.Center);
+                float tag = Math.Clamp((HikeTuning.NameTagRange - near) / 60f, 0f, 1f);
+                bool news = HikeContent.Talk(npc.Id, p).HasNews;
+                if (tag > 0f && game.Mode == HikeMode.Play)
+                {
+                    float ty = at.Y - (news ? 34f : 14f);
+                    var size = Measure(data.Name, .95f);
+                    _s.Rect(at.X - size.X / 2f - 6f, ty - 2f, size.X + 12f, size.Y + 2f, new Color(20, 24, 34, (int)(150 * tag)));
+                    Write(data.Name, at.X, ty, .95f, Text * tag, .5f, false);
+                }
+                if (!news) continue;
                 float bob = MathF.Sin(game.Time * 4f) * 3f;
                 _s.Circ(at + new Vector2(0, bob), 9f, Accent);
                 Write("!", at.X, at.Y + bob - 10, 1.2f, new Color(60, 30, 10), .5f, false);
             }
 
             // Region banner.
-            if (game.RegionBanner > 0f && !string.IsNullOrEmpty(game.RegionName))
+            if (!covered && game.RegionBanner > 0f && !string.IsNullOrEmpty(game.RegionName))
             {
                 float a = Math.Min(1f, Math.Min(game.RegionBanner, 3f - game.RegionBanner) * 2f);
                 var c = Text * a;
@@ -197,8 +216,8 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _s.Rect(640 - w / 2f, 158, w, 2, Accent * a);
             }
 
-            // Toasts.
-            for (int i = 0; i < game.Toasts.Count; i++)
+            // Toasts (not over a menu: they used to show through behind the shop title).
+            for (int i = 0; i < game.Toasts.Count && !covered; i++)
             {
                 var t = game.Toasts[i];
                 float a = Math.Min(1f, Math.Min(t.Time * 4f, (4f - t.Time) * 2f));
@@ -387,7 +406,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         private void Shop(HikeGame game)
         {
-            _s.Rect(0, 0, 1280, 720, new Color(0, 0, 0, 110));
+            _s.Rect(0, 0, 1280, 720, new Color(0, 0, 0, 150));
             Box(330, 150, 620, 400);
             Write("MARLA'S STALL", 640, 166, 2f, Accent, .5f);
             Write($"COINS  {game.Progress.Coins}", 920, 220, 1.2f, Text, 1f);
@@ -434,8 +453,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         {
             var t = game.Terrain;
             _s.Rect(0, 0, 1280, 720, new Color(12, 16, 24, 235));
-            const float scale = 9f;
-            float ox = 40f, oy = 90f;
+            // Fit the whole island left of the side panel.
+            float scale = MathF.Floor(Math.Min(900f / t.TilesWide, 560f / t.TilesHigh) * 4f) / 4f;
+            float ox = 40f, oy = 90f + (560f - t.TilesHigh * scale) / 2f;
             Write("MAP", 40, 30, 2f, Accent);
             Write($"{(int)MathF.Round(game.Discovery.Fraction * 100f)}% EXPLORED", 930, 40, 1.2f, Text, 1f);
             _s.Rect(ox - 6, oy - 6, t.TilesWide * scale + 12, t.TilesHigh * scale + 12, new Color(30, 38, 52));
@@ -447,7 +467,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     var tile = t.TileAt(tx, ty);
                     Color c;
                     if (tile == HikeTile.Water) c = new Color(60, 120, 180);
-                    else if (HikeLegend.IsSolidTile(tile)) c = tile == HikeTile.CrackFloor || tile == HikeTile.CrackWall ? new Color(200, 170, 120) : HikeLegend.IsSolidTile(t.TileAt(tx, ty - 1)) ? HikeShapes.Darken(HikeContent.RegionAt(tx, ty).Rock, .15f) : HikeContent.RegionAt(tx, ty).Top;
+                    else if (HikeLegend.IsSolidTile(tile)) c = tile == HikeTile.CrackFloor || tile == HikeTile.CrackWall ? new Color(200, 170, 120) : HikeLegend.IsSolidTile(t.TileAt(tx, ty - 1)) ? HikeShapes.Darken(HikeContent.RockAt(ty, t.TilesHigh), .15f) : HikeContent.RegionAt(tx, ty).Top;
                     else if (tile == HikeTile.OneWay) c = new Color(170, 120, 80);
                     else c = t.IsCovered(tx, ty) ? new Color(46, 44, 50) : new Color(64, 80, 104);
                     _s.Rect(ox + tx * scale, oy + ty * scale, scale, scale, c);
@@ -467,7 +487,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                         _s.Tri(at + new Vector2(0, 5), 11f, 12f, lit ? new Color(255, 150, 60) : new Color(140, 110, 90));
                         break;
                     case HikeMarker.Npc:
-                        int id = spot.Char - '0';
+                        int id = HikeLegend.NpcId(spot.Char);
                         if (!p.Has(HikeFlags.Met(id)) && !seen) break;
                         var npc = HikeContent.Npc(id);
                         _s.Circ(at, 5f, npc.Body);
@@ -486,6 +506,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     case HikeMarker.Kite:
                         if (p.Has(HikeFlags.KiteAsked) && !p.Has(HikeFlags.KiteCarried) && !p.Has(HikeFlags.KiteDelivered)) Pin(at, "KITE");
                         break;
+                    case HikeMarker.Bell:
+                        if (p.Has(HikeFlags.BellAsked) && !p.Has(HikeFlags.BellCarried) && !p.Has(HikeFlags.BellDelivered)) Pin(at, "BELL");
+                        break;
                 }
             }
             if (game.HasPlayer && (int)(game.Time * 3f) % 3 != 0)
@@ -500,22 +523,25 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             Box(px, 90, 290, 504);
             Write("PROGRESS", px + 16, 102, 1.3f, Accent);
             int seedsFound = p.Seeds;
-            Write($"SUNSEEDS  {seedsFound} OF 6", px + 16, 134, 1.1f, Text);
+            Write($"SUNSEEDS  {seedsFound} OF {HikeContent.SeedTotal(t)}", px + 16, 134, 1.1f, Text);
             Write($"STAMINA  {p.Segments}", px + 16, 158, 1.1f, Text);
             Write($"GEAR  {HikeContent.GearOrder.Count(g => p.HasGear(HikeContent.AbilityOf(g)))} OF 5", px + 16, 182, 1.1f, Text);
             Write($"COINS  {p.Coins}", px + 16, 206, 1.1f, Text);
-            Write($"CAMPFIRES  {p.Campfires.Count} OF 5", px + 16, 230, 1.1f, Text);
+            Write($"CAMPFIRES  {p.Campfires.Count} OF {t.Markers.Count(m => m.Kind == HikeMarker.Bench)}", px + 16, 230, 1.1f, Text);
             var here = HikeFlowSystem.CampfireHere(game);
             if (here != null)
             {
                 Write("TRAVEL", px + 16, 274, 1.3f, Accent);
                 var fires = HikeFlowSystem.TravelTargets(game);
-                for (int i = 0; i < fires.Count; i++)
+                const int rows = 11;
+                int first = Math.Clamp(game.MenuIndex - rows / 2, 0, Math.Max(0, fires.Count - rows));
+                for (int i = first; i < Math.Min(fires.Count, first + rows); i++)
                 {
                     bool sel = i == game.MenuIndex;
-                    if (sel) _s.Rect(px + 10, 304 + i * 30, 270, 28, new Color(255, 196, 90, 50));
+                    float ry = 302 + (i - first) * 26;
+                    if (sel) _s.Rect(px + 10, ry, 270, 25, new Color(255, 196, 90, 50));
                     string name = HikeContent.CampfireName(fires[i]) + (fires[i].Id == here ? "  (HERE)" : "");
-                    Write(name, px + 20, 308 + i * 30, 1f, sel ? Accent : Text);
+                    Write(name, px + 20, ry + 4, .9f, sel ? Accent : Text);
                     if (sel) { var at = M(fires[i].Foot - new Vector2(0, 8)); _s.Frame(at.X - 8, at.Y - 8, 16, 16, 2, Accent); }
                 }
             }
@@ -561,7 +587,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             }
             var p = game.Progress;
             float sy = scroll + HikeContent.Credits.Length * 44 + 40;
-            Write($"TIME {(int)(p.PlayTime / 60)}:{(int)(p.PlayTime % 60):00}    SUNSEEDS {p.Seeds} OF 6    MAP {(int)MathF.Round(game.Discovery.Fraction * 100f)}%", 640, Math.Max(sy, 330), 1.2f, Accent, .5f);
+            Write($"TIME {(int)(p.PlayTime / 60)}:{(int)(p.PlayTime % 60):00}    SUNSEEDS {p.Seeds} OF {HikeContent.SeedTotal(game.Terrain)}    MAP {(int)MathF.Round(game.Discovery.Fraction * 100f)}%", 640, Math.Max(sy, 330), 1.2f, Accent, .5f);
         }
 
         public void Dispose()
