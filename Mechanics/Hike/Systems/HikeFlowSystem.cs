@@ -197,7 +197,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     if (dir != 0 || game.MenuConfirm)
                     {
                         s.Fullscreen = !s.Fullscreen;
-                        SetFullscreen?.Invoke(s.Fullscreen);
+                        if (!game.Autoplay) SetFullscreen?.Invoke(s.Fullscreen); // autoplay records on a hidden desktop: never switch modes
                         game.Sounds.Play(HikeSound.Ui);
                     }
                     break;

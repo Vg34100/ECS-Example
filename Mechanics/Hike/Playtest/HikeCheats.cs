@@ -54,7 +54,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
         {
             int x = (int)at.X;
             int y = Math.Max(0, (int)at.Y - 40);
-            while (y < t.Height - 1 && !t.IsSolid(x, y)) y++;
+            while (y < t.Height - 1 && !t.IsSolid(x, y) && !t.Has(x, y, HikeTerrain.OneWay)) y++;
             // Already inside rock at the start: climb out.
             while (y > 0 && t.IsSolid(x, y - 1)) y--;
             return new Vector2(x, y);

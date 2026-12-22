@@ -27,6 +27,8 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             public float Seconds;
             public Action<World, HikeGame> Setup;
             public Action<Ctx> Drive;
+            /// <summary>False for beats that run on the title screen (no player needed).</summary>
+            public bool NeedsPlay = true;
         }
 
         private sealed class Ctx
@@ -84,15 +86,15 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                 if (_index + 1 >= _beats.Count) { _index = _beats.Count; return; }
                 _index++;
                 _beatStart = time;
-                _waitingForPlay = _beats[_index].Name != "title" && !game.HasPlayer;
-                if (!_waitingForPlay) Enter(world, game);
+                _waitingForPlay = _beats[_index].NeedsPlay && _beats[_index].Name != "title" && !game.HasPlayer;
+                if (!_waitingForPlay) Enter(world, game, time);
             }
             if (_index >= _beats.Count) return;
 
             if (_waitingForPlay)
             {
                 // The world is rebuilding into play (title -> NEW GAME): set the beat up once the player exists.
-                if (game.HasPlayer && game.Mode == HikeMode.Play) { _waitingForPlay = false; _beatStart = time; Enter(world, game); }
+                if (game.HasPlayer && game.Mode == HikeMode.Play) { _waitingForPlay = false; _beatStart = time; Enter(world, game, time); }
                 else if (game.Mode == HikeMode.Title) TitleToNewGame(game, input, time);
                 return;
             }
@@ -101,10 +103,10 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             beat.Drive?.Invoke(new Ctx { World = world, Game = game, Input = input, T = time - _beatStart, Dt = dt });
         }
 
-        private void Enter(World world, HikeGame game)
+        private void Enter(World world, HikeGame game, float time)
         {
             var beat = _beats[_index];
-            Console.WriteLine($"[hike-beat] {beat.Name}");
+            Console.WriteLine($"[hike-beat] {beat.Name} t={time:0.00}");
             if (beat.Name != "title" && game.HasPlayer)
             {
                 if (game.Mode != HikeMode.Play) game.SetMode(HikeMode.Play);
@@ -149,7 +151,28 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             new Beat
             {
                 Name = "bonk", Seconds = 5f,
-                Setup = (w, g) => { HikeCheats.Warp(w, g, "nettle"); },
+                Setup = (w, g) =>
+                {
+                    // The village beetle by Nettle: make sure it is up, then stand a few steps from it.
+                    var nettle = HikeCheats.Spot(g, "nettle") ?? Vector2.Zero;
+                    Entity pick = null; float best = float.MaxValue;
+                    foreach (var e in w.Query<HikeCritterComponent, PixelBodyComponent>())
+                    {
+                        var k = w.GetComponent<HikeCritterComponent>(e);
+                        if (k.Kind != HikeCritterKind.Beetle) continue;
+                        float d = Vector2.Distance(new Vector2(k.Home.X, k.Home.Y), nettle);
+                        if (d < best) { best = d; pick = e; }
+                    }
+                    if (pick == null) { HikeCheats.Warp(w, g, "nettle"); return; }
+                    var critter = w.GetComponent<HikeCritterComponent>(pick);
+                    var body = w.GetComponent<PixelBodyComponent>(pick);
+                    critter.Dead = false;
+                    body.Position = critter.Home;
+                    body.Velocity = Vector2.Zero;
+                    w.AddComponent(pick, critter);
+                    w.AddComponent(pick, body);
+                    HikeCheats.Warp(w, g, HikeCheats.Ground(g.Terrain, new Vector2(critter.Home.X - 80, critter.Home.Y)));
+                },
                 Drive = c =>
                 {
                     var beetle = NearestCritter(c, HikeCritterKind.Beetle);
@@ -175,6 +198,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     c.Hold(HikeControls.Right);
                     c.Hold(HikeControls.Up);
                     if (onGround) c.Pulse(HikeControls.Jump, .5f, .12f);
+                    else if (c.Motor.State == PlatformerState.Normal && c.Body.Velocity.Y < 0f) c.Hold(HikeControls.Jump);
                 },
             },
             new Beat
@@ -273,7 +297,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     if (c.Game.Mode != HikeMode.Play) return;
                     var b = c.Body;
                     var summit = HikeCheats.Spot(c.Game, "summit") ?? Vector2.Zero;
-                    if (b.Feet.Y > 9 * 32 + 2)
+                    if (b.Feet.Y > 8 * 32 + 2)
                     {
                         // Up the chimney on the right wall.
                         c.Hold(HikeControls.Right);
@@ -295,16 +319,16 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             new Beat { Name = "title", Seconds = 3f },
             new Beat
             {
-                Name = "settings", Seconds = 5f,
+                Name = "settings", Seconds = 5f, NeedsPlay = false,
                 Setup = (w, g) => { g.SettingsReturn = HikeMode.Title; g.SetMode(HikeMode.Settings); },
                 Drive = c =>
                 {
                     if (c.T % 1f < .08f && c.T < 3f) c.Input.Hold(Keys.S, true);
-                    if (c.T > 3.2f && c.T < 3.3f) c.Input.Hold(Keys.D, true);
+                    if (c.T > 2.2f && c.T < 2.3f) c.Input.Hold(Keys.A, true);
                     if (c.T > 4.7f) c.Input.Hold(Keys.Escape, true);
                 },
             },
-            new Beat { Name = "title2", Seconds = 4f, Drive = c => TitleToNewGame(c.Game, c.Input, c.T) },
+            new Beat { Name = "title2", Seconds = 4f, NeedsPlay = false, Drive = c => TitleToNewGame(c.Game, c.Input, c.T) },
             new Beat
             {
                 Name = "pause", Seconds = 4f,

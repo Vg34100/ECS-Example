@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using ECS_Base.Mechanics.Audio.Music;
 using ECS_Base.Mechanics.Audio.Systems;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Hike;
@@ -18,12 +20,21 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// All game code lives in Mechanics/Hike; this file only wires the pipeline and handles title / new game /
     /// continue / quit requests by rebuilding the world.
     /// </summary>
-    public class HikeConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable
+    public class HikeConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IMusicShowcase
     {
         public string Name => "Highpine";
         public string Title => HikeContent.Title;
         public string SaveFolder => "Highpine";
         public string[] LegacySaveFiles => Array.Empty<string>();
+
+        /// <summary>--render-music &lt;dir&gt;: each track for three loops (trailer and listening).</summary>
+        public IReadOnlyList<MusicTrack> MusicTracks => HikeMusic.All;
+        public IReadOnlyList<MusicShowcaseRender> MusicShowcase => new[]
+        {
+            MusicShowcaseRender.Loop("highpine-trail.wav", HikeMusic.All[0], .6f, 3),
+            MusicShowcaseRender.Loop("highpine-cave.wav", HikeMusic.All[1], .6f, 3),
+            MusicShowcaseRender.Loop("highpine-summit.wav", HikeMusic.All[2], .6f, 3),
+        };
 
         private HikeStart _next = HikeStart.Title;
         private HikeScenario _scenario;
