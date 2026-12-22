@@ -9,6 +9,8 @@ namespace ECS_Base.Mechanics.Hike.Data
     {
         public const float Zoom = 2f;
         public const int StartSegments = 2;
+        /// <summary>Segments the summit chimney needs (12 tiles of wall; the world generator checks 4 is not enough).</summary>
+        public const int SummitSegments = 5;
         public const float StaminaPerSegment = 1f;
         public const float StaminaRecharge = 2.2f;
         /// <summary>A climb-jump costs this much stamina (so bouncing between two walls is not free height).</summary>
@@ -53,6 +55,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         // Minigames.
         public const float RaceLimit = 20f, RaceCountdown = 3f, RaceKipSeconds = 15.5f;
         public const int FishNeeded = 3, FishCoins = 5;
+        public const int LetterCoins = 20;
 
         // Camera.
         public const float CameraFollow = 7f, CameraLookAhead = 40f, CameraLookUp = 30f;

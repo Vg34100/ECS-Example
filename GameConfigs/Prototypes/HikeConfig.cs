@@ -20,7 +20,7 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// All game code lives in Mechanics/Hike; this file only wires the pipeline and handles title / new game /
     /// continue / quit requests by rebuilding the world.
     /// </summary>
-    public class HikeConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IMusicShowcase
+    public class HikeConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IMusicShowcase, ECS_Base.Mechanics.MapExport.Data.IMapExportable
     {
         public string Name => "Highpine";
         public string Title => HikeContent.Title;
@@ -90,6 +90,8 @@ namespace ECS_Base.GameConfigs.Prototypes
         }
 
         /// <summary>Turns the flow's requests (new game, continue, title, quit) into world rebuilds.</summary>
+        public string[] ExportMap(string directory) => ECS_Base.Mechanics.Hike.Presentation.HikeMapExport.Write(directory);
+
         private sealed class RequestSystem : IRealtimeSystem, IAlwaysUpdateSystem
         {
             private readonly HikeConfig _config;

@@ -14,7 +14,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 
     public enum HikeMarker : byte
     {
-        None, Spawn, Bench, Coin, Seed, Npc, Beetle, Hopper, Moth, Crab, Spool, Kite, Charm, RaceFinish, Summit, Sign,
+        None, Spawn, Bench, Coin, Seed, Npc, Beetle, Hopper, Moth, Crab, Spool, Kite, Charm, RaceFinish, Summit, Sign, Bell, Bee,
     }
 
     public readonly struct HikeMarkerSpot
@@ -34,9 +34,9 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// Characters of <see cref="HikeWorldMap"/>. Terrain: '.' air, '#' rock, '/' and '\' 45 degree slopes, 'u' 'U' gentle
     /// rise (low, high half), 'v' 'V' gentle fall (high, low half), '=' one-way ledge, 'x' cracked floor (POUND breaks),
     /// 'X' cracked wall (DASH breaks), '~' water, '^' updraft, '*' brambles. Markers (on air unless noted):
-    /// 'S' spawn, 'B' campfire, 'c' coin, 'o' coin in water, 'e' sunseed, '1'-'8' NPCs (<see cref="HikeContent.Npcs"/>),
-    /// 'k' beetle, 'h' hopper, 'm' moth, 'r' shell crab, 'G' lost spool, 'K' lost kite, 'Q' gust charm,
-    /// 'F' race finish, 'T' summit, 'i' sign.
+    /// 'S' spawn, 'B' campfire, 'c' coin, 'o' coin in water, 'e' sunseed, '1'-'9' 'a' 'b' NPCs 1-11
+    /// (<see cref="HikeContent.Npcs"/>), 'k' beetle, 'h' hopper, 'm' moth, 'r' shell crab, 'G' lost spool, 'K' lost kite,
+    /// 'Q' gust charm, 'L' lost bell, 'y' lost bee, 'F' race finish, 'T' summit, 'i' sign.
     /// </summary>
     public static class HikeLegend
     {
@@ -64,7 +64,9 @@ namespace ECS_Base.Mechanics.Hike.Data
             'B' => HikeMarker.Bench,
             'c' or 'o' => HikeMarker.Coin,
             'e' => HikeMarker.Seed,
-            >= '1' and <= '8' => HikeMarker.Npc,
+            >= '1' and <= '9' or 'a' or 'b' => HikeMarker.Npc,
+            'L' => HikeMarker.Bell,
+            'y' => HikeMarker.Bee,
             'k' => HikeMarker.Beetle,
             'h' => HikeMarker.Hopper,
             'm' => HikeMarker.Moth,
@@ -77,6 +79,9 @@ namespace ECS_Base.Mechanics.Hike.Data
             'i' => HikeMarker.Sign,
             _ => HikeMarker.None,
         };
+
+        /// <summary>NPC id of an NPC marker char ('1'-'9' = 1-9, 'a' = 10, 'b' = 11), 0 otherwise.</summary>
+        public static int NpcId(char c) => c >= '1' && c <= '9' ? c - '0' : c == 'a' ? 10 : c == 'b' ? 11 : 0;
 
         public static PixelTileShape ShapeOf(HikeTile tile) => tile switch
         {

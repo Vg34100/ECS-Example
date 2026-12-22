@@ -426,7 +426,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             {
                 var c = game.PlayerBody.Center;
                 var region = HikeContent.RegionAt((int)(c.X / HikeTerrain.TileSize), (int)(c.Y / HikeTerrain.TileSize));
-                bool cave = region.Name is "LOWER CAVE" or "SEA CAVE" or "ROOT HOLLOW";
+                bool cave = region.Cave;
                 track = cave ? HikeMusic.Cave : HikeMusic.Trail;
                 intensity = game.Race.IsActive ? 1f : Math.Abs(game.PlayerBody.Velocity.X) > 40f ? .6f : .4f;
             }

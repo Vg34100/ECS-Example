@@ -174,6 +174,42 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     s.Circ(f + new Vector2(face * 7f, -24f - breathe), 4f + MathF.Sin(time * 6f) * .4f, new Color(255, 230, 140, 90));
                     s.Circ(f + new Vector2(face * 7f, -24f - breathe), 1.6f, new Color(255, 240, 180));
                     break;
+                case HikeNpcShape.Swallow:
+                    s.Ellipse(f + new Vector2(0, -7f - breathe), 5.5f, 6.5f, b);
+                    s.Ellipse(f + new Vector2(face * 1.5f, -6f - breathe), 3.5f, 4.5f, new Color(240, 232, 220));
+                    s.Tri(f + new Vector2(-face * 6f, -5f), 3f, 9f, b, face * 1.9f);
+                    s.Circ(f + new Vector2(face * 1.5f, -14f - breathe), 4.2f, b);
+                    s.Circ(f + new Vector2(face * 3.5f, -12.5f - breathe), 2f, a);
+                    s.Tri(f + new Vector2(face * 6f, -14f - breathe), 2f, 3.5f, new Color(60, 50, 40), face * MathF.PI / 2f);
+                    Eye(s, f + new Vector2(face * 2.5f, -15f - breathe));
+                    s.Rect(f.X - face * 5f - 3f, f.Y - 9f - breathe, 6f, 6f, new Color(170, 130, 80));
+                    s.Rect(f.X - face * 5f - 3f, f.Y - 9f - breathe, 6f, 1.5f, new Color(120, 90, 56));
+                    break;
+                case HikeNpcShape.Goat:
+                    s.Ellipse(f + new Vector2(0, -9f - breathe), 8f, 7f, b);
+                    s.Rect(f.X - 6f, f.Y - 4f, 2f, 4f, a); s.Rect(f.X + 4f, f.Y - 4f, 2f, 4f, a);
+                    s.Ellipse(f + new Vector2(face * 6f, -17f - breathe), 4.5f, 5.5f, b);
+                    s.Ellipse(f + new Vector2(face * 9f, -14f - breathe), 2.5f, 2.2f, HikeShapes.Darken(b, .12f));
+                    s.Line(f + new Vector2(face * 4f, -21f - breathe), f + new Vector2(-face * 2f, -25f - breathe), 2f, a);
+                    s.Line(f + new Vector2(face * 6f, -21f - breathe), f + new Vector2(face * 1f, -26f - breathe), 2f, a);
+                    s.Tri(f + new Vector2(face * 7f, -10f - breathe), 2f, 4f, HikeShapes.Darken(b, .2f), MathF.PI);
+                    Eye(s, f + new Vector2(face * 7.5f, -18f - breathe));
+                    s.Rect(f.X - 7f, f.Y - 13f - breathe, 14f, 2f, new Color(200, 70, 60));
+                    break;
+                case HikeNpcShape.Bear:
+                    s.Ellipse(f + new Vector2(0, -10f - breathe), 10f, 10f, b);
+                    s.Ellipse(f + new Vector2(face * 1f, -9f - breathe), 6f, 6.5f, a);
+                    s.Circ(f + new Vector2(face * 2f, -22f - breathe), 6.5f, b);
+                    s.Circ(f + new Vector2(-face * 2f, -28f - breathe), 2.2f, b);
+                    s.Circ(f + new Vector2(face * 5f, -28f - breathe), 2.2f, b);
+                    s.Ellipse(f + new Vector2(face * 6f, -20f - breathe), 2.6f, 2.2f, a);
+                    s.Circ(f + new Vector2(face * 8f, -20.5f - breathe), 1f, Ink);
+                    Eye(s, f + new Vector2(face * 4.5f, -23f - breathe));
+                    // Beekeeper's veil brim.
+                    s.Rect(f.X - 9f + face * 2f, f.Y - 30f - breathe, 18f, 2f, new Color(236, 230, 210));
+                    s.Rect(f.X - 9f + face * 2f, f.Y - 30f - breathe, 1f, 9f, new Color(236, 230, 210, 140));
+                    s.Rect(f.X + 8f + face * 2f, f.Y - 30f - breathe, 1f, 9f, new Color(236, 230, 210, 140));
+                    break;
                 case HikeNpcShape.Hare:
                     s.Ellipse(f + new Vector2(0, -8f - breathe), 5.5f, 8f, b);
                     s.Ellipse(f + new Vector2(-1.5f, -28f - breathe), 1.8f, 6f, b, -.15f);
@@ -291,6 +327,23 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     s.Tri(c, 12f, 10f, new Color(250, 210, 80), MathF.PI);
                     for (int i = 1; i <= 4; i++) s.Circ(c + new Vector2(-i * 3f, 10f + i * 3f + MathF.Sin(time * 4f + i)), 1.2f, new Color(230, 70, 70));
                     break;
+                case HikeMarker.Bell:
+                    s.Circ(c, 10f, new Color(255, 220, 120, 50));
+                    s.Ellipse(c + new Vector2(0, -1f), 5.5f, 6f, new Color(214, 170, 60));
+                    s.Rect(c.X - 7f, c.Y + 3f, 14f, 2.5f, new Color(190, 140, 50));
+                    s.Circ(c + new Vector2(0, 6f), 1.8f, new Color(120, 90, 40));
+                    s.Rect(c.X - 1f, c.Y - 9f, 2f, 3f, new Color(120, 90, 40));
+                    break;
+                case HikeMarker.Bee:
+                {
+                    var b = c + new Vector2(MathF.Sin(time * 3f + p.Bob) * 6f, MathF.Sin(time * 7f + p.Bob) * 3f);
+                    s.Ellipse(b + new Vector2(-2f, -4f), 3f, 2f, new Color(230, 240, 255, 200));
+                    s.Ellipse(b + new Vector2(2f, -4f), 3f, 2f, new Color(230, 240, 255, 200));
+                    s.Ellipse(b, 4.5f, 3.5f, new Color(246, 196, 50));
+                    s.Rect(b.X - 1f, b.Y - 3.5f, 1.8f, 7f, new Color(50, 40, 30));
+                    s.Rect(b.X + 2f, b.Y - 3f, 1.4f, 6f, new Color(50, 40, 30));
+                    break;
+                }
                 case HikeMarker.Charm:
                     s.Circ(c, 10f + MathF.Sin(time * 5f) * 2f, new Color(140, 230, 255, 60));
                     s.Circ(c, 5f, new Color(120, 220, 250));

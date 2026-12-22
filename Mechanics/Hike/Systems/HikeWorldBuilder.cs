@@ -30,7 +30,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     case HikeMarker.Npc:
                     {
                         var e = world.CreateEntity();
-                        world.AddComponent(e, new HikeNpcComponent { Id = spot.Char - '0', Foot = spot.Foot, Facing = -1 });
+                        world.AddComponent(e, new HikeNpcComponent { Id = HikeLegend.NpcId(spot.Char), Foot = spot.Foot, Facing = -1 });
                         break;
                     }
                     case HikeMarker.Bench:
@@ -44,7 +44,11 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     case HikeMarker.Spool:
                     case HikeMarker.Kite:
                     case HikeMarker.Charm:
+                    case HikeMarker.Bell:
+                    case HikeMarker.Bee:
                         if (p.Collected.Contains(spot.Id)) break;
+                        if (spot.Kind == HikeMarker.Bell && (p.Has(HikeFlags.BellCarried) || p.Has(HikeFlags.BellDelivered))) break;
+                        if (spot.Kind == HikeMarker.Bee && p.Has(HikeFlags.BeesDelivered)) break;
                         if (spot.Kind == HikeMarker.Spool && (p.Has(HikeFlags.SpoolCarried) || p.Has(HikeFlags.SpoolDelivered))) break;
                         if (spot.Kind == HikeMarker.Kite && (p.Has(HikeFlags.KiteCarried) || p.Has(HikeFlags.KiteDelivered))) break;
                         if (spot.Kind == HikeMarker.Charm && p.HasGear(HikeGear.Dash)) break;

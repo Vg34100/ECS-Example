@@ -13,38 +13,34 @@ namespace ECS_Base.Mechanics.Hike.Playtest
     /// <summary>Footage and test helpers: warp, give gear/seeds/coins, skip the tutorial. Never used by normal play.</summary>
     public static class HikeCheats
     {
-        /// <summary>Named warp spots: a marker char (first match, or the n-th with "c#n") and a pixel offset.</summary>
+        /// <summary>
+        /// Named warp spots: every spot of <see cref="HikeWorldMap.Spots"/> (NPC names put you one tile beside them, in
+        /// talking range), a few old aliases, and "marker:&lt;char&gt;" for the first marker with that char.
+        /// </summary>
         public static Vector2? Spot(HikeGame game, string name)
         {
             var t = game.Terrain;
-            Vector2? Marker(char c, float dx = 0f)
+            (string spot, int dx) = name switch
             {
-                foreach (var m in t.Markers) if (m.Char == c) return Ground(t, m.Foot + new Vector2(dx, 0f));
+                "beach" => ("spawn", 0),
+                "village" or "shop" => ("marla", -1),
+                "cave" => ("mine", 0),
+                "east" => ("pebble", -1),
+                "dock" => ("ferris", -1),
+                "odo" or "marla" or "nettle" or "wren" or "juniper" or "bram" or "kip" or "tansy" or "hollis" or "pebble" or "ferris" => (name, -1),
+                "summit" => ("summit", -1),
+                _ => (name, 0),
+            };
+            if (name.StartsWith("marker:") && name.Length > 7)
+            {
+                foreach (var m in t.Markers) if (m.Char == name[7]) return Ground(t, m.Foot);
                 return null;
             }
-            switch (name)
+            foreach (var (n, tile) in HikeWorldMap.Spots)
             {
-                case "beach": case "spawn": return Marker('S');
-                case "odo": return Marker('1', -30);
-                case "village": return Marker('2', -40);
-                case "shop": case "marla": return Marker('2', -24);
-                case "nettle": return Marker('3', -24);
-                case "face": return FaceBase(t);
-                case "forest": return Marker('5', 30);
-                case "juniper": return Marker('5', -24);
-                case "kip": return Marker('7', -24);
-                case "updraft": return Marker('7', 70);
-                case "crack": return CrackFloor(t);
-                case "hollow": return Marker('Q', 70);
-                case "cave": return Marker('6', -40);
-                case "bram": return Marker('6', -24);
-                case "terrace": return Marker('F', 20);
-                case "chimney": return Chimney(t);
-                case "summit": return Marker('T', -40);
-                case "east": return Marker('8', -24);
-                case "dock": case "ferris": return Marker('4', -24);
-                case "sea": return Sea(t);
-                case "kite": return Marker('K', -10);
+                if (n != spot) continue;
+                var foot = new Vector2((tile.X + dx) * HikeTerrain.TileSize + HikeTerrain.TileSize / 2f, (tile.Y + 1) * HikeTerrain.TileSize);
+                return t.TileAt(tile.X, tile.Y) == HikeTile.Water ? foot - new Vector2(0, 8) : Ground(t, foot);
             }
             return null;
         }
@@ -58,44 +54,6 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             // Already inside rock at the start: climb out.
             while (y > 0 && t.IsSolid(x, y - 1)) y--;
             return new Vector2(x, y);
-        }
-
-        /// <summary>The ledge under the climbable village face (the rock step east of Nettle).</summary>
-        private static Vector2 FaceBase(HikeTerrain t)
-        {
-            var nettle = t.Markers.First(m => m.Char == '3').Foot;
-            return Ground(t, nettle + new Vector2(2 * HikeTerrain.TileSize, -HikeTerrain.TileSize));
-        }
-
-        private static Vector2 CrackFloor(HikeTerrain t)
-        {
-            for (int ty = 0; ty < t.TilesHigh; ty++)
-                for (int tx = 0; tx < t.TilesWide; tx++)
-                    if (t.TileAt(tx, ty) == HikeTile.CrackFloor && !HikeLegend.IsSolidTile(t.TileAt(tx, ty - 1)) && ty < 40)
-                        return new Vector2(tx * HikeTerrain.TileSize + 16, ty * HikeTerrain.TileSize);
-            return Vector2.Zero;
-        }
-
-        private static Vector2 Chimney(HikeTerrain t)
-        {
-            // The chimney: the narrow gap in the massif under the summit (floor of the tunnel past the dash wall).
-            var summit = t.Markers.First(m => m.Kind == HikeMarker.Summit).Tile;
-            for (int tx = summit.X - 12; tx < summit.X; tx++)
-            {
-                for (int ty = 9; ty < 17; ty++)
-                {
-                    if (HikeLegend.IsSolidTile(t.TileAt(tx, ty)) || !HikeLegend.IsSolidTile(t.TileAt(tx - 1, ty)) || !HikeLegend.IsSolidTile(t.TileAt(tx + 2, ty))) goto next;
-                }
-                return Ground(t, new Vector2(tx * HikeTerrain.TileSize + 6, 17 * HikeTerrain.TileSize));
-            next:;
-            }
-            return Ground(t, new Vector2(70 * HikeTerrain.TileSize + 6, 17 * HikeTerrain.TileSize));
-        }
-
-        private static Vector2 Sea(HikeTerrain t)
-        {
-            var ferris = t.Markers.First(m => m.Char == '4').Tile;
-            return new Vector2((ferris.X - 6) * HikeTerrain.TileSize, (ferris.Y + 4) * HikeTerrain.TileSize);
         }
 
         public static void Warp(World world, HikeGame game, Vector2 foot, int facing = 1)

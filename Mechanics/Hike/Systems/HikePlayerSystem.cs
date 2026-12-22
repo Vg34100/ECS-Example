@@ -255,6 +255,18 @@ namespace ECS_Base.Mechanics.Hike.Systems
                         game.Sounds.Play(HikeSound.Seed);
                         game.Save();
                         break;
+                    case HikeMarker.Bell:
+                        game.Progress.Set(HikeFlags.BellCarried);
+                        game.Toast("FOUND TANSY'S BELL");
+                        game.Sounds.Play(HikeSound.Seed);
+                        game.Save();
+                        break;
+                    case HikeMarker.Bee:
+                        game.Toast($"A LOST BEE FOLLOWS YOU ({HikeContent.BeesFound(game.Progress)} OF {HikeContent.BeesNeeded})");
+                        game.Sounds.Play(HikeSound.Coin);
+                        game.Burst(pickup.Center, new Color(250, 210, 70), 10, 50f, .5f, 0f);
+                        game.Save();
+                        break;
                     case HikeMarker.Charm:
                         game.Progress.GiveGear(HikeGear.Dash);
                         HikeWorldBuilder.SyncPlayerToProgress(world, game);
