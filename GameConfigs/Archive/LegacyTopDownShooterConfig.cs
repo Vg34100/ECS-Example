@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.TopDown.Legacy;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Camera.Components;
@@ -17,17 +18,17 @@ using ECS_Base.Mechanics.Editor.Components;
 using ECS_Base.Mechanics.Editor.Systems;
 using ECS_Base.Mechanics.Animation.Systems;
 
-namespace ECS_Base.GameConfigs.Prototypes
+namespace ECS_Base.GameConfigs.Archive
 {
     /// <summary>
-    /// Top-down shooter prototype with directional movement, aiming, and enemy tracking AI.
+    /// Archived 2026-12-21: the old top-down shooter test bed (LDtk level + in-game editor). `topdown` now starts THORNVALE.
     /// </summary>
-    public class TopDownShooterConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
+    public class LegacyTopDownShooterConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
     {
         public string Name => "Top-Down Shooter";
 
         /// <summary>Footage bot for autoplay (tools\\playtest.cmd); every bot name plays the same scripted tour.</summary>
-        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new Playtest.TopDownPlaytestBot();
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.GameConfigs.Prototypes.Playtest.TopDownPlaytestBot();
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {
@@ -45,7 +46,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ShieldSystem());
             systemManager.AddSystem(new ShieldVisualSystem());
             systemManager.AddSystem(new BowVisualSystem());
-            systemManager.AddSystem(new BombSystem(statsSystem));
+            systemManager.AddSystem(new BombSystem(statsSystem, spawnFromInput: true));
             systemManager.AddSystem(new ProjectileSystem());
             systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new MovementSystem());

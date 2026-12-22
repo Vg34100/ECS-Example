@@ -403,3 +403,31 @@ This is a short, practical record of recurring failures, their underlying cause,
 ### Health capsule (look A) had a faint grey disc behind it (2026-12-15)
 - **Cause:** not a magnet-radius indicator (nothing draws the 44 px magnet). It was the capsule's own soft glow: a 3 px hexagon band at 20% mint, 4 px outside the outline. At play size with the CRT filter it blurred into a grey disc.
 - **Fix:** look A (HexCell) draws no outer glow band; the outline, 12% fill and "+" core are unchanged. Looks B/C still have their glow rings (not the default).
+
+### Top-down: your own bombs hurt you; bombs scanned every entity for the player (2026-12-21)
+- **Symptom:** a bomb dropped by the player damaged the player; `BombSystem` walked every entity in the world each frame looking for one with input.
+- **Cause:** `BombComponent` had no owner, and the input check was a full `GetEntities()` scan with `TryGetComponent` probes.
+- **Fix:** `BombComponent.OwnerId` (blasts skip the owner and dead targets, damage measured to the target's collider center, snapshot before damaging), the input path queries `PlayerComponent + InputComponent` only, `BombSystem.Spawn(...)` for games that plant bombs themselves, a `CanDamage` filter, and a one-frame `BombBlastComponent { Fresh }` so games can react (THORNVALE opens cracked stone with it).
+- **Guardrail:** `TopDownMechanicsTests.Bomb_*`.
+
+### Top-down: arrows flew in the walk direction; one cooldown for every shooter (2026-12-21)
+- **Cause:** `ProjectileSystem` aimed with `InputComponent.Movement` and kept `_shootTimer` on the system.
+- **Fix:** per-shooter `ShooterStateComponent { Cooldown, Aim, AimLocked }`; aim = `FacingComponent`, locked while fire is held (strafe while shooting).
+- **Guardrail:** `TopDownMechanicsTests.Projectiles_FlyWhereTheShooterFaces_WithTheirOwnCooldown`.
+
+### Melee knockback pulled targets toward the attacker (2026-12-21)
+- **Cause:** `MeleeCombatSystem` pushed along (target - hitbox center); a target behind the box center (close to the attacker) was pushed back into them. This was one of the 4 known failing tests (`MeleeCombatSystem_AppliesKnockback`).
+- **Fix:** push along the swing's forward axis, bent up to 35% toward the side the target is on.
+
+### Top-down: hard-coded keys in InputSystem (2026-12-21)
+- **Fix:** `InputSystem` reads an `InputBindingMap` (`InputSystem.CreateDefaultMap()` = the old layout, so every config behaves the same); pass a map to rebind. THORNVALE has its own named actions (`TopDown/Data/TdControls`).
+
+### THORNVALE: chests opened without the item pose (2026-12-21)
+- **Cause:** `TdPlayerSystem` worked on a copy of `TdPlayerComponent` and wrote it back at the end of the frame, after `TdActions.Reward` had set the ItemGet pose on the stored component.
+- **Fix:** `Interact` re-reads the component after rewards. Same struct rule as everywhere: anything that writes a component another caller holds a copy of must be re-read.
+- **Guardrail:** `ThornvaleTests.Pipeline_ChestGivesTheItem_WithThePose`.
+
+### THORNVALE: closing a dialogue with E opened it again; shutters trapped the hero in the doorway (2026-12-21)
+- **Cause:** the E press that closed the last page was also read by `TdPlayerSystem` as a new Interact in the same frame. Edge shutters closed the moment the room spawned, while the hero still stood on the edge tile.
+- **Fix:** `TdFlowSystem` clears `InteractPressed`/`SwordPressed` after turning a page. Shutters wait (`TdSession.ShuttersPending`) until the hero's box is a full tile inside the room.
+- **Guardrail:** `ThornvaleTests.Pipeline_TalkingPagesThroughTheDialogue`, `Pipeline_EdgeShuttersWaitForTheHeroToStepIn_ThenClose`.

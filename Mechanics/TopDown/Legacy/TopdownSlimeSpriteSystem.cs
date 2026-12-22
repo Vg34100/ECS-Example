@@ -8,7 +8,7 @@ using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.IO;
 
-namespace ECS_Base.Mechanics.Rendering.Systems
+namespace ECS_Base.Mechanics.TopDown.Legacy
 {
     /// <summary>
     /// Initializes and updates slime sprite animations for top-down chaser enemies.

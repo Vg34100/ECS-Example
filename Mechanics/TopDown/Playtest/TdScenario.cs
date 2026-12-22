@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.TopDown.Data;
+using ECS_Base.Mechanics.TopDown.Systems;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.TopDown.Playtest
+{
+    /// <summary>
+    /// Footage setup from <c>--scenario</c> (keys split by '/', values use '+' and '@' because cmd splits on ; , =):
+    ///   title              stay on the title screen (the bot picks NEW GAME)
+    ///   area:ow|d1|d2|...  start area          room:X@Y     room in it       at:X@Y   local tile in the room
+    ///   items:seeds+boots+hook   hearts:N   hp:N (half hearts)   glints:N   seeds:N   keys:N   greatkey   stones:N
+    ///   tutorial           keep the first-minutes tutorial (off otherwise)
+    ///   flag:name          set a save flag (repeatable, e.g. flag:talked:elder needs no '@')
+    ///   ending             open the ending screen
+    ///   plan:step+step...  what the bot does (see <see cref="TdPlaytestBot"/>)
+    /// </summary>
+    public sealed class TdScenario
+    {
+        public bool Title;
+        public string Area;
+        public Point? Room;
+        public Point? At;
+        public readonly HashSet<string> Items = new HashSet<string>();
+        public int Hearts = -1, Health = -1, Glints = -1, Seeds = -1, Keys = -1, Stones = -1;
+        public bool GreatKey, Tutorial, Ending;
+        public readonly List<string> Flags = new List<string>();
+        public readonly List<string> Plan = new List<string>();
+        public bool Applied;
+
+        public static TdScenario Parse(string text)
+        {
+            var s = new TdScenario();
+            if (string.IsNullOrWhiteSpace(text)) return s;
+            foreach (var raw in text.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string part = raw.Trim();
+                int colon = part.IndexOf(':');
+                string key = (colon < 0 ? part : part.Substring(0, colon)).ToLowerInvariant();
+                string value = colon < 0 ? "" : part.Substring(colon + 1);
+                switch (key)
+                {
+                    case "title": s.Title = true; break;
+                    case "area": s.Area = value; break;
+                    case "room": s.Room = ParsePoint(value); break;
+                    case "at": s.At = ParsePoint(value); break;
+                    case "items": foreach (var i in value.Split('+', StringSplitOptions.RemoveEmptyEntries)) s.Items.Add(i.ToLowerInvariant()); break;
+                    case "hearts": s.Hearts = Int(value); break;
+                    case "hp": s.Health = Int(value); break;
+                    case "glints": s.Glints = Int(value); break;
+                    case "seeds": s.Seeds = Int(value); break;
+                    case "keys": s.Keys = Int(value); break;
+                    case "stones": s.Stones = Int(value); break;
+                    case "greatkey": s.GreatKey = true; break;
+                    case "tutorial": s.Tutorial = true; break;
+                    case "ending": s.Ending = true; break;
+                    case "flag": s.Flags.Add(value); break;
+                    case "plan": s.Plan.AddRange(value.Split('+', StringSplitOptions.RemoveEmptyEntries)); break;
+                }
+            }
+            return s;
+        }
+
+        private static int Int(string v) => int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 0;
+
+        private static Point? ParsePoint(string v)
+        {
+            var parts = v.Split('@');
+            if (parts.Length != 2) return null;
+            return new Point(Int(parts[0]), Int(parts[1]));
+        }
+
+        /// <summary>The save this scenario starts from.</summary>
+        public TdSave BuildSave()
+        {
+            var save = TdSave.NewGame();
+            save.TutorialDone = !Tutorial;
+            if (Items.Contains("seeds")) { save.HasSeeds = true; save.Seeds = TdTuning.SeedsStart; }
+            if (Items.Contains("boots")) save.HasBoots = true;
+            if (Items.Contains("hook")) save.HasHook = true;
+            if (Hearts > 0) save.Hearts = Hearts;
+            save.Health = Health > 0 ? Math.Min(Health, save.MaxHealth) : save.MaxHealth;
+            if (Glints >= 0) save.Glints = Glints;
+            if (Seeds >= 0) save.Seeds = Seeds;
+            if (Stones >= 0) save.Wardstones = Stones;
+            foreach (var f in Flags) save.Flags.Add(f);
+            string dungeon = Area != null && TdWorld.Areas.TryGetValue(Area, out var def) ? def.Dungeon : null;
+            if (dungeon != null)
+            {
+                if (Keys > 0) save.SmallKeys[dungeon] = Keys;
+                if (GreatKey) save.GreatKeys.Add(dungeon);
+            }
+            if (Area != null)
+            {
+                save.Area = Area;
+                var room = Room ?? new Point(0, 0);
+                var local = At ?? new Point(TdTiles.RoomW / 2, TdTiles.RoomH / 2);
+                save.TileX = room.X * TdTiles.RoomW + local.X;
+                save.TileY = room.Y * TdTiles.RoomH + local.Y;
+            }
+            return save;
+        }
+
+        public bool HasSetup => Area != null || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
+    }
+
+    /// <summary>Applies the scenario once (autoplay only: no scenario outside playtests).</summary>
+    public sealed class TdScenarioSystem
+    {
+        private readonly Func<TdScenario> _scenario;
+
+        public TdScenarioSystem(Func<TdScenario> scenario) { _scenario = scenario; }
+
+        public void Update(World world, float deltaTime)
+        {
+            var scenario = _scenario?.Invoke();
+            if (scenario == null || scenario.Applied) return;
+            var session = TdQuery.Session(world);
+            if (session == null) return;
+            scenario.Applied = true;
+            if (scenario.Title) return;
+            var save = scenario.BuildSave();
+            TdFlowSystem.StartGame(world, session, save);
+            if (scenario.Area != null)
+            {
+                // Put the hero on the nearest open tile of the requested spot.
+                var player = TdQuery.Player(world);
+                var spot = new Point(save.TileX, save.TileY);
+                var center = TdRoomSystem.NearestFloor(session, TdSession.TileCenter(spot));
+                var pos = world.GetComponent<PositionComponent>(player);
+                pos.Value = center - new Vector2(TdTuning.PlayerBox / 2f);
+                world.AddComponent(player, pos);
+                session.RoomEntrySpot = pos.Value;
+                session.AreaTitleTime = 0f;
+            }
+            if (scenario.Ending) TdFlowSystem.BeginEnding(world, session);
+            Console.WriteLine($"[thornvale] scenario applied: area={session.Area?.Id} room={session.Room}");
+        }
+    }
+}

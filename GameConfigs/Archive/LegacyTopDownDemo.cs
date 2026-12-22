@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.TopDown.Legacy;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Camera.Components;
