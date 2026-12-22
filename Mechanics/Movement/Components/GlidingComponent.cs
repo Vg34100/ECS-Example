@@ -6,6 +6,10 @@ namespace ECS_Base.Mechanics.Movement.Components
         public float MaxFallSpeed;
         public float AirSteerForce;
         public float GlideGravityScale;
+        /// <summary>Input, written by the game's input layer each frame (the system reads no devices): glide button held.</summary>
+        public bool GlideHeld;
+        /// <summary>Input: horizontal steer -1..1.</summary>
+        public float SteerX;
 
         public GlidingComponent(float maxFallSpeed = 70f, float airSteerForce = 450f, float glideGravityScale = 0.25f)
         {
@@ -13,6 +17,8 @@ namespace ECS_Base.Mechanics.Movement.Components
             MaxFallSpeed = maxFallSpeed;
             AirSteerForce = airSteerForce;
             GlideGravityScale = glideGravityScale;
+            GlideHeld = false;
+            SteerX = 0f;
         }
     }
 }

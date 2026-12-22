@@ -1,7 +1,5 @@
 using System;
-using ECS_Base.Mechanics.Input;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Platformer.Components;
@@ -10,13 +8,11 @@ using ECS_Base.Mechanics.Stats.Components;
 
 namespace ECS_Base.Mechanics.Movement.Systems
 {
+    /// <summary>Glide for the rectangle platformer kit. Reads no devices: the input layer fills GlideHeld / SteerX.</summary>
     public class GlidingSystem
     {
         public void Update(World world, float deltaTime)
         {
-            var keyboard = InputDevices.Keyboard();
-            bool jumpHeld = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up);
-
             foreach (var entity in world.Query<GlidingComponent, VelocityComponent>())
             {
                 if (!world.TryGetComponent<GlidingComponent>(entity, out var glide) ||
@@ -40,7 +36,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     hasStamina = false;
                 }
 
-                bool canGlide = !isGrounded && velocity.Value.Y >= -20f && jumpHeld && hasStamina;
+                bool canGlide = !isGrounded && velocity.Value.Y >= -20f && glide.GlideHeld && hasStamina;
 
                 if (canGlide)
                 {
@@ -61,9 +57,7 @@ namespace ECS_Base.Mechanics.Movement.Systems
                     }
 
                     // Enhanced air steering momentum
-                    float horizontalInput = 0f;
-                    if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) horizontalInput -= 1f;
-                    if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) horizontalInput += 1f;
+                    float horizontalInput = MathHelper.Clamp(glide.SteerX, -1f, 1f);
 
                     if (horizontalInput != 0f)
                     {
