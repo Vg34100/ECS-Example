@@ -137,7 +137,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     break;
                 case PipBossState.Defeated:
                     body.Velocity.X = 0f;
-                    if ((int)(boss.Timer * 10) % 2 == 0) PipWorld.Burst(world, body.Center + new Vector2(PipWorld.Rand(-20, 20), PipWorld.Rand(-12, 12)), new Color(255, 200, 90), 6, 120f, 0.5f);
+                    if ((int)(boss.Timer * 10) % 2 == 0) PipWorld.Burst(world, body.Center + new Vector2(PipWorld.Rand(world, -20, 20), PipWorld.Rand(world, -12, 12)), new Color(255, 200, 90), 6, 120f, 0.5f);
                     if (boss.Timer <= 0f && !boss.Defeated)
                     {
                         boss.Defeated = true;
@@ -214,7 +214,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
 
             // Shockwaves hurt Pip on the ground.
             if (haveHero && !h.Dead)
-                foreach (var s in world.Query<PipShockwaveComponent>())
+                foreach (var s in world.Query<PipShockwaveComponent>().ToList())
                 {
                     var wave = world.GetComponent<PipShockwaveComponent>(s);
                     var r = new Rectangle((int)wave.Position.X - 6, (int)wave.Position.Y - 10, 12, 10);

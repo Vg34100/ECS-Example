@@ -48,6 +48,13 @@ namespace ECS_Base.Mechanics.SideScroller.Data
         /// <summary>One-way tiles are ignored for this long after a down + jump drop-through.</summary>
         public float DropThroughTime;
 
+        /// <summary>
+        /// Sideways force zones (wind) shift the target run speed by acceleration x this many seconds, so a gust drifts
+        /// a standing body and slows a running one instead of being cancelled by ground friction. 0 = the force is
+        /// just added to the velocity (old behavior).
+        /// </summary>
+        public float ForceToSpeed;
+
         public static SideScrollerTuning Default => new SideScrollerTuning
         {
             RunSpeed = 150f,
@@ -56,6 +63,7 @@ namespace ECS_Base.Mechanics.SideScroller.Data
             GroundDeceleration = 1800f,
             AirAcceleration = 1100f,
             AirDeceleration = 500f,
+            ForceToSpeed = 0.12f,
 
             JumpSpeed = 350f,
             Gravity = 1100f,

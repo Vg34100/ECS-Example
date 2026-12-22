@@ -47,6 +47,8 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
             if (Math.Abs(input) < 0.2f) input = 0f;
             if (input != 0f) body.Facing = Math.Sign(input);
             float target = input * t.RunSpeed;
+            bool windSteers = t.ForceToSpeed > 0f && body.ExternalAcceleration.X != 0f;
+            if (windSteers) target += body.ExternalAcceleration.X * t.ForceToSpeed;
             float accel;
             if (input == 0f) accel = body.Grounded ? t.GroundDeceleration : t.AirDeceleration;
             else if (body.Velocity.X != 0f && Math.Sign(body.Velocity.X) != Math.Sign(input)) accel = body.Grounded ? t.TurnAcceleration : t.AirAcceleration;
@@ -124,7 +126,8 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
                 else if (body.Velocity.Y > 0f) g *= t.FallGravityMultiplier;
                 body.Velocity.Y += g * dt;
             }
-            body.Velocity += body.ExternalAcceleration * dt;
+            if (windSteers) body.Velocity.Y += body.ExternalAcceleration.Y * dt;
+            else body.Velocity += body.ExternalAcceleration * dt;
             body.ExternalAcceleration = Vector2.Zero;
 
             float maxFall = t.MaxFallSpeed;

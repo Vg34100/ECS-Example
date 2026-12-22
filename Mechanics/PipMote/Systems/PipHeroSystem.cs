@@ -28,7 +28,19 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             bool live = !_ctx.Suspended(world) && !h.Dead && !h.Frozen;
             var input = _ctx.Input;
             var intent = world.GetComponent<SideScrollerIntentComponent>(hero);
+            // Aiming Mote on the ground plants Pip's feet, so the stick / arrows only aim (turning still works).
+            bool aiming = PipWorld.TryMote(world, out _, out var moteNow) && moteNow.State == ECS_Base.Mechanics.Companion.Components.CompanionState.Aiming;
             intent.MoveX = live ? input.Move.X : 0f;
+            if (aiming && heroBody.Grounded)
+            {
+                if (intent.MoveX != 0f)
+                {
+                    var b = heroBody;
+                    b.Facing = System.Math.Sign(intent.MoveX);
+                    world.AddComponent(hero, b);
+                }
+                intent.MoveX = 0f;
+            }
             intent.JumpPressed = live && (intent.JumpPressed || input.JumpPressed);
             intent.JumpHeld = live && input.JumpHeld;
             intent.DownHeld = live && input.DownHeld;
@@ -107,7 +119,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             }
 
             // Goal
-            foreach (var g in world.Query<PipGoalComponent>())
+            foreach (var g in world.Query<PipGoalComponent>().ToList())
             {
                 var goal = world.GetComponent<PipGoalComponent>(g);
                 var area = new Rectangle(goal.Tile.X * 16 + 2, (goal.Tile.Y - 2) * 16, 12, 48);

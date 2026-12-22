@@ -144,7 +144,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         private void TryTalk(World world)
         {
             if (!PipWorld.TryHero(world, out _, out var body)) return;
-            foreach (var e in world.Query<PipNpcComponent>())
+            foreach (var e in world.Query<PipNpcComponent>().ToList())
             {
                 var npc = world.GetComponent<PipNpcComponent>(e);
                 var center = new Microsoft.Xna.Framework.Vector2(npc.Tile.X * 16 + 8, npc.Tile.Y * 16 + 8);

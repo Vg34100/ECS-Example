@@ -39,20 +39,20 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             return false;
         }
 
-        private static readonly Random Rng = new Random(11);
-        public static float Rand(float min, float max) => min + (float)Rng.NextDouble() * (max - min);
+        /// <summary>Per-world random (cosmetic effects); never a shared static, tests run worlds in parallel.</summary>
+        public static float Rand(World world, float min, float max) => min + ECS_Base.Mechanics.Core.WorldRandom.NextFloat(world) * (max - min);
 
         public static void Burst(World world, Vector2 at, Color color, int count, float speed, float life = 0.45f, float gravity = 300f, float size = 2f)
         {
             for (int i = 0; i < count; i++)
             {
-                float a = Rand(0f, MathF.PI * 2f);
-                float s = Rand(speed * 0.4f, speed);
+                float a = Rand(world, 0f, MathF.PI * 2f);
+                float s = Rand(world, speed * 0.4f, speed);
                 var e = world.CreateEntity();
                 world.AddComponent(e, new PipParticleComponent
                 {
                     Position = at, Velocity = new Vector2(MathF.Cos(a) * s, MathF.Sin(a) * s - speed * 0.3f),
-                    Life = life * Rand(0.7f, 1.1f), MaxLife = life, Color = color, Size = size, Gravity = gravity,
+                    Life = life * Rand(world, 0.7f, 1.1f), MaxLife = life, Color = color, Size = size, Gravity = gravity,
                 });
             }
         }
@@ -64,8 +64,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 var e = world.CreateEntity();
                 world.AddComponent(e, new PipParticleComponent
                 {
-                    Position = feet + new Vector2(Rand(-5f, 5f), 0f), Velocity = new Vector2(Rand(-spread, spread), Rand(-30f, -8f)),
-                    Life = 0.35f, MaxLife = 0.35f, Color = new Color(235, 225, 200), Size = Rand(1.5f, 3f), Gravity = -20f,
+                    Position = feet + new Vector2(Rand(world, -5f, 5f), 0f), Velocity = new Vector2(Rand(world, -spread, spread), Rand(world, -30f, -8f)),
+                    Life = 0.35f, MaxLife = 0.35f, Color = new Color(235, 225, 200), Size = Rand(world, 1.5f, 3f), Gravity = -20f,
                 });
             }
         }
