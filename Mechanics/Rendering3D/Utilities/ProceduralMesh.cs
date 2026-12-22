@@ -128,5 +128,46 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
 
             return (vb, ib, indices.Count / 3);
         }
-    }
+    
+        /// <summary>Cylinder of radius 0.5 and height 1 centred on the origin (Y up), with flat caps.</summary>
+        public static (VertexBuffer Vertices, IndexBuffer Indices, int TriangleCount) CreateCylinder(GraphicsDevice device, int slices = 20)
+        {
+            var vertices = new List<VertexPositionNormalTexture>();
+            var indices = new List<short>();
+            const float r = 0.5f, h = 0.5f;
+            for (int i = 0; i <= slices; i++)
+            {
+                float a = MathHelper.TwoPi * i / slices;
+                var n = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+                vertices.Add(new VertexPositionNormalTexture(new Vector3(n.X * r, -h, n.Z * r), n, new Vector2(i / (float)slices, 1)));
+                vertices.Add(new VertexPositionNormalTexture(new Vector3(n.X * r, h, n.Z * r), n, new Vector2(i / (float)slices, 0)));
+            }
+            for (int i = 0; i < slices; i++)
+            {
+                short b = (short)(i * 2);
+                indices.Add(b); indices.Add((short)(b + 1)); indices.Add((short)(b + 2));
+                indices.Add((short)(b + 1)); indices.Add((short)(b + 3)); indices.Add((short)(b + 2));
+            }
+            foreach (float y in new[] { h, -h })
+            {
+                var n = new Vector3(0f, MathF.Sign(y), 0f);
+                short centre = (short)vertices.Count;
+                vertices.Add(new VertexPositionNormalTexture(new Vector3(0f, y, 0f), n, new Vector2(.5f, .5f)));
+                for (int i = 0; i <= slices; i++)
+                {
+                    float a = MathHelper.TwoPi * i / slices;
+                    vertices.Add(new VertexPositionNormalTexture(new Vector3(MathF.Cos(a) * r, y, MathF.Sin(a) * r), n, Vector2.Zero));
+                }
+                for (int i = 0; i < slices; i++)
+                {
+                    indices.Add(centre); indices.Add((short)(centre + 1 + i)); indices.Add((short)(centre + 2 + i));
+                }
+            }
+            var vb = new VertexBuffer(device, typeof(VertexPositionNormalTexture), vertices.Count, BufferUsage.WriteOnly);
+            vb.SetData(vertices.ToArray());
+            var ib = new IndexBuffer(device, IndexElementSize.SixteenBits, indices.Count, BufferUsage.WriteOnly);
+            ib.SetData(indices.ToArray());
+            return (vb, ib, indices.Count / 3);
+        }
+}
 }
