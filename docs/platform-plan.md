@@ -74,3 +74,11 @@ pickups, gimmicks, boss, flow), presentation (renderer, HUD, menus), save, audio
 - The old prototype's enemy had patrol range 0; old prototype replaced by the new game.
 - Coin/star/enemy spawners inside the shared `LevelEntitySystem` move to `Platformer/Data/PlatformerPrefabs`; the enemy is
   renamed Walker.
+
+## Status after round 1 (2026-12-21)
+- Chapter 1 playable start to end: title, world map (home, 7 levels, badge shop), 6 gimmick levels + Thornback, ending.
+- Footage bot `Mechanics/PipMote/Playtest/PipPlaytestBot.cs` clears 1-1..1-6 and the boss (with `god`) using hint
+  characters in the level text; scenario keys `level:<id>`, `flag:N`, `open`, `seeds:N`, `badges:<mask>`, `god`,
+  `screen:map|ending`, `shop`.
+- Not done yet: tuning pass on real hands, second power-up, more enemy variety per level, sunstone placement review,
+  music mix check (only verified silent under autoplay).

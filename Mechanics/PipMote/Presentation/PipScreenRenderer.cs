@@ -55,7 +55,8 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             if (_ctx.ToastTime > 0f && !string.IsNullOrEmpty(_ctx.Toast))
             {
                 var size = _d.Measure(_ctx.Toast, 1.4f);
-                var r = new Rectangle((int)(640 - size.X / 2 - 20), 96, (int)size.X + 40, 44);
+                int toastY = _ctx.Overlay == PipOverlay.None ? 96 : 620;
+                var r = new Rectangle((int)(640 - size.X / 2 - 20), toastY, (int)size.X + 40, 44);
                 _d.Panel(r, PipPalette.PanelFill, PipPalette.Accent);
                 _d.TextCentered(_ctx.Toast, r.Center.ToVector2(), PipPalette.TextMain, 1.4f);
             }
@@ -341,9 +342,9 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 {
                     var badge = PipBadges.All[i];
                     bool worn = ModifierFlags.Has(_ctx.Save.BadgesEquipped, badge.Index);
-                    _d.Rect(row.X + 12, row.Y + 9, 22, 22, worn ? PipPalette.Accent : new Color(120, 110, 130));
-                    _d.Outline(row.X + 12, row.Y + 9, 22, 22, PipPalette.Ink, 2);
-                    for (int p = 0; p < badge.Points; p++) _d.Rect(row.X + 44 + p * 10, row.Y + 30, 6, 6, PipPalette.Accent);
+                    _d.Rect(row.X + 12, row.Y + 7, 22, 22, worn ? PipPalette.Accent : new Color(120, 110, 130));
+                    _d.Outline(row.X + 12, row.Y + 7, 22, 22, PipPalette.Ink, 2);
+                    for (int p = 0; p < badge.Points; p++) _d.Rect(row.X + 12 + p * 9, row.Y + 33, 5, 4, PipPalette.Accent);
                     _d.Text(item.Label, new Vector2(row.X + 44, row.Y + 4), col, 1.3f);
                 }
                 else _d.Text(item.Label, new Vector2(row.X + 16, row.Y + 7), col, 1.3f);
@@ -412,15 +413,17 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             for (int x = 0; x < 1280; x += 160) _d.Rect(x, 520 - 60 * MathF.Abs(MathF.Sin(x * 0.013f)), 161, 300, pal.Far);
             _d.Rect(0, 600, 1280, 120, pal.Dirt);
             _d.Rect(0, 600, 1280, 14, pal.Grass);
-            // Pip + Mote on the hill
+            // Pip + Mote on the hill, right of the menu
             float bob = MathF.Sin(t * 2f) * 3f;
-            _d.Rect(600, 548, 48, 52, PipPalette.Hero);
-            _d.Rect(604, 536, 14, 14, PipPalette.HeroEar);
-            _d.Rect(630, 536, 14, 14, PipPalette.HeroEar);
-            _d.Rect(630, 560, 7, 10, PipPalette.Ink);
-            _d.Rect(622, 576, 22, 20, PipPalette.HeroBelly);
-            _d.Dot(new Vector2(690, 520 + bob), 40f, PipPalette.MoteGlow * 0.5f);
-            _batch.Draw(_d.Pixel, new Vector2(690, 520 + bob), null, PipPalette.Mote, MathF.PI / 4f, new Vector2(0.5f), 18f, SpriteEffects.None, 0f);
+            float px = 900f;
+            _d.Rect(px, 548, 48, 52, PipPalette.Hero);
+            _d.Rect(px + 4, 536, 14, 14, PipPalette.HeroEar);
+            _d.Rect(px + 30, 536, 14, 14, PipPalette.HeroEar);
+            _d.Rect(px + 30, 560, 7, 10, PipPalette.Ink);
+            _d.Rect(px + 22, 576, 22, 20, PipPalette.HeroBelly);
+            _d.Rect(px - 20, 586, 20, 4, PipPalette.HeroEar);
+            _d.Dot(new Vector2(px + 90, 520 + bob), 40f, PipPalette.MoteGlow * 0.5f);
+            _batch.Draw(_d.Pixel, new Vector2(px + 90, 520 + bob), null, PipPalette.Mote, MathF.PI / 4f, new Vector2(0.5f), 18f, SpriteEffects.None, 0f);
 
             _d.TextCentered("PIP & MOTE", new Vector2(640, 200), PipPalette.TextMain, 5f);
             _d.TextCentered("CHAPTER 1: MOSSY VALE", new Vector2(640, 270), new Color(60, 70, 90), 1.4f, false);
@@ -526,7 +529,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             else if (id == PipMapData.Shop)
             {
                 _d.Text("BURR'S BADGES", new Vector2(r.X + 20, r.Y + 36), PipPalette.Accent, 1.5f);
-                _d.Text("Spend seeds on badges that change your moves.", new Vector2(r.X + 20, r.Y + 72), PipPalette.TextMain, 1.05f);
+                _d.Text("Badges that change your moves.", new Vector2(r.X + 20, r.Y + 72), PipPalette.TextMain, 1.05f);
             }
             else
             {
@@ -538,7 +541,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             _d.Panel(tr, PipPalette.PanelFill, PipPalette.PanelBorder);
             _d.Text($"SEEDS {_ctx.Save.Seeds}", new Vector2(tr.X + 18, tr.Y + 12), PipPalette.Seed, 1.2f);
             _d.Text($"SUNSTONES {_ctx.Save.TotalSunstones()}/21", new Vector2(tr.X + 18, tr.Y + 44), PipPalette.Sunstone, 1.2f);
-            if (_ctx.Overlay == PipOverlay.None && !_ctx.DialogueOpen) Hints(InputDeviceTracker.IsGamepad ? "STICK" : "ARROWS", "WALK", Key(PipControls.Jump), "ENTER", InputDeviceTracker.IsGamepad ? "START" : Key(PipControls.Pause), "MENU");
+            if (_ctx.Overlay == PipOverlay.None && !_ctx.DialogueOpen) Hints(InputDeviceTracker.IsGamepad ? "STICK" : "ARROWS", "WALK", Key(PipControls.Jump), "GO", InputDeviceTracker.IsGamepad ? "START" : Key(PipControls.Pause), "MENU");
         }
 
         private void DrawEnding()

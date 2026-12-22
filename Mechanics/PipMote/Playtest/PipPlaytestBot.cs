@@ -36,6 +36,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
         private float _stuckTime;
         private int _stuckX = int.MinValue, _stuckTries;
         private int _seekSwitch = -1;
+        private bool _seekThrowOnly;
         private float _lastX;
         private float _nextMenuTap;
         private int _shopSteps;
@@ -54,6 +55,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             input.ReleaseAll();
             if (ctx == null) { Apply(time, input); return; }
 
+            if (ctx.Screen == PipScreen.Ending && !ctx.DialogueOpen && ctx.ScreenTime < 8f) { Apply(time, input); return; }
             if (ctx.DialogueOpen || ctx.Overlay == PipOverlay.Results || ctx.Screen == PipScreen.Ending ||
                 (ctx.Screen == PipScreen.Level && ctx.Level != null && ctx.Level.Phase == PipLevelPhase.Intro))
             {
@@ -150,6 +152,8 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             if (h.Dead) { _waiting = false; if (_hintLevel.Theme != PipTheme.Hollow) _dir = 1; return; }
 
             var tile = new Point((int)(body.Center.X / 16), (int)(body.Center.Y / 16));
+            bool gustWait = body.Grounded && GustAgainst(world, body, _dir) && GapAhead(level.Map, body, _dir);
+            if (gustWait) { _lastHintTile = new Point(-99, -99); input.Hold(Keys.Left, false); return; }
             if (tile != _lastHintTile && _hints.TryGetValue(tile, out var hint))
             {
                 _lastHintTile = tile;
@@ -207,9 +211,10 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 else
                 {
                     var sw = FindSwitchRow(level, _seekSwitch, body);
-                    if (body.Pixel.Y - (sw + 1) * 16 <= 40) _jump.Press(time + 0.034f, 0.32f);
+                    if (!_seekThrowOnly && body.Pixel.Y - (sw + 1) * 16 <= 40) _jump.Press(time + 0.034f, 0.32f);
                     else { _up.Press(time, 0.3f); _throw.Press(time + 0.05f, 0.15f); }
                     _seekSwitch = -1;
+                    _seekThrowOnly = false;
                     _pauseMove = 0.6f;
                     move = 0;
                 }
@@ -254,7 +259,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 case PipSpawn.BotJump: if (!_jump.Busy(time)) _jump.Press(time + 0.034f, 0.32f); break;
                 case PipSpawn.BotShort: if (!_jump.Busy(time)) _jump.Press(time + 0.034f, 0.07f); break;
                 case PipSpawn.BotThrow: _throw.Press(time + 0.034f, 0.12f); _pauseMove = 0.35f; break;
-                case PipSpawn.BotThrowUp: _up.Press(time, 0.3f); _throw.Press(time + 0.05f, 0.15f); _pauseMove = 0.55f; break;
+                case PipSpawn.BotThrowUp: _seekSwitch = (int)(body.Center.X / 16); _seekThrowOnly = true; break;
                 case PipSpawn.BotWait: _waiting = true; break;
                 case PipSpawn.BotDrop: _down.Press(time, 0.25f); _jump.Press(time + 0.05f, 0.08f); break;
             }
@@ -293,7 +298,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 int near = _dir > 0 ? r.Left - lead : lead - r.Right;
                 int rise = body.Bottom - r.Top;
                 if (Math.Abs(rise) <= 2 && near >= -6 && near <= 4) { walk = true; return true; }
-                if (rise > 4 && rise <= 40 && near >= 0 && near <= 30 && Math.Abs(m.LastDelta.X) <= 2) { jump = true; return true; }
+                if (rise > 4 && rise <= 40 && near >= 0 && near <= 24 && m.LastDelta.X * _dir <= 0) { jump = true; return true; }
             }
             return false;
         }
@@ -363,6 +368,27 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             int hy = body.Bottom / 16;
             for (int y = hy - 1; y >= hy - 7; y--) if (level.Layout.At(col, y) == PipTile.Switch) return y;
             return hy - 4;
+        }
+
+        private static bool GustAgainst(World world, SideScrollerBodyComponent body, int dir)
+        {
+            foreach (var e in world.Query<ForceZoneComponent>())
+            {
+                var z = world.GetComponent<ForceZoneComponent>(e);
+                if ((z.IsOn || z.IsWarning) && z.Area.Contains(body.Center.ToPoint()) && Math.Sign(z.Acceleration.X) == -dir) return true;
+            }
+            return false;
+        }
+
+        private static bool GapAhead(SideScroller.Data.TileCollisionMap map, SideScrollerBodyComponent body, int dir)
+        {
+            int lead = dir > 0 ? body.Pixel.X + body.Box.Width : body.Pixel.X;
+            for (int dx = 4; dx <= 40; dx += 6)
+            {
+                int x = lead + dx * dir;
+                if (map.Get(x / 16, (body.Bottom + 1) / 16) == SideScroller.Data.TileCollision.Empty) return true;
+            }
+            return false;
         }
 
         private static bool CrackedAhead(PipLevelState level, SideScrollerBodyComponent body, int dir)
