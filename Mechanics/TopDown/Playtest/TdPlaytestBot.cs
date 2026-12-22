@@ -37,9 +37,36 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         private float _stuckTimer;
         private Vector2 _lastPos;
 
+        /// <summary>Default plan: a walk through the open vale (start -> village -> elder -> east road -> the cliffs' ledge).</summary>
         public static readonly string[] Tour =
         {
-            "wait@0.8", "cut", "fight", "loot", "exit@N", "go@9@4", "face@N", "talk", "wait@0.5", "exit@E", "fight", "loot", "exit@E", "fight", "wait@1",
+            "wait@0.8", "cut", "to@52@43", "to@47@34", "face@N", "talk", "wait@0.4", "to@69@32", "to@80@31", "face@N", "talk",
+            "to@100@28", "fight@6", "to@114@22", "to@102@15", "to@102@20", "to@90@32", "wait@1",
+        };
+
+        /// <summary>Gimmick lab tours (used when the scenario has gimmick:name and no plan).</summary>
+        public static readonly string[] SwapPlan =
+        {
+            "wait@0.6", "to@2@3", "face@N", "talk", "wait@0.3", "to@9@5", "face@E", "gim@0.9", "exit@E",
+            "to@26@5", "face@E", "gim@1.0", "to@36@7", "exit@S",
+            "zap@16", "fight@6", "exit@W",
+            "to@16@14", "face@W", "gim@0.9", "face@W", "gim@0.9", "zap@6", "wait@1",
+        };
+
+        public static readonly string[] HeftPlan =
+        {
+            "wait@0.6", "to@2@3", "face@N", "talk", "wait@0.3", "to@9@5", "gim@0.5", "hold@E@3.4", "gim@0.4", "exit@E",
+            "to@26@2", "hold@S@0.8", "gim@0.4", "hold@S@5@36@7", "gim@0.4", "to@36@8", "exit@S",
+            "to@34@14", "gim@0.4", "hold@W@1.6", "wait@1.2", "gim@0.4", "to@34@14", "hold@W@3.5",
+            "to@9@12@12", "gim@0.4", "fight@12", "wait@1",
+        };
+
+        public static readonly string[] BindPlan =
+        {
+            "wait@0.6", "to@2@3", "face@N", "talk", "wait@0.3", "to@6@4", "face@E", "gim@0.4", "face@E", "gim@0.9", "to@14@5", "exit@E",
+            "to@25@5", "face@E", "gim@0.4", "face@W", "gim@1.2", "to@34@1", "face@S", "gim@0.4", "face@S", "gim@1.2", "to@36@7", "exit@S",
+            "zap@16", "fight@6", "exit@W",
+            "to@17@14", "face@W", "gim@0.4", "face@W", "gim@1.2", "to@11@15", "face@W", "gim@0.4", "face@W", "gim@1.2", "wait@1",
         };
 
         public TdPlaytestBot(string name, TdScenario scenario)
@@ -47,7 +74,13 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             _name = name ?? "default";
             _scenario = scenario ?? new TdScenario();
             TdLog.Enabled = true;
-            _plan = _scenario.Plan.Count > 0 ? _scenario.Plan : new List<string>(Tour);
+            _plan = _scenario.Plan.Count > 0 ? _scenario.Plan : new List<string>(_scenario.Gimmick switch
+            {
+                Gimmicks.TdGimmick.Swap => SwapPlan,
+                Gimmicks.TdGimmick.Heft => HeftPlan,
+                Gimmicks.TdGimmick.Bind => BindPlan,
+                _ => Tour,
+            });
         }
 
         public string CurrentStep => _step < _plan.Count ? _plan[_step] : "done";
@@ -109,7 +142,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             {
                 case "wait": return _stepTime >= Arg(parts, 1, 1f);
                 case "fight":
-                    if (!AnyEnemies(world) || _stepTime > 25f) return _stepTime > 0.4f;
+                    // Enemies spawn a moment after a room scroll: give them time before calling the room clear.
+                    if (!AnyEnemies(world) || _stepTime > Arg(parts, 1, 25f)) return _stepTime > 1.2f;
                     Fight(world, session, player, input, dt, time);
                     return false;
                 case "boss":
@@ -130,6 +164,16 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     WalkTo(world, session, me, target, input, dt);
                     return false;
                 }
+                case "to":
+                {
+                    var target = TdSession.TileCenter(new Point((int)Arg(parts, 1, 10), (int)Arg(parts, 2, 5)));
+                    if (Vector2.Distance(me, target) < 4f) return true;
+                    if (_stepTime > Arg(parts, 3, 40f)) { Console.WriteLine($"[thornvale-bot] timeout {CurrentStep} at {TdSession.TileAt(me)}"); return true; }
+                    // Things in the way get the sword (bushes, grass, nearby enemies) so the route never stalls.
+                    if (NearEnemy(world, me, 22f, out var foe)) { FaceToward(input, TdQuery.Center(world, foe) - me); if (time - _lastPress > 0.3f) { input.Tap(Keys.J); _lastPress = time; } return false; }
+                    WalkTo(world, session, me, target, input, dt);
+                    return false;
+                }
                 case "exit":
                 {
                     var dir = Dir(parts.Length > 1 ? parts[1] : "E");
@@ -145,7 +189,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 {
                     if (_stepTime <= dt * 1.5f) _stairsArea = session.Area?.Id;
                     if (session.Area?.Id != _stairsArea) return true;
-                    var stairs = FindTile(session, TdTiles.Stairs);
+                    var stairs = FindTile(session, TdTiles.Stairs, me);
                     if (stairs == null || _stepTime > 10f) return true;
                     WalkTo(world, session, me, TdSession.TileCenter(stairs.Value), input, dt);
                     return false;
@@ -153,6 +197,18 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 case "face":
                     if (_stepTime < 0.06f) { Hold(input, Dir(parts.Length > 1 ? parts[1] : "S")); return false; }
                     return true;
+                case "gim": return Press(input, Keys.I, time) && _stepTime > Arg(parts, 1, 0.3f);
+                case "hold":
+                {
+                    // hold@DIR@seconds[@X@Y]: hold a direction (pushing, wading, riding the wind); stops early once tile X,Y is an open gate.
+                    if (parts.Length > 4 && session.Tile((int)Arg(parts, 3, 0), (int)Arg(parts, 4, 0)) == TdTiles.GateOpen) return true;
+                    if (_stepTime < Arg(parts, 2, 1f)) { Hold(input, Dir(parts.Length > 1 ? parts[1] : "S")); return false; }
+                    return true;
+                }
+                case "zap":
+                    if (!AnyEnemies(world) || _stepTime > Arg(parts, 1, 12f)) return _stepTime > 1.2f;
+                    Zap(world, session, player, me, input, dt, time);
+                    return false;
                 case "swing": return Press(input, Keys.J, time);
                 case "seed": return Press(input, Keys.L, time);
                 case "dash": return Press(input, Keys.K, time);
@@ -171,6 +227,49 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 }
             }
             return true;
+        }
+
+        /// <summary>
+        /// Gimmick combat for footage: line up with the nearest enemy (same row or column, 2-6 tiles away), aim and press
+        /// the gimmick (BIND skips the enemy already tied), then sword enemies that are dazed or tied up.
+        /// </summary>
+        private void Zap(World world, TdSession session, Entity player, Vector2 me, BotInput input, float dt, float time)
+        {
+            int pendingId = session.Gim.Pending.Kind == Gimmicks.TdBindEnd.Kinds.Enemy ? session.Gim.Pending.EntityId : -1;
+            Entity target = null, dazed = null;
+            float best = float.MaxValue, bestDazed = float.MaxValue;
+            foreach (var e in world.Query<TdEnemyComponent>())
+            {
+                if (world.GetComponent<TdEnemyComponent>(e).Dying) continue;
+                float d = Vector2.Distance(me, TdQuery.Center(world, e));
+                if (world.HasComponent<ECS_Base.Mechanics.Combat.Components.ActionLockComponent>(e) && d < bestDazed) { bestDazed = d; dazed = e; }
+                if (e.Id == pendingId || world.HasComponent<Gimmicks.TdPullComponent>(e)) continue;
+                if (d < best) { best = d; target = e; }
+            }
+            if (dazed != null && bestDazed < 30f)
+            {
+                FaceToward(input, TdQuery.Center(world, dazed) - me);
+                if (time - _lastPress > 0.3f) { input.Tap(Keys.J); _lastPress = time; }
+                return;
+            }
+            if (target == null) { Fight(world, session, player, input, dt, time); return; }
+            Vector2 t = TdQuery.Center(world, target);
+            Vector2 off = me - t;
+            bool rowAligned = MathF.Abs(off.Y) <= MathF.Abs(off.X);
+            float along = rowAligned ? off.X : off.Y, across = rowAligned ? off.Y : off.X;
+            if (MathF.Abs(across) < 6f && MathF.Abs(along) > 26f && MathF.Abs(along) < 100f)
+            {
+                var aim = rowAligned ? new Vector2(-MathF.Sign(along), 0) : new Vector2(0, -MathF.Sign(along));
+                Hold(input, aim);
+                if (time - _lastPress > 0.45f && session.Gim.Cooldown <= 0f) { input.Tap(Keys.I); _lastPress = time; }
+                return;
+            }
+            float keep = Math.Clamp(MathF.Abs(along), 40f, 80f) * (along < 0 ? -1f : 1f);
+            var spot = rowAligned ? new Vector2(t.X + keep, t.Y) : new Vector2(t.X, t.Y + keep);
+            var room = session.ActiveRect;
+            room.Inflate(-24, -24); // never line up outside the room (that walks you out of it)
+            spot = new Vector2(Math.Clamp(spot.X, room.Left, room.Right), Math.Clamp(spot.Y, room.Top, room.Bottom));
+            WalkTo(world, session, me, spot, input, dt);
         }
 
         private Point _exitFrom = new Point(-99, -99);
@@ -245,7 +344,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             // unstick: if not moving, sidestep
             if (Vector2.Distance(me, _lastPos) < 0.2f) _stuckTimer += dt; else _stuckTimer = 0f;
             _lastPos = me;
-            if (_stuckTimer > 0.5f) { d += new Vector2(-d.Y, d.X) * 1.5f; if (_stuckTimer > 1.2f) _stuckTimer = 0f; }
+            if (_stuckTimer > 0.5f) { d += new Vector2(-d.Y, d.X) * 1.5f; _path = null; if (_stuckTimer > 1.2f) _stuckTimer = 0f; }
             HoldVector(input, d);
         }
 
@@ -259,42 +358,65 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             if (d.Y > 0.38f) input.Hold(Keys.S, true);
         }
 
-        private static Vector2 NextWaypoint(TdSession session, Vector2 me, Vector2 target)
+        private List<Point> _path;
+        private Point _pathGoal = new Point(-999, -999);
+        private float _pathAge;
+
+        /// <summary>Next tile center on a cached BFS route (whole open map, or the room), with ledge hops.</summary>
+        private Vector2 NextWaypoint(TdSession session, Vector2 me, Vector2 target)
         {
             var start = TdSession.TileAt(me);
             var goal = TdSession.TileAt(target);
             if (start == goal) return target;
-            var room = TdSession.RoomRect(session.Room);
-            var prev = new Dictionary<Point, Point>();
+            _pathAge += 1f / 60f;
+            int at = _path?.IndexOf(start) ?? -1;
+            if (_path == null || goal != _pathGoal || _pathAge > 2f || at < 0)
+            {
+                _path = FindPath(session, start, goal);
+                _pathGoal = goal;
+                _pathAge = 0f;
+                at = 0;
+            }
+            if (_path == null || _path.Count == 0) return target;
+            if (at >= 0 && at + 1 < _path.Count) return TdSession.TileCenter(_path[at + 1]);
+            return target;
+        }
+
+        public static List<Point> FindPath(TdSession session, Point start, Point goal)
+        {
+            var bounds = session.IsOpen ? new Rectangle(0, 0, session.Width, session.Height)
+                : new Rectangle(session.Room.X * TdTiles.RoomW, session.Room.Y * TdTiles.RoomH, TdTiles.RoomW, TdTiles.RoomH);
+            var prev = new Dictionary<Point, Point> { [start] = start };
             var queue = new Queue<Point>();
             queue.Enqueue(start);
-            prev[start] = start;
-            bool found = false;
             Point[] steps = { new Point(1, 0), new Point(-1, 0), new Point(0, 1), new Point(0, -1) };
-            while (queue.Count > 0 && prev.Count < 600)
+            bool found = false;
+            while (queue.Count > 0)
             {
                 var p = queue.Dequeue();
                 if (p == goal) { found = true; break; }
-                foreach (var s in steps)
+                foreach (var st in steps)
                 {
-                    var n = new Point(p.X + s.X, p.Y + s.Y);
-                    if (prev.ContainsKey(n)) continue;
-                    var nc = TdSession.TileCenter(n);
-                    if (!room.Contains(nc) && n != goal) continue;
+                    var n = new Point(p.X + st.X, p.Y + st.Y);
+                    if (st.Y == 1 && session.Tile(n) == TdTiles.Ledge) n = new Point(n.X, n.Y + 1); // hop
+                    if (prev.ContainsKey(n) || !bounds.Contains(n)) continue;
                     char c = session.Tile(n);
                     if (n != goal && (TdTiles.BlocksPlayer(c) || c == TdTiles.Pit)) continue;
                     prev[n] = p;
                     queue.Enqueue(n);
                 }
             }
-            if (!found) return target;
-            var cur = goal;
-            while (prev[cur] != start) cur = prev[cur];
-            return TdSession.TileCenter(cur);
+            if (!found) return null;
+            var path = new List<Point>();
+            for (var cur = goal; cur != start; cur = prev[cur]) path.Add(cur);
+            path.Add(start);
+            path.Reverse();
+            return path;
         }
 
-        private static Point? FindTile(TdSession session, char tile)
+        private static Point? FindTile(TdSession session, char tile, Vector2 me)
         {
+            if (session.IsOpen) return NearestTile(session, me, c => c == tile, 200f);
             var origin = new Point(session.Room.X * TdTiles.RoomW, session.Room.Y * TdTiles.RoomH);
             for (int y = 0; y < TdTiles.RoomH; y++)
                 for (int x = 0; x < TdTiles.RoomW; x++)
@@ -304,11 +426,12 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
 
         private static Point? NearestTile(TdSession session, Vector2 me, Func<char, bool> match, float maxDistance)
         {
-            var origin = new Point(session.Room.X * TdTiles.RoomW, session.Room.Y * TdTiles.RoomH);
+            var origin = session.IsOpen ? new Point(TdSession.TileAt(me).X - 14, TdSession.TileAt(me).Y - 10) : new Point(session.Room.X * TdTiles.RoomW, session.Room.Y * TdTiles.RoomH);
+            int w = session.IsOpen ? 28 : TdTiles.RoomW, h = session.IsOpen ? 20 : TdTiles.RoomH;
             Point? best = null;
             float bestD = maxDistance * maxDistance;
-            for (int y = 0; y < TdTiles.RoomH; y++)
-                for (int x = 0; x < TdTiles.RoomW; x++)
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
                 {
                     var p = new Point(origin.X + x, origin.Y + y);
                     if (!match(session.Tile(p))) continue;
@@ -332,6 +455,19 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         }
 
         // ------------------------------------------------------------------ combat
+
+        private static bool NearEnemy(World world, Vector2 me, float radius, out Entity found)
+        {
+            found = null;
+            foreach (var e in world.Query<TdEnemyComponent>())
+            {
+                var en = world.GetComponent<TdEnemyComponent>(e);
+                if (en.Dying || en.BombOnly) continue;
+                if (world.TryGetComponent<SurfaceCycleComponent>(e, out var cy) && !cy.CanBeHit) continue;
+                if (Vector2.Distance(TdQuery.Center(world, e), me) < radius) { found = e; return true; }
+            }
+            return false;
+        }
 
         private static bool AnyEnemies(World world)
         {

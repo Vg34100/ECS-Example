@@ -77,7 +77,24 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                     else if (input.SeedsPressed && session.Save.HasSeeds) PlantSeed(world, session, player, pc, center);
                     else if (input.HookPressed && session.Save.HasHook) StartHook(ref pc, ref velocity, center);
                     else if (input.InteractPressed) Interact(world, session, player, ref pc, center);
+                    else if (move.Y > 0.6f && TryStartHop(world, session, player, ref pc, ref velocity)) { }
                     else if (move.LengthSquared() > 0.25f) PushDoors(world, session, center, move);
+                    break;
+                }
+                case TdPlayerAction.Hop:
+                {
+                    body.NoClip = true;
+                    float t = MathHelper.Clamp(pc.ActionTime / TdTuning.HopSeconds, 0f, 1f);
+                    var pos = world.GetComponent<PositionComponent>(player);
+                    pos.Value = Vector2.Lerp(pc.HopFrom, pc.HopTo, t);
+                    world.AddComponent(player, pos);
+                    velocity.Value = Vector2.Zero;
+                    if (t >= 1f)
+                    {
+                        pc.Action = TdPlayerAction.Free;
+                        body.Remainder = Vector2.Zero;
+                        TdActions.Burst(world, TdQuery.Center(world, player) + new Vector2(0, 5), TdFxKind.Dust, new Color(200, 190, 160), 4, 25f, 0.3f, 3f);
+                    }
                     break;
                 }
                 case TdPlayerAction.Sword:
@@ -138,6 +155,26 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             float angle = MathF.Atan2(v.Y, v.X);
             float snapped = MathF.Round(angle / (MathHelper.PiOver4)) * MathHelper.PiOver4;
             return new Vector2(MathF.Cos(snapped), MathF.Sin(snapped));
+        }
+
+        /// <summary>Walking south into a ledge hops down over it (one way), if the ground beyond is open.</summary>
+        public static bool TryStartHop(World world, TdSession session, Entity player, ref TdPlayerComponent pc, ref VelocityComponent velocity)
+        {
+            var box = TdQuery.Bounds(world, player);
+            int below = (box.Bottom + 2) / TdTiles.Size;
+            int left = box.Left / TdTiles.Size, right = (box.Right - 1) / TdTiles.Size;
+            for (int x = left; x <= right; x++) if (session.Tile(x, below) != TdTiles.Ledge) return false;
+            int land = below + 1;
+            for (int x = left; x <= right; x++) if (TdTiles.BlocksPlayer(session.Tile(x, land)) || session.Tile(x, land) == TdTiles.Pit) return false;
+            var pos = world.GetComponent<PositionComponent>(player).Value;
+            pc.Action = TdPlayerAction.Hop;
+            pc.ActionTime = 0f;
+            pc.Facing = Vector2.UnitY;
+            pc.HopFrom = pos;
+            pc.HopTo = new Vector2(pos.X, land * TdTiles.Size + (TdTiles.Size - TdTuning.PlayerBox) / 2f);
+            velocity.Value = Vector2.Zero;
+            TdSounds.Play(TdSounds.Dash, 0.6f, 0.2f);
+            return true;
         }
 
         private static void StartSword(World world, TdSession session, ref TdPlayerComponent pc, ref VelocityComponent velocity)

@@ -37,6 +37,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public const int SeedsMax = 15;
 
         public const float PitFallSeconds = 0.5f;
+        public const float HopSeconds = 0.34f;
+        public const float HopHeight = 9f;
         public const int PitDamage = 1;
 
         // Enemies
@@ -55,5 +57,15 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public const float ScrollSeconds = 0.55f;
         public const float FadeSeconds = 0.28f;
         public const float BannerSeconds = 3.2f;
+        public const float RegionTitleSeconds = 2.2f;
+
+        // Open overworld (round 2)
+        public const float CameraDeadZoneX = 18f, CameraDeadZoneY = 10f;
+        public const float CameraSmoothing = 8f;
+        public const float CameraRegionBlend = 0.5f;
+        /// <summary>Spawn points come alive this far outside the view (world px), and things are removed past the despawn margin.</summary>
+        public const int SpawnMargin = 40, DespawnMargin = 170;
+        /// <summary>NavigationField window around the hero (tiles), moved in steps of NavWindowSnap tiles.</summary>
+        public const int NavWindowW = 30, NavWindowH = 18, NavWindowSnap = 4;
     }
 }

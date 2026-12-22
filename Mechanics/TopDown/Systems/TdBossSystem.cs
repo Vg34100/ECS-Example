@@ -15,9 +15,11 @@ namespace ECS_Base.Mechanics.TopDown.Systems
     /// <summary>
     /// The two dungeon bosses.
     /// BRAMBLE BEETLE (Rootcellar): its horned front blocks the sword; it rears up (tell), charges in a line and stuns
-    /// itself on the wall, open from every side. A blast seed under it flips it too. Two charges in a row below half health.
+    /// itself on the wall, open from every side. A blast seed under it flips it too. Phase 2 (half health): three charges
+    /// in a row, and every wall slam shakes loose rubble (shadows first, then rocks).
     /// MIRE MOTH (Mire Temple): flies out of reach, scatters spores and calls flitters; the VINE HOOK pulls it to the
-    /// ground for a few seconds. Numbers in <see cref="TdBossTuning"/>.
+    /// ground for a few seconds. Phase 2: it marks your spot and dives at it, bursting a ring of spores when it lands
+    /// (and sits stunned for a moment). Numbers in <see cref="TdBossTuning"/>.
     /// </summary>
     public class TdBossSystem
     {
@@ -29,6 +31,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             var player = TdQuery.Player(world);
             if (player == null) return;
             bool frozen = TdQuery.Frozen(world, session);
+            if (!frozen) UpdateRubble(world, session, player, deltaTime);
             foreach (var e in world.Query<TdBossComponent, TdEnemyComponent>().ToList())
             {
                 var boss = world.GetComponent<TdBossComponent>(e);
@@ -107,7 +110,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                     {
                         boss.State = TdBossState.Windup;
                         boss.Timer = angry ? TdBossTuning.BeetleWindupAngry : TdBossTuning.BeetleWindup;
-                        boss.ChargesLeft = angry ? 2 : 1;
+                        boss.ChargesLeft = angry ? TdBossTuning.BeetleChargesAngry : 1;
                     }
                     break;
                 case TdBossState.Windup:
@@ -131,6 +134,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                         CameraShakeSystem.TriggerShake(world, 0.55f);
                         TdSounds.Play(TdSounds.Smash);
                         TdActions.Burst(world, center + boss.Direction * 12f, TdFxKind.Puff, new Color(170, 150, 120), 10, 70f, 0.5f, 4f);
+                        if (angry && body.HitWallThisFrame) DropRubble(world, session, TdBossTuning.RubblePerSlam);
                         boss.ChargesLeft--;
                         if (boss.ChargesLeft > 0)
                         {
@@ -181,7 +185,15 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                     boss.Height = MathHelper.Lerp(boss.Height, TdBossTuning.MothHeight, 4f * dt);
                     boss.ShotTimer -= dt;
                     boss.SummonTimer -= dt;
-                    if (boss.ShotTimer <= 0f)
+                    if (angry) boss.DiveTimer -= dt;
+                    if (angry && boss.DiveTimer <= 0f)
+                    {
+                        boss.State = TdBossState.DiveTell;
+                        boss.Timer = TdBossTuning.MothDiveTell;
+                        boss.Target = target;
+                        TdSounds.Play(TdSounds.Roar, 0.6f, 0.5f);
+                    }
+                    else if (boss.ShotTimer <= 0f)
                     {
                         boss.State = TdBossState.Shoot;
                         boss.Timer = TdBossTuning.MothShootTell;
@@ -220,6 +232,37 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                         boss.State = TdBossState.Fly;
                     }
                     break;
+                case TdBossState.DiveTell:
+                    // Hovers, rises a little and tracks your spot for the first half of the tell, then commits.
+                    velocity.Value *= MathF.Pow(0.01f, dt);
+                    boss.Height = MathHelper.Lerp(boss.Height, TdBossTuning.MothHeight + 8f, 4f * dt);
+                    if (boss.Timer > TdBossTuning.MothDiveTell * 0.5f) boss.Target = Vector2.Lerp(boss.Target, target, 6f * dt);
+                    if (boss.Timer <= 0f) { boss.State = TdBossState.Dive; boss.Timer = 1.2f; TdSounds.Play(TdSounds.Dash, 0.9f, -0.2f); }
+                    break;
+                case TdBossState.Dive:
+                {
+                    enemy.ContactDamage = 2;
+                    Vector2 to = boss.Target - center;
+                    float dist = to.Length();
+                    velocity.Value = dist > 1f ? to / dist * TdBossTuning.MothDiveSpeed : Vector2.Zero;
+                    boss.Height = MathHelper.Lerp(boss.Height, 0f, 6f * dt);
+                    if (dist < TdBossTuning.MothDiveSpeed * dt + 2f || boss.Timer <= 0f)
+                    {
+                        velocity.Value = Vector2.Zero;
+                        for (int i = 0; i < TdBossTuning.MothSporeRing; i++)
+                        {
+                            float a = i * MathHelper.TwoPi / TdBossTuning.MothSporeRing;
+                            TdEnemySystem.SpawnShot(world, session, center + new Vector2(0, 4), new Vector2(MathF.Cos(a), MathF.Sin(a)) * TdBossTuning.MothShotSpeed, 1, new Color(200, 230, 140), 3.5f);
+                        }
+                        CameraShakeSystem.TriggerShake(world, 0.4f);
+                        TdSounds.Play(TdSounds.Smash, 0.9f);
+                        TdActions.Ring(world, center, new Color(200, 230, 140), 30f, 0.4f);
+                        boss.State = TdBossState.Grounded;
+                        boss.Timer = TdBossTuning.MothDiveGrounded;
+                        boss.DiveTimer = TdBossTuning.MothDiveEvery;
+                    }
+                    break;
+                }
                 case TdBossState.Grounded:
                     velocity.Value = Vector2.Zero;
                     boss.Height = MathHelper.Lerp(boss.Height, 0f, 10f * dt);
@@ -232,7 +275,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                     break;
             }
             var body = world.GetComponent<TdBodyComponent>(e);
-            body.NoClip = boss.State == TdBossState.Fly || boss.State == TdBossState.Shoot;
+            body.NoClip = boss.State is TdBossState.Fly or TdBossState.Shoot or TdBossState.DiveTell or TdBossState.Dive;
             world.AddComponent(e, body);
             // Flying: out of sword reach (TdCombatSystem checks the state) and blasts pass under it (BlastCanDamage).
         }
@@ -244,7 +287,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         {
             if (!world.TryGetComponent<TdBossComponent>(e, out var boss)) return false;
             var enemy = world.GetComponent<TdEnemyComponent>(e);
-            if (enemy.Kind == TdEnemyKind.MireMoth && (boss.State == TdBossState.Fly || boss.State == TdBossState.Shoot))
+            if (enemy.Kind == TdEnemyKind.MireMoth && boss.State is TdBossState.Fly or TdBossState.Shoot or TdBossState.DiveTell)
             {
                 boss.State = TdBossState.Grounded;
                 boss.Timer = TdBossTuning.MothGrounded;
@@ -269,6 +312,45 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 boss.Timer = TdBossTuning.BeetleBlastStun;
                 world.AddComponent(e, boss);
                 TdActions.FloatText(world, TdQuery.Center(world, e) + new Vector2(0, -16), "FLIPPED", new Color(255, 220, 140));
+            }
+        }
+
+        // ------------------------------------------------------------------ rubble (beetle phase 2)
+
+        /// <summary>Drops <paramref name="count"/> rocks: one aimed at the hero, the rest at random open spots of the room.</summary>
+        public static void DropRubble(World world, TdSession session, int count)
+        {
+            var player = TdQuery.Player(world);
+            var r = WorldRandom.Get(world);
+            var room = TdSession.RoomRect(session.Room);
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 at;
+                if (i == 0 && player != null) at = TdQuery.Center(world, player);
+                else
+                {
+                    at = new Vector2(room.Left + 24 + (float)r.NextDouble() * (room.Width - 48), room.Top + 24 + (float)r.NextDouble() * (room.Height - 48));
+                    at = TdRoomSystem.NearestFloor(session, at);
+                }
+                var e = world.CreateEntity();
+                world.AddComponent(e, new TdRubbleComponent { At = at, Timer = TdBossTuning.RubbleTell + i * 0.18f, Fall = TdBossTuning.RubbleTell + i * 0.18f });
+                world.AddComponent(e, new TdRoomEntityComponent { Room = session.Room });
+            }
+        }
+
+        private static void UpdateRubble(World world, TdSession session, Entity player, float dt)
+        {
+            foreach (var e in world.Query<TdRubbleComponent>().ToList())
+            {
+                var rock = world.GetComponent<TdRubbleComponent>(e);
+                rock.Timer -= dt;
+                if (rock.Timer > 0f) { world.AddComponent(e, rock); continue; }
+                world.RemoveEntity(e);
+                TdActions.Burst(world, rock.At, TdFxKind.Puff, new Color(150, 130, 110), 8, 60f, 0.45f, 3f);
+                TdSounds.Play(TdSounds.Smash, 0.5f, 0.2f);
+                CameraShakeSystem.TriggerShake(world, 0.15f);
+                if (Vector2.Distance(TdQuery.Center(world, player), rock.At) <= TdBossTuning.RubbleRadius)
+                    TdActions.HurtPlayer(world, session, 1, rock.At);
             }
         }
 
@@ -309,5 +391,10 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         public const float MothHeight = 14f, MothShootTell = 0.6f, MothShotEvery = 2.6f, MothShotEveryAngry = 1.8f, MothShotSpeed = 78f;
         public const float MothSummonEvery = 7f, MothGrounded = 2.6f;
         public const int MothMaxFlitters = 3;
+        // phase 2
+        public const int BeetleChargesAngry = 3, RubblePerSlam = 3;
+        public const float RubbleTell = 0.9f, RubbleRadius = 11f;
+        public const float MothDiveTell = 0.9f, MothDiveSpeed = 230f, MothDiveGrounded = 1.4f, MothDiveEvery = 6.5f;
+        public const int MothSporeRing = 8;
     }
 }

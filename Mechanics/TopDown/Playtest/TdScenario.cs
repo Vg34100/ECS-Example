@@ -16,7 +16,11 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     ///   items:seeds+boots+hook   hearts:N   hp:N (half hearts)   glints:N   seeds:N   keys:N   greatkey   stones:N
     ///   tutorial           keep the first-minutes tutorial (off otherwise)
     ///   flag:name          set a save flag (repeatable, e.g. flag:talked:elder needs no '@')
+    ///   tile:X@Y           global tile of the area (open overworld)     time:N   play time so far, in minutes
     ///   ending             open the ending screen
+    ///   reveal[:N]         open map: uncover the fog (all, or the tiles left of column N)
+    ///   bosshp:N           the room's boss starts at N% health (50 or less = its second phase)
+    ///   gimmick:swap|heft|bind   turn a main-gimmick prototype on and start in its test area (unless area: is given)
     ///   plan:step+step...  what the bot does (see <see cref="TdPlaytestBot"/>)
     /// </summary>
     public sealed class TdScenario
@@ -25,12 +29,17 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public string Area;
         public Point? Room;
         public Point? At;
+        public Point? Tile;
+        public float Minutes = -1f;
         public readonly HashSet<string> Items = new HashSet<string>();
         public int Hearts = -1, Health = -1, Glints = -1, Seeds = -1, Keys = -1, Stones = -1;
         public bool GreatKey, Tutorial, Ending;
         public readonly List<string> Flags = new List<string>();
         public readonly List<string> Plan = new List<string>();
         public bool Applied;
+        public Gimmicks.TdGimmick Gimmick;
+        public int BossHealthPercent = -1;
+        public int Reveal = -1;
 
         public static TdScenario Parse(string text)
         {
@@ -48,6 +57,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     case "area": s.Area = value; break;
                     case "room": s.Room = ParsePoint(value); break;
                     case "at": s.At = ParsePoint(value); break;
+                    case "tile": s.Tile = ParsePoint(value); break;
+                    case "time": s.Minutes = float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var m) ? m : 0f; break;
                     case "items": foreach (var i in value.Split('+', StringSplitOptions.RemoveEmptyEntries)) s.Items.Add(i.ToLowerInvariant()); break;
                     case "hearts": s.Hearts = Int(value); break;
                     case "hp": s.Health = Int(value); break;
@@ -59,6 +70,12 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     case "tutorial": s.Tutorial = true; break;
                     case "ending": s.Ending = true; break;
                     case "flag": s.Flags.Add(value); break;
+                    case "reveal": s.Reveal = value == "" ? int.MaxValue : Int(value); break;
+                    case "bosshp": s.BossHealthPercent = Int(value); break;
+                    case "gimmick":
+                        s.Gimmick = Gimmicks.TdGimmickInfo.Parse(value);
+                        if (s.Area == null && s.Gimmick != Gimmicks.TdGimmick.None) s.Area = Gimmicks.TdGimmickInfo.Area(s.Gimmick);
+                        break;
                     case "plan": s.Plan.AddRange(value.Split('+', StringSplitOptions.RemoveEmptyEntries)); break;
                 }
             }
@@ -94,7 +111,21 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 if (Keys > 0) save.SmallKeys[dungeon] = Keys;
                 if (GreatKey) save.GreatKeys.Add(dungeon);
             }
-            if (Area != null)
+            if (Minutes >= 0f) save.PlaySeconds = Minutes * 60f;
+            if (Area != null && Tile.HasValue)
+            {
+                save.Area = Area;
+                save.TileX = Tile.Value.X;
+                save.TileY = Tile.Value.Y;
+            }
+            else if (Area != null && Room == null && At == null && TdWorld.Areas.TryGetValue(Area, out var lab) && lab.Prototype)
+            {
+                save.Area = Area;
+                var start = TdWorld.StartTileOf(lab);
+                save.TileX = start.X;
+                save.TileY = start.Y;
+            }
+            else if (Area != null)
             {
                 save.Area = Area;
                 var room = Room ?? new Point(0, 0);
@@ -105,7 +136,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             return save;
         }
 
-        public bool HasSetup => Area != null || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
+        public bool HasSetup => Area != null || Gimmick != Gimmicks.TdGimmick.None || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
     }
 
     /// <summary>Applies the scenario once (autoplay only: no scenario outside playtests).</summary>
@@ -136,7 +167,21 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 world.AddComponent(player, pos);
                 session.RoomEntrySpot = pos.Value;
                 session.AreaTitleTime = 0f;
+                ECS_Base.Mechanics.Camera.Systems.FollowCameraSystem.SnapAll(world);
             }
+            if (scenario.Reveal > 0 && session.Seen != null)
+            {
+                session.Seen.Reveal(0, 0, Math.Min(session.Width, scenario.Reveal) * TdTiles.Size, session.Height * TdTiles.Size);
+                session.StoreSeen();
+            }
+            if (scenario.BossHealthPercent > 0)
+                foreach (var boss in world.Query<Components.TdBossComponent, ECS_Base.Mechanics.Stats.Components.StatsComponent>())
+                {
+                    var stats = world.GetComponent<ECS_Base.Mechanics.Stats.Components.StatsComponent>(boss);
+                    stats.Health = Math.Max(1f, stats.MaxHealth * scenario.BossHealthPercent / 100f);
+                    world.AddComponent(boss, stats);
+                }
+            if (scenario.Gimmick != Gimmicks.TdGimmick.None) Gimmicks.TdGimmickSystem.Activate(world, session, scenario.Gimmick);
             if (scenario.Ending) TdFlowSystem.BeginEnding(world, session);
             Console.WriteLine($"[thornvale] scenario applied: area={session.Area?.Id} room={session.Room}");
         }
