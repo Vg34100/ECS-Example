@@ -1,150 +1,106 @@
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
+using System;
+using System.Collections.Generic;
+using ECS_Base.Mechanics.Audio.Music;
+using ECS_Base.Mechanics.Audio.Systems;
 using ECS_Base.Mechanics.Core;
-using ECS_Base.Mechanics.Camera.Components;
-using ECS_Base.Mechanics.Camera.Systems;
-using ECS_Base.Mechanics.Collision.Components;
-using ECS_Base.Mechanics.Collision.Systems;
-using ECS_Base.Mechanics.Input.Systems;
-using ECS_Base.Mechanics.Input.Components;
-using ECS_Base.Mechanics.Movement.Components;
-using ECS_Base.Mechanics.Movement.Systems;
-using ECS_Base.Mechanics.Platformer.Components;
-using ECS_Base.Mechanics.Platformer.Systems;
-using ECS_Base.Mechanics.PlayerController.Components;
-using ECS_Base.Mechanics.PlayerController.Systems;
-using ECS_Base.Mechanics.Rendering.Components;
-using ECS_Base.Mechanics.Rendering.Systems;
-using ECS_Base.Mechanics.Particles.Systems;
-using ECS_Base.Mechanics.Interactive.Systems;
-using ECS_Base.Mechanics.Stats.Components;
-using ECS_Base.Mechanics.Stats.Systems;
-using ECS_Base.Mechanics.Dialogue.Systems;
+using ECS_Base.Mechanics.Hike;
 using ECS_Base.Mechanics.Hike.Data;
+using ECS_Base.Mechanics.Hike.Playtest;
 using ECS_Base.Mechanics.Hike.Presentation;
+using ECS_Base.Mechanics.Hike.Systems;
+using ECS_Base.Mechanics.Input;
+using ECS_Base.Mechanics.Rendering;
+using ECS_Base.Mechanics.Tutorial.Systems;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace ECS_Base.GameConfigs.Prototypes
 {
     /// <summary>
-    /// Vector Hike Prototype & Master 25-Feature Test Platformer Engine.
-    /// Standalone Main Menu scene that loads the 10-Sector test mountain world on demand.
+    /// HIGHPINE: a cozy open-world platformer on a small island mountain (configs "hike" / "short-hike").
+    /// All game code lives in Mechanics/Hike; this file only wires the pipeline and handles title / new game /
+    /// continue / quit requests by rebuilding the world.
     /// </summary>
-    public class HikeConfig : IGameConfig, ECS_Base.Mechanics.Playtest.IPlaytestable
+    public class HikeConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IMusicShowcase
     {
-        public string Name => "Vector Hike";
+        public string Name => "Highpine";
+        public string Title => HikeContent.Title;
+        public string SaveFolder => "Highpine";
+        public string[] LegacySaveFiles => Array.Empty<string>();
 
-        /// <summary>Footage bot for autoplay (tools\\playtest.cmd); every bot name plays the same scripted tour.</summary>
-        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.Hike.Playtest.HikePlaytestBot();
-        private static bool _worldInitialized = false;
+        /// <summary>--render-music &lt;dir&gt;: each track for three loops (trailer and listening).</summary>
+        public IReadOnlyList<MusicTrack> MusicTracks => HikeMusic.All;
+        public IReadOnlyList<MusicShowcaseRender> MusicShowcase => new[]
+        {
+            MusicShowcaseRender.Loop("highpine-trail.wav", HikeMusic.All[0], .6f, 3),
+            MusicShowcaseRender.Loop("highpine-cave.wav", HikeMusic.All[1], .6f, 3),
+            MusicShowcaseRender.Loop("highpine-summit.wav", HikeMusic.All[2], .6f, 3),
+        };
+
+        private HikeStart _next = HikeStart.Title;
+        private HikeScenario _scenario;
+        private Game1 _game;
+
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario)
+        {
+            _scenario = HikeScenario.Parse(scenario);
+            if (_scenario.SkipTitle) _next = HikeStart.NewGame;
+            return new HikePlaytestBot(name, _scenario);
+        }
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {
-            _worldInitialized = false;
-            HikeGameState.CurrentMode = HikeGameMode.MainMenu;
+            _game = game;
+            RenderResolution.Enabled = true;
+            RenderResolution.UiSampler = RenderResolution.ForceOff ? SamplerState.PointClamp : SamplerState.LinearClamp;
+            game.EnableDisplayOptions();
 
-            var physicsSystem = new PlatformerPhysicsSystem();
+            var store = new HikeFileStore();
+            var start = _next;
+            _next = HikeStart.Title;
+            var hike = HikeSession.Build(world, store, start);
+            hike.Autoplay = InputDevices.Override != null;
+            if (start != HikeStart.Title) _scenario?.Apply(world, hike);
+            if (hike.Settings.Fullscreen != game.IsFullscreen && !hike.Autoplay) game.SetFullscreen(hike.Settings.Fullscreen);
 
-            var cameraSystem = new CameraSystem(new Vector2(
-                game.GraphicsDeviceManager.PreferredBackBufferWidth,
-                game.GraphicsDeviceManager.PreferredBackBufferHeight
-            ));
-            systemManager.AddSystem(cameraSystem);
-            game.CameraSystem = cameraSystem;
+            var font = game.Content.Load<SpriteFont>("Default");
+            var tutorial = new TutorialSequenceSystem(HikeTutorial.Steps(), HikeTutorial.Suspended, null, HikeTutorial.Finished);
 
-            // Decoupled Movement & Traversal Systems pipeline
-            systemManager.AddSystem(new InputSystem());
-            systemManager.AddSystem(new PlayerControllerSystem());
-            systemManager.AddSystem(physicsSystem);
-            systemManager.AddSystem(new GlidingSystem());
-            systemManager.AddSystem(new WallClimbSystem());
-            systemManager.AddSystem(new AirDashSystem());
-            systemManager.AddSystem(new GroundPoundSystem());
-            systemManager.AddSystem(new SlopeSurfingSystem());
-            systemManager.AddSystem(new TetherSystem(game.GraphicsDevice, cameraSystem));
-            systemManager.AddSystem(new WindZoneSystem(game.GraphicsDevice, cameraSystem));
-            systemManager.AddSystem(new GravityZoneSystem());
-            systemManager.AddSystem(new CampfireSystem());
-            systemManager.AddSystem(new FeatherPickupSystem());
-
-            // Interactive Environment ECS Systems
-            systemManager.AddSystem(new CrumblingPlatformSystem());
-            systemManager.AddSystem(new ConveyorBeltSystem());
-            systemManager.AddSystem(new PhasePlatformSystem());
-            systemManager.AddSystem(new SeesawPulleySystem());
-            systemManager.AddSystem(new PushableBlockSystem());
-            systemManager.AddSystem(new WeightSwitchSystem());
-            systemManager.AddSystem(new WaterOrbSystem());
-            systemManager.AddSystem(new StalactiteSystem());
-            systemManager.AddSystem(new BreakableWallSystem());
-
-            systemManager.AddSystem(new MovementSystem());
-            systemManager.AddSystem(new AvatarRotationSystem());
-            systemManager.AddSystem(new StaminaSystem());
-            systemManager.AddSystem(new DialogueSystem());
-            systemManager.AddSystem(new SonarPulseSystem(game.GraphicsDevice, cameraSystem));
-            systemManager.AddSystem(new HikeParticleSystem(game.GraphicsDevice, cameraSystem));
-            systemManager.AddSystem(new CameraShakeSystem());
-
-            var collisionSystem = new CollisionSystem();
-            systemManager.AddSystem(collisionSystem);
-            game.CollisionSystem = collisionSystem;
-
-            systemManager.AddSystem(new ParallaxBackgroundSystem(game.GraphicsDevice, cameraSystem));
-
-            // Camera entity
-            var camera = world.CreateEntity();
-            world.AddComponent(camera, new CameraComponent(
-                initialPosition: new Vector2(400, 500),
-                lagFactor: 0.12f,
-                offset: Vector2.Zero,
-                zoom: 1.15f,
-                dampeningThreshold: 2f
-            ));
-            world.AddComponent(camera, new CameraShakeComponent(maxOffset: 16f, decayRate: 2.5f));
-            // Hike's dynamic zoom (wide on fast launches / the summit, close in the crystal cavern): opt-in per camera.
-            world.AddComponent(camera, CameraAutoZoomComponent.Hike);
-
-            // Register UI & Presentation Systems
-            SpriteFont font = null;
-            try { font = game.Content.Load<SpriteFont>("Default"); } catch { }
-
-            systemManager.AddSystem(new HikePresentationSystem(game.GraphicsDevice, font, cameraSystem));
-            systemManager.AddSystem(new DialoguePresentationSystem(game.GraphicsDevice, font));
-            systemManager.AddSystem(new SummitVictorySystem(game.GraphicsDevice, font));
+            systemManager.AddSystem(new InputDeviceTrackerSystem());
+            systemManager.AddSystem(new HikeFlowSystem { SetFullscreen = game.SetFullscreen, IsFullscreen = () => game.IsFullscreen });
+            systemManager.AddSystem(new RequestSystem(this));
+            systemManager.AddSystem(new HikePlayerSystem());
+            systemManager.AddSystem(new HikeCritterSystem());
+            systemManager.AddSystem(tutorial);
+            systemManager.AddSystem(new HikeCameraSystem());
+            systemManager.AddSystem(new ProceduralMusicSystem(HikeSession.Music, () => HikeGame.Of(world) is { } g ? g.Settings.Master * g.Settings.Music : 0f));
+            systemManager.AddSystem(new HikeWorldRenderSystem(game.GraphicsDevice));
+            systemManager.AddSystem(new HikeUiRenderSystem(game.GraphicsDevice, font, tutorial));
         }
 
-        public static void LoadTestGymWorld(World world)
+        private void Handle(HikeGame hike)
         {
-            if (_worldInitialized) return;
-            _worldInitialized = true;
+            var request = hike.Request;
+            hike.Request = HikeRequest.None;
+            switch (request)
+            {
+                case HikeRequest.NewGame: _next = HikeStart.NewGame; _game.RequestRestart(); break;
+                case HikeRequest.Continue: _next = HikeStart.Continue; _game.RequestRestart(); break;
+                case HikeRequest.ToTitle: _next = HikeStart.Title; _game.RequestRestart(); break;
+                case HikeRequest.Quit: _game.Exit(); break;
+            }
+        }
 
-            // Player (Vector Hiker Avatar with Air Jumps Enabled!)
-            var player = world.CreateEntity();
-            world.AddComponent(player, new PositionComponent(40, 620));
-            world.AddComponent(player, new VelocityComponent(0f, 0f));
-            world.AddComponent(player, new InputComponent());
-            world.AddComponent(player, new PlayerComponent(moveSpeed: 240f, jumpForce: 520f));
-            world.AddComponent(player, new CameraTargetComponent(true));
+        /// <summary>Turns the flow's requests (new game, continue, title, quit) into world rebuilds.</summary>
+        private sealed class RequestSystem : IRealtimeSystem, IAlwaysUpdateSystem
+        {
+            private readonly HikeConfig _config;
+            public RequestSystem(HikeConfig config) { _config = config; }
 
-            var phys = new PlatformerPhysicsComponent(340f, 1100f);
-            phys.MaxAirJumps = 2;
-            phys.AirJumpsRemaining = 2;
-            world.AddComponent(player, phys);
-
-            world.AddComponent(player, new GroundedComponent(false));
-            world.AddComponent(player, new ColliderComponent(new Rectangle(0, 0, 24, 32), ColliderComponent.ColliderType.Dynamic));
-
-            // Reusable Capabilities
-            world.AddComponent(player, new GlidingComponent(maxFallSpeed: 70f, airSteerForce: 460f));
-            world.AddComponent(player, new WallClimbComponent(climbSpeed: 115f, staminaCostPerSecond: 0.85f));
-            world.AddComponent(player, new AirDashComponent(dashSpeed: 540f, dashDuration: 0.18f));
-            world.AddComponent(player, new GroundPoundComponent(slamSpeed: 600f, impactRadius: 85f));
-            world.AddComponent(player, new SlopeSurfingComponent(surfSpeedBoost: 1.6f));
-            world.AddComponent(player, new AvatarRotationComponent(rotationSpeed: 12f));
-            world.AddComponent(player, new StaminaComponent(segmentCount: 2, staminaPerSegment: 1.5f, rechargeRate: 4.0f));
-
-            // Generate 10-Sector Mountain World
-            HikeGeneratorSystem.GenerateVectorMountain(world);
+            public void Update(World world, float dt)
+            {
+                var hike = HikeGame.Of(world);
+                if (hike != null && hike.Request != HikeRequest.None) _config.Handle(hike);
+            }
         }
     }
 }
