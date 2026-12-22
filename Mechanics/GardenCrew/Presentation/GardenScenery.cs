@@ -39,7 +39,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 case GardenSurface.Soil: return new TerrainCellLook(GardenAtlas.Soil, C(.9f, .9f, .95f), rot);
                 case GardenSurface.Rock: return new TerrainCellLook(patch > .25f ? GardenAtlas.RockWarm : GardenAtlas.Rock, C(.95f, .93f, .9f), rot);
                 case GardenSurface.Gravel: return new TerrainCellLook(GardenAtlas.Grass, C(1.02f + patch * .04f, .96f, .74f), rot);
-                case GardenSurface.Concrete: return new TerrainCellLook(GardenAtlas.Stone, C(1f, 1f, 1f), rot);
+                case GardenSurface.Concrete: return new TerrainCellLook(GardenAtlas.Rock, C(1.08f, 1.06f, 1.02f), rot);
                 case GardenSurface.Planks: return new TerrainCellLook(GardenAtlas.Plank, C(.85f, .82f, .8f), 0);
                 case GardenSurface.Moss: return new TerrainCellLook(GardenAtlas.Grass, C(.86f, 1f, .7f), rot);
                 case GardenSurface.Clover: return new TerrainCellLook(GardenAtlas.Clover, C(1f, 1f, 1f), rot);

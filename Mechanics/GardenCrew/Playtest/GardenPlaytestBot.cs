@@ -134,7 +134,13 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
             var kp = world.GetComponent<Transform3DComponent>(keeper).Position;
             var leader = world.GetComponent<SquadLeaderComponent>(keeper);
             if (time < 1.2f) { Aim(world, input, kp + new Vector3(0f, 0f, -3f)); return; }
-            if (_mode == "vista") { input.Hold(GardenControls.Map, GardenControls.TurnRight, true); Aim(world, input, kp + new Vector3(0f, 0f, -3f)); return; }
+            if (_mode == "vista")
+            {
+                // A slow pan: the turn key held one frame in five.
+                input.Hold(GardenControls.Map, GardenControls.TurnRight, ((int)(time * 60f)) % 5 == 0);
+                Aim(world, input, kp + SquadRules.Forward(GardenInputSystem.CameraYaw(world)) * 3f);
+                return;
+            }
             if (_mode == "camera") { CameraTour(world, time, input, kp); return; }
             if (_mode == "map")
             {
