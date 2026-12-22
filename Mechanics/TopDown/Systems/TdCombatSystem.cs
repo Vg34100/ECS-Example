@@ -123,7 +123,18 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             if (enemy.BombOnly) { reason = "bomb"; return true; }
             if (enemy.Kind == TdEnemyKind.MireMoth && world.TryGetComponent<TdBossComponent>(e, out var moth) && moth.State != TdBossState.Grounded) { reason = "high"; return true; }
             if (enemy.Kind == TdEnemyKind.BrambleBeetle && world.TryGetComponent<TdBossComponent>(e, out var beetle) && beetle.State == TdBossState.Stunned) return false;
-            if (world.TryGetComponent<FrontGuardComponent>(e, out var guard) && !world.HasComponent<ActionLockComponent>(e) && FrontGuard.Blocks(guard, hitDir)) { reason = "shield"; return true; }
+            if (world.TryGetComponent<FrontGuardComponent>(e, out var guard) && !world.HasComponent<ActionLockComponent>(e) && FrontGuard.Blocks(guard, hitDir))
+            {
+                if (Gimmicks.TdGimmickSystem.IsStone(world))
+                {
+                    // HEFT prototype: a stone swing breaks through the shield and staggers it.
+                    world.AddComponent(e, new ActionLockComponent(Gimmicks.TdGimmickInfo.StoneGuardBreakStun));
+                    TdActions.FloatText(world, TdQuery.Center(world, e) + new Vector2(0, -10), "GUARD BROKEN", new Color(220, 220, 230));
+                    return false;
+                }
+                reason = "shield";
+                return true;
+            }
             return false;
         }
 

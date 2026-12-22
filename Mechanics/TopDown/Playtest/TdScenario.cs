@@ -18,6 +18,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     ///   flag:name          set a save flag (repeatable, e.g. flag:talked:elder needs no '@')
     ///   tile:X@Y           global tile of the area (open overworld)     time:N   play time so far, in minutes
     ///   ending             open the ending screen
+    ///   gimmick:swap|heft|bind   turn a main-gimmick prototype on and start in its test area (unless area: is given)
     ///   plan:step+step...  what the bot does (see <see cref="TdPlaytestBot"/>)
     /// </summary>
     public sealed class TdScenario
@@ -34,6 +35,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public readonly List<string> Flags = new List<string>();
         public readonly List<string> Plan = new List<string>();
         public bool Applied;
+        public Gimmicks.TdGimmick Gimmick;
 
         public static TdScenario Parse(string text)
         {
@@ -64,6 +66,10 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     case "tutorial": s.Tutorial = true; break;
                     case "ending": s.Ending = true; break;
                     case "flag": s.Flags.Add(value); break;
+                    case "gimmick":
+                        s.Gimmick = Gimmicks.TdGimmickInfo.Parse(value);
+                        if (s.Area == null && s.Gimmick != Gimmicks.TdGimmick.None) s.Area = Gimmicks.TdGimmickInfo.Area(s.Gimmick);
+                        break;
                     case "plan": s.Plan.AddRange(value.Split('+', StringSplitOptions.RemoveEmptyEntries)); break;
                 }
             }
@@ -106,6 +112,13 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 save.TileX = Tile.Value.X;
                 save.TileY = Tile.Value.Y;
             }
+            else if (Area != null && Room == null && At == null && TdWorld.Areas.TryGetValue(Area, out var lab) && lab.Prototype)
+            {
+                save.Area = Area;
+                var start = TdWorld.StartTileOf(lab);
+                save.TileX = start.X;
+                save.TileY = start.Y;
+            }
             else if (Area != null)
             {
                 save.Area = Area;
@@ -117,7 +130,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             return save;
         }
 
-        public bool HasSetup => Area != null || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
+        public bool HasSetup => Area != null || Gimmick != Gimmicks.TdGimmick.None || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
     }
 
     /// <summary>Applies the scenario once (autoplay only: no scenario outside playtests).</summary>
@@ -150,6 +163,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 session.AreaTitleTime = 0f;
                 ECS_Base.Mechanics.Camera.Systems.FollowCameraSystem.SnapAll(world);
             }
+            if (scenario.Gimmick != Gimmicks.TdGimmick.None) Gimmicks.TdGimmickSystem.Activate(world, session, scenario.Gimmick);
             if (scenario.Ending) TdFlowSystem.BeginEnding(world, session);
             Console.WriteLine($"[thornvale] scenario applied: area={session.Area?.Id} room={session.Room}");
         }

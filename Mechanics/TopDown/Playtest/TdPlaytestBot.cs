@@ -44,12 +44,43 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             "to@100@28", "fight@6", "to@114@22", "to@102@15", "to@102@20", "to@90@32", "wait@1",
         };
 
+        /// <summary>Gimmick lab tours (used when the scenario has gimmick:name and no plan).</summary>
+        public static readonly string[] SwapPlan =
+        {
+            "wait@0.6", "to@2@3", "face@N", "talk", "wait@0.3", "to@9@5", "face@E", "gim@0.9", "exit@E",
+            "to@26@5", "face@E", "gim@1.0", "to@36@7", "exit@S",
+            "zap@16", "fight@6", "exit@W",
+            "to@16@14", "face@W", "gim@0.9", "face@W", "gim@0.9", "zap@6", "wait@1",
+        };
+
+        public static readonly string[] HeftPlan =
+        {
+            "wait@0.6", "to@2@3", "face@N", "talk", "wait@0.3", "to@9@5", "gim@0.5", "hold@E@3.4", "gim@0.4", "exit@E",
+            "to@26@2", "hold@S@0.8", "gim@0.4", "hold@S@5@36@7", "gim@0.4", "to@36@8", "exit@S",
+            "to@34@14", "gim@0.4", "hold@W@1.6", "wait@1.2", "gim@0.4", "to@34@14", "hold@W@3.5",
+            "to@9@12@12", "gim@0.4", "fight@12", "wait@1",
+        };
+
+        public static readonly string[] BindPlan =
+        {
+            "wait@0.6", "to@2@3", "face@N", "talk", "wait@0.3", "to@6@4", "face@E", "gim@0.4", "face@E", "gim@0.9", "to@14@5", "exit@E",
+            "to@25@5", "face@E", "gim@0.4", "face@W", "gim@1.2", "to@34@1", "face@S", "gim@0.4", "face@S", "gim@1.2", "to@36@7", "exit@S",
+            "zap@16", "fight@6", "exit@W",
+            "to@17@14", "face@W", "gim@0.4", "face@W", "gim@1.2", "to@11@15", "face@W", "gim@0.4", "face@W", "gim@1.2", "wait@1",
+        };
+
         public TdPlaytestBot(string name, TdScenario scenario)
         {
             _name = name ?? "default";
             _scenario = scenario ?? new TdScenario();
             TdLog.Enabled = true;
-            _plan = _scenario.Plan.Count > 0 ? _scenario.Plan : new List<string>(Tour);
+            _plan = _scenario.Plan.Count > 0 ? _scenario.Plan : new List<string>(_scenario.Gimmick switch
+            {
+                Gimmicks.TdGimmick.Swap => SwapPlan,
+                Gimmicks.TdGimmick.Heft => HeftPlan,
+                Gimmicks.TdGimmick.Bind => BindPlan,
+                _ => Tour,
+            });
         }
 
         public string CurrentStep => _step < _plan.Count ? _plan[_step] : "done";
@@ -111,7 +142,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             {
                 case "wait": return _stepTime >= Arg(parts, 1, 1f);
                 case "fight":
-                    if (!AnyEnemies(world) || _stepTime > Arg(parts, 1, 25f)) return _stepTime > 0.4f;
+                    // Enemies spawn a moment after a room scroll: give them time before calling the room clear.
+                    if (!AnyEnemies(world) || _stepTime > Arg(parts, 1, 25f)) return _stepTime > 1.2f;
                     Fight(world, session, player, input, dt, time);
                     return false;
                 case "boss":
@@ -165,6 +197,18 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 case "face":
                     if (_stepTime < 0.06f) { Hold(input, Dir(parts.Length > 1 ? parts[1] : "S")); return false; }
                     return true;
+                case "gim": return Press(input, Keys.I, time) && _stepTime > Arg(parts, 1, 0.3f);
+                case "hold":
+                {
+                    // hold@DIR@seconds[@X@Y]: hold a direction (pushing, wading, riding the wind); stops early once tile X,Y is an open gate.
+                    if (parts.Length > 4 && session.Tile((int)Arg(parts, 3, 0), (int)Arg(parts, 4, 0)) == TdTiles.GateOpen) return true;
+                    if (_stepTime < Arg(parts, 2, 1f)) { Hold(input, Dir(parts.Length > 1 ? parts[1] : "S")); return false; }
+                    return true;
+                }
+                case "zap":
+                    if (!AnyEnemies(world) || _stepTime > Arg(parts, 1, 12f)) return _stepTime > 1.2f;
+                    Zap(world, session, player, me, input, dt, time);
+                    return false;
                 case "swing": return Press(input, Keys.J, time);
                 case "seed": return Press(input, Keys.L, time);
                 case "dash": return Press(input, Keys.K, time);
@@ -183,6 +227,49 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 }
             }
             return true;
+        }
+
+        /// <summary>
+        /// Gimmick combat for footage: line up with the nearest enemy (same row or column, 2-6 tiles away), aim and press
+        /// the gimmick (BIND skips the enemy already tied), then sword enemies that are dazed or tied up.
+        /// </summary>
+        private void Zap(World world, TdSession session, Entity player, Vector2 me, BotInput input, float dt, float time)
+        {
+            int pendingId = session.Gim.Pending.Kind == Gimmicks.TdBindEnd.Kinds.Enemy ? session.Gim.Pending.EntityId : -1;
+            Entity target = null, dazed = null;
+            float best = float.MaxValue, bestDazed = float.MaxValue;
+            foreach (var e in world.Query<TdEnemyComponent>())
+            {
+                if (world.GetComponent<TdEnemyComponent>(e).Dying) continue;
+                float d = Vector2.Distance(me, TdQuery.Center(world, e));
+                if (world.HasComponent<ECS_Base.Mechanics.Combat.Components.ActionLockComponent>(e) && d < bestDazed) { bestDazed = d; dazed = e; }
+                if (e.Id == pendingId || world.HasComponent<Gimmicks.TdPullComponent>(e)) continue;
+                if (d < best) { best = d; target = e; }
+            }
+            if (dazed != null && bestDazed < 30f)
+            {
+                FaceToward(input, TdQuery.Center(world, dazed) - me);
+                if (time - _lastPress > 0.3f) { input.Tap(Keys.J); _lastPress = time; }
+                return;
+            }
+            if (target == null) { Fight(world, session, player, input, dt, time); return; }
+            Vector2 t = TdQuery.Center(world, target);
+            Vector2 off = me - t;
+            bool rowAligned = MathF.Abs(off.Y) <= MathF.Abs(off.X);
+            float along = rowAligned ? off.X : off.Y, across = rowAligned ? off.Y : off.X;
+            if (MathF.Abs(across) < 6f && MathF.Abs(along) > 26f && MathF.Abs(along) < 100f)
+            {
+                var aim = rowAligned ? new Vector2(-MathF.Sign(along), 0) : new Vector2(0, -MathF.Sign(along));
+                Hold(input, aim);
+                if (time - _lastPress > 0.45f && session.Gim.Cooldown <= 0f) { input.Tap(Keys.I); _lastPress = time; }
+                return;
+            }
+            float keep = Math.Clamp(MathF.Abs(along), 40f, 80f) * (along < 0 ? -1f : 1f);
+            var spot = rowAligned ? new Vector2(t.X + keep, t.Y) : new Vector2(t.X, t.Y + keep);
+            var room = session.ActiveRect;
+            room.Inflate(-24, -24); // never line up outside the room (that walks you out of it)
+            spot = new Vector2(Math.Clamp(spot.X, room.Left, room.Right), Math.Clamp(spot.Y, room.Top, room.Bottom));
+            WalkTo(world, session, me, spot, input, dt);
         }
 
         private Point _exitFrom = new Point(-99, -99);

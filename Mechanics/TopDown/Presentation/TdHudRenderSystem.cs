@@ -176,6 +176,18 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 DrawIconScaled(icon, new Vector2(sx + 44, 30), 2.5f);
                 TextCentered($"{TdControls.Prompt(action)}", sx + 44, 46, Gold, 0.85f);
             }
+            if (session.Gimmick != Gimmicks.TdGimmick.None)
+            {
+                // Prototype verb: name (HEFT shows the current weight) and its button.
+                sx -= 116;
+                var violet = new Color(200, 170, 255);
+                _p.Rect(sx, 8, 108, 62, new Color(44, 34, 60));
+                _p.Outline(sx, 8, 108, 62, violet, 2f);
+                string name = session.Gimmick == Gimmicks.TdGimmick.Heft ? (session.HeroWadesWater ? "STONE" : "FEATHER") : Gimmicks.TdGimmickInfo.Name(session.Gimmick);
+                TextCentered(name, sx + 54, 18, violet, 1f);
+                if (session.Gimmick == Gimmicks.TdGimmick.Bind && session.Gim.Pending.IsSet) TextCentered("TIED: 1", sx + 54, 34, new Color(150, 230, 120), 0.7f);
+                TextCentered($"{TdControls.Prompt(TdControls.Gimmick)}", sx + 54, 48, Gold, 0.85f);
+            }
             Slot("HOOK", TdControls.Hook, "hook", save.HasHook);
             Slot("DASH", TdControls.Dash, "boots", save.HasBoots);
             Slot("SEEDS", TdControls.Seeds, "seeds", save.HasSeeds);

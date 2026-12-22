@@ -140,6 +140,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             save.Hearts = Math.Clamp(save.Hearts, 1, 20);
             save.Health = Math.Clamp(save.Health, 1, save.MaxHealth);
             if (string.IsNullOrEmpty(save.Area)) save.Area = TdWorld.StartArea;
+            if (TdWorld.Areas.TryGetValue(save.Area, out var area) && area.Prototype) { save.Area = TdWorld.StartArea; save.TileX = -1; save.TileY = -1; } // gimmick labs are not saved places
             Migrate(save);
             return save;
         }

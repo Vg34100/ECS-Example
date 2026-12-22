@@ -110,6 +110,14 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public const int SeenCell = 4;
 
         public bool IsOpen => Area?.Open == true;
+
+        // ---------------------------------------------------------------- gimmick prototypes (round 2)
+        public readonly Gimmicks.TdGimmickState Gim = new Gimmicks.TdGimmickState();
+        public Gimmicks.TdGimmick Gimmick { get => Gim.Active; set => Gim.Active = value; }
+        /// <summary>Wind zones of the loaded area (from the rooms' data).</summary>
+        public readonly List<BodyWeight.Components.AirCurrentComponent> Winds = new List<BodyWeight.Components.AirCurrentComponent>();
+        /// <summary>The hero walks on the bottom of water (HEFT: STONE).</summary>
+        public bool HeroWadesWater;
         public Rectangle AreaRect => new Rectangle(0, 0, Width * TdTiles.Size, Height * TdTiles.Size);
         /// <summary>Where non-player bodies may go: their room, or the whole open map.</summary>
         public Rectangle BodyBounds => IsOpen ? AreaRect : RoomRect(Room);
@@ -149,6 +157,11 @@ namespace ECS_Base.Mechanics.TopDown.Data
             Spawner.Clear();
             OpenSpawns.Clear();
             Seen = null;
+            Winds.Clear();
+            foreach (var room in Area.Rooms.Values)
+                foreach (var (rect, force) in room.Winds)
+                    Winds.Add(new BodyWeight.Components.AirCurrentComponent(
+                        new Rectangle((room.Cell.X * TdTiles.RoomW + rect.X) * TdTiles.Size, (room.Cell.Y * TdTiles.RoomH + rect.Y) * TdTiles.Size, rect.Width * TdTiles.Size, rect.Height * TdTiles.Size), force));
             foreach (var room in Area.Rooms.Values)
             {
                 int chest = 0, npc = 0, sign = 0, ware = 0, warp = 0;
@@ -271,7 +284,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             {
                 Components.TdBodyKind.Flyer => TdTiles.BlocksFlyer(c),
                 Components.TdBodyKind.Walker => TdTiles.BlocksWalker(c),
-                _ => TdTiles.BlocksPlayer(c),
+                _ => TdTiles.BlocksPlayer(c) && !(c == TdTiles.Water && _session.HeroWadesWater),
             };
         }
     }

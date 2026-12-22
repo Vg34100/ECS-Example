@@ -84,7 +84,8 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             else session.ArrivedOnStairs = false;
 
             // Pits
-            if (c == TdTiles.Pit && pc.Action != TdPlayerAction.Dash && pc.Action != TdPlayerAction.HookPull && pc.Action != TdPlayerAction.Hop)
+            if (c == TdTiles.Pit && pc.Action != TdPlayerAction.Dash && pc.Action != TdPlayerAction.HookPull && pc.Action != TdPlayerAction.Hop
+                && !Gimmicks.TdGimmickSystem.HeldUpByWind(world, session))
             {
                 pc.Action = TdPlayerAction.Falling;
                 pc.ActionTime = 0f;
@@ -150,6 +151,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             DespawnRoom(world);
             foreach (var e in world.Query<TdFxComponent>().ToList()) world.RemoveEntity(e);
             session.LoadArea(areaId);
+            Gimmicks.TdProps.SpawnAll(world, session);
             session.EntryArea = session.Area.Id;
             session.EntryTile = tile;
             var player = TdQuery.Player(world);

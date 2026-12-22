@@ -16,7 +16,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace ECS_Base.Mechanics.TopDown.Presentation
 {
     /// <summary>Draws the area (tiles), pickups, enemies, the hero and effects through the camera. Programmer art.</summary>
-    public sealed class TdWorldRenderSystem : IDisposable
+    public sealed partial class TdWorldRenderSystem : IDisposable
     {
         private readonly GraphicsDevice _device;
         private readonly CameraSystem _camera;
@@ -44,11 +44,14 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, _camera.GetViewMatrix(world));
             var view = ViewRect(world);
             DrawTiles(session, view);
+            DrawGimmickGround(world, session);
+            DrawProps(world, session);
             DrawPickups(world);
             DrawSeeds(world);
             DrawEnemies(world, session);
             DrawPlayer(world, session);
             DrawShots(world);
+            DrawGimmickOverlay(world, session);
             DrawFx(world);
             _batch.End();
         }
@@ -143,7 +146,9 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                     if (!session.Area.HasRoom(room)) { _p.Rect(tx * 16, ty * 16, 16, 16, Color.Black); continue; }
                     var tilePal = pal;
                     if (tint != null) { tilePal.Floor = tint[tx, ty]; tilePal.FloorDot = TdPaint.Shade(tint[tx, ty], 1.1f); }
-                    DrawTile(session, tilePal, tx, ty, session.Tile(tx, ty));
+                    char c = session.Tile(tx, ty);
+                    if (TdTiles.IsProp(c)) c = Gimmicks.TdProps.Under(session, new Point(tx, ty)); // the prop itself is drawn by DrawProps
+                    if (!DrawGimmickTile(session, tilePal, tx, ty, c)) DrawTile(session, tilePal, tx, ty, c);
                 }
         }
 

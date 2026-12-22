@@ -53,6 +53,9 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public TdRoomDef Ware(params string[] wares) { Wares.AddRange(wares); return this; }
         public TdRoomDef Clear(string reward) { ClearReward = reward; return this; }
         public TdRoomDef Named(string name) { Name = name; return this; }
+        /// <summary>Wind zones (local tiles, force in px/s): push light bodies (HEFT prototype).</summary>
+        public List<(Rectangle tiles, Vector2 force)> Winds = new List<(Rectangle, Vector2)>();
+        public TdRoomDef Wind(int x, int y, int w, int h, float fx, float fy) { Winds.Add((new Rectangle(x, y, w, h), new Vector2(fx, fy))); return this; }
         public TdRoomDef AfterBossTo(int tileX, int tileY, string area, Point globalTile)
         {
             BossExitTile = new Point(tileX, tileY);
@@ -138,6 +141,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public string Id;
         public string Name;
         public TdTheme Theme;
+        /// <summary>A gimmick test area (round 2): not part of the game, only reached by the gimmick:name scenario key.</summary>
+        public bool Prototype;
         public int RoomsW, RoomsH;
         /// <summary>Key ring id for dungeons (small / great keys), null outside.</summary>
         public string Dungeon;
@@ -194,16 +199,19 @@ namespace ECS_Base.Mechanics.TopDown.Data
 
         private static Dictionary<string, TdAreaDef> Build()
         {
-            var list = new List<TdAreaDef> { BuildOverworld(), BuildCellar(), BuildMire(), BuildShop(), BuildCliffCave(), BuildHermitCave(), BuildRuinsCave(), BuildWoodCave(), BuildMarshCellar() };
+            var list = new List<TdAreaDef> { BuildOverworld(), BuildCellar(), BuildMire(), BuildShop(), BuildCliffCave(), BuildHermitCave(), BuildRuinsCave(), BuildWoodCave(), BuildMarshCellar(),
+                BuildSwapLab(), BuildHeftLab(), BuildBindLab() };
             var map = new Dictionary<string, TdAreaDef>();
             foreach (var a in list) map[a.Id] = a;
             return map;
         }
 
         /// <summary>Global tile of the '@' in the start area.</summary>
-        public static Point StartTile()
+        public static Point StartTile() => StartTileOf(Get(StartArea));
+
+        /// <summary>Global tile of the '@' in an area (its middle if it has none).</summary>
+        public static Point StartTileOf(TdAreaDef area)
         {
-            var area = Get(StartArea);
             var grid = area.BuildRawGrid();
             for (int y = 0; y < area.TilesH; y++)
                 for (int x = 0; x < area.TilesW; x++)

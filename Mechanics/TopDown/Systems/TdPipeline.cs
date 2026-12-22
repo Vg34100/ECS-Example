@@ -80,6 +80,8 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             systemManager.AddSystem(new TdGated("invulnerability", new InvulnerabilitySystem().Update));
             systemManager.AddSystem(new TdGated("action-lock", new ActionLockSystem().Update));
             systemManager.AddSystem(new TdPlayerSystem());
+            var combat = new TdCombatSystem(stats);
+            systemManager.AddSystem(new Gimmicks.TdGimmickSystem(combat));
             systemManager.AddSystem(new TdGated("target-selection", new TargetSelectionSystem().Update));
             systemManager.AddSystem(new TdGated("target-movement", (w, dt) => movement.Update(w)));
             systemManager.AddSystem(new WanderSystem(suspended));
@@ -93,7 +95,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             systemManager.AddSystem(new TdBodyMoveSystem());
             systemManager.AddSystem(new TdGated("bombs", bombs.Update));
             systemManager.AddSystem(new TdGated("explosions", new ExplosionSystem().Update));
-            systemManager.AddSystem(new TdCombatSystem(stats));
+            systemManager.AddSystem(combat);
             systemManager.AddSystem(new TdPickupSystem());
             systemManager.AddSystem(new TdRoomSystem());
             systemManager.AddSystem(new TdFxSystem());
