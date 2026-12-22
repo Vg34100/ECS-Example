@@ -32,6 +32,10 @@ namespace ECS_Base.Mechanics.Hike.Data
             ("ORCHARD", new Rectangle(226, 46, 22, 34)),
             ("EAST BEACH", new Rectangle(248, 80, 22, 40)),
             ("HIVE HOLLOW", new Rectangle(182, 58, 59, 67)),
+            ("FOREST", new Rectangle(64, 93, 15, 15)),
+            ("UPDRAFT CANYON", new Rectangle(110, 93, 4, 32)),
+            ("LAKE", new Rectangle(136, 73, 16, 23)),
+            ("EAST BEACH", new Rectangle(241, 80, 29, 60)),
         };
 
         /// <summary>Named standing tiles (warps for footage and tests, NPC homes, race start).</summary>
@@ -90,6 +94,8 @@ namespace ECS_Base.Mechanics.Hike.Data
             ("lake", new Point(136, 61)),
             ("bell", new Point(193, 43)),
             ("bees", new Point(223, 40)),
+            ("summit-approach", new Point(173, 8)),
+            ("vent", new Point(212, 93)),
         };
 
         public static readonly string[] Rows =

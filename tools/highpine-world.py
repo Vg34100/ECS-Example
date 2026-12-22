@@ -390,6 +390,13 @@ coins(240, 247, 99, 2)
 # vent carries you back up), the east cliffs (a side passage), a ladder from the old tunnel, and the snow col's ice
 # shaft (a drop; climb it back with enough stamina).
 region('HIVE HOLLOW', 182, 58, 240, 124)
+
+# Filler rectangles (checked last) so every walkable tile has a region: the village-forest slope, the canyon floor,
+# the lake's drain shaft and the far east shore under the beach.
+region('FOREST', 64, 93, 78, 107)
+region('UPDRAFT CANYON', 110, 93, 113, 124)
+region('LAKE', 136, 73, 151, 95)
+region('EAST BEACH', 241, 80, 269, 139)
 carve(190, 66, 236, 93)
 fill(190, 94, 236, 97, '#')
 carve(232, 52, 233, 65)              # hole from the orchard shelf
@@ -448,6 +455,8 @@ spots['updraft'] = (119, floor_under(119, 100))
 spots['lake'] = (136, 61)
 spots['bell'] = (193, floor_under(193, 30))
 spots['bees'] = (223, floor_under(223, 30))
+spots['summit-approach'] = (173, 8)
+spots['vent'] = (212, floor_under(212, 80))
 
 
 # =====================================================================================================================
@@ -862,6 +871,8 @@ if __name__ == '__main__':
             if m[0] in 'eyLKGQTF' + NPC_CHARS + 'B':
                 first = next((st for st in res if m in res[st][1]), None)
                 print('  first', m, first, region_of(m[1], m[2]), file=sys.stderr)
+        uncovered = sorted(t for t in res['all 9 seg'][0] if region_of(*t) == '?')
+        print('reachable tiles outside every region:', len(uncovered), uncovered, file=sys.stderr)
         missing = [m for m in marks if m not in res['all 9 seg'][1] and m[0] != 'm']
         print('unreachable with everything:', missing, file=sys.stderr)
     if '--trace' in args:

@@ -46,6 +46,8 @@ namespace ECS_Base.Mechanics.Hike.Data
 
         // Interaction.
         public const float TalkRange = 34f;
+        /// <summary>NPC name tags fade in within this distance (px), so NPCs read from a distance.</summary>
+        public const float NameTagRange = 260f;
         public const float PickupRange = 14f;
         public const float CampfireRange = 26f;
 

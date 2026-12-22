@@ -151,6 +151,10 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             if (p.Has(HikeFlags.LunchCarried) && !p.Has(HikeFlags.LunchDelivered)) carried.Add("BRAM'S LUNCH");
             if (p.Has(HikeFlags.SpoolCarried) && !p.Has(HikeFlags.SpoolDelivered)) carried.Add("JUNIPER'S SPOOL");
             if (p.Has(HikeFlags.KiteCarried) && !p.Has(HikeFlags.KiteDelivered)) carried.Add("PEBBLE'S KITE");
+            if (p.Has(HikeFlags.LetterCarried) && !p.Has(HikeFlags.LetterDelivered)) carried.Add("WREN'S LETTER");
+            if (p.Has(HikeFlags.BellCarried) && !p.Has(HikeFlags.BellDelivered)) carried.Add("TANSY'S BELL");
+            int bees = HikeContent.BeesFound(p);
+            if (bees > 0 && !p.Has(HikeFlags.BeesDelivered)) carried.Add($"{bees} LOST BEE{(bees == 1 ? "" : "S")}");
             for (int i = 0; i < carried.Count; i++) Write("CARRYING " + carried[i], 20, 102 + i * 22, 1f, Accent);
 
             // Gear slots.
@@ -174,21 +178,36 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     Pill(ToScreen(game, target.at - new Vector2(0, lift)), game.Controls.Prompt(HikeControls.Talk), verb);
                 }
             }
-            // "New" markers over NPCs with something for you.
+            // Menus that cover the screen hide everything anchored to the world (it showed through behind their titles).
+            bool covered = game.Mode is HikeMode.Shop or HikeMode.Map or HikeMode.Pause or HikeMode.Settings or HikeMode.Controls;
+
+            // Over NPCs: a name tag when you're near (so they read from a distance), "!" when they have something for you.
             foreach (var e in world.Query<HikeNpcComponent>())
             {
+                if (covered) break;
                 var npc = world.GetComponent<HikeNpcComponent>(e);
                 var data = HikeContent.Npc(npc.Id);
-                if (data == null || !HikeContent.Talk(npc.Id, p).HasNews) continue;
+                if (data == null) continue;
                 var at = ToScreen(game, npc.Foot - new Vector2(0, data.Height + 10));
-                if (at.X < -20 || at.X > 1300 || at.Y < -20 || at.Y > 740) continue;
+                if (at.X < -60 || at.X > 1340 || at.Y < -20 || at.Y > 760) continue;
+                float near = Vector2.Distance(npc.Foot, body.Center);
+                float tag = Math.Clamp((HikeTuning.NameTagRange - near) / 60f, 0f, 1f);
+                bool news = HikeContent.Talk(npc.Id, p).HasNews;
+                if (tag > 0f && game.Mode == HikeMode.Play)
+                {
+                    float ty = at.Y - (news ? 34f : 14f);
+                    var size = Measure(data.Name, .95f);
+                    _s.Rect(at.X - size.X / 2f - 6f, ty - 2f, size.X + 12f, size.Y + 2f, new Color(20, 24, 34, (int)(150 * tag)));
+                    Write(data.Name, at.X, ty, .95f, Text * tag, .5f, false);
+                }
+                if (!news) continue;
                 float bob = MathF.Sin(game.Time * 4f) * 3f;
                 _s.Circ(at + new Vector2(0, bob), 9f, Accent);
                 Write("!", at.X, at.Y + bob - 10, 1.2f, new Color(60, 30, 10), .5f, false);
             }
 
             // Region banner.
-            if (game.RegionBanner > 0f && !string.IsNullOrEmpty(game.RegionName))
+            if (!covered && game.RegionBanner > 0f && !string.IsNullOrEmpty(game.RegionName))
             {
                 float a = Math.Min(1f, Math.Min(game.RegionBanner, 3f - game.RegionBanner) * 2f);
                 var c = Text * a;
@@ -197,8 +216,8 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 _s.Rect(640 - w / 2f, 158, w, 2, Accent * a);
             }
 
-            // Toasts.
-            for (int i = 0; i < game.Toasts.Count; i++)
+            // Toasts (not over a menu: they used to show through behind the shop title).
+            for (int i = 0; i < game.Toasts.Count && !covered; i++)
             {
                 var t = game.Toasts[i];
                 float a = Math.Min(1f, Math.Min(t.Time * 4f, (4f - t.Time) * 2f));
@@ -387,7 +406,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         private void Shop(HikeGame game)
         {
-            _s.Rect(0, 0, 1280, 720, new Color(0, 0, 0, 110));
+            _s.Rect(0, 0, 1280, 720, new Color(0, 0, 0, 150));
             Box(330, 150, 620, 400);
             Write("MARLA'S STALL", 640, 166, 2f, Accent, .5f);
             Write($"COINS  {game.Progress.Coins}", 920, 220, 1.2f, Text, 1f);

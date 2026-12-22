@@ -106,7 +106,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                         var npc = HikeContent.Npc(HikeLegend.NpcId(m.Char));
                         img.FillCircle(cx, cy, 6.5f, Color.White);
                         img.FillCircle(cx, cy, 5f, npc.Body);
-                        img.Label(npc.Name, ix, iy - 22, 2, Color.White, plate);
+                        img.LabelAvoiding(npc.Name, ix, iy - 22, 2, Color.White, plate);
                         break;
                     }
                     case HikeMarker.Beetle: case HikeMarker.Hopper: case HikeMarker.Moth: case HikeMarker.Crab:
@@ -158,9 +158,11 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     img.Label($"CHIMNEY ({HikeTuning.SummitSegments} STAMINA)", tile.X * Scale + Scale / 2 + 40, tile.Y * Scale + header - 60, 1, new Color(255, 236, 190), plate);
 
             // Region names at the middle of each region's walkable ground.
+            var labeled = new HashSet<string>();
             foreach (var region in HikeContent.Regions)
             {
-                if (region.Name == "HIGHPINE") continue;
+                // Small filler rectangles reuse a name: label only the first (main) one.
+                if (region.Name == "HIGHPINE" || !labeled.Add(region.Name)) continue;
                 long sx = 0, sy = 0, n = 0;
                 for (int ty = region.Tiles.Top; ty < region.Tiles.Bottom; ty++)
                     for (int tx = region.Tiles.Left; tx < region.Tiles.Right; tx++)

@@ -103,6 +103,21 @@ namespace ECS_Base.Mechanics.MapExport.Data
             Text(text, x, y, scale, c);
         }
 
+        private readonly System.Collections.Generic.List<Rectangle> _labels = new System.Collections.Generic.List<Rectangle>();
+
+        /// <summary>
+        /// Like <see cref="Label"/>, but moves the label up (one label height at a time, at most 4 times) while it would
+        /// overlap a label placed earlier with this method, so neighbors' names don't print over each other.
+        /// </summary>
+        public void LabelAvoiding(string text, int cx, int y, int scale, Color c, Color plate)
+        {
+            int w = PixelFont5x7.Width(text, scale) + 4 * scale, h = 11 * scale;
+            var r = new Rectangle(cx - w / 2, y - 2 * scale, w, h);
+            for (int tries = 0; tries < 4 && _labels.Exists(o => o.Intersects(r)); tries++) r.Y -= h + scale;
+            _labels.Add(r);
+            Label(text, cx, r.Y + 2 * scale, scale, c, plate);
+        }
+
         /// <summary>Copies <paramref name="src"/> scaled by a whole factor (nearest) to (x, y).</summary>
         public void Paste(CpuImage src, int x, int y, int scale = 1)
         {
