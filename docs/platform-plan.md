@@ -82,3 +82,29 @@ pickups, gimmicks, boss, flow), presentation (renderer, HUD, menus), save, audio
   `screen:map|ending`, `shop`.
 - Not done yet: tuning pass on real hands, second power-up, more enemy variety per level, sunstone placement review,
   music mix check (only verified silent under autoplay).
+
+## Round 2 (2026-12-22): world 1 made really good
+User notes: make world 1 really good first (no second world), boss in its own arena; study how Super Mario Bros.
+Wonder and Super Mario and the Rainbow Stars build levels (more open, several ways to finish), add more movement,
+"I want an air dive for example". Study and rules: `docs/pip-level-design.md`.
+
+What changes and why:
+- **Moves** (generic, `Mechanics/SideScroller`, new files only): AIR DIVE (forward lunge out of a jump, once per air
+  time) that lands into a BELLY SLIDE; SLIDE HOP out of the slide keeps the speed; the dive button on the ground starts a
+  slide; GROUND POUND (down in the air) and POUND JUMP (jump right after a pound lands, ~5.5 tiles). PIP & MOTE adds
+  DIVE CATCH: a diving Pip that reaches a thrown Mote catches it, gets the dive back and pops up (chains cross big gaps).
+  Pound breaks soft soil, flips switches and pays out prize blocks below, dazes nearby enemies; dive and slide knock
+  plain enemies away. Reason: the study (movement as the exploration key, optional routes gated by moves).
+- **World 1 rebuilt**: taller, more open levels with high and low routes, one teach -> develop -> twist gimmick each,
+  three sunstones placed by the "plain sight / interaction / route or move" rule, three secret exits (1-2, 1-4, 1-6) that
+  open three secret levels on the map (S-1 and S-2 are also shortcuts). 1-7 becomes a real level; THORNBACK moves to his own
+  arena node 1-B after it.
+- **Reachability solver** (`PipLevelSolver`, game folder, runs the real motion code): checks every sunstone, goal and
+  secret exit is reachable and reports which ones need the new moves (tests enforce it).
+- **Boss**: phases use Mote and the new moves (pound deals double damage, dodge quake ridges with dive / pound jump,
+  pound the floor to drop ceiling stones on him in phase 3); numbers in a tuning table.
+- Feel for real hands: buffered slide hop and pound jump, coyote kept, clearer telegraphs.
+
+Shared pieces reused: SideScroller motion (moves wrap it), Companion, WorldMap (requirement keys resolved by the game:
+`id*` secret exit, `a|b` either), Checkpoints, Economy badges, SafeSaveFile save (v2 migration moves the old boss record).
+New generic: `SideScrollerMoveTuning`, `SideScrollerMovesComponent`, `SideScrollerMoves` + `SideScrollerMovesMotionSystem`.

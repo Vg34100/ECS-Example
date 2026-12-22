@@ -58,6 +58,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public int Flag;
         public int SeedsTotal;
         public bool BossDefeated;
+        /// <summary>Left through the secret exit gate this run.</summary>
+        public bool SecretExit;
         public float SwitchFlash;
 
         public int SunstonesNow => SunstonesThisRun | SunstonesBefore;
@@ -92,11 +94,13 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public PipAudio Audio = new PipAudio();
         public bool Autoplay;
         // Counters for the tutorial and logs (this world only).
-        public int StatJumps, StatHighJumps, StatStomps, StatThrows;
+        public int StatJumps, StatHighJumps, StatStomps, StatThrows, StatDives, StatPounds, StatSlideHops, StatCatches;
         public float StatDistance;
         public ECS_Base.Mechanics.Companion.Components.CompanionState MoteBefore;
         /// <summary>Footage scenario flags (from --scenario).</summary>
         public PipScenario Scenario = new PipScenario();
+        /// <summary>Called after every pound landing (the boss shakes ceiling stones loose).</summary>
+        public Action<World, ECS_Base.Mechanics.SideScroller.Components.SideScrollerBodyComponent> OnPound;
 
         public PipContext(PipSaveData save, IPipHost host, PipScreen screen)
         {

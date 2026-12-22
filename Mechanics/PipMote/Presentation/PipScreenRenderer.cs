@@ -71,6 +71,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
         public string Expand(string text) => (text ?? "")
             .Replace("{JUMP}", Key(PipControls.Jump))
             .Replace("{THROW}", Key(PipControls.Throw))
+            .Replace("{DIVE}", Key(PipControls.Dive))
             .Replace("{DOWN}", InputDeviceTracker.IsGamepad ? "down" : Key(PipControls.Down))
             .Replace("{MOVE}", MoveKeys);
 

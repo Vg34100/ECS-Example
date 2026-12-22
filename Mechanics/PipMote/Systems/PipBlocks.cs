@@ -9,7 +9,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
     /// <summary>Hitting blocks (head bump from below or a thrown Mote): prize blocks, switches, cracked blocks.</summary>
     public static class PipBlocks
     {
-        public static bool Bump(World world, PipContext ctx, Point tile, bool fromMote)
+        public static bool Bump(World world, PipContext ctx, Point tile, bool fromMote, bool fromPound = false)
         {
             var level = ctx.Level;
             if (level == null) return false;
@@ -44,6 +44,12 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 case PipTile.Switch:
                     Toggle(world, ctx);
                     return true;
+                case PipTile.Soil:
+                    if (!fromPound) return false;
+                    BreakSoil(world, ctx, tile);
+                    ctx.Audio.Play(PipSound.Break);
+                    PipWorld.Shake(world, 0.2f);
+                    return true;
                 case PipTile.Cracked:
                     if (!fromMote) return false;
                     level.Layout.Set(tile.X, tile.Y, PipTile.Empty);
@@ -57,6 +63,24 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     return true;
             }
             return false;
+        }
+
+        /// <summary>Breaks a soil tile and every soil tile touching it (a whole plug opens at once).</summary>
+        private static void BreakSoil(World world, PipContext ctx, Point start)
+        {
+            var level = ctx.Level;
+            var stack = new System.Collections.Generic.Stack<Point>();
+            stack.Push(start);
+            while (stack.Count > 0)
+            {
+                var p = stack.Pop();
+                if (level.Layout.At(p.X, p.Y) != PipTile.Soil) continue;
+                level.Layout.Set(p.X, p.Y, PipTile.Empty);
+                level.Map.Set(p.X, p.Y, TileCollision.Empty);
+                PipWorld.Burst(world, new Vector2(p.X * 16 + 8, p.Y * 16 + 8), new Color(150, 105, 70), 8, 110f, 0.5f, 500f, 3f);
+                stack.Push(new Point(p.X + 1, p.Y)); stack.Push(new Point(p.X - 1, p.Y));
+                stack.Push(new Point(p.X, p.Y + 1)); stack.Push(new Point(p.X, p.Y - 1));
+            }
         }
 
         /// <summary>Flips red / blue blocks.</summary>

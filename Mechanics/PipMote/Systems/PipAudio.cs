@@ -9,6 +9,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
     {
         Jump, DoubleJump, WallJump, Land, Stomp, Seed, Sunstone, Heart, Coat, Hurt, Throw, MoteHit, Break, Prize, Switch,
         Flag, Clear, MenuMove, MenuConfirm, MenuBack, Talk, BossHit, BossRoar, Shot, Gust, Lantern, Buy, Defeat,
+        Dive, PoundStart, Pound, Catch, Rumble,
     }
 
     /// <summary>
@@ -79,6 +80,11 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 case PipSound.Lantern: Sweep(b, Wave.Triangle, 440, 880, 0.18f, 0.4f); break;
                 case PipSound.Buy: foreach (var f in new[] { 784, 1047, 1319 }) Sweep(b, Wave.Square, f, f, 0.06f, 0.25f); break;
                 case PipSound.Defeat: Sweep(b, Wave.Square, 700, 200, 0.14f, 0.3f); break;
+                case PipSound.Dive: Sweep(b, Wave.Noise, 0, 0, 0.06f, 0.18f); Sweep(b, Wave.Triangle, 520, 820, 0.08f, 0.3f); break;
+                case PipSound.PoundStart: Sweep(b, Wave.Triangle, 900, 1100, 0.06f, 0.25f); break;
+                case PipSound.Pound: Sweep(b, Wave.Square, 160, 50, 0.12f, 0.45f); Sweep(b, Wave.Noise, 0, 0, 0.1f, 0.35f); break;
+                case PipSound.Catch: foreach (var f in new[] { 880, 1175 }) Sweep(b, Wave.Triangle, f, f, 0.05f, 0.4f); break;
+                case PipSound.Rumble: Sweep(b, Wave.Noise, 0, 0, 0.3f, 0.3f); break;
             }
             var bytes = new byte[b.Count * 2];
             for (int i = 0; i < b.Count; i++) { bytes[i * 2] = (byte)(b[i] & 0xFF); bytes[i * 2 + 1] = (byte)((b[i] >> 8) & 0xFF); }

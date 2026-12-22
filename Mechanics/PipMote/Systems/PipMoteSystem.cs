@@ -79,6 +79,22 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 else _ctx.Audio.Play(PipSound.MoteHit, 0.5f);
             }
 
+            // Dive catch: a diving Pip grabs the thrown Mote, gets the dive back and pops up.
+            if (c.IsThrown && PipWorld.TryHero(world, out var catcher, out var cbody) &&
+                world.TryGetComponent<SideScrollerMovesComponent>(catcher, out var cmoves) &&
+                world.TryGetComponent<SideScrollerMoveTuningComponent>(catcher, out var ctuning) &&
+                PipMoves.TryCatch(ref cbody, ref cmoves, ref c, ctuning.Tuning))
+            {
+                world.AddComponent(catcher, cbody);
+                world.AddComponent(catcher, cmoves);
+                world.AddComponent(mote, c);
+                _ctx.StatCatches++;
+                _ctx.Audio.Play(PipSound.Catch);
+                PipWorld.Burst(world, cbody.Center, new Color(255, 250, 170), 10, 90f, 0.4f, 0f);
+                PipWorld.Popup(world, cbody.Center - new Vector2(0, 16), "CATCH!", new Color(255, 250, 170));
+                return;
+            }
+
             if (!c.IsThrown) return;
             var hit = new Rectangle((int)c.Position.X - 5, (int)c.Position.Y - 5, 10, 10);
 

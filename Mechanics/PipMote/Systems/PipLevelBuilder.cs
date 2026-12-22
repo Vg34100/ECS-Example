@@ -67,9 +67,10 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     case PipSpawn.Heart: Pickup(world, PipPickupKind.Heart, center, 0); break;
                     case PipSpawn.Coat: Pickup(world, PipPickupKind.Coat, center, 0); break;
                     case PipSpawn.Goal:
+                    case PipSpawn.SecretGoal:
                         {
                             var e = world.CreateEntity();
-                            world.AddComponent(e, new PipGoalComponent { Tile = s.Tile });
+                            world.AddComponent(e, new PipGoalComponent { Tile = s.Tile, Secret = s.Kind == PipSpawn.SecretGoal });
                             break;
                         }
                     case PipSpawn.Sign:
@@ -142,6 +143,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             world.AddComponent(hero, body);
             world.AddComponent(hero, new SideScrollerIntentComponent());
             world.AddComponent(hero, new SideScrollerTuningComponent(PipBadges.Apply(PipTuning.Hero, ctx.Save.BadgesEquipped)));
+            world.AddComponent(hero, new SideScrollerMovesComponent());
+            world.AddComponent(hero, new SideScrollerMoveTuningComponent(PipTuning.Moves));
             world.AddComponent(hero, new PositionComponent { Value = new Vector2(spawnPixel.X, spawnPixel.Y) });
             world.AddComponent(hero, new ColliderComponent(new Rectangle(0, 0, PipTuning.HeroWidth, PipTuning.HeroHeight), ColliderComponent.ColliderType.Dynamic));
             int maxHealth = PipBadges.MaxHealth(ctx.Save.BadgesEquipped);

@@ -7,7 +7,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
 {
     /// <summary>
     /// One frame of PIP &amp; MOTE input: keyboard through the rebindable <see cref="InputBindingMap"/>, gamepad fixed
-    /// (stick / d-pad move, A jump + confirm, X or B throw, B back, Start pause). Everything reads through
+    /// (stick / d-pad move, A jump + confirm, X or Y throw, B or RB dive, B back, Start pause). Everything reads through
     /// <see cref="InputDevices"/>, so autoplay bots drive it.
     /// </summary>
     public sealed class PipInput
@@ -19,7 +19,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         private bool _hasPrevious;
 
         public Vector2 Move;
-        public bool JumpHeld, JumpPressed, ThrowHeld, ThrowPressed, DownHeld;
+        public bool JumpHeld, JumpPressed, ThrowHeld, ThrowPressed, DownHeld, DivePressed;
         public bool UpPressed, DownPressed, LeftPressed, RightPressed, ConfirmPressed, BackPressed, PausePressed;
         /// <summary>The raw snapshot this frame (rebinding reads the first new key from it).</summary>
         public InputSnapshot Now { get; private set; }
@@ -46,8 +46,9 @@ namespace ECS_Base.Mechanics.PipMote.Systems
 
             JumpHeld = Down(PipControls.Jump) || PadDown(Buttons.A);
             JumpPressed = Pressed(PipControls.Jump) || PadPressed(Buttons.A);
-            ThrowHeld = Down(PipControls.Throw) || PadDown(Buttons.X) || PadDown(Buttons.B);
-            ThrowPressed = Pressed(PipControls.Throw) || PadPressed(Buttons.X) || PadPressed(Buttons.B);
+            ThrowHeld = Down(PipControls.Throw) || PadDown(Buttons.X) || PadDown(Buttons.Y);
+            ThrowPressed = Pressed(PipControls.Throw) || PadPressed(Buttons.X) || PadPressed(Buttons.Y);
+            DivePressed = Pressed(PipControls.Dive) || PadPressed(Buttons.B) || PadPressed(Buttons.RightShoulder);
             DownHeld = y > 0.5f;
 
             var prevStick = _previousPad.IsConnected ? _previousPad.ThumbSticks.Left : Vector2.Zero;
@@ -67,7 +68,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         /// <summary>Forget held keys (after a screen change, so a held confirm does not fire twice).</summary>
         public void Swallow()
         {
-            JumpPressed = ThrowPressed = UpPressed = DownPressed = LeftPressed = RightPressed = ConfirmPressed = BackPressed = PausePressed = false;
+            JumpPressed = ThrowPressed = DivePressed = UpPressed = DownPressed = LeftPressed = RightPressed = ConfirmPressed = BackPressed = PausePressed = false;
         }
 
         /// <summary>Label of the first key bound to <paramref name="action"/> (or the pad button when a pad is in use).</summary>

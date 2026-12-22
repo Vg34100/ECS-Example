@@ -9,13 +9,21 @@ namespace ECS_Base.Mechanics.PipMote.Data
     public enum PipTile : byte
     {
         Empty, Ground, Stone, OneWay, Spikes, Cracked, Prize, PrizeCoat, PrizeUsed, Red, Blue, Switch, Lantern, Thorns,
+        /// <summary>Soft soil: solid, a ground pound breaks it (and the soil touching it).</summary>
+        Soil,
     }
 
     public enum PipSpawn : byte
     {
         Start, Flag, Goal, Seed, Sunstone, Heart, Coat, Sign, Npc,
         Beetle, Spikeshell, Hopper, Flitter, Spitter, Roller, Boss,
+        /// <summary>Second exit (secret gate).</summary>
+        SecretGoal,
+        /// <summary>Loose ceiling stone (boss arena): a ground pound shakes it down.</summary>
+        CeilingStone,
+        // Footage-bot hints: keep them last (the bot treats every kind from BotRight on as a hint).
         BotRight, BotLeft, BotJump, BotThrow, BotThrowUp, BotWait, BotDrop, BotShort,
+        BotDive, BotJumpDive, BotSlide, BotPound, BotPoundJump, BotCatch, BotStop, BotHop,
     }
 
     public readonly struct PipSpawnPoint
@@ -41,12 +49,14 @@ namespace ECS_Base.Mechanics.PipMote.Data
     /// The level text legend.
     /// Tiles: <c>#</c> ground, <c>=</c> stone, <c>-</c> one-way (cloud / plank), <c>^</c> spikes, <c>*</c> thorns (hazard, solid),
     /// <c>X</c> cracked block (Mote breaks it), <c>?</c> prize block (seeds), <c>$</c> prize block (thorn coat),
-    /// <c>R</c>/<c>B</c> red / blue switch blocks, <c>S</c> switch, <c>L</c> lantern.
-    /// Things: <c>P</c> start, <c>F</c> checkpoint flag, <c>G</c> goal, <c>o</c> seed, <c>1 2 3</c> sunstones, <c>h</c> heart,
+    /// <c>R</c>/<c>B</c> red / blue switch blocks, <c>S</c> switch, <c>L</c> lantern, <c>%</c> soft soil (a ground pound breaks it).
+    /// Things: <c>P</c> start, <c>F</c> checkpoint flag, <c>G</c> goal, <c>E</c> secret exit gate, <c>V</c> loose ceiling stone, <c>o</c> seed, <c>1 2 3</c> sunstones, <c>h</c> heart,
     /// <c>c</c> thorn coat, <c>!</c> sign, <c>@</c> character.
     /// Enemies: <c>w</c> beetle, <c>s</c> spikeshell, <c>f</c> hopper, <c>b</c> flitter, <c>p</c> spitter, <c>r</c> roller, <c>K</c> boss.
     /// Footage-bot hints (invisible): <c>&gt;</c> <c>&lt;</c> run right / left, <c>j</c> jump, <c>i</c> short hop, <c>t</c> throw ahead,
-    /// <c>u</c> throw up, <c>q</c> wait for a platform then jump, <c>d</c> drop through.
+    /// <c>u</c> throw up, <c>q</c> wait for a platform then jump, <c>d</c> drop through, <c>k</c> dive now, <c>m</c> jump then dive,
+    /// <c>y</c> belly slide, <c>n</c> jump then pound, <c>z</c> jump, pound, pound jump, <c>a</c> jump, throw ahead, dive and catch Mote,
+    /// <c>e</c> stop and stand, <c>g</c> slide then slide hop.
     /// </summary>
     public static class PipLegend
     {
@@ -85,6 +95,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
                         'B' => PipTile.Blue,
                         'S' => PipTile.Switch,
                         'L' => PipTile.Lantern,
+                        '%' => PipTile.Soil,
                         _ => PipTile.Empty,
                     };
                     layout.Tiles[y * width + x] = tile;
@@ -108,6 +119,16 @@ namespace ECS_Base.Mechanics.PipMote.Data
                         case 'p': Add(PipSpawn.Spitter, x, y); break;
                         case 'r': Add(PipSpawn.Roller, x, y); break;
                         case 'K': Add(PipSpawn.Boss, x, y); break;
+                        case 'E': Add(PipSpawn.SecretGoal, x, y); break;
+                        case 'V': Add(PipSpawn.CeilingStone, x, y); break;
+                        case 'k': Add(PipSpawn.BotDive, x, y); break;
+                        case 'm': Add(PipSpawn.BotJumpDive, x, y); break;
+                        case 'y': Add(PipSpawn.BotSlide, x, y); break;
+                        case 'n': Add(PipSpawn.BotPound, x, y); break;
+                        case 'z': Add(PipSpawn.BotPoundJump, x, y); break;
+                        case 'a': Add(PipSpawn.BotCatch, x, y); break;
+                        case 'e': Add(PipSpawn.BotStop, x, y); break;
+                        case 'g': Add(PipSpawn.BotHop, x, y); break;
                         case '>': Add(PipSpawn.BotRight, x, y); break;
                         case '<': Add(PipSpawn.BotLeft, x, y); break;
                         case 'j': Add(PipSpawn.BotJump, x, y); break;
@@ -126,7 +147,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
         public static TileCollision CollisionOf(PipTile tile, bool redSolid) => tile switch
         {
             PipTile.Ground or PipTile.Stone or PipTile.Cracked or PipTile.Prize or PipTile.PrizeCoat or PipTile.PrizeUsed
-                or PipTile.Switch or PipTile.Thorns => TileCollision.Solid,
+                or PipTile.Switch or PipTile.Thorns or PipTile.Soil => TileCollision.Solid,
             PipTile.OneWay => TileCollision.OneWay,
             PipTile.Red => redSolid ? TileCollision.Solid : TileCollision.Empty,
             PipTile.Blue => redSolid ? TileCollision.Empty : TileCollision.Solid,

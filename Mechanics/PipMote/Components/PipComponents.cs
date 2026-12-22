@@ -70,6 +70,8 @@ namespace ECS_Base.Mechanics.PipMote.Components
     public struct PipGoalComponent
     {
         public Point Tile;
+        /// <summary>The second exit of a level (opens a secret path on the map).</summary>
+        public bool Secret;
     }
 
     public struct PipSignComponent

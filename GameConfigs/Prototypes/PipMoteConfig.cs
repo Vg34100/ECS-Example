@@ -107,7 +107,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 systems.AddSystem(new PipBoss(ctx));
                 systems.AddSystem(new MovingSolidSystem(Suspended));
                 systems.AddSystem(new ForceZoneSystem(Suspended));
-                systems.AddSystem(new SideScrollerMotionSystem(Suspended));
+                systems.AddSystem(new SideScrollerMovesMotionSystem(Suspended));
                 systems.AddSystem(new PipMoteAnchorSystem(ctx));
                 systems.AddSystem(new CompanionSystem(PipMoteSystem.SolidTest(ctx), Suspended));
                 systems.AddSystem(new PipMoteSystem(ctx));

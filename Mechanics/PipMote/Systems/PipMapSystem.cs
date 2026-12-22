@@ -24,7 +24,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             Cursor = new WorldMapCursor(Graph, Math.Max(0, start), 260f);
         }
 
-        public bool IsCleared(string id) => _ctx.Scenario.AllOpen || id == PipMapData.Home || id == PipMapData.Shop || _ctx.Save.IsCleared(id);
+        /// <summary>Requirement keys: <c>id</c> cleared, <c>id*</c> secret exit used, <c>a|b</c> either (see <see cref="PipMapData.Meets"/>).</summary>
+        public bool IsCleared(string id) => PipMapData.Meets(id, _ctx.Save, _ctx.Scenario.AllOpen);
 
         private bool _shopShown;
 
