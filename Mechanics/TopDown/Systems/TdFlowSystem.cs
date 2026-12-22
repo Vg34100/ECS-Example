@@ -131,6 +131,9 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                         session.Dialogue = null;
                         d.OnClose?.Invoke();
                     }
+                    // The press that turned the page is spent: the player system must not read it as a new
+                    // interact / swing (that re-opened the dialogue at once).
+                    input.InteractPressed = input.SwordPressed = false;
                 }
                 return;
             }

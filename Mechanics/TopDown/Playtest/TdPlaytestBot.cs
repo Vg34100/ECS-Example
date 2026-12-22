@@ -39,7 +39,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
 
         public static readonly string[] Tour =
         {
-            "wait@0.8", "cut", "go@9@3", "talk", "wait@0.5", "exit@E", "fight", "loot", "exit@N", "fight", "exit@E", "fight", "wait@1",
+            "wait@0.8", "cut", "fight", "loot", "exit@N", "go@9@4", "face@N", "talk", "wait@0.5", "exit@E", "fight", "loot", "exit@E", "fight", "wait@1",
         };
 
         public TdPlaytestBot(string name, TdScenario scenario)
@@ -73,6 +73,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             if (session.Screen != TdScreen.Play || player == null) return;
             if (session.Dialogue != null)
             {
+                // The press that opened it is spent: never hold the key again after the dialogue closes (re-opens it).
+                if (_stepTime < 0.12f) _stepTime = 0.12f;
                 if (time - _lastPress > 1.4f) { input.Tap(Keys.E); _lastPress = time; }
                 return;
             }

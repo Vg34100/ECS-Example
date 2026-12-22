@@ -67,6 +67,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public readonly HashSet<Point> Cleared = new HashSet<Point>();
         /// <summary>Rooms whose shutters are closed right now (enemies alive).</summary>
         public bool ShuttersClosed;
+        /// <summary>Edge shutters wait for the hero to step off the edge tiles before they close (no trapping in the doorway).</summary>
+        public bool ShuttersPending;
         public float EndingTime;
         public bool BossAlive;
         public float BossHealthFraction;
@@ -122,6 +124,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             Grid = Area.BuildRawGrid();
             Chests.Clear(); Npcs.Clear(); Signs.Clear(); Wares.Clear(); Warps.Clear(); Spawns.Clear(); Cleared.Clear();
             ShuttersClosed = false;
+            ShuttersPending = false;
             foreach (var room in Area.Rooms.Values)
             {
                 int chest = 0, npc = 0, sign = 0, ware = 0, warp = 0;

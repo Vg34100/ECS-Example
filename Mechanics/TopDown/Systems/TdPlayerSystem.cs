@@ -185,7 +185,12 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             if (live >= 2) return;
             Vector2 at = center + TdQuery.FacingStep(pc.Facing).ToVector2() * 11f;
             // Never inside a wall: fall back to the player's own spot.
-            if (TdTiles.BlocksPlayer(session.Tile(TdSession.TileAt(at)))) at = center;
+            if (TdTiles.BlocksPlayer(session.Tile(TdSession.TileAt(at))))
+            {
+                // Against a wall: drop it just behind the hero so it stays visible (still in blast reach of the wall).
+                Vector2 behind = center - TdQuery.FacingStep(pc.Facing).ToVector2() * 7f;
+                at = TdTiles.BlocksPlayer(session.Tile(TdSession.TileAt(behind))) ? center : behind;
+            }
             session.Save.Seeds--;
             var seed = BombSystem.Spawn(world, at, player.Id, TdTuning.SeedFuse, TdTuning.SeedRadius, TdTuning.SeedDamage, withIcon: false);
             world.AddComponent(seed, new TdSeedComponent { Fuse = TdTuning.SeedFuse });

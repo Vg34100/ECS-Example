@@ -24,7 +24,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             },
             new TutorialStep
             {
-                Id = Talk, Title = "TALK", Body = _ => $"Face the elder by the well and press {TdText.Prompt(TdControls.Interact)}.",
+                Id = Talk, Title = "TALK", Body = _ => $"Walk north to the village, face the elder and press {TdText.Prompt(TdControls.Interact)}.",
                 Progress = (w, dt) => TdQuery.Session(w)?.Has("talked:elder") == true ? 1f : 0f,
             },
             new TutorialStep

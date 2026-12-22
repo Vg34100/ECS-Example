@@ -426,3 +426,8 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Cause:** `TdPlayerSystem` worked on a copy of `TdPlayerComponent` and wrote it back at the end of the frame, after `TdActions.Reward` had set the ItemGet pose on the stored component.
 - **Fix:** `Interact` re-reads the component after rewards. Same struct rule as everywhere: anything that writes a component another caller holds a copy of must be re-read.
 - **Guardrail:** `ThornvaleTests.Pipeline_ChestGivesTheItem_WithThePose`.
+
+### THORNVALE: closing a dialogue with E opened it again; shutters trapped the hero in the doorway (2026-12-21)
+- **Cause:** the E press that closed the last page was also read by `TdPlayerSystem` as a new Interact in the same frame. Edge shutters closed the moment the room spawned, while the hero still stood on the edge tile.
+- **Fix:** `TdFlowSystem` clears `InteractPressed`/`SwordPressed` after turning a page. Shutters wait (`TdSession.ShuttersPending`) until the hero's box is a full tile inside the room.
+- **Guardrail:** `ThornvaleTests.Pipeline_TalkingPagesThroughTheDialogue`, `Pipeline_EdgeShuttersWaitForTheHeroToStepIn_ThenClose`.

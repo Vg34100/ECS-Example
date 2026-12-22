@@ -92,6 +92,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 return;
             }
 
+            CloseShuttersWhenInside(world, session, player);
             UpdateRoomState(world, session);
         }
 
@@ -176,6 +177,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             if (TdLog.Enabled) Console.WriteLine($"[thornvale] room {session.Area?.Id} {room.X},{room.Y}");
             session.Room = room;
             session.ShuttersClosed = false;
+            session.ShuttersPending = false;
             session.RoomHadEnemies = false;
             session.LastKillSpot = TdSession.RoomRect(room).Center.ToVector2();
             var player = TdQuery.Player(world);
@@ -234,11 +236,22 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             if (live == 0 && cleared && def?.ClearReward != null && !session.Has(session.RoomKey("clear", room)) && !RewardOut(world))
                 SpawnClearReward(world, session, TdSession.RoomRect(room).Center.ToVector2());
             if (live > 0 && TdRules.RoomHasEdgeShutters(session, room) && !session.IsBossRoomDone(room))
-            {
-                TdRules.SetEdgeShutters(session, room, closed: true);
-                session.ShuttersClosed = true;
-                TdSounds.Play(TdSounds.Shutter, 0.7f);
-            }
+                session.ShuttersPending = true;
+        }
+
+        /// <summary>Closes pending edge shutters once the hero's box is clear of the room's edge tiles.</summary>
+        private static void CloseShuttersWhenInside(World world, TdSession session, Entity player)
+        {
+            if (!session.ShuttersPending || !session.RoomHadEnemies) return;
+            var room = TdSession.RoomRect(session.Room);
+            room.Inflate(-TdTiles.Size, -TdTiles.Size);
+            var box = TdQuery.Bounds(world, player);
+            if (!room.Contains(box)) return;
+            session.ShuttersPending = false;
+            TdRules.SetEdgeShutters(session, session.Room, closed: true);
+            session.ShuttersClosed = true;
+            TdSounds.Play(TdSounds.Shutter, 0.7f);
+            RefreshNavigation(world, session);
         }
 
         private static bool RewardOut(World world)
@@ -283,6 +296,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             }
             if (live > 0) return;
             session.RoomHadEnemies = false;
+            session.ShuttersPending = false;
             if (session.IsDungeon) session.Cleared.Add(session.Room);
             if (session.ShuttersClosed)
             {
