@@ -92,7 +92,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                     world.AddComponent(e, new SwarmTargetComponent(.45f) { AirborneHeight = 1.4f });
                     break;
                 case CreatureKind.Ironhorn:
-                    world.AddComponent(e, new StatsComponent(170f));
+                    world.AddComponent(e, new StatsComponent(520f));
                     world.AddComponent(e, new CreatureComponent(position, speed: 2.2f, radius: 1.4f, aggroRadius: 12f, leashRadius: 14f) { TurnSpeed = 2.2f });
                     world.AddComponent(e, new CreatureChargeComponent { MinRange = 3.5f, MaxRange = 11f, Windup = 1.1f, Speed = 11f, Duration = 1.2f, Recover = 1f, StunTime = 3.5f, HitRadius = 1.5f, MaxSwallow = 4, Damage = 3f, Knockback = 9f });
                     world.AddComponent(e, new CreatureBiteComponent { Range = 1.3f, ConeCos = .4f, Windup = .7f, Recover = 1.2f, MaxSwallow = 3, Damage = 2f, Knockback = 7f });

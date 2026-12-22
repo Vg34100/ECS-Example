@@ -137,15 +137,18 @@ namespace ECS_Base.GameConfigs.Prototypes
             GardenSessionView.Progress = _session.Progress;
 
             var screen = _session.PendingScreen;
+            if (_autoplay) Console.WriteLine($"[garden] build day {_session.Progress.Day} screen {screen} scenario '{sc.Raw}' applied {sc.Applied}/{sc.AppliedDay}");
             var flow = world.CreateEntity();
             world.AddComponent(flow, new GardenFlowComponent { Screen = screen, ReturnTo = GardenScreen.Title });
             GardenFlow.Set(world, screen);
 
             if (screen == GardenScreen.Playing)
             {
-                if (!sc.Applied)
+                // Footage setup applies to the scenario's first day (autoplay restarts the world once at startup).
+                if (!sc.Applied || sc.AppliedDay == _session.Progress.Day)
                 {
                     sc.Applied = true;
+                    sc.AppliedDay = _session.Progress.Day;
                     if (sc.Elapsed > 0f)
                         foreach (var ce in world.Query<DayClockComponent>().ToList())
                         {
@@ -154,6 +157,14 @@ namespace ECS_Base.GameConfigs.Prototypes
                             world.AddComponent(ce, clock);
                         }
                     if (sc.KeeperAt.HasValue && built.Keeper != null) MoveKeeperAndSquad(world, built.Keeper, sc.KeeperAt.Value);
+                    if (sc.PieceNear)
+                        foreach (var te in world.Query<TreasureComponent>().ToList())
+                        {
+                            if (!GardenTreasures.Get(world.GetComponent<TreasureComponent>(te).TreasureId).FromBoss) continue;
+                            var tt = world.GetComponent<Transform3DComponent>(te);
+                            tt.Position = new Vector3(2f, tt.Position.Y, 16f);
+                            world.AddComponent(te, tt);
+                        }
                     if (sc.CameraYaw.HasValue && built.Camera != null)
                     {
                         var cam = world.GetComponent<Camera3DComponent>(built.Camera);

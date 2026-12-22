@@ -71,6 +71,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                 {
                     _session.Progress.Complete = true;
                     _session.Progress.DaysToComplete = _session.Progress.Day;
+                    _session.Progress.TotalBorn += _session.Report.Born; // the day never ends: count today's helpers now
+                    _session.Report.Born = 0;
                     _winTimer = 3f;
                 }
             }

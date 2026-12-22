@@ -30,6 +30,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         private readonly PrimitiveBatch3D _batch;
         private List<(Vector3 P, float R)> _lights = new();
         private float _time;
+        private Vector3 _keeper, _camera;
+        private bool _hasKeeper;
 
         public static readonly Color DarkGround = new Color(38, 42, 50);
         public static readonly Color LitGround = new Color(112, 116, 92);
@@ -55,6 +57,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             _batch.ApplyEnvironment(env);
             _batch.Begin(cam.ViewMatrix, cam.ProjectionMatrix(_device.Viewport.AspectRatio), cam.Position);
             _lights = GardenLight.Collect(world);
+            _camera = cam.Position;
+            _hasKeeper = false;
+            foreach (var e in world.Query<KeeperComponent>()) { _keeper = world.GetComponent<Transform3DComponent>(e).Position; _hasKeeper = true; break; }
 
             DrawGround(world);
             DrawScenery(world);
@@ -70,6 +75,33 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             Particle3DSystem.DrawAll(world, _batch);
             DrawCursor(world);
             _batch.End();
+        }
+
+        /// <summary>Alpha for a tall box: see-through when it stands between the camera and the keeper.</summary>
+        private float Occlusion(Vector3 center, Vector3 size)
+        {
+            if (!_hasKeeper) return 1f;
+            var a = new Vector2(_keeper.X, _keeper.Z);
+            var b = new Vector2(_camera.X, _camera.Z);
+            var d = b - a;
+            float len = d.Length();
+            if (len < .01f) return 1f;
+            d /= len;
+            len = MathF.Min(len, 12f);
+            float minX = center.X - size.X / 2f - .4f, maxX = center.X + size.X / 2f + .4f;
+            float minZ = center.Z - size.Z / 2f - .4f, maxZ = center.Z + size.Z / 2f + .4f;
+            float t0 = 0f, t1 = len;
+            if (!Slab(a.X, d.X, minX, maxX, ref t0, ref t1) || !Slab(a.Y, d.Y, minZ, maxZ, ref t0, ref t1)) return 1f;
+            return .28f;
+        }
+
+        private static bool Slab(float origin, float dir, float min, float max, ref float t0, ref float t1)
+        {
+            if (MathF.Abs(dir) < 1e-5f) return origin >= min && origin <= max;
+            float ta = (min - origin) / dir, tb = (max - origin) / dir;
+            if (ta > tb) (ta, tb) = (tb, ta);
+            t0 = MathF.Max(t0, ta); t1 = MathF.Min(t1, tb);
+            return t0 <= t1;
         }
 
         private bool Dark(World world, Vector3 p) => GardenLight.IsDark(world, p, _lights);
@@ -107,8 +139,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                         _batch.Cube(new Vector3(p.X, .03f, p.Z + s.Size.Z / 2f + .15f), new Vector3(s.Size.X, .06f, .3f), new Color(120, 104, 80));
                         break;
                     case SceneryLook.Hedge:
-                        _batch.Cube(new Vector3(p.X, s.Size.Y / 2f, p.Z), s.Size, s.Color);
-                        _batch.Cube(new Vector3(p.X, s.Size.Y + .02f, p.Z), new Vector3(s.Size.X * .96f, .1f, s.Size.Z * .96f), new Color(78, 140, 80));
+                    {
+                        float alpha = Occlusion(p, s.Size);
+                        _batch.Cube(new Vector3(p.X, s.Size.Y / 2f, p.Z), s.Size, s.Color, 0f, alpha);
+                        if (alpha >= 1f) _batch.Cube(new Vector3(p.X, s.Size.Y + .02f, p.Z), new Vector3(s.Size.X * .96f, .1f, s.Size.Z * .96f), new Color(78, 140, 80));
+                    }
                         break;
                     case SceneryLook.Fence:
                         _batch.Cube(new Vector3(p.X, s.Size.Y * .55f, p.Z), new Vector3(MathF.Max(.2f, s.Size.X * .3f), s.Size.Y * .9f, MathF.Max(.2f, s.Size.Z * .3f)) * new Vector3(s.Size.X > s.Size.Z ? 3.3f : 1f, 1f, s.Size.Z > s.Size.X ? 3.3f : 1f), s.Color);
@@ -130,8 +165,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                         _batch.Sphere(new Vector3(p.X, s.Size.Y + .9f, p.Z), new Vector3(1.4f, 1.2f, 1.4f), new Color(90, 170, 80));
                         break;
                     case SceneryLook.Shed:
-                        _batch.Cube(new Vector3(p.X, s.Size.Y / 2f, p.Z), s.Size, Shade(s.Color, Dark(world, p) && p.Z < -16f));
-                        _batch.Cube(new Vector3(p.X, s.Size.Y + .03f, p.Z), new Vector3(s.Size.X, .06f, s.Size.Z), new Color(90, 74, 66));
+                    {
+                        float alpha = Occlusion(p, s.Size);
+                        _batch.Cube(new Vector3(p.X, s.Size.Y / 2f, p.Z), s.Size, Shade(s.Color, Dark(world, p) && p.Z < -16f), 0f, alpha);
+                        if (alpha >= 1f) _batch.Cube(new Vector3(p.X, s.Size.Y + .03f, p.Z), new Vector3(s.Size.X, .06f, s.Size.Z), new Color(90, 74, 66));
+                    }
                         break;
                 }
             }
@@ -178,7 +216,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 bool dark = Dark(world, p + new Vector3(0f, 0f, -1.5f)) && Dark(world, p + new Vector3(0f, 0f, 1.5f));
                 float shake = w.Shake > 0f ? MathF.Sin(_time * 70f) * .05f * w.Shake : 0f;
                 var center = new Vector3(p.X + shake, w.Size.Y / 2f, p.Z);
-                _batch.Cube(center, w.Size, Shade(GardenLayout.CrackColor, dark));
+                _batch.Cube(center, w.Size, Shade(GardenLayout.CrackColor, dark), 0f, Occlusion(p, w.Size));
                 // Cracks: dark zig-zag stripes on both faces + a progress band of chips.
                 bool alongX = w.Size.X > w.Size.Z;
                 for (int i = 0; i < 4; i++)
@@ -436,7 +474,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 bool shake = world.TryGetComponent<SwarmTargetComponent>(e, out var st) && st.ShakeTelegraph;
                 bool dark = Dark(world, p);
                 Color body = Shade(CreatureColor(gc.Kind), dark && gc.Kind != CreatureKind.GloomMoth);
-                if (gc.HurtFlash > 0f) body = Color.Lerp(body, Color.White, gc.HurtFlash * .7f);
+                if (gc.HurtFlash > 0f) body = Color.Lerp(body, Color.White, gc.HurtFlash * .45f);
                 if (windup) body = Color.Lerp(body, new Color(255, 60, 40), tell * .6f);
                 float emissive = windup ? tell * .6f : gc.HurtFlash * .5f;
                 float yaw = t.Rotation.Y;
@@ -617,7 +655,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                                 new Color(180, 240, 140), 1f, .6f);
                         }
                         if (GardenLight.InDarkZone(world, p))
-                            _batch.Sphere(c, new Vector3(1.1f), new Color(220, 255, 170), 0f, .12f, 1f);
+                            _batch.Sphere(c, new Vector3(.8f), new Color(220, 255, 170), 0f, .07f, 1f);
                         break;
                     }
                     default:

@@ -74,7 +74,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                     if (Flow(world).ScreenTime > .8f && input.Confirm) NextDay(world);
                     break;
                 case GardenScreen.Win:
-                    if (Flow(world).ScreenTime > 1.5f && input.Confirm) { GardenSaveStore.SaveProgress(_session.Progress); ToTitle(); }
+                    if (Flow(world).ScreenTime > 1.5f && input.Confirm) { GardenSaveStore.SaveProgress(_session.Progress); _session.HasSave = true; ToTitle(); }
                     break;
             }
         }
@@ -104,7 +104,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                     break;
                 default: _session.ActiveMenu = null; break;
             }
-            if (screen == GardenScreen.Playing) GardenSounds.Volume = _session.Settings.SfxVolume;
+            if (screen == GardenScreen.Playing) { GardenSounds.Volume = _session.Settings.SfxVolume; _session.InRun = true; }
+            if (screen == GardenScreen.Title) _session.InRun = false;
         }
 
         // ------------------------------------------------------------------ title

@@ -133,7 +133,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         {
             var recipe = GardenKinds.Of(kind);
             var e = SquadRules.SpawnMember(world, keeperId, (int)kind, recipe.Abilities, position, state);
-            world.AddComponent(e, new CreaturePreyComponent(swallowable: true, radius: recipe.Abilities.Radius));
+            world.AddComponent(e, new CreaturePreyComponent(swallowable: !recipe.Abilities.Can(SquadAbility.Heavy), radius: recipe.Abilities.Radius));
             return e;
         }
 

@@ -86,7 +86,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                 var stats = world.GetComponent<StatsComponent>(e);
                 if (gc.LastHealth >= 0f && stats.Health < gc.LastHealth - .01f)
                 {
-                    gc.HurtFlash = 1f;
+                    if (gc.HurtFlash < .15f) gc.HurtFlash = 1f; // pulses, never a solid white body under a swarm
                     if (WorldRandom.NextFloat(world) < .25f) GardenSounds.Play(GardenSfx.CreatureHit, .35f);
                 }
                 gc.LastHealth = stats.Health;

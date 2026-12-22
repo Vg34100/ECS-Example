@@ -63,9 +63,29 @@ namespace ECS_Base.Mechanics.Navigation.Data
 
         public bool HasLineOfSight(Vector3 from, Vector3 to) => _field.HasLineOfSight(ToField(from), ToField(to));
 
-        /// <summary>Next point to walk to on the way to <paramref name="target"/> (the target itself when in sight).</summary>
-        public Vector3 NextWaypoint(Vector3 position, Vector3 target, Vector3 velocity) =>
-            ToGround(_field.NextWaypoint(ToField(position), ToField(target), ToField(velocity)), target.Y);
+        /// <summary>Next point to walk to on the way to <paramref name="target"/> (the target itself when in sight).
+        /// A target inside a blocker (a nest, a lantern, a wall to break) is first moved out along the line toward
+        /// <paramref name="position"/>, so routes end at its near face instead of somewhere around it.</summary>
+        public Vector3 NextWaypoint(Vector3 position, Vector3 target, Vector3 velocity)
+        {
+            target = ReachablePoint(position, target);
+            return ToGround(_field.NextWaypoint(ToField(position), ToField(target), ToField(velocity)), target.Y);
+        }
+
+        /// <summary><paramref name="target"/>, or the nearest free point on the line from it toward <paramref name="from"/>.</summary>
+        public Vector3 ReachablePoint(Vector3 from, Vector3 target)
+        {
+            if (!Overlaps(target, .05f)) return target;
+            Vector3 dir = new Vector3(from.X - target.X, 0f, from.Z - target.Z);
+            if (dir.LengthSquared() < 1e-6f) return target;
+            dir.Normalize();
+            for (int k = 1; k <= 40; k++)
+            {
+                Vector3 candidate = target + dir * (k * .25f);
+                if (!Overlaps(candidate, .1f)) return candidate;
+            }
+            return target;
+        }
 
         /// <summary>Unit ground direction toward <paramref name="waypoint"/>, bent along walls the body touches.</summary>
         public Vector3 SteerAlongWalls(Vector3 position, Vector3 waypoint, float bodyRadius, Vector3 finalTarget)

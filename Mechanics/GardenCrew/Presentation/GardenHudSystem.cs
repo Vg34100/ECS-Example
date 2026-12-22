@@ -62,9 +62,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 case GardenScreen.Paused:
                 case GardenScreen.Settings:
                 case GardenScreen.Controls:
-                    DrawPlay(world, hintsOnly: false);
+                    if (_session.InRun) DrawPlay(world, hintsOnly: false);
                     Fill(new Rectangle(0, 0, 1280, 720), Color.Black * .55f);
-                    DrawMenu(_session.ActiveMenu, 200);
+                    DrawMenu(_session.ActiveMenu, 150);
                     break;
                 case GardenScreen.NestPanel: DrawPlay(world); DrawNestPanel(world); break;
                 case GardenScreen.DaySummary: DrawSummary(world); break;
@@ -308,18 +308,20 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         private void DrawMenu(ShellMenu menu, int top)
         {
             if (menu == null) return;
+            if (menu.Rows.Count > 8) top = Math.Min(top, 40); // long lists (controls) start higher
             if (menu.Title != GardenRules.Title) TextCentered(menu.Title, 640, top, Ink, 1.5f);
-            int rowH = 44;
             int y = top + 80;
+            int rowH = Math.Clamp((720 - 80 - y) / Math.Max(1, menu.Rows.Count), 30, 44);
             int width = 620;
+            Box(new Rectangle(640 - width / 2 - 16, y - 14, width + 32, menu.Rows.Count * rowH + 22), Panel);
             for (int i = 0; i < menu.Rows.Count; i++)
             {
                 var row = menu.Rows[i];
                 bool sel = i == menu.Index;
-                var r = new Rectangle(640 - width / 2, y, width, rowH - 6);
+                var r = new Rectangle(640 - width / 2, y, width, rowH - 4);
                 if (sel) Box(r, new Color(250, 214, 88) * .2f, Accent);
                 Color c = !row.Enabled ? Dim * .6f : sel ? Accent : Ink;
-                Text(row.Label, r.X + 18, r.Y + 8, c, .85f);
+                Text(row.Label, r.X + 18, r.Y + (rowH - 26) / 2, c, .85f);
                 string value = row.Kind switch
                 {
                     ShellRowKind.Button => row.Detail,
@@ -330,12 +332,12 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 {
                     int segs = 10, lit = (int)MathF.Round(row.Value * segs);
                     for (int s = 0; s < segs; s++)
-                        Fill(new Rectangle(r.Right - 18 - (segs - s) * 18, r.Y + 12, 14, 14), s < lit ? (sel ? Accent : Ink) : new Color(70, 70, 64));
+                        Fill(new Rectangle(r.Right - 18 - (segs - s) * 18, r.Y + (rowH - 18) / 2, 14, 14), s < lit ? (sel ? Accent : Ink) : new Color(70, 70, 64));
                 }
-                else if (!string.IsNullOrEmpty(value)) TextRight(value, r.Right - 18, r.Y + 10, sel ? Ink : Dim, .72f);
+                else if (!string.IsNullOrEmpty(value)) TextRight(value, r.Right - 18, r.Y + (rowH - 22) / 2, sel ? Ink : Dim, .72f);
                 y += rowH;
             }
-            string hint = $"{GardenControls.ConfirmLabel} SELECT    {GardenControls.BackLabel} BACK";
+            string hint = menu.Title == GardenRules.Title ? $"{GardenControls.ConfirmLabel} SELECT" : $"{GardenControls.ConfirmLabel} SELECT    {GardenControls.BackLabel} BACK";
             Box(new Rectangle(640 - 200, 720 - 56, 400, 34), Panel);
             TextCentered(hint, 640, 720 - 50, Ink, .7f);
         }

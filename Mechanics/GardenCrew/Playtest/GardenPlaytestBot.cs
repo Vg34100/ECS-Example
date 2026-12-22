@@ -145,8 +145,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
 
             float reach = MathF.Min(GardenRules.ThrowRange * .75f, 6.5f);
             float d = SquadRules.DistanceXZ(kp, job.Position);
-            bool sight = GroundNavigation.For(world).HasLineOfSight(kp, job.Position);
-            if (d > reach || !sight) Walk(world, input, kp, job.Position, reach * .8f);
+            // Sight to the near face of the job (walls and gates sit inside their own blockers).
+            var toKeeper = new Vector3(kp.X - job.Position.X, 0f, kp.Z - job.Position.Z);
+            var face = toKeeper.LengthSquared() > .01f ? job.Position + Vector3.Normalize(toKeeper) * 1.6f : job.Position;
+            bool sight = GroundNavigation.For(world).HasLineOfSight(kp, face);
+            if (d > reach || !sight) Walk(world, input, kp, sight ? job.Position : face, sight ? reach * .8f : .5f);
             Aim(world, input, job.Position);
 
             if (job.HelperKind >= 0 && leader.SelectedKind != job.HelperKind && followersOfKind > 0 && _swapTimer <= 0f)
@@ -176,12 +179,14 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                 input.MousePosition = Vector2.Clamp(screen, new Vector2(8f, 8f), new Vector2(1272f, 712f));
         }
 
+        private static bool Trace = false;
+
         private static void Walk(World world, BotInput input, Vector3 from, Vector3 to, float stopAt)
         {
             if (SquadRules.DistanceXZ(from, to) <= stopAt) return;
             var nav = GroundNavigation.For(world);
-            var way = nav.NextWaypoint(from, new Vector3(to.X, 0f, to.Z), Vector3.Zero);
-            var dir = new Vector3(way.X - from.X, 0f, way.Z - from.Z);
+            var dir = nav.SteerToward(new Vector3(from.X, 0f, from.Z), new Vector3(to.X, 0f, to.Z), Vector3.Zero, .45f);
+            dir.Y = 0f;
             if (dir.LengthSquared() < .01f) dir = new Vector3(to.X - from.X, 0f, to.Z - from.Z);
             if (dir.LengthSquared() < .0001f) return;
             dir.Normalize();
@@ -189,6 +194,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
             float yaw = GardenInputSystem.CameraYaw(world);
             var local = Vector3.Transform(dir, Matrix.CreateRotationY(-yaw));
             float x = local.X, y = -local.Z;
+            if (Trace) Console.WriteLine($"[garden-walk] from {from.X:0.0},{from.Z:0.0} to {to.X:0.0},{to.Z:0.0} dir {dir.X:0.00},{dir.Z:0.00} yaw {yaw:0.00} in {x:0.00},{y:0.00}");
             const float t = .38f;
             input.Hold(GardenControls.Map, GardenControls.MoveRight, x > t);
             input.Hold(GardenControls.Map, GardenControls.MoveLeft, x < -t);
@@ -264,7 +270,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                 {
                     "lawn" => twig ? -30f : 0f,
                     "win" => treasure ? -40f : 10f,
-                    "boss" or "fight" => 25f,
+                    "boss" => treasure ? -60f : 25f,
+                    "fight" => 25f,
                     _ => treasure ? -6f : 0f,
                 };
                 if (twig && _session.Progress.Has(GardenFlag.BridgeBuilt)) continue;
@@ -308,6 +315,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                     "fight" => -25f,
                     _ => boss ? 30f : (d < 10f ? -2f : 12f),
                 };
+                if (!boss && d < 7f) bias -= 40f; // deal with whatever is about to bite the crew
                 candidates.Add((new Job { Kind = JobKind.Creature, Target = e, Position = p, HelperKind = -1, Label = "fight " + gc.Kind }, d + bias));
             }
 

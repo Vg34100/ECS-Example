@@ -50,6 +50,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         /// <summary>Set by the config: fullscreen on/off.</summary>
         public Action<bool> SetFullscreen;
         public bool HasSave;
+        /// <summary>True once a day is being played (pause/settings draw the play HUD behind them); false on the title.</summary>
+        public bool InRun;
         /// <summary>The menu on screen (title, pause, settings, controls), drawn by the HUD.</summary>
         public ECS_Base.Mechanics.GameShell.Data.ShellMenu ActiveMenu;
         /// <summary>Action waiting for a new key (controls screen), or null.</summary>
@@ -88,8 +90,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public bool TutorialOff;
         public bool Fresh;
         public float? CameraYaw;
+        /// <summary>Footage: the last dial piece waits just north of camp (with flags:boss).</summary>
+        public bool PieceNear;
         public string Raw = string.Empty;
         public bool Applied;
+        public int AppliedDay;
 
         public static GardenScenario Parse(string text)
         {
@@ -144,6 +149,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                     case "tutorial": s.TutorialOff = value == "off"; break;
                     case "fresh": s.Fresh = true; break;
                     case "cam": s.CameraYaw = F(value, 0f); break;
+                    case "piecenear": s.PieceNear = true; break;
                 }
             }
             return s;
