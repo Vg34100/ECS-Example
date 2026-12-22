@@ -94,6 +94,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     case PipSpawn.Spitter: PipEnemies.Spawn(world, PipEnemyKind.Spitter, s.Tile, s.Index); break;
                     case PipSpawn.Roller: PipEnemies.Spawn(world, PipEnemyKind.Roller, s.Tile, s.Index); break;
                     case PipSpawn.Boss: PipBoss.Spawn(world, level, s.Tile); break;
+                    case PipSpawn.CeilingStone: PipBoss.SpawnStone(world, s.Tile); break;
                 }
             }
 

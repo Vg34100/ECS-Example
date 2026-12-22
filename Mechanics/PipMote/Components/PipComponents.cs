@@ -114,6 +114,22 @@ namespace ECS_Base.Mechanics.PipMote.Components
         public bool Defeated;
         public float DefeatTimer;
         public int ArenaLeft, ArenaRight, FloorY;
+        /// <summary>Phase 3: charges left before he stops at a wall.</summary>
+        public int ChargesLeft;
+        /// <summary>Flipped on his back (Mote hit him mid-leap): the daze lasts longer.</summary>
+        public bool Flipped;
+    }
+
+    public enum PipStoneState : byte { Hanging, Shaking, Falling, Gone }
+
+    /// <summary>A loose stone in the boss arena ceiling: a ground pound shakes the nearest one down; it dazes Thornback.</summary>
+    public struct PipCeilingStoneComponent
+    {
+        public Point Tile;
+        public PipStoneState State;
+        public float Timer;
+        public Vector2 Position;
+        public float VelocityY;
     }
 
     public enum PipBossState : byte { Idle, Intro, WindUp, Charge, Dazed, Leap, Land, Spit, Hurt, Defeated }
@@ -142,6 +158,8 @@ namespace ECS_Base.Mechanics.PipMote.Components
     /// <summary>A shockwave travelling along the floor (boss landing).</summary>
     public struct PipShockwaveComponent
     {
+        /// <summary>Height of the ridge in px (hurts Pip below it).</summary>
+        public float Height;
         public Vector2 Position;
         public int Direction;
         public float Speed;

@@ -510,10 +510,38 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                     float a = t * 5f + k * 1.6f;
                     _d.Rect(p.X + w / 2 + MathF.Cos(a) * 16 - 1.5f, p.Y - 10 + MathF.Sin(a) * 3, 3, 3, new Color(255, 250, 160));
                 }
+            if (boss.Flipped && !b.Grounded)
+                for (int k = 0; k < 3; k++) _d.Rect(p.X + 8 + k * 12, p.Y - 8 - (int)(t * 20 + k) % 3, 3, 3, new Color(255, 250, 160));
+            // Crouch tell before a leap: dust puffs and a squat line under the shell.
+            if (boss.State == PipBossState.Leap && b.Grounded && boss.Timer > PipBossTuning.LeapTime)
+                _d.Rect(p.X - 2, p.Y + h - 2, w + 4, 2, new Color(255, 90, 60));
+            DrawRidgesAndStones(world, t);
+        }
+
+        private void DrawRidgesAndStones(World world, float t)
+        {
             foreach (var s in world.Query<PipShockwaveComponent>())
             {
                 var wv = world.GetComponent<PipShockwaveComponent>(s);
-                _d.Triangle(wv.Position.X - 6, wv.Position.Y - 10, 12, 10, new Color(240, 200, 120));
+                float hgt = wv.Height > 0f ? wv.Height : 10f;
+                _d.Triangle(wv.Position.X - 7, wv.Position.Y - hgt, 14, hgt, new Color(240, 200, 120));
+                _d.Rect(wv.Position.X - 2, wv.Position.Y - hgt * 0.6f, 4, hgt * 0.6f, new Color(200, 140, 80));
+            }
+            foreach (var e in world.Query<PipCeilingStoneComponent>())
+            {
+                var st = world.GetComponent<PipCeilingStoneComponent>(e);
+                if (st.State == PipStoneState.Gone)
+                {
+                    // regrowing: a faint outline
+                    _d.Rect(st.Tile.X * 16 + 3, st.Tile.Y * 16, 10, 2, new Color(120, 95, 80, 160));
+                    continue;
+                }
+                var c = st.State == PipStoneState.Shaking ? Color.Lerp(new Color(150, 120, 100), new Color(255, 120, 80), 0.5f + 0.5f * MathF.Sin(t * 30f)) : new Color(150, 120, 100);
+                _d.Rect(st.Position.X - 7, st.Position.Y - 7, 14, 14, c);
+                _d.Rect(st.Position.X - 5, st.Position.Y - 5, 4, 3, Color.Lerp(c, Color.White, 0.25f));
+                _d.Rect(st.Position.X - 7, st.Position.Y + 5, 14, 2, Color.Lerp(c, Color.Black, 0.35f));
+                if (st.State == PipStoneState.Hanging)
+                    for (int k = 0; k < 3; k++) _d.Rect(st.Position.X - 4 + k * 4, st.Position.Y + 9, 1, 1, new Color(200, 180, 160)); // cracks of dust under a loose stone
             }
         }
 
