@@ -1,0 +1,342 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.GardenCrew.Components;
+using ECS_Base.Mechanics.GardenCrew.Data;
+using ECS_Base.Mechanics.GardenCrew.Systems;
+using ECS_Base.Mechanics.Navigation.Data;
+using ECS_Base.Mechanics.Playtest;
+using ECS_Base.Mechanics.Rendering3D.Components;
+using ECS_Base.Mechanics.Squad.Components;
+using ECS_Base.Mechanics.Squad.Data;
+using ECS_Base.Mechanics.Stats.Components;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+
+namespace ECS_Base.Mechanics.GardenCrew.Playtest
+{
+    /// <summary>
+    /// Footage bot for GARDEN CREW (tools\playtest.cmd ... pikmin). It plays like a person: walks the keeper (keys, on
+    /// routes from the ground navigation), aims the mouse at a job, swaps to the right helper type and throws, pulls
+    /// cocoons it walks past, whistles stragglers back. The bot name picks the jobs it wants:
+    /// default/tour (title, tutorial, food), lawn (twigs, bridge), rockery (golems: cracks and plates), shed
+    /// (fairies: lanterns), boss / fight (creatures), dusk (head home and whistle), win (dial pieces), menus (shell screens).
+    /// Footage only, not balance.
+    /// </summary>
+    public sealed class GardenPlaytestBot : IPlaytestBot
+    {
+        private readonly string _mode;
+        private readonly GardenSession _session;
+        private float _throwTimer, _swapTimer, _whistleTimer, _pullTimer, _menuTimer, _confirmTimer;
+        private int _menuStep;
+        private string _lastLog = string.Empty;
+        private int _lastTrace = -1;
+        private Vector3 _whistleAt;
+
+        public GardenPlaytestBot(string name, GardenSession session)
+        {
+            _mode = string.IsNullOrWhiteSpace(name) ? "default" : name.ToLowerInvariant();
+            _session = session;
+        }
+
+        private enum JobKind { None, Loot, Site, Creature, Cocoon, Home }
+
+        private struct Job
+        {
+            public JobKind Kind;
+            public Entity Target;
+            public Vector3 Position;
+            public int HelperKind; // -1 any
+            public string Label;
+        }
+
+        public void Step(World world, float time, float deltaTime, BotInput input)
+        {
+            input.ReleaseAll();
+            _throwTimer -= deltaTime; _swapTimer -= deltaTime; _whistleTimer -= deltaTime; _pullTimer -= deltaTime; _menuTimer -= deltaTime; _confirmTimer -= deltaTime;
+            var screen = GardenFlow.Screen(world);
+            switch (screen)
+            {
+                case GardenScreen.Title:
+                    if (_mode == "menus") { Menus(input, screen); return; }
+                    if (time > 2.5f && _confirmTimer <= 0f) { input.Tap(Keys.Enter); _confirmTimer = 2f; }
+                    return;
+                case GardenScreen.DaySummary:
+                case GardenScreen.Win:
+                    if (_confirmTimer <= 0f && FlowTime(world) > 4f) { input.Tap(Keys.Enter); _confirmTimer = 2f; }
+                    return;
+                case GardenScreen.NestPanel:
+                    if (_confirmTimer <= 0f) { input.Tap(Keys.Escape); _confirmTimer = 1f; }
+                    return;
+                case GardenScreen.Paused:
+                case GardenScreen.Settings:
+                case GardenScreen.Controls:
+                    if (_mode == "menus") Menus(input, screen);
+                    else if (_confirmTimer <= 0f) { input.Tap(Keys.Escape); _confirmTimer = 1f; }
+                    return;
+            }
+            if (_mode == "menus") { Menus(input, screen); }
+            Play(world, time, input);
+        }
+
+        private static float FlowTime(World world)
+        {
+            foreach (var e in world.Query<GardenFlowComponent>()) return world.GetComponent<GardenFlowComponent>(e).ScreenTime;
+            return 0f;
+        }
+
+        // ------------------------------------------------------------------ menus
+
+        private void Menus(BotInput input, GardenScreen screen)
+        {
+            if (_menuTimer > 0f) return;
+            _menuTimer = .7f;
+            // A short tour: title > settings (move, change a slider) > controls > back > back > new game > pause > resume.
+            var script = new (GardenScreen Screen, Keys Key)[]
+            {
+                (GardenScreen.Title, Keys.Down), (GardenScreen.Title, Keys.Enter),                    // SETTINGS
+                (GardenScreen.Settings, Keys.Left), (GardenScreen.Settings, Keys.Left), (GardenScreen.Settings, Keys.Right),
+                (GardenScreen.Settings, Keys.Down), (GardenScreen.Settings, Keys.Down), (GardenScreen.Settings, Keys.Down), (GardenScreen.Settings, Keys.Enter), // CONTROLS
+                (GardenScreen.Controls, Keys.Down), (GardenScreen.Controls, Keys.Down), (GardenScreen.Controls, Keys.Escape),
+                (GardenScreen.Settings, Keys.Escape),
+                (GardenScreen.Title, Keys.Up), (GardenScreen.Title, Keys.Enter),                       // NEW GAME
+                (GardenScreen.Playing, Keys.Escape), (GardenScreen.Paused, Keys.Down), (GardenScreen.Paused, Keys.Up), (GardenScreen.Paused, Keys.Enter),
+            };
+            while (_menuStep < script.Length && script[_menuStep].Screen != screen && _menuStep < script.Length - 1 && script[_menuStep + 1].Screen == screen) _menuStep++;
+            if (_menuStep >= script.Length || script[_menuStep].Screen != screen) return;
+            input.Tap(script[_menuStep].Key);
+            _menuStep++;
+        }
+
+        // ------------------------------------------------------------------ play
+
+        private void Play(World world, float time, BotInput input)
+        {
+            var keeper = world.Query<KeeperComponent>().FirstOrDefault();
+            if (keeper == null) return;
+            var kp = world.GetComponent<Transform3DComponent>(keeper).Position;
+            var leader = world.GetComponent<SquadLeaderComponent>(keeper);
+            if (time < 1.2f) { Aim(world, input, kp + new Vector3(0f, 0f, -3f)); return; }
+
+            // Pull cocoons in reach (any mode: a bigger crew makes better footage).
+            var cocoon = GardenInputSystem.NearestCocoon(world, kp);
+            if (cocoon != null && _pullTimer <= 0f) { input.Tap(Keys.F); _pullTimer = .25f; }
+
+            var job = PickJob(world, kp, leader, keeper.Id);
+            Log(job.Label + (job.Target != null ? $" #{job.Target.Id} at {job.Position.X:0.0},{job.Position.Z:0.0}" : ""));
+            if (job.Kind == JobKind.None) { Aim(world, input, kp + new Vector3(0f, 0f, -3f)); return; }
+
+            int followersOfKind = CountFollowers(world, keeper.Id, job.HelperKind);
+            int idleNear = CountIdleNear(world, kp, 9f);
+            bool needCrew = leader.FollowerCount == 0 || (job.HelperKind >= 0 && followersOfKind == 0);
+
+            // Whistle stragglers back when the squad is short and helpers stand idle (aimed at them, so carriers keep working).
+            if (job.Kind == JobKind.Home || _whistleTimer > 0f || (needCrew && idleNear > 0))
+            {
+                if (_whistleTimer <= 0f) { _whistleTimer = job.Kind == JobKind.Home ? 1.2f : .55f; _whistleAt = IdleCentroid(world, kp, 9f) ?? kp; }
+                Aim(world, input, job.Kind == JobKind.Home ? kp : _whistleAt);
+                input.Hold(GardenControls.Map, GardenControls.Whistle, true);
+                if (job.Kind == JobKind.Home) Walk(world, input, kp, job.Position, 1.5f);
+                return;
+            }
+
+            if (job.Kind == JobKind.Cocoon) { Walk(world, input, kp, job.Position, .6f); Aim(world, input, job.Position); return; }
+
+            float reach = MathF.Min(GardenRules.ThrowRange * .75f, 6.5f);
+            float d = SquadRules.DistanceXZ(kp, job.Position);
+            // Sight to the near face of the job (walls and gates sit inside their own blockers).
+            var toKeeper = new Vector3(kp.X - job.Position.X, 0f, kp.Z - job.Position.Z);
+            var face = toKeeper.LengthSquared() > .01f ? job.Position + Vector3.Normalize(toKeeper) * 1.6f : job.Position;
+            bool sight = GroundNavigation.For(world).HasLineOfSight(kp, face);
+            if (d > reach || !sight) Walk(world, input, kp, sight ? job.Position : face, sight ? reach * .8f : .5f);
+            Aim(world, input, job.Position);
+
+            if (job.HelperKind >= 0 && leader.SelectedKind != job.HelperKind && followersOfKind > 0 && _swapTimer <= 0f)
+            {
+                input.Tap(Keys.Tab);
+                _swapTimer = .25f;
+                return;
+            }
+            if (d <= reach + 1.5f && sight && leader.FollowerCount > 0 && _throwTimer <= 0f &&
+                (job.HelperKind < 0 || leader.SelectedKind == job.HelperKind))
+            {
+                input.Tap(Keys.Space);
+                _throwTimer = job.Kind == JobKind.Creature ? .16f : .22f;
+            }
+        }
+
+        private void Log(string label)
+        {
+            if (label == _lastLog) return;
+            _lastLog = label;
+            Console.WriteLine($"[garden-bot] {_mode}: {label}");
+        }
+
+        private static void Aim(World world, BotInput input, Vector3 at)
+        {
+            if (GardenInputSystem.TryProject(world, at, out var screen))
+                input.MousePosition = Vector2.Clamp(screen, new Vector2(8f, 8f), new Vector2(1272f, 712f));
+        }
+
+        private static bool Trace = false;
+
+        private static void Walk(World world, BotInput input, Vector3 from, Vector3 to, float stopAt)
+        {
+            if (SquadRules.DistanceXZ(from, to) <= stopAt) return;
+            var nav = GroundNavigation.For(world);
+            var dir = nav.SteerToward(new Vector3(from.X, 0f, from.Z), new Vector3(to.X, 0f, to.Z), Vector3.Zero, .45f);
+            dir.Y = 0f;
+            if (dir.LengthSquared() < .01f) dir = new Vector3(to.X - from.X, 0f, to.Z - from.Z);
+            if (dir.LengthSquared() < .0001f) return;
+            dir.Normalize();
+            // World direction -> stick space (x right, y forward) relative to the camera.
+            float yaw = GardenInputSystem.CameraYaw(world);
+            var local = Vector3.Transform(dir, Matrix.CreateRotationY(-yaw));
+            float x = local.X, y = -local.Z;
+            if (Trace) Console.WriteLine($"[garden-walk] from {from.X:0.0},{from.Z:0.0} to {to.X:0.0},{to.Z:0.0} dir {dir.X:0.00},{dir.Z:0.00} yaw {yaw:0.00} in {x:0.00},{y:0.00}");
+            const float t = .38f;
+            input.Hold(GardenControls.Map, GardenControls.MoveRight, x > t);
+            input.Hold(GardenControls.Map, GardenControls.MoveLeft, x < -t);
+            input.Hold(GardenControls.Map, GardenControls.MoveUp, y > t);
+            input.Hold(GardenControls.Map, GardenControls.MoveDown, y < -t);
+        }
+
+        private static int CountFollowers(World world, int leaderId, int kind)
+        {
+            int n = 0;
+            foreach (var e in world.Query<SquadMemberComponent>())
+            {
+                var m = world.GetComponent<SquadMemberComponent>(e);
+                if (m.LeaderId == leaderId && m.State == SquadState.Following && (kind < 0 || m.Kind == kind)) n++;
+            }
+            return n;
+        }
+
+        private static Vector3? IdleCentroid(World world, Vector3 at, float radius)
+        {
+            Vector3 sum = Vector3.Zero; int n = 0;
+            foreach (var e in world.Query<SquadMemberComponent>())
+            {
+                if (world.GetComponent<SquadMemberComponent>(e).State != SquadState.Idle) continue;
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                if (SquadRules.DistanceXZ(p, at) > radius) continue;
+                sum += p; n++;
+            }
+            return n == 0 ? null : sum / n;
+        }
+
+        private static int CountIdleNear(World world, Vector3 at, float radius)
+        {
+            int n = 0;
+            foreach (var e in world.Query<SquadMemberComponent>())
+            {
+                var m = world.GetComponent<SquadMemberComponent>(e);
+                if (m.State != SquadState.Idle) continue;
+                if (SquadRules.DistanceXZ(world.GetComponent<Transform3DComponent>(e).Position, at) <= radius) n++;
+            }
+            return n;
+        }
+
+        // ------------------------------------------------------------------ jobs
+
+        private Job PickJob(World world, Vector3 kp, SquadLeaderComponent leader, int keeperId)
+        {
+            if (DayClockSystemTryDusk(world) && _mode != "boss" && _mode != "fight")
+                return new Job { Kind = JobKind.Home, Position = GardenRules.CampCenter, HelperKind = -1, Label = "dusk: home" };
+
+            var candidates = new List<(Job Job, float Score)>();
+            if (ECS_Base.Mechanics.Tutorial.Systems.TutorialSequenceSystem.CurrentStepId(world) == "whistle" && _whistleTimer <= 0f)
+            { _whistleTimer = .8f; _whistleAt = kp; } // the tutorial asks for a whistle
+            bool wantCocoons = leader.FollowerCount < 12;
+            foreach (var e in world.Query<CocoonComponent>())
+            {
+                var c = world.GetComponent<CocoonComponent>(e);
+                if (c.Wild && !_session.Progress.IsUnlocked(c.Kind) && _mode != "rockery" && _mode != "shed") continue;
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float d = SquadRules.DistanceXZ(kp, p);
+                if (d > 22f || (!wantCocoons && d > 4f)) continue;
+                if (d > 3f && !GroundNavigation.For(world).HasLineOfSight(kp, p) && d > 12f) continue;
+                candidates.Add((new Job { Kind = JobKind.Cocoon, Target = e, Position = p, HelperKind = -1, Label = "pull cocoons" }, d * .5f - 4f));
+            }
+
+            foreach (var e in world.Query<CarryableComponent>())
+            {
+                var c = world.GetComponent<CarryableComponent>(e);
+                if (c.Moving || c.Carriers >= c.MaxCarriers || c.Stalled) continue;
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float d = SquadRules.DistanceXZ(kp, p);
+                bool treasure = world.HasComponent<TreasureComponent>(e);
+                bool twig = world.TryGetComponent<LootComponent>(e, out var loot) && loot.Shape == LootShape.Twig;
+                float bias = _mode switch
+                {
+                    "lawn" => twig ? -30f : 0f,
+                    "win" => treasure ? -40f : 10f,
+                    "boss" => treasure ? -60f : 25f,
+                    "fight" => 25f,
+                    _ => treasure ? -6f : 0f,
+                };
+                if (twig && _session.Progress.Has(GardenFlag.BridgeBuilt)) continue;
+                candidates.Add((new Job { Kind = JobKind.Loot, Target = e, Position = p, HelperKind = c.Weight >= 4 && _session.Progress.IsUnlocked(HelperKind.Golem) ? (int)HelperKind.Golem : (int)HelperKind.Carrier, Label = treasure ? "carry treasure" : twig ? "carry twig" : "carry food" }, d + bias));
+            }
+
+            foreach (var e in world.Query<WorkSiteComponent>())
+            {
+                var s = world.GetComponent<WorkSiteComponent>(e);
+                if (s.Done || s.Workers >= s.MaxWorkers || s.Type == WorkSiteType.Build) continue;
+                int kind = s.Type switch
+                {
+                    WorkSiteType.Break => (int)HelperKind.Golem,
+                    WorkSiteType.Light => (int)HelperKind.Fairy,
+                    _ => s.Pressing >= s.PressNeeded ? -2 : (_session.Progress.IsUnlocked(HelperKind.Golem) ? (int)HelperKind.Golem : (int)HelperKind.Carrier),
+                };
+                if (kind == -2 || !_session.Progress.IsUnlocked((HelperKind)kind)) continue;
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float d = SquadRules.DistanceXZ(kp, p);
+                float bias = _mode switch
+                {
+                    "rockery" => s.Type != WorkSiteType.Light ? -30f : 0f,
+                    "shed" => s.Type == WorkSiteType.Light ? -30f : -5f,
+                    "boss" or "fight" => 25f,
+                    _ => 5f,
+                };
+                candidates.Add((new Job { Kind = JobKind.Site, Target = e, Position = p, HelperKind = kind, Label = "work " + s.Type }, d + bias));
+            }
+
+            foreach (var e in world.Query<SwarmTargetComponent>())
+            {
+                if (world.HasComponent<SquadIgnoredComponent>(e)) continue;
+                if (world.TryGetComponent<StatsComponent>(e, out var st) && st.IsDead) continue;
+                if (world.TryGetComponent<GardenCreatureComponent>(e, out var gc) && gc.Kind == CreatureKind.GloomMoth && !world.GetComponent<Creatures3D.Components.CreatureComponent>(e).Asleep) continue;
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float d = SquadRules.DistanceXZ(kp, p);
+                bool boss = gc.Kind == CreatureKind.Ironhorn;
+                float bias = _mode switch
+                {
+                    "boss" => boss ? -50f : -10f,
+                    "fight" => -25f,
+                    _ => boss ? 30f : (d < 10f ? -2f : 12f),
+                };
+                if (!boss && d < 7f) bias -= 40f; // deal with whatever is about to bite the crew
+                candidates.Add((new Job { Kind = JobKind.Creature, Target = e, Position = p, HelperKind = -1, Label = "fight " + gc.Kind }, d + bias));
+            }
+
+            candidates.RemoveAll(c => !Reachable(c.Job.Position));
+            if (candidates.Count == 0) return new Job { Kind = JobKind.None, Label = "idle" };
+            return candidates.OrderBy(c => c.Score).First().Job;
+        }
+
+        /// <summary>Areas the keeper can walk into today (stream needs the bridge, the shed its broken wall).</summary>
+        private bool Reachable(Vector3 p)
+        {
+            var progress = _session.Progress;
+            if (p.Z > 31f && !progress.Has(GardenFlag.BridgeBuilt)) return false;
+            if (p.Z < -11f && !progress.Has(GardenFlag.ShedWallBroken)) return false;
+            if (p.Z < -38f && p.X < -20f && !progress.Has(GardenFlag.DialRoomWallBroken)) return false;
+            return true;
+        }
+
+        private static bool DayClockSystemTryDusk(World world) =>
+            DayCycle.Systems.DayClockSystem.TryGet(world, out var clock) && (clock.IsDusk || clock.Remaining < 25f);
+    }
+}

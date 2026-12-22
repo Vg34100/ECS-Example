@@ -5,9 +5,7 @@ namespace ECS_Base.Mechanics.Core
     {
         public static Entity Find(World world, int id)
         {
-            foreach (var entity in world.GetEntities())
-                if (entity.Id == id) return entity;
-            return null;
+            return world.TryGetEntity(id, out var entity) ? entity : null;
         }
     }
 }

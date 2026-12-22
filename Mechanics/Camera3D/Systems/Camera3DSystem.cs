@@ -1,112 +1,82 @@
 using System;
 using ECS_Base.Mechanics.Input;
-using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
 using ECS_Base.Mechanics.Collision3D.Components;
 using ECS_Base.Mechanics.Core;
-using ECS_Base.Mechanics.Pikmin3D.Components;
 using ECS_Base.Mechanics.Rendering3D.Components;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
 namespace ECS_Base.Mechanics.Camera3D.Systems
 {
+    /// <summary>
+    /// Third-person orbit camera that follows <see cref="Camera3DComponent.TargetEntityId"/> smoothly, can lean toward a
+    /// focus entity and shakes on request. Orbit input comes from the game (<c>orbitInput</c>: yaw/pitch rates in rad/s);
+    /// without it the legacy controls apply (arrow keys, right stick, optional mouse capture).
+    /// </summary>
     public class Camera3DSystem
     {
         private readonly Game _game;
-        private bool _isMouseCaptured = true;
+        private readonly bool _captureMouse;
+        private readonly Func<World, Vector2> _orbitInput;
+        private readonly Func<World, bool> _isSuspended;
+        private bool _isMouseCaptured;
         private KeyboardState _prevKeyboard;
-
-        // Smooth Camera Interpolation State
         private Vector3 _currentCameraTarget = Vector3.Zero;
         private float _currentCameraDistance = 15f;
         private bool _isFirstFrame = true;
+        private float _time;
 
-        public Camera3DSystem(Game game = null)
+        /// <param name="captureMouse">Legacy mouse-look (re-centres the OS cursor). Off when <paramref name="orbitInput"/> is given.</param>
+        public Camera3DSystem(Game game = null, bool captureMouse = true, Func<World, Vector2> orbitInput = null, Func<World, bool> isSuspended = null)
         {
             _game = game;
+            _orbitInput = orbitInput;
+            _captureMouse = captureMouse && orbitInput == null;
+            _isMouseCaptured = _captureMouse;
+            _isSuspended = isSuspended;
         }
+
+        /// <summary>Starts (or strengthens) a shake on every active camera.</summary>
+        public static void Shake(World world, float seconds, float strength)
+        {
+            foreach (var entity in world.Query<Camera3DComponent>())
+            {
+                var camera = world.GetComponent<Camera3DComponent>(entity);
+                camera.ShakeTime = MathF.Max(camera.ShakeTime, seconds);
+                camera.ShakeStrength = MathF.Max(camera.ShakeTime > 0f ? camera.ShakeStrength : 0f, strength);
+                world.AddComponent(entity, camera);
+            }
+        }
+
+        /// <summary>Snaps the smoothing to the current target on the next update (after teleports / restarts).</summary>
+        public void Snap() => _isFirstFrame = true;
 
         public void Update(World world, float deltaTime)
         {
+            _time += deltaTime;
+            bool suspended = _isSuspended?.Invoke(world) ?? false;
             var keyboard = InputDevices.Keyboard();
-            var mouse = InputDevices.Mouse();
-            var gamePad = InputDevices.GamePad();
-
-            // Toggle Mouse Pointer Lock with Escape / P Key
-            bool togglePause = (keyboard.IsKeyDown(Keys.Escape) && !_prevKeyboard.IsKeyDown(Keys.Escape)) ||
-                               (keyboard.IsKeyDown(Keys.P) && !_prevKeyboard.IsKeyDown(Keys.P));
-
-            if (togglePause)
-            {
-                _isMouseCaptured = !_isMouseCaptured;
-            }
-
-            if (_game != null)
-            {
-                _game.IsMouseVisible = !_isMouseCaptured;
-            }
+            Vector2 orbit = Vector2.Zero;
+            if (!suspended) orbit = _orbitInput != null ? _orbitInput(world) : LegacyOrbit(keyboard);
+            if (_game != null && _captureMouse) _game.IsMouseVisible = !_isMouseCaptured;
 
             foreach (var entity in world.Query<Camera3DComponent>())
             {
                 var camera = world.GetComponent<Camera3DComponent>(entity);
-                if (!camera.IsActive)
-                    continue;
+                if (!camera.IsActive) continue;
 
-                // Standard 3D Game Mouse Pointer Capture
-                if (_isMouseCaptured)
-                {
-                    int centerX = 400;
-                    int centerY = 300;
+                camera.Yaw += orbit.X * deltaTime;
+                camera.Pitch = MathHelper.Clamp(camera.Pitch + orbit.Y * deltaTime, camera.MinPitch, camera.MaxPitch);
+                if (_captureMouse && _isMouseCaptured && !suspended) ApplyMouseLook(ref camera);
 
-                    Point currentMousePos = mouse.Position;
-                    float dx = currentMousePos.X - centerX;
-                    float dy = currentMousePos.Y - centerY;
-
-                    if (MathF.Abs(dx) > 0.01f || MathF.Abs(dy) > 0.01f)
-                    {
-                        camera.Yaw -= dx * 0.003f;
-                        camera.Pitch = MathHelper.Clamp(camera.Pitch - dy * 0.003f, -1.1f, -0.15f);
-
-                        try
-                        {
-                            Mouse.SetPosition(centerX, centerY);
-                        }
-                        catch
-                        {
-                            // Ignore if headless
-                        }
-                    }
-                }
-
-                // Keyboard Arrow Keys
-                if (keyboard.IsKeyDown(Keys.Left)) camera.Yaw -= 1.8f * deltaTime;
-                if (keyboard.IsKeyDown(Keys.Right)) camera.Yaw += 1.8f * deltaTime;
-                if (keyboard.IsKeyDown(Keys.Up)) camera.Pitch = MathHelper.Clamp(camera.Pitch - 1.2f * deltaTime, -1.1f, -0.15f);
-                if (keyboard.IsKeyDown(Keys.Down)) camera.Pitch = MathHelper.Clamp(camera.Pitch + 1.2f * deltaTime, -1.1f, -0.15f);
-
-                // GamePad Right Stick Orbit Controls
-                Vector2 rightStick = gamePad.ThumbSticks.Right;
-                if (rightStick.LengthSquared() > 0.04f)
-                {
-                    camera.Yaw += rightStick.X * 2.2f * deltaTime;
-                    camera.Pitch = MathHelper.Clamp(camera.Pitch + rightStick.Y * 1.5f * deltaTime, -1.1f, -0.15f);
-                }
-
-                var playerTarget = world.GetEntities().FirstOrDefault(e => e.Id == camera.TargetEntityId);
-                if (playerTarget != null && world.TryGetComponent<Transform3DComponent>(playerTarget, out var targetTransform))
+                if (world.TryGetEntity(camera.TargetEntityId, out var playerTarget) &&
+                    world.TryGetComponent<Transform3DComponent>(playerTarget, out var targetTransform))
                 {
                     Vector3 desiredTarget = targetTransform.Position + camera.TargetOffset;
-
-                    // (1) SUBTLE & SMOOTH LOCK-ON CAMERA FRAMING (0.15f blend factor, no jarring jump)
-                    if (world.TryGetComponent<SquadLeaderComponent>(playerTarget, out var leaderComp) && leaderComp.LockedTargetEntityId != -1)
-                    {
-                        var lockedEnt = world.GetEntities().FirstOrDefault(e => e.Id == leaderComp.LockedTargetEntityId);
-                        if (lockedEnt != null && world.TryGetComponent<Transform3DComponent>(lockedEnt, out var lockTrans))
-                        {
-                            desiredTarget = Vector3.Lerp(targetTransform.Position, lockTrans.Position, 0.15f) + camera.TargetOffset;
-                        }
-                    }
+                    if (camera.FocusEntityId >= 0 && world.TryGetEntity(camera.FocusEntityId, out var focus) &&
+                        world.TryGetComponent<Transform3DComponent>(focus, out var focusTransform))
+                        desiredTarget = Vector3.Lerp(targetTransform.Position, focusTransform.Position, camera.FocusBlend) + camera.TargetOffset;
 
                     if (_isFirstFrame)
                     {
@@ -116,22 +86,19 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                     }
                     else
                     {
-                        // Smooth slerp target transition
-                        _currentCameraTarget = Vector3.Lerp(_currentCameraTarget, desiredTarget, 6.0f * deltaTime);
+                        float t = 1f - MathF.Exp(-camera.FollowSharpness * deltaTime);
+                        _currentCameraTarget = Vector3.Lerp(_currentCameraTarget, desiredTarget, t);
                     }
 
-                    camera.Target = _currentCameraTarget;
-
-                    // (4) SMOOTH CAMERA DISTANCE ZOOM TRANSITION (No sudden teleporting!)
                     float targetDist = camera.Distance;
-                    Vector3 desiredPos = camera.Target + Vector3.Transform(new Vector3(0f, 0f, targetDist), Matrix.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0f));
-
-                    foreach (var wallEnt in world.Query<Collider3DComponent, Transform3DComponent>())
+                    Matrix rotation = Matrix.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0f);
+                    if (camera.PullInNearWalls)
                     {
-                        var collider = world.GetComponent<Collider3DComponent>(wallEnt);
-                        if (collider.IsStatic)
+                        Vector3 desiredPos = _currentCameraTarget + Vector3.Transform(new Vector3(0f, 0f, targetDist), rotation);
+                        foreach (var wallEnt in world.Query<Collider3DComponent>())
                         {
-                            var wallTrans = world.GetComponent<Transform3DComponent>(wallEnt);
+                            var collider = world.GetComponent<Collider3DComponent>(wallEnt);
+                            if (!collider.IsStatic || !world.TryGetComponent<Transform3DComponent>(wallEnt, out var wallTrans)) continue;
                             if (Vector3.Distance(desiredPos, wallTrans.Position) <= collider.HalfExtents.X + 1.2f)
                             {
                                 targetDist = MathF.Max(7.0f, targetDist * 0.7f);
@@ -139,20 +106,51 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                             }
                         }
                     }
+                    _currentCameraDistance = MathHelper.Lerp(_currentCameraDistance, targetDist, 1f - MathF.Exp(-7f * deltaTime));
 
-                    // Lerp camera distance smoothly
-                    _currentCameraDistance = MathHelper.Lerp(_currentCameraDistance, targetDist, 7.0f * deltaTime);
+                    Vector3 shake = Vector3.Zero;
+                    if (camera.ShakeTime > 0f)
+                    {
+                        camera.ShakeTime = MathF.Max(0f, camera.ShakeTime - deltaTime);
+                        float s = camera.ShakeStrength * MathF.Min(1f, camera.ShakeTime * 4f);
+                        shake = new Vector3(MathF.Sin(_time * 61f), MathF.Sin(_time * 47f + 1.3f), MathF.Cos(_time * 53f)) * s;
+                        if (camera.ShakeTime <= 0f) camera.ShakeStrength = 0f;
+                    }
 
-                    var offset = Vector3.Transform(
-                        new Vector3(0f, 0f, _currentCameraDistance),
-                        Matrix.CreateFromYawPitchRoll(camera.Yaw, camera.Pitch, 0f));
-                    camera.Position = camera.Target + offset;
+                    camera.Target = _currentCameraTarget + shake;
+                    camera.Position = _currentCameraTarget + Vector3.Transform(new Vector3(0f, 0f, _currentCameraDistance), rotation) + shake;
                 }
 
                 world.AddComponent(entity, camera);
             }
 
             _prevKeyboard = keyboard;
+        }
+
+        private Vector2 LegacyOrbit(KeyboardState keyboard)
+        {
+            if (_captureMouse && ((keyboard.IsKeyDown(Keys.Escape) && !_prevKeyboard.IsKeyDown(Keys.Escape)) ||
+                                  (keyboard.IsKeyDown(Keys.P) && !_prevKeyboard.IsKeyDown(Keys.P))))
+                _isMouseCaptured = !_isMouseCaptured;
+            Vector2 orbit = Vector2.Zero;
+            if (keyboard.IsKeyDown(Keys.Left)) orbit.X -= 1.8f;
+            if (keyboard.IsKeyDown(Keys.Right)) orbit.X += 1.8f;
+            if (keyboard.IsKeyDown(Keys.Up)) orbit.Y -= 1.2f;
+            if (keyboard.IsKeyDown(Keys.Down)) orbit.Y += 1.2f;
+            Vector2 rightStick = InputDevices.GamePad().ThumbSticks.Right;
+            if (rightStick.LengthSquared() > 0.04f) orbit += new Vector2(rightStick.X * 2.2f, rightStick.Y * 1.5f);
+            return orbit;
+        }
+
+        private static void ApplyMouseLook(ref Camera3DComponent camera)
+        {
+            const int centerX = 400, centerY = 300;
+            Point current = InputDevices.Mouse().Position;
+            float dx = current.X - centerX, dy = current.Y - centerY;
+            if (MathF.Abs(dx) <= 0.01f && MathF.Abs(dy) <= 0.01f) return;
+            camera.Yaw -= dx * 0.003f;
+            camera.Pitch = MathHelper.Clamp(camera.Pitch - dy * 0.003f, camera.MinPitch, camera.MaxPitch);
+            try { Mouse.SetPosition(centerX, centerY); } catch { /* headless */ }
         }
     }
 }

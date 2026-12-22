@@ -22,8 +22,10 @@ namespace ECS_Base.GameConfigs
             {
                 // Active Game Prototypes
                 "vector" => new VectorArenaConfig(),
-                "pikmin" => new Pikmin3DConfig(),
-                "pikmin3d" => new Pikmin3DConfig(),
+                "pikmin" => new GardenCrewConfig(),
+                "pikmin3d" => new GardenCrewConfig(),
+                "garden" => new GardenCrewConfig(),
+                "garden-crew" => new GardenCrewConfig(),
                 "dig" => new DigDemoConfig(),
                 "dig-dive" => new DigDemoConfig(ECS_Base.Mechanics.Dig.Data.DigMode.Dive),
                 "dig-contract" => new DigDemoConfig(ECS_Base.Mechanics.Dig.Data.DigMode.Contract),

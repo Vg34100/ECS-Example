@@ -9,17 +9,23 @@ namespace ECS_Base.Mechanics.Core
     {
         private List<Entity> _entities = new List<Entity>();
         private Dictionary<Type, Dictionary<int, object>> _componentStorage = new Dictionary<Type, Dictionary<int, object>>();
+        private readonly Dictionary<int, Entity> _byId = new Dictionary<int, Entity>();
 
         public Entity CreateEntity()
         {
             var entity = new Entity();
             _entities.Add(entity);
+            _byId[entity.Id] = entity;
             return entity;
         }
+
+        /// <summary>The live entity with this id (O(1)), or false when it was removed or never existed here.</summary>
+        public bool TryGetEntity(int id, out Entity entity) => _byId.TryGetValue(id, out entity);
 
         public void RemoveEntity(Entity entity)
         {
             _entities.Remove(entity);
+            _byId.Remove(entity.Id);
 
             // Remove all components for this entity across all component types
             foreach (var componentDict in _componentStorage.Values)

@@ -59,16 +59,27 @@ namespace ECS_Base.Mechanics.Navigation.Data
         public Vector2 SteerToward(Vector2 position, Vector2 target, Vector2 currentVelocity, float bodyRadius)
         {
             Vector2 toTarget = target - position;
-            float distToTarget = toTarget.Length();
-            if (distToTarget < 0.001f) return Vector2.Zero;
+            if (toTarget.LengthSquared() < 0.000001f) return Vector2.Zero;
+            Vector2 waypoint = NextWaypoint(position, target, currentVelocity);
+            Vector2 toWaypoint = waypoint - position;
+            Vector2 chosenDir = toWaypoint.LengthSquared() > 0.000001f ? Vector2.Normalize(toWaypoint) : Vector2.Normalize(toTarget);
+            return AvoidWalls(position, chosenDir, bodyRadius, target);
+        }
 
+        /// <summary>
+        /// Where to walk next on the way to <paramref name="target"/>: the target itself when it is in sight, otherwise
+        /// the route corner that gives the shortest total route (with a small preference for the current heading).
+        /// Agents that cache it can re-plan a few times a second instead of every frame.
+        /// </summary>
+        public Vector2 NextWaypoint(Vector2 position, Vector2 target, Vector2 currentVelocity)
+        {
+            Vector2 toTarget = target - position;
+            float distToTarget = toTarget.Length();
+            if (distToTarget < 0.001f) return target;
             Vector2 directDir = toTarget / distToTarget;
 
-            if (HasLineOfSight(position, target, Walls))
-                return AvoidWalls(position, directDir, bodyRadius, target);
-
-            if (_corners.Count == 0 || _graphDistance.GetLength(0) != _corners.Count)
-                return AvoidWalls(position, directDir, bodyRadius, target);
+            if (HasLineOfSight(position, target, Walls)) return target;
+            if (_corners.Count == 0 || _graphDistance.GetLength(0) != _corners.Count) return target;
 
             int n = _corners.Count;
 
@@ -129,15 +140,7 @@ namespace ECS_Base.Mechanics.Navigation.Data
                 }
             }
 
-            Vector2 chosenDir = directDir;
-            if (bestCornerIndex >= 0)
-            {
-                Vector2 toCorner = _corners[bestCornerIndex] - position;
-                float d = toCorner.Length();
-                chosenDir = d > 0.001f ? toCorner / d : directDir;
-            }
-
-            return AvoidWalls(position, chosenDir, bodyRadius, target);
+            return bestCornerIndex >= 0 ? _corners[bestCornerIndex] : target;
         }
 
         /// <summary>Bends <paramref name="direction"/> along any wall or obstacle the agent is touching and keeps it inside the bounds.</summary>
