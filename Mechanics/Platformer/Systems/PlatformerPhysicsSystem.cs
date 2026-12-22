@@ -4,7 +4,6 @@ using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Stats.Components;
-using ECS_Base.Mechanics.Interactive.Components;
 
 namespace ECS_Base.Mechanics.Platformer.Systems
 {
@@ -60,24 +59,11 @@ namespace ECS_Base.Mechanics.Platformer.Systems
 
                 physics.TimeSinceJumpPressed += deltaTime;
 
-                // Apply gravity ONLY when NOT grounded, NOT slingshotting, and NOT inside Water Orb!
+                // Gravity while airborne.
                 if (!physics.IsGrounded)
                 {
-                    if (world.HasComponent<InvertedGravityStateComponent>(entity) ||
-                        world.HasComponent<TetherStateComponent>(entity) ||
-                        world.HasComponent<InWaterOrbComponent>(entity))
-                    {
-                        // Custom gravity/movement handled by specialized system
-                    }
-                    else
-                    {
-                        velocity.Value.Y += physics.Gravity * deltaTime;
-
-                        if (velocity.Value.Y > physics.MaxFallSpeed)
-                        {
-                            velocity.Value.Y = physics.MaxFallSpeed;
-                        }
-                    }
+                    velocity.Value.Y += physics.Gravity * deltaTime;
+                    if (velocity.Value.Y > physics.MaxFallSpeed) velocity.Value.Y = physics.MaxFallSpeed;
                 }
 
                 // Auto-jump from buffer
