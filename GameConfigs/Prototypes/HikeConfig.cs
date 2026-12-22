@@ -60,6 +60,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             var hike = HikeSession.Build(world, store, start);
             hike.Autoplay = InputDevices.Override != null;
             if (start != HikeStart.Title) _scenario?.Apply(world, hike);
+            hike.PostLook = !(_scenario?.LookOff ?? false);
             if (hike.Settings.Fullscreen != game.IsFullscreen && !hike.Autoplay) game.SetFullscreen(hike.Settings.Fullscreen);
 
             var font = game.Content.Load<SpriteFont>("Default");

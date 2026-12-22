@@ -139,6 +139,8 @@ namespace ECS_Base.Mechanics.Hike.Playtest
         public HikeGear Gear;
         public int Seeds = -1, Coins = -1;
         public bool TutorialOff, ErrandsDone;
+        /// <summary>look:off draws without the post-process stack (before/after stills).</summary>
+        public bool LookOff;
         public string Raw = string.Empty;
 
         public static HikeScenario Parse(string text)
@@ -158,6 +160,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     case "coins": int.TryParse(value, out s.Coins); break;
                     case "tutorial": s.TutorialOff = value == "off"; break;
                     case "errands": s.ErrandsDone = value == "done"; break;
+                    case "look": s.LookOff = value == "off"; break;
                 }
             }
             return s;

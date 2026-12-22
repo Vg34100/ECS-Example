@@ -60,6 +60,8 @@ namespace ECS_Base.Mechanics.Hike
         // Camera.
         public Vector2 Camera;
         public float Zoom = HikeTuning.Zoom;
+        /// <summary>Post-process look on (chunky pixels, grade, vignette, glows). Off for before/after footage (scenario look:off).</summary>
+        public bool PostLook = true;
         public float Shake;
         public bool CameraSnap = true;
 
