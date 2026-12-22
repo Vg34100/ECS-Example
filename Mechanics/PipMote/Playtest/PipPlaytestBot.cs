@@ -35,8 +35,10 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
         private Dictionary<Point, PipSpawn> _hints = new Dictionary<Point, PipSpawn>();
         private float _stuckTime;
         private int _stuckX = int.MinValue, _stuckTries;
+        private int _seekSwitch = -1;
         private float _lastX;
         private float _nextMenuTap;
+        private int _shopSteps;
         private float _mapEnterAt = -1f;
 
         public PipPlaytestBot(string name, PipScenario scenario)
@@ -60,10 +62,22 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 return;
             }
 
+            if (ctx.Overlay == PipOverlay.Shop)
+            {
+                // Browse and buy: down, confirm, down, confirm...
+                if (time >= _nextMenuTap)
+                {
+                    _nextMenuTap = time + 0.7f;
+                    if (_shopSteps++ % 2 == 0) _enter.Press(time, 0.08f); else _down.Press(time, 0.08f);
+                }
+                Apply(time, input);
+                return;
+            }
+
             switch (ctx.Screen)
             {
                 case PipScreen.Title:
-                    TapMenu(time, 1.2f);
+                    if (ctx.ScreenTime > 3f) TapMenu(time, 1.2f);
                     break;
                 case PipScreen.Map:
                     StepMap(world, ctx, time, input);
@@ -103,7 +117,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             int ti = graph.IndexOf(target);
             string here = string.IsNullOrEmpty(ctx.Save.MapNode) ? PipMapData.Home : ctx.Save.MapNode;
             int hi = graph.IndexOf(here);
-            if (hi == ti) { if (!_jump.Busy(time)) _jump.Press(time, 0.08f); return; }
+            if (hi == ti) { if (!_jump.Busy(time)) _jump.Press(time + 0.034f, 0.08f); return; }
             var d = graph.Nodes[ti].Position - graph.Nodes[hi].Position;
             // Step along the path one neighbour at a time (the map is a chain).
             foreach (int n in graph.Neighbours(hi))
@@ -144,6 +158,11 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             else if (!_hints.ContainsKey(tile)) _lastHintTile = new Point(-99, -99);
 
             _pauseMove = Math.Max(0f, _pauseMove - dt);
+            if (PipBoss.TryBoss(world, out var bossEntity, out var boss) && boss.Started && boss.State != PipBossState.Defeated)
+            {
+                FightBoss(world, bossEntity, boss, body, time, input);
+                return;
+            }
             int move = _pauseMove > 0f ? 0 : _dir;
             var map = level.Map;
 
@@ -157,7 +176,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 if (TryBoardMover(world, body, out bool jumpNeeded, out bool walk))
                 {
                     _waiting = false;
-                    if (jumpNeeded && !_jump.Busy(time)) _jump.Press(time, 0.3f);
+                    if (jumpNeeded && !_jump.Busy(time)) _jump.Press(time + 0.034f, 0.3f);
                     move = _dir;
                 }
             }
@@ -173,9 +192,26 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                     if (GroundBelow(map, x, body.Bottom))
                     {
                         move = _dir;
-                        if (dx > 6 && !_jump.Busy(time)) _jump.Press(time, 0.18f);
+                        if (dx > 6 && !_jump.Busy(time)) _jump.Press(time + 0.034f, 0.18f);
                         break;
                     }
+                }
+            }
+
+            // Walk under a switch, then jump into it (or throw Mote up when it is too high).
+            if (_seekSwitch >= 0 && body.Grounded)
+            {
+                float target = _seekSwitch * 16 + 8;
+                float off = target - body.Center.X;
+                if (Math.Abs(off) > 3f) move = Math.Sign(off);
+                else
+                {
+                    var sw = FindSwitchRow(level, _seekSwitch, body);
+                    if (body.Pixel.Y - (sw + 1) * 16 <= 40) _jump.Press(time + 0.034f, 0.32f);
+                    else { _up.Press(time, 0.3f); _throw.Press(time + 0.05f, 0.15f); }
+                    _seekSwitch = -1;
+                    _pauseMove = 0.6f;
+                    move = 0;
                 }
             }
 
@@ -183,23 +219,24 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             if (_hintLevel.Theme == PipTheme.Hollow && !body.Grounded && body.WallSide != 0 && body.Velocity.Y > -40f)
             {
                 _dir = -body.WallSide;
-                if (!_jump.Busy(time)) _jump.Press(time, 0.3f);
+                if (!_jump.Busy(time)) _jump.Press(time + 0.034f, 0.3f);
                 move = body.WallSide; // keep pressing into the wall until the kick
             }
             else if (!body.Grounded && body.WallJumpLock <= 0f && _hintLevel.Theme == PipTheme.Hollow) move = _dir;
 
             // Stomp enemies in the way.
-            if (body.Grounded && !_waiting && EnemyAhead(world, body, move != 0 ? move : _dir) && !_jump.Busy(time)) { _jump.Press(time, 0.2f); _pauseMove = 0.3f; }
+            if (body.Grounded && !_waiting && EnemyAhead(world, body, move != 0 ? move : _dir) && !_jump.Busy(time)) { _jump.Press(time + 0.034f, 0.2f); _pauseMove = 0.3f; }
 
             // Unstick
-            if (move != 0 && body.Grounded && Math.Abs(body.Pixel.X - _lastX) < 0.5f) _stuckTime += dt; else _stuckTime = 0f;
+            if (move != 0 && (body.Grounded || body.WallSide == 0) && Math.Abs(body.Pixel.X - _lastX) < 0.5f) _stuckTime += dt; else _stuckTime = 0f;
             _lastX = body.Pixel.X;
             if (_stuckTime > 0.6f && !_jump.Busy(time))
             {
                 // Cracked rock in the way: throw Mote at it. Otherwise jump, and after a few tries turn around.
-                if (CrackedAhead(level, body, _dir)) { _throw.Press(time, 0.1f); _pauseMove = 0.4f; }
+                if (CrackedAhead(level, body, _dir)) { _throw.Press(time + 0.034f, 0.1f); _pauseMove = 0.4f; }
+                else if (ColorWallAhead(level, body, _dir) && FindSwitch(level, body, out int switchCol)) _seekSwitch = switchCol;
                 else if (Math.Abs(body.Pixel.X - _stuckX) < 4 && ++_stuckTries >= 3) { _dir = -_dir; _stuckTries = 0; }
-                else _jump.Press(time, 0.32f);
+                else _jump.Press(time + 0.034f, 0.32f);
                 if (Math.Abs(body.Pixel.X - _stuckX) >= 4) { _stuckX = body.Pixel.X; _stuckTries = 0; }
                 _stuckTime = 0f;
             }
@@ -214,9 +251,9 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             {
                 case PipSpawn.BotRight: _dir = 1; break;
                 case PipSpawn.BotLeft: _dir = -1; break;
-                case PipSpawn.BotJump: if (!_jump.Busy(time)) _jump.Press(time, 0.32f); break;
-                case PipSpawn.BotShort: if (!_jump.Busy(time)) _jump.Press(time, 0.07f); break;
-                case PipSpawn.BotThrow: _throw.Press(time, 0.12f); _pauseMove = 0.35f; break;
+                case PipSpawn.BotJump: if (!_jump.Busy(time)) _jump.Press(time + 0.034f, 0.32f); break;
+                case PipSpawn.BotShort: if (!_jump.Busy(time)) _jump.Press(time + 0.034f, 0.07f); break;
+                case PipSpawn.BotThrow: _throw.Press(time + 0.034f, 0.12f); _pauseMove = 0.35f; break;
                 case PipSpawn.BotThrowUp: _up.Press(time, 0.3f); _throw.Press(time + 0.05f, 0.15f); _pauseMove = 0.55f; break;
                 case PipSpawn.BotWait: _waiting = true; break;
                 case PipSpawn.BotDrop: _down.Press(time, 0.25f); _jump.Press(time + 0.05f, 0.08f); break;
@@ -259,6 +296,73 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 if (rise > 4 && rise <= 40 && near >= 0 && near <= 30 && Math.Abs(m.LastDelta.X) <= 2) { jump = true; return true; }
             }
             return false;
+        }
+
+        // Boss: throw Mote during the wind-up, hop over charges and shockwaves, stomp while dazed.
+        private void FightBoss(World world, Entity bossEntity, PipBossComponent boss, SideScrollerBodyComponent body, float time, BotInput input)
+        {
+            var bb = world.GetComponent<SideScrollerBodyComponent>(bossEntity);
+            float dx = bb.Center.X - body.Center.X;
+            int toward = Math.Sign(dx);
+            int move = 0;
+            switch (boss.State)
+            {
+                case PipBossState.WindUp:
+                    if (body.Facing != toward) move = toward;
+                    else if (!_throw.Busy(time)) _throw.Press(time + 0.034f, 0.08f);
+                    break;
+                case PipBossState.Dazed:
+                case PipBossState.Land:
+                    move = Math.Abs(dx) > 6f ? toward : 0;
+                    if (Math.Abs(dx) < 40f && body.Grounded && !_jump.Busy(time)) _jump.Press(time + 0.034f, 0.3f);
+                    break;
+                case PipBossState.Charge:
+                    move = -toward;
+                    if (Math.Abs(dx) < 70f && Math.Sign(bb.Velocity.X) == -toward && body.Grounded && !_jump.Busy(time)) { _jump.Press(time + 0.034f, 0.32f); move = toward; }
+                    break;
+                default:
+                    // Keep some distance and dodge shockwaves.
+                    move = Math.Abs(dx) < 90f ? -toward : 0;
+                    foreach (var w in world.Query<PipShockwaveComponent>())
+                    {
+                        var wave = world.GetComponent<PipShockwaveComponent>(w);
+                        if (Math.Abs(wave.Position.X - body.Center.X) < 40f && body.Grounded && !_jump.Busy(time)) _jump.Press(time + 0.034f, 0.25f);
+                    }
+                    break;
+            }
+            if (body.Pixel.X < boss.ArenaLeft + 20 && move < 0) move = 0;
+            if (body.Pixel.X > boss.ArenaRight - 32 && move > 0) move = 0;
+            if (move > 0) input.Hold(Keys.Right, true);
+            else if (move < 0) input.Hold(Keys.Left, true);
+        }
+
+        private static bool ColorWallAhead(PipLevelState level, SideScrollerBodyComponent body, int dir)
+        {
+            int x = dir > 0 ? body.Pixel.X + body.Box.Width + 4 : body.Pixel.X - 5;
+            for (int y = body.Pixel.Y; y < body.Bottom; y += 4)
+            {
+                var t = level.Layout.At(x / 16, y / 16);
+                if (t == PipTile.Red || t == PipTile.Blue) return true;
+            }
+            return false;
+        }
+
+        private static bool FindSwitch(PipLevelState level, SideScrollerBodyComponent body, out int col)
+        {
+            int hx = (int)body.Center.X / 16, hy = body.Bottom / 16;
+            col = -1;
+            for (int d = 0; d <= 10 && col < 0; d++)
+                foreach (int x in new[] { hx - d, hx + d })
+                    for (int y = hy - 7; y < hy; y++)
+                        if (level.Layout.At(x, y) == PipTile.Switch) { col = x; break; }
+            return col >= 0;
+        }
+
+        private static int FindSwitchRow(PipLevelState level, int col, SideScrollerBodyComponent body)
+        {
+            int hy = body.Bottom / 16;
+            for (int y = hy - 1; y >= hy - 7; y--) if (level.Layout.At(col, y) == PipTile.Switch) return y;
+            return hy - 4;
         }
 
         private static bool CrackedAhead(PipLevelState level, SideScrollerBodyComponent body, int dir)

@@ -152,6 +152,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public string Screen;
         public int Badges = -1;
         public bool Fresh;
+        /// <summary>Footage: open the badge shop as soon as the map is up.</summary>
+        public bool OpenShop;
 
         public static PipScenario Parse(string text)
         {
@@ -173,6 +175,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     case "screen": s.Screen = value; s.SkipTitle = value != "title"; break;
                     case "badges": int.TryParse(value, out s.Badges); break;
                     case "fresh": s.Fresh = true; break;
+                    case "shop": s.OpenShop = true; s.Screen ??= "map"; s.SkipTitle = true; break;
                 }
             }
             return s;

@@ -26,6 +26,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
 
         public bool IsCleared(string id) => _ctx.Scenario.AllOpen || id == PipMapData.Home || id == PipMapData.Shop || _ctx.Save.IsCleared(id);
 
+        private bool _shopShown;
+
         public string CurrentId => Graph.Nodes[Cursor.Node].Id;
 
         public void Update(World world, float deltaTime)
@@ -41,6 +43,13 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             if (!_ctx.Save.SeenDialogue.Contains("map-intro"))
             {
                 _ctx.SayOnce("map-intro", PipStory.MapIntro);
+                return;
+            }
+            if (_ctx.Scenario.OpenShop && !_shopShown)
+            {
+                _shopShown = true;
+                PipMenus.Open(_ctx, PipOverlay.Shop);
+                _ctx.SayOnce("shop-intro", PipStory.ShopIntro);
                 return;
             }
             if (Cursor.Moving) return;
