@@ -5,7 +5,8 @@ using ECS_Base.Mechanics.Exploration.Data;
 using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
 using ECS_Base.Mechanics.Minigames.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike
@@ -209,6 +210,6 @@ namespace ECS_Base.Mechanics.Hike
             Store?.SaveSettings(Settings);
         }
 
-        public PixelBodyComponent PlayerBody => HasPlayer && World.TryGetComponent<PixelBodyComponent>(Player, out var b) ? b : default;
+        public SideScrollerBodyComponent PlayerBody => HasPlayer && World.TryGetComponent<SideScrollerBodyComponent>(Player, out var b) ? b : default;
     }
 }

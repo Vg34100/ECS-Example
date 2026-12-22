@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
 using ECS_Base.Mechanics.SaveLoad;
 
 namespace ECS_Base.Mechanics.Hike.Data
@@ -16,7 +15,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 
         public int Version { get; set; } = CurrentVersion;
         public int Coins { get; set; }
-        /// <summary><see cref="MoveAbility"/> bits.</summary>
+        /// <summary><see cref="HikeGear"/> bits.</summary>
         public int Gear { get; set; }
         /// <summary>Extra stamina segments from sunseeds (start segments are in <see cref="HikeTuning.StartSegments"/>).</summary>
         public int Seeds { get; set; }
@@ -36,9 +35,9 @@ namespace ECS_Base.Mechanics.Hike.Data
         public float PlayTime { get; set; }
         public int Critters { get; set; }
 
-        public MoveAbility Abilities => (MoveAbility)Gear;
-        public bool HasGear(MoveAbility a) => (Gear & (int)a) == (int)a;
-        public void GiveGear(MoveAbility a) => Gear |= (int)a;
+        public HikeGear Abilities => (HikeGear)Gear;
+        public bool HasGear(HikeGear a) => (Gear & (int)a) == (int)a;
+        public void GiveGear(HikeGear a) => Gear |= (int)a;
         public bool Has(string flag) => Flags.Contains(flag);
         public void Set(string flag) => Flags.Add(flag);
         public int Segments => HikeTuning.StartSegments + Seeds;

@@ -68,8 +68,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new InputDeviceTrackerSystem());
             systemManager.AddSystem(new HikeFlowSystem { SetFullscreen = game.SetFullscreen, IsFullscreen = () => game.IsFullscreen });
             systemManager.AddSystem(new RequestSystem(this));
-            systemManager.AddSystem(new HikePlayerSystem());
-            systemManager.AddSystem(new HikeCritterSystem());
+            foreach (var system in HikeSession.GameplaySystems()) systemManager.AddSystem(system);
             systemManager.AddSystem(tutorial);
             systemManager.AddSystem(new HikeCameraSystem());
             systemManager.AddSystem(new ProceduralMusicSystem(HikeSession.Music, () => HikeGame.Of(world) is { } g ? g.Settings.Master * g.Settings.Music : 0f));

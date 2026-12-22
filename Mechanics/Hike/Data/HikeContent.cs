@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike.Data
@@ -75,13 +74,13 @@ namespace ECS_Base.Mechanics.Hike.Data
 
         public static HikeNpc Npc(int id) => Array.Find(Npcs, n => n.Id == id);
 
-        public static MoveAbility AbilityOf(HikeGearItem gear) => gear switch
+        public static HikeGear AbilityOf(HikeGearItem gear) => gear switch
         {
-            HikeGearItem.Claws => MoveAbility.Climb,
-            HikeGearItem.Cape => MoveAbility.Glide,
-            HikeGearItem.Goggles => MoveAbility.Swim,
-            HikeGearItem.Boots => MoveAbility.Pound,
-            _ => MoveAbility.Dash,
+            HikeGearItem.Claws => HikeGear.Climb,
+            HikeGearItem.Cape => HikeGear.Glide,
+            HikeGearItem.Goggles => HikeGear.Swim,
+            HikeGearItem.Boots => HikeGear.Pound,
+            _ => HikeGear.Dash,
         };
 
         public static string GearName(HikeGearItem gear) => gear switch
@@ -115,7 +114,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         public static readonly HikeWare[] Wares =
         {
             new HikeWare { Id = "claws", Name = "CLIMBING CLAWS", Text = "Climb walls. Uses stamina.", Price = HikeTuning.ClawsPrice,
-                Owned = p => p.HasGear(MoveAbility.Climb), Give = p => p.GiveGear(MoveAbility.Climb) },
+                Owned = p => p.HasGear(HikeGear.Climb), Give = p => p.GiveGear(HikeGear.Climb) },
             new HikeWare { Id = "seed", Name = "SUNSEED", Text = "One more stamina segment.", Price = HikeTuning.SeedPrice,
                 Owned = p => p.Has("bought:seed"), Give = p => { p.Set("bought:seed"); p.Seeds++; } },
             new HikeWare { Id = "compass", Name = "SEED COMPASS", Text = "Marks every sunseed on your map.", Price = HikeTuning.CompassPrice,
@@ -154,10 +153,10 @@ namespace ECS_Base.Mechanics.Hike.Data
                         Toast = "GOT THE TRAIL MAP",
                     };
                     if (p.Has(HikeFlags.Summit)) return Lines("You made it to the top. Everyone in the village saw the beacon.");
-                    if (!p.HasGear(MoveAbility.Climb)) return Lines("Marla in the village sells climbing claws. Coins wash up all along the beach.",
+                    if (!p.HasGear(HikeGear.Climb)) return Lines("Marla in the village sells climbing claws. Coins wash up all along the beach.",
                         "Critters drop a coin or two when you bonk them with {Bonk}.");
-                    if (!p.HasGear(MoveAbility.Glide)) return Lines("Juniper the tailor lives up on the forest terrace. She always needs a hand with something.");
-                    if (!p.HasGear(MoveAbility.Dash)) return Lines("The summit trail goes through a tunnel blocked by a cracked wall.",
+                    if (!p.HasGear(HikeGear.Glide)) return Lines("Juniper the tailor lives up on the forest terrace. She always needs a hand with something.");
+                    if (!p.HasGear(HikeGear.Dash)) return Lines("The summit trail goes through a tunnel blocked by a cracked wall.",
                         "Old stories say a gust charm is hidden under the forest.");
                     if (p.Segments < 4) return Lines("The last climb up the summit chimney is long. You'll want at least four stamina segments.",
                         "Sunseeds add a segment each. Some are hidden, some are rewards.");
@@ -200,7 +199,7 @@ namespace ECS_Base.Mechanics.Hike.Data
                                 "Take my old dive goggles. I can't see a thing through them anymore, but you might.",
                                 "With those on you can swim. There's a sea cave under the mountain, the entrance is under this beach.",
                             },
-                            Apply = q => { Meet(q); q.Set(HikeFlags.FishingDone); q.GiveGear(MoveAbility.Swim); },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.FishingDone); q.GiveGear(HikeGear.Swim); },
                             Toast = "GOT THE DIVE GOGGLES",
                         };
                     return new HikeTalk
@@ -220,7 +219,7 @@ namespace ECS_Base.Mechanics.Hike.Data
                         {
                             HasNews = true,
                             Lines = new[] { "My spool! Thank you, Moss. Give me a moment.", "Here, a leaf cape. Hold {Jump} while falling to glide.", "The canyon past the forest has a strong updraft. Glide into it and it will carry you up." },
-                            Apply = q => { q.Set(HikeFlags.SpoolDelivered); q.GiveGear(MoveAbility.Glide); },
+                            Apply = q => { q.Set(HikeFlags.SpoolDelivered); q.GiveGear(HikeGear.Glide); },
                             Toast = "GOT THE LEAF CAPE",
                         };
                     if (p.Has(HikeFlags.SpoolAsked)) return Lines("The spool rolled down into the cave below the forest. It should be on a ledge near the west end.");
@@ -238,13 +237,13 @@ namespace ECS_Base.Mechanics.Hike.Data
                         {
                             HasNews = true,
                             Lines = new[] { "Is that lunch from Nettle? Thank you.", "Take my spare stone boots. In the air, hold {Down} and press {Jump} to slam down.", "Cracked floors break when you slam them." },
-                            Apply = q => { Meet(q); q.Set(HikeFlags.LunchDelivered); q.GiveGear(MoveAbility.Pound); },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.LunchDelivered); q.GiveGear(HikeGear.Pound); },
                             Toast = "GOT THE STONE BOOTS",
                         };
                     return new HikeTalk { Lines = new[] { "I'm digging a new tunnel. Hungry work.", "Nettle usually sends something down around now." }, Apply = Meet, HasNews = !met };
 
                 case 7: // KIP, runner: the race
-                    if (!p.HasGear(MoveAbility.Glide)) return new HikeTalk { Lines = new[] { "I race up to the flag on the high terrace every morning.", "You'd need a cape to keep up. The canyon updraft only lifts you if you glide." }, Apply = Meet, HasNews = !met };
+                    if (!p.HasGear(HikeGear.Glide)) return new HikeTalk { Lines = new[] { "I race up to the flag on the high terrace every morning.", "You'd need a cape to keep up. The canyon updraft only lifts you if you glide." }, Apply = Meet, HasNews = !met };
                     return new HikeTalk
                     {
                         HasNews = !p.Has(HikeFlags.RaceWon),

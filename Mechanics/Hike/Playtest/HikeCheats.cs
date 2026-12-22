@@ -3,8 +3,8 @@ using System.Linq;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Hike.Data;
 using ECS_Base.Mechanics.Hike.Systems;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
 using ECS_Base.Mechanics.Tutorial.Components;
 using Microsoft.Xna.Framework;
 
@@ -101,18 +101,21 @@ namespace ECS_Base.Mechanics.Hike.Playtest
         public static void Warp(World world, HikeGame game, Vector2 foot, int facing = 1)
         {
             if (!game.HasPlayer) return;
-            var body = world.GetComponent<PixelBodyComponent>(game.Player);
-            body.Position = new Point((int)foot.X - body.Box.Width / 2, (int)foot.Y - body.Box.Height);
+            var body = world.GetComponent<SideScrollerBodyComponent>(game.Player);
+            body.Pixel = new Point((int)foot.X - body.Box.Width / 2, (int)foot.Y - body.Box.Height);
             body.Remainder = Vector2.Zero;
             body.Velocity = Vector2.Zero;
             var grid = game.Terrain.Grid;
-            for (int k = 0; k < 64 && ECS_Base.Mechanics.PixelTerrain.Systems.PixelMover.Overlaps(grid, body.Position, body.Box); k++) body.Position.Y--;
+            for (int k = 0; k < 64 && ECS_Base.Mechanics.PixelTerrain.Systems.PixelMover.Overlaps(grid, body.Pixel, body.Box); k++) body.Pixel.Y--;
             world.AddComponent(game.Player, body);
-            var motor = world.GetComponent<PixelPlatformerComponent>(game.Player);
-            motor.State = PlatformerState.Normal;
-            motor.Facing = facing;
-            world.AddComponent(game.Player, motor);
-            world.AddComponent(game.Player, new SafeGroundComponent { Position = body.Position, Valid = true });
+            var moves = world.GetComponent<SideMoveStateComponent>(game.Player);
+            moves.Move = SideMove.None;
+            world.AddComponent(game.Player, moves);
+            body = world.GetComponent<SideScrollerBodyComponent>(game.Player);
+            body.Facing = facing;
+            body.Grounded = false;
+            world.AddComponent(game.Player, body);
+            world.AddComponent(game.Player, new SideSafeGroundComponent { Pixel = body.Pixel, Valid = true });
             game.Camera = body.Center;
             game.CameraSnap = true;
         }
@@ -125,7 +128,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             return true;
         }
 
-        public static void GiveGear(World world, HikeGame game, MoveAbility gear)
+        public static void GiveGear(World world, HikeGame game, HikeGear gear)
         {
             game.Progress.GiveGear(gear);
             HikeWorldBuilder.SyncPlayerToProgress(world, game);
@@ -148,19 +151,19 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             }
         }
 
-        public static MoveAbility ParseGear(string text)
+        public static HikeGear ParseGear(string text)
         {
             if (string.IsNullOrEmpty(text)) return 0;
-            if (text == "all") return MoveAbility.All;
-            MoveAbility a = 0;
+            if (text == "all") return HikeGear.All;
+            HikeGear a = 0;
             foreach (var part in text.Split('+'))
                 a |= part switch
                 {
-                    "climb" or "claws" => MoveAbility.Climb,
-                    "glide" or "cape" => MoveAbility.Glide,
-                    "swim" or "goggles" => MoveAbility.Swim,
-                    "pound" or "boots" => MoveAbility.Pound,
-                    "dash" or "charm" => MoveAbility.Dash,
+                    "climb" or "claws" => HikeGear.Climb,
+                    "glide" or "cape" => HikeGear.Glide,
+                    "swim" or "goggles" => HikeGear.Swim,
+                    "pound" or "boots" => HikeGear.Pound,
+                    "dash" or "charm" => HikeGear.Dash,
                     _ => 0,
                 };
             return a;
@@ -175,7 +178,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
     {
         public bool SkipTitle;
         public string Warp;
-        public MoveAbility Gear;
+        public HikeGear Gear;
         public int Seeds = -1, Coins = -1;
         public bool TutorialOff, ErrandsDone;
         public string Raw = string.Empty;

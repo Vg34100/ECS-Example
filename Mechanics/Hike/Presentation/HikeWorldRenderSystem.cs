@@ -4,7 +4,8 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
 using ECS_Base.Mechanics.Minigames.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
 using ECS_Base.Mechanics.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -141,20 +142,20 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             }
 
             // Critters.
-            foreach (var e in world.Query<HikeCritterComponent, PixelBodyComponent>())
+            foreach (var e in world.Query<HikeCritterComponent, SideScrollerBodyComponent>())
             {
                 var c = world.GetComponent<HikeCritterComponent>(e);
                 if (c.Dead) continue;
-                var body = world.GetComponent<PixelBodyComponent>(e);
-                int dir = world.TryGetComponent<PixelWalkerComponent>(e, out var w) ? w.Direction : body.Velocity.X < 0 ? -1 : 1;
+                var body = world.GetComponent<SideScrollerBodyComponent>(e);
+                int dir = world.TryGetComponent<PatrolWalkerComponent>(e, out var w) ? w.Direction : body.Facing;
                 HikeActorPainter.Critter(_s, c, body, dir, game.Time);
             }
 
             // Hero.
             if (game.HasPlayer)
             {
-                var body = world.GetComponent<PixelBodyComponent>(game.Player);
-                var motor = world.GetComponent<PixelPlatformerComponent>(game.Player);
+                var body = world.GetComponent<SideScrollerBodyComponent>(game.Player);
+                var motor = world.GetComponent<SideMoveStateComponent>(game.Player);
                 var hero = world.GetComponent<HikePlayerComponent>(game.Player);
                 if (!hero.Respawning || hero.RespawnTimer > .25f)
                     HikeActorPainter.Hero(_s, body, motor, hero, game.Progress.Abilities, game.Time);

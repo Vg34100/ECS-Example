@@ -1,4 +1,5 @@
-using ECS_Base.Mechanics.PixelPlatformer.Data;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Data;
 using ECS_Base.Mechanics.PixelTerrain.Data;
 
 namespace ECS_Base.Mechanics.Hike.Data
@@ -15,15 +16,21 @@ namespace ECS_Base.Mechanics.Hike.Data
 
         public static readonly PixelHitbox HeroBox = new PixelHitbox(12, 20, 2, 2);
 
-        public static PlatformerTuning Hero
+        /// <summary>Moss on the shared side-scroller controller (numbers kept from round 1's motor; no wall jump without claws).</summary>
+        public static SideScrollerTuning Hero => new SideScrollerTuning
         {
-            get
-            {
-                var t = PlatformerTuning.Default;
-                t.ClimbJumpY = 200f;
-                return t;
-            }
-        }
+            RunSpeed = 128f, GroundAcceleration = 1200f, TurnAcceleration = 2000f, GroundDeceleration = 1600f,
+            AirAcceleration = 900f, AirDeceleration = 450f, ForceToSpeed = 0f,
+            JumpSpeed = 338f, Gravity = 950f, FallGravityMultiplier = 1.3f, MaxFallSpeed = 340f, JumpCutMultiplier = .45f,
+            ApexThreshold = 45f, ApexGravityMultiplier = .6f, CoyoteTime = .1f, JumpBufferTime = .12f,
+            AirJumps = 0, WallSlide = false, WallJump = false, WallContactPixels = 4, DropThroughTime = .22f,
+        };
+
+        public static SideClimbComponent Claws { get { var c = SideClimbComponent.Default; c.JumpY = 200f; c.JumpStaminaCost = ClimbJumpCost; return c; } }
+        public static SideGlideComponent Cape => SideGlideComponent.Default;
+        public static SideDashComponent Charm => SideDashComponent.Default;
+        public static SideSlamComponent Boots => SideSlamComponent.Default;
+        public static SideSwimComponent Goggles => SideSwimComponent.Default;
 
         // Bonk (light combat).
         public const float BonkReach = 20f;

@@ -7,8 +7,8 @@ using ECS_Base.Mechanics.Hike.Data;
 using ECS_Base.Mechanics.Hike.Systems;
 using ECS_Base.Mechanics.Input;
 using ECS_Base.Mechanics.Minigames.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
 using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.Stats.Components;
 using ECS_Base.Mechanics.Tutorial.Components;
@@ -121,7 +121,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         {
             if (!game.HasPlayer) return;
             var stamina = world.GetComponent<StaminaComponent>(game.Player);
-            var body = world.GetComponent<PixelBodyComponent>(game.Player);
+            var body = world.GetComponent<SideScrollerBodyComponent>(game.Player);
             var p = game.Progress;
 
             // Stamina seeds + coins.

@@ -10,13 +10,17 @@ namespace ECS_Base.Mechanics.Hike.Components
         public HikeGameComponent(HikeGame game) { Game = game; }
     }
 
-    /// <summary>The hero's game-side state (the movement lives in the shared PixelPlatformer components).</summary>
+    /// <summary>The hero's game-side state (the movement lives in the shared SideScroller components).</summary>
     public struct HikePlayerComponent
     {
         public float BonkTimer, BonkCooldown, Invulnerable, Squash, RespawnTimer, IdleTime;
         public int BonkDirection;
         public bool Respawning;
         public float StepDust;
+        /// <summary>X at the start of the frame (walked distance for the tutorial).</summary>
+        public int XBefore;
+        /// <summary>Where the body is held during the respawn fade.</summary>
+        public Microsoft.Xna.Framework.Point FreezeAt;
     }
 
     public enum HikeCritterKind : byte { Beetle, Hopper, Moth, Crab }

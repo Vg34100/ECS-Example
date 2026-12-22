@@ -1,8 +1,8 @@
 using System;
 using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike.Presentation
@@ -15,28 +15,28 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         // ------------------------------------------------------------------ hero
 
-        public static void Hero(HikeShapes s, PixelBodyComponent body, PixelPlatformerComponent motor, HikePlayerComponent hero, MoveAbility gear, float time)
+        public static void Hero(HikeShapes s, SideScrollerBodyComponent body, SideMoveStateComponent motor, HikePlayerComponent hero, HikeGear gear, float time)
         {
             if (hero.Invulnerable > 0f && (int)(time * 12f) % 2 == 0) return;
-            var f = body.Feet;
-            int face = motor.Facing == 0 ? 1 : motor.Facing;
+            var f = body.Feet();
+            int face = body.Facing == 0 ? 1 : body.Facing;
             float squash = hero.Squash;
-            var state = motor.State;
-            if (state == PlatformerState.Gliding) squash = -.05f;
+            var state = motor.Move;
+            if (state == SideMove.Glide) squash = -.05f;
             float sx = 1f + squash * .7f, sy = 1f - squash;
-            bool climbing = state == PlatformerState.Climbing || state == PlatformerState.Vaulting;
+            bool climbing = state == SideMove.Climb || state == SideMove.Vault;
             bool running = body.Grounded && Math.Abs(body.Velocity.X) > 20f;
             float bob = running ? MathF.Abs(MathF.Sin(time * 16f)) * 1.2f : 0f;
             var origin = new Vector2(f.X + (climbing ? face * 1.5f : 0f), f.Y - bob);
 
             // Dash afterimages.
-            if (state == PlatformerState.Dashing)
+            if (state == SideMove.Dash)
                 for (int i = 1; i <= 3; i++)
                     s.Ellipse(origin + new Vector2(-face * i * 7f, -9f), 7f, 8f, Color.White * (.25f / i));
 
             // Cape on the back (folded) or spread over the head (gliding).
-            bool hasCape = (gear & MoveAbility.Glide) != 0;
-            if (hasCape && state == PlatformerState.Gliding)
+            bool hasCape = (gear & HikeGear.Glide) != 0;
+            if (hasCape && state == SideMove.Glide)
             {
                 float flap = MathF.Sin(time * 10f) * 1.2f;
                 var leaf = origin + new Vector2(0f, -29f * sy + flap);
@@ -50,7 +50,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 s.Tri(origin + new Vector2(-face * 4f, -4f * sy), 9f, 11f * sy, Cape, -face * .35f);
 
             // Feet / boots.
-            var boot = (gear & MoveAbility.Pound) != 0 ? new Color(110, 110, 120) : FurDark;
+            var boot = (gear & HikeGear.Pound) != 0 ? new Color(110, 110, 120) : FurDark;
             float step = running ? MathF.Sin(time * 16f) * 2.5f : 0f;
             s.Ellipse(origin + new Vector2(-3f + step, -1.5f), 3f, 2f, boot);
             s.Ellipse(origin + new Vector2(3f - step, -1.5f), 3f, 2f, boot);
@@ -65,7 +65,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             s.Ellipse(head + new Vector2(face * 3.2f, 1.6f), 3.2f, 2.4f, Belly);
             s.Circ(head + new Vector2(face * 6f, .8f), 1.3f, Ink);
             s.Circ(head + new Vector2(face * 2.2f, -1.4f), 1.2f, Ink);
-            if ((gear & MoveAbility.Swim) != 0)
+            if ((gear & HikeGear.Swim) != 0)
             {
                 s.Circ(head + new Vector2(-2f, -4.4f), 1.6f, new Color(120, 200, 240));
                 s.Circ(head + new Vector2(2f, -4.4f), 1.6f, new Color(120, 200, 240));
@@ -80,12 +80,12 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 float wave = MathF.Sin(time * 11f + i * 1.3f) * 1.4f * speed;
                 s.Ellipse(neck + new Vector2(-face * (3f + i * 3.2f * speed + 1f), wave + i * (1.2f - speed)), 2f, 1.4f, HikeShapes.Darken(Scarf, i * .06f));
             }
-            if ((gear & MoveAbility.Dash) != 0) s.Circ(origin + new Vector2(face * 2.5f, -9f * sy), 1.3f, new Color(140, 240, 255));
+            if ((gear & HikeGear.Dash) != 0) s.Circ(origin + new Vector2(face * 2.5f, -9f * sy), 1.3f, new Color(140, 240, 255));
 
             // Climbing paws (claws) up on the wall.
             if (climbing)
             {
-                var claw = (gear & MoveAbility.Climb) != 0 ? new Color(245, 245, 235) : FurDark;
+                var claw = (gear & HikeGear.Climb) != 0 ? new Color(245, 245, 235) : FurDark;
                 float reach = MathF.Sin(time * 10f) * (Math.Abs(body.Velocity.Y) > 1f ? 2f : 0f);
                 s.Circ(origin + new Vector2(face * 6f, -15f + reach), 1.8f, claw);
                 s.Circ(origin + new Vector2(face * 6f, -9f - reach), 1.8f, claw);
@@ -201,9 +201,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         // ------------------------------------------------------------------ critters
 
-        public static void Critter(HikeShapes s, HikeCritterComponent c, PixelBodyComponent body, int direction, float time)
+        public static void Critter(HikeShapes s, HikeCritterComponent c, SideScrollerBodyComponent body, int direction, float time)
         {
-            var f = body.Feet;
+            var f = body.Feet();
             var flash = c.Flash > 0f ? Color.White : (Color?)null;
             switch (c.Kind)
             {
