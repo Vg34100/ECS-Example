@@ -1,0 +1,51 @@
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.GardenCrew.Data
+{
+    public enum GardenArea { Camp, Lawn, Rockery, Shed }
+
+    public enum TreasureShape { Dial, Thimble, Marble, Button, Spool, Coin }
+
+    /// <summary>A treasure to bring home. <see cref="Id"/> is its save bit: only append.</summary>
+    public sealed class TreasureDef
+    {
+        public int Id;
+        public string Name = string.Empty;
+        public bool IsDialPiece;
+        public float Weight;
+        public int MaxCarriers;
+        public GardenArea Area;
+        public Vector3 Position;
+        public TreasureShape Shape;
+        public Color Color;
+        /// <summary>Dropped by a creature instead of lying in the garden (-1 = lies in the garden).</summary>
+        public bool FromBoss;
+    }
+
+    /// <summary>The treasures and the four dial pieces (the win goal).</summary>
+    public static class GardenTreasures
+    {
+        public const int DialPieces = 4;
+
+        public static readonly IReadOnlyList<TreasureDef> All = new[]
+        {
+            new TreasureDef { Id = 0, Name = "DIAL PIECE I", IsDialPiece = true, Weight = 5, MaxCarriers = 12, Area = GardenArea.Lawn, Position = new Vector3(-8f, 0f, 44f), Shape = TreasureShape.Dial, Color = new Color(250, 214, 88) },
+            new TreasureDef { Id = 1, Name = "THIMBLE", Weight = 2, MaxCarriers = 6, Area = GardenArea.Lawn, Position = new Vector3(12f, 0f, 42f), Shape = TreasureShape.Thimble, Color = new Color(196, 204, 214) },
+            new TreasureDef { Id = 2, Name = "GLASS MARBLE", Weight = 1, MaxCarriers = 4, Area = GardenArea.Lawn, Position = new Vector3(-20f, 0f, 21f), Shape = TreasureShape.Marble, Color = new Color(110, 200, 236) },
+            new TreasureDef { Id = 3, Name = "DIAL PIECE II", IsDialPiece = true, Weight = 6, MaxCarriers = 12, Area = GardenArea.Rockery, Position = new Vector3(52f, 0f, 21f), Shape = TreasureShape.Dial, Color = new Color(250, 214, 88) },
+            new TreasureDef { Id = 4, Name = "BRASS BUTTON", Weight = 3, MaxCarriers = 8, Area = GardenArea.Rockery, Position = new Vector3(52f, 0f, -25f), Shape = TreasureShape.Button, Color = new Color(214, 164, 70) },
+            new TreasureDef { Id = 5, Name = "SPOOL OF THREAD", Weight = 3, MaxCarriers = 8, Area = GardenArea.Rockery, Position = new Vector3(33f, 0f, -24f), Shape = TreasureShape.Spool, Color = new Color(214, 92, 120) },
+            new TreasureDef { Id = 6, Name = "DIAL PIECE III", IsDialPiece = true, Weight = 8, MaxCarriers = 16, Area = GardenArea.Shed, Position = new Vector3(-27f, 0f, -47f), Shape = TreasureShape.Dial, Color = new Color(250, 214, 88) },
+            new TreasureDef { Id = 7, Name = "OLD COIN", Weight = 2, MaxCarriers = 6, Area = GardenArea.Shed, Position = new Vector3(9f, 0f, -30f), Shape = TreasureShape.Coin, Color = new Color(206, 176, 96) },
+            new TreasureDef { Id = 8, Name = "DIAL PIECE IV", IsDialPiece = true, Weight = 10, MaxCarriers = 20, Area = GardenArea.Shed, Position = new Vector3(9f, 0f, -50f), Shape = TreasureShape.Dial, Color = new Color(250, 214, 88), FromBoss = true },
+        };
+
+        public static int TreasureCount
+        {
+            get { int n = 0; foreach (var t in All) if (!t.IsDialPiece) n++; return n; }
+        }
+
+        public static TreasureDef Get(int id) => id >= 0 && id < All.Count ? All[id] : null;
+    }
+}

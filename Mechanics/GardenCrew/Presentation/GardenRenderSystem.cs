@@ -1,0 +1,753 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ECS_Base.Mechanics.Camera3D.Components;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Creatures3D.Components;
+using ECS_Base.Mechanics.GardenCrew.Components;
+using ECS_Base.Mechanics.GardenCrew.Data;
+using ECS_Base.Mechanics.GardenCrew.Systems;
+using ECS_Base.Mechanics.Particles.Systems;
+using ECS_Base.Mechanics.Rendering3D.Components;
+using ECS_Base.Mechanics.Rendering3D.Utilities;
+using ECS_Base.Mechanics.Squad.Components;
+using ECS_Base.Mechanics.Squad.Data;
+using ECS_Base.Mechanics.Squad.Systems;
+using ECS_Base.Mechanics.Stats.Components;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace ECS_Base.Mechanics.GardenCrew.Presentation
+{
+    /// <summary>
+    /// GARDEN CREW's 3D look in programmer art: everything is composed of flat-colored cubes, spheres and cylinders
+    /// (shared <see cref="PrimitiveBatch3D"/>), with shadow blobs, fog, dark ground and segmented cursor rings.
+    /// Reads gameplay components only.
+    /// </summary>
+    public class GardenRenderSystem : IDisposable
+    {
+        private readonly GraphicsDevice _device;
+        private readonly PrimitiveBatch3D _batch;
+        private List<(Vector3 P, float R)> _lights = new();
+        private float _time;
+
+        public static readonly Color DarkGround = new Color(38, 42, 50);
+        public static readonly Color LitGround = new Color(112, 116, 92);
+
+        public GardenRenderSystem(GraphicsDevice device)
+        {
+            _device = device;
+            _batch = new PrimitiveBatch3D(device);
+        }
+
+        public void Dispose() => _batch.Dispose();
+
+        public void Draw(World world)
+        {
+            Camera3DComponent cam = default;
+            bool found = false;
+            foreach (var e in world.Query<Camera3DComponent>()) { cam = world.GetComponent<Camera3DComponent>(e); found = true; break; }
+            if (!found) return;
+            _time += 1f / 60f;
+
+            var env = Render3DEnvironmentComponent.Find(world);
+            _device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, env.SkyColor, 1f, 0);
+            _batch.ApplyEnvironment(env);
+            _batch.Begin(cam.ViewMatrix, cam.ProjectionMatrix(_device.Viewport.AspectRatio), cam.Position);
+            _lights = GardenLight.Collect(world);
+
+            DrawGround(world);
+            DrawScenery(world);
+            DrawDarkness(world);
+            DrawSites(world);
+            DrawCamp(world);
+            DrawCocoons(world);
+            DrawLoot(world);
+            DrawCreatures(world);
+            DrawHelpers(world);
+            DrawKeeper(world);
+            DrawProjectiles(world);
+            Particle3DSystem.DrawAll(world, _batch);
+            DrawCursor(world);
+            _batch.End();
+        }
+
+        private bool Dark(World world, Vector3 p) => GardenLight.IsDark(world, p, _lights);
+
+        private static Color Shade(Color c, bool dark) => dark ? new Color((int)(c.R * .42f), (int)(c.G * .42f), (int)(c.B * .5f)) : c;
+
+        // ------------------------------------------------------------------ ground + scenery
+
+        private void DrawGround(World world)
+        {
+            var min = GardenRules.BoundsMin; var max = GardenRules.BoundsMax;
+            var c = new Vector3((min.X + max.X) / 2f, -.25f, (min.Y + max.Y) / 2f);
+            _batch.Cube(c, new Vector3(max.X - min.X + 60f, .5f, max.Y - min.Y + 60f), GardenLayout.GrassColor);
+        }
+
+        private void DrawScenery(World world)
+        {
+            foreach (var e in world.Query<SceneryComponent>())
+            {
+                var s = world.GetComponent<SceneryComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                if (world.TryGetComponent<ECS_Base.Mechanics.Navigation.Components.GroundBlockerComponent>(e, out var blocker) && !blocker.Active && s.Look == SceneryLook.Water) continue;
+                switch (s.Look)
+                {
+                    case SceneryLook.Patch:
+                        _batch.Cube(new Vector3(p.X, .005f, p.Z), new Vector3(s.Size.X, .01f, s.Size.Z), s.Color);
+                        break;
+                    case SceneryLook.Path:
+                        _batch.Cube(new Vector3(p.X, .012f, p.Z), new Vector3(s.Size.X, .01f, s.Size.Z), s.Color);
+                        break;
+                    case SceneryLook.Water:
+                        _batch.Cube(new Vector3(p.X, .02f, p.Z), new Vector3(s.Size.X, .04f, s.Size.Z), s.Color);
+                        _batch.Cube(new Vector3(p.X, .045f, p.Z), new Vector3(s.Size.X, .01f, s.Size.Z * .35f), new Color(120, 180, 230));
+                        _batch.Cube(new Vector3(p.X, .03f, p.Z - s.Size.Z / 2f - .15f), new Vector3(s.Size.X, .06f, .3f), new Color(120, 104, 80));
+                        _batch.Cube(new Vector3(p.X, .03f, p.Z + s.Size.Z / 2f + .15f), new Vector3(s.Size.X, .06f, .3f), new Color(120, 104, 80));
+                        break;
+                    case SceneryLook.Hedge:
+                        _batch.Cube(new Vector3(p.X, s.Size.Y / 2f, p.Z), s.Size, s.Color);
+                        _batch.Cube(new Vector3(p.X, s.Size.Y + .02f, p.Z), new Vector3(s.Size.X * .96f, .1f, s.Size.Z * .96f), new Color(78, 140, 80));
+                        break;
+                    case SceneryLook.Fence:
+                        _batch.Cube(new Vector3(p.X, s.Size.Y * .55f, p.Z), new Vector3(MathF.Max(.2f, s.Size.X * .3f), s.Size.Y * .9f, MathF.Max(.2f, s.Size.Z * .3f)) * new Vector3(s.Size.X > s.Size.Z ? 3.3f : 1f, 1f, s.Size.Z > s.Size.X ? 3.3f : 1f), s.Color);
+                        int posts = (int)(MathF.Max(s.Size.X, s.Size.Z) / 2.5f);
+                        for (int i = 0; i <= posts; i++)
+                        {
+                            float t = posts == 0 ? .5f : i / (float)posts - .5f;
+                            var pp = s.Size.X > s.Size.Z ? new Vector3(p.X + t * s.Size.X, 0f, p.Z) : new Vector3(p.X, 0f, p.Z + t * s.Size.Z);
+                            _batch.Cube(pp + new Vector3(0f, s.Size.Y * .55f, 0f), new Vector3(.45f, s.Size.Y * 1.1f, .45f), new Color(120, 92, 64));
+                        }
+                        break;
+                    case SceneryLook.Rock:
+                        _batch.Sphere(new Vector3(p.X, s.Size.Y * .35f, p.Z), new Vector3(s.Size.X * 1.1f, s.Size.Y * 1.1f, s.Size.Z * 1.1f), Shade(s.Color, Dark(world, p)));
+                        break;
+                    case SceneryLook.Pot:
+                        _batch.Cylinder(new Vector3(p.X, s.Size.Y / 2f, p.Z), new Vector3(s.Size.X * 1.2f, s.Size.Y, s.Size.Z * 1.2f), s.Color);
+                        _batch.Cylinder(new Vector3(p.X, s.Size.Y - .1f, p.Z), new Vector3(s.Size.X * 1.4f, .25f, s.Size.Z * 1.4f), new Color(176, 96, 62));
+                        _batch.Cylinder(new Vector3(p.X, s.Size.Y + .02f, p.Z), new Vector3(s.Size.X, .05f, s.Size.Z), new Color(90, 62, 44));
+                        _batch.Sphere(new Vector3(p.X, s.Size.Y + .9f, p.Z), new Vector3(1.4f, 1.2f, 1.4f), new Color(90, 170, 80));
+                        break;
+                    case SceneryLook.Shed:
+                        _batch.Cube(new Vector3(p.X, s.Size.Y / 2f, p.Z), s.Size, Shade(s.Color, Dark(world, p) && p.Z < -16f));
+                        _batch.Cube(new Vector3(p.X, s.Size.Y + .03f, p.Z), new Vector3(s.Size.X, .06f, s.Size.Z), new Color(90, 74, 66));
+                        break;
+                }
+            }
+        }
+
+        private void DrawDarkness(World world)
+        {
+            foreach (var e in world.Query<DarkZoneComponent>())
+            {
+                var z = world.GetComponent<DarkZoneComponent>(e);
+                _batch.Cube(new Vector3((z.Min.X + z.Max.X) / 2f, .02f, (z.Min.Y + z.Max.Y) / 2f), new Vector3(z.Max.X - z.Min.X, .01f, z.Max.Y - z.Min.Y), DarkGround);
+                // Shed roof posts give the dark a silhouette.
+                for (float x = z.Min.X + 4f; x < z.Max.X; x += 10f)
+                    for (float zz = z.Min.Y + 4f; zz < z.Max.Y; zz += 12f)
+                        _batch.Cube(new Vector3(x, 1.5f, zz), new Vector3(.35f, 3f, .35f), new Color(52, 46, 46));
+            }
+            foreach (var (p, r) in _lights)
+            {
+                if (!GardenLight.InDarkZone(world, p)) continue;
+                bool small = r < 4f;
+                _batch.Cylinder(new Vector3(p.X, small ? .028f : .025f, p.Z), new Vector3(r * 2f, .01f, r * 2f), small ? new Color(74, 84, 70) : LitGround);
+            }
+        }
+
+        // ------------------------------------------------------------------ sites
+
+        private void DrawSites(World world)
+        {
+            foreach (var e in world.Query<BreakWallComponent>())
+            {
+                var w = world.GetComponent<BreakWallComponent>(e);
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                if (site.Done)
+                {
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float t = i / 4f - .5f;
+                        var rp = w.Size.X > w.Size.Z ? new Vector3(p.X + t * w.Size.X * .9f, .15f, p.Z + (i % 2 - .5f) * .8f) : new Vector3(p.X + (i % 2 - .5f) * .8f, .15f, p.Z + t * w.Size.Z * .9f);
+                        _batch.Cube(rp, new Vector3(.5f, .3f, .5f), GardenLayout.CrackColor, i);
+                    }
+                    continue;
+                }
+                bool dark = Dark(world, p + new Vector3(0f, 0f, -1.5f)) && Dark(world, p + new Vector3(0f, 0f, 1.5f));
+                float shake = w.Shake > 0f ? MathF.Sin(_time * 70f) * .05f * w.Shake : 0f;
+                var center = new Vector3(p.X + shake, w.Size.Y / 2f, p.Z);
+                _batch.Cube(center, w.Size, Shade(GardenLayout.CrackColor, dark));
+                // Cracks: dark zig-zag stripes on both faces + a progress band of chips.
+                bool alongX = w.Size.X > w.Size.Z;
+                for (int i = 0; i < 4; i++)
+                {
+                    float t = (i + .5f) / 4f - .5f;
+                    float len = alongX ? w.Size.X : w.Size.Z;
+                    var off = alongX ? new Vector3(t * len, 0f, 0f) : new Vector3(0f, 0f, t * len);
+                    var face = alongX ? new Vector3(0f, 0f, w.Size.Z / 2f + .01f) : new Vector3(w.Size.X / 2f + .01f, 0f, 0f);
+                    var a = center + off + face + new Vector3(0f, .7f, 0f);
+                    var b = center + off + face + new Vector3(alongX ? .3f : 0f, -.4f, alongX ? 0f : .3f);
+                    _batch.Segment(a, b, .09f, new Color(70, 52, 40));
+                    _batch.Segment(a - face * 2f, b - face * 2f, .09f, new Color(70, 52, 40));
+                }
+            }
+
+            foreach (var e in world.Query<PlateGateComponent>())
+            {
+                var g = world.GetComponent<PlateGateComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float h = g.Size.Y * (1f - g.Open * .95f);
+                _batch.Cube(new Vector3(p.X, h / 2f, p.Z), new Vector3(g.Size.X, h, g.Size.Z), new Color(92, 110, 140));
+                _batch.Cube(new Vector3(p.X, h + .05f, p.Z), new Vector3(g.Size.X * 1.1f, .1f, g.Size.Z * 1.02f), new Color(160, 190, 230));
+                if (world.TryGetEntity(g.PlateId, out var plateEntity))
+                {
+                    var plate = world.GetComponent<WorkSiteComponent>(plateEntity);
+                    var pp = world.GetComponent<Transform3DComponent>(plateEntity).Position;
+                    float sink = plate.Held ? .02f : .1f;
+                    _batch.Cylinder(new Vector3(pp.X, .02f, pp.Z), new Vector3(plate.Radius * 2.3f, .04f, plate.Radius * 2.3f), new Color(70, 80, 100));
+                    _batch.Cylinder(new Vector3(pp.X, sink, pp.Z), new Vector3(plate.Radius * 2f, .12f, plate.Radius * 2f), plate.Held ? new Color(150, 200, 255) : new Color(120, 140, 170), 0f, 1f, plate.Held ? .3f : 0f);
+                    // Weight pips round the plate (one per point of weight needed).
+                    int pips = (int)plate.PressNeeded;
+                    for (int i = 0; i < pips; i++)
+                    {
+                        float a = i / (float)pips * MathHelper.TwoPi;
+                        bool on = i < (int)MathF.Round(plate.Pressing);
+                        var pip = new Vector3(pp.X + MathF.Cos(a) * (plate.Radius * 1.25f), .08f, pp.Z + MathF.Sin(a) * (plate.Radius * 1.25f));
+                        _batch.Cube(pip, new Vector3(.22f, .1f, .22f), on ? new Color(255, 230, 120) : new Color(60, 66, 80), a, 1f, on ? .6f : 0f);
+                    }
+                    // A cable from plate to gate.
+                    _batch.Segment(new Vector3(pp.X, .05f, pp.Z), new Vector3(p.X, .05f, p.Z), .08f, plate.Held ? new Color(150, 200, 255) : new Color(70, 80, 100));
+                }
+            }
+
+            foreach (var e in world.Query<BridgeComponent>())
+            {
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                int planks = site.Done ? 3 : (int)site.Work;
+                var bridgeCenter = new Vector3(0f, 0f, 31f);
+                for (int i = 0; i < planks; i++)
+                    _batch.Cube(bridgeCenter + new Vector3(-1.4f + i * 1.4f, .15f, 0f), new Vector3(1.2f, .18f, 3.6f), new Color(170, 128, 84));
+                if (site.Done)
+                {
+                    _batch.Cube(bridgeCenter + new Vector3(-2.2f, .45f, 0f), new Vector3(.15f, .5f, 3.6f), new Color(130, 96, 62));
+                    _batch.Cube(bridgeCenter + new Vector3(2.2f, .45f, 0f), new Vector3(.15f, .5f, 3.6f), new Color(130, 96, 62));
+                }
+                else
+                {
+                    // Build marker on the near bank: posts + pips for the twigs.
+                    _batch.Cube(p + new Vector3(-2f, .4f, 0f), new Vector3(.25f, .8f, .25f), new Color(130, 96, 62));
+                    _batch.Cube(p + new Vector3(2f, .4f, 0f), new Vector3(.25f, .8f, .25f), new Color(130, 96, 62));
+                    for (int i = 0; i < 3; i++)
+                        _batch.Cube(p + new Vector3(-.8f + i * .8f, .08f, 0f), new Vector3(.4f, .1f, .4f), i < planks ? new Color(255, 230, 120) : new Color(90, 80, 60), 0f, 1f, i < planks ? .5f : 0f);
+                }
+            }
+
+            foreach (var e in world.Query<LanternComponent>())
+            {
+                var l = world.GetComponent<LanternComponent>(e);
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                _batch.Cylinder(new Vector3(p.X, .8f, p.Z), new Vector3(.14f, 1.6f, .14f), new Color(70, 110, 64));
+                _batch.Segment(new Vector3(p.X, 1.4f, p.Z), new Vector3(p.X + .4f, 1.2f, p.Z), .08f, new Color(70, 110, 64));
+                var bulb = new Vector3(p.X, 1.75f, p.Z);
+                Color bulbColor = l.Lit ? new Color(255, 232, 140) : Color.Lerp(new Color(80, 86, 96), new Color(255, 232, 140), l.Glow);
+                _batch.Sphere(bulb, new Vector3(.6f, .5f, .6f), bulbColor, 0f, 1f, l.Lit ? 1f : l.Glow);
+                if (l.Lit) _batch.Sphere(bulb, new Vector3(1.4f), new Color(255, 240, 170), 0f, .18f + MathF.Sin(_time * 3f) * .04f, 1f);
+                else
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float a = i * MathHelper.PiOver2 + _time;
+                        bool on = site.Progress * 4f > i;
+                        _batch.Cube(bulb + new Vector3(MathF.Cos(a) * .55f, -.1f, MathF.Sin(a) * .55f), new Vector3(.1f), on ? new Color(255, 232, 140) : new Color(60, 64, 72), a, 1f, on ? 1f : 0f);
+                    }
+                _batch.Shadow(p, .4f);
+            }
+        }
+
+        // ------------------------------------------------------------------ camp
+
+        private void DrawCamp(World world)
+        {
+            foreach (var e in world.Query<NestComponent>())
+            {
+                var n = world.GetComponent<NestComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float pulse = 1f + n.Pulse * .12f;
+                _batch.Cylinder(new Vector3(p.X, .1f, p.Z), new Vector3(3.6f, .2f, 3.6f), new Color(150, 116, 74));
+                _batch.Sphere(new Vector3(p.X, .9f, p.Z), new Vector3(2.6f, 1.8f, 2.6f) * pulse, new Color(222, 176, 96));
+                _batch.Sphere(new Vector3(p.X, 1.8f, p.Z), new Vector3(1.6f, 1.2f, 1.6f) * pulse, new Color(236, 196, 118));
+                _batch.Sphere(new Vector3(p.X, 1.2f, p.Z + 1.05f), new Vector3(.8f, .7f, .4f), new Color(80, 56, 40));
+                _batch.Sphere(new Vector3(p.X, 2.6f, p.Z), new Vector3(.4f), new Color(255, 236, 160), 0f, 1f, .5f + n.Pulse * .5f);
+            }
+            int pieces = 0;
+            foreach (var t in GardenTreasures.All) if (t.IsDialPiece && GardenSessionView.Progress != null && GardenSessionView.Progress.HasTreasure(t.Id)) pieces++;
+            foreach (var e in world.Query<SundialComponent>())
+            {
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                _batch.Cylinder(new Vector3(p.X, .35f, p.Z), new Vector3(1.1f, .7f, 1.1f), new Color(170, 166, 160));
+                _batch.Cylinder(new Vector3(p.X, .75f, p.Z), new Vector3(1.7f, .1f, 1.7f), new Color(120, 118, 114));
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = i * MathHelper.PiOver2 + MathHelper.PiOver4;
+                    var qp = new Vector3(p.X + MathF.Cos(a) * .42f, .83f, p.Z + MathF.Sin(a) * .42f);
+                    bool have = i < pieces;
+                    _batch.Cube(qp, new Vector3(.62f, .08f, .62f), have ? new Color(250, 214, 88) : new Color(80, 78, 74), a, 1f, have ? .4f : 0f);
+                }
+                _batch.Segment(new Vector3(p.X, .8f, p.Z), new Vector3(p.X + .1f, 1.6f, p.Z - .4f), .1f, pieces >= 4 ? new Color(250, 214, 88) : new Color(140, 136, 130));
+            }
+        }
+
+        // ------------------------------------------------------------------ things
+
+        private void DrawCocoons(World world)
+        {
+            foreach (var e in world.Query<CocoonComponent>())
+            {
+                var c = world.GetComponent<CocoonComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float wiggle = MathF.Sin(_time * 5f + e.Id) * .08f;
+                bool dark = Dark(world, p);
+                _batch.Sphere(new Vector3(p.X, .04f, p.Z), new Vector3(.8f, .16f, .8f), Shade(new Color(110, 84, 58), dark));
+                var color = Shade(GardenKinds.Of(c.Kind).Color, dark);
+                switch (c.Kind)
+                {
+                    case HelperKind.Golem:
+                        _batch.Cube(new Vector3(p.X, .22f, p.Z), new Vector3(.42f, .36f, .42f), color, wiggle * 2f);
+                        _batch.Cube(new Vector3(p.X, .44f, p.Z), new Vector3(.12f, .12f, .12f), new Color(110, 220, 255), 0f, 1f, .8f);
+                        break;
+                    case HelperKind.Fairy:
+                        _batch.Segment(new Vector3(p.X, .05f, p.Z), new Vector3(p.X + wiggle, .5f, p.Z), .06f, new Color(80, 140, 60));
+                        _batch.Sphere(new Vector3(p.X + wiggle, .55f, p.Z), new Vector3(.32f, .4f, .32f), color, 0f, 1f, .5f);
+                        break;
+                    default:
+                        _batch.Sphere(new Vector3(p.X + wiggle * .5f, .25f, p.Z), new Vector3(.34f, .46f, .34f), color);
+                        _batch.Segment(new Vector3(p.X, .45f, p.Z), new Vector3(p.X + wiggle, .75f, p.Z), .04f, new Color(70, 40, 24));
+                        break;
+                }
+            }
+        }
+
+        private void DrawLoot(World world)
+        {
+            foreach (var e in world.Query<CarryableComponent>())
+            {
+                var c = world.GetComponent<CarryableComponent>(e);
+                var t = world.GetComponent<Transform3DComponent>(e);
+                var p = t.Position;
+                bool dark = Dark(world, p);
+                _batch.Shadow(new Vector3(p.X, 0f, p.Z), c.Radius * .9f);
+                if (world.TryGetComponent<TreasureComponent>(e, out var tr))
+                {
+                    var def = GardenTreasures.Get(tr.TreasureId);
+                    DrawTreasure(def, p, dark);
+                    if (def.IsDialPiece && !c.Moving)
+                        _batch.Cylinder(new Vector3(p.X, 4f, p.Z), new Vector3(.35f, 8f, .35f), new Color(255, 230, 120), 0f, .22f, 1f);
+                    continue;
+                }
+                if (!world.TryGetComponent<LootComponent>(e, out var loot)) continue;
+                switch (loot.Shape)
+                {
+                    case LootShape.Seed:
+                        _batch.Sphere(p, new Vector3(.5f, .36f, .7f), Shade(new Color(214, 186, 120), dark), e.Id);
+                        break;
+                    case LootShape.Berry:
+                        _batch.Sphere(p, new Vector3(.9f), Shade(new Color(200, 50, 70), dark));
+                        _batch.Cube(p + new Vector3(0f, .48f, 0f), new Vector3(.3f, .08f, .2f), new Color(60, 120, 50));
+                        break;
+                    case LootShape.Acorn:
+                        _batch.Sphere(p, new Vector3(1.2f, 1.4f, 1.2f), Shade(new Color(170, 110, 60), dark));
+                        _batch.Sphere(p + new Vector3(0f, .55f, 0f), new Vector3(1.3f, .55f, 1.3f), Shade(new Color(110, 78, 50), dark));
+                        break;
+                    case LootShape.Twig:
+                        _batch.Cylinder(p, new Vector3(.24f, 2f, .24f) , new Color(140, 100, 64), 0f);
+                        _batch.Segment(p + new Vector3(0f, 0f, -.9f), p + new Vector3(0f, 0f, .9f), .24f, Shade(new Color(150, 108, 68), dark));
+                        _batch.Segment(p + new Vector3(0f, 0f, .2f), p + new Vector3(.45f, .1f, .5f), .1f, Shade(new Color(150, 108, 68), dark));
+                        break;
+                    case LootShape.Carcass:
+                        _batch.Sphere(p, new Vector3(c.Radius * 1.8f, c.Radius * 1.1f, c.Radius * 1.8f), Shade(CreatureColor(loot.FromCreature), dark) * .8f);
+                        _batch.Segment(p + new Vector3(-.3f, .2f, 0f), p + new Vector3(-.5f, .6f, .1f), .06f, new Color(40, 30, 30));
+                        _batch.Segment(p + new Vector3(.3f, .2f, 0f), p + new Vector3(.5f, .6f, -.1f), .06f, new Color(40, 30, 30));
+                        break;
+                }
+            }
+        }
+
+        private void DrawTreasure(TreasureDef def, Vector3 p, bool dark)
+        {
+            var color = Shade(def.Color, dark);
+            float glow = dark ? 0f : .25f;
+            switch (def.Shape)
+            {
+                case TreasureShape.Dial:
+                    _batch.Cylinder(p, new Vector3(1.8f, .22f, 1.8f), color, MathHelper.PiOver4, 1f, glow);
+                    _batch.Cube(p + new Vector3(0f, .12f, 0f), new Vector3(1.1f, .06f, .12f), new Color(120, 90, 30), _time * .2f);
+                    _batch.Cube(p + new Vector3(.35f, .12f, .3f), new Vector3(.12f, .08f, .12f), new Color(120, 90, 30));
+                    break;
+                case TreasureShape.Thimble:
+                    _batch.Cylinder(p + new Vector3(0f, .1f, 0f), new Vector3(.8f, .9f, .8f), color, 0f, 1f, glow);
+                    _batch.Sphere(p + new Vector3(0f, .55f, 0f), new Vector3(.8f, .4f, .8f), color, 0f, 1f, glow);
+                    break;
+                case TreasureShape.Marble:
+                    _batch.Sphere(p + new Vector3(0f, .1f, 0f), new Vector3(.9f), color, 0f, 1f, glow + .2f);
+                    _batch.Sphere(p + new Vector3(.15f, .3f, .15f), new Vector3(.3f), Color.White, 0f, .6f, 1f);
+                    break;
+                case TreasureShape.Button:
+                    _batch.Cylinder(p, new Vector3(1.2f, .25f, 1.2f), color, 0f, 1f, glow);
+                    for (int i = 0; i < 4; i++)
+                        _batch.Cylinder(p + new Vector3((i % 2 - .5f) * .3f, .14f, (i / 2 - .5f) * .3f), new Vector3(.15f, .05f, .15f), new Color(90, 60, 20));
+                    break;
+                case TreasureShape.Spool:
+                    _batch.Cylinder(p + new Vector3(0f, .2f, 0f), new Vector3(.9f, .7f, .9f), color, 0f, 1f, glow);
+                    _batch.Cylinder(p + new Vector3(0f, -.15f, 0f), new Vector3(1.1f, .1f, 1.1f), new Color(190, 150, 100));
+                    _batch.Cylinder(p + new Vector3(0f, .58f, 0f), new Vector3(1.1f, .1f, 1.1f), new Color(190, 150, 100));
+                    break;
+                case TreasureShape.Coin:
+                    _batch.Cylinder(p, new Vector3(1f, .12f, 1f), color, 0f, 1f, glow);
+                    _batch.Cube(p + new Vector3(0f, .07f, 0f), new Vector3(.4f, .04f, .1f), new Color(120, 96, 40));
+                    break;
+            }
+        }
+
+        public static Color CreatureColor(CreatureKind kind) => kind switch
+        {
+            CreatureKind.Mite => new Color(176, 70, 58),
+            CreatureKind.SnapBulb => new Color(150, 70, 170),
+            CreatureKind.ShellBeetle => new Color(40, 110, 120),
+            CreatureKind.SpitGrub => new Color(186, 196, 70),
+            CreatureKind.GloomMoth => new Color(128, 112, 160),
+            CreatureKind.Ironhorn => new Color(66, 74, 104),
+            _ => Color.Red,
+        };
+
+        private void DrawCreatures(World world)
+        {
+            foreach (var e in world.Query<GardenCreatureComponent>())
+            {
+                var gc = world.GetComponent<GardenCreatureComponent>(e);
+                var t = world.GetComponent<Transform3DComponent>(e);
+                var p = t.Position;
+                world.TryGetComponent<CreatureComponent>(e, out var c);
+                bool hasBrain = world.HasComponent<CreatureComponent>(e);
+                bool windup = hasBrain && c.Mode == CreatureMode.Windup;
+                float tell = windup ? .5f + .5f * MathF.Sin(_time * 30f) : 0f;
+                bool shake = world.TryGetComponent<SwarmTargetComponent>(e, out var st) && st.ShakeTelegraph;
+                bool dark = Dark(world, p);
+                Color body = Shade(CreatureColor(gc.Kind), dark && gc.Kind != CreatureKind.GloomMoth);
+                if (gc.HurtFlash > 0f) body = Color.Lerp(body, Color.White, gc.HurtFlash * .7f);
+                if (windup) body = Color.Lerp(body, new Color(255, 60, 40), tell * .6f);
+                float emissive = windup ? tell * .6f : gc.HurtFlash * .5f;
+                float yaw = t.Rotation.Y;
+                if (shake) yaw += MathF.Sin(_time * 50f) * .15f;
+                float deadScale = gc.Dead ? MathF.Max(0f, 1f - gc.DeadTime * 1.4f) : 1f;
+                Vector3 fwd = SquadRules.Forward(yaw), right = new Vector3(-fwd.Z, 0f, fwd.X);
+                float bob = MathF.Sin(_time * 8f + e.Id) * .03f;
+                _batch.Shadow(new Vector3(p.X, 0f, p.Z), (hasBrain ? c.Radius : .6f) * deadScale);
+                if (deadScale <= 0f) continue;
+
+                switch (gc.Kind)
+                {
+                    case CreatureKind.Mite:
+                    {
+                        var center = new Vector3(p.X, .4f * deadScale + bob, p.Z);
+                        _batch.Sphere(center, new Vector3(.8f, .55f, 1f) * deadScale, body, yaw, 1f, emissive);
+                        var head = center + fwd * (.5f + (windup ? .15f : 0f)) + new Vector3(0f, windup ? .15f : .05f, 0f);
+                        _batch.Sphere(head, new Vector3(.45f) * deadScale, body * .85f, yaw, 1f, emissive);
+                        Eyes(head, fwd, right, .12f, .1f);
+                        Legs(center, fwd, right, 4, .55f, .3f, new Color(60, 30, 26), e.Id);
+                        break;
+                    }
+                    case CreatureKind.SnapBulb:
+                    {
+                        float lean = windup ? .45f : (c.Mode == CreatureMode.Recover ? -.1f : .1f);
+                        _batch.Cylinder(new Vector3(p.X, .6f, p.Z), new Vector3(.25f, 1.2f, .25f), new Color(70, 120, 60));
+                        for (int i = 0; i < 3; i++)
+                        {
+                            float a = i * 2.1f;
+                            _batch.Cube(new Vector3(p.X + MathF.Cos(a) * .5f, .05f, p.Z + MathF.Sin(a) * .5f), new Vector3(.8f, .05f, .3f), new Color(80, 140, 64), a);
+                        }
+                        var head = new Vector3(p.X, 1.35f, p.Z) + fwd * lean;
+                        _batch.Sphere(head, new Vector3(1.1f, .9f, 1.1f) * deadScale, body, yaw, 1f, emissive);
+                        float jaw = windup ? .35f : .1f;
+                        _batch.Sphere(head + fwd * .45f + new Vector3(0f, jaw * .5f, 0f), new Vector3(.7f, .25f, .5f), new Color(240, 220, 230), yaw);
+                        _batch.Sphere(head + fwd * .45f - new Vector3(0f, jaw * .5f, 0f), new Vector3(.7f, .25f, .5f), new Color(240, 220, 230), yaw);
+                        break;
+                    }
+                    case CreatureKind.ShellBeetle:
+                    {
+                        var center = new Vector3(p.X, .45f + bob, p.Z);
+                        _batch.Sphere(center, new Vector3(1.4f, .9f, 1.7f) * deadScale, body, yaw, 1f, emissive);
+                        _batch.Segment(center + new Vector3(0f, .45f, 0f) - fwd * .8f, center + new Vector3(0f, .45f, 0f) + fwd * .6f, .05f, new Color(20, 60, 66));
+                        var head = center + fwd * .9f + new Vector3(0f, windup ? .1f : -.05f, 0f);
+                        _batch.Sphere(head, new Vector3(.55f, .45f, .5f), new Color(30, 40, 46), yaw);
+                        _batch.Segment(head + right * .15f, head + right * .25f + fwd * .45f + new Vector3(0f, .2f, 0f), .07f, new Color(30, 40, 46));
+                        _batch.Segment(head - right * .15f, head - right * .25f + fwd * .45f + new Vector3(0f, .2f, 0f), .07f, new Color(30, 40, 46));
+                        Eyes(head, fwd, right, .14f, .08f);
+                        Legs(center, fwd, right, 3, .8f, .45f, new Color(24, 40, 44), e.Id);
+                        break;
+                    }
+                    case CreatureKind.SpitGrub:
+                    {
+                        for (int i = 0; i < 4; i++)
+                        {
+                            float s = .75f - i * .1f;
+                            var seg = new Vector3(p.X, s * .5f + MathF.Abs(MathF.Sin(_time * 4f + i)) * .05f, p.Z) - fwd * (i * .45f - .4f);
+                            _batch.Sphere(seg, new Vector3(s) * deadScale, i == 0 ? body : body * .85f, yaw, 1f, emissive);
+                        }
+                        var mouth = new Vector3(p.X, .5f, p.Z) + fwd * .75f;
+                        _batch.Sphere(mouth, new Vector3(windup ? .42f : .25f), new Color(90, 40, 40));
+                        Eyes(new Vector3(p.X, .5f, p.Z) + fwd * .45f, fwd, right, .17f, .1f);
+                        break;
+                    }
+                    case CreatureKind.GloomMoth:
+                    {
+                        float flap = MathF.Sin(_time * (c.Asleep ? 2f : 16f) + e.Id) * (c.Asleep ? .1f : .7f);
+                        var center = new Vector3(p.X, MathF.Max(.3f, p.Y), p.Z);
+                        _batch.Sphere(center, new Vector3(.4f, .4f, .9f), body, yaw, 1f, emissive);
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            var wing = center + right * side * .55f + new Vector3(0f, flap * .3f * side * side, 0f);
+                            _batch.Draw(PrimitiveShape3D.Cube, Matrix.CreateScale(1f, .04f, .8f) * Matrix.CreateRotationZ(flap * side) * Matrix.CreateRotationY(yaw) * Matrix.CreateTranslation(wing),
+                                Color.Lerp(body, new Color(200, 190, 230), .3f), 1f, emissive);
+                        }
+                        Eyes(center + fwd * .35f, fwd, right, .12f, .09f, new Color(255, 230, 120));
+                        if (c.Asleep && !gc.Dead)
+                            for (int i = 0; i < 3; i++)
+                                _batch.Cube(center + new Vector3(MathF.Cos(_time * 3f + i * 2.1f) * .6f, .7f, MathF.Sin(_time * 3f + i * 2.1f) * .6f), new Vector3(.12f), new Color(255, 240, 150), _time, 1f, 1f);
+                        break;
+                    }
+                    case CreatureKind.Ironhorn:
+                    {
+                        bool charging = hasBrain && c.Mode == CreatureMode.Charge;
+                        bool stunned = hasBrain && c.Stunned;
+                        var center = new Vector3(p.X, 1.05f + (charging ? MathF.Abs(MathF.Sin(_time * 20f)) * .15f : bob), p.Z);
+                        _batch.Sphere(center, new Vector3(2.6f, 1.8f, 3.3f) * deadScale, body, yaw, 1f, emissive);
+                        _batch.Segment(center + new Vector3(0f, .9f, 0f) - fwd * 1.4f, center + new Vector3(0f, .9f, 0f) + fwd * 1.2f, .08f, new Color(40, 46, 70));
+                        float headDrop = windup ? -.35f : 0f;
+                        var head = center + fwd * 1.7f + new Vector3(0f, -.25f + headDrop, 0f);
+                        _batch.Sphere(head, new Vector3(1.1f, .9f, 1f), new Color(36, 40, 58), yaw, 1f, emissive);
+                        _batch.Segment(head + fwd * .3f, head + fwd * 1.5f + new Vector3(0f, .9f + headDrop, 0f), .3f, new Color(200, 196, 180));
+                        _batch.Segment(head + fwd * 1.1f + new Vector3(0f, .5f + headDrop * .7f, 0f), head + fwd * 1.4f + new Vector3(0f, .2f, 0f) + right * .4f, .14f, new Color(200, 196, 180));
+                        Eyes(head + new Vector3(0f, .1f, 0f), fwd, right, .3f, .14f, windup ? new Color(255, 80, 60) : Color.White);
+                        Legs(center, fwd, right, 3, 1.5f, 1f, new Color(30, 34, 50), e.Id, charging ? 3f : 1f);
+                        if (stunned)
+                            for (int i = 0; i < 4; i++)
+                            {
+                                float a = _time * 4f + i * MathHelper.PiOver2;
+                                _batch.Cube(head + new Vector3(MathF.Cos(a) * .9f, 1.1f, MathF.Sin(a) * .9f), new Vector3(.22f), new Color(255, 236, 120), a, 1f, 1f);
+                            }
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void Eyes(Vector3 head, Vector3 fwd, Vector3 right, float spread, float size, Color? color = null)
+        {
+            var c = color ?? Color.White;
+            _batch.Sphere(head + fwd * .2f + right * spread + new Vector3(0f, .08f, 0f), new Vector3(size), c, 0f, 1f, .4f);
+            _batch.Sphere(head + fwd * .2f - right * spread + new Vector3(0f, .08f, 0f), new Vector3(size), c, 0f, 1f, .4f);
+        }
+
+        private void Legs(Vector3 center, Vector3 fwd, Vector3 right, int pairs, float reach, float height, Color color, int seed, float speed = 1f)
+        {
+            for (int i = 0; i < pairs; i++)
+            {
+                float along = (i - (pairs - 1) / 2f) * (reach * .6f);
+                float step = MathF.Sin(_time * 10f * speed + i * 1.7f + seed) * .12f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var hip = center + fwd * along + right * side * reach * .35f;
+                    var foot = new Vector3(hip.X, 0f, hip.Z) + right * side * reach * .45f + fwd * step * side;
+                    var knee = (hip + foot) * .5f + new Vector3(0f, height * .5f, 0f);
+                    _batch.Segment(hip, knee, .06f + reach * .02f, color);
+                    _batch.Segment(knee, foot, .05f + reach * .02f, color);
+                }
+            }
+        }
+
+        private void DrawHelpers(World world)
+        {
+            foreach (var e in world.Query<SquadMemberComponent>())
+            {
+                var m = world.GetComponent<SquadMemberComponent>(e);
+                var t = world.GetComponent<Transform3DComponent>(e);
+                var a = world.GetComponent<SquadAbilitiesComponent>(e);
+                var p = t.Position;
+                var recipe = GardenKinds.Of(m.Kind);
+                bool dark = Dark(world, p);
+                Color body = Shade(recipe.Color, dark && m.Kind != (int)HelperKind.Fairy);
+                float yaw = t.Rotation.Y;
+                Vector3 fwd = SquadRules.Forward(yaw), right = new Vector3(-fwd.Z, 0f, fwd.X);
+                bool moving = m.State == SquadState.Following || (m.State == SquadState.Working && (!m.Arrived || m.Job == SquadJob.Carry));
+                float hop = moving ? MathF.Abs(MathF.Sin(m.StateTime * 14f + e.Id)) * .05f : 0f;
+                bool flying = m.State == SquadState.Thrown || m.State == SquadState.Knocked;
+                _batch.Shadow(new Vector3(p.X, 0f, p.Z), a.Radius * (flying ? .7f : 1f), flying ? .18f : .28f);
+                Matrix spin = flying ? Matrix.CreateRotationX(t.Rotation.X) : Matrix.Identity;
+
+                switch ((HelperKind)m.Kind)
+                {
+                    case HelperKind.Golem:
+                    {
+                        var c = p + new Vector3(0f, hop, 0f);
+                        float s = a.Radius * 2f;
+                        _batch.Draw(PrimitiveShape3D.Cube, Matrix.CreateScale(s, s * .9f, s) * spin * Matrix.CreateRotationY(yaw) * Matrix.CreateTranslation(c), body);
+                        _batch.Draw(PrimitiveShape3D.Cube, Matrix.CreateScale(s * .6f) * spin * Matrix.CreateRotationY(yaw + .3f) * Matrix.CreateTranslation(c + new Vector3(0f, s * .6f, 0f) + fwd * s * .1f), Shade(recipe.Accent, dark));
+                        _batch.Cube(c + new Vector3(0f, s * .65f, 0f) + fwd * s * .42f, new Vector3(s * .18f, s * .12f, .04f), new Color(110, 220, 255), yaw, 1f, .9f);
+                        if (!flying)
+                        {
+                            float swing = moving ? MathF.Sin(m.StateTime * 10f) * .15f : 0f;
+                            _batch.Cube(c + right * s * .62f + fwd * swing, new Vector3(s * .3f, s * .55f, s * .3f), body * .9f, yaw);
+                            _batch.Cube(c - right * s * .62f - fwd * swing, new Vector3(s * .3f, s * .55f, s * .3f), body * .9f, yaw);
+                        }
+                        break;
+                    }
+                    case HelperKind.Fairy:
+                    {
+                        var c = p + new Vector3(0f, MathF.Sin(_time * 5f + e.Id) * .08f, 0f);
+                        _batch.Sphere(c, new Vector3(.32f, .4f, .32f), body, yaw, 1f, .55f);
+                        _batch.Sphere(c + new Vector3(0f, .27f, 0f), new Vector3(.24f), new Color(236, 255, 200), yaw, 1f, .7f);
+                        float flap = MathF.Sin(_time * 22f + e.Id) * .6f;
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            var wing = c + right * side * .28f + new Vector3(0f, .1f, 0f) - fwd * .05f;
+                            _batch.Draw(PrimitiveShape3D.Cube, Matrix.CreateScale(.42f, .03f, .26f) * Matrix.CreateRotationZ(flap * side + .3f * side) * Matrix.CreateRotationY(yaw) * Matrix.CreateTranslation(wing),
+                                new Color(180, 240, 140), 1f, .6f);
+                        }
+                        if (GardenLight.InDarkZone(world, p))
+                            _batch.Sphere(c, new Vector3(1.1f), new Color(220, 255, 170), 0f, .12f, 1f);
+                        break;
+                    }
+                    default:
+                    {
+                        var c = p + new Vector3(0f, hop, 0f);
+                        _batch.Draw(PrimitiveShape3D.Sphere, Matrix.CreateScale(.42f, .34f, .56f) * spin * Matrix.CreateRotationY(yaw) * Matrix.CreateTranslation(c), body);
+                        var head = c + fwd * .3f + new Vector3(0f, .1f, 0f);
+                        _batch.Sphere(head, new Vector3(.26f), Shade(recipe.Accent, dark), yaw);
+                        _batch.Sphere(head + fwd * .1f + right * .07f + new Vector3(0f, .05f, 0f), new Vector3(.08f), Color.White, 0f, 1f, .3f);
+                        _batch.Sphere(head + fwd * .1f - right * .07f + new Vector3(0f, .05f, 0f), new Vector3(.08f), Color.White, 0f, 1f, .3f);
+                        _batch.Segment(head + right * .06f, head + right * .14f + fwd * .15f + new Vector3(0f, .25f, 0f), .025f, recipe.Accent);
+                        _batch.Segment(head - right * .06f, head - right * .14f + fwd * .15f + new Vector3(0f, .25f, 0f), .025f, recipe.Accent);
+                        if (!flying)
+                            for (int i = -1; i <= 1; i++)
+                                for (int side = -1; side <= 1; side += 2)
+                                {
+                                    float step = moving ? MathF.Sin(m.StateTime * 18f + i * 2f + side) * .06f : 0f;
+                                    var hip = c + fwd * (i * .14f) + right * side * .12f;
+                                    var foot = new Vector3(hip.X, 0f, hip.Z) + right * side * .14f + fwd * step;
+                                    _batch.Segment(hip, foot, .03f, recipe.Accent);
+                                }
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void DrawKeeper(World world)
+        {
+            foreach (var e in world.Query<KeeperComponent>())
+            {
+                var k = world.GetComponent<KeeperComponent>(e);
+                var t = world.GetComponent<Transform3DComponent>(e);
+                var p = new Vector3(t.Position.X, 0f, t.Position.Z);
+                bool ko = k.KnockedOut;
+                bool invuln = world.TryGetComponent<StatsComponent>(e, out var stats) && stats.IsInvulnerable && !ko;
+                if (invuln && (int)(_time * 20f) % 2 == 0) { _batch.Shadow(p, .45f); continue; }
+                float yaw = t.Rotation.Y;
+                Vector3 fwd = SquadRules.Forward(yaw), right = new Vector3(-fwd.Z, 0f, fwd.X);
+                float speed = world.TryGetComponent<ECS_Base.Mechanics.Movement3D.Components.CharacterController3DComponent>(e, out var cc) ? new Vector2(cc.Velocity.X, cc.Velocity.Z).Length() : 0f;
+                float walk = speed > .3f ? MathF.Sin(_time * 12f) : 0f;
+                Color coat = Color.Lerp(new Color(52, 92, 170), Color.White, k.HurtFlash * .7f);
+                _batch.Shadow(p, .45f, .32f);
+                if (ko)
+                {
+                    _batch.Draw(PrimitiveShape3D.Cylinder, Matrix.CreateScale(.62f, .9f, .62f) * Matrix.CreateRotationX(MathHelper.PiOver2) * Matrix.CreateRotationY(yaw) * Matrix.CreateTranslation(p + new Vector3(0f, .3f, 0f)), coat);
+                    continue;
+                }
+                // Legs, body, head, beacon antenna (the swarm's rally point).
+                _batch.Cube(p + right * .14f + fwd * walk * .12f + new Vector3(0f, .22f, 0f), new Vector3(.16f, .44f, .18f), new Color(60, 50, 44), yaw);
+                _batch.Cube(p - right * .14f - fwd * walk * .12f + new Vector3(0f, .22f, 0f), new Vector3(.16f, .44f, .18f), new Color(60, 50, 44), yaw);
+                _batch.Cylinder(p + new Vector3(0f, .78f, 0f), new Vector3(.64f, .7f, .64f), coat, yaw);
+                _batch.Cube(p + new Vector3(0f, .85f, 0f) - fwd * .3f, new Vector3(.45f, .5f, .2f), new Color(150, 110, 70), yaw); // satchel
+                _batch.Cube(p + right * .38f + new Vector3(0f, .85f, 0f) - fwd * walk * .1f, new Vector3(.14f, .5f, .14f), coat * .85f, yaw);
+                _batch.Cube(p - right * .38f + new Vector3(0f, .85f, 0f) + fwd * walk * .1f, new Vector3(.14f, .5f, .14f), coat * .85f, yaw);
+                var head = p + new Vector3(0f, 1.38f, 0f);
+                _batch.Sphere(head, new Vector3(.52f), new Color(240, 214, 176), yaw);
+                _batch.Sphere(head + fwd * .2f + right * .1f + new Vector3(0f, .04f, 0f), new Vector3(.09f), new Color(30, 30, 40));
+                _batch.Sphere(head + fwd * .2f - right * .1f + new Vector3(0f, .04f, 0f), new Vector3(.09f), new Color(30, 30, 40));
+                _batch.Segment(head + new Vector3(0f, .22f, 0f), head + new Vector3(0f, .7f, 0f) - fwd * .1f, .05f, new Color(80, 80, 90));
+                bool whistling = world.TryGetComponent<SquadLeaderComponent>(e, out var leader) && leader.Whistling;
+                var beacon = head + new Vector3(0f, .75f, 0f) - fwd * .1f;
+                _batch.Sphere(beacon, new Vector3(whistling ? .26f : .18f), whistling ? new Color(255, 120, 90) : new Color(120, 230, 255), 0f, 1f, 1f);
+            }
+        }
+
+        private void DrawProjectiles(World world)
+        {
+            foreach (var e in world.Query<CreatureProjectileComponent>())
+            {
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                _batch.Sphere(p, new Vector3(.45f), new Color(170, 210, 80), 0f, 1f, .3f);
+                _batch.Shadow(new Vector3(p.X, 0f, p.Z), .3f, .2f);
+            }
+        }
+
+        // ------------------------------------------------------------------ cursor
+
+        private void DrawCursor(World world)
+        {
+            if (!GardenFlow.IsPlaying(world)) return;
+            foreach (var e in world.Query<SquadLeaderComponent>())
+            {
+                var leader = world.GetComponent<SquadLeaderComponent>(e);
+                var kp = world.GetComponent<Transform3DComponent>(e).Position;
+                var cursor = leader.Cursor;
+                // Segmented ring at the cursor (the user dislikes smooth rings: segments only).
+                Color ringColor = leader.SelectedKind >= 0 ? GardenKinds.ColorOf(leader.SelectedKind) : new Color(230, 230, 230);
+                Ring(cursor, .55f, 10, ringColor, _time * 1.2f, .12f);
+
+                if (leader.Whistling)
+                    Ring(cursor, MathF.Max(.4f, leader.WhistleRadius), 28, new Color(255, 96, 60), -_time * 2f, .22f);
+
+                // Throw arc preview: dots on the path to the landing point.
+                if (leader.FollowerCount > 0 && leader.SelectedKind >= 0)
+                {
+                    var abilities = GardenKinds.Of(leader.SelectedKind).Abilities;
+                    var start = kp + new Vector3(0f, .9f, 0f);
+                    var land = SquadCommandSystem.ClampThrow(kp, cursor, leader.ThrowRange * abilities.ThrowRangeScale);
+                    land.Y = SquadRules.RestHeight(abilities);
+                    var v = SquadCommandSystem.LaunchVelocity(start, land, abilities.ThrowAirTime);
+                    float time = SquadRules.DistanceXZ(start, land) / MathF.Max(.01f, new Vector2(v.X, v.Z).Length());
+                    for (int i = 1; i < 10; i++)
+                    {
+                        float tt = time * i / 10f;
+                        var q = start + v * tt + new Vector3(0f, -.5f * SquadRules.Gravity * tt * tt, 0f);
+                        _batch.Cube(q, new Vector3(.1f), ringColor, 0f, .7f, .5f);
+                    }
+                    Ring(new Vector3(land.X, 0f, land.Z), .3f, 6, ringColor, 0f, .08f, .8f);
+                }
+            }
+        }
+
+        private void Ring(Vector3 center, float radius, int segments, Color color, float phase, float thickness, float alpha = 1f)
+        {
+            float gap = .55f;
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = phase + i * MathHelper.TwoPi / segments;
+                float a1 = a0 + MathHelper.TwoPi / segments * gap;
+                var p0 = new Vector3(center.X + MathF.Cos(a0) * radius, .06f, center.Z + MathF.Sin(a0) * radius);
+                var p1 = new Vector3(center.X + MathF.Cos(a1) * radius, .06f, center.Z + MathF.Sin(a1) * radius);
+                _batch.Segment(p0, p1, thickness, color, alpha, .8f);
+            }
+        }
+    }
+
+    /// <summary>Read-only view of the session for presentation code that has no constructor access (set by the config).</summary>
+    public static class GardenSessionView
+    {
+        public static GardenProgress Progress;
+    }
+}

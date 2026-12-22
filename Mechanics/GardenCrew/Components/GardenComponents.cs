@@ -1,0 +1,146 @@
+using ECS_Base.Mechanics.GardenCrew.Data;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.GardenCrew.Components
+{
+    public enum GardenScreen { Title, Playing, Paused, Settings, Controls, NestPanel, DaySummary, Win }
+
+    /// <summary>The screen the game is on (one per world).</summary>
+    public struct GardenFlowComponent
+    {
+        public GardenScreen Screen;
+        /// <summary>Where Settings / Controls go back to.</summary>
+        public GardenScreen ReturnTo;
+        public float ScreenTime;
+        /// <summary>Nest panel row (helper kind).</summary>
+        public int PanelRow;
+    }
+
+    /// <summary>The player character (also has the shared squad leader).</summary>
+    public struct KeeperComponent
+    {
+        public float HurtFlash;
+        public bool KnockedOut;
+        /// <summary>Cursor from the mouse (true) or placed ahead of the keeper (false).</summary>
+        public bool MouseCursor;
+        public float WalkCycle;
+    }
+
+    /// <summary>A helper waiting in the ground (cocoon, dormant stone, leaf bud). Pull it to recruit it.</summary>
+    public struct CocoonComponent
+    {
+        public HelperKind Kind;
+        public float Age;
+        /// <summary>Wild ones in the garden (first discovery of a type) vs hatched at the nest.</summary>
+        public bool Wild;
+        public CocoonComponent(HelperKind kind, bool wild) { Kind = kind; Age = 0f; Wild = wild; }
+    }
+
+    public enum LootShape { Seed, Berry, Acorn, Carcass, Twig }
+
+    /// <summary>Food loot: hatches <see cref="Value"/> cocoons at the nest.</summary>
+    public struct LootComponent
+    {
+        public int Value;
+        public LootShape Shape;
+        public CreatureKind FromCreature;
+        public LootComponent(int value, LootShape shape) { Value = value; Shape = shape; FromCreature = CreatureKind.Mite; }
+    }
+
+    /// <summary>A treasure or dial piece (with a shared carryable).</summary>
+    public struct TreasureComponent
+    {
+        public int TreasureId;
+        public TreasureComponent(int id) { TreasureId = id; }
+    }
+
+    /// <summary>The nest at camp (shared squad destination).</summary>
+    public struct NestComponent { public float Pulse; }
+
+    /// <summary>The broken sundial at camp (shows the pieces brought home).</summary>
+    public struct SundialComponent { }
+
+    public enum GardenFlag
+    {
+        BridgeBuilt = 0,
+        RockGateCrackBroken = 1,
+        ShedWallBroken = 2,
+        NookWallBroken = 3,
+        DialRoomWallBroken = 4,
+        BossDefeated = 5,
+        Lantern0 = 8, Lantern1 = 9, Lantern2 = 10, Lantern3 = 11, Lantern4 = 12,
+        SeenRockery = 16, SeenShed = 17, SeenSouthBank = 18,
+    }
+
+    /// <summary>A cracked wall (shared Break site + ground blocker). <see cref="Flag"/> remembers it broken.</summary>
+    public struct BreakWallComponent
+    {
+        public GardenFlag Flag;
+        public Vector3 Size;
+        public float Shake;
+        public BreakWallComponent(GardenFlag flag, Vector3 size) { Flag = flag; Size = size; Shake = 0f; }
+    }
+
+    /// <summary>A gate held open by a pressure plate (shared Press site <see cref="PlateId"/>).</summary>
+    public struct PlateGateComponent
+    {
+        public int PlateId;
+        public Vector3 Size;
+        /// <summary>0 = closed, 1 = fully open (animated).</summary>
+        public float Open;
+    }
+
+    /// <summary>The stream crossing (shared Build site); planks show as they arrive.</summary>
+    public struct BridgeComponent
+    {
+        public int GapBlockerId;
+        public Vector3 Span;
+    }
+
+    /// <summary>A lantern flower (shared Light site). Lit lanterns light the ground round them.</summary>
+    public struct LanternComponent
+    {
+        public GardenFlag Flag;
+        public bool Lit;
+        public float Glow;
+    }
+
+    /// <summary>Ground without light: loot can't be carried through it, gloom moths live here.</summary>
+    public struct DarkZoneComponent
+    {
+        public Vector2 Min, Max;
+        public readonly bool Contains(Vector3 p) => p.X >= Min.X && p.X <= Max.X && p.Z >= Min.Y && p.Z <= Max.Y;
+    }
+
+    /// <summary>A permanent light circle (skylight) inside a dark zone.</summary>
+    public struct LightPoolComponent { public float Radius; }
+
+    /// <summary>Visual block: hedge, fence, rock, stream water. Pure look (walls also carry a ground blocker).</summary>
+    public struct SceneryComponent
+    {
+        public SceneryLook Look;
+        public Vector3 Size;
+        public Color Color;
+    }
+
+    public enum SceneryLook { Hedge, Fence, Rock, Water, Pot, Path, Patch, Shed }
+
+    /// <summary>A creature of GARDEN CREW (look + drop). Behavior comes from shared Creatures3D components.</summary>
+    public struct GardenCreatureComponent
+    {
+        public CreatureKind Kind;
+        public float HurtFlash;
+        public float LastHealth;
+        public bool Dead;
+        public float DeadTime;
+        public GardenCreatureComponent(CreatureKind kind) { Kind = kind; HurtFlash = 0f; LastHealth = -1f; Dead = false; DeadTime = 0f; }
+    }
+
+    /// <summary>A named area: entering it shows its title once.</summary>
+    public struct AreaComponent
+    {
+        public GardenArea Area;
+        public Vector2 Min, Max;
+        public readonly bool Contains(Vector3 p) => p.X >= Min.X && p.X <= Max.X && p.Z >= Min.Y && p.Z <= Max.Y;
+    }
+}

@@ -1,0 +1,426 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.DayCycle.Systems;
+using ECS_Base.Mechanics.GameShell.Data;
+using ECS_Base.Mechanics.GardenCrew.Components;
+using ECS_Base.Mechanics.GardenCrew.Data;
+using ECS_Base.Mechanics.GardenCrew.Systems;
+using ECS_Base.Mechanics.Rendering;
+using ECS_Base.Mechanics.Squad.Components;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Tutorial.Components;
+using ECS_Base.Mechanics.Tutorial.Data;
+using ECS_Base.Mechanics.UI.Systems;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace ECS_Base.Mechanics.GardenCrew.Presentation
+{
+    /// <summary>
+    /// GARDEN CREW's 2D layer (1280x720 layout scaled by RenderResolution.Matrix): squad counts by type, the segmented
+    /// day clock, dial pieces, keeper health pips, key hints, banners, the tutorial panel and every menu screen.
+    /// Layout rule: each corner owns one block, nothing overlaps (top-left clock, top-right goal, bottom-left squad,
+    /// bottom-right hints, top-center banners, center-left tutorial).
+    /// </summary>
+    public class GardenHudSystem : IDisposable
+    {
+        private readonly GraphicsDevice _device;
+        private readonly SpriteBatch _batch;
+        private readonly SpriteFont _font;
+        private readonly Texture2D _pixel;
+        private readonly GardenSession _session;
+        private readonly IReadOnlyList<TutorialStep> _tutorial;
+
+        private static readonly Color Panel = new Color(20, 26, 22) * .78f;
+        private static readonly Color Ink = new Color(240, 238, 226);
+        private static readonly Color Dim = new Color(160, 166, 150);
+        private static readonly Color Accent = new Color(250, 214, 88);
+
+        public GardenHudSystem(GraphicsDevice device, SpriteFont font, GardenSession session, IReadOnlyList<TutorialStep> tutorial)
+        {
+            _device = device;
+            _batch = new SpriteBatch(device);
+            _font = font;
+            _pixel = WhitePixel.For(device);
+            _session = session;
+            _tutorial = tutorial ?? Array.Empty<TutorialStep>();
+        }
+
+        public void Dispose() => _batch.Dispose();
+
+        public void Draw(World world)
+        {
+            if (_font == null) return;
+            _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, RenderResolution.UiSampler, DepthStencilState.None, RasterizerState.CullNone, null, RenderResolution.Matrix);
+            var screen = GardenFlow.Screen(world);
+            switch (screen)
+            {
+                case GardenScreen.Title: DrawTitle(world); break;
+                case GardenScreen.Playing: DrawPlay(world); break;
+                case GardenScreen.Paused:
+                case GardenScreen.Settings:
+                case GardenScreen.Controls:
+                    DrawPlay(world, hintsOnly: false);
+                    Fill(new Rectangle(0, 0, 1280, 720), Color.Black * .55f);
+                    DrawMenu(_session.ActiveMenu, 200);
+                    break;
+                case GardenScreen.NestPanel: DrawPlay(world); DrawNestPanel(world); break;
+                case GardenScreen.DaySummary: DrawSummary(world); break;
+                case GardenScreen.Win: DrawWin(world); break;
+            }
+            _batch.End();
+        }
+
+        // ------------------------------------------------------------------ primitives
+
+        private void Fill(Rectangle r, Color c) => _batch.Draw(_pixel, r, c);
+
+        private void Text(string s, float x, float y, Color c, float scale = 1f) => UIFonts.DrawString(_batch, _font, s, new Vector2(x, y), c, scale);
+
+        private Vector2 Measure(string s, float scale = 1f) => UIFonts.Measure(_font, s, scale);
+
+        private void TextCentered(string s, float cx, float y, Color c, float scale = 1f) => Text(s, cx - Measure(s, scale).X / 2f, y, c, scale);
+
+        private void TextRight(string s, float right, float y, Color c, float scale = 1f) => Text(s, right - Measure(s, scale).X, y, c, scale);
+
+        private void Box(Rectangle r, Color fill, Color? edge = null)
+        {
+            Fill(r, fill);
+            if (edge.HasValue)
+            {
+                Fill(new Rectangle(r.X, r.Y, r.Width, 2), edge.Value);
+                Fill(new Rectangle(r.X, r.Bottom - 2, r.Width, 2), edge.Value);
+            }
+        }
+
+        /// <summary>Wraps text into lines no wider than <paramref name="width"/>.</summary>
+        private List<string> Wrap(string text, float width, float scale)
+        {
+            var lines = new List<string>();
+            foreach (var para in (text ?? string.Empty).Split('\n'))
+            {
+                string line = string.Empty;
+                foreach (var word in para.Split(' '))
+                {
+                    string next = line.Length == 0 ? word : line + " " + word;
+                    if (Measure(next, scale).X > width && line.Length > 0) { lines.Add(line); line = word; }
+                    else line = next;
+                }
+                lines.Add(line);
+            }
+            return lines;
+        }
+
+        // ------------------------------------------------------------------ play HUD
+
+        private void DrawPlay(World world, bool hintsOnly = true)
+        {
+            DrawClock(world);
+            DrawGoal();
+            DrawSquad(world);
+            if (hintsOnly) DrawHints(world);
+            DrawBanners();
+            DrawTutorial(world);
+        }
+
+        private void DrawClock(World world)
+        {
+            if (!DayClockSystem.TryGet(world, out var clock)) return;
+            var r = new Rectangle(20, 18, 300, 62);
+            Box(r, Panel);
+            Text($"DAY {_session.Progress.Day}", r.X + 12, r.Y + 6, Ink, .9f);
+            string phase = clock.Phase switch
+            {
+                DayCycle.Components.DayPhase.Morning => "MORNING",
+                DayCycle.Components.DayPhase.Afternoon => "AFTERNOON",
+                DayCycle.Components.DayPhase.Evening => "EVENING",
+                DayCycle.Components.DayPhase.Dusk => "DUSK",
+                _ => "NIGHT",
+            };
+            TextRight(phase, r.Right - 12, r.Y + 6, clock.IsDusk ? new Color(255, 160, 110) : Dim, .8f);
+            int segs = GardenRules.ClockSegments;
+            float left = 1f - clock.Fraction;
+            int lit = (int)MathF.Ceiling(left * segs - .001f);
+            float w = (r.Width - 24 - (segs - 1) * 3) / (float)segs;
+            for (int i = 0; i < segs; i++)
+            {
+                var seg = new Rectangle((int)(r.X + 12 + i * (w + 3)), r.Y + 36, (int)w, 14);
+                bool on = i < lit;
+                float t = i / (float)(segs - 1);
+                Color c = Color.Lerp(new Color(255, 226, 120), new Color(240, 120, 80), t);
+                bool duskSeg = i >= segs - (int)MathF.Round(segs * clock.DuskSeconds / MathF.Max(1f, clock.Length));
+                if (!on) c = new Color(52, 56, 50);
+                else if (duskSeg && clock.IsDusk && (int)(_session.Clock * 3f) % 2 == 0) c = Color.Lerp(c, Color.White, .4f);
+                Fill(seg, c);
+            }
+        }
+
+        private void DrawGoal()
+        {
+            var p = _session.Progress;
+            var r = new Rectangle(1280 - 20 - 270, 18, 270, 62);
+            Box(r, Panel);
+            Text("DIAL PIECES", r.X + 12, r.Y + 6, Ink, .8f);
+            for (int i = 0; i < GardenTreasures.DialPieces; i++)
+            {
+                var pip = new Rectangle(r.X + 12 + i * 30, r.Y + 34, 24, 16);
+                bool have = i < p.DialPieces;
+                Fill(pip, have ? Accent : new Color(110, 104, 84));
+                if (!have) Fill(new Rectangle(pip.X + 2, pip.Y + 2, pip.Width - 4, pip.Height - 4), new Color(36, 40, 34));
+            }
+            TextRight($"TREASURES {p.TreasuresFound}/{GardenTreasures.TreasureCount}", r.Right - 12, r.Y + 34, Dim, .72f);
+        }
+
+        private void DrawSquad(World world)
+        {
+            var leaderEntity = world.Query<SquadLeaderComponent>().FirstOrDefault();
+            if (leaderEntity == null) return;
+            var leader = world.GetComponent<SquadLeaderComponent>(leaderEntity);
+            var squad = new int[GardenKinds.Count];
+            var field = new int[GardenKinds.Count];
+            foreach (var e in world.Query<SquadMemberComponent>())
+            {
+                var m = world.GetComponent<SquadMemberComponent>(e);
+                if (m.Kind < 0 || m.Kind >= GardenKinds.Count) continue;
+                if (m.LeaderId == leaderEntity.Id && m.State == SquadState.Following) squad[m.Kind]++;
+                else field[m.Kind]++;
+            }
+            var kinds = Enumerable.Range(0, GardenKinds.Count).Where(k => _session.Progress.IsUnlocked((HelperKind)k) || squad[k] + field[k] > 0).ToList();
+            int rowH = 30;
+            var r = new Rectangle(20, 720 - 20 - 64 - kinds.Count * rowH, 330, 64 + kinds.Count * rowH);
+            Box(r, Panel);
+            Text("CREW", r.X + 12, r.Y + 8, Ink, .85f);
+            Text("SQUAD", r.X + 150, r.Y + 10, Dim, .65f);
+            Text("FIELD", r.X + 210, r.Y + 10, Dim, .65f);
+            Text("NEST", r.X + 270, r.Y + 10, Dim, .65f);
+            for (int i = 0; i < kinds.Count; i++)
+            {
+                int k = kinds[i];
+                int y = r.Y + 36 + i * rowH;
+                bool selected = leader.SelectedKind == k;
+                if (selected) Fill(new Rectangle(r.X + 6, y - 2, r.Width - 12, rowH - 2), GardenKinds.ColorOf(k) * .22f);
+                Fill(new Rectangle(r.X + 12, y + 5, 14, 14), GardenKinds.ColorOf(k));
+                Text(GardenKinds.Of(k).Name, r.X + 34, y + 2, selected ? Ink : Dim, .72f);
+                Text(squad[k].ToString(), r.X + 150, y + 2, Ink, .8f);
+                Text(field[k].ToString(), r.X + 210, y + 2, Dim, .8f);
+                Text(_session.Progress.Stored[k].ToString(), r.X + 270, y + 2, Dim, .8f);
+            }
+            int total = squad.Sum();
+            Text($"{total}/{GardenRules.MaxFollowers}", r.X + 12, r.Bottom - 26, total >= GardenRules.MaxFollowers ? Accent : Dim, .7f);
+
+            // Keeper health pips (whole pips, no ring).
+            var keeper = world.Query<KeeperComponent>().FirstOrDefault();
+            if (keeper != null && world.TryGetComponent<StatsComponent>(keeper, out var stats))
+            {
+                int max = (int)MathF.Ceiling(stats.MaxHealth);
+                for (int i = 0; i < max; i++)
+                {
+                    bool on = i < (int)MathF.Ceiling(stats.Health - .001f);
+                    Fill(new Rectangle(r.X + 100 + i * 22, r.Bottom - 22, 18, 12), on ? new Color(120, 220, 140) : new Color(70, 50, 50));
+                }
+            }
+        }
+
+        private void DrawHints(World world)
+        {
+            var lines = new List<(string Key, string Action)>
+            {
+                (GardenControls.Label(GardenControls.Throw), "THROW"),
+                (GardenControls.Label(GardenControls.Whistle), "WHISTLE"),
+                (GardenControls.Label(GardenControls.Swap), "SWAP TYPE"),
+                (GardenControls.Label(GardenControls.Dismiss), "DISMISS"),
+                (GardenControls.Label(GardenControls.Interact), InteractText(world)),
+                (GardenControls.PauseLabel, "PAUSE"),
+            };
+            float scale = .66f;
+            int rowH = 22;
+            var r = new Rectangle(1280 - 20 - 260, 720 - 20 - 16 - lines.Count * rowH, 260, 16 + lines.Count * rowH);
+            Box(r, Panel * .8f);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                float y = r.Y + 8 + i * rowH;
+                Text(lines[i].Key, r.X + 12, y, Accent, scale);
+                Text(lines[i].Action, r.X + 120, y, Dim, scale);
+            }
+        }
+
+        private static string InteractText(World world)
+        {
+            var keeper = world.Query<KeeperComponent>().FirstOrDefault();
+            if (keeper == null) return "PULL";
+            var p = world.GetComponent<Rendering3D.Components.Transform3DComponent>(keeper).Position;
+            if (GardenInputSystem.NearestCocoon(world, p) != null) return "PULL UP";
+            if (Squad.Data.SquadRules.DistanceXZ(p, GardenRules.NestPosition) <= GardenRules.NestReach) return "NEST";
+            return "PULL / NEST";
+        }
+
+        private void DrawBanners()
+        {
+            float y = 96;
+            foreach (var b in _session.Banners)
+            {
+                float a = MathHelper.Clamp(MathF.Min(b.Age / .25f, (b.Time - b.Age) / .5f), 0f, 1f);
+                if (a <= 0f) continue;
+                var bodyLines = Wrap(b.Body, 520, .72f);
+                int h = 40 + bodyLines.Count * 22;
+                var r = new Rectangle(640 - 290, (int)y, 580, h);
+                Box(r, Panel * a, b.Color * a);
+                TextCentered(b.Title, 640, r.Y + 8, b.Color * a, .95f);
+                for (int i = 0; i < bodyLines.Count; i++) TextCentered(bodyLines[i], 640, r.Y + 36 + i * 22, Ink * a, .72f);
+                y += h + 8;
+            }
+        }
+
+        private void DrawTutorial(World world)
+        {
+            foreach (var e in world.Query<TutorialSequenceComponent>())
+            {
+                var t = world.GetComponent<TutorialSequenceComponent>(e);
+                if (t.Finished || !t.Entered || t.StepIndex >= _tutorial.Count) continue;
+                var step = _tutorial[t.StepIndex];
+                var lines = Wrap(step.Body?.Invoke(world) ?? string.Empty, 290, .72f);
+                int h = 70 + lines.Count * 22;
+                var r = new Rectangle(20, 100, 320, h);
+                Box(r, Panel, t.StepDone ? new Color(140, 230, 140) : new Color(140, 200, 230));
+                Text(step.Title, r.X + 14, r.Y + 10, t.StepDone ? new Color(140, 230, 140) : Ink, .85f);
+                for (int i = 0; i < lines.Count; i++) Text(lines[i], r.X + 14, r.Y + 38 + i * 22, Ink, .72f);
+                // Step pips.
+                var shown = _tutorial.Where(s => s.ShowInPips).ToList();
+                int index = shown.IndexOf(step);
+                for (int i = 0; i < shown.Count; i++)
+                {
+                    bool done = index < 0 ? true : i < index || (i == index && t.StepDone);
+                    Fill(new Rectangle(r.X + 14 + i * 22, r.Bottom - 20, 16, 8), done ? new Color(140, 230, 140) : i == index ? Ink : new Color(70, 76, 70));
+                }
+                if (step.Progress != null && !t.StepDone)
+                {
+                    int segs = 5, lit = (int)(t.Progress * segs);
+                    for (int i = 0; i < segs; i++)
+                        Fill(new Rectangle(r.Right - 14 - (segs - i) * 14, r.Bottom - 20, 10, 8), i < lit ? new Color(140, 200, 230) : new Color(60, 66, 70));
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ menus
+
+        private void DrawMenu(ShellMenu menu, int top)
+        {
+            if (menu == null) return;
+            if (menu.Title != GardenRules.Title) TextCentered(menu.Title, 640, top, Ink, 1.5f);
+            int rowH = 44;
+            int y = top + 80;
+            int width = 620;
+            for (int i = 0; i < menu.Rows.Count; i++)
+            {
+                var row = menu.Rows[i];
+                bool sel = i == menu.Index;
+                var r = new Rectangle(640 - width / 2, y, width, rowH - 6);
+                if (sel) Box(r, new Color(250, 214, 88) * .2f, Accent);
+                Color c = !row.Enabled ? Dim * .6f : sel ? Accent : Ink;
+                Text(row.Label, r.X + 18, r.Y + 8, c, .85f);
+                string value = row.Kind switch
+                {
+                    ShellRowKind.Button => row.Detail,
+                    _ => row.ValueText,
+                };
+                if (_session.CapturingAction != null && row.Id == "bind:" + _session.CapturingAction) value = "PRESS A KEY  (ESC CANCELS)";
+                if (row.Kind == ShellRowKind.Slider)
+                {
+                    int segs = 10, lit = (int)MathF.Round(row.Value * segs);
+                    for (int s = 0; s < segs; s++)
+                        Fill(new Rectangle(r.Right - 18 - (segs - s) * 18, r.Y + 12, 14, 14), s < lit ? (sel ? Accent : Ink) : new Color(70, 70, 64));
+                }
+                else if (!string.IsNullOrEmpty(value)) TextRight(value, r.Right - 18, r.Y + 10, sel ? Ink : Dim, .72f);
+                y += rowH;
+            }
+            string hint = $"{GardenControls.ConfirmLabel} SELECT    {GardenControls.BackLabel} BACK";
+            Box(new Rectangle(640 - 200, 720 - 56, 400, 34), Panel);
+            TextCentered(hint, 640, 720 - 50, Ink, .7f);
+        }
+
+        private void DrawTitle(World world)
+        {
+            Fill(new Rectangle(0, 0, 1280, 720), Color.Black * .25f);
+            float bob = MathF.Sin(_session.Clock * 1.5f) * 4f;
+            TextCentered(GardenRules.Title, 640, 90 + bob, new Color(255, 244, 210), 2.6f);
+            TextCentered("A keeper, a nest and a crew of little helpers", 640, 190, Ink, .85f);
+            DrawMenu(_session.ActiveMenu, 260);
+        }
+
+        private void DrawNestPanel(World world)
+        {
+            var kinds = Enumerable.Range(0, GardenKinds.Count).Where(k => _session.Progress.IsUnlocked((HelperKind)k)).ToList();
+            int row = 0;
+            foreach (var e in world.Query<GardenFlowComponent>()) row = world.GetComponent<GardenFlowComponent>(e).PanelRow;
+            var leaderEntity = world.Query<SquadLeaderComponent>().FirstOrDefault();
+            var r = new Rectangle(640 - 260, 220, 520, 120 + kinds.Count * 46);
+            Box(r, new Color(20, 26, 22) * .92f, Accent);
+            TextCentered("THE NEST", 640, r.Y + 12, Accent, 1.1f);
+            Text("SQUAD", r.X + 250, r.Y + 52, Dim, .7f);
+            Text("IN NEST", r.X + 380, r.Y + 52, Dim, .7f);
+            for (int i = 0; i < kinds.Count; i++)
+            {
+                int k = kinds[i];
+                int y = r.Y + 80 + i * 46;
+                bool sel = i == row;
+                if (sel) Fill(new Rectangle(r.X + 10, y - 4, r.Width - 20, 40), GardenKinds.ColorOf(k) * .25f);
+                Fill(new Rectangle(r.X + 24, y + 6, 18, 18), GardenKinds.ColorOf(k));
+                Text(GardenKinds.Of(k).Name, r.X + 54, y + 4, sel ? Ink : Dim, .85f);
+                int squad = 0;
+                if (leaderEntity != null)
+                    foreach (var m in world.Query<SquadMemberComponent>())
+                    {
+                        var mc = world.GetComponent<SquadMemberComponent>(m);
+                        if (mc.LeaderId == leaderEntity.Id && mc.Kind == k && mc.State == SquadState.Following) squad++;
+                    }
+                Text(squad.ToString(), r.X + 250, y + 4, Ink, .85f);
+                Text(_session.Progress.Stored[k].ToString(), r.X + 380, y + 4, Ink, .85f);
+            }
+            string hint = InputDeviceHint("LEFT / RIGHT  PUT BACK / TAKE OUT", "D-PAD LEFT / RIGHT  PUT BACK / TAKE OUT");
+            TextCentered(hint, 640, r.Bottom - 34, Dim, .7f);
+        }
+
+        private static string InputDeviceHint(string keyboard, string pad) => Input.InputDeviceTracker.IsGamepad ? pad : keyboard;
+
+        private void DrawSummary(World world)
+        {
+            Fill(new Rectangle(0, 0, 1280, 720), new Color(16, 18, 26) * .9f);
+            var rep = _session.Report;
+            TextCentered(rep.KnockedOut ? $"DAY {rep.Day}: KNOCKED OUT" : $"DAY {rep.Day} IS OVER", 640, 110, rep.KnockedOut ? new Color(255, 140, 120) : Ink, 1.5f);
+            var rows = new List<(string, string)>
+            {
+                ("LOOT BROUGHT HOME", rep.LootDelivered.ToString()),
+                ("HELPERS PULLED UP", rep.Born.ToString()),
+                ("EATEN BY CREATURES", rep.Eaten.ToString()),
+                ("LEFT OUT AT DUSK", rep.LostAtDusk.ToString()),
+                ("SAFE FOR TOMORROW", rep.Saved.ToString()),
+            };
+            for (int i = 0; i < rows.Count; i++)
+            {
+                int y = 220 + i * 40;
+                Text(rows[i].Item1, 640 - 260, y, Dim, .9f);
+                TextRight(rows[i].Item2, 640 + 260, y, Ink, .9f);
+            }
+            int fy = 220 + rows.Count * 40 + 20;
+            if (rep.Found.Count > 0)
+            {
+                Text("FOUND TODAY", 640 - 260, fy, Accent, .85f);
+                for (int i = 0; i < rep.Found.Count; i++) Text(rep.Found[i], 640 - 240, fy + 32 + i * 28, Ink, .8f);
+            }
+            TextCentered($"DIAL PIECES {_session.Progress.DialPieces} OF {GardenTreasures.DialPieces}", 640, 600, Accent, .9f);
+            TextCentered($"{GardenControls.ConfirmLabel}  START DAY {rep.Day + 1}", 640, 650, Ink, .8f);
+        }
+
+        private void DrawWin(World world)
+        {
+            Fill(new Rectangle(0, 0, 1280, 720), new Color(30, 26, 14) * .85f);
+            TextCentered("THE SUNDIAL IS WHOLE", 640, 160, Accent, 1.8f);
+            TextCentered("The garden keeps time again.", 640, 250, Ink, .95f);
+            var p = _session.Progress;
+            TextCentered($"DAYS {p.DaysToComplete}    TREASURES {p.TreasuresFound}/{GardenTreasures.TreasureCount}    HELPERS RAISED {p.TotalBorn}", 640, 340, Ink, .85f);
+            TextCentered($"{GardenControls.ConfirmLabel}  BACK TO TITLE", 640, 600, Dim, .8f);
+        }
+    }
+}
