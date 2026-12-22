@@ -90,6 +90,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public bool TutorialOff;
         public bool Fresh;
         public float? CameraYaw;
+        /// <summary>Camera zoom stop 0..2 (-1 = default).</summary>
+        public int CameraZoom = -1;
         /// <summary>Footage: the last dial piece waits just north of camp (with flags:boss).</summary>
         public bool PieceNear;
         public string Raw = string.Empty;
@@ -149,6 +151,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                     case "tutorial": s.TutorialOff = value == "off"; break;
                     case "fresh": s.Fresh = true; break;
                     case "cam": s.CameraYaw = F(value, 0f); break;
+                    case "zoom": s.CameraZoom = (int)F(value, 1f); break;
                     case "piecenear": s.PieceNear = true; break;
                 }
             }

@@ -12,6 +12,7 @@ using ECS_Base.Mechanics.Rendering3D.Components;
 using ECS_Base.Mechanics.Squad.Components;
 using ECS_Base.Mechanics.Squad.Data;
 using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Terrain3D.Data;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.GardenCrew.Systems
@@ -100,20 +101,19 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
 
         private void UpdateBridge(World world)
         {
+            var terrain = TerrainGround.For(world);
             foreach (var e in world.Query<BridgeComponent>().ToList())
             {
                 var site = world.GetComponent<WorkSiteComponent>(e);
-                var bridge = world.GetComponent<BridgeComponent>(e);
-                if (!site.Done || !world.TryGetEntity(bridge.GapBlockerId, out var gap)) continue;
-                var blocker = world.GetComponent<GroundBlockerComponent>(gap);
-                if (!blocker.Active) continue;
-                blocker.Active = false;
-                world.AddComponent(gap, blocker);
+                if (!site.Done || GardenMap.BridgeBuilt(terrain)) continue;
+                // The deck makes the ditch walkable: the navigation grid rebuilds from the terrain's new version.
+                terrain?.SetDeck(GardenMap.BridgeDeck, true);
                 _session.Progress.Set(GardenFlag.BridgeBuilt);
                 var p = world.GetComponent<Transform3DComponent>(e).Position;
-                Particle3DSystem.Burst(world, p + new Vector3(0f, .5f, 2f), new Color(170, 130, 90), 30, 4f, .8f, .15f);
+                Particle3DSystem.Burst(world, p + new Vector3(0f, .5f, 4f), new Color(170, 130, 90), 30, 4f, .8f, .15f);
                 GardenSounds.Play(GardenSfx.Treasure, .8f, -.4f);
-                _session.Banner("BRIDGE BUILT", "The far bank of the stream is open.", new Color(230, 200, 150));
+                HitStop.Trigger(world, .08f, .3f);
+                _session.Banner("BRIDGE BUILT", "The far side of the ditch is open: the hill and the pond.", new Color(230, 200, 150));
             }
         }
 
@@ -163,13 +163,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             bool found = false;
             foreach (var e in world.Query<KeeperComponent>()) { keeper = world.GetComponent<Transform3DComponent>(e).Position; found = true; break; }
             if (!found) return;
-            foreach (var e in world.Query<AreaComponent>())
-            {
-                var a = world.GetComponent<AreaComponent>(e);
-                if (a.Area == GardenArea.Camp || !a.Contains(keeper)) continue;
-                if (_session.FirstTime("area-" + a.Area))
-                    _session.Banner(AreaName(a.Area), AreaHint(a.Area), new Color(255, 250, 230), 3.5f);
-            }
+            var region = GardenMap.RegionAt(keeper);
+            if (region.Area != GardenArea.Camp && _session.FirstTime("area-" + region.Area))
+                _session.Banner(region.Name, region.Hint, new Color(255, 250, 230), 3.5f);
+            _session.Progress.Visit(region.Area);
             foreach (var e in world.Query<GardenCreatureComponent>())
             {
                 var gc = world.GetComponent<GardenCreatureComponent>(e);
@@ -181,21 +178,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             }
         }
 
-        public static string AreaName(GardenArea a) => a switch
+        public static string AreaName(GardenArea a)
         {
-            GardenArea.Lawn => "THE LAWN",
-            GardenArea.Rockery => "THE ROCKERY",
-            GardenArea.Shed => "THE SHED",
-            _ => "CAMP",
-        };
-
-        private static string AreaHint(GardenArea a) => a switch
-        {
-            GardenArea.Lawn => "Seeds, twigs and a stream to cross.",
-            GardenArea.Rockery => "Stones that sleep, plates and gates.",
-            GardenArea.Shed => "Dark inside. Something big lives at the back.",
-            _ => string.Empty,
-        };
+            foreach (var r in GardenMap.Regions) if (r.Area == a) return r.Name;
+            return "CAMP";
+        }
     }
 
     /// <summary>Light and dark ground: lit lanterns, skylight pools and leaf fairies light the dark zones.</summary>

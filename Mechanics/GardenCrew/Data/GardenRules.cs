@@ -37,17 +37,33 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public const float CocoonRingMin = 3.2f;
         public const float CocoonRingMax = 6.5f;
 
-        // World.
-        public static readonly Vector2 BoundsMin = new Vector2(-34f, -56f);
-        public static readonly Vector2 BoundsMax = new Vector2(58f, 52f);
+        // World (one open garden, see GardenMap).
+        public static readonly Vector2 BoundsMin = GardenMap.Min;
+        public static readonly Vector2 BoundsMax = GardenMap.Max;
         public const float LanternRadius = 7.5f;
         public const float FairyLightRadius = 3.2f;
         public const float LanternWork = 4f;
 
-        // Camera.
-        public const float CameraDistance = 19f;
-        public const float CameraPitch = -.78f;
-        public const float CameraTurnSpeed = 1.9f;
+        // Camera (third person: three zoom stops, each with its own distance and pitch).
+        public const float CameraZoomNear = 9f, CameraZoomMid = 15f, CameraZoomFar = 24f;
+        public const float CameraPitchNear = -.36f, CameraPitchMid = -.6f, CameraPitchFar = -.86f;
+        public const float CameraFov = 50f;
+        public const float CameraFollow = 7f;
+        public const float CameraTurnSpeed = 2.2f;
+        /// <summary>Lock-on reach (meters from the keeper) and how far the view leans toward the locked creature.</summary>
+        public const float LockOnRange = 14f;
+        public const float CameraClearance = .9f;
+
+        public static ECS_Base.Mechanics.Camera3D.Components.ThirdPersonRigComponent CameraRig()
+        {
+            var rig = ECS_Base.Mechanics.Camera3D.Components.ThirdPersonRigComponent.Create(
+                CameraZoomNear, CameraZoomMid, CameraZoomFar, CameraPitchNear, CameraPitchMid, CameraPitchFar);
+            rig.GroundClearance = CameraClearance;
+            rig.LockFraming = .45f;
+            rig.LockYawFollow = 1.6f;
+            rig.LockZoomPerMeter = .3f;
+            return rig;
+        }
 
         /// <summary>Cocoons a delivered loot value hatches (value 1 = 1 cocoon).</summary>
         public static int CocoonsFor(int value) => value;

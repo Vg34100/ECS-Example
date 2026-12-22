@@ -21,7 +21,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
     /// routes from the ground navigation), aims the mouse at a job, swaps to the right helper type and throws, pulls
     /// cocoons it walks past, whistles stragglers back. The bot name picks the jobs it wants:
     /// default/tour (title, tutorial, food), lawn (twigs, bridge), rockery (golems: cracks and plates), shed
-    /// (fairies: lanterns), boss / fight (creatures), dusk (head home and whistle), win (dial pieces), menus (shell screens).
+    /// (fairies: lanterns), boss / fight (creatures), dusk (head home and whistle), win (dial pieces), menus (shell screens),
+    /// walk (a walk across the open garden on <see cref="WalkRoute"/>: bridge, hill, pond, rockery terraces, shed ramp;
+    /// swings the camera behind now and then), vista (stand still, camera turns slowly: stills of the terrain),
+    /// camera (stand still and show the camera: zoom stops, turning, behind, lock-on), map (opens the map screen).
     /// Footage only, not balance.
     /// </summary>
     public sealed class GardenPlaytestBot : IPlaytestBot
@@ -33,6 +36,19 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
         private string _lastLog = string.Empty;
         private int _lastTrace = -1;
         private Vector3 _whistleAt;
+        private int _routeIndex;
+        private float _recenterTimer, _cameraStep;
+
+        /// <summary>The garden walk (meters, X east / Z south): camp, bridge, hill top, pond, rockery ramps and terraces, shed.</summary>
+        public static readonly Vector2[] WalkRoute =
+        {
+            new Vector2(0f, 12f), new Vector2(0f, 24f), new Vector2(0f, 36f), new Vector2(-12f, 45f), new Vector2(-24f, 51f), new Vector2(-34f, 57f),
+            new Vector2(-24f, 52f), new Vector2(-8f, 44f), new Vector2(12f, 44f), new Vector2(26f, 48f), new Vector2(14f, 40f), new Vector2(2f, 36f),
+            new Vector2(0f, 24f), new Vector2(10f, 16f), new Vector2(20f, 14f), new Vector2(26f, 12f), new Vector2(25f, -8f), new Vector2(25f, -14f),
+            new Vector2(33f, -14f), new Vector2(38f, -4f), new Vector2(41f, 6f), new Vector2(49f, 6f), new Vector2(54f, -12f), new Vector2(57f, -24f),
+            new Vector2(65f, -24f), new Vector2(72f, -14f), new Vector2(65f, -24f), new Vector2(57f, -24f), new Vector2(49f, 6f), new Vector2(41f, 6f),
+            new Vector2(33f, -14f), new Vector2(25f, -14f), new Vector2(14f, -16f), new Vector2(0f, -18f), new Vector2(0f, -30f), new Vector2(0f, -38f),
+        };
 
         public GardenPlaytestBot(string name, GardenSession session)
         {
@@ -118,6 +134,14 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
             var kp = world.GetComponent<Transform3DComponent>(keeper).Position;
             var leader = world.GetComponent<SquadLeaderComponent>(keeper);
             if (time < 1.2f) { Aim(world, input, kp + new Vector3(0f, 0f, -3f)); return; }
+            if (_mode == "vista") { input.Hold(GardenControls.Map, GardenControls.TurnRight, true); Aim(world, input, kp + new Vector3(0f, 0f, -3f)); return; }
+            if (_mode == "camera") { CameraTour(world, time, input, kp); return; }
+            if (_mode == "map")
+            {
+                if (time > 2f && time < 2.2f && GardenFlow.Screen(world) == GardenScreen.Playing) input.Tap(Keys.M);
+                return;
+            }
+            if (_mode == "walk") { WalkTour(world, input, kp, 1f / 60f); return; }
 
             // Pull cocoons in reach (any mode: a bigger crew makes better footage).
             var cocoon = GardenInputSystem.NearestCocoon(world, kp);
@@ -154,7 +178,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
 
             if (job.HelperKind >= 0 && leader.SelectedKind != job.HelperKind && followersOfKind > 0 && _swapTimer <= 0f)
             {
-                input.Tap(Keys.Tab);
+                input.Tap(Keys.R);
                 _swapTimer = .25f;
                 return;
             }
@@ -163,6 +187,46 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
             {
                 input.Tap(Keys.Space);
                 _throwTimer = job.Kind == JobKind.Creature ? .16f : .22f;
+            }
+        }
+
+        private void WalkTour(World world, BotInput input, Vector3 kp, float dt)
+        {
+            var cocoon = GardenInputSystem.NearestCocoon(world, kp);
+            if (cocoon != null && _pullTimer <= 0f) { input.Tap(Keys.F); _pullTimer = .25f; }
+            if (_routeIndex >= WalkRoute.Length) { Aim(world, input, kp + new Vector3(0f, 0f, -3f)); return; }
+            var goal = new Vector3(WalkRoute[_routeIndex].X, kp.Y, WalkRoute[_routeIndex].Y);
+            if (SquadRules.DistanceXZ(kp, goal) < 1.6f)
+            {
+                _routeIndex++;
+                Log($"walk point {_routeIndex}/{WalkRoute.Length} at {kp.X:0.0},{kp.Y:0.0},{kp.Z:0.0}");
+                return;
+            }
+            Walk(world, input, kp, goal, 1f);
+            Aim(world, input, goal);
+            // Bring the camera round behind the keeper every few seconds (shows the recenter and keeps the view ahead).
+            _recenterTimer -= dt;
+            if (_recenterTimer <= 0f) { input.Tap(Keys.C); _recenterTimer = 3.5f; }
+            // Whistle now and then so the crew keeps up.
+            if (_whistleTimer <= 0f) { _whistleTimer = 6f; }
+            if (_whistleTimer > 5.4f) { Aim(world, input, kp); input.Hold(GardenControls.Map, GardenControls.Whistle, true); }
+        }
+
+        /// <summary>Stand still and show the camera: turn, zoom stops, swing behind, lock on to the nearest creature.</summary>
+        private void CameraTour(World world, float time, BotInput input, Vector3 kp)
+        {
+            Aim(world, input, kp + new Vector3(2f, 0f, -3f));
+            float t = time - 1.2f;
+            if (t < 4f) { input.Hold(GardenControls.Map, GardenControls.TurnRight, true); return; }
+            int step = (int)((t - 4f) / 2.5f);
+            if (step == (int)_cameraStep) return;
+            _cameraStep = step;
+            switch (step % 6)
+            {
+                case 0: case 1: case 2: input.Tap(Keys.Z); Log("camera zoom"); break;
+                case 3: input.Tap(Keys.C); Log("camera behind"); break;
+                case 4: input.Tap(Keys.T); Log("camera lock on"); break;
+                case 5: input.Tap(Keys.T); Log("camera lock off"); break;
             }
         }
 

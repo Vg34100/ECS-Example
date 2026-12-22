@@ -57,6 +57,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                 _reader.Read(deltaTime);
                 return;
             }
+            var prevSnapshot = _prevSnapshot;
             var input = _reader.Read(deltaTime);
             _prevSnapshot = snapshot;
 
@@ -70,6 +71,16 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                 case GardenScreen.Settings: MenuScreen(world, _settings, input, SettingsAction); break;
                 case GardenScreen.Controls: MenuScreen(world, _controls, input, ControlsAction); break;
                 case GardenScreen.NestPanel: NestPanel(world, input); break;
+                case GardenScreen.Map:
+                    // The map pauses the day; any of back / confirm / pause / the map key closes it.
+                    if (Flow(world).ScreenTime > .15f && (input.Back || input.Confirm || _reader.PausePressed ||
+                        GardenControls.Map.WasPressed(GardenControls.MapScreen, snapshot, prevSnapshot) ||
+                        Input.InputDevices.GamePad().IsButtonDown(Microsoft.Xna.Framework.Input.Buttons.Back) && Flow(world).ScreenTime > .4f))
+                    {
+                        GardenFlow.Set(world, GardenScreen.Playing);
+                        GardenSounds.Play(GardenSfx.UiConfirm, .5f);
+                    }
+                    break;
                 case GardenScreen.DaySummary:
                     if (Flow(world).ScreenTime > .8f && input.Confirm) NextDay(world);
                     break;
@@ -128,11 +139,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
 
         private void TitleScreen(World world, ShellMenuInput input, float dt)
         {
-            foreach (var e in world.Query<Camera3DComponent>().ToList())
+            foreach (var e in world.Query<ECS_Base.Mechanics.Camera3D.Components.ThirdPersonRigComponent>().ToList())
             {
-                var cam = world.GetComponent<Camera3DComponent>(e);
-                cam.Yaw += dt * .06f;
-                world.AddComponent(e, cam);
+                var rig = world.GetComponent<ECS_Base.Mechanics.Camera3D.Components.ThirdPersonRigComponent>(e);
+                rig.YawTarget += dt * .06f;
+                world.AddComponent(e, rig);
             }
             MenuScreen(world, _title, input, (w, row) =>
             {

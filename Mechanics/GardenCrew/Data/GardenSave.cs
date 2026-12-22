@@ -30,6 +30,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public int DaysToComplete { get; set; }
         public int TotalBorn { get; set; }
         public int TotalLost { get; set; }
+        /// <summary>Bit per <see cref="GardenArea"/> the keeper has walked into (the map shows the rest as unknown).</summary>
+        public int Visited { get; set; } = 1;
 
         public bool Has(GardenFlag flag) => (Flags & (1L << (int)flag)) != 0;
         public void Set(GardenFlag flag) => Flags |= 1L << (int)flag;
@@ -37,6 +39,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public void AddTreasure(int id) => Treasures |= 1L << id;
         public bool IsUnlocked(HelperKind kind) => (Unlocked & (1 << (int)kind)) != 0;
         public void Unlock(HelperKind kind) => Unlocked |= 1 << (int)kind;
+        public bool HasVisited(GardenArea area) => (Visited & (1 << (int)area)) != 0;
+        public void Visit(GardenArea area) => Visited |= 1 << (int)area;
 
         public int DialPieces
         {

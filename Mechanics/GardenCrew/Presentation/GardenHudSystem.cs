@@ -48,7 +48,118 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             _tutorial = tutorial ?? Array.Empty<TutorialStep>();
         }
 
-        public void Dispose() => _batch.Dispose();
+        public void Dispose()
+        {
+            _batch.Dispose();
+            _mapTexture?.Dispose();
+        }
+
+        // ------------------------------------------------------------------ map screen
+
+        private Texture2D _mapTexture;
+        private Terrain3D.Data.TerrainHeightField _mapField;
+        private int _mapVisited = -1;
+
+        private void DrawMap(World world)
+        {
+            var field = Terrain3D.Data.TerrainGround.For(world);
+            Fill(new Rectangle(0, 0, 1280, 720), new Color(16, 22, 18));
+            if (field == null) return;
+            int visited = _session.Progress.Visited;
+            if (_mapTexture == null || !ReferenceEquals(field, _mapField) || visited != _mapVisited)
+            {
+                _mapTexture?.Dispose();
+                const int w = 300;
+                int h = (int)(w * field.Rows / (float)field.Columns);
+                var pixels = GardenMapView.Pixels(field, _session.Progress, w, h);
+                _mapTexture = new Texture2D(_device, w, h);
+                _mapTexture.SetData(pixels);
+                _mapField = field;
+                _mapVisited = visited;
+            }
+            int mh = 640;
+            int mw = (int)(mh * _mapTexture.Width / (float)_mapTexture.Height);
+            var map = new Rectangle(70, 50, mw, mh);
+            Fill(new Rectangle(map.X - 6, map.Y - 6, map.Width + 12, map.Height + 12), new Color(70, 58, 44));
+            _batch.Draw(_mapTexture, map, Color.White);
+
+            // Region names (unknown places stay unnamed).
+            foreach (var r in GardenMap.Regions)
+            {
+                if (r.Area == GardenArea.Camp) continue;
+                bool known = _session.Progress.HasVisited(r.Area);
+                var at = Terrain3D.Presentation.TerrainMapImage.ToMap(field, r.Label, map);
+                string name = known ? r.Name : "?";
+                TextCentered(name, at.X + 1, at.Y - 9, Color.Black * .6f, .62f);
+                TextCentered(name, at.X, at.Y - 10, known ? Ink : Dim, .62f);
+            }
+
+            // Treasures still out in places already explored.
+            foreach (var e in world.Query<TreasureComponent>())
+            {
+                var p = world.GetComponent<Rendering3D.Components.Transform3DComponent>(e).Position;
+                if (!_session.Progress.HasVisited(GardenMap.RegionAt(p).Area)) continue;
+                var def = GardenTreasures.Get(world.GetComponent<TreasureComponent>(e).TreasureId);
+                var m = Terrain3D.Presentation.TerrainMapImage.ToMap(field, new Vector2(p.X, p.Z), map);
+                Diamond(m, def.IsDialPiece ? 8 : 5, def.IsDialPiece ? Accent : new Color(220, 220, 230));
+            }
+            // Nest.
+            var nest = Terrain3D.Presentation.TerrainMapImage.ToMap(field, new Vector2(GardenRules.NestPosition.X, GardenRules.NestPosition.Z), map);
+            Fill(new Rectangle((int)nest.X - 7, (int)nest.Y - 7, 14, 14), new Color(60, 40, 24));
+            Fill(new Rectangle((int)nest.X - 5, (int)nest.Y - 5, 10, 10), new Color(236, 196, 118));
+            // Helpers out in the garden, then the keeper (with facing).
+            foreach (var e in world.Query<Squad.Components.SquadMemberComponent>())
+            {
+                var p = world.GetComponent<Rendering3D.Components.Transform3DComponent>(e).Position;
+                var m = Terrain3D.Presentation.TerrainMapImage.ToMap(field, new Vector2(p.X, p.Z), map);
+                Fill(new Rectangle((int)m.X - 1, (int)m.Y - 1, 3, 3), GardenKinds.ColorOf(world.GetComponent<Squad.Components.SquadMemberComponent>(e).Kind));
+            }
+            var keeper = world.Query<KeeperComponent>().FirstOrDefault();
+            if (keeper != null)
+            {
+                var t = world.GetComponent<Rendering3D.Components.Transform3DComponent>(keeper);
+                var m = Terrain3D.Presentation.TerrainMapImage.ToMap(field, new Vector2(t.Position.X, t.Position.Z), map);
+                var f = Squad.Data.SquadRules.Forward(t.Rotation.Y);
+                for (int i = 0; i < 5; i++)
+                    Fill(new Rectangle((int)(m.X + f.X * i * 2.4f) - 2, (int)(m.Y + f.Z * i * 2.4f) - 2, 5, 5), new Color(255, 90, 70));
+                bool blink = ((int)(_session.Clock * 3f) & 1) == 0;
+                Fill(new Rectangle((int)m.X - 6, (int)m.Y - 6, 12, 12), blink ? Color.White : new Color(255, 90, 70));
+            }
+
+            // Side panel: what's been found, then keys.
+            int x = map.Right + 40;
+            Text("THE GARDEN", x, 60, Accent, 1f);
+            int pieces = 0, treasures = 0;
+            foreach (var t in GardenTreasures.All)
+                if (_session.Progress.HasTreasure(t.Id)) { if (t.IsDialPiece) pieces++; else treasures++; }
+            Text($"DIAL PIECES {pieces} / 4", x, 110, Ink, .8f);
+            Text($"TREASURES {treasures} / {GardenTreasures.All.Count - 4}", x, 140, Ink, .8f);
+            int y = 190;
+            foreach (var r in GardenMap.Regions)
+            {
+                if (r.Area == GardenArea.Camp) continue;
+                bool known = _session.Progress.HasVisited(r.Area);
+                int got = 0, all = 0;
+                foreach (var t in GardenTreasures.All) if (t.Area == r.Area) { all++; if (_session.Progress.HasTreasure(t.Id)) got++; }
+                Text(known ? r.Name : "UNEXPLORED", x, y, known ? Ink : Dim, .7f);
+                if (known && all > 0) TextRight($"{got} / {all}", 1240, y, got == all ? Accent : Dim, .7f);
+                y += 30;
+            }
+            Diamond(new Vector2(x + 6, 450), 6, Accent); Text("DIAL PIECE", x + 20, 440, Dim, .6f);
+            Diamond(new Vector2(x + 6, 476), 4, new Color(220, 220, 230)); Text("TREASURE", x + 20, 466, Dim, .6f);
+            Fill(new Rectangle(x, 494, 12, 12), new Color(236, 196, 118)); Text("NEST", x + 20, 492, Dim, .6f);
+            Fill(new Rectangle(x, 520, 12, 12), new Color(255, 90, 70)); Text("YOU", x + 20, 518, Dim, .6f);
+            Text($"{GardenControls.Label(GardenControls.MapScreen)}  CLOSE", x, 660, Dim, .62f);
+        }
+
+        private void Diamond(Vector2 c, int r, Color color)
+        {
+            for (int i = -r; i <= r; i++)
+            {
+                int half = r - Math.Abs(i);
+                Fill(new Rectangle((int)c.X - half, (int)c.Y + i, half * 2 + 1, 1), color);
+            }
+        }
 
         public void Draw(World world)
         {
@@ -67,6 +178,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                     DrawMenu(_session.ActiveMenu, 150);
                     break;
                 case GardenScreen.NestPanel: DrawPlay(world); DrawNestPanel(world); break;
+                case GardenScreen.Map: DrawMap(world); break;
                 case GardenScreen.DaySummary: DrawSummary(world); break;
                 case GardenScreen.Win: DrawWin(world); break;
             }
@@ -232,11 +344,15 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 (GardenControls.Label(GardenControls.Swap), "SWAP TYPE"),
                 (GardenControls.Label(GardenControls.Dismiss), "DISMISS"),
                 (GardenControls.Label(GardenControls.Interact), InteractText(world)),
+                (GardenControls.Label(GardenControls.TurnLeft) + " " + GardenControls.Label(GardenControls.TurnRight), "TURN CAMERA"),
+                (GardenControls.Label(GardenControls.Zoom) + " " + GardenControls.Label(GardenControls.Recenter), "ZOOM, BEHIND"),
+                (GardenControls.Label(GardenControls.LockOn), "LOCK ON"),
+                (GardenControls.Label(GardenControls.MapScreen), "MAP"),
                 (GardenControls.PauseLabel, "PAUSE"),
             };
-            float scale = .66f;
-            int rowH = 22;
-            var r = new Rectangle(1280 - 20 - 260, 720 - 20 - 16 - lines.Count * rowH, 260, 16 + lines.Count * rowH);
+            float scale = .62f;
+            int rowH = 20;
+            var r = new Rectangle(1280 - 20 - 270, 720 - 20 - 16 - lines.Count * rowH, 270, 16 + lines.Count * rowH);
             Box(r, Panel * .8f);
             for (int i = 0; i < lines.Count; i++)
             {

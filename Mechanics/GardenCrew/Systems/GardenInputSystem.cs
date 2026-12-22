@@ -10,6 +10,7 @@ using ECS_Base.Mechanics.Squad.Components;
 using ECS_Base.Mechanics.Squad.Data;
 using ECS_Base.Mechanics.Squad.Systems;
 using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Terrain3D.Data;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -51,14 +52,12 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
         }
 
         /// <summary>Camera yaw rate (rad/s) from the turn keys / shoulder buttons.</summary>
-        public static Vector2 OrbitInput(World world)
+        public static float TurnInput(InputSnapshot now, GamePadState pad)
         {
-            var now = InputSnapshot.Capture();
-            var pad = InputDevices.GamePad();
             float yaw = 0f;
             if (GardenControls.Map.IsDown(GardenControls.TurnLeft, now) || pad.IsButtonDown(Buttons.LeftShoulder)) yaw -= GardenRules.CameraTurnSpeed;
             if (GardenControls.Map.IsDown(GardenControls.TurnRight, now) || pad.IsButtonDown(Buttons.RightShoulder)) yaw += GardenRules.CameraTurnSpeed;
-            return new Vector2(yaw, 0f);
+            return yaw;
         }
 
         public void Update(World world, float deltaTime)
@@ -69,13 +68,66 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             if (!_primed) { _prev = now; _prevPad = pad; _prevMouse = mouse.Position; _prevWheel = mouse.ScrollWheelValue; _primed = true; }
 
             if (GardenFlow.IsPlaying(world))
+            {
                 foreach (var keeper in world.Query<KeeperComponent>().ToList())
+                {
+                    DriveCamera(world, keeper, now, pad, deltaTime);
                     Drive(world, keeper, now, pad, mouse, deltaTime);
+                }
+                if (GardenControls.Map.WasPressed(GardenControls.MapScreen, now, _prev) || Pressed(pad, Buttons.Back))
+                    GardenFlow.Set(world, GardenScreen.Map);
+            }
 
             _prev = now;
             _prevPad = pad;
             _prevMouse = mouse.Position;
             _prevWheel = mouse.ScrollWheelValue;
+        }
+
+        /// <summary>Camera requests for the shared third-person rig: turn, zoom stops, swing behind, lock on.</summary>
+        private void DriveCamera(World world, Entity keeper, InputSnapshot now, GamePadState pad, float dt)
+        {
+            var map = GardenControls.Map;
+            foreach (var ce in world.Query<ThirdPersonRigComponent>().ToList())
+            {
+                var rig = world.GetComponent<ThirdPersonRigComponent>(ce);
+                rig.YawTarget += TurnInput(now, pad) * dt;
+                bool zoomPad = pad.Triggers.Right > .5f && _prevPad.Triggers.Right <= .5f;
+                if (map.WasPressed(GardenControls.Zoom, now, _prev) || zoomPad) rig.Zoom = (rig.Zoom + 1) % 3;
+                if (map.WasPressed(GardenControls.Recenter, now, _prev) || Pressed(pad, Buttons.RightStick)) rig.RecenterRequested = true;
+                bool lockPad = pad.Triggers.Left > .5f && _prevPad.Triggers.Left <= .5f;
+                if (map.WasPressed(GardenControls.LockOn, now, _prev) || lockPad)
+                    rig.LockTargetId = rig.LockTargetId >= 0 ? -1 : LockCandidate(world, keeper);
+                // Drop the lock when the creature is gone, dead or far away.
+                if (rig.LockTargetId >= 0 && !LockStillValid(world, keeper, rig.LockTargetId)) rig.LockTargetId = -1;
+                world.AddComponent(ce, rig);
+            }
+        }
+
+        /// <summary>The live creature nearest the cursor / keeper within lock-on range, or -1.</summary>
+        public static int LockCandidate(World world, Entity keeper)
+        {
+            var kp = world.GetComponent<Transform3DComponent>(keeper).Position;
+            var cursor = world.GetComponent<SquadLeaderComponent>(keeper).Cursor;
+            int best = -1;
+            float bd = float.MaxValue;
+            foreach (var e in world.Query<GardenCreatureComponent>())
+            {
+                if (world.GetComponent<GardenCreatureComponent>(e).Dead) continue;
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float d = SquadRules.DistanceXZ(p, kp);
+                if (d > GardenRules.LockOnRange) continue;
+                float score = d + SquadRules.DistanceXZ(p, cursor) * .5f;
+                if (score < bd) { bd = score; best = e.Id; }
+            }
+            return best;
+        }
+
+        private static bool LockStillValid(World world, Entity keeper, int id)
+        {
+            if (!world.TryGetEntity(id, out var e) || !world.TryGetComponent<GardenCreatureComponent>(e, out var gc) || gc.Dead) return false;
+            var kp = world.GetComponent<Transform3DComponent>(keeper).Position;
+            return SquadRules.DistanceXZ(world.GetComponent<Transform3DComponent>(e).Position, kp) <= GardenRules.LockOnRange * 1.4f;
         }
 
         private void Drive(World world, Entity keeper, InputSnapshot now, GamePadState pad, MouseState mouse, float dt)
@@ -101,10 +153,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                     aim = Vector3.Transform(new Vector3(stick.X, 0f, -stick.Y), Matrix.CreateRotationY(yaw)) * (GardenRules.ThrowRange * .95f);
                 else
                     aim = SquadRules.Forward(t.Rotation.Y) * 4f;
-                Vector3 goal = new Vector3(t.Position.X + aim.X, 0f, t.Position.Z + aim.Z);
+                Vector3 goal = new Vector3(t.Position.X + aim.X, t.Position.Y, t.Position.Z + aim.Z);
                 cursor = Vector3.Lerp(leader.Cursor, goal, 1f - MathF.Exp(-14f * dt));
             }
-            cursor.Y = 0f;
+            cursor.Y = TerrainGround.Height(world, cursor);
             leader.Cursor = cursor;
 
             bool padA = Pressed(pad, Buttons.A);
@@ -151,7 +203,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             var state = SquadRules.CountFollowers(world, keeper.Id) < leader.MaxFollowers ? SquadState.Following : SquadState.Idle;
             var helper = GardenLayout.SpawnHelper(world, keeper.Id, c.Kind, pos, state);
             var mt = world.GetComponent<Transform3DComponent>(helper);
-            mt.Position.Y = .9f;
+            mt.Position.Y = TerrainGround.Height(world, pos) + .9f;
             world.AddComponent(helper, mt);
             _session.Report.Born++;
             SquadRules.Raise(world, SquadEventType.Joined, pos, (int)c.Kind, helper.Id, -1);
@@ -170,7 +222,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             return 0f;
         }
 
-        /// <summary>Ground point (y = 0) under a pointer in the 1280x720 frame.</summary>
+        /// <summary>Ground point under a pointer in the 1280x720 frame (on the terrain when there is one, else y = 0).</summary>
         public static bool TryGroundUnderPointer(World world, Vector2 pointer, out Vector3 hit)
         {
             hit = Vector3.Zero;
@@ -183,6 +235,18 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             Vector3 near = Unproject(new Vector4(nx, ny, 0f, 1f), inv);
             Vector3 far = Unproject(new Vector4(nx, ny, 1f, 1f), inv);
             Vector3 dir = far - near;
+            var terrain = TerrainGround.For(world);
+            if (terrain != null)
+            {
+                // March the view ray over the terrain (first ground it meets), up to 200 m.
+                Vector3 d = Vector3.Normalize(dir);
+                var meets = terrain.Raycast(near, near + d * 200f);
+                if (meets.HasValue)
+                {
+                    hit = new Vector3(meets.Value.X, terrain.HeightAt(meets.Value.X, meets.Value.Z), meets.Value.Z);
+                    return true;
+                }
+            }
             if (dir.Y > -1e-4f) return false;
             float s = -near.Y / dir.Y;
             hit = near + dir * s;
