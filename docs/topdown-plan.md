@@ -60,3 +60,45 @@ toward the attacker (the failing Melee knockback test). The old top-down shooter
 
 ## Not this round
 Hand-made art, a third dungeon, push blocks / torches / fire, swimming, a real room editor for the text maps.
+
+# Round 2 (2026-12-22)
+
+## The user's notes
+"Not Zelda 1 style: somewhat of an open world, more like the Link's Awakening remake / Echoes of Wisdom, still a top-down
+pixel-art 2D adventure. Eventually a *main gimmick* (like Echoes of Wisdom's summon-everything): prototype 3 different
+possibilities and I see what I like." Picked: deepen (no third dungeon).
+
+## What changes and why
+1. **Open overworld.** The 5x5 flip-screen vale becomes one continuous 120x70-tile map (camera follows with a dead zone,
+   eases, and clamps to named regions; crossing into a region slides the clamp over, like the remake). Same content
+   (village, shop, both dungeon gates, lake shrine, cliff/hermit/ruins caves, glade islet), re-laid out with landmarks,
+   side paths, secrets in the map's shape, and shortcuts that open later (a brittle-rock cut, a cracked cliff stair, a
+   hook crossing over the river, one-way ledges). Enemies spawn per spawn point as they come near the view and are
+   removed when far away; the shared NavigationField follows a window around the hero. The map is written by a
+   generator (`tools/thornvale-overworld.py` -> `Data/TdWorld.OverworldMap.cs`, edit the generator), sliced into
+   20x10 chunks so saves, flags and the visit map keep working. Dungeons keep the room camera (reads well indoors).
+2. **Three main-gimmick prototypes** (one central verb each, none wired into progression; dev key F5 cycles them,
+   scenario key `gimmick:<name>` opens its test area):
+   - SWAP: throw a swap seed; you trade places with what it hits (totems, enemies).
+   - HEFT: toggle between FEATHER (quick, carried by wind) and STONE (slow, walks the riverbed, presses heavy plates,
+     no knockback, breaks guards).
+   - BIND: tie a vine between two things; the lighter one is pulled to the heavier (two posts = a bridge, two enemies =
+     a slam).
+   Each has a 4-room test area (traversal, puzzle, combat, a mix), a clip, a pitch and a pro/con line.
+3. **Deepen**: more heart pieces and secrets in the overworld, two more puzzle rooms per dungeon that combine items,
+   boss second phases (beetle: double charges + falling rubble; moth: telegraphed dives + spore rings).
+4. **Round-1 rough spots**: boss bar moved into the HUD band (it covered the bottom door), ending stats (the footage
+   scenario started from an empty save; `time:` key + the real path is tested), footage bot stalls (path cache over the
+   whole area, stuck recovery, step timeouts logged).
+
+## Shared pieces reused
+RoomCamera (dungeons), PixelSlideMover, NavigationField, AI recipes, Combat, Stats, Input, SaveLoad, Tutorial, Music.
+
+## New generic mechanics (no game references)
+- `Camera/FollowCamera*`: follow camera with a dead zone, smoothing, region clamps and blended region changes.
+- `Exploration/ProximitySpawner`: spawn points that spawn when they come within a margin of the view, and re-arm
+  once they leave a wider margin (hysteresis), with per-point "defeated" memory until re-armed.
+- `PositionSwap/`: swap rule (both bodies trade places if each fits the other's spot), swap projectile data.
+- `BodyWeight/`: two-state weight (light/heavy) profile: speed, knockback, wind and plate rules; wind zones.
+- `Binding/`: vine links between bodies with mass classes; pull resolution (lighter to heavier, equal meet halfway,
+  two anchors = a taut bridge), bridge walkability test.
