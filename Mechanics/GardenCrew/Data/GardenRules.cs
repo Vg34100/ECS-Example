@@ -8,7 +8,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public const string Title = "GARDEN CREW";
 
         // Day.
-        public const float DayLength = 480f;      // 8 minutes
+        public const float DayLength = 600f;      // 10 minutes (the open garden is about twice the old three gardens)
         public const float DuskSeconds = 60f;
         /// <summary>Clock segments on the HUD sun bar.</summary>
         public const int ClockSegments = 16;

@@ -51,6 +51,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public Action<bool> SetFullscreen;
         public bool HasSave;
         /// <summary>True once a day is being played (pause/settings draw the play HUD behind them); false on the title.</summary>
+        /// <summary>The map screen has been opened this session (tutorial step).</summary>
+        public bool MapSeen;
         public bool InRun;
         /// <summary>The menu on screen (title, pause, settings, controls), drawn by the HUD.</summary>
         public ECS_Base.Mechanics.GameShell.Data.ShellMenu ActiveMenu;

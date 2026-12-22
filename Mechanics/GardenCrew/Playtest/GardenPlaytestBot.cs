@@ -336,7 +336,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                 {
                     "lawn" => twig ? -30f : 0f,
                     "win" => treasure ? -40f : 10f,
-                    "boss" => treasure ? -60f : 25f,
+                    "boss" => treasure ? (_session.Progress.Has(GardenFlag.BossDefeated) ? -60f : 15f) : 25f,
                     "fight" => 25f,
                     _ => treasure ? -6f : 0f,
                 };
@@ -394,9 +394,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
         private bool Reachable(Vector3 p)
         {
             var progress = _session.Progress;
-            if (p.Z > 31f && !progress.Has(GardenFlag.BridgeBuilt)) return false;
-            if (p.Z < -11f && !progress.Has(GardenFlag.ShedWallBroken)) return false;
-            if (p.Z < -38f && p.X < -20f && !progress.Has(GardenFlag.DialRoomWallBroken)) return false;
+            if (GardenMap.RegionAt(p).Area is GardenArea.Hill or GardenArea.Pond && !progress.Has(GardenFlag.BridgeBuilt)) return false;
+            if (p.Z > 33f && !progress.Has(GardenFlag.BridgeBuilt)) return false;
+            if (GardenMap.RegionAt(p).Area == GardenArea.Shed && !progress.Has(GardenFlag.ShedWallBroken)) return false;
+            if (p.Z < -57.5f && p.X < -24f && !progress.Has(GardenFlag.DialRoomWallBroken)) return false;
             return true;
         }
 

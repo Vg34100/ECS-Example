@@ -99,6 +99,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
         private void OnEnter(World world, GardenScreen screen)
         {
             _reader.Reset();
+            if (screen == GardenScreen.Map) _session.MapSeen = true;
             switch (screen)
             {
                 case GardenScreen.Title: _session.ActiveMenu = _title = BuildTitle(); break;

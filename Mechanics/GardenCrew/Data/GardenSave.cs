@@ -31,7 +31,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public int TotalBorn { get; set; }
         public int TotalLost { get; set; }
         /// <summary>Bit per <see cref="GardenArea"/> the keeper has walked into (the map shows the rest as unknown).</summary>
-        public int Visited { get; set; } = 1;
+        public int Visited { get; set; } = 3; // camp and the lawn round it
 
         public bool Has(GardenFlag flag) => (Flags & (1L << (int)flag)) != 0;
         public void Set(GardenFlag flag) => Flags |= 1L << (int)flag;
