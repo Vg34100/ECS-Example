@@ -156,19 +156,59 @@ namespace ECS_Base.Mechanics.Hike.Data
         }
 
         /// <summary>An air tile with solid rock somewhere above it in its column (caves, tunnels): drawn with a back wall.</summary>
+        /// <summary>Open tiles more than this many steps (through open tiles) from open sky count as cave.</summary>
+        public const int CaveDepth = 2;
+        private byte[] _skyDistance;
+
         /// <summary>
-        /// Inside a cave: rock overhead (within 8 tiles) and rock on both sides of the row (within 10 tiles).
-        /// Open overhangs and canyon gaps are not caves.
+        /// Inside a cave: an open tile that is more than <see cref="CaveDepth"/> steps from a tile with open sky straight
+        /// above it. Overhangs and cave mouths stay outdoors; long tunnels and flooded passages are caves.
         /// </summary>
         public bool IsCovered(int tx, int ty)
         {
-            bool Solid(int x, int y) => HikeLegend.IsSolidTile(TileAt(x, y));
-            bool above = false, left = false, right = false;
-            for (int y = ty - 1; y >= Math.Max(0, ty - 8) && !above; y--) above = Solid(tx, y);
-            if (!above) return false;
-            for (int x = tx - 1; x >= tx - 10 && !left; x--) left = x < 0 || Solid(x, ty);
-            for (int x = tx + 1; x <= tx + 10 && !right; x++) right = x >= TilesWide || Solid(x, ty);
-            return left && right;
+            if (tx < 0 || ty < 0 || tx >= TilesWide || ty >= TilesHigh) return false;
+            _skyDistance ??= SkyDistances();
+            return _skyDistance[ty * TilesWide + tx] > CaveDepth;
+        }
+
+        /// <summary>0 outdoors, rising to 1 a few tiles into a cave (for soft back-wall edges).</summary>
+        public float CaveShade(int tx, int ty)
+        {
+            if (tx < 0 || ty < 0 || tx >= TilesWide || ty >= TilesHigh) return 0f;
+            _skyDistance ??= SkyDistances();
+            if (HikeLegend.IsSolidTile(TileAt(tx, ty))) return 0f;
+            int d = _skyDistance[ty * TilesWide + tx];
+            return d <= CaveDepth ? 0f : Math.Min(1f, (d - CaveDepth) / 3f);
+        }
+
+        private byte[] SkyDistances()
+        {
+            var dist = new byte[TilesWide * TilesHigh];
+            var queue = new System.Collections.Generic.Queue<int>();
+            for (int i = 0; i < dist.Length; i++) dist[i] = byte.MaxValue;
+            for (int tx = 0; tx < TilesWide; tx++)
+                for (int ty = 0; ty < TilesHigh; ty++)
+                {
+                    if (HikeLegend.IsSolidTile(TileAt(tx, ty))) break; // the first rock from the top ends the open sky column
+                    dist[ty * TilesWide + tx] = 0;
+                    queue.Enqueue(ty * TilesWide + tx);
+                }
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue();
+                int x = i % TilesWide, y = i / TilesWide;
+                byte next = (byte)Math.Min(254, dist[i] + 1);
+                void Visit(int nx, int ny)
+                {
+                    if (nx < 0 || ny < 0 || nx >= TilesWide || ny >= TilesHigh) return;
+                    int j = ny * TilesWide + nx;
+                    if (dist[j] <= next || HikeLegend.IsSolidTile(TileAt(nx, ny))) return;
+                    dist[j] = next;
+                    queue.Enqueue(j);
+                }
+                Visit(x - 1, y); Visit(x + 1, y); Visit(x, y - 1); Visit(x, y + 1);
+            }
+            return dist;
         }
 
         /// <summary>Turns a cracked tile into air. Returns false if the tile was not cracked.</summary>
@@ -178,6 +218,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             if (tile != HikeTile.CrackFloor && tile != HikeTile.CrackWall) return false;
             Tiles[ty * TilesWide + tx] = HikeTile.Air;
             RasterizeArea(tx - 1, ty - 1, tx + 1, ty + 1);
+            _skyDistance = null;
             return true;
         }
 

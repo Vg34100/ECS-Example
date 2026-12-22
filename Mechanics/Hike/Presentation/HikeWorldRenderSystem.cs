@@ -79,9 +79,13 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 {
                     var tile = t.TileAt(tx, ty);
                     if (HikeLegend.IsSolidTile(tile) && tile != HikeTile.SlopeUp && tile != HikeTile.SlopeDown && tile != HikeTile.GentleUpLow && tile != HikeTile.GentleUpHigh && tile != HikeTile.GentleDownHigh && tile != HikeTile.GentleDownLow) continue;
-                    if (!t.IsCovered(tx, ty)) continue;
+                    // Slope tiles are half air: use the cave shade of the open tiles around them.
+                    float shade = HikeLegend.IsSolidTile(tile)
+                        ? Math.Max(t.CaveShade(tx, ty - 1), Math.Max(t.CaveShade(tx - 1, ty), t.CaveShade(tx + 1, ty)))
+                        : t.CaveShade(tx, ty);
+                    if (shade <= 0f) continue;
                     var region = HikeContent.Regions[_regionOfTile[ty * t.TilesWide + tx]];
-                    var wall = HikeShapes.Darken(region.Rock, ((tx + ty) & 1) == 0 ? .40f : .44f);
+                    var wall = HikeShapes.Darken(region.Rock, .42f) * shade;
                     _s.Rect(tx * HikeTerrain.TileSize, ty * HikeTerrain.TileSize, HikeTerrain.TileSize, HikeTerrain.TileSize, wall);
                 }
 
@@ -378,8 +382,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     else if (depth <= 6) c = HikeShapes.Darken(region.Top, .28f);
                     else
                     {
-                        c = ((tx + ty) & 1) == 0 ? region.Rock : HikeShapes.Darken(region.Rock, .05f);
-                        if (y / 7 % 6 == 0) c = HikeShapes.Darken(c, .07f);
+                        // Wavy strata instead of a tile checker (a checker turns slopes into stair steps).
+                        int band = (y + (int)(7f * MathF.Sin(x * .019f) + 4f * MathF.Sin(x * .061f + 1.3f))) / 14;
+                        c = (band % 3) switch { 0 => region.Rock, 1 => HikeShapes.Darken(region.Rock, .06f), _ => HikeShapes.Lighten(region.Rock, .035f) };
                     }
                     if (edge && depth > 3) c = HikeShapes.Darken(region.Rock, .38f);
                     data[ly * size + lx] = c;
