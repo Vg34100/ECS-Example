@@ -246,6 +246,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                 return new Job { Kind = JobKind.Home, Position = GardenRules.CampCenter, HelperKind = -1, Label = "dusk: home" };
 
             var candidates = new List<(Job Job, float Score)>();
+            if (ECS_Base.Mechanics.Tutorial.Systems.TutorialSequenceSystem.CurrentStepId(world) == "whistle" && _whistleTimer <= 0f)
+            { _whistleTimer = .8f; _whistleAt = kp; } // the tutorial asks for a whistle
             bool wantCocoons = leader.FollowerCount < 12;
             foreach (var e in world.Query<CocoonComponent>())
             {
@@ -319,8 +321,19 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                 candidates.Add((new Job { Kind = JobKind.Creature, Target = e, Position = p, HelperKind = -1, Label = "fight " + gc.Kind }, d + bias));
             }
 
+            candidates.RemoveAll(c => !Reachable(c.Job.Position));
             if (candidates.Count == 0) return new Job { Kind = JobKind.None, Label = "idle" };
             return candidates.OrderBy(c => c.Score).First().Job;
+        }
+
+        /// <summary>Areas the keeper can walk into today (stream needs the bridge, the shed its broken wall).</summary>
+        private bool Reachable(Vector3 p)
+        {
+            var progress = _session.Progress;
+            if (p.Z > 31f && !progress.Has(GardenFlag.BridgeBuilt)) return false;
+            if (p.Z < -11f && !progress.Has(GardenFlag.ShedWallBroken)) return false;
+            if (p.Z < -38f && p.X < -20f && !progress.Has(GardenFlag.DialRoomWallBroken)) return false;
+            return true;
         }
 
         private static bool DayClockSystemTryDusk(World world) =>
