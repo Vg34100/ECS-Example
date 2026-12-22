@@ -22,9 +22,12 @@ namespace ECS_Base.Mechanics.PipMote.Data
         public static PipLine[] WrenHint(PipSaveData save)
         {
             int stones = save.TotalSunstones();
-            if (save.IsCleared("1-7")) return new[] { new PipLine(Wren, $"The meadow is waking up. You have found {stones} of 21 sunstones. The rest are still out there.") };
-            if (save.IsCleared("1-3")) return new[] { new PipLine(Wren, "Switch blocks swap when you hit the switch. Mote can hit a switch from far away.") };
-            if (save.IsCleared("1-1")) return new[] { new PipLine(Wren, "Cracked rock often hides a sunstone. If you see one, throw Mote at it.") };
+            if (save.IsCleared(PipMapData.Boss)) return new[] { new PipLine(Wren, $"The meadow is waking up. You have found {stones} of {PipLevels.TotalSunstones} sunstones. The rest are still out there.") };
+            if (save.IsCleared("1-7")) return new[] { new PipLine(Wren, "Thornback's den is past Bramble Gate. Pound the floor and the loose stones in his roof will fall.") };
+            if (save.IsCleared("1-4")) return new[] { new PipLine(Wren, "Some gates are purple. They lead off the path to secret places. Look high, look low, look past the gate.") };
+            if (save.IsCleared("1-3")) return new[] { new PipLine(Wren, "Switch blocks swap when you hit the switch. Mote can hit one from far away, and a pound flips it from above.") };
+            if (save.IsCleared("1-2")) return new[] { new PipLine(Wren, "Soft soil breaks under a ground pound. Pound, then jump as you land to jump extra high.") };
+            if (save.IsCleared("1-1")) return new[] { new PipLine(Wren, "Throw Mote, dive after it and catch it: you can dive again. The sky is wider than it looks.") };
             return new[] { new PipLine(Wren, "Meadow Path is just ahead. Follow the signs.") };
         }
 

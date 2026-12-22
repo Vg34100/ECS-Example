@@ -20,6 +20,17 @@ namespace ECS_Base.Mechanics.PipMote.Data
             }
         }
 
+        /// <summary>Sunstones in the chapter (3 per level, none in the boss arena).</summary>
+        public static int TotalSunstones
+        {
+            get
+            {
+                int n = 0;
+                foreach (var def in All) if (!def.Boss) n += 3;
+                return n;
+            }
+        }
+
         public static PipLevelDef Get(string id)
         {
             foreach (var def in All) if (def.Id == id) return def;
