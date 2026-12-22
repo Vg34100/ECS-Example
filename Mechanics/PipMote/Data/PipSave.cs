@@ -12,6 +12,8 @@ namespace ECS_Base.Mechanics.PipMote.Data
         /// <summary>Bits 0..2: sunstones found (kept across runs).</summary>
         public int Sunstones { get; set; }
         public float BestTime { get; set; }
+        /// <summary>The level's secret exit was used at least once.</summary>
+        public bool SecretExit { get; set; }
     }
 
     /// <summary>
@@ -20,7 +22,8 @@ namespace ECS_Base.Mechanics.PipMote.Data
     /// </summary>
     public sealed class PipSaveData
     {
-        public int Version { get; set; } = 1;
+        public int Version { get; set; } = CurrentVersion;
+        public const int CurrentVersion = 2;
         public bool Started { get; set; }
         public Dictionary<string, PipLevelRecord> Levels { get; set; } = new Dictionary<string, PipLevelRecord>();
         public int Seeds { get; set; }
@@ -62,7 +65,26 @@ namespace ECS_Base.Mechanics.PipMote.Data
             data.SeenDialogue ??= new List<string>();
             data.Bindings ??= new Dictionary<string, string[]>();
             data.MapNode ??= "";
+            Migrate(data);
             return data;
+        }
+
+        /// <summary>
+        /// Version 1 (round 1) had Thornback as level 1-7. Version 2 moved him to his own arena node; a v1 save that beat him
+        /// keeps the boss cleared (and the ending seen) under the new id. Levels were rebuilt, so sunstone bits stay as found.
+        /// </summary>
+        public static void Migrate(PipSaveData data)
+        {
+            if (data.Version >= CurrentVersion) return;
+            if (data.Version <= 1 && data.Levels.TryGetValue("1-7", out var old) && old.Cleared)
+            {
+                var boss = data.Record(PipMapData.Boss);
+                boss.Cleared = true;
+                boss.BestTime = old.BestTime;
+                old.Sunstones = 0; // the old boss level had none
+                if (data.MapNode == "1-7") data.MapNode = PipMapData.Boss;
+            }
+            data.Version = CurrentVersion;
         }
 
         /// <summary>A new game keeps the player's settings (volumes, controls) but nothing else.</summary>

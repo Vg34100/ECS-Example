@@ -71,6 +71,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
         public string Expand(string text) => (text ?? "")
             .Replace("{JUMP}", Key(PipControls.Jump))
             .Replace("{THROW}", Key(PipControls.Throw))
+            .Replace("{DIVE}", Key(PipControls.Dive))
             .Replace("{DOWN}", InputDeviceTracker.IsGamepad ? "down" : Key(PipControls.Down))
             .Replace("{MOVE}", MoveKeys);
 
@@ -463,12 +464,15 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             foreach (var (a, b) in g.Paths)
             {
                 bool open = g.IsOpen(a, map.IsCleared) && g.IsOpen(b, map.IsCleared);
+                // A secret level and its paths stay hidden until its secret exit is found.
+                if (!open && (PipMapData.IsSecretLevel(g.Nodes[a].Id) || PipMapData.IsSecretLevel(g.Nodes[b].Id))) continue;
+                bool secretPath = PipMapData.IsSecretLevel(g.Nodes[a].Id) || PipMapData.IsSecretLevel(g.Nodes[b].Id);
                 var pa = g.Nodes[a].Position; var pb = g.Nodes[b].Position;
                 int dots = (int)(Vector2.Distance(pa, pb) / 18f);
                 for (int i = 1; i < dots; i++)
                 {
                     var p = Vector2.Lerp(pa, pb, i / (float)dots);
-                    _d.Rect(p.X - 4, p.Y - 4, 8, 8, open ? new Color(250, 240, 200) : new Color(90, 110, 80));
+                    _d.Rect(p.X - 4, p.Y - 4, 8, 8, !open ? new Color(90, 110, 80) : secretPath ? new Color(200, 150, 240) : new Color(250, 240, 200));
                 }
             }
             for (int i = 0; i < g.Nodes.Count; i++)
@@ -488,14 +492,40 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                     _d.Rect(p.X - 22, p.Y - 16, 44, 32, open ? new Color(230, 190, 90) : new Color(110, 110, 100));
                     _d.Rect(p.X - 26, p.Y - 22, 52, 8, new Color(200, 80, 80));
                 }
+                else if (PipMapData.IsSecretLevel(n.Id) && !open)
+                {
+                    continue;
+                }
                 else
                 {
-                    var c = !open ? new Color(90, 100, 90) : cleared ? new Color(250, 210, 90) : new Color(240, 100, 90);
-                    _d.Rect(p.X - 18, p.Y - 18, 36, 36, PipPalette.Ink);
-                    _d.Rect(p.X - 15, p.Y - 15, 30, 30, c);
+                    bool secret = PipMapData.IsSecretLevel(n.Id);
+                    var c = !open ? new Color(90, 100, 90) : cleared ? new Color(250, 210, 90) : secret ? new Color(180, 120, 230) : new Color(240, 100, 90);
                     var def = PipLevels.Get(n.Id);
-                    if (def != null && def.Boss) _d.Triangle(p.X - 10, p.Y - 10, 20, 14, PipPalette.Ink);
-                    if (open)
+                    bool boss = def != null && def.Boss;
+                    int half = boss ? 24 : 18;
+                    _d.Rect(p.X - half, p.Y - half, half * 2, half * 2, PipPalette.Ink);
+                    _d.Rect(p.X - half + 3, p.Y - half + 3, half * 2 - 6, half * 2 - 6, c);
+                    if (secret)
+                    {
+                        // star cross
+                        _d.Rect(p.X - 2, p.Y - 10, 4, 20, PipPalette.Ink);
+                        _d.Rect(p.X - 10, p.Y - 2, 20, 4, PipPalette.Ink);
+                    }
+                    if (boss)
+                    {
+                        // spiked shell
+                        _d.Rect(p.X - 14, p.Y - 2, 28, 12, PipPalette.Ink);
+                        for (int k = 0; k < 4; k++) _d.Triangle(p.X - 14 + k * 7, p.Y - 10, 7, 8, PipPalette.Ink);
+                    }
+                    // Levels with a secret exit show a purple pip once it is found (and a hollow one before).
+                    foreach (var (sec, from) in PipMapData.SecretExits)
+                        if (from == n.Id && open)
+                        {
+                            bool found = _ctx.Save.Levels.TryGetValue(n.Id, out var srec) && srec.SecretExit;
+                            _d.Rect(p.X + 14, p.Y - 26, 12, 12, PipPalette.Ink);
+                            _d.Rect(p.X + 16, p.Y - 24, 8, 8, found ? new Color(200, 150, 240) : new Color(60, 50, 70));
+                        }
+                    if (open && !boss)
                     {
                         int stones = def != null ? PipPickupSystem.CountBits(_ctx.Save.Levels.TryGetValue(n.Id, out var rr) ? rr.Sunstones : 0) : 0;
                         for (int s = 0; s < 3; s++) _d.Rect(p.X - 16 + s * 12, p.Y + 22, 8, 8, s < stones ? PipPalette.Sunstone : new Color(60, 70, 60));
@@ -523,7 +553,9 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 var rec = _ctx.Save.Levels.TryGetValue(id, out var rr) ? rr : null;
                 _d.Text($"{lvl.Id}  {lvl.Name}", new Vector2(r.X + 20, r.Y + 36), PipPalette.Accent, 1.5f);
                 _d.Text(lvl.Gimmick, new Vector2(r.X + 20, r.Y + 72), PipPalette.TextMain, 1.05f);
-                string best = rec != null && rec.Cleared ? $"BEST {FormatTime(rec.BestTime)}   SUNSTONES {PipPickupSystem.CountBits(rec.Sunstones)}/3" : "NOT CLEARED YET";
+                string best = rec != null && rec.Cleared ? (lvl.Boss ? $"BEST {FormatTime(rec.BestTime)}" : $"BEST {FormatTime(rec.BestTime)}   SUNSTONES {PipPickupSystem.CountBits(rec.Sunstones)}/3") : "NOT CLEARED YET";
+                foreach (var (sec, from) in PipMapData.SecretExits)
+                    if (from == id && rec != null && rec.Cleared) best += rec.SecretExit ? "   SECRET EXIT FOUND" : "   SECRET EXIT ?";
                 _d.Text(best, new Vector2(r.X + 20, r.Y + 98), PipPalette.TextDim, 1.05f);
             }
             else if (id == PipMapData.Shop)
@@ -540,7 +572,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             var tr = new Rectangle(1040, 24, 210, 80);
             _d.Panel(tr, PipPalette.PanelFill, PipPalette.PanelBorder);
             _d.Text($"SEEDS {_ctx.Save.Seeds}", new Vector2(tr.X + 18, tr.Y + 12), PipPalette.Seed, 1.2f);
-            _d.Text($"SUNSTONES {_ctx.Save.TotalSunstones()}/21", new Vector2(tr.X + 18, tr.Y + 44), PipPalette.Sunstone, 1.2f);
+            _d.Text($"SUNSTONES {_ctx.Save.TotalSunstones()}/{PipLevels.TotalSunstones}", new Vector2(tr.X + 18, tr.Y + 44), PipPalette.Sunstone, 1.2f);
             if (_ctx.Overlay == PipOverlay.None && !_ctx.DialogueOpen) Hints(InputDeviceTracker.IsGamepad ? "STICK" : "ARROWS", "WALK", Key(PipControls.Jump), "GO", InputDeviceTracker.IsGamepad ? "START" : Key(PipControls.Pause), "MENU");
         }
 
@@ -555,7 +587,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             }
             float y0 = 160;
             _d.TextCentered("THE MEADOW WAKES UP", new Vector2(640, y0), PipPalette.Accent, 2.6f);
-            _d.TextCentered($"Sunstones found: {_ctx.Save.TotalSunstones()} of 21", new Vector2(640, y0 + 70), PipPalette.TextMain, 1.4f);
+            _d.TextCentered($"Sunstones found: {_ctx.Save.TotalSunstones()} of {PipLevels.TotalSunstones}", new Vector2(640, y0 + 70), PipPalette.TextMain, 1.4f);
             float yy = y0 + 140;
             foreach (var line in PipStory.Credits)
             {

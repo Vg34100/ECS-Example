@@ -163,11 +163,13 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             bool first = !record.Cleared;
             record.Cleared = true;
             record.Sunstones |= level.SunstonesThisRun;
+            bool newSecret = level.SecretExit && !record.SecretExit;
+            if (level.SecretExit) record.SecretExit = true;
             if (record.BestTime <= 0f || level.Time < record.BestTime) record.BestTime = level.Time;
             ctx.Save.Seeds += level.Seeds;
             ctx.Save.MapNode = level.Def.Id;
             ctx.Persist();
-            Console.WriteLine($"[pip] cleared {level.Def.Id} in {level.Time:0.0}s seeds {level.Seeds} sunstones {PipPickupSystem.CountBits(record.Sunstones)}/3 deaths {level.Deaths}{(first ? " (first clear)" : "")}");
+            Console.WriteLine($"[pip] cleared {level.Def.Id} in {level.Time:0.0}s seeds {level.Seeds} sunstones {PipPickupSystem.CountBits(record.Sunstones)}/3 deaths {level.Deaths}{(first ? " (first clear)" : "")}{(level.SecretExit ? " via the SECRET exit" : "")}{(newSecret ? " (new path)" : "")}");
         }
 
         private void UpdateResults()

@@ -58,6 +58,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public int Flag;
         public int SeedsTotal;
         public bool BossDefeated;
+        /// <summary>Left through the secret exit gate this run.</summary>
+        public bool SecretExit;
         public float SwitchFlash;
 
         public int SunstonesNow => SunstonesThisRun | SunstonesBefore;
@@ -92,11 +94,15 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public PipAudio Audio = new PipAudio();
         public bool Autoplay;
         // Counters for the tutorial and logs (this world only).
-        public int StatJumps, StatHighJumps, StatStomps, StatThrows;
+        public int StatJumps, StatHighJumps, StatStomps, StatThrows, StatDives, StatPounds, StatSlideHops, StatCatches;
         public float StatDistance;
         public ECS_Base.Mechanics.Companion.Components.CompanionState MoteBefore;
         /// <summary>Footage scenario flags (from --scenario).</summary>
         public PipScenario Scenario = new PipScenario();
+        /// <summary>Called after every pound landing (the boss shakes ceiling stones loose).</summary>
+        public Action<World, ECS_Base.Mechanics.SideScroller.Components.SideScrollerBodyComponent> OnPound;
+        /// <summary>Autoplay only (route bot): when set and it returns true, it replaces the player's input for Pip and Mote this frame.</summary>
+        public PipDriveHook Drive;
 
         public PipContext(PipSaveData save, IPipHost host, PipScreen screen)
         {
@@ -139,6 +145,10 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         }
     }
 
+    /// <summary>Route bot hook: fills Pip's intent, move presses and Mote's intent for one live frame.</summary>
+    public delegate bool PipDriveHook(World world, Entity hero, ref ECS_Base.Mechanics.SideScroller.Components.SideScrollerIntentComponent intent,
+        ref ECS_Base.Mechanics.SideScroller.Components.SideScrollerMovesComponent moves, ref ECS_Base.Mechanics.Companion.Components.CompanionIntentComponent mote);
+
     /// <summary>Footage-only setup parsed from --scenario (keys joined by '/').</summary>
     public sealed class PipScenario
     {
@@ -154,6 +164,12 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public bool Fresh;
         /// <summary>Footage: open the badge shop as soon as the map is up.</summary>
         public bool OpenShop;
+        /// <summary>Route bot: leave by the secret exit (exit:secret).</summary>
+        public bool SecretExit;
+        /// <summary>Route bot: -1 = every sunstone first, 0 = none (stones:off), 1..3 = only that one.</summary>
+        public int Stones = -1;
+        /// <summary>Levels marked cleared (cleared:1-1+1-2) and levels whose secret exit was used (secrets:1-2+1-4).</summary>
+        public List<string> Cleared = new List<string>(), Secrets = new List<string>();
 
         public static PipScenario Parse(string text)
         {
@@ -175,6 +191,10 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     case "screen": s.Screen = value; s.SkipTitle = value != "title"; break;
                     case "badges": int.TryParse(value, out s.Badges); break;
                     case "fresh": s.Fresh = true; break;
+                    case "cleared": s.Cleared.AddRange(value.Split('+', StringSplitOptions.RemoveEmptyEntries)); break;
+                    case "secrets": s.Secrets.AddRange(value.Split('+', StringSplitOptions.RemoveEmptyEntries)); break;
+                    case "exit": s.SecretExit = value == "secret"; break;
+                    case "stones": s.Stones = value == "off" ? 0 : int.TryParse(value, out int n) ? n : -1; break;
                     case "shop": s.OpenShop = true; s.Screen ??= "map"; s.SkipTitle = true; break;
                 }
             }

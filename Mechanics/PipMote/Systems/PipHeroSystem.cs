@@ -44,9 +44,18 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             intent.JumpPressed = live && (intent.JumpPressed || input.JumpPressed);
             intent.JumpHeld = live && input.JumpHeld;
             intent.DownHeld = live && input.DownHeld;
+            bool haveMoves = world.TryGetComponent<SideScrollerMovesComponent>(hero, out var moves);
+            if (haveMoves)
+            {
+                // Dive button: air dive / belly slide. Down pressed in the air: ground pound (not while aiming Mote down).
+                moves.DivePressed = live && (moves.DivePressed || input.DivePressed);
+                moves.PoundPressed = live && (moves.PoundPressed || (input.DownPressed && !aiming && !heroBody.Grounded));
+            }
+            var moteIntent = new CompanionIntentComponent { ThrowHeld = live && input.ThrowHeld, Aim = live ? input.Move : Vector2.Zero };
+            if (live && deltaTime > 0f && _ctx.Drive != null && _ctx.Drive(world, hero, ref intent, ref moves, ref moteIntent)) { }
             world.AddComponent(hero, intent);
-            if (PipWorld.TryMote(world, out var mote, out _))
-                world.AddComponent(mote, new CompanionIntentComponent { ThrowHeld = live && input.ThrowHeld, Aim = live ? input.Move : Vector2.Zero });
+            if (haveMoves) world.AddComponent(hero, moves);
+            if (PipWorld.TryMote(world, out var mote, out _)) world.AddComponent(mote, moteIntent);
         }
     }
 
@@ -102,6 +111,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 PipWorld.Dust(world, new Vector2(body.WallSide > 0 ? body.Pixel.X + body.Box.Width : body.Pixel.X, body.Pixel.Y + 4), 1, 10f);
 
             if (body.Has(SideScrollerEvents.HitHead)) HeadBump(world, level, body);
+            if (world.TryGetComponent<SideScrollerMovesComponent>(hero, out var mv)) MoveEffects(world, level, hero, ref h, body, mv);
 
             world.AddComponent(hero, h);
 
@@ -125,12 +135,59 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 var area = new Rectangle(goal.Tile.X * 16 + 2, (goal.Tile.Y - 2) * 16, 12, 48);
                 if (body.Bounds.Intersects(area) && level.Phase == PipLevelPhase.Playing && !level.Def.Boss)
                 {
+                    level.SecretExit = goal.Secret;
+                    if (goal.Secret) PipWorld.Popup(world, new Vector2(goal.Tile.X * 16 + 8, goal.Tile.Y * 16 - 30), "SECRET EXIT!", new Color(220, 160, 255));
                     level.Phase = PipLevelPhase.Clearing;
                     level.PhaseTime = 0f;
                     _ctx.Audio.Play(PipSound.Clear);
                     PipWorld.Burst(world, new Vector2(goal.Tile.X * 16 + 8, goal.Tile.Y * 16 - 8), new Color(255, 230, 120), 24, 140f, 0.8f, 120f);
                 }
             }
+        }
+
+        /// <summary>Feel and world effects of the extra moves (dust, sounds, squash; pound breaks soil, hits blocks below, dazes enemies).</summary>
+        private void MoveEffects(World world, PipLevelState level, Entity hero, ref PipHeroComponent h, SideScrollerBodyComponent body, SideScrollerMovesComponent mv)
+        {
+            var feet = new Vector2(body.Center.X, body.Bottom);
+            if (mv.Has(SideScrollerMoveEvents.Dived)) { _ctx.StatDives++; _ctx.Audio.Play(PipSound.Dive); PipWorld.Burst(world, body.Center, new Color(250, 245, 220), 5, 50f, 0.25f, 0f); h.Squash = 0.3f; }
+            if (mv.Has(SideScrollerMoveEvents.SlideStarted)) { _ctx.Audio.Play(PipSound.Land, 0.5f); PipWorld.Dust(world, feet, 5, 40f); }
+            if (mv.State == SideScrollerMoveState.Slide && (int)(level.Time * 30) % 3 == 0) PipWorld.Dust(world, feet - new Vector2(body.Facing * 6, 0), 1, 25f);
+            if (mv.Has(SideScrollerMoveEvents.SlideHopped)) { _ctx.StatSlideHops++; _ctx.StatJumps++; _ctx.Audio.Play(PipSound.Jump); PipWorld.Dust(world, feet, 6, 50f); h.Squash = -0.3f; }
+            if (mv.Has(SideScrollerMoveEvents.PoundStarted)) { _ctx.Audio.Play(PipSound.PoundStart, 0.7f); h.Squash = -0.15f; }
+            if (mv.Has(SideScrollerMoveEvents.PoundJumped)) { _ctx.StatJumps++; _ctx.StatHighJumps++; _ctx.Audio.Play(PipSound.DoubleJump); PipWorld.Burst(world, feet, new Color(250, 240, 200), 8, 70f, 0.35f, 0f); h.Squash = -0.35f; }
+            if (mv.Has(SideScrollerMoveEvents.DiveRefreshed)) { _ctx.Audio.Play(PipSound.Catch); }
+            if (mv.Has(SideScrollerMoveEvents.PoundLanded))
+            {
+                _ctx.StatPounds++;
+                h.Squash = 0.4f;
+                _ctx.Audio.Play(PipSound.Pound);
+                PipWorld.Dust(world, feet, 10, 90f);
+                PipWorld.Shake(world, 0.25f);
+                PoundGround(world, _ctx, body);
+            }
+        }
+
+        /// <summary>A pound landing: hits the blocks under Pip's feet (soil breaks, switches flip, prize blocks pay out) and dazes nearby ground enemies.</summary>
+        public static void PoundGround(World world, PipContext ctx, SideScrollerBodyComponent body)
+        {
+            int row = body.Bottom / 16;
+            int x0 = (body.Pixel.X + 1) / 16, x1 = (body.Pixel.X + body.Box.Width - 2) / 16;
+            bool hitSwitch = false;
+            for (int tx = x0; tx <= x1; tx++)
+            {
+                var t = ctx.Level.Layout.At(tx, row);
+                if (t == PipTile.Switch) { if (!hitSwitch) PipBlocks.Bump(world, ctx, new Point(tx, row), false); hitSwitch = true; }
+                else PipBlocks.Bump(world, ctx, new Point(tx, row), fromMote: false, fromPound: true);
+            }
+            foreach (var e in world.Query<PipEnemyComponent, SideScrollerBodyComponent>().ToList())
+            {
+                var enemy = world.GetComponent<PipEnemyComponent>(e);
+                if (enemy.Kind == PipEnemyKind.Boss) continue;
+                var b = world.GetComponent<SideScrollerBodyComponent>(e);
+                if (Math.Abs(b.Center.X - body.Center.X) > PipTuning.PoundShockX || Math.Abs(b.Bottom - body.Bottom) > PipTuning.PoundShockY) continue;
+                PipEnemySystem.Daze(world, ctx, e);
+            }
+            ctx.OnPound?.Invoke(world, body);
         }
 
         private void HeadBump(World world, PipLevelState level, SideScrollerBodyComponent body)
@@ -174,6 +231,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             int away = body.Center.X >= sourceX ? 1 : -1;
             body.Velocity = new Vector2(away * PipTuning.HurtKnockbackX, -PipTuning.HurtKnockbackY);
             body.Grounded = false;
+            if (world.TryGetComponent<SideScrollerMovesComponent>(hero, out var mv)) { SideScrollerMoves.Cancel(ref mv); world.AddComponent(hero, mv); }
             body.Rising = false;
             world.AddComponent(hero, body);
             HitStop.Trigger(world, PipTuning.HitStopHurt);
@@ -225,6 +283,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             body.Grounded = false;
             world.AddComponent(hero, body);
             SideScrollerWorld.SyncPosition(world, hero, body);
+            if (world.TryGetComponent<SideScrollerMovesComponent>(hero, out var mv)) { SideScrollerMoves.Cancel(ref mv); world.AddComponent(hero, mv); }
             var h = world.GetComponent<PipHeroComponent>(hero);
             h.Dead = false;
             h.PreviousBottom = body.Bottom;

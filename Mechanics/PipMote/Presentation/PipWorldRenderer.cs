@@ -85,7 +85,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
         {
             var t = level.Layout.At(x, y);
             if (x < 0 || x >= level.Layout.Width) return true;
-            return t == PipTile.Ground || t == PipTile.Stone || t == PipTile.Cracked || t == PipTile.Thorns;
+            return t == PipTile.Ground || t == PipTile.Stone || t == PipTile.Cracked || t == PipTile.Thorns || t == PipTile.Soil;
         }
 
         private void DrawTiles(PipLevelState level, PipPalette pal, Rectangle view, float time)
@@ -163,6 +163,15 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                                 _d.Rect(px + 9, py + 5 + bob, 2, 3, Color.White);
                                 _d.Rect(px + 7, py + 8 + bob, 2, 2, Color.White);
                                 _d.Rect(px + 7, py + 11 + bob, 2, 2, Color.White);
+                                break;
+                            }
+                        case PipTile.Soil:
+                            {
+                                var soil = new Color(150, 105, 70);
+                                _d.Rect(px, py, TS, TS, soil);
+                                for (int k = 0; k < 5; k++) _d.Rect(px + (x * 5 + k * 7) % 13 + 1, py + (y * 3 + k * 5) % 13 + 1, 2, 2, Color.Lerp(soil, Color.Black, 0.25f));
+                                if (openAbove) { _d.Rect(px, py, TS, 2, Color.Lerp(soil, Color.White, 0.2f)); _d.Rect(px + 3, py + 2, 10, 1, Color.Lerp(soil, Color.Black, 0.35f)); }
+                                _d.Outline(px, py, TS, TS, Color.Lerp(soil, Color.Black, 0.3f));
                                 break;
                             }
                         case PipTile.PrizeUsed:
@@ -261,8 +270,10 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 _d.Rect(px + 18, py - 44, 4, 44, new Color(120, 80, 50));
                 _d.Rect(px - 8, py - 48, 32, 5, new Color(150, 100, 60));
                 float glow = 0.5f + 0.5f * MathF.Sin(t * 3f);
-                _d.Rect(px - 2, py - 43, 20, 43, new Color(255, 230, 140) * (0.25f + 0.2f * glow));
-                _d.Dot(new Vector2(px + 8, py - 54), 8f, PipPalette.Sunstone * 0.9f);
+                var gate = g.Secret ? new Color(210, 150, 255) : new Color(255, 230, 140);
+                _d.Rect(px - 2, py - 43, 20, 43, gate * (0.25f + 0.2f * glow));
+                _d.Dot(new Vector2(px + 8, py - 54), 8f, g.Secret ? gate : PipPalette.Sunstone * 0.9f);
+                if (g.Secret) { _d.Rect(px + 7, py - 62, 2, 16, Color.White * 0.7f); _d.Rect(px, py - 55, 16, 2, Color.White * 0.7f); }
             }
             foreach (var e in world.Query<PipFlagComponent>())
             {
@@ -499,10 +510,38 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                     float a = t * 5f + k * 1.6f;
                     _d.Rect(p.X + w / 2 + MathF.Cos(a) * 16 - 1.5f, p.Y - 10 + MathF.Sin(a) * 3, 3, 3, new Color(255, 250, 160));
                 }
+            if (boss.Flipped && !b.Grounded)
+                for (int k = 0; k < 3; k++) _d.Rect(p.X + 8 + k * 12, p.Y - 8 - (int)(t * 20 + k) % 3, 3, 3, new Color(255, 250, 160));
+            // Crouch tell before a leap: dust puffs and a squat line under the shell.
+            if (boss.State == PipBossState.Leap && b.Grounded && boss.Timer > PipBossTuning.LeapTime)
+                _d.Rect(p.X - 2, p.Y + h - 2, w + 4, 2, new Color(255, 90, 60));
+            DrawRidgesAndStones(world, t);
+        }
+
+        private void DrawRidgesAndStones(World world, float t)
+        {
             foreach (var s in world.Query<PipShockwaveComponent>())
             {
                 var wv = world.GetComponent<PipShockwaveComponent>(s);
-                _d.Triangle(wv.Position.X - 6, wv.Position.Y - 10, 12, 10, new Color(240, 200, 120));
+                float hgt = wv.Height > 0f ? wv.Height : 10f;
+                _d.Triangle(wv.Position.X - 7, wv.Position.Y - hgt, 14, hgt, new Color(240, 200, 120));
+                _d.Rect(wv.Position.X - 2, wv.Position.Y - hgt * 0.6f, 4, hgt * 0.6f, new Color(200, 140, 80));
+            }
+            foreach (var e in world.Query<PipCeilingStoneComponent>())
+            {
+                var st = world.GetComponent<PipCeilingStoneComponent>(e);
+                if (st.State == PipStoneState.Gone)
+                {
+                    // regrowing: a faint outline
+                    _d.Rect(st.Tile.X * 16 + 3, st.Tile.Y * 16, 10, 2, new Color(120, 95, 80, 160));
+                    continue;
+                }
+                var c = st.State == PipStoneState.Shaking ? Color.Lerp(new Color(150, 120, 100), new Color(255, 120, 80), 0.5f + 0.5f * MathF.Sin(t * 30f)) : new Color(150, 120, 100);
+                _d.Rect(st.Position.X - 7, st.Position.Y - 7, 14, 14, c);
+                _d.Rect(st.Position.X - 5, st.Position.Y - 5, 4, 3, Color.Lerp(c, Color.White, 0.25f));
+                _d.Rect(st.Position.X - 7, st.Position.Y + 5, 14, 2, Color.Lerp(c, Color.Black, 0.35f));
+                if (st.State == PipStoneState.Hanging)
+                    for (int k = 0; k < 3; k++) _d.Rect(st.Position.X - 4 + k * 4, st.Position.Y + 9, 1, 1, new Color(200, 180, 160)); // cracks of dust under a loose stone
             }
         }
 
@@ -535,6 +574,8 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 _d.Rect(p.X + sw - 5, p.Y + sh - 4, 2, 2, PipPalette.Ink);
                 return;
             }
+            var mv = world.TryGetComponent<SideScrollerMovesComponent>(hero, out var m0) ? m0 : default;
+            if (mv.State != SideScrollerMoveState.None && mv.State != SideScrollerMoveState.PoundLand) { DrawHeroMove(b, mv, body, h.Coat, t); return; }
             // tail
             float tailWave = MathF.Sin(t * 8f) * 1.5f;
             _d.Rect(f > 0 ? p.X - 5 : p.X + sw, p.Y + sh - 6 + tailWave * 0.3f, 5, 1, PipPalette.HeroEar);
@@ -563,6 +604,42 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 for (int k = 0; k < 3; k++) _d.Rect(f > 0 ? bx - 2 : bx + 5, p.Y + 2 + k * 4, 2, 2, Color.Lerp(PipPalette.Coat, Color.White, 0.4f));
             }
             if (b.WallSliding) _d.Rect(f > 0 ? p.X + sw : p.X - 1, p.Y + 4, 1, 6, Color.White * 0.6f);
+        }
+
+        /// <summary>Pip in a dive (stretched flat, arms ahead), a belly slide (flat on the ground) or a pound (curled ball).</summary>
+        private void DrawHeroMove(SideScrollerBodyComponent b, SideScrollerMovesComponent mv, Color body, bool coat, float t)
+        {
+            int f = b.Facing;
+            var c = b.Center;
+            if (mv.State == SideScrollerMoveState.Dive || mv.State == SideScrollerMoveState.Slide)
+            {
+                bool slide = mv.State == SideScrollerMoveState.Slide;
+                float w = 18f, hh = slide ? 8f : 9f;
+                float x = c.X - w / 2f, y = slide ? b.Bottom - hh : c.Y - hh / 2f;
+                _d.Rect(x + 1, y, w - 2, hh, body);
+                _d.Rect(x, y + 1, w, hh - 2, body);
+                _d.Rect(f > 0 ? x + 4 : x + 4, y + hh - 3, w - 8, 3, PipPalette.HeroBelly);
+                // ears swept back, arms ahead, tail behind
+                float back = f > 0 ? x - 1 : x + w - 3;
+                _d.Rect(back, y - 2, 4, 3, PipPalette.HeroEar);
+                _d.Rect(f > 0 ? x + w : x - 3, y + 2, 3, 2, PipPalette.HeroEar);
+                _d.Rect(f > 0 ? x - 6 : x + w, y + hh / 2f, 6, 1, PipPalette.HeroEar);
+                _d.Rect(f > 0 ? x + w - 5 : x + 3, y + 2, 2, 2, PipPalette.Ink);
+                if (coat) _d.Rect(x + 3, y - 1, w - 6, 2, PipPalette.Coat);
+                if (!slide) for (int k = 0; k < 3; k++) _d.Rect(f > 0 ? x - 10 - k * 4 : x + w + 4 + k * 4, y + 1 + k * 3, 3, 1, Color.White * 0.5f);
+                return;
+            }
+            // pound: a curled ball that spins during the hang, with speed lines while dropping
+            float r = 7f;
+            float spin = mv.State == SideScrollerMoveState.PoundHang ? mv.Time * 40f : 0f;
+            _d.Rect(c.X - r, c.Y - r + 1, r * 2, r * 2 - 2, body);
+            _d.Rect(c.X - r + 1, c.Y - r, r * 2 - 2, r * 2, body);
+            var ear = new Vector2(MathF.Cos(spin), MathF.Sin(spin)) * 5f;
+            _d.Rect(c.X - ear.X - 2, c.Y - 6 - ear.Y * 0.3f, 4, 3, PipPalette.HeroEar);
+            _d.Rect(c.X - 3, c.Y + 1, 6, 4, PipPalette.HeroBelly);
+            if (coat) _d.Rect(c.X - 5, c.Y - r, 10, 2, PipPalette.Coat);
+            if (mv.State == SideScrollerMoveState.PoundFall)
+                for (int k = -1; k <= 1; k++) _d.Rect(c.X + k * 5, c.Y - r - 10, 1, 7, Color.White * 0.55f);
         }
 
         private void DrawMote(World world, float t)

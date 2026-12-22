@@ -46,7 +46,8 @@ namespace ECS_Base.Mechanics.Companion.Systems
                     break;
                 case CompanionState.Aiming:
                     c.AimTime += dt;
-                    c.AimDirection = AimOf(intent.Aim, c.OwnerFacing);
+                    // Letting go of the stick and the button on the same frame keeps the last aim (no surprise forward throw).
+                    if (intent.ThrowHeld || intent.Aim.LengthSquared() >= 0.09f) c.AimDirection = AimOf(intent.Aim, c.OwnerFacing);
                     Follow(ref c, dt, rest: c.OwnerAnchor + c.AimDirection * 10f);
                     if (!intent.ThrowHeld)
                     {
