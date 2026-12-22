@@ -126,7 +126,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                 if (piece != null)
                 {
                     var t = world.GetComponent<Transform3DComponent>(piece);
-                    t.Position = new Vector3(at.X, 1f, at.Z);
+                    t.Position = new Vector3(at.X, ECS_Base.Mechanics.Terrain3D.Data.TerrainGround.Height(world, at) + 1f, at.Z);
                     world.AddComponent(piece, t);
                 }
                 _session.Banner("IRONHORN BEATEN", "It dropped the last dial piece. Carry it home.", new Color(250, 214, 88), 6f);

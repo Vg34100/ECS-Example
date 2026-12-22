@@ -31,8 +31,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
             Name = "CARRIER BUG",
             Plural = "CARRIER BUGS",
             Job = "Carry loot home. Quick, light, nip at creatures.",
-            Color = new Color(236, 132, 46),
-            Accent = new Color(70, 40, 24),
+            Color = new Color(72, 150, 232),
+            Accent = new Color(245, 214, 86),
             Abilities = new SquadAbilitiesComponent
             {
                 Abilities = SquadAbility.Carry | SquadAbility.Attack | SquadAbility.Press,

@@ -54,3 +54,47 @@ are designed out in the new code: bridge = a Build work site that completes from
 damage from latched helpers anywhere on their body and shaken-off helpers re-attack; HUD is laid out panels;
 camera further back; shared 3D systems generic; keys through InputBindings; WorldRandom; no lists in components;
 id lookups through World.TryGetEntity.
+
+# Round 2 (2026-12-22): open world, real terrain, camera, models, polish
+
+## User notes (round 1 trailer)
+"i thought we had like some preliminary 3d models that looked like the n64 before no? why are we not using those?"
+"if possible i want to consider an open world, not a level/map based system ... it looks like there is no elevation
+at all, its just a flat map ... i need it to be a real 'map', a real 'terrain' something that could exist for real".
+Picked: polish. Later: "garden crew yes atleast just use the models and textures that are already present".
+
+## What changes and why
+1. **One open backyard.** The lawn, rockery and shed become regions of one bigger connected garden (about 150 x 150 m)
+   with linking places between them: the knoll the camp sits on, THE HILL (a big grassy hill with a dial piece on top),
+   THE DITCH (a sunken stream across the lawn, crossed by the twig bridge), THE POND (sunken, real water level),
+   THE ROCKERY as terraces (cliffs between them, ramps up), THE SHED on a raised concrete base with a ramp to its door,
+   all inside a wooden garden fence with trees beyond. No level select, no loading: one world, one day at a time.
+2. **Real terrain.** A height grid authored from data (hills, basins, terraces, ditches, ramps, raised bases, worn paths
+   painted as surfaces). Everything stands on it: keeper, helpers, creatures, loot, particles, throws (arcs land where
+   they meet the ground). Ground too steep or under water blocks walking; ramps connect levels; routes go round cliffs.
+3. **Third-person camera.** Follows behind/above the keeper, turnable (Q/E, LB/RB), 3 zoom levels (Z / RT), recenter
+   behind the keeper (C / right-stick click), lock-on framing of a creature when fighting (T / LT, auto for the boss),
+   eased yaw/zoom, never dips into the hills (terrain clearance along the view line).
+4. **The existing N64-style models.** Keeper, carrier bug, rock golem, leaf fairy from the Blockbench export
+   (OBJ + MTL + 512 px atlas) in `Content/GardenCrew/`, loaded at runtime (no mgcb), animated per part (legs, arms,
+   wings, bob, squash). Terrain and props are textured from the same atlas (grass, dirt path, rock, planks, pot, bark,
+   mushroom...), N64 tile-per-quad look. Missing files fall back to the old primitives (tests need no GPU).
+5. **Polish.** Map screen (M / Back: top-down map of the garden with regions, camp, nest, found/missing pieces, the
+   keeper), feel (hit stop on creature kills and wall breaks, dust on landings, more sounds), balance read-through,
+   first-day tutorial covers the camera.
+
+## Shared pieces reused
+Squad, Creatures3D, DayCycle, GroundNavigation, Camera3D, Rendering3D (PrimitiveBatch3D), Particles (Particle3D),
+GameShell (ShellMenu), Tutorial, InputBindings, SafeSaveFile, HitStop, WorldRandom, Playtest.
+
+## New generic mechanics (no game references)
+- `Terrain3D/`: `TerrainHeightField` (height grid, bilinear height, normal, slope, water level, walkability, decks =
+  walkable overlays like a bridge), `TerrainBuilder` (data features: hill, basin, plateau/terrace, ramp, channel,
+  noise, flatten), `TerrainGround` (per-world lookup, 0 when a world has no terrain), `TerrainMeshBuilder` (mesh with
+  normals, one atlas tile per quad chosen by the game).
+- `Navigation/GroundNavigation`: optional walkability grid (terrain + boxes): grid line of sight, cached flow fields
+  toward goals, push-out from blocked cells. Without a grid it routes exactly as before.
+- `Camera3D/ThirdPersonCamera*`: rig component (zoom levels, eased yaw, recenter, lock-on, ground clearance) + system.
+- `Rendering3D/ObjModel*`: OBJ + MTL loader split by group/object into parts (bounds per part for pivots),
+  per-device cache, IDisposable; `MeshBatch3D` (textured, lit, fogged, tint/flash/alpha); `LowPolyBuilder`
+  (ellipsoid, prism, leaf, box, quad into one static vertex list with atlas UVs) for props.

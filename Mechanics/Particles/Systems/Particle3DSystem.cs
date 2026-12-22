@@ -16,6 +16,7 @@ namespace ECS_Base.Mechanics.Particles.Systems
 
         public void Update(World world, float deltaTime)
         {
+            var terrain = Terrain3D.Data.TerrainGround.For(world);
             foreach (var e in world.Query<Particle3DComponent>().ToList())
             {
                 var p = world.GetComponent<Particle3DComponent>(e);
@@ -24,7 +25,8 @@ namespace ECS_Base.Mechanics.Particles.Systems
                 p.Velocity.Y -= p.Gravity * deltaTime;
                 p.Velocity *= MathF.Max(0f, 1f - p.Drag * deltaTime);
                 p.Position += p.Velocity * deltaTime;
-                if (p.Position.Y < p.Size * .5f) { p.Position.Y = p.Size * .5f; p.Velocity.Y *= -.3f; p.Velocity.X *= .7f; p.Velocity.Z *= .7f; }
+                float floor = Terrain3D.Data.TerrainGround.Height(terrain, p.Position) + p.Size * .5f;
+                if (p.Position.Y < floor) { p.Position.Y = floor; p.Velocity.Y *= -.3f; p.Velocity.X *= .7f; p.Velocity.Z *= .7f; }
                 world.AddComponent(e, p);
             }
         }

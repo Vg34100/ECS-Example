@@ -42,7 +42,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
                 byTarget.Remove(targetEntity.Id);
                 var tt = world.GetComponent<Transform3DComponent>(targetEntity);
                 bool dead = world.TryGetComponent<StatsComponent>(targetEntity, out var stats) && stats.IsDead;
-                bool airborne = tt.Position.Y > target.AirborneHeight;
+                bool airborne = tt.Position.Y - Terrain3D.Data.TerrainGround.Height(world, tt.Position) > target.AirborneHeight;
 
                 int latched = 0;
                 float damage = 0f;
@@ -131,7 +131,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
 
         private static void Drop(World world, Entity e, ref SquadMemberComponent m, Transform3DComponent mt, int retarget)
         {
-            if (m.Arrived && mt.Position.Y > .6f)
+            if (m.Arrived && mt.Position.Y - Terrain3D.Data.TerrainGround.Height(world, mt.Position) > .6f)
             {
                 m.State = SquadState.Knocked;
                 m.Job = SquadJob.None;

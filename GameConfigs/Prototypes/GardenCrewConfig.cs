@@ -90,7 +90,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 _session.Settings.TutorialDone = true;
                 GardenSaveStore.SaveSettings(_session.Settings);
             }));
-            systemManager.AddSystem(new Camera3DSystem(game, captureMouse: false, orbitInput: GardenInputSystem.OrbitInput));
+            systemManager.AddSystem(new ThirdPersonCameraSystem());
             systemManager.AddSystem(new Particle3DSystem());
             systemManager.AddSystem(new GardenFeedbackSystem());
             systemManager.AddSystem(new GardenMusicSystem());
@@ -162,14 +162,15 @@ namespace ECS_Base.GameConfigs.Prototypes
                         {
                             if (!GardenTreasures.Get(world.GetComponent<TreasureComponent>(te).TreasureId).FromBoss) continue;
                             var tt = world.GetComponent<Transform3DComponent>(te);
-                            tt.Position = new Vector3(2f, tt.Position.Y, 16f);
+                            tt.Position = new Vector3(2f, ECS_Base.Mechanics.Terrain3D.Data.TerrainGround.Height(world, new Vector3(2f, 0f, -16f)) + .5f, -16f);
                             world.AddComponent(te, tt);
                         }
-                    if (sc.CameraYaw.HasValue && built.Camera != null)
+                    if (built.Camera != null && (sc.CameraYaw.HasValue || sc.CameraZoom >= 0))
                     {
-                        var cam = world.GetComponent<Camera3DComponent>(built.Camera);
-                        cam.Yaw = sc.CameraYaw.Value;
-                        world.AddComponent(built.Camera, cam);
+                        var rig = world.GetComponent<ThirdPersonRigComponent>(built.Camera);
+                        if (sc.CameraYaw.HasValue) rig.YawTarget = sc.CameraYaw.Value;
+                        if (sc.CameraZoom >= 0) rig.Zoom = Math.Clamp(sc.CameraZoom, 0, 2);
+                        world.AddComponent(built.Camera, rig);
                     }
                 }
                 if (_session.Progress.Day == 1 && !_session.Settings.TutorialDone && !sc.TutorialOff)
@@ -178,11 +179,11 @@ namespace ECS_Base.GameConfigs.Prototypes
             }
             else if (screen == GardenScreen.Title && built.Camera != null)
             {
-                // Title backdrop: the camp from a slow orbiting camera.
-                var cam = world.GetComponent<Camera3DComponent>(built.Camera);
-                cam.Distance = 26f;
-                cam.Pitch = -.55f;
-                world.AddComponent(built.Camera, cam);
+                // Title backdrop: the camp from a slow orbiting camera, far zoom.
+                var rig = world.GetComponent<ThirdPersonRigComponent>(built.Camera);
+                rig.Zoom = 2;
+                rig.YawTarget = .6f;
+                world.AddComponent(built.Camera, rig);
             }
         }
 
@@ -201,8 +202,10 @@ namespace ECS_Base.GameConfigs.Prototypes
         private static void MoveKeeperAndSquad(World world, Entity keeper, Vector3 at)
         {
             var t = world.GetComponent<Transform3DComponent>(keeper);
+            var terrain = ECS_Base.Mechanics.Terrain3D.Data.TerrainGround.For(world);
             var delta = new Vector3(at.X - t.Position.X, 0f, at.Z - t.Position.Z);
             t.Position += delta;
+            t.Position.Y = ECS_Base.Mechanics.Terrain3D.Data.TerrainGround.Height(terrain, t.Position) + .5f;
             world.AddComponent(keeper, t);
             foreach (var e in world.Query<ECS_Base.Mechanics.Squad.Components.SquadMemberComponent>().ToList())
             {
@@ -210,6 +213,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 if (m.LeaderId != keeper.Id) continue;
                 var mt = world.GetComponent<Transform3DComponent>(e);
                 mt.Position += delta;
+                mt.Position.Y = ECS_Base.Mechanics.Terrain3D.Data.TerrainGround.Height(terrain, mt.Position) + .3f;
                 world.AddComponent(e, mt);
             }
         }

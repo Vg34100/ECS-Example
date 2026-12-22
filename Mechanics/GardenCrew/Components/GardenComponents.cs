@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.GardenCrew.Components
 {
-    public enum GardenScreen { Title, Playing, Paused, Settings, Controls, NestPanel, DaySummary, Win }
+    public enum GardenScreen { Title, Playing, Paused, Settings, Controls, NestPanel, DaySummary, Win, Map }
 
     /// <summary>The screen the game is on (one per world).</summary>
     public struct GardenFlowComponent
@@ -123,7 +123,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Components
         public Color Color;
     }
 
-    public enum SceneryLook { Hedge, Fence, Rock, Water, Pot, Path, Patch, Shed }
+    public enum SceneryLook { Hedge, Fence, Rock, Water, Pot, Path, Patch, Shed, Crate, Boundary }
 
     /// <summary>A creature of GARDEN CREW (look + drop). Behavior comes from shared Creatures3D components.</summary>
     public struct GardenCreatureComponent
