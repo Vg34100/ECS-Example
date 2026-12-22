@@ -18,6 +18,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     ///   flag:name          set a save flag (repeatable, e.g. flag:talked:elder needs no '@')
     ///   tile:X@Y           global tile of the area (open overworld)     time:N   play time so far, in minutes
     ///   ending             open the ending screen
+    ///   reveal[:N]         open map: uncover the fog (all, or the tiles left of column N)
     ///   bosshp:N           the room's boss starts at N% health (50 or less = its second phase)
     ///   gimmick:swap|heft|bind   turn a main-gimmick prototype on and start in its test area (unless area: is given)
     ///   plan:step+step...  what the bot does (see <see cref="TdPlaytestBot"/>)
@@ -38,6 +39,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public bool Applied;
         public Gimmicks.TdGimmick Gimmick;
         public int BossHealthPercent = -1;
+        public int Reveal = -1;
 
         public static TdScenario Parse(string text)
         {
@@ -68,6 +70,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     case "tutorial": s.Tutorial = true; break;
                     case "ending": s.Ending = true; break;
                     case "flag": s.Flags.Add(value); break;
+                    case "reveal": s.Reveal = value == "" ? int.MaxValue : Int(value); break;
                     case "bosshp": s.BossHealthPercent = Int(value); break;
                     case "gimmick":
                         s.Gimmick = Gimmicks.TdGimmickInfo.Parse(value);
@@ -165,6 +168,11 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 session.RoomEntrySpot = pos.Value;
                 session.AreaTitleTime = 0f;
                 ECS_Base.Mechanics.Camera.Systems.FollowCameraSystem.SnapAll(world);
+            }
+            if (scenario.Reveal > 0 && session.Seen != null)
+            {
+                session.Seen.Reveal(0, 0, Math.Min(session.Width, scenario.Reveal) * TdTiles.Size, session.Height * TdTiles.Size);
+                session.StoreSeen();
             }
             if (scenario.BossHealthPercent > 0)
                 foreach (var boss in world.Query<Components.TdBossComponent, ECS_Base.Mechanics.Stats.Components.StatsComponent>())

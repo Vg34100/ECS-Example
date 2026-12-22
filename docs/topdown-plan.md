@@ -102,3 +102,24 @@ RoomCamera (dungeons), PixelSlideMover, NavigationField, AI recipes, Combat, Sta
 - `BodyWeight/`: two-state weight (light/heavy) profile: speed, knockback, wind and plate rules; wind zones.
 - `Binding/`: vine links between bodies with mass classes; pull resolution (lighter to heavier, equal meet halfway,
   two anchors = a taut bridge), bridge walkability test.
+
+## Round 2 status (2026-12-22)
+- Done: open overworld (11 regions, map fog saved, ledges, river hook shortcut, region-blended ground), follow camera,
+  proximity spawns, save v2 migration; boss bar in the HUD band; ending time tested on the real path.
+- Gimmick labs (`gimmick:swap|heft|bind`, dev F5 cycles, GIMMICK = I / F / pad LB). Code: generic
+  `PositionSwap/`, `BodyWeight/` (light/heavy + `AirCurrentComponent`), `Binding/`; THORNVALE glue in
+  `TopDown/Gimmicks/` (props written into the grid with an underlay, plates `_` / heavy plates `Y` and gates `I`,
+  crumbling floor `&`, vine bridges `+`, totem `t`, crate `q`, boulder `Q`). Labs in `Data/TdWorld.Gimmicks.cs`
+  (`Prototype = true`: never saved, never linked).
+  - SWAP. Pro: one button, instantly readable, strong in combat (enemies end up dazed with their back to you).
+    Con: thin on its own; it needs many swappable things placed in each room.
+  - HEFT. Pro: changes how every room is read (water, wind, plates, guards) with no aiming. Con: toggling is a state
+    to remember, not an action; less expressive in fights.
+  - BIND. Pro: most systemic (any two things: bridges, pulls, slams, fills); the closest to a "make your own
+    solution" verb. Con: two throws per use, aiming both ends is fiddly at this camera size.
+- Dungeons: ROOTCELLAR 12 rooms (FUSE GALLERY: blasts flip switches; ROOT CACHE: heart piece), MIRE TEMPLE 11
+  (ISLAND CACHE: hook + seeds heart piece; MIRROR POOL: hook switch over water). Phase 2 at half health for both
+  bosses (beetle: 3 charges + telegraphed rubble; moth: marked dive + spore ring + grounded window).
+- Footage keys added: `tile:X@Y`, `time:N`, `gimmick:`, `bosshp:N`, `reveal[:N]`; bot verbs `to@X@Y[@timeout]`,
+  `gim`, `hold@DIR@s[@X@Y]`, `zap@s`.
+- Not done: wiring a gimmick into progression (waiting for the pick), a third dungeon (not this round), real art.
