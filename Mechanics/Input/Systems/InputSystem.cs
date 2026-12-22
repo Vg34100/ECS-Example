@@ -5,49 +5,73 @@ using ECS_Base.Mechanics.Input.Components;
 
 namespace ECS_Base.Mechanics.Input.Systems
 {
+    /// <summary>
+    /// Fills every <see cref="InputComponent"/> from the keyboard through an <see cref="InputBindingMap"/> (two slots
+    /// per action, rebindable). The default map is the old fixed layout: WASD/arrows, SPACE jump/shoot, J attack,
+    /// K block, L bomb. Pass your own map to rebind.
+    /// </summary>
     public class InputSystem
     {
+        public const string Left = "Left", Right = "Right", Up = "Up", Down = "Down", Jump = "Jump", Attack = "Attack",
+            Block = "Block", Bomb = "Bomb", Shoot = "Shoot";
+
+        private readonly InputBindingMap _bindings;
         private KeyboardState _previousKeyboardState;
+        private MouseState _previousMouseState;
+
+        public InputSystem(InputBindingMap bindings = null) { _bindings = bindings ?? CreateDefaultMap(); }
+
+        public InputBindingMap Bindings => _bindings;
+
+        /// <summary>The classic layout (what this system did before it took bindings).</summary>
+        public static InputBindingMap CreateDefaultMap() => new InputBindingMap()
+            .Define(Left, InputBinding.FromKey(Keys.Left), InputBinding.FromKey(Keys.A))
+            .Define(Right, InputBinding.FromKey(Keys.Right), InputBinding.FromKey(Keys.D))
+            .Define(Up, InputBinding.FromKey(Keys.Up), InputBinding.FromKey(Keys.W))
+            .Define(Down, InputBinding.FromKey(Keys.Down), InputBinding.FromKey(Keys.S))
+            .Define(Jump, InputBinding.FromKey(Keys.Space))
+            .Define(Attack, InputBinding.FromKey(Keys.J))
+            .Define(Block, InputBinding.FromKey(Keys.K))
+            .Define(Bomb, InputBinding.FromKey(Keys.L))
+            .Define(Shoot, InputBinding.FromKey(Keys.Space));
 
         public void Update(World world)
         {
             var keyboardState = InputDevices.Keyboard();
+            var mouseState = InputDevices.Mouse();
+            bool IsDown(string action) => _bindings.IsDown(action, keyboardState, mouseState);
+            bool Pressed(string action) => IsDown(action) && !_bindings.IsDown(action, _previousKeyboardState, _previousMouseState);
 
             foreach (var entity in world.Query<InputComponent>())
             {
                 var input = world.GetComponent<InputComponent>(entity);
 
-                // Horizontal movement
                 float horizontal = 0f;
-                if (keyboardState.IsKeyDown(Keys.Left) || keyboardState.IsKeyDown(Keys.A))
-                    horizontal -= 1f;
-                if (keyboardState.IsKeyDown(Keys.Right) || keyboardState.IsKeyDown(Keys.D))
-                    horizontal += 1f;
+                if (IsDown(Left)) horizontal -= 1f;
+                if (IsDown(Right)) horizontal += 1f;
 
-                // Vertical movement (for testing, not typical platformer)
+                // Vertical movement (top-down; platformers ignore it)
                 float vertical = 0f;
-                if (keyboardState.IsKeyDown(Keys.Up) || keyboardState.IsKeyDown(Keys.W))
-                    vertical -= 1f;
-                if (keyboardState.IsKeyDown(Keys.Down) || keyboardState.IsKeyDown(Keys.S))
-                    vertical += 1f;
+                if (IsDown(Up)) vertical -= 1f;
+                if (IsDown(Down)) vertical += 1f;
 
                 input.Movement = new Vector2(horizontal, vertical);
 
-                // Jump detection (pressed this frame but not last frame)
-                input.Jump = keyboardState.IsKeyDown(Keys.Space) && !_previousKeyboardState.IsKeyDown(Keys.Space);
-                input.JumpHeld = keyboardState.IsKeyDown(Keys.Space);
+                input.Jump = Pressed(Jump);
+                input.JumpHeld = IsDown(Jump);
 
                 // Top-down actions
-                input.Attack = keyboardState.IsKeyDown(Keys.J) && !_previousKeyboardState.IsKeyDown(Keys.J);
-                input.BlockHeld = keyboardState.IsKeyDown(Keys.K);
-                input.Block = keyboardState.IsKeyDown(Keys.K) && !_previousKeyboardState.IsKeyDown(Keys.K);
-                input.Bomb = keyboardState.IsKeyDown(Keys.L) && !_previousKeyboardState.IsKeyDown(Keys.L);
-                input.ShootHeld = keyboardState.IsKeyDown(Keys.Space);
+                input.Attack = Pressed(Attack);
+                input.BlockHeld = IsDown(Block);
+                input.Block = Pressed(Block);
+                input.Bomb = Pressed(Bomb);
+                input.ShootHeld = IsDown(Shoot);
 
                 world.AddComponent(entity, input);
             }
 
             _previousKeyboardState = keyboardState;
+            _previousMouseState = mouseState;
         }
     }
 }

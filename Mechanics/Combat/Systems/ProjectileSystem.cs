@@ -16,40 +16,48 @@ namespace ECS_Base.Mechanics.Combat.Systems
     /// </summary>
     public class ProjectileSystem
     {
-        private float _shootCooldown = 0f;
-        private const float SHOOT_DELAY = 0.3f; // Time between shots
+        private const float SHOOT_DELAY = 0.3f; // Time between shots, per shooter (ShooterStateComponent)
 
         public void Update(World world, float deltaTime)
         {
-            _shootCooldown -= deltaTime;
-
-            // Handle projectile shooting from player
-            foreach (var entity in world.GetEntities().ToList())
+            // Handle projectile shooting from each shooter (its own cooldown and aim)
+            foreach (var entity in world.Query<InputComponent, PositionComponent>().ToList())
             {
-                if (!world.TryGetComponent<InputComponent>(entity, out var input) ||
-                    !world.TryGetComponent<PositionComponent>(entity, out var position))
-                    continue;
+                var input = world.GetComponent<InputComponent>(entity);
+                var position = world.GetComponent<PositionComponent>(entity);
+                world.TryGetComponent<ShooterStateComponent>(entity, out var shooter);
+                shooter.Cooldown -= deltaTime;
 
-                // Shoot projectile
-                if (input.ShootHeld && _shootCooldown <= 0f)
+                // Aim = facing, locked on the first frame the shoot button is held (walk to strafe while holding it),
+                // not the walk direction: the shot no longer swings around with the movement keys.
+                if (!input.ShootHeld) shooter.AimLocked = false;
+                else if (!shooter.AimLocked)
                 {
+                    shooter.Aim = world.TryGetComponent<FacingComponent>(entity, out var facing) && facing.Direction.LengthSquared() > 0.01f
+                        ? facing.Direction : (input.Movement.LengthSquared() > 0.01f ? input.Movement : Vector2.UnitX);
+                    shooter.AimLocked = true;
+                }
+
+                if (input.ShootHeld && shooter.Cooldown <= 0f)
+                {
+                    bool hasAmmo = true;
                     if (world.TryGetComponent<ECS_Base.Mechanics.Progression.Components.AmmoComponent>(entity, out var ammo))
                     {
-                        if (ammo.Arrows <= 0)
-                            continue;
-
-                        ammo.Arrows -= 1;
-                        world.AddComponent(entity, ammo);
+                        if (ammo.Arrows <= 0) hasAmmo = false;
+                        else
+                        {
+                            ammo.Arrows -= 1;
+                            world.AddComponent(entity, ammo);
+                        }
                     }
-
-                    Vector2 shootDir = input.Movement;
-                    if (shootDir.LengthSquared() < 0.01f && world.TryGetComponent<ECS_Base.Mechanics.Movement.Components.FacingComponent>(entity, out var facing))
+                    if (hasAmmo)
                     {
-                        shootDir = facing.Direction;
+                        SpawnProjectile(world, position.Value, shooter.Aim);
+                        shooter.Cooldown = SHOOT_DELAY;
                     }
-                    SpawnProjectile(world, position.Value, shootDir);
-                    _shootCooldown = SHOOT_DELAY;
                 }
+                if (shooter.Cooldown < 0f) shooter.Cooldown = 0f;
+                world.AddComponent(entity, shooter);
             }
 
             // Update projectile lifetimes and check for wall collisions
@@ -128,7 +136,6 @@ namespace ECS_Base.Mechanics.Combat.Systems
             ));
             world.AddComponent(projectile, new SweptCollisionComponent()); // Use swept for fast projectiles!
 
-            Console.WriteLine($"Spawned projectile at {position} moving {direction}");
         }
     }
 }

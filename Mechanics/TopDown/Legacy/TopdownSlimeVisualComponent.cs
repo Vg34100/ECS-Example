@@ -1,4 +1,4 @@
-namespace ECS_Base.Mechanics.Rendering.Components
+namespace ECS_Base.Mechanics.TopDown.Legacy
 {
     /// <summary>
     /// Marks a top-down chaser enemy as using the slime sprite sheet.

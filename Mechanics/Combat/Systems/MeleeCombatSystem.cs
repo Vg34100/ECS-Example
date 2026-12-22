@@ -177,13 +177,12 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 // Apply knockback
                 if (attack.Knockback > 0 && world.TryGetComponent<VelocityComponent>(targetEntity, out var velocity))
                 {
-                    Vector2 knockbackDir = targetPos.Value - attackPosition;
-                    if (knockbackDir.LengthSquared() > 0)
-                    {
-                        knockbackDir.Normalize();
-                        velocity.Value += knockbackDir * attack.Knockback;
-                        world.AddComponent(targetEntity, velocity);
-                    }
+                    // Along the swing (away from the attacker): the hit box sits half a range in front of the attacker,
+                    // so "target minus box center" pointed back at the attacker for anything inside the near half.
+                    Vector2 knockbackDir = forward + right * MathHelper.Clamp(localX / Math.Max(1f, halfX), -1f, 1f) * 0.35f;
+                    knockbackDir.Normalize();
+                    velocity.Value += knockbackDir * attack.Knockback;
+                    world.AddComponent(targetEntity, velocity);
                 }
             }
 

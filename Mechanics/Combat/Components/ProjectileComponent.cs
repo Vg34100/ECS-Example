@@ -31,3 +31,14 @@ namespace ECS_Base.Mechanics.Combat.Components
         }
     }
 }
+
+namespace ECS_Base.Mechanics.Combat.Components
+{
+    /// <summary>Per-shooter state of <see cref="Systems.ProjectileSystem"/>: shot cooldown and the aim locked while shoot is held.</summary>
+    public struct ShooterStateComponent
+    {
+        public float Cooldown;
+        public Microsoft.Xna.Framework.Vector2 Aim;
+        public bool AimLocked;
+    }
+}

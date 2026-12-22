@@ -28,7 +28,7 @@ namespace ECS_Base.GameConfigs
                 "dig-dive" => new DigDemoConfig(ECS_Base.Mechanics.Dig.Data.DigMode.Dive),
                 "dig-contract" => new DigDemoConfig(ECS_Base.Mechanics.Dig.Data.DigMode.Contract),
                 "platform" => new PlatformerPrototypeConfig(),
-                "topdown" => new TopDownShooterConfig(),
+                "topdown" => new LegacyTopDownShooterConfig(),
                 "hike" => new HikeConfig(),
                 "short-hike" => new HikeConfig(),
 
@@ -65,6 +65,7 @@ namespace ECS_Base.GameConfigs
                 // Legacy & Archived Demos
                 "legacy-topdown" => new LegacyTopDownDemo(),
                 "topdown-old" => new LegacyTopDownDemo(),
+                "legacy-topdown-shooter" => new LegacyTopDownShooterConfig(),
 
                 "legacy-platformer-prog" => new LegacyPlatformerProgConfig(),
                 "platformer-prog" => new LegacyPlatformerProgConfig(),
