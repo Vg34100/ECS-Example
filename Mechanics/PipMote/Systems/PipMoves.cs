@@ -1,3 +1,4 @@
+using System;
 using ECS_Base.Mechanics.Companion.Components;
 using ECS_Base.Mechanics.PipMote.Data;
 using ECS_Base.Mechanics.SideScroller.Components;
@@ -17,6 +18,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public static bool CanCatch(in SideScrollerBodyComponent body, in SideScrollerMovesComponent moves, in CompanionComponent mote)
         {
             if (moves.State != SideScrollerMoveState.Dive || !mote.IsThrown) return false;
+            if (moves.AirRefreshes >= PipTuning.CatchesPerAir) return false;
             if (mote.State == CompanionState.Outbound && mote.Travelled < PipTuning.CatchMinTravel) return false;
             return Vector2.Distance(body.Center, mote.Position) <= PipTuning.CatchRadius;
         }
@@ -31,6 +33,21 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             mote.Cooldown = 0.08f;
             SideScrollerMoves.RefreshDive(ref body, ref moves, m);
             return true;
+        }
+
+        /// <summary>
+        /// The tile a thrown Mote bounced off: marches from its last free position along the throw until the first solid
+        /// pixel (up to 12 px). Used by the game and the level solver, so a throw at cracked rock always hits it.
+        /// </summary>
+        public static Point HitTile(Vector2 position, Vector2 direction, Func<int, int, bool> isSolid)
+        {
+            for (float d = 1f; d <= 12f; d += 1f)
+            {
+                var p = position + direction * d;
+                if (isSolid((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y))) return new Point((int)MathF.Floor(p.X / 16f), (int)MathF.Floor(p.Y / 16f));
+            }
+            var q = position + direction * 7f;
+            return new Point((int)MathF.Floor(q.X / 16f), (int)MathF.Floor(q.Y / 16f));
         }
     }
 }

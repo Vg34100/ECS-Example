@@ -35,6 +35,8 @@ namespace ECS_Base.Mechanics.SideScroller.Components
         public float Time;
         /// <summary>True once the dive was used in this air time (reset on landing, wall jump or a refresh).</summary>
         public bool DiveUsed;
+        /// <summary>Dive refreshes in this air time (reset on landing); games can cap them.</summary>
+        public int AirRefreshes;
         /// <summary>Direction of the current dive / slide (-1 / +1).</summary>
         public int Direction;
         public float HopBufferTimer;

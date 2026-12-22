@@ -73,8 +73,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             // It just bounced off terrain: hit whatever block is there.
             if (_ctx.MoteBefore == CompanionState.Outbound && c.State == CompanionState.Returning && c.Travelled < c.Range - 1f)
             {
-                var probe = c.Position + c.AimDirection * 7f;
-                var tile = new Point((int)MathF.Floor(probe.X / 16f), (int)MathF.Floor(probe.Y / 16f));
+                var grid = _ctx.Level.Map.Grid();
+                var tile = PipMoves.HitTile(c.Position, c.AimDirection, (x, y) => grid.IsSolid(x, y));
                 if (PipBlocks.Bump(world, _ctx, tile, fromMote: true)) PipWorld.Burst(world, c.Position, new Color(250, 250, 170), 6, 70f, 0.3f, 0f);
                 else _ctx.Audio.Play(PipSound.MoteHit, 0.5f);
             }

@@ -93,12 +93,14 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
             }
             moves.DivePressed = false;
             moves.PoundPressed = false;
+            if (body.Grounded) moves.AirRefreshes = 0;
         }
 
         /// <summary>Gives the dive back in mid-air with a small pop up (a game calls it when the body catches its thrown partner, bounces...).</summary>
         public static void RefreshDive(ref SideScrollerBodyComponent body, ref SideScrollerMovesComponent moves, in SideScrollerMoveTuning m)
         {
             moves.DiveUsed = false;
+            moves.AirRefreshes++;
             if (moves.State == SideScrollerMoveState.Dive) Enter(ref moves, SideScrollerMoveState.None);
             body.Velocity.Y = Math.Min(body.Velocity.Y, -m.RefreshPopSpeed);
             body.Rising = false;
