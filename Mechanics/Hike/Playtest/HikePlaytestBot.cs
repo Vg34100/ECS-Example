@@ -1,198 +1,336 @@
 using System;
 using System.Collections.Generic;
-using ECS_Base.Mechanics.Collision.Components;
+using System.Linq;
 using ECS_Base.Mechanics.Core;
-using ECS_Base.Mechanics.Dialogue.Components;
+using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
-using ECS_Base.Mechanics.Input.Components;
-using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.Hike.Systems;
 using ECS_Base.Mechanics.Playtest;
-using ECS_Base.Mechanics.PlayerController.Components;
-using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.PixelPlatformer.Components;
+using ECS_Base.Mechanics.PixelPlatformer.Data;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
 namespace ECS_Base.Mechanics.Hike.Playtest
 {
     /// <summary>
-    /// Footage-only bot for the <c>hike</c> test mountain: confirms the main menu, walks up the hill to Ranger
-    /// Barnaby and reads his lines, surfs down the slope, triple-jumps onto the climbing ledge, climbs the wall and
-    /// vaults the top, glides off the far side, air-dashes, and ground-pounds the crates. Steps time out so a missed
-    /// beat never stalls the clip. Not a balance or AI test.
+    /// Footage bot. "tour" (default) plays the trailer beats in order: title, beach + Odo, bonk, climb, shop, glide up the
+    /// updraft, pound, dash, swim, fishing, map, summit + ending. "beat-&lt;name&gt;" plays one beat; "shell" tours the
+    /// menus. Each beat sets itself up (warp + gear) so a run never depends on the bot's platforming.
+    /// Logs "[hike-beat] name" to stdout.
     /// </summary>
     public sealed class HikePlaytestBot : IPlaytestBot
     {
-        private readonly BotKeyPresses _jump = new BotKeyPresses(Keys.Space);
-        private readonly BotKeyPresses _talk = new BotKeyPresses(Keys.E);
-        private readonly BotKeyPresses _dash = new BotKeyPresses(Keys.J);
-        private readonly BotKeyPresses _pound = new BotKeyPresses(Keys.S);
-        private readonly BotKeyPresses _enter = new BotKeyPresses(Keys.Enter);
-        private readonly List<(string Name, float Timeout, Func<Ctx, bool> Run)> _steps;
-        private int _step;
-        private float _stepStart, _nextLog, _stuck;
-        private Vector2 _lastPos;
-        private bool _acted;
+        private sealed class Beat
+        {
+            public string Name;
+            public float Seconds;
+            public Action<World, HikeGame> Setup;
+            public Action<Ctx> Drive;
+        }
 
-        private struct Ctx
+        private sealed class Ctx
         {
             public World World;
-            public float Time, StepTime;
-            public Vector2 Pos, Vel;
-            public bool Grounded, Climbing, Gliding;
-            public float Stamina;
+            public HikeGame Game;
             public BotInput Input;
-        }
-
-        public HikePlaytestBot()
-        {
-            _steps = new List<(string, float, Func<Ctx, bool>)>
+            public float T, Dt;
+            public void Hold(string action, bool down = true) => Input.Hold(Game.Controls.Bindings, action, down);
+            /// <summary>Pulses an action: down for <paramref name="on"/> s every <paramref name="period"/> s.</summary>
+            public void Pulse(string action, float period, float on = .08f, float offset = 0f)
             {
-                ("menu", 3f, c =>
-                {
-                    if (HikeGameState.CurrentMode != HikeGameMode.MainMenu) return true;
-                    if (!_acted && c.StepTime > 0.5f) { _enter.Press(c.Time, 0.15f); _acted = true; }
-                    return false;
-                }),
-                ("settle", 0.5f, c => false),
-                // The avatar spawns under the hill: hop onto the low ledge at the slope's foot, then walk up it.
-                ("to-foot", 3f, c => WalkTo(c, 190f)),
-                ("hop-foot", 1.5f, c =>
-                {
-                    if (!_acted && c.Grounded) { _jump.Press(c.Time, 0.3f); _acted = true; }
-                    if (_acted) c.Input.Hold(Keys.D, c.Pos.X < 330f);
-                    return _acted && c.StepTime > 0.3f && c.Grounded;
-                }),
-                ("up-hill", 6f, c => WalkTo(c, -405f)),
-                ("talk", 4.2f, c =>
-                {
-                    if (!_acted) { _talk.Press(c.Time, 0.08f); _talk.Press(c.Time + 1.4f, 0.08f); _talk.Press(c.Time + 2.8f, 0.08f); _acted = true; }
-                    return false;
-                }),
-                ("surf", 4f, c =>
-                {
-                    c.Input.Hold(Keys.D, true);
-                    if (c.StepTime > 0.3f) c.Input.Hold(Keys.S, true);
-                    return c.Pos.X > 330f && c.Grounded;
-                }),
-                ("brake", 3f, c => c.Grounded && Math.Abs(c.Vel.X) < 30f && c.StepTime > 0.3f),
-                ("to-ledge", 3f, c => WalkTo(c, 545f)),
-                ("triple-jump", 2.5f, c =>
-                {
-                    if (!_acted && c.Grounded) { _jump.Chain(c.Time, 3, 0.22f, 0.06f); _acted = true; }
-                    // Drift onto the ledge only once the feet are above it.
-                    if (_acted && c.Pos.Y + 32f < 515f && c.Pos.X < 640f) c.Input.Hold(Keys.D, true);
-                    return _acted && c.StepTime > 0.4f && c.Grounded;
-                }),
-                ("climb", 6f, c =>
-                {
-                    if (c.Pos.X > 760f) return c.Grounded; // over the top (or overshot): just land
-                    c.Input.Hold(Keys.D, true);
-                    if (c.Pos.X > 690f || c.Climbing) c.Input.Hold(Keys.W, true);
-                    if (c.Grounded && c.Pos.X > 690f && !c.Climbing && !_jump.Busy(c.Time) && c.Pos.Y > 400f) _jump.Press(c.Time, 0.15f);
-                    return c.Pos.Y < 215f && c.Grounded;
-                }),
-                ("rest", 1.0f, c => false),
-                ("run-top", 2.5f, c => WalkTo(c, 935f)),
-                ("dash-glide", 6f, c =>
-                {
-                    // Jump off the top, air-dash, then hold jump to glide down toward the crates.
-                    c.Input.Hold(Keys.D, c.Pos.X < 1560f);
-                    if (!_acted && c.Grounded) { _jump.Press(c.Time, 0.2f); _dash.Press(c.Time + 0.3f, 0.06f); _acted = true; }
-                    if (_acted && c.StepTime > 0.65f) c.Input.Hold(Keys.Space, true);
-                    return _acted && c.StepTime > 0.8f && c.Grounded;
-                }),
-                ("to-crates", 4f, c => (c.Grounded && c.Pos.Y < 500f) || WalkTo(c, 1640f)), // landed on the crate ledge already?
-                ("crate-ledge", 2.5f, c =>
-                {
-                    if (!_acted && c.Grounded && c.Pos.Y < 500f) return true;
-                    if (!_acted && c.Grounded) { _jump.Chain(c.Time, 3, 0.22f, 0.06f); _acted = true; }
-                    if (_acted && c.Pos.Y + 32f < 515f && c.Pos.X < 1730f) c.Input.Hold(Keys.D, true);
-                    return _acted && c.StepTime > 0.4f && c.Grounded;
-                }),
-                ("pound", 2.5f, c => Pound(c, 1760f, 1832f)),
-                ("pound-2", 2.5f, c => Pound(c, 1760f, 1880f)),
-                ("to-edge", 3f, c => WalkTo(c, 2010f)),
-                ("leap-glide", 5f, c =>
-                {
-                    c.Input.Hold(Keys.D, true);
-                    if (!_acted && c.Grounded) { _jump.Chain(c.Time, 3, 0.22f, 0.06f); _acted = true; }
-                    if (_acted && c.StepTime > 0.9f) c.Input.Hold(Keys.Space, true);
-                    return _acted && c.StepTime > 1.0f && c.Grounded;
-                }),
-                ("end", 99f, c => false),
-            };
+                if (T < offset) return;
+                if ((T - offset) % period < on) Hold(action);
+            }
+            public PixelBodyComponent Body => Game.PlayerBody;
+            public PixelPlatformerComponent Motor => World.GetComponent<PixelPlatformerComponent>(Game.Player);
         }
 
-        public void Step(World world, float time, float deltaTime, BotInput input)
+        private readonly List<Beat> _beats;
+        private readonly HikeScenario _scenario;
+        private int _index = -1;
+        private float _beatStart;
+        private World _world;
+        private bool _waitingForPlay;
+
+        public HikePlaytestBot(string name, HikeScenario scenario)
+        {
+            _scenario = scenario ?? new HikeScenario();
+            var all = AllBeats();
+            name = (name ?? "tour").ToLowerInvariant();
+            if (name.StartsWith("beat-"))
+            {
+                string wanted = name.Substring(5);
+                _beats = all.Where(b => b.Name == wanted).ToList();
+                if (_beats.Count == 0) _beats = all;
+            }
+            else if (name == "shell") _beats = ShellBeats();
+            else if (name == "free") _beats = new List<Beat> { new Beat { Name = "free", Seconds = 9999f, Drive = c => { } } };
+            else _beats = all;
+            // A single beat (or a scenario) starts in play: skip the title.
+            _waitingForPlay = _beats.Count > 0 && _beats[0].Name != "title";
+        }
+
+        public void Step(World world, float time, float dt, BotInput input)
         {
             input.ReleaseAll();
-            var c = new Ctx { World = world, Time = time, StepTime = time - _stepStart, Input = input };
+            var game = HikeGame.Of(world);
+            if (game == null) return;
+            bool newWorld = world != _world;
+            _world = world;
 
-            Entity player = null;
-            foreach (var e in world.Query<PlayerComponent, InputComponent, PositionComponent>()) { player = e; break; }
-            if (player != null)
+            if (_index < 0 || (_index < _beats.Count && time - _beatStart >= _beats[_index].Seconds && !_waitingForPlay))
             {
-                c.Pos = world.GetComponent<PositionComponent>(player).Value;
-                c.Vel = world.TryGetComponent<VelocityComponent>(player, out var v) ? v.Value : Vector2.Zero;
-                c.Grounded = world.TryGetComponent<GroundedComponent>(player, out var g) && g.IsGrounded;
-                c.Climbing = world.TryGetComponent<WallClimbComponent>(player, out var wc) && wc.IsClimbing;
-                c.Gliding = world.TryGetComponent<GlidingComponent>(player, out var gl) && gl.IsGliding;
-                c.Stamina = world.TryGetComponent<StaminaComponent>(player, out var st) ? st.CurrentStamina : 0f;
+                if (_index + 1 >= _beats.Count) { _index = _beats.Count; return; }
+                _index++;
+                _beatStart = time;
+                _waitingForPlay = _beats[_index].Name != "title" && !game.HasPlayer;
+                if (!_waitingForPlay) Enter(world, game);
             }
+            if (_index >= _beats.Count) return;
 
-            if (time >= _nextLog)
+            if (_waitingForPlay)
             {
-                _nextLog = time + 0.5f;
-                bool talking = false;
-                foreach (var d in world.Query<DialogueComponent>()) talking |= world.GetComponent<DialogueComponent>(d).IsActive;
-                Console.WriteLine($"[hike-bot] t={time:0.0} step={(_step < _steps.Count ? _steps[_step].Name : "done")} pos=({c.Pos.X:0},{c.Pos.Y:0}) vel=({c.Vel.X:0},{c.Vel.Y:0}) ground={c.Grounded} climb={c.Climbing} glide={c.Gliding} stam={c.Stamina:0.0} talk={talking}");
+                // The world is rebuilding into play (title -> NEW GAME): set the beat up once the player exists.
+                if (game.HasPlayer && game.Mode == HikeMode.Play) { _waitingForPlay = false; _beatStart = time; Enter(world, game); }
+                else if (game.Mode == HikeMode.Title) TitleToNewGame(game, input, time);
+                return;
             }
+            _ = newWorld;
+            var beat = _beats[_index];
+            beat.Drive?.Invoke(new Ctx { World = world, Game = game, Input = input, T = time - _beatStart, Dt = dt });
+        }
 
-            if (_step < _steps.Count && (player != null || _step == 0))
+        private void Enter(World world, HikeGame game)
+        {
+            var beat = _beats[_index];
+            Console.WriteLine($"[hike-beat] {beat.Name}");
+            if (beat.Name != "title" && game.HasPlayer)
             {
-                var (name, timeout, run) = _steps[_step];
-                if (run(c) || c.StepTime >= timeout)
+                if (game.Mode != HikeMode.Play) game.SetMode(HikeMode.Play);
+                if (beat.Name != "beach") HikeCheats.SkipTutorial(world, game);
+            }
+            beat.Setup?.Invoke(world, game);
+        }
+
+        private static void TitleToNewGame(HikeGame game, BotInput input, float time)
+        {
+            if (game.ModeTime < 1f) return;
+            var items = HikeFlowSystem.TitleItems(game);
+            int target = items.IndexOf("NEW GAME");
+            if ((int)(time * 10f) % 3 != 0) return;
+            if (game.MenuIndex < target) input.Hold(Keys.S, true);
+            else if (game.MenuIndex > target) input.Hold(Keys.W, true);
+            else input.Hold(Keys.Enter, true);
+        }
+
+        // ------------------------------------------------------------------ beats
+
+        private List<Beat> AllBeats() => new List<Beat>
+        {
+            new Beat
+            {
+                Name = "title", Seconds = 6.5f,
+                Drive = c => { if (c.T > 5.6f) TitleToNewGame(c.Game, c.Input, c.T); },
+            },
+            new Beat
+            {
+                Name = "beach", Seconds = 12f,
+                Drive = c =>
                 {
-                    if (c.StepTime >= timeout && timeout < 90f) Console.WriteLine($"[hike-bot] step {name} timed out at t={time:0.0}");
-                    _step++;
-                    _stepStart = time;
-                    _acted = false;
-                    _stuck = 0f;
-                }
-            }
-            _lastPos = c.Pos;
-
-            _jump.Apply(time, input);
-            _talk.Apply(time, input);
-            _dash.Apply(time, input);
-            _pound.Apply(time, input);
-            _enter.Apply(time, input);
-        }
-
-        /// <summary>From <paramref name="fromX"/>, jumps toward <paramref name="crateX"/> and slams down on it.</summary>
-        private bool Pound(Ctx c, float fromX, float crateX)
-        {
-            if (!_acted)
+                    // Walk to Odo with two hops, talk, read the lines.
+                    var odo = HikeCheats.Spot(c.Game, "odo") ?? Vector2.Zero;
+                    bool there = c.Body.Feet.X >= odo.X - 4f;
+                    if (c.Game.Mode == HikeMode.Play && !there && c.T > .8f) c.Hold(HikeControls.Right);
+                    if (c.T > 1.4f && c.T < 1.6f || c.T > 2.4f && c.T < 2.7f) c.Hold(HikeControls.Jump);
+                    if (there || c.Game.Mode == HikeMode.Dialogue) c.Pulse(HikeControls.Talk, .9f, .08f);
+                },
+            },
+            new Beat
             {
-                if (Math.Abs(c.Pos.X - fromX) > 8f) { c.Input.Hold(c.Pos.X < fromX ? Keys.D : Keys.A, true); return false; }
-                if (!c.Grounded) return false;
-                _jump.Press(c.Time, 0.3f);
-                _acted = true;
-            }
-            if (c.StepTime < 0.5f && c.Pos.X < crateX) c.Input.Hold(Keys.D, true);
-            if (c.StepTime >= 0.5f && !_pound.Busy(c.Time) && !c.Grounded && c.StepTime < 0.6f) _pound.Press(c.Time, 0.08f);
-            return c.StepTime > 1.0f && c.Grounded;
-        }
+                Name = "bonk", Seconds = 5f,
+                Setup = (w, g) => { HikeCheats.Warp(w, g, "nettle"); },
+                Drive = c =>
+                {
+                    var beetle = NearestCritter(c, HikeCritterKind.Beetle);
+                    if (beetle.HasValue)
+                    {
+                        float dx = beetle.Value.X - c.Body.Center.X;
+                        if (Math.Abs(dx) > 18f) c.Hold(dx > 0 ? HikeControls.Right : HikeControls.Left);
+                        else c.Pulse(HikeControls.Bonk, .35f, .08f);
+                    }
+                },
+            },
+            new Beat
+            {
+                Name = "climb", Seconds = 10f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Climb); HikeCheats.Warp(w, g, "face"); },
+                Drive = c =>
+                {
+                    if (c.T < .4f) return;
+                    // Like a player: catch your breath on each ledge, then hop onto the next wall and climb.
+                    var stamina = c.World.GetComponent<ECS_Base.Mechanics.Stats.Components.StaminaComponent>(c.Game.Player);
+                    bool onGround = c.Body.Grounded && c.Motor.State == PlatformerState.Normal;
+                    if (onGround && stamina.CurrentStamina < stamina.TotalMaxStamina - .05f) return;
+                    c.Hold(HikeControls.Right);
+                    c.Hold(HikeControls.Up);
+                    if (onGround) c.Pulse(HikeControls.Jump, .5f, .12f);
+                },
+            },
+            new Beat
+            {
+                Name = "shop", Seconds = 6f,
+                Setup = (w, g) => { g.Progress.Coins = Math.Max(g.Progress.Coins, 60); HikeCheats.Warp(w, g, "marla"); },
+                Drive = c =>
+                {
+                    if (c.T > .6f && c.T < .7f) c.Hold(HikeControls.Talk);
+                    if (c.Game.Mode == HikeMode.Dialogue) c.Pulse(HikeControls.Talk, .7f, .08f, 1f);
+                    if (c.Game.Mode == HikeMode.Shop)
+                    {
+                        if (c.T % 1.2f < .08f) c.Input.Hold(Keys.S, true);
+                        if (c.T > 4.4f && c.T < 4.5f) c.Input.Hold(Keys.Enter, true);
+                        if (c.T > 5.5f) c.Input.Hold(Keys.Escape, true);
+                    }
+                },
+            },
+            new Beat
+            {
+                Name = "glide", Seconds = 10f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Glide); HikeCheats.Warp(w, g, "updraft"); },
+                Drive = c =>
+                {
+                    if (c.T < .5f) return;
+                    var b = c.Body;
+                    // Run off into the updraft, glide (hold jump), drift right onto the terrace once above it.
+                    bool aboveTerrace = b.Feet.Y < 19 * 32 - 30;
+                    if (b.Feet.X < 58 * 32 || aboveTerrace) c.Hold(HikeControls.Right);
+                    if (c.T > .9f) c.Hold(HikeControls.Jump);
+                    if (b.Grounded && c.T > 2f && b.Feet.Y < 19 * 32 + 4) c.Input.ReleaseAll();
+                },
+            },
+            new Beat
+            {
+                Name = "pound", Seconds = 4.5f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Pound); HikeCheats.Warp(w, g, "crack"); },
+                Drive = c =>
+                {
+                    if (c.T > .6f && c.T < .8f) c.Hold(HikeControls.Jump);
+                    if (c.T > 1.05f && c.T < 1.25f) { c.Hold(HikeControls.Down); }
+                    if (c.T > 1.1f && c.T < 1.2f) c.Hold(HikeControls.Jump);
+                },
+            },
+            new Beat
+            {
+                Name = "dash", Seconds = 4.5f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Dash); HikeCheats.Warp(w, g, "hollow"); },
+                Drive = c =>
+                {
+                    if (c.T > .4f && c.T < 3.2f) c.Hold(HikeControls.Right);
+                    if (c.T > .9f && c.T < 1f || c.T > 1.7f && c.T < 1.8f) c.Hold(HikeControls.Dash);
+                },
+            },
+            new Beat
+            {
+                Name = "swim", Seconds = 6f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.Swim); HikeCheats.Warp(w, g, "sea", -1); },
+                Drive = c =>
+                {
+                    c.Hold(HikeControls.Left);
+                    if (c.T > 1.5f && c.T < 3f) c.Hold(HikeControls.Down);
+                    if (c.T > 3.6f) c.Hold(HikeControls.Up);
+                },
+            },
+            new Beat
+            {
+                Name = "fish", Seconds = 9f,
+                Setup = (w, g) => { HikeCheats.Warp(w, g, "ferris", 1); HikeFlowSystem.StartFishing(g); },
+                Drive = c =>
+                {
+                    // Press when the needle crosses the middle of the zone; reel in again after each result.
+                    var n = c.Game.Needle;
+                    if (c.Game.Mode != HikeMode.Fishing) return;
+                    if (c.Game.FishPhase == 1 && Math.Abs(n.Position - n.ZoneCenter) < n.ZoneWidth * .2f) c.Hold(HikeControls.Jump);
+                    if (c.Game.FishPhase == 2 && c.Game.ModeTime % 2f < .1f) c.Hold(HikeControls.Jump);
+                    if (c.T > 8.6f) c.Input.Hold(Keys.Escape, true);
+                },
+            },
+            new Beat
+            {
+                Name = "map", Seconds = 5f,
+                Setup = (w, g) => { g.Discovery.RevealAll(); HikeCheats.Warp(w, g, "forest"); HikeCheats.Warp(w, g, HikeCheats.Spot(g, "forest").Value + new Vector2(60, 0)); g.Progress.Campfires.UnionWith(g.Terrain.Markers.Where(m => m.Kind == HikeMarker.Bench).Select(m => m.Id)); },
+                Drive = c =>
+                {
+                    if (c.T > .5f && c.T < .6f) c.Hold(HikeControls.Map);
+                    if (c.T > 4.6f && c.T < 4.7f) c.Hold(HikeControls.Map);
+                },
+            },
+            new Beat
+            {
+                Name = "summit", Seconds = 32f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, MoveAbility.All); HikeCheats.SetSeeds(w, g, 4); HikeCheats.Warp(w, g, "chimney"); },
+                Drive = c =>
+                {
+                    if (c.Game.Mode != HikeMode.Play) return;
+                    var b = c.Body;
+                    var summit = HikeCheats.Spot(c.Game, "summit") ?? Vector2.Zero;
+                    if (b.Feet.Y > 9 * 32 + 2)
+                    {
+                        // Up the chimney on the right wall.
+                        c.Hold(HikeControls.Right);
+                        c.Hold(HikeControls.Up);
+                        if (c.T > .4f && c.T < .55f) c.Hold(HikeControls.Jump);
+                    }
+                    else
+                    {
+                        // Out on top: walk up the peak slope to the cairn, hop over bumps.
+                        c.Hold(b.Feet.X < summit.X + 20 ? HikeControls.Right : HikeControls.Left);
+                        c.Pulse(HikeControls.Jump, .9f, .2f);
+                    }
+                },
+            },
+        };
 
-        /// <summary>Walks toward <paramref name="x"/>; hops (with air jumps) when it stops making progress.</summary>
-        private bool WalkTo(Ctx c, float x)
+        private List<Beat> ShellBeats() => new List<Beat>
         {
-            float dx = x - c.Pos.X;
-            if (Math.Abs(dx) < 10f) return true;
-            c.Input.Hold(dx < 0 ? Keys.A : Keys.D, true);
-            if (Math.Abs(c.Pos.X - _lastPos.X) < 0.3f) _stuck += 1f / 60f; else _stuck = 0f;
-            if (_stuck > 0.3f && c.Grounded && !_jump.Busy(c.Time)) { _jump.Chain(c.Time, 2, 0.22f, 0.06f); _stuck = 0f; }
-            return false;
+            new Beat { Name = "title", Seconds = 3f },
+            new Beat
+            {
+                Name = "settings", Seconds = 5f,
+                Setup = (w, g) => { g.SettingsReturn = HikeMode.Title; g.SetMode(HikeMode.Settings); },
+                Drive = c =>
+                {
+                    if (c.T % 1f < .08f && c.T < 3f) c.Input.Hold(Keys.S, true);
+                    if (c.T > 3.2f && c.T < 3.3f) c.Input.Hold(Keys.D, true);
+                    if (c.T > 4.7f) c.Input.Hold(Keys.Escape, true);
+                },
+            },
+            new Beat { Name = "title2", Seconds = 4f, Drive = c => TitleToNewGame(c.Game, c.Input, c.T) },
+            new Beat
+            {
+                Name = "pause", Seconds = 4f,
+                Drive = c => { if (c.T > 1f && c.T < 1.1f) c.Hold(HikeControls.Pause); if (c.T > 2f && c.T % .6f < .08f) c.Input.Hold(Keys.S, true); },
+            },
+            new Beat
+            {
+                Name = "controls", Seconds = 5f,
+                Setup = (w, g) => { g.SettingsReturn = HikeMode.Pause; g.SetMode(HikeMode.Controls); },
+                Drive = c => { if (c.T % .7f < .08f && c.T < 4f) c.Input.Hold(Keys.S, true); },
+            },
+        };
+
+        private static Vector2? NearestCritter(Ctx c, HikeCritterKind kind)
+        {
+            Vector2? best = null;
+            float bestD = 400f;
+            foreach (var e in c.World.Query<HikeCritterComponent, PixelBodyComponent>())
+            {
+                var critter = c.World.GetComponent<HikeCritterComponent>(e);
+                if (critter.Dead || critter.Kind != kind) continue;
+                var p = c.World.GetComponent<PixelBodyComponent>(e).Center;
+                float d = Vector2.Distance(p, c.Body.Center);
+                if (d < bestD) { bestD = d; best = p; }
+            }
+            return best;
         }
     }
 }

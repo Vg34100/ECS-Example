@@ -1,0 +1,53 @@
+using ECS_Base.Mechanics.PixelPlatformer.Data;
+using ECS_Base.Mechanics.PixelTerrain.Data;
+
+namespace ECS_Base.Mechanics.Hike.Data
+{
+    /// <summary>Highpine's numbers in one place (pixels, seconds, coins).</summary>
+    public static class HikeTuning
+    {
+        public const float Zoom = 2f;
+        public const int StartSegments = 2;
+        public const float StaminaPerSegment = 1f;
+        public const float StaminaRecharge = 2.2f;
+        /// <summary>A climb-jump costs this much stamina (so bouncing between two walls is not free height).</summary>
+        public const float ClimbJumpCost = .35f;
+
+        public static readonly PixelHitbox HeroBox = new PixelHitbox(12, 20, 2, 2);
+
+        public static PlatformerTuning Hero
+        {
+            get
+            {
+                var t = PlatformerTuning.Default;
+                t.ClimbJumpY = 200f;
+                return t;
+            }
+        }
+
+        // Bonk (light combat).
+        public const float BonkReach = 20f;
+        public const float BonkHeight = 18f;
+        public const float BonkTime = .18f;
+        public const float BonkCooldown = .28f;
+        public const float StompBounce = 260f;
+        public const float HurtKnockbackX = 170f, HurtKnockbackY = 190f, HurtInvulnerable = 1f;
+        public const int CritterCoinDrop = 2;
+        public const float CritterRespawn = 40f;
+
+        // Interaction.
+        public const float TalkRange = 34f;
+        public const float PickupRange = 14f;
+        public const float CampfireRange = 26f;
+
+        // Shop.
+        public const int ClawsPrice = 25, SeedPrice = 40, CompassPrice = 30;
+
+        // Minigames.
+        public const float RaceLimit = 20f, RaceCountdown = 3f, RaceKipSeconds = 15.5f;
+        public const int FishNeeded = 3, FishCoins = 5;
+
+        // Camera.
+        public const float CameraFollow = 7f, CameraLookAhead = 40f, CameraLookUp = 30f;
+    }
+}

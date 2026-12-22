@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using ECS_Base.Mechanics.Audio.Music;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Hike.Components;
+using ECS_Base.Mechanics.Hike.Data;
+using ECS_Base.Mechanics.Tutorial.Data;
+using ECS_Base.Mechanics.Tutorial.Systems;
+
+namespace ECS_Base.Mechanics.Hike.Systems
+{
+    /// <summary>What the next world should be: the title backdrop, a fresh game, or the saved game.</summary>
+    public enum HikeStart : byte { Title, NewGame, Continue }
+
+    /// <summary>Builds a Highpine world (no rendering, no devices: tests call it directly).</summary>
+    public static class HikeSession
+    {
+        public static HikeGame Build(World world, IHikeStore store, HikeStart start, HikeSettings settings = null)
+        {
+            settings ??= store?.LoadSettings() ?? new HikeSettings();
+            HikeProgress progress = start switch
+            {
+                HikeStart.Continue => store?.LoadProgress() ?? new HikeProgress(),
+                HikeStart.NewGame => new HikeProgress(),
+                _ => store?.HasSave == true ? store.LoadProgress() ?? new HikeProgress() : new HikeProgress(),
+            };
+            if (start == HikeStart.NewGame) { store?.DeleteProgress(); progress.Set(HikeFlags.Started); }
+
+            var terrain = HikeTerrain.CreateIsland();
+            var game = new HikeGame(world, terrain, progress, store, settings);
+            var holder = world.CreateEntity();
+            world.AddComponent(holder, new HikeGameComponent(game));
+            HikeWorldBuilder.Populate(world, game);
+
+            if (start == HikeStart.Title)
+            {
+                game.SetMode(HikeMode.Title);
+                return game;
+            }
+            HikeWorldBuilder.SpawnPlayer(world, game, HikeWorldBuilder.WakePoint(game));
+            game.SetMode(HikeMode.Play);
+            game.Fade = 1f;
+            if (!progress.Has(HikeFlags.TutorialDone)) TutorialSequenceSystem.Start(world);
+            if (start == HikeStart.NewGame) game.Save();
+            return game;
+        }
+
+        /// <summary>The music player (one per process; tracks render on worker threads at first use).</summary>
+        public static ProceduralMusicPlayer Music
+        {
+            get
+            {
+                if (_music == null)
+                {
+                    _music = new ProceduralMusicPlayer { CrossfadeSeconds = 2.5f, StemFadeSeconds = 2f };
+                    _music.LoadAsync(HikeMusic.All);
+                }
+                return _music;
+            }
+        }
+        private static ProceduralMusicPlayer _music;
+    }
+
+    /// <summary>The opening tutorial: four short steps on the beach, drawn by the HUD.</summary>
+    public static class HikeTutorial
+    {
+        public static IReadOnlyList<TutorialStep> Steps() => new[]
+        {
+            new TutorialStep
+            {
+                Id = "move", Title = "WALK",
+                Body = w => Keys(w, "Walk with {Left} and {Right}."),
+                Progress = (w, dt) => (HikeGame.Of(w)?.WalkedDistance ?? 0f) / 120f,
+            },
+            new TutorialStep
+            {
+                Id = "jump", Title = "JUMP",
+                Body = w => Keys(w, "Press {Jump} to jump. Hold it to jump higher."),
+                Progress = (w, dt) => (HikeGame.Of(w)?.Jumps ?? 0) / 2f,
+            },
+            new TutorialStep
+            {
+                Id = "talk", Title = "SAY HELLO",
+                Body = w => Keys(w, "Odo the ranger is down the beach. Walk up and press {Talk}."),
+                Progress = (w, dt) => HikeGame.Of(w)?.TalkedOnce == true ? 1f : 0f,
+            },
+            new TutorialStep
+            {
+                Id = "bonk", Title = "BONK",
+                Body = w => Keys(w, "Critters bump you around. Press {Bonk} to bonk one, or jump on it."),
+                Progress = (w, dt) => HikeGame.Of(w)?.Bonks > 0 ? 1f : 0f,
+            },
+        };
+
+        private static string Keys(World w, string text) => HikeGame.Of(w)?.Keys(text) ?? text;
+
+        public static bool Suspended(World w) => HikeGame.Of(w)?.Mode != HikeMode.Play;
+
+        public static void Finished(World w, bool skipped)
+        {
+            var game = HikeGame.Of(w);
+            if (game == null) return;
+            game.Progress.Set(HikeFlags.TutorialDone);
+            game.Save();
+        }
+    }
+}
