@@ -44,16 +44,18 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             intent.JumpPressed = live && (intent.JumpPressed || input.JumpPressed);
             intent.JumpHeld = live && input.JumpHeld;
             intent.DownHeld = live && input.DownHeld;
-            world.AddComponent(hero, intent);
-            if (world.TryGetComponent<SideScrollerMovesComponent>(hero, out var moves))
+            bool haveMoves = world.TryGetComponent<SideScrollerMovesComponent>(hero, out var moves);
+            if (haveMoves)
             {
                 // Dive button: air dive / belly slide. Down pressed in the air: ground pound (not while aiming Mote down).
                 moves.DivePressed = live && (moves.DivePressed || input.DivePressed);
                 moves.PoundPressed = live && (moves.PoundPressed || (input.DownPressed && !aiming && !heroBody.Grounded));
-                world.AddComponent(hero, moves);
             }
-            if (PipWorld.TryMote(world, out var mote, out _))
-                world.AddComponent(mote, new CompanionIntentComponent { ThrowHeld = live && input.ThrowHeld, Aim = live ? input.Move : Vector2.Zero });
+            var moteIntent = new CompanionIntentComponent { ThrowHeld = live && input.ThrowHeld, Aim = live ? input.Move : Vector2.Zero };
+            if (live && deltaTime > 0f && _ctx.Drive != null && _ctx.Drive(world, hero, ref intent, ref moves, ref moteIntent)) { }
+            world.AddComponent(hero, intent);
+            if (haveMoves) world.AddComponent(hero, moves);
+            if (PipWorld.TryMote(world, out var mote, out _)) world.AddComponent(mote, moteIntent);
         }
     }
 
