@@ -8,6 +8,7 @@ using ECS_Base.Mechanics.Rendering3D.Components;
 using ECS_Base.Mechanics.Squad.Components;
 using ECS_Base.Mechanics.Squad.Data;
 using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Terrain3D.Data;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Squad.Systems
@@ -30,6 +31,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
         {
             if (_isSuspended?.Invoke(world) ?? false) return;
             var nav = GroundNavigation.For(world);
+            var ground = TerrainGround.For(world);
 
             _members.Clear();
             foreach (var e in world.Query<SquadMemberComponent>())
@@ -53,17 +55,17 @@ namespace ECS_Base.Mechanics.Squad.Systems
                 switch (m.State)
                 {
                     case SquadState.Following:
-                        Follow(world, nav, e, ref m, a, ref t, slotOf.TryGetValue(e.Id, out int slot) ? slot : 0, deltaTime);
+                        Follow(world, nav, ground, e, ref m, a, ref t, slotOf.TryGetValue(e.Id, out int slot) ? slot : 0, deltaTime);
                         break;
                     case SquadState.Idle:
-                        WalkTo(nav, e, ref m, a, ref t, m.IdleSpot, a.MoveSpeed * .6f, .15f, deltaTime);
+                        WalkTo(nav, ground, e, ref m, a, ref t, m.IdleSpot, a.MoveSpeed * .6f, .15f, deltaTime);
                         break;
                     case SquadState.Thrown:
                     case SquadState.Knocked:
-                        Fly(world, nav, e, ref m, a, ref t, deltaTime);
+                        Fly(world, nav, ground, e, ref m, a, ref t, deltaTime);
                         break;
                     case SquadState.Working:
-                        if (!m.Arrived) ApproachJob(world, nav, e, ref m, a, ref t, deltaTime);
+                        if (!m.Arrived) ApproachJob(world, nav, ground, e, ref m, a, ref t, deltaTime);
                         break;
                 }
                 if (world.TryGetComponent<GroundBodyComponent>(e, out var body))
@@ -83,7 +85,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
             }
         }
 
-        private static void Follow(World world, GroundNavigation nav, Entity e, ref SquadMemberComponent m, in SquadAbilitiesComponent a, ref Transform3DComponent t, int slot, float dt)
+        private static void Follow(World world, GroundNavigation nav, TerrainHeightField ground, Entity e, ref SquadMemberComponent m, in SquadAbilitiesComponent a, ref Transform3DComponent t, int slot, float dt)
         {
             if (!world.TryGetEntity(m.LeaderId, out var leaderEntity) || !world.TryGetComponent<Transform3DComponent>(leaderEntity, out var lt))
             {
@@ -99,15 +101,14 @@ namespace ECS_Base.Mechanics.Squad.Systems
             spot.Y = 0f;
             float dist = SquadRules.DistanceXZ(t.Position, spot);
             float speed = a.MoveSpeed * (dist > 6f ? 1.35f : 1f);
-            WalkTo(nav, e, ref m, a, ref t, spot, speed, .2f, dt);
+            WalkTo(nav, ground, e, ref m, a, ref t, spot, speed, .2f, dt);
             if (dist < .6f) t.Rotation.Y = TurnToward(t.Rotation.Y, yaw, 8f * dt);
         }
 
         /// <summary>Walks toward <paramref name="goal"/> on the ground, routed when the goal is out of sight.</summary>
-        private static bool WalkTo(GroundNavigation nav, Entity e, ref SquadMemberComponent m, in SquadAbilitiesComponent a, ref Transform3DComponent t, Vector3 goal, float speed, float arriveDistance, float dt)
+        private static bool WalkTo(GroundNavigation nav, TerrainHeightField ground, Entity e, ref SquadMemberComponent m, in SquadAbilitiesComponent a, ref Transform3DComponent t, Vector3 goal, float speed, float arriveDistance, float dt)
         {
-            float height = SquadRules.RestHeight(a);
-            t.Position.Y = MathHelper.Lerp(t.Position.Y, height, 1f - MathF.Exp(-10f * dt));
+            SettleHeight(ground, a, ref t, dt);
             float dist = SquadRules.DistanceXZ(t.Position, goal);
             if (dist <= arriveDistance) return true;
 
@@ -124,15 +125,27 @@ namespace ECS_Base.Mechanics.Squad.Systems
             if (dir == Vector3.Zero) return false;
             float step = MathF.Min(dist, speed * MathF.Min(1f, .35f + dist) * dt);
             t.Position += dir * step;
+            SettleHeight(ground, a, ref t, 0f);
             t.Rotation.Y = TurnToward(t.Rotation.Y, MathF.Atan2(-dir.X, -dir.Z), 10f * dt);
             return false;
         }
 
-        private static void Fly(World world, GroundNavigation nav, Entity e, ref SquadMemberComponent m, in SquadAbilitiesComponent a, ref Transform3DComponent t, float dt)
+        /// <summary>Eases a walker to its rest height over the ground (terrain or flat); walkers never sink into a slope.</summary>
+        private static void SettleHeight(TerrainHeightField ground, in SquadAbilitiesComponent a, ref Transform3DComponent t, float dt)
+        {
+            float floor = TerrainGround.Height(ground, t.Position);
+            float height = floor + SquadRules.RestHeight(a);
+            if (dt > 0f) t.Position.Y = MathHelper.Lerp(t.Position.Y, height, 1f - MathF.Exp(-10f * dt));
+            if (!a.Can(SquadAbility.Fly) && t.Position.Y < height) t.Position.Y = height;
+        }
+
+        private static void Fly(World world, GroundNavigation nav, TerrainHeightField ground, Entity e, ref SquadMemberComponent m, in SquadAbilitiesComponent a, ref Transform3DComponent t, float dt)
         {
             Vector3 next = t.Position + m.Velocity * dt;
-            // Walls are tall: bonk and drop.
-            if (next.Y < SquadRules.WallHeight && nav.Overlaps(new Vector3(next.X, 0f, next.Z), a.Radius * .8f))
+            float floorNext = TerrainGround.Height(ground, next);
+            // Walls are tall: bonk and drop. Cliff faces bonk too (an arc that meets the ground where it can't be stood on).
+            if ((next.Y - floorNext < SquadRules.WallHeight && nav.OverlapsBoxes(new Vector3(next.X, 0f, next.Z), a.Radius * .8f)) ||
+                (ground != null && next.Y < floorNext + SquadRules.RestHeight(a) && !nav.IsWalkable(next)))
             {
                 m.Velocity.X *= -.15f;
                 m.Velocity.Z *= -.15f;
@@ -141,10 +154,10 @@ namespace ECS_Base.Mechanics.Squad.Systems
             m.Velocity.Y -= SquadRules.Gravity * (a.Can(SquadAbility.Fly) ? .8f : 1f) * dt;
             t.Position = next;
             t.Rotation.X += dt * 14f;
-            float ground = SquadRules.RestHeight(a);
-            if (m.Velocity.Y > 0f || t.Position.Y > ground) return;
+            float rest = SquadRules.RestHeight(a) + TerrainGround.Height(ground, t.Position);
+            if (m.Velocity.Y > 0f || t.Position.Y > rest) return;
 
-            t.Position.Y = ground;
+            t.Position.Y = rest;
             t.Rotation.X = 0f;
             var landed = t.Position;
             bool wasKnocked = m.State == SquadState.Knocked;
@@ -158,7 +171,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
                 world.TryGetComponent<SwarmTargetComponent>(target, out var st) &&
                 !(world.TryGetComponent<StatsComponent>(target, out var stats) && stats.IsDead) &&
                 SquadRules.DistanceXZ(landed, tt.Position) < st.Radius + 5f &&
-                (tt.Position.Y <= st.AirborneHeight || a.Can(SquadAbility.Fly)))
+                (tt.Position.Y - TerrainGround.Height(ground, tt.Position) <= st.AirborneHeight || a.Can(SquadAbility.Fly)))
             {
                 SquadRules.StartJob(ref m, SquadJob.Attack, retarget, m.Slot);
                 return;
@@ -167,7 +180,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
                 SquadRules.Raise(world, SquadEventType.JobStarted, landed, m.Kind, e.Id, m.TargetId);
         }
 
-        private static void ApproachJob(World world, GroundNavigation nav, Entity e, ref SquadMemberComponent m, in SquadAbilitiesComponent a, ref Transform3DComponent t, float dt)
+        private static void ApproachJob(World world, GroundNavigation nav, TerrainHeightField ground, Entity e, ref SquadMemberComponent m, in SquadAbilitiesComponent a, ref Transform3DComponent t, float dt)
         {
             if (!world.TryGetEntity(m.TargetId, out var target) || !world.TryGetComponent<Transform3DComponent>(target, out var tt))
             {
@@ -203,7 +216,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
                     return;
             }
             if (m.StateTime > 12f) { SquadRules.MakeIdle(ref m, t.Position); return; } // could not get there
-            if (WalkTo(nav, e, ref m, a, ref t, goal, a.MoveSpeed, arrive, dt))
+            if (WalkTo(nav, ground, e, ref m, a, ref t, goal, a.MoveSpeed, arrive, dt))
             {
                 m.Arrived = true;
                 if (m.Job == SquadJob.Attack)

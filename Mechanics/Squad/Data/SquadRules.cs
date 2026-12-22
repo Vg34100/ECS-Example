@@ -24,7 +24,7 @@ namespace ECS_Base.Mechanics.Squad.Data
         {
             var e = world.CreateEntity();
             var member = new SquadMemberComponent(leaderId, kind, state) { IdleSpot = position };
-            position.Y = RestHeight(abilities);
+            position.Y = RestHeight(abilities) + Terrain3D.Data.TerrainGround.Height(world, position);
             world.AddComponent(e, member);
             world.AddComponent(e, abilities);
             world.AddComponent(e, new Transform3DComponent(position));
@@ -125,7 +125,7 @@ namespace ECS_Base.Mechanics.Squad.Data
                     if (world.HasComponent<SquadIgnoredComponent>(e) || !world.TryGetComponent<Transform3DComponent>(e, out var t)) continue;
                     if (world.TryGetComponent<StatsComponent>(e, out var stats) && stats.IsDead) continue;
                     var target = world.GetComponent<SwarmTargetComponent>(e);
-                    if (t.Position.Y > target.AirborneHeight && !abilities.Can(SquadAbility.Fly)) continue;
+                    if (t.Position.Y - Terrain3D.Data.TerrainGround.Height(world, t.Position) > target.AirborneHeight && !abilities.Can(SquadAbility.Fly)) continue;
                     float d = DistanceXZ(position, t.Position) - target.Radius;
                     if (d < searchRadius && d < bestScore) { best = e; bestJob = SquadJob.Attack; bestScore = d; }
                 }

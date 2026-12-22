@@ -10,7 +10,8 @@ namespace ECS_Base.Mechanics.Navigation.Systems
 {
     /// <summary>
     /// Feeds active <see cref="GroundBlockerComponent"/>s into the world's <see cref="GroundNavigation"/> (the route graph
-    /// only rebuilds when the set changes) and pushes every <see cref="GroundBodyComponent"/> out of the walls.
+    /// only rebuilds when the set changes) and pushes every <see cref="GroundBodyComponent"/> out of the walls. With a terrain
+    /// (<c>Terrain3D.TerrainGround</c>) cliffs and deep water become blocked cells of a walk grid.
     /// </summary>
     public class GroundNavigationSystem
     {
@@ -52,6 +53,10 @@ namespace ECS_Base.Mechanics.Navigation.Systems
                 if (b.Active) scratch.Add(new GroundBox(b.Center, b.Half));
             }
             var nav = GroundNavigation.For(world);
+            // Uneven ground: cliffs and deep water block like walls (routes go round them, ramps connect levels).
+            var terrain = ECS_Base.Mechanics.Terrain3D.Data.TerrainGround.For(world);
+            if (terrain != null)
+                nav.SetWalkability(terrain.Origin, terrain.CellSize, terrain.Columns, terrain.Rows, terrain.IsCellWalkable, terrain.Version);
             nav.SetLayout(scratch, boundsMin, boundsMax);
             return nav;
         }

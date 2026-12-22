@@ -51,6 +51,7 @@ namespace ECS_Base.Mechanics.Creatures3D.Systems
             foreach (var e in world.Query<CreatureEventComponent>().ToList()) world.RemoveEntity(e);
             if (_isSuspended?.Invoke(world) ?? false) return;
             var nav = GroundNavigation.For(world);
+            _ground = Terrain3D.Data.TerrainGround.For(world);
 
             _prey.Clear();
             foreach (var e in world.Query<CreaturePreyComponent>())
@@ -223,7 +224,7 @@ namespace ECS_Base.Mechanics.Creatures3D.Systems
                     var start = t.Position + new Vector3(0f, c.Radius, 0f);
                     float time = MathF.Max(.4f, spit.FlightTime);
                     var v = new Vector3((targetPos.X - start.X) / time, 0f, (targetPos.Z - start.Z) / time);
-                    v.Y = (0f - start.Y + .5f * 18f * time * time) / time;
+                    v.Y = (Floor(targetPos) - start.Y + .5f * 18f * time * time) / time;
                     var glob = world.CreateEntity();
                     world.AddComponent(glob, new Transform3DComponent(start));
                     world.AddComponent(glob, new CreatureProjectileComponent { Velocity = v, SplashRadius = spit.SplashRadius, MaxSwallow = spit.MaxSwallow, Damage = spit.Damage, OwnerId = e.Id });
@@ -250,6 +251,13 @@ namespace ECS_Base.Mechanics.Creatures3D.Systems
         }
 
         private readonly HashSet<long> _trampled = new HashSet<long>();
+        /// <summary>This update's terrain (null = flat ground at 0).</summary>
+        private Terrain3D.Data.TerrainHeightField _ground;
+
+        /// <summary>Height difference between ground levels a creature still treats as reachable.</summary>
+        public const float MaxReachUp = 1.6f;
+
+        private float Floor(Vector3 p) => Terrain3D.Data.TerrainGround.Height(_ground, p);
 
         private void Trample(World world, Entity e, Vector3 at, in CreatureComponent c, in CreatureChargeComponent charge)
         {
@@ -278,7 +286,9 @@ namespace ECS_Base.Mechanics.Creatures3D.Systems
         {
             if (!world.TryGetComponent<CreatureFlyerComponent>(e, out var fly))
             {
-                t.Position.Y = MathHelper.Lerp(t.Position.Y, c.Radius * .8f, 1f - MathF.Exp(-10f * dt));
+                float rest = Floor(t.Position) + c.Radius * .8f;
+                t.Position.Y = MathHelper.Lerp(t.Position.Y, rest, 1f - MathF.Exp(-10f * dt));
+                if (t.Position.Y < rest - c.Radius * .3f) t.Position.Y = rest - c.Radius * .3f;
                 return;
             }
             fly.Timer -= dt;
@@ -288,7 +298,7 @@ namespace ECS_Base.Mechanics.Creatures3D.Systems
                 fly.Timer = fly.Resting ? fly.RestFor : fly.RestEvery;
             }
             bool landed = fly.Resting || c.Asleep;
-            float goal = landed ? c.Radius * .8f : fly.CruiseHeight + MathF.Sin(fly.Timer * 3f) * .2f;
+            float goal = Floor(t.Position) + (landed ? c.Radius * .8f : fly.CruiseHeight + MathF.Sin(fly.Timer * 3f) * .2f);
             t.Position.Y = MathHelper.Lerp(t.Position.Y, goal, 1f - MathF.Exp(-4f * dt));
             world.AddComponent(e, fly);
         }
@@ -301,7 +311,7 @@ namespace ECS_Base.Mechanics.Creatures3D.Systems
                 var t = world.GetComponent<Transform3DComponent>(g);
                 p.Velocity.Y -= 18f * dt;
                 t.Position += p.Velocity * dt;
-                if (t.Position.Y > .05f || p.Velocity.Y > 0f)
+                if (t.Position.Y > Floor(t.Position) + .05f || p.Velocity.Y > 0f)
                 {
                     world.AddComponent(g, p);
                     world.AddComponent(g, t);
@@ -326,7 +336,7 @@ namespace ECS_Base.Mechanics.Creatures3D.Systems
                         Raise(world, CreatureEventType.HurtPrey, CreatureAttack.Spit, pt.Position, p.OwnerId, pe.Id);
                     }
                 }
-                Raise(world, CreatureEventType.Splash, CreatureAttack.Spit, new Vector3(t.Position.X, 0f, t.Position.Z), p.OwnerId, -1, swallowed);
+                Raise(world, CreatureEventType.Splash, CreatureAttack.Spit, new Vector3(t.Position.X, Floor(t.Position), t.Position.Z), p.OwnerId, -1, swallowed);
                 world.RemoveEntity(g);
             }
         }
@@ -340,6 +350,8 @@ namespace ECS_Base.Mechanics.Creatures3D.Systems
             {
                 float d = Dist(pos, from);
                 if (d > c.AggroRadius || Dist(pos, c.Home) > c.LeashRadius + c.AggroRadius * .5f) continue;
+                // Prey up on a ledge or down in a ditch (another level of the terrain) is out of reach.
+                if (_ground != null && MathF.Abs(Floor(pos) - Floor(from)) > MaxReachUp) continue;
                 // Keep the current target unless something is much closer.
                 float score = e.Id == c.TargetId ? d - 1.5f : d;
                 if (score < targetDist) { targetDist = score; best = e.Id; targetPos = pos; }
