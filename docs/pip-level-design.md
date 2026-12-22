@@ -107,7 +107,9 @@ from either game.
    - The pound breaks soft soil, flips switches and pays out prize blocks underfoot, and dazes nearby ground enemies.
    - It can cancel a dive.
 3. **DIVE CATCH.** This is the partner chain (Mote is our partner key, as in SMATRS). A diving Pip that reaches a thrown
-   Mote catches it, gets the dive back and pops up. Throw, dive, catch, throw again: chains cross gaps no single move can.
+   Mote catches it, gets the dive back and pops up: one catch per air time, so throw, dive, catch, dive crosses about
+   22 tiles, a gap no single move can. (A longer chain was tried first: with three catches a flight crossed 40 tiles
+   and skipped whole levels, so it was capped at one.)
 4. **Forgiveness.**
    - Coyote time 0.1 s and a jump buffer of 0.12 s.
    - The buffer carries into slide hops and pound jumps.
@@ -143,7 +145,7 @@ from either game.
 11. **A move gets a level before levels rely on it.**
     - The dive is taught in 1-1, the dive catch on the way to 1-2's secret, and the pound in 1-3.
     - The secret levels are short challenge courses for one move each (in the spirit of Wonder's badge courses):
-      - S-1: catch chains
+      - S-1: throw-dive-catch flights between floating gardens
       - S-2: pounds and pound jumps
       - S-3: dive, slide and hop speed
 12. **The boss tests the moves.**
