@@ -1,0 +1,391 @@
+# Authoring aid for PIP & MOTE levels: builds the text rows and writes Data/PipLevels.cs.
+import sys
+OUT = sys.argv[1]
+
+class L:
+    def __init__(s, id, name, gimmick, theme, w, h):
+        s.id, s.name, s.gimmick, s.theme, s.w, s.h = id, name, gimmick, theme, w, h
+        s.g = [['.'] * w for _ in range(h)]
+        s.movers, s.winds, s.signs, s.talks, s.intro = [], [], [], [], []
+        s.dark = False; s.boss = False; s.music = 'PipMusic.Level'; s.par = 120
+    def put(s, x, y, ch):
+        if 0 <= x < s.w and 0 <= y < s.h: s.g[y][x] = ch
+    def fill(s, x0, x1, y0, y1, ch):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1): s.put(x, y, ch)
+    def ground(s, x0, x1, top, ch='#'):
+        s.fill(x0, x1, top, s.h - 1, ch)
+    def row(s, x0, x1, y, ch):
+        s.fill(x0, x1, y, y, ch)
+    def text(s, x, y, t):
+        for i, ch in enumerate(t): s.put(x + i, y, ch)
+    def sign(s, x, y, t):
+        s.put(x, y, '!'); s.signs.append((x, y, t))
+    def mover(s, x, y, tx, ty, w=3, period=4.0, phase=0.0, oneway=False):
+        s.movers.append((x, y, tx, ty, w, period, phase, oneway))
+    def wind(s, x, y, w, h, px, py, period=4.0, on=0.5, phase=0.0):
+        s.winds.append((x, y, w, h, px, py, period, on, phase))
+    def rows(s): return [''.join(r) for r in s.g]
+
+levels = []
+
+# ---------------------------------------------------------------- 1-1 Meadow Path
+m = L('1-1', 'MEADOW PATH', 'Run, jump, stomp, throw Mote', 'Meadow', 168, 18)
+F = 15  # floor top row; standing row = 14
+m.ground(0, 37, F)
+m.put(3, 14, 'P')
+m.sign(6, 14, 'Run with {MOVE}. Jump with {JUMP}.')
+m.text(9, 13, 'ooooo')
+m.fill(16, 17, 13, 14, '#'); m.put(14, 14, 'j')
+m.sign(20, 14, 'Hold {JUMP} longer to jump higher.')
+m.fill(25, 27, 12, 14, '#'); m.put(23, 14, 'j')
+m.text(25, 10, 'ooo')
+m.sign(30, 14, 'Land on enemies to stomp them.')
+m.put(34, 14, 'w')
+# pit 38-40
+m.put(36, 14, 'j')
+m.ground(41, 79, F)
+m.put(44, 11, '?'); m.put(43, 14, 'j')
+m.sign(46, 14, 'Hit blocks from below.')
+m.put(50, 11, '$'); m.put(49, 14, 'j')
+# upper route to sunstone 1
+m.row(54, 57, 12, '-'); m.put(53, 14, 'j')
+m.row(58, 61, 9, '-'); m.put(56, 11, 'j')
+m.put(60, 8, '1')
+m.text(55, 11, '')
+m.sign(63, 14, 'Hold {THROW} to aim Mote. Let go to throw.')
+m.fill(67, 67, 11, 14, 'X'); m.put(64, 14, 't')
+m.put(73, 14, 'F')
+m.put(76, 14, 's')
+m.sign(70, 14, 'Spiked enemies hurt to stomp. Hit them with Mote, then stomp.')
+m.put(71, 14, 't')
+# moving platform pit 80-96
+m.put(78, 14, 'q')
+m.mover(80, 15, 92, 15, 3, 5.0)
+m.text(84, 10, 'ooooo')
+m.put(86, 7, '2')
+m.ground(96, 167, F)
+m.put(100, 14, 'w'); m.put(106, 14, 'w')
+m.fill(110, 111, 13, 14, '#'); m.put(108, 14, 'j')
+m.put(114, 14, 'f')
+m.put(119, 14, 'F')
+# secret: cracked wall into a pocket under a hill holding sunstone 3
+m.fill(124, 133, 12, 14, '#')
+m.fill(126, 132, 13, 14, '.')
+m.fill(124, 124, 13, 14, 'X')
+m.put(133, 14, 'X')
+m.put(129, 14, '3'); m.text(127, 13, 'o.o.o')
+m.put(121, 14, 't'); m.put(125, 14, '>')
+m.put(131, 14, 't')
+m.text(136, 13, 'oooo')
+m.put(142, 14, 'w'); m.put(147, 14, 'b')
+m.put(156, 14, 'h')
+m.sign(158, 14, 'The goal gate is ahead.')
+m.put(162, 14, 'G')
+m.intro = [('PipStory.Wren', 'Follow the signs, Pip. Mote will stay close.')]
+m.par = 90
+levels.append(m)
+
+# ---------------------------------------------------------------- 1-2 Cloud Steps
+c = L('1-2', 'CLOUD STEPS', 'One-way clouds: jump up through them', 'Sky', 170, 20)
+c.ground(0, 14, 16)
+c.put(3, 15, 'P')
+c.sign(6, 15, 'Jump up through clouds. Hold {DOWN} and press {JUMP} to drop.')
+c.row(12, 16, 13, '-'); c.put(11, 15, 'j')
+c.row(18, 21, 11, '-'); c.put(16, 12, 'j')
+c.row(24, 28, 12, '-'); c.put(21, 10, 'j')
+c.text(24, 11, 'ooooo')
+c.row(31, 34, 10, '-'); c.put(28, 11, 'j')
+c.put(33, 9, 'f')
+c.row(37, 41, 12, '-'); c.put(34, 9, 'j')
+c.ground(43, 56, 14)
+c.put(41, 11, 'j')
+c.put(48, 13, 'F')
+c.put(52, 13, 'w')
+# moving clouds over a big gap
+c.put(55, 13, 'q')
+c.mover(57, 14, 66, 14, 3, 4.5, 0.0, True)
+c.mover(70, 11, 70, 5, 3, 4.0, 0.25, True)
+c.text(58, 11, 'oooo')
+c.row(74, 78, 6, '-'); c.put(76, 5, '1')
+c.ground(70, 92, 15)
+c.row(70, 72, 15, '#')
+c.put(68, 14, '.')
+c.put(80, 14, 'b'); c.put(86, 14, 'w')
+c.put(88, 14, 'F')
+# cloud stair up to a high path, with a drop-through to sunstone 2 below
+c.row(93, 96, 12, '-'); c.put(92, 14, 'j')
+c.row(98, 101, 10, '-'); c.put(96, 11, 'j')
+c.row(103, 110, 9, '-'); c.put(101, 9, 'j')
+c.put(107, 8, 'b')
+c.row(104, 108, 14, '-'); c.put(106, 13, '2')
+c.put(105, 8, 'd')
+c.row(112, 116, 11, '-'); c.put(110, 8, 'j')
+c.put(111, 13, 'j')
+c.row(119, 123, 13, '-'); c.put(117, 10, 'j')
+c.ground(126, 169, 15)
+c.put(124, 12, 'j')
+c.put(130, 14, 'f'); c.put(137, 14, 'w')
+# sunstone 3: high cloud above the goal run, reached from a cloud tower
+c.row(140, 142, 12, '-'); c.row(143, 145, 9, '-'); c.row(146, 149, 6, '-')
+c.put(139, 14, 'j'); c.put(142, 11, 'j'); c.put(145, 8, 'j')
+c.put(148, 5, '3')
+c.put(158, 14, 'h')
+c.put(164, 14, 'G')
+c.intro = []
+c.par = 100
+levels.append(c)
+
+# ---------------------------------------------------------------- 1-3 Gusty Ridge
+r = L('1-3', 'GUSTY RIDGE', 'Wind gusts push you back; updrafts lift you', 'Ridge', 170, 20)
+r.ground(0, 30, 15)
+r.put(3, 14, 'P')
+r.sign(6, 14, 'Gusts blow from the right. Wait for a lull or push through.')
+r.wind(12, 6, 40, 9, -650, 0, 3.0, 0.45)
+r.fill(20, 21, 13, 14, '='); r.put(18, 14, 'j')
+r.put(26, 14, 'w')
+r.ground(34, 60, 15); r.put(30, 14, 'j')
+r.text(40, 13, 'ooooo')
+r.fill(46, 47, 12, 14, '='); r.put(44, 14, 'j')
+r.put(52, 14, 'F')
+r.sign(56, 14, 'Ride the updraft over the gorge.')
+r.wind(62, 2, 16, 14, 0, -1900, 0, 1)
+r.put(59, 14, 'j')
+r.text(66, 6, 'oooooo')
+r.put(70, 3, '1')
+r.ground(80, 100, 13)
+r.put(78, 8, '.')
+r.put(85, 12, 'f'); r.put(92, 12, 'w')
+r.put(96, 12, 'F')
+r.wind(100, 4, 30, 9, -700, 0, 2.6, 0.5, 0.3)
+r.ground(103, 118, 13); r.put(100, 12, 'j')
+r.fill(108, 108, 10, 12, 'X')
+r.put(105, 12, 't')
+r.put(112, 12, 'p')
+r.fill(110, 116, 6, 6, '=')
+r.put(113, 5, '2')
+r.put(111, 12, 'j')
+r.sign(119, 12, 'Updrafts lift Mote too.')
+r.wind(121, 4, 8, 9, 0, -2000, 0, 1)
+r.ground(130, 169, 13)
+r.put(118, 12, 'j')
+# sunstone 3 behind cracked rock at the top of the second updraft
+r.fill(122, 128, 1, 1, '=')
+r.fill(129, 133, 0, 3, '=')
+r.fill(129, 129, 2, 3, 'X')
+r.fill(130, 132, 2, 3, '.'); r.put(131, 3, '3')
+r.put(140, 12, 'r'); r.put(150, 12, 'w')
+r.put(158, 12, 'h')
+r.put(164, 12, 'G')
+r.par = 110
+levels.append(r)
+
+# ---------------------------------------------------------------- 1-4 Switch Grove
+s = L('1-4', 'SWITCH GROVE', 'Hit a switch to swap red and blue blocks', 'Grove', 160, 20)
+s.ground(0, 30, 15)
+s.put(3, 14, 'P')
+s.sign(6, 14, 'Hit the switch from below to swap red and blue blocks.')
+s.put(12, 11, 'S'); s.put(11, 14, 'j')
+s.fill(17, 17, 9, 14, 'R')
+s.put(15, 14, '>')
+s.fill(20, 22, 12, 12, 'B')
+s.put(23, 14, 'w')
+s.ground(31, 31, 12)
+s.fill(31, 31, 12, 14, '=')
+s.put(29, 14, 'j')
+s.ground(32, 60, 15)
+s.sign(34, 14, 'Mote can hit a switch from far away.')
+s.put(42, 9, 'S'); s.put(42, 14, 'u')
+s.fill(46, 46, 9, 14, 'B')
+s.fill(47, 52, 11, 11, 'R')
+s.put(50, 10, '1')
+s.put(54, 14, 'F')
+s.put(57, 14, 's')
+# pit with blue bridge; switch over the pit
+s.row(61, 69, 15, 'R')
+s.row(61, 69, 13, 'B')
+s.put(60, 14, 'j')
+s.text(62, 11, 'ooooooo')
+s.ground(70, 100, 15)
+s.put(74, 14, 'f'); s.put(80, 14, 'w')
+s.put(84, 14, 'F')
+# stair of alternating colors
+s.row(88, 90, 12, 'R'); s.row(92, 94, 9, 'B'); s.row(96, 98, 6, 'R')
+s.put(91, 8, 'S')
+s.put(87, 14, 'j'); s.put(90, 11, 'j'); s.put(93, 8, 'j')
+s.put(97, 5, '2')
+s.ground(101, 159, 15)
+s.put(104, 14, 'p'); s.put(112, 14, 'w')
+s.fill(116, 120, 11, 14, '='); s.fill(117, 119, 12, 14, '.')
+s.fill(116, 116, 12, 14, 'X'); s.put(118, 14, '3'); s.put(113, 14, 't')
+s.put(114, 14, '>')
+s.put(120, 14, 'X')
+s.fill(124, 124, 10, 14, 'R'); s.put(121, 11, 'S')
+s.put(134, 14, 'r')
+s.put(146, 14, 'h')
+s.put(154, 14, 'G')
+s.par = 110
+levels.append(s)
+
+# ---------------------------------------------------------------- 1-5 Hollow Climb (vertical)
+# Three wall-jump shafts in a zigzag. Each shaft's walls reach down to 3 rows above the floor below, so a
+# plain jump touches them. Sunstones: behind cracked rock left of the start, behind cracked rock in shaft B,
+# behind cracked rock at the right end of the top room.
+v = L('1-5', 'HOLLOW CLIMB', 'Climb up: slide down walls and wall jump', 'Hollow', 30, 76)
+v.fill(0, 29, 0, 75, '=')
+# start room
+v.fill(2, 27, 70, 72, '.')
+v.ground(2, 27, 73, '#')
+v.put(4, 72, 'P')
+v.sign(7, 72, 'Jump at a wall, hold toward it to slide, press {JUMP} to kick off.')
+v.text(9, 72, 'oo')
+v.fill(1, 1, 70, 72, 'X'); v.fill(0, 0, 70, 72, '.'); v.put(0, 72, '1')
+v.put(22, 72, 'b')
+# shaft A: cols 12-17, rows 41-69 (walls col 11 / 18)
+v.fill(13, 16, 41, 69, '.')
+v.put(15, 72, 'j')
+v.text(14, 60, 'o'); v.text(15, 55, 'o'); v.text(14, 50, 'o')
+# landing 1: cols 4-11, rows 41-43, floor row 44
+v.fill(4, 12, 41, 43, '.')
+v.put(9, 43, 'F')
+v.put(6, 43, 'j')
+# shaft B: cols 4-9, rows 20-40 (walls col 3 / 10)
+v.fill(5, 8, 20, 40, '.')
+v.fill(4, 4, 30, 32, 'X'); v.fill(1, 3, 30, 32, '.'); v.put(2, 32, '2')
+v.text(6, 33, 'o'); v.text(7, 27, 'o')
+# landing 2: cols 4-22, rows 17-19, floor row 20
+v.fill(4, 22, 17, 19, '.')
+v.put(13, 19, 'F')
+v.put(15, 18, 'f')
+v.put(20, 19, 'j')
+# shaft C: cols 17-22, rows 5-16 (walls col 16 / 23)
+v.fill(18, 21, 5, 16, '.')
+v.text(19, 12, 'o'); v.text(20, 8, 'o')
+# top room: cols 3-26, rows 2-4, floor row 5 (cols 17-22 are the shaft)
+v.fill(3, 26, 2, 4, '.')
+v.put(8, 4, 'G')
+v.fill(25, 25, 2, 4, 'X'); v.put(26, 4, '3')
+v.put(12, 4, 'h')
+v.par = 120
+v.music = 'PipMusic.Level'
+levels.append(v)
+
+# ---------------------------------------------------------------- 1-6 Lantern Cave (dark)
+d = L('1-6', 'LANTERN CAVE', 'Dark cave: throw Mote into lanterns to light them', 'Cave', 150, 18)
+d.fill(0, 149, 0, 2, '=')
+d.ground(0, 149, 15, '=')
+d.put(3, 14, 'P')
+d.sign(6, 14, 'It is dark. Throw Mote into a lantern to light it.')
+d.put(10, 11, 'L'); d.put(10, 14, 'u')
+d.fill(16, 18, 14, 14, '^')
+d.put(14, 14, 'j')
+d.put(22, 14, 'w')
+d.put(25, 10, 'L'); d.put(25, 14, 'u')
+d.fill(28, 31, 15, 17, '.'); d.put(26, 14, 'j')
+d.fill(33, 34, 13, 14, '='); d.put(36, 14, 'p')
+d.put(32, 14, 'j')
+d.put(40, 11, 'L'); d.put(40, 14, 'u')
+d.put(44, 14, 'F')
+d.fill(48, 60, 15, 17, '.'); d.row(48, 60, 17, '^')
+d.mover(48, 15, 58, 15, 3, 4.5)
+d.put(47, 14, 'q')
+d.put(53, 9, 'L')
+d.text(51, 11, 'ooo')
+d.put(54, 7, '1')
+d.row(52, 56, 8, '=')
+d.fill(61, 149, 15, 17, '=')
+d.put(66, 14, 's'); d.put(64, 10, 'L'); d.put(64, 14, 'u')
+d.fill(70, 72, 14, 14, '^'); d.put(68, 14, 'j')
+d.put(76, 14, 'b')
+d.put(78, 10, 'L'); d.put(78, 14, 'u')
+d.put(82, 14, 'F')
+# low ceiling corridor with spitter
+d.fill(86, 104, 3, 10, '=')
+d.put(92, 14, 'p'); d.put(95, 12, 'L'); d.put(90, 14, 't')
+d.fill(98, 99, 14, 14, '^'); d.put(97, 14, 'i')
+d.put(102, 14, 'w')
+# sunstone 2 behind cracked rock in the corridor ceiling pocket
+d.fill(88, 90, 8, 10, '.'); d.fill(89, 89, 10, 10, 'X'); d.put(89, 9, '2')
+d.put(108, 11, 'L'); d.put(108, 14, 'u')
+d.fill(112, 116, 15, 17, '.')
+d.put(111, 14, 'j')
+d.put(118, 14, 'r')
+d.put(124, 10, 'L'); d.put(124, 14, 'u')
+d.put(128, 14, 'F')
+d.fill(132, 133, 12, 14, '='); d.put(130, 14, 'j')
+d.row(133, 137, 9, '-'); d.put(136, 8, '3'); d.put(134, 11, 'j')
+d.put(140, 11, 'L')
+d.put(142, 14, 'h')
+d.put(145, 14, 'G')
+d.dark = True; d.music = 'PipMusic.Cave'; d.par = 120
+levels.append(d)
+
+# ---------------------------------------------------------------- 1-7 Thornback's Den (boss)
+b = L('1-7', "THORNBACK'S DEN", 'Boss: stomp him while he is dazed', 'Den', 64, 18)
+b.fill(0, 63, 0, 2, '=')
+b.ground(0, 63, 15, '=')
+b.fill(0, 1, 3, 14, '=')
+b.put(4, 14, 'P')
+b.text(8, 13, 'ooo')
+b.put(12, 14, 'F')
+b.sign(15, 14, 'Dazed after hitting a wall. Stomp him then. Mote stops his charge.')
+b.fill(20, 20, 6, 14, '=')
+b.fill(20, 20, 12, 14, '.')
+b.put(18, 14, '>')
+b.fill(62, 63, 3, 14, '=')
+b.row(26, 29, 10, '-'); b.row(52, 55, 10, '-')
+b.put(55, 14, 'K')
+b.put(58, 14, 'G')
+b.boss = True; b.music = 'PipMusic.Boss'; b.par = 120
+b.intro = []
+levels.append(b)
+
+def cs(st): return '"' + st.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+out = []
+out.append('using System.Collections.Generic;')
+out.append('')
+out.append('namespace ECS_Base.Mechanics.PipMote.Data')
+out.append('{')
+out.append('    /// <summary>')
+out.append('    /// Chapter 1 levels as text (legend in <see cref="PipLegend"/>). One char = one 16 px tile. Movers and wind zones')
+out.append('    /// are in tiles; sign texts are in reading order ({JUMP}, {THROW}, {MOVE}, {DOWN} become the current key labels).')
+out.append('    /// </summary>')
+out.append('    public static partial class PipLevels')
+out.append('    {')
+out.append('        private static List<PipLevelDef> Create() => new List<PipLevelDef>')
+out.append('        {')
+for lv in levels:
+    # sort signs reading order (y then x) like the parser
+    signs = sorted(lv.signs, key=lambda t: (t[1], t[0]))
+    out.append('            new PipLevelDef')
+    out.append('            {')
+    out.append(f'                Id = {cs(lv.id)}, Name = {cs(lv.name)}, Gimmick = {cs(lv.gimmick)}, Theme = PipTheme.{lv.theme},')
+    out.append(f'                Dark = {"true" if lv.dark else "false"}, Boss = {"true" if lv.boss else "false"}, Music = {lv.music}, Par = {lv.par}f,')
+    out.append('                Signs = new List<string> { ' + ', '.join(cs(t[2]) for t in signs) + ' },')
+    if lv.movers:
+        out.append('                Movers = new List<PipMoverDef>')
+        out.append('                {')
+        for (x, y, tx, ty, w, p, ph, ow) in lv.movers:
+            out.append(f'                    new PipMoverDef({x}, {y}, {tx}, {ty}, {w}, {p}f, {ph}f, {"true" if ow else "false"}),')
+        out.append('                },')
+    if lv.winds:
+        out.append('                Winds = new List<PipWindDef>')
+        out.append('                {')
+        for (x, y, w, h, px, py, p, on, ph) in lv.winds:
+            out.append(f'                    new PipWindDef({x}, {y}, {w}, {h}, {px}f, {py}f, {p}f, {on}f, {ph}f),')
+        out.append('                },')
+    if lv.intro:
+        out.append('                Intro = new[] { ' + ', '.join(f'new PipLine({sp}, {cs(t)})' for sp, t in lv.intro) + ' },')
+    out.append('                Rows = new[]')
+    out.append('                {')
+    for rr in lv.rows():
+        out.append('                    ' + cs(rr) + ',')
+    out.append('                },')
+    out.append('            },')
+out.append('        };')
+out.append('    }')
+out.append('}')
+open(OUT, 'w').write('\n'.join(out) + '\n')
+for lv in levels:
+    print(lv.id, lv.w, lv.h, 'signs', len(lv.signs))
