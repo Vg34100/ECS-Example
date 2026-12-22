@@ -108,3 +108,11 @@ programmer shapes with a softer, warmer palette. The HUD stays sharp on top.
 ## 5. Round-1 rough spots
 Stray text behind the shop title; NPCs hard to read at a distance (name tags + a soft outline/halo when near and a
 marker when they have news); ending and feel checks.
+
+## Round 2 status (2026-12-22, branch vector/side-hike2)
+- Done: 1 (SideScroller + `SideMoves` add-ons, PixelPlatformer deleted), 2 (cleanup commit), 3 (270 x 140 tiles,
+  20 regions, 11 NPCs, 10 sunseeds, 14 campfires, 5-segment summit chimney; generator checks reachability and
+  softlocks per gear stage; map PNGs via `--export-map` or the `HikeMapExport` test with `HIKE_MAP_EXPORT=<dir>`),
+  4 (`Mechanics/Rendering/PostProcess`, Highpine profiles in `Data/HikeLook`; scenario key `look:off`; altitude and
+  region pick the look instead of a day clock: Highpine has no time of day, the ending uses the sunset profile),
+  5 (menus hide world-anchored text, NPC halo + name tag within 260 px).
