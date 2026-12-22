@@ -4,18 +4,66 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
 using ECS_Base.Mechanics.Minigames.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Systems;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
+
 using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.SideScroller.Data;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike.Systems
 {
     /// <summary>
-    /// The hero in play: input -> shared motor intent, the motor step on the island grid, then Highpine's rules:
-    /// cracked floors/walls, cold water and brambles (back to safe ground), pickups, campfires, talking, the race
-    /// finish, the summit, region banners and map discovery.
+    /// The hero's input: keys/pad -> the shared side-scroller intents (base + move add-ons). Runs before
+    /// <see cref="SideMovesSystem"/>. No input during the race countdown or the respawn fade.
+    /// </summary>
+    public sealed class HikeInputSystem
+    {
+        public void Update(World world, float dt)
+        {
+            var game = HikeGame.Of(world);
+            if (game == null || !game.HasPlayer) return;
+            var e = game.Player;
+            var intent = new SideScrollerIntentComponent();
+            var moves = new SideMoveIntentComponent();
+            var hero = world.GetComponent<HikePlayerComponent>(e);
+            if (game.IsPlaying && dt > 0f && !hero.Respawning)
+            {
+                var body = world.GetComponent<SideScrollerBodyComponent>(e);
+                var state = world.GetComponent<SideMoveStateComponent>(e);
+                float moveX = (game.Down(HikeControls.Right) ? 1f : 0f) - (game.Down(HikeControls.Left) ? 1f : 0f);
+                float moveY = (game.Down(HikeControls.Down) ? 1f : 0f) - (game.Down(HikeControls.Up) ? 1f : 0f);
+                if (game.Now.Pad.IsConnected)
+                {
+                    var stick = game.Now.Pad.ThumbSticks.Left;
+                    if (Math.Abs(stick.X) > HikeControls.StickDeadzone) moveX = Math.Clamp(stick.X * 1.3f, -1f, 1f);
+                    if (Math.Abs(stick.Y) > .5f) moveY = -Math.Sign(stick.Y);
+                }
+                bool countdown = game.Race.State == RaceClock.Phase.Countdown;
+                intent.MoveX = countdown ? 0f : moveX;
+                intent.JumpHeld = game.Down(HikeControls.Jump);
+                intent.JumpPressed = !countdown && game.Pressed(HikeControls.Jump);
+                intent.DownHeld = moveY > .5f;
+                moves.MoveY = moveY;
+                moves.DashPressed = !countdown && game.Pressed(HikeControls.Dash);
+                // Slam: in the air, hold down + jump (instead of a jump press).
+                if (intent.JumpPressed && moveY > .5f && !body.Grounded && state.Move is SideMove.None or SideMove.Glide && world.HasComponent<SideSlamComponent>(e))
+                {
+                    moves.SlamPressed = true;
+                    intent.JumpPressed = false;
+                }
+                hero.XBefore = body.Pixel.X;
+            }
+            world.AddComponent(e, hero);
+            world.AddComponent(e, intent);
+            world.AddComponent(e, moves);
+        }
+    }
+
+    /// <summary>
+    /// The hero's rules after the shared move step: feedback for the move events, cracked floors/walls, cold water and
+    /// brambles (back to safe ground), the bonk, pickups, campfires, talking, the race finish, the summit, region
+    /// banners and map discovery.
     /// </summary>
     public sealed class HikePlayerSystem
     {
@@ -24,20 +72,14 @@ namespace ECS_Base.Mechanics.Hike.Systems
             var game = HikeGame.Of(world);
             if (game == null || !game.HasPlayer) return;
             var e = game.Player;
-            var body = world.GetComponent<PixelBodyComponent>(e);
-            var motor = world.GetComponent<PixelPlatformerComponent>(e);
+            var body = world.GetComponent<SideScrollerBodyComponent>(e);
+            var state = world.GetComponent<SideMoveStateComponent>(e);
             var stamina = world.GetComponent<StaminaComponent>(e);
-            var safe = world.GetComponent<SafeGroundComponent>(e);
+            var safe = world.GetComponent<SideSafeGroundComponent>(e);
             var hero = world.GetComponent<HikePlayerComponent>(e);
-            var intent = new PlatformerIntentComponent();
-            var grid = game.Terrain.Grid;
 
             game.Race.Update(game.IsPlaying ? dt : 0f);
-            if (!game.IsPlaying || dt <= 0f)
-            {
-                world.AddComponent(e, intent);
-                return;
-            }
+            if (!game.IsPlaying || dt <= 0f) return;
 
             // ---------------------------------------------------------------- respawn fade
             if (hero.Respawning)
@@ -45,63 +87,39 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 hero.RespawnTimer += dt;
                 if (hero.RespawnTimer >= .25f && hero.RespawnTimer - dt < .25f)
                 {
-                    body.Position = safe.Valid ? safe.Position : body.Position;
+                    body.Pixel = safe.Valid ? safe.Pixel : body.Pixel;
                     body.Velocity = Vector2.Zero;
                     body.Remainder = Vector2.Zero;
-                    motor.State = PlatformerState.Normal;
+                    state.Move = SideMove.None;
                     stamina.CurrentStamina = stamina.TotalMaxStamina;
                     game.CameraSnap = true;
                 }
+                if (hero.RespawnTimer < .25f) { body.Velocity = Vector2.Zero; body.Pixel = hero.FreezeAt; }
                 if (hero.RespawnTimer >= .5f) { hero.Respawning = false; hero.Invulnerable = .8f; }
-                Write(world, e, body, motor, stamina, safe, hero, intent);
+                Write(world, e, body, state, stamina, hero);
                 return;
             }
 
-            // ---------------------------------------------------------------- intent
-            float moveX = (game.Down(HikeControls.Right) ? 1f : 0f) - (game.Down(HikeControls.Left) ? 1f : 0f);
-            float moveY = (game.Down(HikeControls.Down) ? 1f : 0f) - (game.Down(HikeControls.Up) ? 1f : 0f);
-            if (game.Now.Pad.IsConnected)
-            {
-                var stick = game.Now.Pad.ThumbSticks.Left;
-                if (Math.Abs(stick.X) > HikeControls.StickDeadzone) moveX = Math.Clamp(stick.X * 1.3f, -1f, 1f);
-            }
-            bool countdown = game.Race.State == RaceClock.Phase.Countdown;
-            intent.MoveX = countdown ? 0f : moveX;
-            intent.MoveY = moveY;
-            intent.JumpHeld = game.Down(HikeControls.Jump);
-            intent.JumpPressed = !countdown && game.Pressed(HikeControls.Jump);
-            intent.DashPressed = !countdown && game.Pressed(HikeControls.Dash);
-            if (intent.JumpPressed && moveY > .5f && !body.Grounded && motor.State != PlatformerState.Climbing && motor.State != PlatformerState.Swimming && motor.Has(MoveAbility.Pound))
-            {
-                intent.PoundPressed = true;
-                intent.JumpPressed = false;
-            }
-            bool climbJump = intent.JumpPressed && motor.State == PlatformerState.Climbing;
-            if (climbJump && stamina.CurrentStamina < HikeTuning.ClimbJumpCost) intent.JumpPressed = false; // too tired to push off: just hang/slide
+            game.WalkedDistance += Math.Abs(body.Pixel.X - hero.XBefore);
+            var feet = body.Feet();
 
-            // ---------------------------------------------------------------- motor
-            float xBefore = body.Position.X;
-            PixelPlatformerMotor.Step(grid, ref body, ref motor, intent, ref stamina, dt);
-            game.WalkedDistance += Math.Abs(body.Position.X - xBefore);
-            var feet = body.Feet;
-
-            if (motor.Happened(PlatformerEvent.ClimbJump)) stamina.CurrentStamina = Math.Max(0f, stamina.CurrentStamina - HikeTuning.ClimbJumpCost);
-            if (motor.Happened(PlatformerEvent.Jumped)) { game.Jumps++; game.Sounds.Play(HikeSound.Jump); game.Dust(feet, 4); hero.Squash = -.18f; }
-            if (motor.Happened(PlatformerEvent.Landed))
+            if (body.Has(SideScrollerEvents.Jumped)) { game.Jumps++; game.Sounds.Play(HikeSound.Jump); game.Dust(feet, 4); hero.Squash = -.18f; }
+            if (body.Has(SideScrollerEvents.Landed))
             {
-                float hard = Math.Clamp(motor.LandSpeed / 340f, 0f, 1f);
-                if (motor.LandSpeed > 120f) { game.Dust(feet, 4 + (int)(hard * 8f), 50f + hard * 40f); game.Sounds.Play(HikeSound.Land, .4f + hard * .6f); }
+                float hard = Math.Clamp(body.LandingSpeed / 340f, 0f, 1f);
+                if (body.LandingSpeed > 120f) { game.Dust(feet, 4 + (int)(hard * 8f), 50f + hard * 40f); game.Sounds.Play(HikeSound.Land, .4f + hard * .6f); }
                 hero.Squash = .1f + hard * .22f;
             }
-            if (motor.Happened(PlatformerEvent.ClimbStart)) game.Sounds.Play(HikeSound.Climb);
-            if (motor.Happened(PlatformerEvent.Vaulted)) game.Sounds.Play(HikeSound.Vault);
-            if (motor.Happened(PlatformerEvent.GlideStart)) game.Sounds.Play(HikeSound.Glide, .7f);
-            if (motor.Happened(PlatformerEvent.StaminaEmpty)) game.Sounds.Play(HikeSound.Lose, .4f);
-            if (motor.Happened(PlatformerEvent.DashStart)) { game.Sounds.Play(HikeSound.Dash); game.Burst(body.Center, new Color(200, 240, 255), 8, 60f, .3f, 0f); }
-            if (motor.Happened(PlatformerEvent.PoundStart)) game.Sounds.Play(HikeSound.Glide, .5f, -.5f);
-            if (motor.Happened(PlatformerEvent.SwimEnter) || motor.Happened(PlatformerEvent.SwimExit))
-            { game.Sounds.Play(HikeSound.Splash, .6f); game.Burst(new Vector2(body.Center.X, body.Position.Y + 4), new Color(170, 220, 255), 10, 90f, .45f, 400f); }
-            if (motor.State == PlatformerState.Climbing && Math.Abs(body.Velocity.Y) > 1f)
+            if (state.Happened(SideMoveEvents.ClimbStart)) game.Sounds.Play(HikeSound.Climb);
+            if (state.Happened(SideMoveEvents.ClimbJump)) { game.Sounds.Play(HikeSound.Jump, .8f); hero.Squash = -.15f; }
+            if (state.Happened(SideMoveEvents.Vaulted)) game.Sounds.Play(HikeSound.Vault);
+            if (state.Happened(SideMoveEvents.GlideStart)) game.Sounds.Play(HikeSound.Glide, .7f);
+            if (state.Happened(SideMoveEvents.StaminaEmpty)) game.Sounds.Play(HikeSound.Lose, .4f);
+            if (state.Happened(SideMoveEvents.DashStart)) { game.Sounds.Play(HikeSound.Dash); game.Burst(body.Center, new Color(200, 240, 255), 8, 60f, .3f, 0f); }
+            if (state.Happened(SideMoveEvents.SlamStart)) game.Sounds.Play(HikeSound.Glide, .5f, -.5f);
+            if (state.Happened(SideMoveEvents.SwimEnter) || state.Happened(SideMoveEvents.SwimExit))
+            { game.Sounds.Play(HikeSound.Splash, .6f); game.Burst(new Vector2(body.Center.X, body.Pixel.Y + 4), new Color(170, 220, 255), 10, 90f, .45f, 400f); }
+            if (state.Move == SideMove.Climb && Math.Abs(body.Velocity.Y) > 1f)
             {
                 hero.StepDust += dt;
                 if (hero.StepDust > .22f) { hero.StepDust = 0f; game.Sounds.Play(HikeSound.Climb, .5f); }
@@ -111,52 +129,51 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 hero.StepDust += dt;
                 if (hero.StepDust > .26f) { hero.StepDust = 0f; game.Dust(feet, 1, 20f); game.Sounds.Play(HikeSound.Step, .5f); }
             }
-            if (motor.Happened(PlatformerEvent.Updraft) && WorldRandom.Get(world).NextDouble() < .3) game.Burst(body.Center + new Vector2(0, 10), new Color(220, 240, 255, 160), 1, 20f, .5f, -200f);
+            if (state.Happened(SideMoveEvents.Updraft) && WorldRandom.Get(world).NextDouble() < .3) game.Burst(body.Center + new Vector2(0, 10), new Color(220, 240, 255, 160), 1, 20f, .5f, -200f);
 
-            if (motor.Happened(PlatformerEvent.DashHitWall)) BreakAt(world, game, motor.DashWallPoint, HikeTile.CrackWall, ref body);
-            if (motor.Happened(PlatformerEvent.PoundLand))
+            if (state.Happened(SideMoveEvents.DashHitWall)) BreakAt(world, game, state.DashWallPoint, HikeTile.CrackWall);
+            if (state.Happened(SideMoveEvents.SlamLand))
             {
                 game.Shake = Math.Max(game.Shake, 4f);
                 game.Sounds.Play(HikeSound.Pound);
                 game.Dust(feet, 12, 90f);
-                var p = motor.PoundPoint;
-                bool broke = BreakAt(world, game, new Point(p.X, p.Y + 2), HikeTile.CrackFloor, ref body)
-                    | BreakAt(world, game, new Point(p.X - 5, p.Y + 2), HikeTile.CrackFloor, ref body)
-                    | BreakAt(world, game, new Point(p.X + 5, p.Y + 2), HikeTile.CrackFloor, ref body);
-                if (broke) { body.Grounded = false; }
-                HikeCritterSystem.PoundShock(world, game, body.Feet);
+                var p = state.SlamPoint;
+                bool broke = BreakAt(world, game, new Point(p.X, p.Y + 2), HikeTile.CrackFloor)
+                    | BreakAt(world, game, new Point(p.X - 5, p.Y + 2), HikeTile.CrackFloor)
+                    | BreakAt(world, game, new Point(p.X + 5, p.Y + 2), HikeTile.CrackFloor);
+                if (broke) body.Grounded = false;
+                HikeCritterSystem.PoundShock(world, game, body.Feet());
             }
 
             // ---------------------------------------------------------------- hazards: back to safe ground
-            if (motor.Happened(PlatformerEvent.ColdWater))
+            if (state.Happened(SideMoveEvents.ColdWater))
             {
                 if (!game.Progress.Has("hint:water")) { game.Progress.Set("hint:water"); game.Toast("THE WATER IS TOO COLD. YOU NEED GOGGLES TO SWIM."); }
                 game.Sounds.Play(HikeSound.Splash);
                 game.Burst(body.Center, new Color(170, 220, 255), 14, 120f, .5f, 400f);
-                StartRespawn(game, ref hero);
+                StartRespawn(game, ref hero, body);
             }
-            else if (motor.Happened(PlatformerEvent.Hazard) || body.Position.Y > game.Terrain.Height + 40)
+            else if (state.Happened(SideMoveEvents.Hazard) || body.Pixel.Y > game.Terrain.Height + 40)
             {
                 game.Sounds.Play(HikeSound.Hurt);
                 game.Burst(body.Center, new Color(200, 80, 80), 10, 90f);
-                StartRespawn(game, ref hero);
+                StartRespawn(game, ref hero, body);
             }
-            else SafeGround.Track(grid, body, motor, ref safe, dt);
 
             // ---------------------------------------------------------------- bonk
             hero.BonkCooldown = Math.Max(0f, hero.BonkCooldown - dt);
             hero.BonkTimer = Math.Max(0f, hero.BonkTimer - dt);
             hero.Invulnerable = Math.Max(0f, hero.Invulnerable - dt);
             hero.Squash = MathHelper.Lerp(hero.Squash, 0f, Math.Min(1f, dt * 12f));
-            if (game.Pressed(HikeControls.Bonk) && hero.BonkCooldown <= 0f && motor.State is PlatformerState.Normal or PlatformerState.Gliding or PlatformerState.Swimming)
+            if (game.Pressed(HikeControls.Bonk) && hero.BonkCooldown <= 0f && state.Move is SideMove.None or SideMove.Glide or SideMove.Swim)
             {
                 hero.BonkTimer = HikeTuning.BonkTime;
                 hero.BonkCooldown = HikeTuning.BonkCooldown;
-                hero.BonkDirection = motor.Facing;
+                hero.BonkDirection = body.Facing;
                 game.Sounds.Play(HikeSound.Glide, .5f, .4f);
             }
 
-            Write(world, e, body, motor, stamina, safe, hero, intent);
+            Write(world, e, body, state, stamina, hero);
 
             Pickups(world, game, body);
             Interact(world, game, body);
@@ -164,27 +181,25 @@ namespace ECS_Base.Mechanics.Hike.Systems
             Explore(game, body);
         }
 
-        private static void Write(World world, Entity e, PixelBodyComponent body, PixelPlatformerComponent motor, StaminaComponent stamina,
-            SafeGroundComponent safe, HikePlayerComponent hero, PlatformerIntentComponent intent)
+        private static void Write(World world, Entity e, SideScrollerBodyComponent body, SideMoveStateComponent state, StaminaComponent stamina, HikePlayerComponent hero)
         {
             world.AddComponent(e, body);
-            world.AddComponent(e, motor);
+            world.AddComponent(e, state);
             world.AddComponent(e, stamina);
-            world.AddComponent(e, safe);
             world.AddComponent(e, hero);
-            world.AddComponent(e, intent);
         }
 
-        private static void StartRespawn(HikeGame game, ref HikePlayerComponent hero)
+        private static void StartRespawn(HikeGame game, ref HikePlayerComponent hero, in SideScrollerBodyComponent body)
         {
             hero.Respawning = true;
+            hero.FreezeAt = body.Pixel;
             hero.RespawnTimer = 0f;
             game.Fade = 0f;
             game.Sounds.Play(HikeSound.Respawn, .6f);
         }
 
         /// <summary>Breaks the cracked group of <paramref name="kind"/> at a pixel (and saves it).</summary>
-        public static bool BreakAt(World world, HikeGame game, Point pixel, HikeTile kind, ref PixelBodyComponent body)
+        public static bool BreakAt(World world, HikeGame game, Point pixel, HikeTile kind)
         {
             int tx = (int)Math.Floor(pixel.X / (float)HikeTerrain.TileSize), ty = (int)Math.Floor(pixel.Y / (float)HikeTerrain.TileSize);
             if (game.Terrain.TileAt(tx, ty) != kind) return false;
@@ -203,7 +218,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             return group.Count > 0;
         }
 
-        private static void Pickups(World world, HikeGame game, PixelBodyComponent body)
+        private static void Pickups(World world, HikeGame game, SideScrollerBodyComponent body)
         {
             var center = body.Center;
             foreach (var e in world.Query<HikePickupComponent>().ToList())
@@ -240,8 +255,20 @@ namespace ECS_Base.Mechanics.Hike.Systems
                         game.Sounds.Play(HikeSound.Seed);
                         game.Save();
                         break;
+                    case HikeMarker.Bell:
+                        game.Progress.Set(HikeFlags.BellCarried);
+                        game.Toast("FOUND TANSY'S BELL");
+                        game.Sounds.Play(HikeSound.Seed);
+                        game.Save();
+                        break;
+                    case HikeMarker.Bee:
+                        game.Toast($"A LOST BEE FOLLOWS YOU ({HikeContent.BeesFound(game.Progress)} OF {HikeContent.BeesNeeded})");
+                        game.Sounds.Play(HikeSound.Coin);
+                        game.Burst(pickup.Center, new Color(250, 210, 70), 10, 50f, .5f, 0f);
+                        game.Save();
+                        break;
                     case HikeMarker.Charm:
-                        game.Progress.GiveGear(MoveAbility.Dash);
+                        game.Progress.GiveGear(HikeGear.Dash);
                         HikeWorldBuilder.SyncPlayerToProgress(world, game);
                         game.Toast("GOT THE GUST CHARM");
                         game.Toast(game.Keys(HikeContent.GearHelp(HikeGearItem.Charm)));
@@ -277,7 +304,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             return result;
         }
 
-        private static void Interact(World world, HikeGame game, PixelBodyComponent body)
+        private static void Interact(World world, HikeGame game, SideScrollerBodyComponent body)
         {
             if (!body.Grounded && !game.Pressed(HikeControls.Talk)) return;
             if (!game.Pressed(HikeControls.Talk)) return;
@@ -317,7 +344,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             if (first && game.Progress.Campfires.Count == 2) game.Toast("OPEN THE MAP AT A CAMPFIRE TO TRAVEL");
         }
 
-        private static void RaceAndSummit(World world, HikeGame game, PixelBodyComponent body)
+        private static void RaceAndSummit(World world, HikeGame game, SideScrollerBodyComponent body)
         {
             var center = body.Center;
             foreach (var spot in game.Terrain.Markers)
@@ -357,7 +384,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             }
         }
 
-        private static void Explore(HikeGame game, PixelBodyComponent body)
+        private static void Explore(HikeGame game, SideScrollerBodyComponent body)
         {
             var c = body.Center;
             var region = HikeContent.RegionAt((int)(c.X / HikeTerrain.TileSize), (int)(c.Y / HikeTerrain.TileSize));

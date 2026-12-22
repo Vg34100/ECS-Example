@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
 using ECS_Base.Mechanics.PixelTerrain.Data;
+using ECS_Base.Mechanics.SideScroller.Data;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike.Data
@@ -14,7 +14,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 
     public enum HikeMarker : byte
     {
-        None, Spawn, Bench, Coin, Seed, Npc, Beetle, Hopper, Moth, Crab, Spool, Kite, Charm, RaceFinish, Summit, Sign,
+        None, Spawn, Bench, Coin, Seed, Npc, Beetle, Hopper, Moth, Crab, Spool, Kite, Charm, RaceFinish, Summit, Sign, Bell, Bee,
     }
 
     public readonly struct HikeMarkerSpot
@@ -34,9 +34,9 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// Characters of <see cref="HikeWorldMap"/>. Terrain: '.' air, '#' rock, '/' and '\' 45 degree slopes, 'u' 'U' gentle
     /// rise (low, high half), 'v' 'V' gentle fall (high, low half), '=' one-way ledge, 'x' cracked floor (POUND breaks),
     /// 'X' cracked wall (DASH breaks), '~' water, '^' updraft, '*' brambles. Markers (on air unless noted):
-    /// 'S' spawn, 'B' campfire, 'c' coin, 'o' coin in water, 'e' sunseed, '1'-'8' NPCs (<see cref="HikeContent.Npcs"/>),
-    /// 'k' beetle, 'h' hopper, 'm' moth, 'r' shell crab, 'G' lost spool, 'K' lost kite, 'Q' gust charm,
-    /// 'F' race finish, 'T' summit, 'i' sign.
+    /// 'S' spawn, 'B' campfire, 'c' coin, 'o' coin in water, 'e' sunseed, '1'-'9' 'a' 'b' NPCs 1-11
+    /// (<see cref="HikeContent.Npcs"/>), 'k' beetle, 'h' hopper, 'm' moth, 'r' shell crab, 'G' lost spool, 'K' lost kite,
+    /// 'Q' gust charm, 'L' lost bell, 'y' lost bee, 'F' race finish, 'T' summit, 'i' sign.
     /// </summary>
     public static class HikeLegend
     {
@@ -64,7 +64,9 @@ namespace ECS_Base.Mechanics.Hike.Data
             'B' => HikeMarker.Bench,
             'c' or 'o' => HikeMarker.Coin,
             'e' => HikeMarker.Seed,
-            >= '1' and <= '8' => HikeMarker.Npc,
+            >= '1' and <= '9' or 'a' or 'b' => HikeMarker.Npc,
+            'L' => HikeMarker.Bell,
+            'y' => HikeMarker.Bee,
             'k' => HikeMarker.Beetle,
             'h' => HikeMarker.Hopper,
             'm' => HikeMarker.Moth,
@@ -77,6 +79,9 @@ namespace ECS_Base.Mechanics.Hike.Data
             'i' => HikeMarker.Sign,
             _ => HikeMarker.None,
         };
+
+        /// <summary>NPC id of an NPC marker char ('1'-'9' = 1-9, 'a' = 10, 'b' = 11), 0 otherwise.</summary>
+        public static int NpcId(char c) => c >= '1' && c <= '9' ? c - '0' : c == 'a' ? 10 : c == 'b' ? 11 : 0;
 
         public static PixelTileShape ShapeOf(HikeTile tile) => tile switch
         {
@@ -99,7 +104,7 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// water, updraft, hazard, unsafe). Breaking a cracked tile re-rasterizes its neighbourhood and marks the render
     /// chunk dirty. Outside the map: the sides and bottom are solid, the sky is open.
     /// </summary>
-    public sealed class HikeTerrain
+    public sealed class HikeTerrain : IPixelCollisionLayer, ISideScrollerEnvironment
     {
         public const int TileSize = 32;
         public const int CornerRadius = 7;
@@ -133,7 +138,18 @@ namespace ECS_Base.Mechanics.Hike.Data
                     if (marker != HikeMarker.None) Markers.Add(new HikeMarkerSpot(marker, c, new Point(tx, ty)));
                 }
             RasterizeArea(0, 0, TilesWide - 1, TilesHigh - 1);
+            CollisionMap = new TileCollisionMap(TilesWide, TilesHigh, TileSize) { PixelLayer = this };
         }
+
+        /// <summary>The shared side-scroller collision map (all tiles empty: every query goes to this terrain's pixels).</summary>
+        public TileCollisionMap CollisionMap { get; }
+
+        bool IPixelCollisionLayer.IsSolidPixel(int x, int y) => IsSolid(x, y);
+        bool IPixelCollisionLayer.IsOneWayPixel(int x, int y) => Has(x, y, OneWay);
+        public bool IsWater(int x, int y) => Has(x, y, Water);
+        public bool IsUpdraft(int x, int y) => Has(x, y, Updraft);
+        public bool IsHazard(int x, int y) => Has(x, y, Hazard);
+        public bool IsUnsafeGround(int x, int y) => Has(x, y, Unsafe);
 
         public static HikeTerrain CreateIsland() => new HikeTerrain(HikeWorldMap.Rows);
 
@@ -287,35 +303,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 
         private static int FloorDiv(int a, int b) => a >= 0 ? a / b : (a - b + 1) / b;
 
-        public HikeTerrainGrid Grid => new HikeTerrainGrid(this);
-    }
-
-    /// <summary>The island as an <see cref="IPlatformerTerrain"/> for the shared motor (struct, no boxing).</summary>
-    public readonly struct HikeTerrainGrid : IPlatformerTerrain
-    {
-        private readonly byte[] _pixels;
-        private readonly int _width, _height;
-
-        public HikeTerrainGrid(HikeTerrain terrain)
-        {
-            _pixels = terrain.Pixels;
-            _width = terrain.Width;
-            _height = terrain.Height;
-        }
-
-        private byte At(int x, int y) => x < 0 || x >= _width || y < 0 || y >= _height ? (byte)0 : _pixels[y * _width + x];
-
-        public bool IsSolid(int x, int y)
-        {
-            if (x < 0 || x >= _width || y >= _height) return true;
-            if (y < 0) return false;
-            return (_pixels[y * _width + x] & HikeTerrain.Solid) != 0;
-        }
-
-        public bool IsOneWay(int x, int y) => (At(x, y) & HikeTerrain.OneWay) != 0;
-        public bool IsWater(int x, int y) => (At(x, y) & HikeTerrain.Water) != 0;
-        public bool IsUpdraft(int x, int y) => (At(x, y) & HikeTerrain.Updraft) != 0;
-        public bool IsHazard(int x, int y) => (At(x, y) & HikeTerrain.Hazard) != 0;
-        public bool IsUnsafeGround(int x, int y) => (At(x, y) & HikeTerrain.Unsafe) != 0;
+        /// <summary>Pixel query view for <see cref="PixelTerrain.Systems.PixelMover"/> (one-way surfaces count as floors).</summary>
+        public SideScrollerGrid Grid => CollisionMap.Grid();
     }
 }

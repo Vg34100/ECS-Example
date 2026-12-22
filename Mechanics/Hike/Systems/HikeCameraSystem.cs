@@ -2,8 +2,7 @@ using System;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
-using ECS_Base.Mechanics.PixelPlatformer.Components;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
+using ECS_Base.Mechanics.SideScroller.Components;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike.Systems
@@ -49,9 +48,9 @@ namespace ECS_Base.Mechanics.Hike.Systems
             else
             {
                 var body = game.PlayerBody;
-                var motor = world.GetComponent<PixelPlatformerComponent>(game.Player);
-                float look = motor.Facing * HikeTuning.CameraLookAhead * Math.Clamp(Math.Abs(body.Velocity.X) / 120f, .3f, 1f);
-                float up = motor.State == PlatformerState.Climbing && body.Velocity.Y < 0f ? -HikeTuning.CameraLookUp : 0f;
+                var moves = world.GetComponent<SideMoveStateComponent>(game.Player);
+                float look = body.Facing * HikeTuning.CameraLookAhead * Math.Clamp(Math.Abs(body.Velocity.X) / 120f, .3f, 1f);
+                float up = moves.Move == SideMove.Climb && body.Velocity.Y < 0f ? -HikeTuning.CameraLookUp : 0f;
                 if (body.Velocity.Y > 250f) up = 30f; // look down on long falls
                 target = body.Center + new Vector2(look, up - 10f);
             }

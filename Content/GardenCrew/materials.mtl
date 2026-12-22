@@ -1,0 +1,9 @@
+# N64 garden squad atlas (512x512, 32x32 tiles). Glow material = same atlas, meant to be drawn unlit.
+newmtl m_0fe86dcf-19c7-8f91-a64e-03baf997956b
+Kd 1 1 1
+map_Kd n64_atlas.png
+
+newmtl m_84c1df6b-83eb-931d-485b-c732c9fc55cf
+Kd 1 1 1
+Ka 1 1 1
+map_Kd n64_atlas.png

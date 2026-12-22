@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
-using ECS_Base.Mechanics.PixelPlatformer.Data;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike.Data
 {
-    public enum HikeNpcShape : byte { Beaver, Mole, Hedgehog, Heron, Owl, Badger, Hare, Otter }
+    public enum HikeNpcShape : byte { Beaver, Mole, Hedgehog, Heron, Owl, Badger, Hare, Otter, Swallow, Goat, Bear }
 
     public enum HikeTalkAction : byte { None, OpenShop, StartFishing, StartRace }
 
@@ -42,6 +41,11 @@ namespace ECS_Base.Mechanics.Hike.Data
         public Rectangle Tiles;
         /// <summary>Surface color (grass, sand, snow), rock color, sky tint.</summary>
         public Color Top, Rock, Back;
+        /// <summary>Tree kind on open flat ground (-1 none, 0 round, 1 palm-ish, 2 pine) and its leaf color.</summary>
+        public int Trees = 0;
+        /// <summary>Underground (cave music, no sky).</summary>
+        public bool Cave;
+        public Color Leaves = new Color(96, 160, 80);
     }
 
     public sealed class HikeWare
@@ -71,17 +75,38 @@ namespace ECS_Base.Mechanics.Hike.Data
             new HikeNpc { Id = 6, Name = "BRAM", Role = "Miner", Shape = HikeNpcShape.Badger, Body = new Color(70, 70, 78), Accent = new Color(236, 236, 230), Width = 18, Height = 18 },
             new HikeNpc { Id = 7, Name = "KIP", Role = "Runner", Shape = HikeNpcShape.Hare, Body = new Color(214, 196, 170), Accent = new Color(244, 170, 170), Width = 12, Height = 26 },
             new HikeNpc { Id = 8, Name = "PEBBLE", Role = "Kid", Shape = HikeNpcShape.Otter, Body = new Color(128, 92, 66), Accent = new Color(220, 196, 160), Width = 12, Height = 14 },
+            new HikeNpc { Id = 9, Name = "WREN", Role = "Mail carrier", Shape = HikeNpcShape.Swallow, Body = new Color(54, 70, 118), Accent = new Color(226, 112, 76), Width = 12, Height = 16 },
+            new HikeNpc { Id = 10, Name = "TANSY", Role = "Bell keeper", Shape = HikeNpcShape.Goat, Body = new Color(232, 226, 210), Accent = new Color(150, 120, 90), Width = 16, Height = 22 },
+            new HikeNpc { Id = 11, Name = "HOLLIS", Role = "Beekeeper", Shape = HikeNpcShape.Bear, Body = new Color(146, 100, 64), Accent = new Color(240, 220, 150), Width = 20, Height = 24 },
         };
+
+        /// <summary>Sunseeds on the island: the ones on the map plus the rewards (shop, Pebble, Tansy, Hollis).</summary>
+        public static int SeedTotal(HikeTerrain terrain)
+        {
+            int n = 4;
+            foreach (var m in terrain.Markers) if (m.Kind == HikeMarker.Seed) n++;
+            return n;
+        }
+
+        /// <summary>Lost bees for Hollis (the 'y' markers on the map).</summary>
+        public const int BeesNeeded = 3;
+
+        public static int BeesFound(HikeProgress p)
+        {
+            int n = 0;
+            foreach (var id in p.Collected) if (id.StartsWith("y:")) n++;
+            return n;
+        }
 
         public static HikeNpc Npc(int id) => Array.Find(Npcs, n => n.Id == id);
 
-        public static MoveAbility AbilityOf(HikeGearItem gear) => gear switch
+        public static HikeGear AbilityOf(HikeGearItem gear) => gear switch
         {
-            HikeGearItem.Claws => MoveAbility.Climb,
-            HikeGearItem.Cape => MoveAbility.Glide,
-            HikeGearItem.Goggles => MoveAbility.Swim,
-            HikeGearItem.Boots => MoveAbility.Pound,
-            _ => MoveAbility.Dash,
+            HikeGearItem.Claws => HikeGear.Climb,
+            HikeGearItem.Cape => HikeGear.Glide,
+            HikeGearItem.Goggles => HikeGear.Swim,
+            HikeGearItem.Boots => HikeGear.Pound,
+            _ => HikeGear.Dash,
         };
 
         public static string GearName(HikeGearItem gear) => gear switch
@@ -115,7 +140,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         public static readonly HikeWare[] Wares =
         {
             new HikeWare { Id = "claws", Name = "CLIMBING CLAWS", Text = "Climb walls. Uses stamina.", Price = HikeTuning.ClawsPrice,
-                Owned = p => p.HasGear(MoveAbility.Climb), Give = p => p.GiveGear(MoveAbility.Climb) },
+                Owned = p => p.HasGear(HikeGear.Climb), Give = p => p.GiveGear(HikeGear.Climb) },
             new HikeWare { Id = "seed", Name = "SUNSEED", Text = "One more stamina segment.", Price = HikeTuning.SeedPrice,
                 Owned = p => p.Has("bought:seed"), Give = p => { p.Set("bought:seed"); p.Seeds++; } },
             new HikeWare { Id = "compass", Name = "SEED COMPASS", Text = "Marks every sunseed on your map.", Price = HikeTuning.CompassPrice,
@@ -154,14 +179,18 @@ namespace ECS_Base.Mechanics.Hike.Data
                         Toast = "GOT THE TRAIL MAP",
                     };
                     if (p.Has(HikeFlags.Summit)) return Lines("You made it to the top. Everyone in the village saw the beacon.");
-                    if (!p.HasGear(MoveAbility.Climb)) return Lines("Marla in the village sells climbing claws. Coins wash up all along the beach.",
+                    if (!p.HasGear(HikeGear.Climb)) return Lines("Marla in the village sells climbing claws. Coins wash up all along the shore.",
                         "Critters drop a coin or two when you bonk them with {Bonk}.");
-                    if (!p.HasGear(MoveAbility.Glide)) return Lines("Juniper the tailor lives up on the forest terrace. She always needs a hand with something.");
-                    if (!p.HasGear(MoveAbility.Dash)) return Lines("The summit trail goes through a tunnel blocked by a cracked wall.",
-                        "Old stories say a gust charm is hidden under the forest.");
-                    if (p.Segments < 4) return Lines("The last climb up the summit chimney is long. You'll want at least four stamina segments.",
+                    if (!p.HasGear(HikeGear.Glide)) return Lines("Juniper the tailor lives on the forest shelf, up the rock face past the village.",
+                        "She always needs a hand with something.");
+                    if (!p.HasGear(HikeGear.Pound)) return Lines("Nettle in the village is always looking for someone to run lunch down to the mine.");
+                    if (!p.HasGear(HikeGear.Swim)) return Lines("There's an old tunnel under the mine that runs all the way to the east beach.",
+                        "Ferris fishes off the dock over there. He has spare goggles, I think.");
+                    if (!p.HasGear(HikeGear.Dash)) return Lines("A gust charm fell into the lake on the high terrace years ago.",
+                        "The lake drains into a deep spring. With goggles you could follow it down.");
+                    if (p.Segments < HikeTuning.SummitSegments) return Lines($"The summit chimney is a long climb. You'll want {HikeTuning.SummitSegments} stamina segments.",
                         "Sunseeds add a segment each. Some are hidden, some are rewards.");
-                    return Lines("You have everything you need. The summit is through the high terrace tunnel.");
+                    return Lines("You have everything you need. The way up starts in the ice cave behind the high terrace.");
 
                 case 2: // MARLA, trader
                     return new HikeTalk
@@ -174,14 +203,14 @@ namespace ECS_Base.Mechanics.Hike.Data
 
                 case 3: // NETTLE, cook: the lunch delivery
                     if (p.Has(HikeFlags.LunchDelivered)) return Lines("Bram says thank you for the lunch. Come by any time.");
-                    if (p.Has(HikeFlags.LunchCarried)) return Lines("Bram is in the cave at the east end of the village. Look for his lantern.");
+                    if (p.Has(HikeFlags.LunchCarried)) return Lines("Bram is down the mine. The ladder is at the east end of the village.");
                     return new HikeTalk
                     {
                         HasNews = true,
                         Lines = new[]
                         {
                             "Hi, Moss. Bram went down to the cave this morning and forgot his lunch again.",
-                            "Could you take it to him? The cave starts at the east end of the village.",
+                            "Could you take it to him? The mine ladder is at the east end of the village.",
                         },
                         Apply = q => { Meet(q); q.Set(HikeFlags.LunchCarried); },
                         Toast = "GOT BRAM'S LUNCH",
@@ -198,9 +227,9 @@ namespace ECS_Base.Mechanics.Hike.Data
                             {
                                 "Three fish. That's dinner sorted.",
                                 "Take my old dive goggles. I can't see a thing through them anymore, but you might.",
-                                "With those on you can swim. There's a sea cave under the mountain, the entrance is under this beach.",
+                                "With those on you can swim. There's a sea cave off the west shore, and the lake up on the high terrace goes deep.",
                             },
-                            Apply = q => { Meet(q); q.Set(HikeFlags.FishingDone); q.GiveGear(MoveAbility.Swim); },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.FishingDone); q.GiveGear(HikeGear.Swim); },
                             Toast = "GOT THE DIVE GOGGLES",
                         };
                     return new HikeTalk
@@ -220,37 +249,38 @@ namespace ECS_Base.Mechanics.Hike.Data
                         {
                             HasNews = true,
                             Lines = new[] { "My spool! Thank you, Moss. Give me a moment.", "Here, a leaf cape. Hold {Jump} while falling to glide.", "The canyon past the forest has a strong updraft. Glide into it and it will carry you up." },
-                            Apply = q => { q.Set(HikeFlags.SpoolDelivered); q.GiveGear(MoveAbility.Glide); },
+                            Apply = q => { q.Set(HikeFlags.SpoolDelivered); q.GiveGear(HikeGear.Glide); },
                             Toast = "GOT THE LEAF CAPE",
                         };
-                    if (p.Has(HikeFlags.SpoolAsked)) return Lines("The spool rolled down into the cave below the forest. It should be on a ledge near the west end.");
+                    if (p.Has(HikeFlags.SpoolAsked)) return Lines("The spool fell down the hole at the west end of the shelf. There's a hollow under the forest.");
                     return new HikeTalk
                     {
                         HasNews = true,
-                        Lines = new[] { "Oh, hello. I dropped my good spool of thread and it rolled down a crack into the cave below.", "If you bring it back, I'll sew you a leaf cape. It catches the wind." },
+                        Lines = new[] { "Oh, hello. I dropped my good spool of thread and it rolled down the hole into the hollow below.", "If you bring it back, I'll sew you a leaf cape. It catches the wind." },
                         Apply = q => { Meet(q); q.Set(HikeFlags.SpoolAsked); },
                     };
 
                 case 6: // BRAM, miner: lunch -> stone boots
-                    if (p.Has(HikeFlags.LunchDelivered)) return Lines("Cracked floors give way if you slam them. There's one on the forest terrace.");
+                    if (p.Has(HikeFlags.LunchDelivered)) return Lines("Cracked floors give way if you slam them. There's one at the end of this mine.",
+                        "Under it is the old tunnel. It runs under the whole island, out to the east beach.");
                     if (p.Has(HikeFlags.LunchCarried))
                         return new HikeTalk
                         {
                             HasNews = true,
                             Lines = new[] { "Is that lunch from Nettle? Thank you.", "Take my spare stone boots. In the air, hold {Down} and press {Jump} to slam down.", "Cracked floors break when you slam them." },
-                            Apply = q => { Meet(q); q.Set(HikeFlags.LunchDelivered); q.GiveGear(MoveAbility.Pound); },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.LunchDelivered); q.GiveGear(HikeGear.Pound); },
                             Toast = "GOT THE STONE BOOTS",
                         };
                     return new HikeTalk { Lines = new[] { "I'm digging a new tunnel. Hungry work.", "Nettle usually sends something down around now." }, Apply = Meet, HasNews = !met };
 
                 case 7: // KIP, runner: the race
-                    if (!p.HasGear(MoveAbility.Glide)) return new HikeTalk { Lines = new[] { "I race up to the flag on the high terrace every morning.", "You'd need a cape to keep up. The canyon updraft only lifts you if you glide." }, Apply = Meet, HasNews = !met };
+                    if (!p.HasGear(HikeGear.Glide)) return new HikeTalk { Lines = new[] { "I race up to the flag on the high terrace every morning.", "You'd need a cape to keep up. The updraft only lifts you if you glide." }, Apply = Meet, HasNews = !met };
                     return new HikeTalk
                     {
                         HasNews = !p.Has(HikeFlags.RaceWon),
                         Lines = p.Has(HikeFlags.RaceWon)
                             ? new[] { $"Best time {p.BestRace:0.0} s. Again?" }
-                            : new[] { $"Race me to the flag on the high terrace. You have {HikeTuning.RaceLimit:0} seconds.", "Glide into the canyon updraft to get up there. Ready?" },
+                            : new[] { $"Race me to the flag on the high terrace. You have {HikeTuning.RaceLimit:0} seconds.", "Glide into the updraft right here to get up there. Ready?" },
                         Apply = Meet,
                         Then = HikeTalkAction.StartRace,
                     };
@@ -268,34 +298,155 @@ namespace ECS_Base.Mechanics.Hike.Data
                     return new HikeTalk
                     {
                         HasNews = !p.Has(HikeFlags.KiteAsked),
-                        Lines = new[] { "My kite got stuck on the cliff up there. It's on the third ledge.", "Could you get it down? You'd need a lot of stamina to climb that high." },
+                        Lines = new[] { "My kite blew all the way up to the summit wall, above the snow col.", "It's stuck on a little ledge. Maybe you could glide to it from Gale Ridge?" },
                         Apply = q => { Meet(q); q.Set(HikeFlags.KiteAsked); },
                     };
+
+                case 9: // WREN, mail carrier: a letter for Tansy
+                    if (p.Has(HikeFlags.LetterThanked)) return Lines("Tansy writes back now. I've never had so much mail to carry uphill.");
+                    if (p.Has(HikeFlags.LetterDelivered))
+                        return new HikeTalk
+                        {
+                            HasNews = true,
+                            Lines = new[] { "You got the letter all the way up to the old watch? Thank you.", "Here, take this for the climb." },
+                            Apply = q => { q.Set(HikeFlags.LetterThanked); q.Coins += HikeTuning.LetterCoins; },
+                            Toast = $"GOT {HikeTuning.LetterCoins} COINS",
+                        };
+                    if (p.Has(HikeFlags.LetterCarried)) return Lines("Tansy lives at the top of the old watch, the west peak. You can see it from here.");
+                    return new HikeTalk
+                    {
+                        HasNews = true,
+                        Lines = new[]
+                        {
+                            "Hi, Moss. I've got a letter for Tansy, the bell keeper up on the old watch.",
+                            "My wings aren't what they were. Could you carry it up? It's a long climb.",
+                        },
+                        Apply = q => { Meet(q); q.Set(HikeFlags.LetterCarried); },
+                        Toast = "GOT A LETTER FOR TANSY",
+                    };
+
+                case 10: // TANSY, bell keeper: reads the letter, asks for her bell, gives a sunseed
+                {
+                    var talk = new HikeTalk { Apply = Meet };
+                    var lines = new List<string>();
+                    Action<HikeProgress> extra = null;
+                    if (p.Has(HikeFlags.LetterCarried) && !p.Has(HikeFlags.LetterDelivered))
+                    {
+                        lines.Add("A letter from Wren? That's kind. Tell her I'm well.");
+                        extra += q => q.Set(HikeFlags.LetterDelivered);
+                        talk.HasNews = true;
+                    }
+                    if (p.Has(HikeFlags.BellDelivered)) lines.Add("Listen. You can hear the bell from the whole island when the wind is right.");
+                    else if (p.Has(HikeFlags.BellCarried))
+                    {
+                        lines.Add("My bell! Let me hang it back up.");
+                        lines.Add("Here, a sunseed. I kept it for whoever brought the bell home.");
+                        extra += q => { q.Set(HikeFlags.BellDelivered); q.Seeds++; };
+                        talk.Toast = "GOT A SUNSEED";
+                        talk.HasNews = true;
+                    }
+                    else if (p.Has(HikeFlags.BellAsked)) lines.Add("The bell landed on the snow col, east of the summit. Look between the summit and Gale Ridge.");
+                    else
+                    {
+                        if (!met) lines.Add("Hello up there. Not many make the climb to the old watch.");
+                        lines.Add("The big storm took my bell right off its post. It came down somewhere on the snow col.");
+                        lines.Add("If you find it, bring it back here.");
+                        extra += q => q.Set(HikeFlags.BellAsked);
+                        talk.HasNews = true;
+                    }
+                    talk.Lines = lines.ToArray();
+                    talk.Apply = q => { Meet(q); extra?.Invoke(q); };
+                    return talk;
+                }
+
+                case 11: // HOLLIS, beekeeper: three lost bees
+                {
+                    int found = BeesFound(p);
+                    if (p.Has(HikeFlags.BeesDelivered)) return Lines("The hives are calm again. Help yourself to the orchard any time.");
+                    if (found >= BeesNeeded)
+                        return new HikeTalk
+                        {
+                            HasNews = true,
+                            Lines = new[] { "You found all three? They followed you right home.", "Here, a sunseed from the orchard. The bees like them too." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.BeesDelivered); q.Seeds++; },
+                            Toast = "GOT A SUNSEED",
+                        };
+                    if (p.Has(HikeFlags.BeesAsked)) return Lines($"You've found {found} of {BeesNeeded}. One was heading for the meadow, one for the cliffs, one into the hollow.");
+                    return new HikeTalk
+                    {
+                        HasNews = true,
+                        Lines = new[]
+                        {
+                            "Oh, a visitor. Sorry, I'm a bit busy. Three of my bees wandered off.",
+                            $"If you see one, walk up to it and it'll follow you home. There are {BeesNeeded} of them.",
+                        },
+                        Apply = q => { Meet(q); q.Set(HikeFlags.BeesAsked); },
+                    };
+                }
             }
             return Lines("...");
         }
 
         private static HikeTalk Lines(params string[] lines) => new HikeTalk { Lines = lines };
 
-        public static string Sign(HikeMarkerSpot spot) => "HIGHPINE VILLAGE. The summit trail climbs through the forest terrace.";
+        public static string Sign(HikeMarkerSpot spot) => "HIGHPINE VILLAGE. The summit trail climbs the rock face to the forest shelf.";
 
         // ------------------------------------------------------------------ regions
 
-        public static readonly HikeRegion[] Regions =
+        /// <summary>Looks per region name (the rectangles come from <see cref="HikeWorldMap.Regions"/>).</summary>
+        private static HikeRegion Look(string name) => name switch
         {
-            // Order matters: the first rectangle containing a tile wins.
-            new HikeRegion { Name = "SUMMIT", Tiles = new Rectangle(64, 0, 36, 9), Top = new Color(240, 246, 255), Rock = new Color(132, 138, 158), Back = new Color(150, 180, 220) },
-            new HikeRegion { Name = "HIGH TERRACE", Tiles = new Rectangle(56, 9, 44, 10), Top = new Color(222, 232, 240), Rock = new Color(120, 122, 140), Back = new Color(140, 176, 214) },
-            new HikeRegion { Name = "ROOT HOLLOW", Tiles = new Rectangle(48, 35, 9, 4), Top = new Color(120, 98, 70), Rock = new Color(92, 72, 58), Back = new Color(40, 34, 30) },
-            new HikeRegion { Name = "UPDRAFT CANYON", Tiles = new Rectangle(57, 19, 3, 22), Top = new Color(126, 170, 96), Rock = new Color(112, 100, 92), Back = new Color(120, 170, 210) },
-            new HikeRegion { Name = "SEA CAVE", Tiles = new Rectangle(40, 47, 50, 7), Top = new Color(90, 120, 130), Rock = new Color(60, 74, 90), Back = new Color(24, 36, 52) },
-            new HikeRegion { Name = "LOWER CAVE", Tiles = new Rectangle(34, 41, 53, 6), Top = new Color(120, 110, 96), Rock = new Color(84, 78, 74), Back = new Color(34, 30, 34) },
-            new HikeRegion { Name = "FOREST TERRACE", Tiles = new Rectangle(34, 19, 23, 22), Top = new Color(92, 160, 80), Rock = new Color(112, 96, 80), Back = new Color(130, 186, 214) },
-            new HikeRegion { Name = "EAST BEACH", Tiles = new Rectangle(83, 19, 17, 37), Top = new Color(232, 214, 160), Rock = new Color(124, 112, 104), Back = new Color(140, 190, 220) },
-            new HikeRegion { Name = "VILLAGE", Tiles = new Rectangle(18, 20, 16, 36), Top = new Color(112, 176, 90), Rock = new Color(128, 106, 84), Back = new Color(150, 200, 226) },
-            new HikeRegion { Name = "BEACH", Tiles = new Rectangle(0, 20, 18, 36), Top = new Color(236, 218, 164), Rock = new Color(150, 128, 100), Back = new Color(156, 206, 230) },
-            new HikeRegion { Name = "HIGHPINE", Tiles = new Rectangle(0, 0, 100, 56), Top = new Color(112, 176, 90), Rock = new Color(124, 108, 92), Back = new Color(150, 198, 226) },
+            "SHORE" => new HikeRegion { Top = new Color(236, 218, 164), Rock = new Color(150, 128, 100), Back = new Color(156, 206, 230), Trees = 1 },
+            "SEA CAVE" => new HikeRegion { Top = new Color(90, 120, 130), Rock = new Color(60, 74, 90), Back = new Color(24, 36, 52), Trees = -1, Cave = true },
+            "VILLAGE" => new HikeRegion { Top = new Color(112, 176, 90), Rock = new Color(128, 106, 84), Back = new Color(150, 200, 226) },
+            "LOWER CAVES" => new HikeRegion { Top = new Color(120, 110, 96), Rock = new Color(84, 78, 74), Back = new Color(34, 30, 34), Trees = -1, Cave = true },
+            "UPDRAFT CANYON" => new HikeRegion { Top = new Color(126, 170, 96), Rock = new Color(112, 100, 92), Back = new Color(120, 170, 210) },
+            "FOREST" => new HikeRegion { Top = new Color(92, 160, 80), Rock = new Color(112, 96, 80), Back = new Color(130, 186, 214), Trees = 3, Leaves = new Color(70, 140, 70) },
+            "ROOT HOLLOW" => new HikeRegion { Top = new Color(120, 98, 70), Rock = new Color(92, 72, 58), Back = new Color(40, 34, 30), Trees = -1, Cave = true },
+            "OLD WATCH" => new HikeRegion { Top = new Color(150, 176, 110), Rock = new Color(126, 116, 104), Back = new Color(140, 180, 214), Trees = 2, Leaves = new Color(76, 130, 84) },
+            "HIGH TERRACE" or "LAKE" => new HikeRegion { Top = new Color(222, 232, 240), Rock = new Color(120, 122, 140), Back = new Color(140, 176, 214), Trees = 2, Leaves = new Color(70, 124, 92) },
+            "DEEP SPRING" => new HikeRegion { Top = new Color(96, 138, 136), Rock = new Color(62, 84, 96), Back = new Color(24, 40, 56), Trees = -1, Cave = true },
+            "OLD TUNNEL" => new HikeRegion { Top = new Color(120, 110, 96), Rock = new Color(78, 72, 70), Back = new Color(30, 28, 32), Trees = -1, Cave = true },
+            "ICE CAVE" => new HikeRegion { Top = new Color(206, 224, 240), Rock = new Color(110, 124, 150), Back = new Color(40, 50, 70), Trees = -1, Cave = true },
+            "SUMMIT" => new HikeRegion { Top = new Color(240, 246, 255), Rock = new Color(132, 138, 158), Back = new Color(150, 180, 220), Trees = -1 },
+            "SNOW COL" => new HikeRegion { Top = new Color(236, 242, 250), Rock = new Color(128, 134, 152), Back = new Color(150, 180, 220), Trees = -1 },
+            "GALE RIDGE" => new HikeRegion { Top = new Color(204, 216, 176), Rock = new Color(130, 124, 120), Back = new Color(145, 182, 220), Trees = 2, Leaves = new Color(80, 128, 90) },
+            "MEADOW" => new HikeRegion { Top = new Color(150, 196, 96), Rock = new Color(128, 110, 90), Back = new Color(150, 196, 226) },
+            "ORCHARD" => new HikeRegion { Top = new Color(128, 180, 84), Rock = new Color(130, 108, 86), Back = new Color(150, 198, 226), Leaves = new Color(110, 170, 80) },
+            "EAST BEACH" => new HikeRegion { Top = new Color(232, 214, 160), Rock = new Color(124, 112, 104), Back = new Color(140, 190, 220), Trees = 1 },
+            "HIVE HOLLOW" => new HikeRegion { Top = new Color(196, 160, 84), Rock = new Color(112, 92, 64), Back = new Color(44, 36, 26), Trees = -1, Cave = true },
+            _ => new HikeRegion { Top = new Color(112, 176, 90), Rock = new Color(124, 108, 92), Back = new Color(150, 198, 226) },
         };
+
+        /// <summary>Regions in match order (first rectangle containing a tile wins); the last one is the whole island.</summary>
+        public static readonly HikeRegion[] Regions = BuildRegions();
+
+        private static HikeRegion[] BuildRegions()
+        {
+            var list = new List<HikeRegion>();
+            foreach (var (name, tiles) in HikeWorldMap.Regions)
+            {
+                var r = Look(name);
+                r.Name = name;
+                r.Tiles = tiles;
+                list.Add(r);
+            }
+            var all = Look("HIGHPINE");
+            all.Name = "HIGHPINE";
+            all.Tiles = new Rectangle(0, 0, HikeWorldMap.Rows[0].Length, HikeWorldMap.Rows.Length);
+            list.Add(all);
+            return list.ToArray();
+        }
+
+        /// <summary>
+        /// Island rock: one color for the whole island that cools from warm brown at the shore to blue-gray near the
+        /// summit (regions only color surfaces and cave walls, so no hard region edges show inside the rock).
+        /// </summary>
+        public static Color RockAt(int ty, int tilesHigh)
+        {
+            float k = Math.Clamp(1f - ty / (tilesHigh * .85f), 0f, 1f);
+            return Color.Lerp(new Color(126, 106, 88), new Color(128, 132, 150), k * k);
+        }
 
         public static HikeRegion RegionAt(int tx, int ty)
         {
@@ -305,31 +456,30 @@ namespace ECS_Base.Mechanics.Hike.Data
 
         public static string CampfireName(HikeMarkerSpot spot) => RegionAt(spot.Tile.X, spot.Tile.Y).Name switch
         {
-            "BEACH" => "BEACH CAMP",
-            "VILLAGE" => "VILLAGE CAMP",
-            "FOREST TERRACE" => "FOREST CAMP",
-            "LOWER CAVE" => "CAVE CAMP",
+            "LOWER CAVES" => "MINE CAMP",
             "HIGH TERRACE" => "HIGH CAMP",
+            "UPDRAFT CANYON" => "CANYON CAMP",
             var n => n + " CAMP",
         };
 
         public static readonly string[] Ending =
         {
             "Moss reached the summit of Highpine.",
-            "The whole island is down there: the beach, the village, the forest, the dock.",
-            "Odo said the view was worth the climb. He was right.",
+            "The whole island is down there: the shore, the village, the old watch, the orchard, the dock.",
+            "From up here you can hear Tansy's bell. Odo said the view was worth the climb. He was right.",
         };
 
         public static readonly string[] Credits =
         {
             "HIGHPINE",
             "",
-            "A round 1 prototype",
+            "A round 2 prototype",
             "Built on the ECS-Base shared mechanics",
             "",
             "Moss, a marmot with a red scarf",
             "Odo, Marla, Nettle, Ferris",
-            "Juniper, Bram, Kip and Pebble",
+            "Juniper, Bram, Kip, Pebble",
+            "Wren, Tansy and Hollis",
             "",
             "Programmer art and procedural sound",
             "",

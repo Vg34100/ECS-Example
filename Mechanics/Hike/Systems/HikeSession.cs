@@ -4,6 +4,8 @@ using ECS_Base.Mechanics.Audio.Music;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
 using ECS_Base.Mechanics.Tutorial.Data;
 using ECS_Base.Mechanics.Tutorial.Systems;
 
@@ -30,6 +32,9 @@ namespace ECS_Base.Mechanics.Hike.Systems
             var game = new HikeGame(world, terrain, progress, store, settings);
             var holder = world.CreateEntity();
             world.AddComponent(holder, new HikeGameComponent(game));
+            // The shared side-scroller reads the island through these two singletons.
+            world.AddComponent(holder, new SideScrollerLevelComponent(terrain.CollisionMap));
+            world.AddComponent(holder, new SideScrollerEnvironmentComponent(terrain));
             HikeWorldBuilder.Populate(world, game);
 
             if (start == HikeStart.Title)
@@ -44,6 +49,22 @@ namespace ECS_Base.Mechanics.Hike.Systems
             if (start == HikeStart.NewGame) game.Save();
             return game;
         }
+
+        /// <summary>Gameplay bodies move in play, and critters also on the title backdrop.</summary>
+        public static bool BodiesSuspended(World world) => HikeGame.Of(world) is not { } g || !(g.IsPlaying || g.Mode == HikeMode.Title);
+
+        /// <summary>
+        /// The gameplay pipeline in order (the config and the tests use the same list): hero input, critter AI, the shared
+        /// move step, then the hero's and the critters' rules.
+        /// </summary>
+        public static object[] GameplaySystems() => new object[]
+        {
+            new HikeInputSystem(),
+            new SideScrollerAiSystem(HikeCritterSystem.Target, BodiesSuspended),
+            new SideMovesSystem(BodiesSuspended),
+            new HikePlayerSystem(),
+            new HikeCritterSystem(),
+        };
 
         /// <summary>The music player (one per process; tracks render on worker threads at first use).</summary>
         public static ProceduralMusicPlayer Music

@@ -124,7 +124,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
                     var t = world.GetComponent<Transform3DComponent>(e);
                     Vector3 start = leaderPos + new Vector3(0f, .9f, 0f);
                     Vector3 target = ClampThrow(leaderPos, leader.Cursor, leader.ThrowRange * (abilities.ThrowRangeScale <= 0f ? 1f : abilities.ThrowRangeScale));
-                    target.Y = SquadRules.RestHeight(abilities);
+                    target.Y = SquadRules.RestHeight(abilities) + Terrain3D.Data.TerrainGround.Height(world, target);
                     m.State = SquadState.Thrown;
                     m.Job = SquadJob.None;
                     m.TargetId = -1;

@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using ECS_Base.Mechanics.Hike.Data;
+using ECS_Base.Mechanics.MapExport.Data;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.Hike.Presentation
+{
+    /// <summary>
+    /// Draws the whole island to PNGs for planning (<c>ECS-Base.exe hike --export-map &lt;dir&gt;</c>): terrain in region
+    /// colors, region names, campfires, NPCs, gear and errand items, sunseeds, coins, critters and the gear gates.
+    /// A second file adds a one-screen rectangle at the start for scale.
+    /// </summary>
+    public static class HikeMapExport
+    {
+        /// <summary>Output pixels per tile.</summary>
+        public const int Scale = 8;
+
+        public static string[] Write(string directory)
+        {
+            var terrain = HikeTerrain.CreateIsland();
+            var map = Draw(terrain);
+            Directory.CreateDirectory(directory);
+            string whole = Path.Combine(directory, "highpine-map.png");
+            PngWriter.Write(map, whole);
+
+            ScreenRectangle(map, terrain);
+            string scaled = Path.Combine(directory, "highpine-map-screen.png");
+            PngWriter.Write(map, scaled);
+            return new[] { whole, scaled };
+        }
+
+        public static CpuImage Draw(HikeTerrain t)
+        {
+            const int header = 64;
+            var img = new CpuImage(t.TilesWide * Scale, t.TilesHigh * Scale + header, new Color(20, 26, 36));
+            int step = HikeTerrain.TileSize / Scale;
+            int ow = t.TilesWide * Scale, oh = t.TilesHigh * Scale;
+            var px = t.Pixels;
+
+            bool SolidAt(int ox, int oy)
+            {
+                if (ox < 0 || ox >= ow || oy >= oh) return true;
+                if (oy < 0) return false;
+                return (px[(oy * step + step / 2) * t.Width + ox * step + step / 2] & HikeTerrain.Solid) != 0;
+            }
+
+            for (int oy = 0; oy < oh; oy++)
+                for (int ox = 0; ox < ow; ox++)
+                {
+                    int wx = ox * step + step / 2, wy = oy * step + step / 2;
+                    byte f = px[wy * t.Width + wx];
+                    int tx = ox / Scale, ty = oy / Scale;
+                    var region = HikeContent.RegionAt(tx, ty);
+                    var tile = t.TileAt(tx, ty);
+                    Color c;
+                    if ((f & HikeTerrain.Solid) != 0)
+                    {
+                        int depth = 0;
+                        while (depth < 4 && SolidAt(ox, oy - depth - 1)) depth++;
+                        bool edge = !SolidAt(ox - 1, oy) || !SolidAt(ox + 1, oy) || !SolidAt(ox, oy + 1);
+                        if (tile == HikeTile.CrackFloor || tile == HikeTile.CrackWall)
+                        {
+                            int lx = ox % Scale, ly = oy % Scale;
+                            c = (lx + ly) % 4 == 0 ? new Color(120, 80, 50) : new Color(226, 190, 130);
+                        }
+                        else if (depth < 2) c = region.Top;
+                        else if (depth < 4) c = HikeShapes.Darken(region.Top, .25f);
+                        else { var rock = HikeContent.RockAt(ty, t.TilesHigh); c = edge ? HikeShapes.Darken(rock, .35f) : rock; }
+                    }
+                    else if ((f & HikeTerrain.Water) != 0) c = t.IsCovered(tx, ty) ? new Color(36, 84, 140) : new Color(64, 140, 206);
+                    else if ((f & HikeTerrain.OneWay) != 0) c = new Color(176, 124, 74);
+                    else if ((f & HikeTerrain.Hazard) != 0) c = new Color(170, 50, 60);
+                    else if (t.IsCovered(tx, ty)) c = HikeShapes.Lighten(Color.Lerp(HikeContent.RockAt(ty, t.TilesHigh), region.Back, .5f), .05f);
+                    else
+                    {
+                        float k = oy / (float)oh;
+                        c = Color.Lerp(new Color(118, 166, 214), new Color(196, 222, 238), k);
+                        if ((f & HikeTerrain.Updraft) != 0 && (oy / 3 + ox) % 6 == 0) c = new Color(236, 246, 255);
+                    }
+                    img.Set(ox, oy + header, c);
+                }
+
+            // Markers.
+            var shadow = new Color(0, 0, 0, 150);
+            var plate = new Color(16, 20, 30, 190);
+            foreach (var m in t.Markers)
+            {
+                float cx = m.Tile.X * Scale + Scale / 2f, cy = m.Tile.Y * Scale + Scale / 2f + header;
+                int ix = (int)cx, iy = (int)cy;
+                switch (m.Kind)
+                {
+                    case HikeMarker.Coin: img.FillCircle(cx, cy, 1.8f, new Color(255, 214, 70)); break;
+                    case HikeMarker.Seed:
+                        img.FillCircle(cx, cy, 5f, new Color(200, 110, 30));
+                        img.FillCircle(cx, cy, 3.4f, new Color(255, 214, 70));
+                        img.Label("SEED", ix, iy - 16, 1, new Color(255, 214, 70), plate);
+                        break;
+                    case HikeMarker.Bench:
+                        img.FillTriangleUp(cx, cy + 4, 9, 11, new Color(255, 140, 50));
+                        img.FillTriangleUp(cx, cy + 4, 4, 6, new Color(255, 230, 120));
+                        break;
+                    case HikeMarker.Npc:
+                    {
+                        var npc = HikeContent.Npc(HikeLegend.NpcId(m.Char));
+                        img.FillCircle(cx, cy, 6.5f, Color.White);
+                        img.FillCircle(cx, cy, 5f, npc.Body);
+                        img.LabelAvoiding(npc.Name, ix, iy - 22, 2, Color.White, plate);
+                        break;
+                    }
+                    case HikeMarker.Beetle: case HikeMarker.Hopper: case HikeMarker.Moth: case HikeMarker.Crab:
+                        img.FillCircle(cx, cy, 2.5f, new Color(60, 40, 50));
+                        break;
+                    case HikeMarker.Spawn: img.Label("START", ix, iy - 20, 2, new Color(255, 230, 150), plate); break;
+                    case HikeMarker.Summit:
+                        img.FillRect(ix, iy - 14, 2, 18, new Color(80, 60, 50));
+                        img.FillRect(ix + 2, iy - 14, 10, 6, new Color(214, 58, 48));
+                        img.Label("SUMMIT", ix, iy - 32, 2, new Color(255, 120, 100), plate);
+                        break;
+                    case HikeMarker.RaceFinish:
+                        img.FillRect(ix, iy - 12, 2, 16, new Color(80, 60, 50));
+                        img.FillRect(ix + 2, iy - 12, 9, 6, new Color(240, 200, 60));
+                        img.Label("RACE FLAG", ix, iy - 28, 1, new Color(240, 200, 60), plate);
+                        break;
+                    case HikeMarker.Sign: img.FillRect(ix - 4, iy - 4, 8, 6, new Color(170, 120, 70)); break;
+                    case HikeMarker.Spool: Item(img, cx, cy, new Color(150, 90, 190), "SPOOL", plate); break;
+                    case HikeMarker.Kite: Item(img, cx, cy, new Color(230, 70, 70), "KITE", plate); break;
+                    case HikeMarker.Charm: Item(img, cx, cy, new Color(120, 220, 250), "GUST CHARM", plate); break;
+                    case HikeMarker.Bell: Item(img, cx, cy, new Color(214, 170, 60), "BELL", plate); break;
+                    case HikeMarker.Bee: Item(img, cx, cy, new Color(246, 196, 50), "BEE", plate); break;
+                }
+            }
+
+            // Gates: label each group of cracked tiles and each updraft once.
+            var seen = new HashSet<Point>();
+            for (int ty = 0; ty < t.TilesHigh; ty++)
+                for (int tx = 0; tx < t.TilesWide; tx++)
+                {
+                    var tile = t.TileAt(tx, ty);
+                    if (seen.Contains(new Point(tx, ty))) continue;
+                    string label = tile switch
+                    {
+                        HikeTile.CrackFloor => "SLAM",
+                        HikeTile.CrackWall => "DASH",
+                        HikeTile.Updraft => "UPDRAFT",
+                        _ => null,
+                    };
+                    if (label == null) continue;
+                    var group = Flood(t, tx, ty, tile, seen);
+                    var at = group[group.Count / 2];
+                    int lx = at.X * Scale + Scale / 2, ly = at.Y * Scale + header;
+                    if (tile == HikeTile.Updraft) ly = group[0].Y * Scale + header + 10;
+                    img.Label(label, lx, ly - 14, 1, new Color(255, 236, 190), plate);
+                }
+            foreach (var (name, tile) in HikeWorldMap.Spots)
+                if (name == "chimney")
+                    img.Label($"CHIMNEY ({HikeTuning.SummitSegments} STAMINA)", tile.X * Scale + Scale / 2 + 40, tile.Y * Scale + header - 60, 1, new Color(255, 236, 190), plate);
+
+            // Region names at the middle of each region's walkable ground.
+            var labeled = new HashSet<string>();
+            foreach (var region in HikeContent.Regions)
+            {
+                // Small filler rectangles reuse a name: label only the first (main) one.
+                if (region.Name == "HIGHPINE" || !labeled.Add(region.Name)) continue;
+                long sx = 0, sy = 0, n = 0;
+                for (int ty = region.Tiles.Top; ty < region.Tiles.Bottom; ty++)
+                    for (int tx = region.Tiles.Left; tx < region.Tiles.Right; tx++)
+                    {
+                        if (HikeContent.RegionAt(tx, ty) != region) continue;
+                        if (HikeLegend.IsSolidTile(t.TileAt(tx, ty)) || !HikeLegend.IsSolidTile(t.TileAt(tx, ty + 1))) continue;
+                        sx += tx; sy += ty; n++;
+                    }
+                if (n == 0) continue;
+                int lx = (int)(sx / n) * Scale + Scale / 2, ly = (int)(sy / n) * Scale + header - 46;
+                img.Label(region.Name, lx, ly, 3, new Color(255, 248, 230), new Color(10, 14, 22, 160));
+            }
+
+            // Title and legend.
+            img.Text($"HIGHPINE  WHOLE ISLAND  {t.TilesWide} X {t.TilesHigh} TILES  ({t.TilesWide * HikeTerrain.TileSize / 640f:0.#} X {t.TilesHigh * HikeTerrain.TileSize / 360f:0.#} SCREENS)",
+                16, 14, 3, new Color(255, 236, 190), shadow);
+            int lgx = 16, lgy = 44;
+            void Key(Color c, string text) { img.FillRect(lgx, lgy, 10, 10, c); img.Text(text, lgx + 14, lgy + 2, 1, Color.White); lgx += 20 + PixelFont5x7.Width(text, 1) + 14; }
+            Key(new Color(255, 140, 50), "CAMPFIRE");
+            Key(Color.White, "NPC");
+            Key(new Color(255, 214, 70), "SUNSEED / COIN");
+            Key(new Color(150, 90, 190), "ERRAND ITEM");
+            Key(new Color(226, 190, 130), "CRACKED (SLAM / DASH)");
+            Key(new Color(64, 140, 206), "WATER (GOGGLES)");
+            Key(new Color(236, 246, 255), "UPDRAFT (CAPE)");
+            Key(new Color(176, 124, 74), "LADDER / LEDGE");
+            Key(new Color(60, 40, 50), "CRITTER");
+            return img;
+        }
+
+        private static void Item(CpuImage img, float cx, float cy, Color color, string label, Color plate)
+        {
+            img.FillCircle(cx, cy, 6f, Color.White);
+            img.FillCircle(cx, cy, 4.5f, color);
+            img.Label(label, (int)cx, (int)cy - 20, 1, color, plate);
+        }
+
+        private static List<Point> Flood(HikeTerrain t, int x, int y, HikeTile kind, HashSet<Point> seen)
+        {
+            var list = new List<Point>();
+            var stack = new Stack<Point>();
+            stack.Push(new Point(x, y));
+            while (stack.Count > 0)
+            {
+                var p = stack.Pop();
+                if (p.X < 0 || p.Y < 0 || p.X >= t.TilesWide || p.Y >= t.TilesHigh) continue;
+                if (seen.Contains(p) || t.TileAt(p.X, p.Y) != kind) continue;
+                seen.Add(p);
+                list.Add(p);
+                stack.Push(new Point(p.X + 1, p.Y)); stack.Push(new Point(p.X - 1, p.Y));
+                stack.Push(new Point(p.X, p.Y + 1)); stack.Push(new Point(p.X, p.Y - 1));
+            }
+            list.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
+            return list;
+        }
+
+        /// <summary>A one-screen rectangle (1280 x 720 at zoom 2 = 20 x 11 tiles) around the start, for scale.</summary>
+        public static void ScreenRectangle(CpuImage img, HikeTerrain t)
+        {
+            const int header = 64;
+            Point start = Point.Zero;
+            foreach (var m in t.Markers) if (m.Kind == HikeMarker.Spawn) start = m.Tile;
+            int w = (int)(1280f / HikeTuning.Zoom / HikeTerrain.TileSize * Scale), h = (int)(720f / HikeTuning.Zoom / HikeTerrain.TileSize * Scale);
+            int x = start.X * Scale - w / 2, y = start.Y * Scale - h / 2 + header;
+            x = Math.Clamp(x, 0, img.Width - w);
+            img.Frame(x - 1, y - 1, w + 2, h + 2, 1, Color.Black);
+            img.Frame(x, y, w, h, 3, Color.White);
+            img.Label("ONE SCREEN", x + w / 2, y - 22, 2, Color.White, new Color(10, 14, 22, 200));
+        }
+    }
+}

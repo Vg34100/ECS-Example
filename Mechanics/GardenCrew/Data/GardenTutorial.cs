@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.GardenCrew.Components;
@@ -16,13 +17,35 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         {
             Vector3 start = GardenRules.KeeperStart;
             int throws = 0, whistled = 0;
+            float turned = 0f, lastYaw = float.NaN;
+            int lastZoom = -1;
+            bool zoomed = false;
             return new[]
             {
                 new TutorialStep
                 {
                     Id = "move", Title = "WALK",
-                    Body = _ => $"Walk with {GardenControls.MoveLabel}. Turn the camera with {GardenControls.Label(GardenControls.TurnLeft)} / {GardenControls.Label(GardenControls.TurnRight)}.",
+                    Body = _ => $"Walk with {GardenControls.MoveLabel}. The garden is one big place: hills, a ditch, a pond, the rockery and the shed.",
                     Progress = (w, dt) => SquadRules.DistanceXZ(KeeperPos(w), start) / 3f,
+                },
+                new TutorialStep
+                {
+                    Id = "camera", Title = "CAMERA",
+                    Body = _ => $"Turn the camera with {GardenControls.Label(GardenControls.TurnLeft)} / {GardenControls.Label(GardenControls.TurnRight)}. " +
+                                $"{GardenControls.Label(GardenControls.Zoom)} changes the distance, {GardenControls.Label(GardenControls.Recenter)} swings it behind you.",
+                    OnEnter = _ => { turned = 0f; lastYaw = float.NaN; lastZoom = -1; zoomed = false; },
+                    Progress = (w, dt) =>
+                    {
+                        foreach (var e in w.Query<ECS_Base.Mechanics.Camera3D.Components.ThirdPersonRigComponent>())
+                        {
+                            var rig = w.GetComponent<ECS_Base.Mechanics.Camera3D.Components.ThirdPersonRigComponent>(e);
+                            if (!float.IsNaN(lastYaw)) turned += MathF.Abs(rig.YawTarget - lastYaw);
+                            if (lastZoom >= 0 && rig.Zoom != lastZoom) zoomed = true;
+                            lastYaw = rig.YawTarget;
+                            lastZoom = rig.Zoom;
+                        }
+                        return MathF.Min(1f, turned / 1.2f) * .6f + (zoomed ? .4f : 0f);
+                    },
                 },
                 new TutorialStep
                 {
@@ -50,7 +73,14 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                     OnEnter = _ => whistled = 0,
                     Progress = (w, dt) => { foreach (var e in w.Query<SquadLeaderComponent>()) if (w.GetComponent<SquadLeaderComponent>(e).Whistling) whistled++; return whistled / 20f; },
                 },
-                TutorialStep.Message("goal", "THE GOAL", "Bring home the four dial pieces. Be back at camp before dusk.", 6f),
+                new TutorialStep
+                {
+                    Id = "map", Title = "MAP",
+                    Body = _ => $"Press {GardenControls.Label(GardenControls.MapScreen)} to look at the map of the garden.",
+                    OnEnter = _ => session.MapSeen = false,
+                    Progress = (w, dt) => session.MapSeen ? 1f : 0f,
+                },
+                TutorialStep.Message("goal", "THE GOAL", "Bring home the four dial pieces. One shines on top of the hill past the ditch. Be back at camp before dusk.", 7f),
             };
         }
 

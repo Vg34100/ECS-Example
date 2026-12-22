@@ -53,6 +53,7 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
             }
             if (input.LengthSquared() > 1f) input.Normalize();
 
+            var terrain = Terrain3D.Data.TerrainGround.For(world);
             foreach (var entity in world.Query<PlayerComponent>())
             {
                 if (!world.TryGetComponent<Transform3DComponent>(entity, out var transform) ||
@@ -70,7 +71,16 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
                 }
                 else controller.Velocity = desired;
 
+                Vector3 before = transform.Position;
                 transform.Position += controller.Velocity * deltaTime;
+                if (terrain != null && !terrain.IsWalkable(transform.Position.X, transform.Position.Z) && terrain.IsWalkable(before.X, before.Z))
+                {
+                    // Cliffs and deep water: slide along them on whichever axis stays walkable.
+                    Vector3 step = controller.Velocity * deltaTime;
+                    if (terrain.IsWalkable(before.X + step.X, before.Z)) { transform.Position = new Vector3(before.X + step.X, before.Y, before.Z); controller.Velocity.Z = 0f; }
+                    else if (terrain.IsWalkable(before.X, before.Z + step.Z)) { transform.Position = new Vector3(before.X, before.Y, before.Z + step.Z); controller.Velocity.X = 0f; }
+                    else { transform.Position = before; controller.Velocity = Vector3.Zero; }
+                }
                 if (desired.LengthSquared() > 0.01f)
                 {
                     float targetYaw = MathF.Atan2(-desired.X, -desired.Z);
@@ -87,7 +97,10 @@ namespace ECS_Base.Mechanics.Movement3D.Systems
 
                 controller.VerticalVelocity -= controller.Gravity * deltaTime;
                 transform.Position.Y += controller.VerticalVelocity * deltaTime;
-                float groundTop = controller.HalfExtents.Y;
+                float groundTop = controller.HalfExtents.Y + Terrain3D.Data.TerrainGround.Height(terrain, transform.Position);
+                // Walking down a slope: stay on the ground instead of skipping off it.
+                if (controller.IsGrounded && controller.VerticalVelocity <= 0f && transform.Position.Y > groundTop && transform.Position.Y - groundTop < .6f)
+                    transform.Position.Y = groundTop;
                 if (transform.Position.Y < groundTop)
                 {
                     transform.Position.Y = groundTop;

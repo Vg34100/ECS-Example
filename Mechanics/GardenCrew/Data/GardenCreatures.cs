@@ -55,7 +55,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public static Entity Spawn(World world, CreatureKind kind, Vector3 position)
         {
             var e = world.CreateEntity();
-            position.Y = 0f;
+            position.Y = ECS_Base.Mechanics.Terrain3D.Data.TerrainGround.Height(world, position);
             world.AddComponent(e, new Transform3DComponent(position));
             world.AddComponent(e, new GardenCreatureComponent(kind));
             switch (kind)

@@ -6,7 +6,6 @@ using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.PlayerController.Components;
 using ECS_Base.Mechanics.Collision.Components;
 using ECS_Base.Mechanics.Platformer.Components;
-using ECS_Base.Mechanics.Interactive.Components;
 using ECS_Base.Mechanics.Stats.Components;
 
 namespace ECS_Base.Mechanics.PlayerController.Systems
@@ -48,37 +47,11 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                     world.AddComponent(entity, jumpBuffer);
                 }
 
-                // Check if standing on slippery Ice Platform
-                bool isOnIce = false;
-                if (isGrounded && world.TryGetComponent<PositionComponent>(entity, out var pPos))
-                {
-                    Rectangle feetRect = new Rectangle((int)pPos.Value.X - 4, (int)pPos.Value.Y + 28, 34, 12);
-                    foreach (var iceEntity in world.Query<IcePlatformComponent, PositionComponent, PlatformComponent>())
-                    {
-                        if (world.TryGetComponent<PositionComponent>(iceEntity, out var iPos) &&
-                            world.TryGetComponent<PlatformComponent>(iceEntity, out var iPlat))
-                        {
-                            Rectangle iceRect = new Rectangle((int)iPos.Value.X, (int)iPos.Value.Y, (int)iPlat.Width, (int)iPlat.Height);
-                            if (feetRect.Intersects(iceRect))
-                            {
-                                isOnIce = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-
                 // Horizontal Movement Logic
                 float moveSpeed = player.MoveSpeed;
                 float inputDir = input.Movement.X;
 
-                bool isSlopeSurfing = world.TryGetComponent<SlopeSurfingComponent>(entity, out var sComp) && sComp.IsSurfing;
-
-                if (isSlopeSurfing)
-                {
-                    // Preserve downhill surf momentum!
-                }
-                else if ((touchingLeft && inputDir < 0) || (touchingRight && inputDir > 0))
+                if ((touchingLeft && inputDir < 0) || (touchingRight && inputDir > 0))
                 {
                     velocity.Value.X = 0;
                 }
@@ -90,19 +63,6 @@ namespace ECS_Base.Mechanics.PlayerController.Systems
                     if (inputDir != 0f && MathF.Sign(inputDir) == MathF.Sign(velocity.Value.X))
                     {
                         velocity.Value.X += inputDir * 180f * deltaTime;
-                    }
-                }
-                else if (isOnIce)
-                {
-                    // Slippery Ice Platform Friction Physics!
-                    float targetVelX = inputDir * moveSpeed * 1.25f;
-                    if (inputDir != 0f)
-                    {
-                        velocity.Value.X = Lerp(velocity.Value.X, targetVelX, 0.05f);
-                    }
-                    else
-                    {
-                        velocity.Value.X *= 0.991f; // High slide momentum retention
                     }
                 }
                 else

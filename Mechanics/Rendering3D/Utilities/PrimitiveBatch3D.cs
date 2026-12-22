@@ -24,6 +24,9 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
 
         public int DrawCalls { get; private set; }
 
+        /// <summary>Added to every draw's position (e.g. the ground height under an object drawn in local heights).</summary>
+        public Vector3 Offset;
+
         public PrimitiveBatch3D(GraphicsDevice device)
         {
             _device = device;
@@ -117,6 +120,7 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
         {
             if (!_begun) throw new InvalidOperationException("Begin first.");
             if (alpha <= 0f) return;
+            if (Offset != Vector3.Zero) world.Translation += Offset;
             if (alpha < .999f)
             {
                 float depth = Vector3.DistanceSquared(world.Translation, _cameraPosition);

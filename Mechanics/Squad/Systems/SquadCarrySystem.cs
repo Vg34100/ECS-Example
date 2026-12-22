@@ -28,6 +28,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
         {
             if (_isSuspended?.Invoke(world) ?? false) return;
             var nav = GroundNavigation.For(world);
+            var ground = Terrain3D.Data.TerrainGround.For(world);
 
             var grips = new Dictionary<int, List<Entity>>();
             foreach (var e in world.Query<SquadMemberComponent>())
@@ -105,7 +106,9 @@ namespace ECS_Base.Mechanics.Squad.Systems
                         t.Position.X = pushed.X;
                         t.Position.Z = pushed.Z;
                     }
-                    t.Position.Y = MathHelper.Lerp(t.Position.Y, c.CarryHeight + c.Radius * .3f, 1f - MathF.Exp(-8f * deltaTime));
+                    float carryFloor = Terrain3D.Data.TerrainGround.Height(ground, t.Position);
+                    t.Position.Y = MathHelper.Lerp(t.Position.Y, carryFloor + c.CarryHeight + c.Radius * .3f, 1f - MathF.Exp(-8f * deltaTime));
+                    if (t.Position.Y < carryFloor + c.RestHeight) t.Position.Y = carryFloor + c.RestHeight;
 
                     // The destination may itself be a ground blocker (a nest): count the load's own size.
                     if (SquadRules.DistanceXZ(t.Position, goal) <= destRadius + c.Radius)
@@ -133,7 +136,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
                 }
                 else
                 {
-                    t.Position.Y = MathHelper.Lerp(t.Position.Y, c.RestHeight, 1f - MathF.Exp(-8f * deltaTime));
+                    t.Position.Y = MathHelper.Lerp(t.Position.Y, Terrain3D.Data.TerrainGround.Height(ground, t.Position) + c.RestHeight, 1f - MathF.Exp(-8f * deltaTime));
                 }
 
                 // Grips ride along with the load.
@@ -144,7 +147,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
                     var a = world.GetComponent<SquadAbilitiesComponent>(ce);
                     var mt = world.GetComponent<Transform3DComponent>(ce);
                     Vector3 grip = SquadRules.RingPoint(t.Position, c.Radius + a.Radius * .7f, m.Slot, Math.Max(4, c.MaxCarriers));
-                    mt.Position = new Vector3(grip.X, a.Radius + (c.Moving ? MathF.Abs(MathF.Sin(m.StateTime * 14f + m.Slot)) * .06f : 0f), grip.Z);
+                    mt.Position = new Vector3(grip.X, Terrain3D.Data.TerrainGround.Height(ground, grip) + a.Radius + (c.Moving ? MathF.Abs(MathF.Sin(m.StateTime * 14f + m.Slot)) * .06f : 0f), grip.Z);
                     mt.Rotation.Y = MathF.Atan2(-(t.Position.X - grip.X), -(t.Position.Z - grip.Z));
                     world.AddComponent(ce, mt);
                 }

@@ -78,6 +78,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
             world.AddComponent(e, new VelocityComponent(0f, 0f));
             world.AddComponent(e, new ColliderComponent(new Rectangle(0, 0, recipe.Width, recipe.Height), ColliderComponent.ColliderType.Dynamic));
             world.AddComponent(e, new StatsComponent(recipe.Health));
+            if (recipe.Kind < TdEnemyKind.BrambleBeetle)
+                world.AddComponent(e, new PositionSwap.Components.SwappableComponent(Gimmicks.TdGimmickInfo.SwapDaze)); // gimmick prototype only
             world.AddComponent(e, new EnemyComponent());
             world.AddComponent(e, new FactionComponent(Faction.Enemy));
             world.AddComponent(e, new SeekTargetComponent { DesiredFaction = Faction.Player, TargetId = -1, RetargetInterval = 0.4f });

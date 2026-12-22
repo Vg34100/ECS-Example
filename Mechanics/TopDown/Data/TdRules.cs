@@ -136,6 +136,21 @@ namespace ECS_Base.Mechanics.TopDown.Data
             return new List<Point>(all);
         }
 
+        /// <summary>Unlit switches whose tile is within <paramref name="radius"/> of <paramref name="center"/>.</summary>
+        public static List<Point> SwitchesInReach(TdSession session, Vector2 center, float radius)
+        {
+            var found = new List<Point>();
+            var c0 = TdSession.TileAt(center);
+            int r = (int)Math.Ceiling(radius / TdTiles.Size) + 1;
+            for (int y = c0.Y - r; y <= c0.Y + r; y++)
+                for (int x = c0.X - r; x <= c0.X + r; x++)
+                {
+                    var p = new Point(x, y);
+                    if (session.Tile(p) == TdTiles.Switch && DistanceToTile(center, p) <= radius) found.Add(p);
+                }
+            return found;
+        }
+
         public static float DistanceToTile(Vector2 point, Point tile)
         {
             var rect = new Rectangle(tile.X * TdTiles.Size, tile.Y * TdTiles.Size, TdTiles.Size, TdTiles.Size);

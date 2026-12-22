@@ -13,7 +13,15 @@ namespace ECS_Base.Mechanics.TopDown.Data
             Bush = 'o', BushStairs = 'O', Grass = ',', Cracked = '%', Brittle = 'B', Post = 'P', Bridge = '=',
             Locked = 'D', GreatDoor = 'E', Shutter = 'S', ShutterOpen = '|', Switch = 'x', SwitchOn = 'X', Stairs = '>',
             Sign = 's', HouseWall = 'H', Roof = 'R', Pedestal = 'W', Statue = '*', Chest = 'C', ChestOpen = 'c',
-            Npc = 'N', Ware = '$';
+            Npc = 'N', Ware = '$',
+            /// <summary>One-way ledge (open maps): solid, but walking south onto it hops you down over it.</summary>
+            Ledge = 'v';
+
+        // Gimmick prototypes (round 2): props are entities that also write their letter into the grid while they sit there.
+        public const char Totem = 't', Crate = 'q', Boulder = 'Q', Plate = '_', HeavyPlate = 'Y', Gate = 'I', GateOpen = 'i',
+            Crumble = '&', VineBridge = '+';
+
+        public static bool IsProp(char c) => c == Totem || c == Crate || c == Boulder;
 
         // Entity letters
         public const char PlayerStart = '@', SmallKey = 'K', HeartPiece = 'h', Boss = 'Z';
@@ -27,7 +35,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public static bool BlocksPlayer(char c) => c switch
         {
             Wall or Tree or Water or Bush or BushStairs or Cracked or Brittle or Post or Locked or GreatDoor or Shutter or
-            Switch or SwitchOn or Sign or HouseWall or Roof or Pedestal or Statue or Chest or ChestOpen or Npc or Ware => true,
+            Switch or SwitchOn or Sign or HouseWall or Roof or Pedestal or Statue or Chest or ChestOpen or Npc or Ware or Ledge or
+            Totem or Crate or Boulder or Gate => true,
             _ => false,
         };
 
