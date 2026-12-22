@@ -168,6 +168,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public bool SecretExit;
         /// <summary>Route bot: -1 = every sunstone first, 0 = none (stones:off), 1..3 = only that one.</summary>
         public int Stones = -1;
+        /// <summary>Levels marked cleared (cleared:1-1+1-2) and levels whose secret exit was used (secrets:1-2+1-4).</summary>
+        public List<string> Cleared = new List<string>(), Secrets = new List<string>();
 
         public static PipScenario Parse(string text)
         {
@@ -189,6 +191,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     case "screen": s.Screen = value; s.SkipTitle = value != "title"; break;
                     case "badges": int.TryParse(value, out s.Badges); break;
                     case "fresh": s.Fresh = true; break;
+                    case "cleared": s.Cleared.AddRange(value.Split('+', StringSplitOptions.RemoveEmptyEntries)); break;
+                    case "secrets": s.Secrets.AddRange(value.Split('+', StringSplitOptions.RemoveEmptyEntries)); break;
                     case "exit": s.SecretExit = value == "secret"; break;
                     case "stones": s.Stones = value == "off" ? 0 : int.TryParse(value, out int n) ? n : -1; break;
                     case "shop": s.OpenShop = true; s.Screen ??= "map"; s.SkipTitle = true; break;

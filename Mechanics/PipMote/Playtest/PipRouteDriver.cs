@@ -31,7 +31,11 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
         private bool _runnerStarted;
         private int _catchesSeen;
         private int _throwFrames = -1, _throwDir;
-        private int _idleFrames, _waitFrames;
+        private int _idleFrames, _waitFrames, _lostCount;
+        private bool _skipStones;
+        private PipRouteGraph.Edge? _current;
+        private int _deathsAtStart;
+        private readonly Dictionary<((int, int, int), PipMacro), int> _fails = new Dictionary<((int, int, int), PipMacro), int>();
         public string LastPlan = "";
 
         public PipRouteDriver(PipContext ctx, PipScenario scenario)
@@ -39,6 +43,8 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             _ctx = ctx;
             _scenario = scenario ?? new PipScenario();
         }
+
+        public PipContext Context => _ctx;
 
         public bool Ready(PipLevelDef def) => _def == def && _graph != null;
 
@@ -77,7 +83,8 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             moves.DivePressed = moves.PoundPressed = false;
             mote = new CompanionIntentComponent();
 
-            if (h.HurtFlash > 0.5f && _runner != null) _runner = null; // knocked back: plan again on landing
+            if (h.HurtFlash > 0.5f && _runner != null) { _runner = null; NoteFail(); } // knocked back: plan again on landing
+            if (level.Deaths != _deathsAtStart && _current.HasValue) { NoteFail(); _runner = null; }
 
             // A move in progress: finish the previous frame, then this frame's buttons.
             if (_runner != null)
@@ -85,7 +92,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 if (_runnerStarted)
                 {
                     if (_ctx.StatCatches != _catchesSeen) { _catchesSeen = _ctx.StatCatches; _runner.NoteCatch(); }
-                    if (_runner.After(body, moves) || _runner.TimedOut) _runner = null;
+                    if (_runner.After(body, moves) || _runner.TimedOut) { _runner = null; CheckLanding(body, level); }
                 }
                 if (_runner != null)
                 {
@@ -122,10 +129,12 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                     if (_out.ContainsKey(n2) || _actions.ContainsKey(n2)) { node = n2; break; }
                 }
             }
-            var step = Plan(level, node);
+            bool secretFirst = _scenario.SecretExit && _graph.Edges.Any(x => x.Secret);
+            var step = Plan(level, node, secretFirst) ?? Plan(level, node, !secretFirst);
             if (step == null)
             {
                 if (_idleFrames == 0) Console.WriteLine($"[pip-bot] {level.Time:0.00}s lost at {node} pass {_pass}");
+                if (_idleFrames == 0 && ++_lostCount > 4) _skipStones = true; // the stones left are out of reach from here
                 // Lost: hop toward the start side and look again.
                 if (++_idleFrames > 30) { _idleFrames = 0; StartRunner(world, hero, ref body, new PipMacro(PipMacroKind.Jump, body.Facing >= 0 ? -1 : 1, false, 40, 0), false); }
                 return true;
@@ -137,7 +146,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             {
                 var e = edge.Value;
                 // Moving platform: wait until one is about to be where the move lands.
-                if (e.Lands && _graph.MoverTiles.Contains(new Point(e.To.X, e.To.Y)) && !StandableNow(level, e.To) && !MoverNear(world, e.To))
+                if (e.Lands && _graph.MoverTiles.Contains(new Point(e.To.X, e.To.Y)) && !StandableNow(level, e.To) && !MoverNear(world, e.To, e.Frames))
                 {
                     _waitFrames = 2;
                     return true;
@@ -145,6 +154,8 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 LastPlan = $"edge {e.From}->{e.To} {e.Macro}";
                 Console.WriteLine($"[pip-bot] {level.Time:0.00}s at {body.Pixel} pass {_pass} {LastPlan}");
                 StartRunner(world, hero, ref body, e.Macro, !onMover, e.From);
+                _current = e;
+                _deathsAtStart = level.Deaths;
                 _runner.Input(body, ref moves, out intent, out bool th, out var aim0);
                 _runnerStarted = true;
                 mote = new CompanionIntentComponent { ThrowHeld = th, Aim = aim0 };
@@ -163,6 +174,25 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             _throwFrames = 0;
             mote = new CompanionIntentComponent { ThrowHeld = true, Aim = Vector2.Zero };
             return true;
+        }
+
+        private void CheckLanding(in SideScrollerBodyComponent body, PipLevelState level)
+        {
+            if (!_current.HasValue) return;
+            var e = _current.Value;
+            var at = ((int)(body.Center.X / 16), body.Bottom / 16 - 1);
+            if (e.Lands && (Math.Abs(at.Item1 - e.To.X) > 1 || at.Item2 != e.To.Y)) NoteFail();
+            _current = null;
+        }
+
+        /// <summary>A move that went wrong twice is not used again this level.</summary>
+        private void NoteFail()
+        {
+            if (!_current.HasValue) return;
+            var key = (_current.Value.From, _current.Value.Macro);
+            _fails[key] = _fails.TryGetValue(key, out int n) ? n + 1 : 1;
+            Console.WriteLine($"[pip-bot] move failed ({_fails[key]}x): {_current.Value.From}->{_current.Value.To} {_current.Value.Macro}");
+            _current = null;
         }
 
         private void StartRunner(World world, Entity hero, ref SideScrollerBodyComponent body, PipMacro m, bool snap, (int, int, int)? from = null)
@@ -192,18 +222,18 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 _pass++;
         }
 
-        private (PipRouteGraph.Edge? Edge, PipRouteGraph.Action? Action)? Plan(PipLevelState level, (int, int, int) start)
+        private (PipRouteGraph.Edge? Edge, PipRouteGraph.Action? Action)? Plan(PipLevelState level, (int, int, int) start, bool secretExit)
         {
             int pass = Math.Min(_pass, _graph.Passes - 1);
             bool breaking = _pass < _graph.Waves.Count;
             var wave = breaking ? new HashSet<Point>(_graph.Waves[_pass].Where(t => level.Layout.At(t.X, t.Y) is PipTile.Cracked or PipTile.Soil)) : null;
             int have = level.SunstonesNow;
-            bool WantStone(int i) => (have & (1 << i)) == 0 && (_scenario.Stones < 0 || _scenario.Stones == i + 1);
+            bool WantStone(int i) => !_skipStones && (have & (1 << i)) == 0 && (_scenario.Stones < 0 || _scenario.Stones == i + 1);
             bool wantAnyStone = !breaking && Enumerable.Range(0, 3).Any(WantStone) && _scenario.Stones != 0 && StonesReachable(pass, WantStone);
 
             bool ActionHits(PipRouteGraph.Action a) => a.Pass == pass && (breaking ? a.HasBreak && wave.Contains(a.Breaks) : wantAnyStone && a.Stone >= 0 && WantStone(a.Stone));
             bool EdgeHits(PipRouteGraph.Edge e) => e.Pass == pass && !breaking &&
-                (wantAnyStone ? e.Stones.Any(WantStone) : (_scenario.SecretExit && _graph.Edges.Any(x => x.Secret) ? e.Secret : e.Goal));
+                (wantAnyStone ? e.Stones.Any(WantStone) : (secretExit ? e.Secret : e.Goal));
 
             // Dijkstra over standing tiles (cost: walks cheap, fancy moves dearer).
             var dist = new Dictionary<(int, int, int), int> { [start] = 0 };
@@ -220,6 +250,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 foreach (var e in edges)
                 {
                     if (e.Pass != pass) continue;
+                    if (_fails.TryGetValue((e.From, e.Macro), out int failed) && failed >= 2) continue;
                     if (EdgeHits(e)) return (first[n] ?? e, null);
                     if (!e.Lands) continue;
                     int nd = d + Cost(e.Macro);
@@ -255,16 +286,16 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             return false;
         }
 
-        private static bool MoverNear(World world, (int X, int Y, int State) tile)
+        /// <summary>Will a moving platform's deck be under <paramref name="tile"/> when a move of <paramref name="frames"/> lands?</summary>
+        private static bool MoverNear(World world, (int X, int Y, int State) tile, int frames)
         {
             float tx = tile.X * 16 + 8, ty = (tile.Y + 1) * 16;
             foreach (var e in world.Query<MovingSolidComponent>())
             {
                 var m = world.GetComponent<MovingSolidComponent>(e);
-                var r = m.Bounds;
-                // where the deck will be in about half a second
-                float px = r.Center.X + m.LastDelta.X * 30f, py = r.Top + m.LastDelta.Y * 30f;
-                if (Math.Abs(px - tx) < r.Width / 2f + 4f && Math.Abs(py - ty) < 12f) return true;
+                if (!m.Active) continue;
+                var p = m.PositionAt(m.Time + frames / 60f);
+                if (tx >= p.X + 3 && tx <= p.X + m.Size.X - 3 && Math.Abs(p.Y - ty) < 8f) return true;
             }
             return false;
         }

@@ -44,6 +44,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             _save = new PipSaveData { Started = true }; // footage always starts from a clean save
             if (_scenario.AllOpen) foreach (var def in PipLevels.All) if (!def.Boss) _save.Record(def.Id).Cleared = true;
             if (_scenario.Seeds >= 0) _save.Seeds = _scenario.Seeds;
+            foreach (var id in _scenario.Cleared) _save.Record(id).Cleared = true;
+            foreach (var id in _scenario.Secrets) { _save.Record(id).Cleared = true; _save.Record(id).SecretExit = true; }
             if (_scenario.Badges >= 0) { _save.BadgesOwned = _scenario.Badges; _save.BadgesEquipped = _scenario.Badges; }
             _save.SeenDialogue.Add("map-intro");
             if (_scenario.Level != null) Go(new PipRequest(PipScreen.Level, _scenario.Level, _scenario.Flag));

@@ -149,7 +149,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             }
             if (level.Def.Boss) { ctx.Drive = null; return; }
             // Normal levels: the solver-route driver plays through PipContext.Drive.
-            _route ??= new PipRouteDriver(ctx, _scenario);
+            if (_route == null || _route.Context != ctx) _route = new PipRouteDriver(ctx, _scenario); // a new level = a new world and context
             if (!_route.Ready(level.Def)) _route.Prepare(level.Def);
             ctx.Drive = _route.Drive;
         }

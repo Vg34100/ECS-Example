@@ -55,6 +55,8 @@ namespace ECS_Base.Mechanics.PipMote.Data
             public bool Lands;
             public PipMacro Macro;
             public int Pass;
+            /// <summary>Frames the move took in the solver.</summary>
+            public int Frames;
             public int[] Stones;
             public bool Goal, Secret;
         }
@@ -171,12 +173,12 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     {
                         var (tx, ty, st) = item.Node;
                         bool ok = Run(lv, item.M, RespawnFor(tx, ty), st, out var land, out int landState, collected, ref goalFlag, ref secretFlag,
-                            out var edgeStones, out bool edgeGoal, out bool edgeSecret);
+                            out var edgeStones, out bool edgeGoal, out bool edgeSecret, out int frames);
                         if (ok) Reach((land.X, land.Y, landState));
                         if (record && (ok || edgeGoal || edgeSecret))
                             edgeBag.Add(new PipRouteGraph.Edge
                             {
-                                From = item.Node, To = (land.X, land.Y, landState), Lands = ok, Macro = item.M, Pass = passIndex,
+                                From = item.Node, To = (land.X, land.Y, landState), Lands = ok, Macro = item.M, Pass = passIndex, Frames = frames,
                                 Stones = edgeStones?.Distinct().ToArray() ?? Array.Empty<int>(), Goal = edgeGoal, Secret = edgeSecret,
                             });
                     });
@@ -225,8 +227,8 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     for (int k = 0; k < mv.Width; k++)
                     {
                         int x = (int)Math.Round(p.X) + k;
+                        if (lv.Maps[0].Get(x, y) == TileCollision.Empty) lv.MoverTiles.Add(new Point(x, y - 1));
                         foreach (var map in lv.Maps) if (map.Get(x, y) == TileCollision.Empty) map.Set(x, y, TileCollision.OneWay);
-                        lv.MoverTiles.Add(new Point(x, y - 1));
                     }
                 }
             }
@@ -356,8 +358,9 @@ namespace ECS_Base.Mechanics.PipMote.Data
 
         /// <summary>Plays one macro from a standing spot. True with the landing tile if it ends standing somewhere.</summary>
         private static bool Run(Level lv, in PipMacro m, Point start, int state, out Point land, out int landState,
-            ConcurrentDictionary<int, bool> collected, ref int goal, ref int secret, out List<int> edgeStones, out bool edgeGoal, out bool edgeSecret)
+            ConcurrentDictionary<int, bool> collected, ref int goal, ref int secret, out List<int> edgeStones, out bool edgeGoal, out bool edgeSecret, out int frames)
         {
+            frames = 0;
             land = default;
             landState = state;
             edgeStones = null;
@@ -417,8 +420,16 @@ namespace ECS_Base.Mechanics.PipMote.Data
                 foreach (var (sec, area) in lv.Gates) if (bounds.Intersects(area)) { if (sec) hitSecret = true; else hitGoal = true; }
                 // The gate ends the level at once in the game.
                 if (hitGoal || hitSecret) { finished = true; break; }
+                // Moving platforms are short decks, not the long trail the solver draws: a slide would run off the end, and
+                // a landing is where the move ends (the deck carries Pip on).
+                if (body.Grounded && runner.Frame >= 2 && lv.MoverTiles.Contains(new Point((int)(body.Center.X / TS), body.Bottom / TS - 1)))
+                {
+                    if (moves.State != SideScrollerMoveState.None) return false;
+                    if (!body.WasGrounded) { finished = true; break; }
+                }
                 if (runner.After(body, moves)) { finished = true; break; }
             }
+            frames = runner.Frame;
             if (!finished) { Commit(hitStones, false, false, collected, ref goal, ref secret, false); return false; }
             edgeStones = hitStones;
             edgeGoal = hitGoal;
