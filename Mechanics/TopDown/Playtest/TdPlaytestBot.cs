@@ -1,0 +1,467 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ECS_Base.Mechanics.AI.Components;
+using ECS_Base.Mechanics.Combat.Components;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Playtest;
+using ECS_Base.Mechanics.TopDown.Components;
+using ECS_Base.Mechanics.TopDown.Data;
+using ECS_Base.Mechanics.TopDown.Systems;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+
+namespace ECS_Base.Mechanics.TopDown.Playtest
+{
+    /// <summary>
+    /// THORNVALE footage bot. Follows the scenario's plan, one step at a time (steps joined by '+', args by '@'):
+    ///   fight            beat everything in the room (dodges tells, flanks shields, seeds wisps)
+    ///   boss             the boss fight (beetle: hit it while stunned, seed it; moth: hook it down, then the sword)
+    ///   go@X@Y           walk to a local tile of the current room      exit@N|S|E|W   walk off that edge (scrolls)
+    ///   face@N|S|E|W|NE|NW|SE|SW    swing  seed  dash  hook  talk (interact)  cut (cut grass nearby for 3 s)
+    ///   stairs           walk onto the room's stairs                    wait@S   idle S seconds
+    ///   confirm          press the menu / dialogue button               loot     pick up drops in the room
+    /// Dialogue is always paged through. Without a plan it plays a short tour of the vale.
+    /// Footage only: no balance conclusions.
+    /// </summary>
+    public sealed class TdPlaytestBot : IPlaytestBot
+    {
+        private readonly string _name;
+        private readonly TdScenario _scenario;
+        private readonly List<string> _plan;
+        private int _step;
+        private float _stepTime;
+        private float _lastPress;
+        private Vector2 _strafe = Vector2.UnitX;
+        private float _strafeTimer;
+        private float _stuckTimer;
+        private Vector2 _lastPos;
+
+        public static readonly string[] Tour =
+        {
+            "wait@0.8", "cut", "go@9@3", "talk", "wait@0.5", "exit@E", "fight", "loot", "exit@N", "fight", "exit@E", "fight", "wait@1",
+        };
+
+        public TdPlaytestBot(string name, TdScenario scenario)
+        {
+            _name = name ?? "default";
+            _scenario = scenario ?? new TdScenario();
+            TdLog.Enabled = true;
+            _plan = _scenario.Plan.Count > 0 ? _scenario.Plan : new List<string>(Tour);
+        }
+
+        public string CurrentStep => _step < _plan.Count ? _plan[_step] : "done";
+
+        public void Step(World world, float time, float deltaTime, BotInput input)
+        {
+            input.ReleaseAll();
+            var session = TdQuery.Session(world);
+            if (session == null) return;
+            var player = TdQuery.Player(world);
+
+            if (session.Screen == TdScreen.Title)
+            {
+                if (time > 2.5f && time - _lastPress > 1f) { input.Tap(Keys.Enter); _lastPress = time; }
+                return;
+            }
+            if (session.Screen == TdScreen.Ending) { return; }
+            if (session.Screen == TdScreen.Dead)
+            {
+                if (time - _lastPress > 1.5f) { input.Tap(Keys.Enter); _lastPress = time; }
+                return;
+            }
+            if (session.Screen != TdScreen.Play || player == null) return;
+            if (session.Dialogue != null)
+            {
+                if (time - _lastPress > 1.4f) { input.Tap(Keys.E); _lastPress = time; }
+                return;
+            }
+            var pc = world.GetComponent<TdPlayerComponent>(player);
+            if (pc.Action == TdPlayerAction.ItemGet)
+            {
+                if (pc.ActionTime > 2f && time - _lastPress > 0.6f) { input.Tap(Keys.E); _lastPress = time; }
+                return;
+            }
+            if (session.Transition != TdTransition.None) return;
+            if (_step >= _plan.Count) { Fight(world, session, player, input, deltaTime, time); return; }
+
+            _stepTime += deltaTime;
+            string[] parts = _plan[_step].Split('@');
+            bool done = Run(world, session, player, pc, parts, input, deltaTime, time);
+            if (done) NextStep();
+        }
+
+        private void NextStep()
+        {
+            Console.WriteLine($"[thornvale-bot] done {CurrentStep} after {_stepTime:0.0}s");
+            _step++;
+            _stepTime = 0f;
+            _stuckTimer = 0f;
+        }
+
+        private bool Run(World world, TdSession session, Entity player, TdPlayerComponent pc, string[] parts, BotInput input, float dt, float time)
+        {
+            string verb = parts[0].ToLowerInvariant();
+            Vector2 me = TdQuery.Center(world, player);
+            switch (verb)
+            {
+                case "wait": return _stepTime >= Arg(parts, 1, 1f);
+                case "fight":
+                    if (!AnyEnemies(world) || _stepTime > 25f) return _stepTime > 0.4f;
+                    Fight(world, session, player, input, dt, time);
+                    return false;
+                case "boss":
+                    if (!session.BossAlive && _stepTime > 1f && !world.Query<TdBossComponent>().Any()) return true;
+                    Boss(world, session, player, pc, input, dt, time);
+                    return _stepTime > 90f;
+                case "loot":
+                {
+                    var drop = NearestPickup(world, me);
+                    if (drop == null || _stepTime > 6f) return true;
+                    WalkTo(world, session, me, drop.Value, input, dt);
+                    return false;
+                }
+                case "go":
+                {
+                    var target = LocalTileCenter(session, new Point((int)Arg(parts, 1, 10), (int)Arg(parts, 2, 5)));
+                    if (Vector2.Distance(me, target) < 3f || _stepTime > 10f) return true;
+                    WalkTo(world, session, me, target, input, dt);
+                    return false;
+                }
+                case "exit":
+                {
+                    var dir = Dir(parts.Length > 1 ? parts[1] : "E");
+                    if (_stepTime > 0.3f && session.Room != _exitFrom) { _exitFrom = new Point(-99, -99); return true; }
+                    if (_stepTime <= dt * 1.5f) _exitFrom = session.Room;
+                    var target = EdgeTarget(session, me, dir);
+                    var off = me - target;
+                    if (Vector2.Dot(off, dir) > -6f && MathF.Abs(Vector2.Dot(off, new Vector2(-dir.Y, dir.X))) < 5f) Hold(input, dir);
+                    else WalkTo(world, session, me, target, input, dt);
+                    return _stepTime > 12f;
+                }
+                case "stairs":
+                {
+                    if (_stepTime <= dt * 1.5f) _stairsArea = session.Area?.Id;
+                    if (session.Area?.Id != _stairsArea) return true;
+                    var stairs = FindTile(session, TdTiles.Stairs);
+                    if (stairs == null || _stepTime > 10f) return true;
+                    WalkTo(world, session, me, TdSession.TileCenter(stairs.Value), input, dt);
+                    return false;
+                }
+                case "face":
+                    if (_stepTime < 0.06f) { Hold(input, Dir(parts.Length > 1 ? parts[1] : "S")); return false; }
+                    return true;
+                case "swing": return Press(input, Keys.J, time);
+                case "seed": return Press(input, Keys.L, time);
+                case "dash": return Press(input, Keys.K, time);
+                case "hook": return Press(input, Keys.U, time) && _stepTime > 0.6f;
+                case "talk": return Press(input, Keys.E, time);
+                case "confirm": return Press(input, Keys.Enter, time);
+                case "map": return Press(input, Keys.Tab, time);
+                case "cut":
+                {
+                    var grass = NearestTile(session, me, c => TdTiles.IsCuttable(c) && c != TdTiles.BushStairs, 90f);
+                    if (grass == null || _stepTime > 3.5f) return true;
+                    var gc = TdSession.TileCenter(grass.Value);
+                    if (Vector2.Distance(me, gc) > 15f) WalkTo(world, session, me, gc, input, dt);
+                    else { FaceToward(input, gc - me); if (time - _lastPress > 0.3f) { input.Tap(Keys.J); _lastPress = time; } }
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private Point _exitFrom = new Point(-99, -99);
+        private string _stairsArea;
+
+        private bool Press(BotInput input, Keys key, float time)
+        {
+            if (_stepTime < 0.02f) return false;
+            if (_stepTime < 0.12f) { input.Hold(key, true); return false; }
+            return _stepTime > 0.25f;
+        }
+
+        private static float Arg(string[] parts, int i, float fallback) =>
+            parts.Length > i && float.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
+
+        // ------------------------------------------------------------------ movement
+
+        private static Vector2 Dir(string d) => d.ToUpperInvariant() switch
+        {
+            "N" => -Vector2.UnitY, "S" => Vector2.UnitY, "E" => Vector2.UnitX, "W" => -Vector2.UnitX,
+            "NE" => Vector2.Normalize(new Vector2(1, -1)), "NW" => Vector2.Normalize(new Vector2(-1, -1)),
+            "SE" => Vector2.Normalize(new Vector2(1, 1)), "SW" => Vector2.Normalize(new Vector2(-1, 1)),
+            _ => Vector2.UnitY,
+        };
+
+        private static void Hold(BotInput input, Vector2 dir)
+        {
+            if (dir.X < -0.3f) input.Hold(Keys.A, true);
+            if (dir.X > 0.3f) input.Hold(Keys.D, true);
+            if (dir.Y < -0.3f) input.Hold(Keys.W, true);
+            if (dir.Y > 0.3f) input.Hold(Keys.S, true);
+        }
+
+        private static void FaceToward(BotInput input, Vector2 d)
+        {
+            if (d.LengthSquared() < 0.01f) return;
+            d.Normalize();
+            float a = MathF.Atan2(d.Y, d.X);
+            float snapped = MathF.Round(a / MathHelper.PiOver4) * MathHelper.PiOver4;
+            Hold(input, new Vector2(MathF.Cos(snapped), MathF.Sin(snapped)));
+        }
+
+        private static Vector2 LocalTileCenter(TdSession session, Point local) =>
+            TdSession.TileCenter(new Point(session.Room.X * TdTiles.RoomW + local.X, session.Room.Y * TdTiles.RoomH + local.Y));
+
+        private static Vector2 EdgeTarget(TdSession session, Vector2 me, Vector2 dir)
+        {
+            // The open tile on that edge closest to the player.
+            var origin = new Point(session.Room.X * TdTiles.RoomW, session.Room.Y * TdTiles.RoomH);
+            Vector2 best = me + dir * 400f;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < (dir.X != 0 ? TdTiles.RoomH : TdTiles.RoomW); i++)
+            {
+                Point p = dir.X > 0 ? new Point(origin.X + TdTiles.RoomW - 1, origin.Y + i)
+                    : dir.X < 0 ? new Point(origin.X, origin.Y + i)
+                    : dir.Y > 0 ? new Point(origin.X + i, origin.Y + TdTiles.RoomH - 1)
+                    : new Point(origin.X + i, origin.Y);
+                if (TdTiles.BlocksWalker(session.Tile(p))) continue;
+                var c = TdSession.TileCenter(p);
+                float d = Vector2.DistanceSquared(c, me);
+                if (d < bestD) { bestD = d; best = c; }
+            }
+            return best;
+        }
+
+        /// <summary>Walks toward <paramref name="target"/> along a BFS route over the room's tiles.</summary>
+        private void WalkTo(World world, TdSession session, Vector2 me, Vector2 target, BotInput input, float dt)
+        {
+            var next = NextWaypoint(session, me, target);
+            Vector2 d = next - me;
+            if (d.LengthSquared() < 1f) d = target - me;
+            // unstick: if not moving, sidestep
+            if (Vector2.Distance(me, _lastPos) < 0.2f) _stuckTimer += dt; else _stuckTimer = 0f;
+            _lastPos = me;
+            if (_stuckTimer > 0.5f) { d += new Vector2(-d.Y, d.X) * 1.5f; if (_stuckTimer > 1.2f) _stuckTimer = 0f; }
+            HoldVector(input, d);
+        }
+
+        private static void HoldVector(BotInput input, Vector2 d)
+        {
+            if (d.LengthSquared() < 0.01f) return;
+            d.Normalize();
+            if (d.X < -0.38f) input.Hold(Keys.A, true);
+            if (d.X > 0.38f) input.Hold(Keys.D, true);
+            if (d.Y < -0.38f) input.Hold(Keys.W, true);
+            if (d.Y > 0.38f) input.Hold(Keys.S, true);
+        }
+
+        private static Vector2 NextWaypoint(TdSession session, Vector2 me, Vector2 target)
+        {
+            var start = TdSession.TileAt(me);
+            var goal = TdSession.TileAt(target);
+            if (start == goal) return target;
+            var room = TdSession.RoomRect(session.Room);
+            var prev = new Dictionary<Point, Point>();
+            var queue = new Queue<Point>();
+            queue.Enqueue(start);
+            prev[start] = start;
+            bool found = false;
+            Point[] steps = { new Point(1, 0), new Point(-1, 0), new Point(0, 1), new Point(0, -1) };
+            while (queue.Count > 0 && prev.Count < 600)
+            {
+                var p = queue.Dequeue();
+                if (p == goal) { found = true; break; }
+                foreach (var s in steps)
+                {
+                    var n = new Point(p.X + s.X, p.Y + s.Y);
+                    if (prev.ContainsKey(n)) continue;
+                    var nc = TdSession.TileCenter(n);
+                    if (!room.Contains(nc) && n != goal) continue;
+                    char c = session.Tile(n);
+                    if (n != goal && (TdTiles.BlocksPlayer(c) || c == TdTiles.Pit)) continue;
+                    prev[n] = p;
+                    queue.Enqueue(n);
+                }
+            }
+            if (!found) return target;
+            var cur = goal;
+            while (prev[cur] != start) cur = prev[cur];
+            return TdSession.TileCenter(cur);
+        }
+
+        private static Point? FindTile(TdSession session, char tile)
+        {
+            var origin = new Point(session.Room.X * TdTiles.RoomW, session.Room.Y * TdTiles.RoomH);
+            for (int y = 0; y < TdTiles.RoomH; y++)
+                for (int x = 0; x < TdTiles.RoomW; x++)
+                    if (session.Tile(origin.X + x, origin.Y + y) == tile) return new Point(origin.X + x, origin.Y + y);
+            return null;
+        }
+
+        private static Point? NearestTile(TdSession session, Vector2 me, Func<char, bool> match, float maxDistance)
+        {
+            var origin = new Point(session.Room.X * TdTiles.RoomW, session.Room.Y * TdTiles.RoomH);
+            Point? best = null;
+            float bestD = maxDistance * maxDistance;
+            for (int y = 0; y < TdTiles.RoomH; y++)
+                for (int x = 0; x < TdTiles.RoomW; x++)
+                {
+                    var p = new Point(origin.X + x, origin.Y + y);
+                    if (!match(session.Tile(p))) continue;
+                    float d = Vector2.DistanceSquared(TdSession.TileCenter(p), me);
+                    if (d < bestD) { bestD = d; best = p; }
+                }
+            return best;
+        }
+
+        private static Vector2? NearestPickup(World world, Vector2 me)
+        {
+            Vector2? best = null;
+            float bestD = float.MaxValue;
+            foreach (var e in world.Query<TdPickupComponent, Movement.Components.PositionComponent>())
+            {
+                var p = world.GetComponent<Movement.Components.PositionComponent>(e).Value;
+                float d = Vector2.DistanceSquared(p, me);
+                if (d < bestD) { bestD = d; best = p; }
+            }
+            return best;
+        }
+
+        // ------------------------------------------------------------------ combat
+
+        private static bool AnyEnemies(World world)
+        {
+            foreach (var e in world.Query<TdEnemyComponent>())
+                if (!world.GetComponent<TdEnemyComponent>(e).Dying) return true;
+            return false;
+        }
+
+        private void Fight(World world, TdSession session, Entity player, BotInput input, float dt, float time)
+        {
+            Vector2 me = TdQuery.Center(world, player);
+            Entity target = null;
+            float bestD = float.MaxValue;
+            foreach (var e in world.Query<TdEnemyComponent>())
+            {
+                var en = world.GetComponent<TdEnemyComponent>(e);
+                if (en.Dying) continue;
+                if (world.TryGetComponent<SurfaceCycleComponent>(e, out var cy) && !cy.CanBeHit) continue;
+                float d = Vector2.DistanceSquared(TdQuery.Center(world, e), me);
+                if (d < bestD) { bestD = d; target = e; }
+            }
+            if (target == null) { if (AnyEnemies(world)) Strafe(input, dt); return; }
+            var enemy = world.GetComponent<TdEnemyComponent>(target);
+            Vector2 tc = TdQuery.Center(world, target);
+            Vector2 to = tc - me;
+            float dist = to.Length();
+
+            if (enemy.BombOnly)
+            {
+                if (session.Save.HasSeeds && session.Save.Seeds > 0 && dist < 30f && time - _lastPress > 1.5f) { input.Tap(Keys.L); _lastPress = time; }
+                HoldVector(input, -to); // keep away
+                return;
+            }
+            bool tell = (world.TryGetComponent<LeapAttackComponent>(target, out var leap) && (leap.IsWindingUp || leap.IsLeaping));
+            if (tell && dist < 40f)
+            {
+                // sidestep the leap
+                HoldVector(input, new Vector2(-to.Y, to.X) - to * 0.3f);
+                return;
+            }
+            Vector2 approach = tc;
+            if (world.TryGetComponent<FrontGuardComponent>(target, out var guard) && !world.HasComponent<ActionLockComponent>(target))
+            {
+                // flank: aim for the side of the shield
+                var side = new Vector2(-guard.Facing.Y, guard.Facing.X);
+                approach = tc + side * 16f - guard.Facing * 6f;
+            }
+            if (dist > 17f || Vector2.Distance(approach, tc) > 1f && Vector2.Distance(me, approach) > 6f)
+            {
+                WalkTo(world, session, me, approach, input, dt);
+                if (dist < 20f && time - _lastPress > 0.35f) { FaceToward(input, to); input.Tap(Keys.J); _lastPress = time; }
+                return;
+            }
+            FaceToward(input, to);
+            if (time - _lastPress > 0.3f) { input.Tap(Keys.J); _lastPress = time; }
+        }
+
+        private void Strafe(BotInput input, float dt)
+        {
+            _strafeTimer -= dt;
+            if (_strafeTimer <= 0f) { _strafe = -_strafe; _strafeTimer = 0.8f; }
+            HoldVector(input, _strafe);
+        }
+
+        private void Boss(World world, TdSession session, Entity player, TdPlayerComponent pc, BotInput input, float dt, float time)
+        {
+            Vector2 me = TdQuery.Center(world, player);
+            Entity boss = null;
+            foreach (var e in world.Query<TdBossComponent>()) { boss = e; break; }
+            if (boss == null) { Fight(world, session, player, input, dt, time); return; }
+            var b = world.GetComponent<TdBossComponent>(boss);
+            var enemy = world.GetComponent<TdEnemyComponent>(boss);
+            Vector2 bc = TdQuery.Center(world, boss);
+            Vector2 to = bc - me;
+            float dist = to.Length();
+            if (enemy.Kind == TdEnemyKind.BrambleBeetle)
+            {
+                switch (b.State)
+                {
+                    case TdBossState.Stunned:
+                        if (dist > 20f) WalkTo(world, session, me, bc, input, dt);
+                        else { FaceToward(input, to); if (time - _lastPress > 0.28f) { input.Tap(Keys.J); _lastPress = time; } }
+                        break;
+                    case TdBossState.Windup:
+                    case TdBossState.Charge:
+                    {
+                        // leave the charge line
+                        var f = b.State == TdBossState.Charge ? b.Direction : Vector2.Normalize(-to);
+                        var side = new Vector2(-f.Y, f.X);
+                        if (Vector2.Dot(side, me - bc) < 0) side = -side;
+                        HoldVector(input, side);
+                        break;
+                    }
+                    default:
+                        if (session.Save.HasSeeds && session.Save.Seeds > 0 && dist < 44f && dist > 20f && time - _lastPress > 2.5f)
+                        { FaceToward(input, to); input.Tap(Keys.L); _lastPress = time; }
+                        else if (dist < 50f) HoldVector(input, -to);
+                        else Strafe(input, dt);
+                        break;
+                }
+                return;
+            }
+            // MIRE MOTH
+            if (b.State == TdBossState.Grounded)
+            {
+                if (dist > 18f) WalkTo(world, session, me, bc, input, dt);
+                else { FaceToward(input, to); if (time - _lastPress > 0.28f) { input.Tap(Keys.J); _lastPress = time; } }
+                return;
+            }
+            // flying: line up a straight 8-way throw, then hook
+            float a = MathF.Atan2(to.Y, to.X);
+            float snapped = MathF.Round(a / MathHelper.PiOver4) * MathHelper.PiOver4;
+            float off = MathF.Abs(MathHelper.WrapAngle(a - snapped));
+            if (dist < TdTuning.HookRange - 6f && off < 0.12f && pc.Action == TdPlayerAction.Free && time - _lastPress > 0.8f)
+            {
+                FaceToward(input, to);
+                input.Tap(Keys.U);
+                _lastPress = time;
+                return;
+            }
+            // move to a spot about 60 px away, on a straight line from the moth
+            Vector2 want = bc + Vector2.Normalize(-to) * 60f;
+            float best = float.MaxValue;
+            for (int i = 0; i < 8; i++)
+            {
+                var d = new Vector2(MathF.Cos(i * MathHelper.PiOver4), MathF.Sin(i * MathHelper.PiOver4));
+                var spot = bc + d * 56f;
+                if (!TdSession.RoomRect(session.Room).Contains(spot) || TdTiles.BlocksPlayer(session.Tile(TdSession.TileAt(spot)))) continue;
+                float dd = Vector2.DistanceSquared(spot, me);
+                if (dd < best) { best = dd; want = spot; }
+            }
+            WalkTo(world, session, me, want, input, dt);
+        }
+    }
+}

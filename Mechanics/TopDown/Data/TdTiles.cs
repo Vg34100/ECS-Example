@@ -1,0 +1,57 @@
+namespace ECS_Base.Mechanics.TopDown.Data
+{
+    /// <summary>
+    /// THORNVALE tile legend (one char per 16 px tile in the text maps, see <see cref="TdWorld"/>).
+    /// Entity letters (enemies, keys, the player start) are replaced by floor when an area loads.
+    /// </summary>
+    public static class TdTiles
+    {
+        public const int Size = 16;
+        public const int RoomW = 20, RoomH = 10;
+
+        public const char Floor = '.', Path = ':', Flowers = 'F', Wall = '#', Tree = 'T', Water = '~', Pit = '^',
+            Bush = 'o', BushStairs = 'O', Grass = ',', Cracked = '%', Brittle = 'B', Post = 'P', Bridge = '=',
+            Locked = 'D', GreatDoor = 'E', Shutter = 'S', ShutterOpen = '|', Switch = 'x', SwitchOn = 'X', Stairs = '>',
+            Sign = 's', HouseWall = 'H', Roof = 'R', Pedestal = 'W', Statue = '*', Chest = 'C', ChestOpen = 'c',
+            Npc = 'N', Ware = '$';
+
+        // Entity letters
+        public const char PlayerStart = '@', SmallKey = 'K', HeartPiece = 'h', Boss = 'Z';
+
+        /// <summary>Enemy letters (see <see cref="TdEnemyRecipes"/>).</summary>
+        public static bool IsEnemyLetter(char c) => c == 'm' || c == 'b' || c == 'p' || c == 'k' || c == 'f' || c == 'u' || c == 'w' || c == 'g' || c == Boss;
+
+        public static bool IsEntityLetter(char c) => IsEnemyLetter(c) || c == PlayerStart || c == SmallKey || c == HeartPiece;
+
+        /// <summary>Blocks the player (pits and water are handled apart: water blocks, pits are a hazard).</summary>
+        public static bool BlocksPlayer(char c) => c switch
+        {
+            Wall or Tree or Water or Bush or BushStairs or Cracked or Brittle or Post or Locked or GreatDoor or Shutter or
+            Switch or SwitchOn or Sign or HouseWall or Roof or Pedestal or Statue or Chest or ChestOpen or Npc or Ware => true,
+            _ => false,
+        };
+
+        /// <summary>Walking enemies also keep out of pits.</summary>
+        public static bool BlocksWalker(char c) => BlocksPlayer(c) || c == Pit;
+
+        /// <summary>Flyers cross water and pits, nothing else.</summary>
+        public static bool BlocksFlyer(char c) => BlocksPlayer(c) && c != Water;
+
+        /// <summary>The hook flies over floor, water and pits; anything else stops it.</summary>
+        public static bool StopsHook(char c) => BlocksFlyer(c);
+
+        public static bool IsHookAnchor(char c) => c == Post;
+
+        /// <summary>What a tile turns into when it is cut / blown / smashed / opened.</summary>
+        public static char Opened(char c) => c switch
+        {
+            BushStairs => Stairs,
+            Shutter => ShutterOpen,
+            Chest => ChestOpen,
+            Switch => SwitchOn,
+            _ => Floor,
+        };
+
+        public static bool IsCuttable(char c) => c == Bush || c == BushStairs || c == Grass;
+    }
+}

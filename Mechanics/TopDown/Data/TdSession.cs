@@ -1,0 +1,232 @@
+using System.Collections.Generic;
+using ECS_Base.Mechanics.PixelTerrain.Data;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.TopDown.Data
+{
+    public enum TdScreen { Title, Play, Pause, Settings, Controls, Map, Dead, Ending }
+
+    public enum TdTransition { None, Scroll, FadeOut, FadeIn }
+
+    public struct TdSpawn
+    {
+        public Point Tile;
+        public char Letter;
+    }
+
+    /// <summary>A line of dialogue on screen (speaker + pages).</summary>
+    public sealed class TdDialogue
+    {
+        public string Speaker;
+        public string[] Pages;
+        public int Page;
+        public System.Action OnClose;
+    }
+
+    /// <summary>
+    /// Everything about the running adventure that is not an entity: the save, the loaded area (a mutable copy of its
+    /// tile grid with the save's flags applied), the special tiles' data, and the flow state (screen, transitions,
+    /// banner, dialogue, menus). One per world, held by <see cref="Components.TdSessionComponent"/>.
+    /// </summary>
+    public sealed class TdSession
+    {
+        public TdSave Save = TdSave.NewGame();
+        public readonly Systems.TdInput Input = new Systems.TdInput();
+        public TdAreaDef Area;
+        public char[,] Grid;
+        public Point Room;
+        public TdScreen Screen = TdScreen.Title;
+        public TdScreen SettingsReturn = TdScreen.Title;
+        public int MenuIndex;
+        public int SubIndex;
+        public string RebindAction;
+
+        public TdTransition Transition;
+        public float TransitionTime;
+        public TdWarp PendingWarp;
+        public Point ScrollTarget;
+        public Vector2 ScrollPlayerTo;
+        public Vector2 ScrollPlayerFrom;
+
+        public string Banner;
+        public string BannerSub;
+        public float BannerTime;
+        public TdDialogue Dialogue;
+        public string Toast;
+        public float ToastTime;
+        public string AreaTitle;
+        public float AreaTitleTime;
+
+        public readonly Dictionary<Point, string> Chests = new Dictionary<Point, string>();
+        public readonly Dictionary<Point, string> Npcs = new Dictionary<Point, string>();
+        public readonly Dictionary<Point, string> Signs = new Dictionary<Point, string>();
+        public readonly Dictionary<Point, string> Wares = new Dictionary<Point, string>();
+        public readonly Dictionary<Point, TdWarp> Warps = new Dictionary<Point, TdWarp>();
+        public readonly Dictionary<Point, List<TdSpawn>> Spawns = new Dictionary<Point, List<TdSpawn>>();
+        /// <summary>Rooms cleared during this visit of the area (no respawn until the area is left).</summary>
+        public readonly HashSet<Point> Cleared = new HashSet<Point>();
+        /// <summary>Rooms whose shutters are closed right now (enemies alive).</summary>
+        public bool ShuttersClosed;
+        public float EndingTime;
+        public bool BossAlive;
+        public float BossHealthFraction;
+        public string BossName;
+        public float NoMoveTime;
+        /// <summary>Entities (and tiles) the current sword swing already hit.</summary>
+        public readonly HashSet<int> SwordHits = new HashSet<int>();
+        public readonly HashSet<Point> SwordTiles = new HashSet<Point>();
+        public int SwordSwing;
+        public float DoorPush;
+        public Vector2 LastKillSpot;
+        /// <summary>Player top-left when the room was entered (pit falls come back here).</summary>
+        public Vector2 RoomEntrySpot;
+        /// <summary>Standing on the stairs the player arrived on: no warp until they step off.</summary>
+        public bool ArrivedOnStairs;
+        public bool RoomHadEnemies;
+        public float PlayTimeAccumulator;
+        /// <summary>Tutorial counters (this session).</summary>
+        public float Walked;
+        public int Cuts;
+        /// <summary>Where the current area was entered (death returns here).</summary>
+        public string EntryArea;
+        public Point EntryTile;
+        public float DeadTime;
+
+        public int Width => Grid?.GetLength(0) ?? 0;
+        public int Height => Grid?.GetLength(1) ?? 0;
+
+        public char Tile(int x, int y) => Grid == null || x < 0 || y < 0 || x >= Width || y >= Height ? TdTiles.Wall : Grid[x, y];
+        public char Tile(Point p) => Tile(p.X, p.Y);
+        public void SetTile(Point p, char c) { if (Grid != null && p.X >= 0 && p.Y >= 0 && p.X < Width && p.Y < Height) Grid[p.X, p.Y] = c; }
+
+        public static Point TileAt(Vector2 world) => new Point((int)System.MathF.Floor(world.X / TdTiles.Size), (int)System.MathF.Floor(world.Y / TdTiles.Size));
+        public static Vector2 TileCenter(Point tile) => new Vector2(tile.X * TdTiles.Size + TdTiles.Size / 2f, tile.Y * TdTiles.Size + TdTiles.Size / 2f);
+        public static Rectangle RoomRect(Point room) => new Rectangle(room.X * TdTiles.RoomW * TdTiles.Size, room.Y * TdTiles.RoomH * TdTiles.Size, TdTiles.RoomW * TdTiles.Size, TdTiles.RoomH * TdTiles.Size);
+        public static Point RoomOfWorld(Vector2 world) => TdAreaDef.RoomOfTile(TileAt(world));
+
+        public string FlagKey(string kind, Point tile) => $"{kind}:{Area?.Id}:{tile.X},{tile.Y}";
+        public string RoomKey(string kind, Point room) => $"{kind}:{Area?.Id}:{room.X},{room.Y}";
+        public bool Has(string flag) => Save.Flags.Contains(flag);
+        public bool SetFlag(string flag) => Save.Flags.Add(flag);
+
+        public bool IsDungeon => Area?.Dungeon != null;
+        public TdRoomDef RoomDef => Area != null && Area.Rooms.TryGetValue(Room, out var def) ? def : null;
+
+        /// <summary>
+        /// Loads an area: a fresh copy of its grid, entity letters lifted into <see cref="Spawns"/>, special tiles
+        /// indexed, and the save's flags applied (opened doors, blown walls, opened chests, beaten bosses...).
+        /// </summary>
+        public void LoadArea(string areaId)
+        {
+            Area = TdWorld.Get(areaId);
+            Grid = Area.BuildRawGrid();
+            Chests.Clear(); Npcs.Clear(); Signs.Clear(); Wares.Clear(); Warps.Clear(); Spawns.Clear(); Cleared.Clear();
+            ShuttersClosed = false;
+            foreach (var room in Area.Rooms.Values)
+            {
+                int chest = 0, npc = 0, sign = 0, ware = 0, warp = 0;
+                var origin = new Point(room.Cell.X * TdTiles.RoomW, room.Cell.Y * TdTiles.RoomH);
+                bool switchRoom = false;
+                for (int ly = 0; ly < TdTiles.RoomH; ly++)
+                    for (int lx = 0; lx < TdTiles.RoomW; lx++)
+                        if (Grid[origin.X + lx, origin.Y + ly] == TdTiles.Switch) switchRoom = true;
+                for (int ly = 0; ly < TdTiles.RoomH; ly++)
+                {
+                    for (int lx = 0; lx < TdTiles.RoomW; lx++)
+                    {
+                        var p = new Point(origin.X + lx, origin.Y + ly);
+                        char c = Grid[p.X, p.Y];
+                        if (TdTiles.IsEntityLetter(c))
+                        {
+                            if (!Spawns.TryGetValue(room.Cell, out var list)) Spawns[room.Cell] = list = new List<TdSpawn>();
+                            list.Add(new TdSpawn { Tile = p, Letter = c });
+                            Grid[p.X, p.Y] = TdTiles.Floor;
+                            continue;
+                        }
+                        switch (c)
+                        {
+                            case TdTiles.Chest:
+                                if (chest < room.Chests.Count) Chests[p] = room.Chests[chest];
+                                chest++;
+                                if (Has(FlagKey("chest", p))) Grid[p.X, p.Y] = TdTiles.ChestOpen;
+                                break;
+                            case TdTiles.Npc: if (npc < room.Npcs.Count) Npcs[p] = room.Npcs[npc]; npc++; break;
+                            case TdTiles.Sign: if (sign < room.Signs.Count) Signs[p] = room.Signs[sign]; sign++; break;
+                            case TdTiles.Ware:
+                                if (ware < room.Wares.Count) Wares[p] = room.Wares[ware];
+                                ware++;
+                                break;
+                            case TdTiles.Stairs:
+                            case TdTiles.BushStairs:
+                                if (warp < room.Warps.Count) Warps[p] = room.Warps[warp];
+                                warp++;
+                                if (c == TdTiles.BushStairs && Has(FlagKey("open", p))) Grid[p.X, p.Y] = TdTiles.Stairs;
+                                break;
+                            case TdTiles.Shutter:
+                                bool edge = lx == 0 || ly == 0 || lx == TdTiles.RoomW - 1 || ly == TdTiles.RoomH - 1;
+                                if (edge || (switchRoom && Has(RoomKey("switch", room.Cell)))) Grid[p.X, p.Y] = TdTiles.ShutterOpen;
+                                break;
+                            case TdTiles.Switch:
+                                if (Has(RoomKey("switch", room.Cell))) Grid[p.X, p.Y] = TdTiles.SwitchOn;
+                                break;
+                            case TdTiles.Cracked:
+                            case TdTiles.Brittle:
+                            case TdTiles.Locked:
+                            case TdTiles.GreatDoor:
+                                if (Has(FlagKey("open", p))) Grid[p.X, p.Y] = TdTiles.Floor;
+                                break;
+                        }
+                    }
+                }
+                if (room.BossExitTile.HasValue && Has(RoomKey("boss", room.Cell)))
+                {
+                    var p = new Point(origin.X + room.BossExitTile.Value.X, origin.Y + room.BossExitTile.Value.Y);
+                    Grid[p.X, p.Y] = TdTiles.Stairs;
+                    Warps[p] = room.BossExit;
+                }
+            }
+        }
+
+        public void ShowBanner(string title, string sub = null, float seconds = TdTuning.BannerSeconds)
+        {
+            Banner = title; BannerSub = sub; BannerTime = seconds;
+        }
+
+        public void ShowToast(string text, float seconds = 2.2f) { Toast = text; ToastTime = seconds; }
+
+        public void Say(string speaker, string[] pages, System.Action onClose = null)
+        {
+            if (pages == null || pages.Length == 0) return;
+            Dialogue = new TdDialogue { Speaker = speaker, Pages = pages, Page = 0, OnClose = onClose };
+        }
+
+        public bool IsBossRoomDone(Point room) => Has(RoomKey("boss", room));
+
+        public string RoomVisitKey(Point room) => $"{Area?.Id}:{room.X},{room.Y}";
+    }
+
+    /// <summary>The area grid as a pixel solid grid for the shared movers (one rule per body kind).</summary>
+    public readonly struct TdSolidGrid : IPixelSolidGrid
+    {
+        private readonly TdSession _session;
+        private readonly Components.TdBodyKind _kind;
+        private readonly bool _ignorePits;
+
+        public TdSolidGrid(TdSession session, Components.TdBodyKind kind, bool ignorePits = false)
+        {
+            _session = session; _kind = kind; _ignorePits = ignorePits;
+        }
+
+        public bool IsSolid(int x, int y)
+        {
+            if (x < 0 || y < 0) return true;
+            char c = _session.Tile(x / TdTiles.Size, y / TdTiles.Size);
+            return _kind switch
+            {
+                Components.TdBodyKind.Flyer => TdTiles.BlocksFlyer(c),
+                Components.TdBodyKind.Walker => TdTiles.BlocksWalker(c),
+                _ => TdTiles.BlocksPlayer(c),
+            };
+        }
+    }
+}
