@@ -1,0 +1,81 @@
+using System;
+using ECS_Base.Mechanics.Camera.Systems;
+using ECS_Base.Mechanics.Companion.Components;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.PipMote.Components;
+using ECS_Base.Mechanics.SideScroller.Components;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.PipMote.Systems
+{
+    /// <summary>Lookups and small effects shared by PIP &amp; MOTE's systems.</summary>
+    public static class PipWorld
+    {
+        public static bool TryHero(World world, out Entity hero, out SideScrollerBodyComponent body)
+        {
+            foreach (var e in world.Query<PipHeroComponent, SideScrollerBodyComponent>())
+            {
+                hero = e;
+                body = world.GetComponent<SideScrollerBodyComponent>(e);
+                return true;
+            }
+            hero = null;
+            body = default;
+            return false;
+        }
+
+        public static Vector2? HeroCenter(World world) => TryHero(world, out _, out var body) ? body.Center : null;
+
+        public static bool TryMote(World world, out Entity mote, out CompanionComponent companion)
+        {
+            foreach (var e in world.Query<CompanionComponent>())
+            {
+                mote = e;
+                companion = world.GetComponent<CompanionComponent>(e);
+                return true;
+            }
+            mote = null;
+            companion = default;
+            return false;
+        }
+
+        /// <summary>Per-world random (cosmetic effects); never a shared static, tests run worlds in parallel.</summary>
+        public static float Rand(World world, float min, float max) => min + ECS_Base.Mechanics.Core.WorldRandom.NextFloat(world) * (max - min);
+
+        public static void Burst(World world, Vector2 at, Color color, int count, float speed, float life = 0.45f, float gravity = 300f, float size = 2f)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = Rand(world, 0f, MathF.PI * 2f);
+                float s = Rand(world, speed * 0.4f, speed);
+                var e = world.CreateEntity();
+                world.AddComponent(e, new PipParticleComponent
+                {
+                    Position = at, Velocity = new Vector2(MathF.Cos(a) * s, MathF.Sin(a) * s - speed * 0.3f),
+                    Life = life * Rand(world, 0.7f, 1.1f), MaxLife = life, Color = color, Size = size, Gravity = gravity,
+                });
+            }
+        }
+
+        public static void Dust(World world, Vector2 feet, int count = 5, float spread = 50f)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var e = world.CreateEntity();
+                world.AddComponent(e, new PipParticleComponent
+                {
+                    Position = feet + new Vector2(Rand(world, -5f, 5f), 0f), Velocity = new Vector2(Rand(world, -spread, spread), Rand(world, -30f, -8f)),
+                    Life = 0.35f, MaxLife = 0.35f, Color = new Color(235, 225, 200), Size = Rand(world, 1.5f, 3f), Gravity = -20f,
+                });
+            }
+        }
+
+        public static void Popup(World world, Vector2 at, string text, Color color)
+        {
+            var e = world.CreateEntity();
+            world.AddComponent(e, new PipPopupComponent { Position = at, Text = text, Color = color, Life = 0.9f });
+        }
+
+        public static void Shake(World world, float trauma) => CameraShakeSystem.TriggerShake(world, trauma);
+    }
+}

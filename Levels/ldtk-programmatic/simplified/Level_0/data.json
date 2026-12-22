@@ -30,7 +30,7 @@
     "Enemy": [
       {
         "id": "Enemy",
-        "iid": "goomba-1",
+        "iid": "walker-1",
         "layer": "Entities",
         "x": 240,
         "y": 224,
@@ -38,12 +38,12 @@
         "height": 16,
         "color": 14107459,
         "customFields": {
-          "Kind": "Goomba"
+          "Kind": "Walker"
         }
       },
       {
         "id": "Enemy",
-        "iid": "goomba-2",
+        "iid": "walker-2",
         "layer": "Entities",
         "x": 520,
         "y": 224,
@@ -51,12 +51,12 @@
         "height": 16,
         "color": 14107459,
         "customFields": {
-          "Kind": "Goomba"
+          "Kind": "Walker"
         }
       },
       {
         "id": "Enemy",
-        "iid": "goomba-3",
+        "iid": "walker-3",
         "layer": "Entities",
         "x": 880,
         "y": 224,
@@ -64,7 +64,7 @@
         "height": 16,
         "color": 14107459,
         "customFields": {
-          "Kind": "Goomba"
+          "Kind": "Walker"
         }
       },
       {
@@ -77,7 +77,7 @@
         "height": 16,
         "color": 0,
         "customFields": {
-          "Kind": "Goomba"
+          "Kind": "Walker"
         }
       }
     ],

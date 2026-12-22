@@ -145,6 +145,9 @@ namespace ECS_Base.Mechanics.Platformer.Systems
 
         private void PerformJump(ref PlatformerPhysicsComponent physics, ref VelocityComponent velocity)
         {
+            // Off the ground and past coyote time: this jump spends an air jump.
+            bool airJump = !physics.IsGrounded && physics.TimeSinceGrounded >= physics.CoyoteTime;
+            if (airJump && physics.AirJumpsRemaining > 0) physics.AirJumpsRemaining--;
             velocity.Value.Y = -physics.JumpForce;
             physics.IsJumping = true;
             physics.IsGrounded = false;

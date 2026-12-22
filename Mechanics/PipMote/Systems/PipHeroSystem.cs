@@ -1,0 +1,250 @@
+using System;
+using System.Linq;
+using ECS_Base.Mechanics.Checkpoints.Components;
+using ECS_Base.Mechanics.Companion.Components;
+using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.PipMote.Components;
+using ECS_Base.Mechanics.PipMote.Data;
+using ECS_Base.Mechanics.SideScroller.Components;
+using ECS_Base.Mechanics.SideScroller.Systems;
+using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Stats.Systems;
+using Microsoft.Xna.Framework;
+
+namespace ECS_Base.Mechanics.PipMote.Systems
+{
+    /// <summary>Input to Pip's and Mote's intents (zero while the game is suspended or Pip is down).</summary>
+    public sealed class PipHeroInputSystem
+    {
+        private readonly PipContext _ctx;
+        public PipHeroInputSystem(PipContext ctx) { _ctx = ctx; }
+
+        public void Update(World world, float deltaTime)
+        {
+            if (!PipWorld.TryHero(world, out var hero, out var heroBody)) return;
+            var h = world.GetComponent<PipHeroComponent>(hero);
+            h.PreviousBottom = heroBody.Bottom; // before the move: stomps compare against it
+            world.AddComponent(hero, h);
+            bool live = !_ctx.Suspended(world) && !h.Dead && !h.Frozen;
+            var input = _ctx.Input;
+            var intent = world.GetComponent<SideScrollerIntentComponent>(hero);
+            // Aiming Mote on the ground plants Pip's feet, so the stick / arrows only aim (turning still works).
+            bool aiming = PipWorld.TryMote(world, out _, out var moteNow) && moteNow.State == ECS_Base.Mechanics.Companion.Components.CompanionState.Aiming;
+            intent.MoveX = live ? input.Move.X : 0f;
+            if (aiming && heroBody.Grounded)
+            {
+                if (intent.MoveX != 0f)
+                {
+                    var b = heroBody;
+                    b.Facing = System.Math.Sign(intent.MoveX);
+                    world.AddComponent(hero, b);
+                }
+                intent.MoveX = 0f;
+            }
+            intent.JumpPressed = live && (intent.JumpPressed || input.JumpPressed);
+            intent.JumpHeld = live && input.JumpHeld;
+            intent.DownHeld = live && input.DownHeld;
+            world.AddComponent(hero, intent);
+            if (PipWorld.TryMote(world, out var mote, out _))
+                world.AddComponent(mote, new CompanionIntentComponent { ThrowHeld = live && input.ThrowHeld, Aim = live ? input.Move : Vector2.Zero });
+        }
+    }
+
+    /// <summary>
+    /// Pip after moving: feel effects (dust, squash, sounds), head bumps on prize and switch blocks, spikes, thorns and
+    /// pits, getting hurt (thorn coat first), fainting and respawning at the last flag, reaching the goal.
+    /// </summary>
+    public sealed class PipHeroSystem
+    {
+        private readonly PipContext _ctx;
+        private int _jumpStartY = int.MinValue, _jumpPeakY;
+        public PipHeroSystem(PipContext ctx) { _ctx = ctx; }
+
+        public void Update(World world, float deltaTime)
+        {
+            var level = _ctx.Level;
+            if (level == null || !PipWorld.TryHero(world, out var hero, out var body)) return;
+            var h = world.GetComponent<PipHeroComponent>(hero);
+            if (_ctx.Suspended(world) || deltaTime <= 0f) return;
+            level.Time += deltaTime;
+            h.HurtFlash = Math.Max(0f, h.HurtFlash - deltaTime);
+            h.ThrowAnim = Math.Max(0f, h.ThrowAnim - deltaTime);
+            h.Squash = MathHelper.Lerp(h.Squash, 0f, 1f - MathF.Exp(-14f * deltaTime));
+            if (body.Grounded && Math.Abs(body.Velocity.X) > 10f) h.RunCycle += deltaTime * Math.Abs(body.Velocity.X) / 12f;
+
+            if (h.Dead)
+            {
+                h.DeadTimer -= deltaTime;
+                world.AddComponent(hero, h);
+                if (h.DeadTimer <= 0f) Respawn(world, hero, full: true);
+                return;
+            }
+
+            var feet = new Vector2(body.Center.X, body.Bottom);
+            _ctx.StatDistance += Math.Abs(body.Velocity.X) * deltaTime;
+            if (body.Has(SideScrollerEvents.Jumped) || body.Has(SideScrollerEvents.WallJumped)) { _ctx.StatJumps++; _jumpStartY = body.Pixel.Y; _jumpPeakY = body.Pixel.Y; }
+            if (!body.Grounded) _jumpPeakY = Math.Min(_jumpPeakY, body.Pixel.Y);
+            if (body.Has(SideScrollerEvents.Landed) || (body.Velocity.Y > 0f && _jumpStartY != int.MinValue))
+            {
+                if (_jumpStartY != int.MinValue && _jumpStartY - _jumpPeakY >= 40) _ctx.StatHighJumps++;
+                _jumpStartY = int.MinValue;
+            }
+            if (body.Has(SideScrollerEvents.Jumped)) { _ctx.Audio.Play(PipSound.Jump); PipWorld.Dust(world, feet, 4, 30f); h.Squash = -0.25f; }
+            if (body.Has(SideScrollerEvents.AirJumped)) { _ctx.Audio.Play(PipSound.DoubleJump); PipWorld.Burst(world, feet, new Color(250, 240, 200), 6, 60f, 0.3f, 0f); h.Squash = -0.2f; }
+            if (body.Has(SideScrollerEvents.WallJumped)) { _ctx.Audio.Play(PipSound.WallJump); PipWorld.Dust(world, new Vector2(body.Facing > 0 ? body.Pixel.X : body.Pixel.X + body.Box.Width, body.Center.Y), 4, 20f); h.Squash = -0.2f; }
+            if (body.Has(SideScrollerEvents.Landed) && body.LandingSpeed > 120f)
+            {
+                h.Squash = Math.Min(0.35f, body.LandingSpeed / 900f);
+                PipWorld.Dust(world, feet, body.LandingSpeed > 260f ? 7 : 4);
+                _ctx.Audio.Play(PipSound.Land, 0.6f);
+            }
+            if (body.WallSliding && (int)(level.Time * 12) % 3 == 0)
+                PipWorld.Dust(world, new Vector2(body.WallSide > 0 ? body.Pixel.X + body.Box.Width : body.Pixel.X, body.Pixel.Y + 4), 1, 10f);
+
+            if (body.Has(SideScrollerEvents.HitHead)) HeadBump(world, level, body);
+
+            world.AddComponent(hero, h);
+
+            // Hazards: spikes (lower half of a spike tile), thorns (touching a thorn tile from any side).
+            if (TouchesHazard(level, body)) Hurt(world, _ctx, hero, body.Center.X - body.Facing * 4f);
+
+            // Pits
+            if (body.Pixel.Y > level.Map.PixelHeight + PipTuning.PitMargin)
+            {
+                _ctx.Audio.Play(PipSound.Hurt);
+                var stats = world.GetComponent<StatsComponent>(hero);
+                if (!stats.InvulnerableOverride) stats.Health -= 1;
+                if (stats.Health <= 0) { stats.Health = 0; world.AddComponent(hero, stats); Faint(world, _ctx, hero); }
+                else { world.AddComponent(hero, stats); Respawn(world, hero, full: false); InvulnerabilitySystem.Grant(world, hero, 1f); }
+            }
+
+            // Goal
+            foreach (var g in world.Query<PipGoalComponent>().ToList())
+            {
+                var goal = world.GetComponent<PipGoalComponent>(g);
+                var area = new Rectangle(goal.Tile.X * 16 + 2, (goal.Tile.Y - 2) * 16, 12, 48);
+                if (body.Bounds.Intersects(area) && level.Phase == PipLevelPhase.Playing && !level.Def.Boss)
+                {
+                    level.Phase = PipLevelPhase.Clearing;
+                    level.PhaseTime = 0f;
+                    _ctx.Audio.Play(PipSound.Clear);
+                    PipWorld.Burst(world, new Vector2(goal.Tile.X * 16 + 8, goal.Tile.Y * 16 - 8), new Color(255, 230, 120), 24, 140f, 0.8f, 120f);
+                }
+            }
+        }
+
+        private void HeadBump(World world, PipLevelState level, SideScrollerBodyComponent body)
+        {
+            int y = (body.Pixel.Y - 1) / 16;
+            int cx = (int)(body.Center.X / 16);
+            // The tile right above the middle wins; then the corners.
+            foreach (int tx in new[] { cx, body.Pixel.X / 16, (body.Pixel.X + body.Box.Width - 1) / 16 })
+                if (PipBlocks.Bump(world, _ctx, new Point(tx, y), fromMote: false)) return;
+        }
+
+        public static bool TouchesHazard(PipLevelState level, in SideScrollerBodyComponent body)
+        {
+            var b = body.Bounds;
+            int x0 = (b.Left - 1) / 16, x1 = (b.Right) / 16, y0 = (b.Top - 1) / 16, y1 = b.Bottom / 16;
+            for (int ty = y0; ty <= y1; ty++)
+                for (int tx = x0; tx <= x1; tx++)
+                {
+                    var t = level.Layout.At(tx, ty);
+                    if (t == PipTile.Spikes)
+                    {
+                        var spike = new Rectangle(tx * 16 + 2, ty * 16 + 9, 12, 7);
+                        if (b.Intersects(spike)) return true;
+                    }
+                    else if (t == PipTile.Thorns)
+                    {
+                        var thorn = new Rectangle(tx * 16 - 1, ty * 16 - 1, 18, 18);
+                        if (b.Intersects(thorn)) return true;
+                    }
+                }
+            return false;
+        }
+
+        /// <summary>One hit on Pip from <paramref name="sourceX"/>: the thorn coat breaks first, then a heart goes.</summary>
+        public static bool Hurt(World world, PipContext ctx, Entity hero, float sourceX)
+        {
+            var stats = world.GetComponent<StatsComponent>(hero);
+            var h = world.GetComponent<PipHeroComponent>(hero);
+            if (stats.IsProtected || stats.IsDead || h.Dead) return false;
+            var body = world.GetComponent<SideScrollerBodyComponent>(hero);
+            int away = body.Center.X >= sourceX ? 1 : -1;
+            body.Velocity = new Vector2(away * PipTuning.HurtKnockbackX, -PipTuning.HurtKnockbackY);
+            body.Grounded = false;
+            body.Rising = false;
+            world.AddComponent(hero, body);
+            HitStop.Trigger(world, PipTuning.HitStopHurt);
+            PipWorld.Shake(world, 0.35f);
+            ctx.Audio.Play(PipSound.Hurt);
+            h.HurtFlash = 0.3f;
+            if (h.Coat)
+            {
+                h.Coat = false;
+                world.AddComponent(hero, h);
+                PipWorld.Burst(world, body.Center, new Color(120, 200, 90), 14, 120f);
+                PipWorld.Popup(world, body.Center - new Vector2(0, 14), "COAT LOST", new Color(160, 230, 120));
+                InvulnerabilitySystem.Grant(world, hero, PipTuning.HurtInvulnerability);
+                return true;
+            }
+            world.AddComponent(hero, h);
+            stats.TakeDamage(1f);
+            world.AddComponent(hero, stats);
+            PipWorld.Burst(world, body.Center, new Color(255, 120, 110), 10, 110f);
+            if (stats.IsDead) Faint(world, ctx, hero);
+            else InvulnerabilitySystem.Grant(world, hero, PipTuning.HurtInvulnerability);
+            return true;
+        }
+
+        /// <summary>Out of hearts: a short faint, then back at the last flag with full hearts (no game over).</summary>
+        public static void Faint(World world, PipContext ctx, Entity hero)
+        {
+            var h = world.GetComponent<PipHeroComponent>(hero);
+            if (h.Dead) return;
+            h.Dead = true;
+            h.DeadTimer = PipTuning.RespawnDelay;
+            h.Coat = false;
+            world.AddComponent(hero, h);
+            if (ctx.Level != null) ctx.Level.Deaths++;
+            var body = world.GetComponent<SideScrollerBodyComponent>(hero);
+            body.Velocity = new Vector2(0f, -220f);
+            world.AddComponent(hero, body);
+            PipWorld.Shake(world, 0.5f);
+            Console.WriteLine($"[pip] faint in {ctx.Level?.Def.Id} at {body.Pixel} (deaths {ctx.Level?.Deaths})");
+        }
+
+        public void Respawn(World world, Entity hero, bool full)
+        {
+            var respawn = world.GetComponent<RespawnPointComponent>(hero);
+            var body = world.GetComponent<SideScrollerBodyComponent>(hero);
+            body.Pixel = respawn.Position.ToPoint();
+            body.Velocity = Vector2.Zero;
+            body.Remainder = Vector2.Zero;
+            body.Grounded = false;
+            world.AddComponent(hero, body);
+            SideScrollerWorld.SyncPosition(world, hero, body);
+            var h = world.GetComponent<PipHeroComponent>(hero);
+            h.Dead = false;
+            h.PreviousBottom = body.Bottom;
+            world.AddComponent(hero, h);
+            if (full)
+            {
+                var stats = world.GetComponent<StatsComponent>(hero);
+                stats.IsDead = false;
+                stats.Health = stats.MaxHealth;
+                world.AddComponent(hero, stats);
+                InvulnerabilitySystem.Grant(world, hero, 1.2f);
+            }
+            if (PipWorld.TryMote(world, out var mote, out var c))
+            {
+                c.State = CompanionState.Following;
+                c.Position = body.Center;
+                world.AddComponent(mote, c);
+            }
+            PipCamera.Snap(world, _ctx.Level, body.Center);
+            PipWorld.Burst(world, body.Center, new Color(255, 240, 180), 12, 80f, 0.5f, 0f);
+        }
+    }
+}

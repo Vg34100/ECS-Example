@@ -327,7 +327,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
                 EditorPaletteItem.Tile(5, "Pipe"),
                 EditorPaletteItem.Tile(6, "Spike"),
                 EditorPaletteItem.Entity(EditorEntityType.Player, "", "Player"),
-                EditorPaletteItem.Entity(EditorEntityType.Enemy, "Goomba", "Goomba"),
+                EditorPaletteItem.Entity(EditorEntityType.Enemy, "Walker", "Walker"),
                 EditorPaletteItem.Entity(EditorEntityType.Pickup, "Coin", "Coin", UIIconType.Coin, true),
                 EditorPaletteItem.Entity(EditorEntityType.Pickup, "Star", "Star", UIIconType.Star, true),
                 EditorPaletteItem.Entity(EditorEntityType.Pickup, "Mushroom", "Mushroom", UIIconType.Mushroom, true),

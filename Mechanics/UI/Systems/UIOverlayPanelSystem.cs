@@ -63,7 +63,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             foreach (var entity in world.Query<UITutorialPromptComponent>())
             {
                 var prompt = world.GetComponent<UITutorialPromptComponent>(entity);
-                if (!prompt.Visible) continue;
+                if (!prompt.Visible || world.HasComponent<UICustomDrawnComponent>(entity)) continue;
                 var b = prompt.Bounds;
                 if (UIScaling.IsActive) { UIScaling.Restart(spriteBatch, UIScaling.HudMatrix(b.Center.ToVector2())); scaled = true; }
                 Color edge = prompt.Done ? prompt.DoneColor : prompt.Accent;

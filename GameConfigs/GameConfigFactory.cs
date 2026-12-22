@@ -29,7 +29,7 @@ namespace ECS_Base.GameConfigs
                 "dig" => new DigDemoConfig(),
                 "dig-dive" => new DigDemoConfig(ECS_Base.Mechanics.Dig.Data.DigMode.Dive),
                 "dig-contract" => new DigDemoConfig(ECS_Base.Mechanics.Dig.Data.DigMode.Contract),
-                "platform" => new PlatformerPrototypeConfig(),
+                "platform" or "pip" => new PipMoteConfig(),
                 "topdown" => new ThornvaleConfig(),
                 "thornvale" => new ThornvaleConfig(),
                 "hike" => new HikeConfig(),

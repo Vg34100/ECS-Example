@@ -65,7 +65,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
         {
             return type switch
             {
-                EditorEntityType.Enemy => "Goomba",
+                EditorEntityType.Enemy => "Walker",
                 EditorEntityType.Pickup => "Coin",
                 EditorEntityType.Hazard => "Spike",
                 _ => ""
@@ -76,7 +76,7 @@ namespace ECS_Base.Mechanics.Editor.Systems
         {
             string[] kinds = type switch
             {
-                EditorEntityType.Enemy => new[] { "Goomba", "Shooter" },
+                EditorEntityType.Enemy => new[] { "Walker", "Shooter" },
                 EditorEntityType.Pickup => new[] { "Coin", "Star", "Mushroom", "Rupee", "Heart", "Arrow", "Bomb" },
                 EditorEntityType.Hazard => new[] { "Spike" },
                 _ => new[] { "" }
