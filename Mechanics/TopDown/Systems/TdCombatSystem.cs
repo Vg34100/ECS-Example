@@ -200,6 +200,9 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 TdActions.Burst(world, blast.Center, TdFxKind.Puff, new Color(120, 110, 100), 12, 90f, 0.6f, 4f);
                 TdActions.Burst(world, blast.Center, TdFxKind.Spark, new Color(255, 190, 90), 10, 120f, 0.35f);
                 var opened = TdRules.Blast(session, blast.Center, blast.Radius);
+                // Round 2: a blast also flips switches in its reach (switches the sword cannot get to).
+                foreach (var sw in TdRules.SwitchesInReach(session, blast.Center, blast.Radius))
+                    if (TdRules.HitSwitch(session, sw)) OnSwitch(world, session, sw);
                 if (opened.Count > 0)
                 {
                     foreach (var p in opened) TdActions.Burst(world, TdSession.TileCenter(p), TdFxKind.Puff, new Color(150, 140, 130), 6, 60f, 0.5f, 4f);

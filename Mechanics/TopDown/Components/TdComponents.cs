@@ -72,7 +72,7 @@ namespace ECS_Base.Mechanics.TopDown.Components
         public float Flash;
     }
 
-    public enum TdBossState : byte { Intro, Roam, Windup, Charge, Stunned, Fly, Shoot, Summon, Grounded, Dead }
+    public enum TdBossState : byte { Intro, Roam, Windup, Charge, Stunned, Fly, Shoot, Summon, Grounded, Dead, DiveTell, Dive }
 
     public struct TdBossComponent
     {
@@ -84,6 +84,16 @@ namespace ECS_Base.Mechanics.TopDown.Components
         public float Angle;
         public int ChargesLeft;
         public float Height;
+        /// <summary>Phase 2: the moth's dive spot and the time until its next dive.</summary>
+        public Vector2 Target;
+        public float DiveTimer;
+    }
+
+    /// <summary>A rock falling from the ceiling (boss phase 2): a growing shadow, then a hit where it lands.</summary>
+    public struct TdRubbleComponent
+    {
+        public Vector2 At;
+        public float Timer, Fall;
     }
 
     public enum TdPickupKind : byte { Glint, GlintFive, Heart, Seeds, SmallKey, HeartPiece, HeartContainer, Wardstone }

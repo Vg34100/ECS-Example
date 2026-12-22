@@ -18,6 +18,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     ///   flag:name          set a save flag (repeatable, e.g. flag:talked:elder needs no '@')
     ///   tile:X@Y           global tile of the area (open overworld)     time:N   play time so far, in minutes
     ///   ending             open the ending screen
+    ///   bosshp:N           the room's boss starts at N% health (50 or less = its second phase)
     ///   gimmick:swap|heft|bind   turn a main-gimmick prototype on and start in its test area (unless area: is given)
     ///   plan:step+step...  what the bot does (see <see cref="TdPlaytestBot"/>)
     /// </summary>
@@ -36,6 +37,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public readonly List<string> Plan = new List<string>();
         public bool Applied;
         public Gimmicks.TdGimmick Gimmick;
+        public int BossHealthPercent = -1;
 
         public static TdScenario Parse(string text)
         {
@@ -66,6 +68,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     case "tutorial": s.Tutorial = true; break;
                     case "ending": s.Ending = true; break;
                     case "flag": s.Flags.Add(value); break;
+                    case "bosshp": s.BossHealthPercent = Int(value); break;
                     case "gimmick":
                         s.Gimmick = Gimmicks.TdGimmickInfo.Parse(value);
                         if (s.Area == null && s.Gimmick != Gimmicks.TdGimmick.None) s.Area = Gimmicks.TdGimmickInfo.Area(s.Gimmick);
@@ -163,6 +166,13 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 session.AreaTitleTime = 0f;
                 ECS_Base.Mechanics.Camera.Systems.FollowCameraSystem.SnapAll(world);
             }
+            if (scenario.BossHealthPercent > 0)
+                foreach (var boss in world.Query<Components.TdBossComponent, ECS_Base.Mechanics.Stats.Components.StatsComponent>())
+                {
+                    var stats = world.GetComponent<ECS_Base.Mechanics.Stats.Components.StatsComponent>(boss);
+                    stats.Health = Math.Max(1f, stats.MaxHealth * scenario.BossHealthPercent / 100f);
+                    world.AddComponent(boss, stats);
+                }
             if (scenario.Gimmick != Gimmicks.TdGimmick.None) Gimmicks.TdGimmickSystem.Activate(world, session, scenario.Gimmick);
             if (scenario.Ending) TdFlowSystem.BeginEnding(world, session);
             Console.WriteLine($"[thornvale] scenario applied: area={session.Area?.Id} room={session.Room}");

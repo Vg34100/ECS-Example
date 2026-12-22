@@ -127,8 +127,36 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             }
         }
 
+        /// <summary>Boss phase 2 tells on the ground: rubble shadows (growing until the rock lands) and the moth's dive mark.</summary>
+        private void DrawBossTells(World world)
+        {
+            foreach (var e in world.Query<TdRubbleComponent>())
+            {
+                var rock = world.GetComponent<TdRubbleComponent>(e);
+                float t = 1f - MathHelper.Clamp(rock.Timer / rock.Fall, 0f, 1f);
+                _p.Ellipse(rock.At, 4f + 7f * t, 2f + 3.5f * t, Color.Black * (0.25f + 0.35f * t));
+                _p.Ring(rock.At, 11f, new Color(255, 120, 90) * (0.3f + 0.5f * t), 1f, 20);
+                if (rock.Timer < 0.3f)
+                {
+                    float h = rock.Timer / 0.3f * 60f;
+                    _p.Disc(rock.At - new Vector2(0, h), 5f, new Color(120, 100, 84));
+                    _p.Disc(rock.At - new Vector2(1, h + 1), 3f, new Color(160, 140, 120));
+                }
+            }
+            foreach (var e in world.Query<TdBossComponent>())
+            {
+                var boss = world.GetComponent<TdBossComponent>(e);
+                if (boss.State != TdBossState.DiveTell && boss.State != TdBossState.Dive) continue;
+                float pulse = 0.6f + 0.4f * MathF.Sin(_time * 18f);
+                _p.Ring(boss.Target, 14f, new Color(220, 255, 140) * pulse, 1.5f, 24);
+                _p.Line(boss.Target - new Vector2(6, 0), boss.Target + new Vector2(6, 0), new Color(220, 255, 140) * pulse);
+                _p.Line(boss.Target - new Vector2(0, 6), boss.Target + new Vector2(0, 6), new Color(220, 255, 140) * pulse);
+            }
+        }
+
         private void DrawGimmickOverlay(World world, TdSession session)
         {
+            DrawBossTells(world);
             var gim = session.Gim;
             var player = TdQuery.Player(world);
             // Pending vine: from its end to the hero.

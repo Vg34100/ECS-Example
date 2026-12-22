@@ -623,7 +623,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
         {
             if (world.TryGetComponent<LeapAttackComponent>(e, out var leap) && leap.IsWindingUp) return 1f;
             if (world.TryGetComponent<AttackWindupComponent>(e, out var windup) && windup.IsWindingUp) return MathHelper.Clamp(windup.Progress, 0.2f, 1f);
-            if (world.TryGetComponent<TdBossComponent>(e, out var boss) && (boss.State == TdBossState.Windup || boss.State == TdBossState.Shoot)) return 1f;
+            if (world.TryGetComponent<TdBossComponent>(e, out var boss) && (boss.State == TdBossState.Windup || boss.State == TdBossState.Shoot || boss.State == TdBossState.DiveTell)) return 1f;
             return 0f;
         }
 
