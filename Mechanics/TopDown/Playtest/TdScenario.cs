@@ -21,6 +21,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     ///   reveal[:N]         open map: uncover the fog (all, or the tiles left of column N)
     ///   bosshp:N           the room's boss starts at N% health (50 or less = its second phase)
     ///   gimmick:swap|heft|bind   turn a main-gimmick prototype on and start in its test area (unless area: is given)
+    ///   gimmick:twovales|shrink|imprint (or power:...)   a world-scale power prototype and its lab (its combo tool too)
     ///   plan:step+step...  what the bot does (see <see cref="TdPlaytestBot"/>)
     /// </summary>
     public sealed class TdScenario
@@ -38,6 +39,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public readonly List<string> Plan = new List<string>();
         public bool Applied;
         public Gimmicks.TdGimmick Gimmick;
+        /// <summary>Round 3: a world-scale power prototype (gimmick:twovales|shrink|imprint).</summary>
+        public Powers.TdPower Power;
         public int BossHealthPercent = -1;
         public int Reveal = -1;
 
@@ -73,6 +76,14 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     case "reveal": s.Reveal = value == "" ? int.MaxValue : Int(value); break;
                     case "bosshp": s.BossHealthPercent = Int(value); break;
                     case "gimmick":
+                    case "power":
+                        var power = Powers.TdPowerInfo.Parse(value);
+                        if (power != Powers.TdPower.None)
+                        {
+                            s.Power = power;
+                            if (s.Area == null) s.Area = Powers.TdPowerInfo.Area(power);
+                            break;
+                        }
                         s.Gimmick = Gimmicks.TdGimmickInfo.Parse(value);
                         if (s.Area == null && s.Gimmick != Gimmicks.TdGimmick.None) s.Area = Gimmicks.TdGimmickInfo.Area(s.Gimmick);
                         break;
@@ -114,6 +125,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 if (GreatKey) save.GreatKeys.Add(dungeon);
             }
             if (Minutes >= 0f) save.PlaySeconds = Minutes * 60f;
+            if (Powers.TdPowerInfo.ComboItem(Power) == "seeds" && !save.HasSeeds) { save.HasSeeds = true; save.Seeds = Math.Max(save.Seeds, 5); }
             if (Area != null && Tile.HasValue)
             {
                 save.Area = Area;
@@ -138,7 +150,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             return save;
         }
 
-        public bool HasSetup => Area != null || Gimmick != Gimmicks.TdGimmick.None || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
+        public bool HasSetup => Area != null || Gimmick != Gimmicks.TdGimmick.None || Power != Powers.TdPower.None || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
     }
 
     /// <summary>Applies the scenario once (autoplay only: no scenario outside playtests).</summary>
@@ -184,6 +196,11 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     world.AddComponent(boss, stats);
                 }
             if (scenario.Gimmick != Gimmicks.TdGimmick.None) Gimmicks.TdGimmickSystem.Activate(world, session, scenario.Gimmick);
+            if (scenario.Power != Powers.TdPower.None)
+            {
+                Powers.TdPowerSystem.Activate(world, session, scenario.Power);
+                if (Powers.TdPowerInfo.ComboItem(scenario.Power) == "heft" && scenario.Gimmick == Gimmicks.TdGimmick.None) Gimmicks.TdGimmickSystem.Activate(world, session, Gimmicks.TdGimmick.Heft);
+            }
             if (scenario.Ending) TdFlowSystem.BeginEnding(world, session);
             Console.WriteLine($"[thornvale] scenario applied: area={session.Area?.Id} room={session.Room}");
         }

@@ -44,6 +44,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             _batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null, null, _camera.GetViewMatrix(world));
             var view = ViewRect(world);
             DrawTiles(session, view);
+            DrawPowerGround(world, session, view);
             DrawGimmickGround(world, session);
             DrawBossGroundTells(world);
             DrawProps(world, session);
@@ -53,6 +54,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             DrawPlayer(world, session);
             DrawShots(world);
             DrawGimmickOverlay(world, session);
+            DrawPowerOverlay(world, session);
             DrawFx(world);
             _batch.End();
         }
@@ -153,9 +155,10 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                     if (!session.Area.HasRoom(room)) { _p.Rect(tx * 16, ty * 16, 16, 16, Color.Black); continue; }
                     var tilePal = pal;
                     if (tint != null) { tilePal.Floor = tint[tx, ty]; tilePal.FloorDot = TdPaint.Shade(tint[tx, ty], 1.1f); }
+                    if (session.Pow.Withered) WitherPalette(ref tilePal);
                     char c = session.Tile(tx, ty);
                     if (TdTiles.IsProp(c)) c = Gimmicks.TdProps.Under(session, new Point(tx, ty)); // the prop itself is drawn by DrawProps
-                    if (!DrawGimmickTile(session, tilePal, tx, ty, c)) DrawTile(session, tilePal, tx, ty, c);
+                    if (!DrawGimmickTile(session, tilePal, tx, ty, c) && !DrawPowerTile(session, tilePal, tx, ty, c)) DrawTile(session, tilePal, tx, ty, c);
                 }
         }
 
@@ -815,6 +818,8 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             Color hair = new Color(230, 140, 60);
             float bob = pc.Action == TdPlayerAction.Free && world.GetComponent<VelocityComponent>(player).Value.LengthSquared() > 1f ? (MathF.Sin(pc.StepTime * 16f) > 0 ? -1 : 0) : 0;
             var f = pc.Facing.LengthSquared() > 0.01f ? pc.Facing : Vector2.UnitY;
+
+            if (session.HeroSmall) { DrawSmallHero(c, f, tunic, hair, bob); return; }
 
             // Sword behind the body when facing up
             bool swordBehind = f.Y < -0.3f;

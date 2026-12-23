@@ -55,6 +55,11 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public TdRoomDef Named(string name) { Name = name; return this; }
         /// <summary>Wind zones (local tiles, force in px/s): push light bodies (HEFT prototype).</summary>
         public List<(Rectangle tiles, Vector2 force)> Winds = new List<(Rectangle, Vector2)>();
+        /// <summary>TWO VALES prototype (round 3): the room in the other vale (null = the same in both), and its wind zones there.</summary>
+        public string[] AltRows;
+        public List<(Rectangle tiles, Vector2 force)> AltWinds = new List<(Rectangle, Vector2)>();
+        public TdRoomDef Other(params string[] rows) { AltRows = rows; return this; }
+        public TdRoomDef OtherWind(int x, int y, int w, int h, float fx, float fy) { AltWinds.Add((new Rectangle(x, y, w, h), new Vector2(fx, fy))); return this; }
         public TdRoomDef Wind(int x, int y, int w, int h, float fx, float fy) { Winds.Add((new Rectangle(x, y, w, h), new Vector2(fx, fy))); return this; }
         public TdRoomDef AfterBossTo(int tileX, int tileY, string area, Point globalTile)
         {
@@ -205,7 +210,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
         private static Dictionary<string, TdAreaDef> Build()
         {
             var list = new List<TdAreaDef> { BuildOverworld(), BuildCellar(), BuildMire(), BuildMillrace(), BuildShop(), BuildCliffCave(), BuildHermitCave(), BuildRuinsCave(), BuildWoodCave(), BuildMarshCellar(),
-                BuildSwapLab(), BuildHeftLab(), BuildBindLab() };
+                BuildSwapLab(), BuildHeftLab(), BuildBindLab(), BuildValesLab(), BuildShrinkLab(), BuildImprintLab() };
             var map = new Dictionary<string, TdAreaDef>();
             foreach (var a in list) map[a.Id] = a;
             return map;

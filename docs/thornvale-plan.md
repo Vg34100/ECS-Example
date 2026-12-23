@@ -172,7 +172,7 @@ Not in progression until the user picks.
 - Boss rubble shadows drew above the hero (drawn in the overlay pass): ground tells now draw under bodies, only the
   falling rock draws on top.
 - The BIND bot tied an enemy to the hero: a miss with a light first end (an enemy) now drops the vine instead of tying
-  the hero; only a post or heavy prop pulls the hero. The bot also lines up both ends.
+  the hero; only a post or heavy prop pulls the hero.
 
 ## Shared pieces reused
 FollowCamera/RoomCamera, PixelSlideMover, BodyWeight (HEFT), Binding, PositionSwap, AI recipes (FrontGuard, LeapAttack),
@@ -184,3 +184,13 @@ Stats/Invulnerability, Navigation, InputBindingMap, SafeSaveFile.
 - `BodyScale/`: `BodyScaleComponent` (normal / small), `ScaleRules` (resize a box keeping its feet, find room to grow).
 - `Imprint/`: `ImprintSourceComponent`, `ImprintCarrierComponent`, `ImprintRules` (take from the nearest source in
   reach, one trait at a time, optional limited uses).
+
+## Round 3 status (2026-12-22)
+- Built: HEFT CHARM end to end (THE MILLRACE: charm mid-dungeon in the CHARM ROOM, then wading, the boulder and heavy
+  plate, the wind pit, boss GRINDBACK flipped by standing STONE when it rams; phase 2 adds gusts that blow a FEATHER
+  hero into the pits). Overworld: SUNKEN CHEST, HEAVY GATE nook, cliff UPDRAFT. Three wardstones now end the game.
+  SWAP STAFF and BIND VINE are real tools in code (save, equip, NEXT TOOL) but have no dungeon yet; their labs stay.
+- Built: the three power labs. Changes from the plan above: IMPRINT reach is 34 px (a "touch" at 28 px could not catch
+  a bouncing wisp); beaten creatures also leave their trait behind for 6 s; the TWO VALES combo room's wind blows west
+  (toward the chest); the IMPRINT combo's stone hop stuns creatures around where it lands (no heavy plate). SHRINK's combo sends the seed through the crack by planting it inside the root chamber.
+- Not built: dungeon 4 (SWAP STAFF), BIND VINE in the MIRE TEMPLE, any power in the real vale.

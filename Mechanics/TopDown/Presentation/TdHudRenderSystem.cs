@@ -56,7 +56,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             {
                 DrawFloatingText(world);
                 DrawInteractPrompt(world, session);
-                DrawBand(session);
+                DrawBand(world, session);
                 DrawBossBar(session);
                 DrawAreaTitle(session);
                 DrawTutorial(world, session);
@@ -120,7 +120,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
 
         // ------------------------------------------------------------------ HUD band
 
-        private void DrawBand(TdSession session)
+        private void DrawBand(World world, TdSession session)
         {
             var save = session.Save;
             _p.Rect(0, 0, W, Band, new Color(22, 20, 28));
@@ -191,6 +191,31 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 if (session.Gimmick == Gimmicks.TdGimmick.Bind && session.Gim.Pending.IsSet) TextCentered("TIED: 1", sx + 54, 31, new Color(150, 230, 120), 0.7f);
                 if (!lab && session.Save.Tools.Count > 1) Text($"{TdControls.Prompt(TdControls.NextTool)}", sx + 4, 50, Dim, 0.6f);
                 TextCentered($"{TdControls.Prompt(TdControls.Gimmick)}", sx + 54, 48, Gold, 0.85f);
+            }
+            if (session.Pow.Active != Powers.TdPower.None)
+            {
+                // Round 3 world-scale power prototype: name, its state, its button.
+                var pow = session.Pow;
+                sx -= 116;
+                var gold = new Color(240, 200, 110);
+                _p.Rect(sx, 8, 108, 62, new Color(54, 44, 30));
+                _p.Outline(sx, 8, 108, 62, gold, 2f);
+                TextCentered(Powers.TdPowerInfo.Name(pow.Active), sx + 54, 14, gold, 0.85f);
+                string state = null;
+                var stateColor = Paper;
+                var player = TdQuery.Player(world);
+                switch (pow.Active)
+                {
+                    case Powers.TdPower.TwoVales: state = pow.Withered ? "WITHERED" : "WAKING"; stateColor = pow.Withered ? new Color(230, 180, 120) : new Color(150, 240, 140); break;
+                    case Powers.TdPower.Shrink: state = session.HeroSmall ? "SMALL" : "NORMAL"; break;
+                    case Powers.TdPower.Imprint:
+                        if (player != null && world.TryGetComponent<Imprint.Components.ImprintCarrierComponent>(player, out var carrier) && carrier.Has)
+                        { state = carrier.Trait; stateColor = Powers.TdPowerSystem.TraitColor(carrier.Trait); }
+                        else { state = "NO TRAIT"; stateColor = Dim; }
+                        break;
+                }
+                if (state != null) TextCentered(state, sx + 54, 31, stateColor, 0.8f);
+                TextCentered($"{TdControls.Prompt(TdControls.Power)}", sx + 54, 48, Gold, 0.85f);
             }
             Slot("HOOK", TdControls.Hook, "hook", save.HasHook);
             Slot("DASH", TdControls.Dash, "boots", save.HasBoots);

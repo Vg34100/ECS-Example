@@ -247,6 +247,15 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 session.ShuttersPending = true;
         }
 
+        /// <summary>The room's creatures are replaced by the ones its spawn list has now (TWO VALES: the other vale's creatures).</summary>
+        public static void RespawnEnemies(World world, TdSession session)
+        {
+            foreach (var e in world.Query<TdEnemyComponent, TdRoomEntityComponent>().ToList())
+                if (!world.GetComponent<TdEnemyComponent>(e).Boss) world.RemoveEntity(e);
+            session.Cleared.Remove(session.Room);
+            SpawnRoom(world, session, session.Room);
+        }
+
         /// <summary>Closes pending edge shutters once the hero's box is clear of the room's edge tiles.</summary>
         private static void CloseShuttersWhenInside(World world, TdSession session, Entity player)
         {
