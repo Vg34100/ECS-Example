@@ -544,18 +544,25 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
 
             // Info panel
             var id = map.CurrentId;
-            var r = new Rectangle(30, 24, 460, 130);
-            _d.Panel(r, PipPalette.PanelFill, PipPalette.PanelBorder);
-            _d.Text("MOSSY VALE", new Vector2(r.X + 20, r.Y + 12), PipPalette.TextDim, 1f);
             var lvl = PipLevels.Get(id);
+            var r = new Rectangle(30, 24, 460, 130);
+            string best = "";
             if (lvl != null)
             {
                 var rec = _ctx.Save.Levels.TryGetValue(id, out var rr) ? rr : null;
-                _d.Text($"{lvl.Id}  {lvl.Name}", new Vector2(r.X + 20, r.Y + 36), PipPalette.Accent, 1.5f);
-                _d.Text(lvl.Gimmick, new Vector2(r.X + 20, r.Y + 72), PipPalette.TextMain, 1.05f);
-                string best = rec != null && rec.Cleared ? (lvl.Boss ? $"BEST {FormatTime(rec.BestTime)}" : $"BEST {FormatTime(rec.BestTime)}   SUNSTONES {PipPickupSystem.CountBits(rec.Sunstones)}/3") : "NOT CLEARED YET";
+                best = rec != null && rec.Cleared ? (lvl.Boss ? $"BEST {FormatTime(rec.BestTime)}" : $"BEST {FormatTime(rec.BestTime)}   SUNSTONES {PipPickupSystem.CountBits(rec.Sunstones)}/3") : "NOT CLEARED YET";
                 foreach (var (sec, from) in PipMapData.SecretExits)
                     if (from == id && rec != null && rec.Cleared) best += rec.SecretExit ? "   SECRET EXIT FOUND" : "   SECRET EXIT ?";
+                // The panel grows to fit the longest line (round 2's fixed width let long descriptions spill out).
+                float widest = Math.Max(_d.Measure(lvl.Gimmick, 1.05f).X, Math.Max(_d.Measure(best, 1.05f).X, _d.Measure($"{lvl.Id}  {lvl.Name}", 1.5f).X));
+                r.Width = Math.Max(r.Width, (int)MathF.Ceiling(widest) + 40);
+            }
+            _d.Panel(r, PipPalette.PanelFill, PipPalette.PanelBorder);
+            _d.Text("MOSSY VALE", new Vector2(r.X + 20, r.Y + 12), PipPalette.TextDim, 1f);
+            if (lvl != null)
+            {
+                _d.Text($"{lvl.Id}  {lvl.Name}", new Vector2(r.X + 20, r.Y + 36), PipPalette.Accent, 1.5f);
+                _d.Text(lvl.Gimmick, new Vector2(r.X + 20, r.Y + 72), PipPalette.TextMain, 1.05f);
                 _d.Text(best, new Vector2(r.X + 20, r.Y + 98), PipPalette.TextDim, 1.05f);
             }
             else if (id == PipMapData.Shop)

@@ -49,11 +49,11 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 if (!heroBody.Bounds.Intersects(Shrink(body.Bounds, 1))) continue;
                 bool dazed = enemy.Flipped > 0f;
                 bool stomp = StompRules.IsStomp(heroBody.Bounds, heroBody.Velocity.Y, h.PreviousBottom, body.Bounds, 7);
-                var mv = world.TryGetComponent<SideScrollerMovesComponent>(hero, out var m0) ? m0 : default;
-                if (stomp && mv.IsPounding && (!info.Spiked || dazed))
+                var mv = world.TryGetComponent<SideMoveStateComponent>(hero, out var m0) ? m0 : default;
+                if (stomp && mv.IsSlamming && (!info.Spiked || dazed))
                 {
                     // A pound flattens it and keeps going a little: bounce, the pound ends.
-                    SideScrollerMoves.Cancel(ref mv);
+                    SideMoves.Cancel(ref mv);
                     world.AddComponent(hero, mv);
                     Stomp(world, hero, ref heroBody, e, enemy, body);
                     heroBody.Velocity.Y = -PipTuning.PoundStompBounce;
@@ -92,7 +92,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             heroBody.Grounded = false;
             heroBody.AirJumpsUsed = 0;
             world.AddComponent(hero, heroBody);
-            if (world.TryGetComponent<SideScrollerMovesComponent>(hero, out var mv)) { mv.DiveUsed = false; world.AddComponent(hero, mv); } // a stomp gives the dive back
+            if (world.TryGetComponent<SideMoveStateComponent>(hero, out var mv)) { mv.AirDashUsed = false; world.AddComponent(hero, mv); } // a stomp gives the dive back
             Defeat(world, _ctx, e, enemy, body, squashed: true, fromX: heroBody.Center.X);
             PipWorld.Popup(world, body.Center - new Vector2(0, 10), "+5", new Color(255, 230, 120));
             _ctx.Level.Seeds += 5;

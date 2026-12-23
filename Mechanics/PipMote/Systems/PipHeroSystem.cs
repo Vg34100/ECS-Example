@@ -44,12 +44,12 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             intent.JumpPressed = live && (intent.JumpPressed || input.JumpPressed);
             intent.JumpHeld = live && input.JumpHeld;
             intent.DownHeld = live && input.DownHeld;
-            bool haveMoves = world.TryGetComponent<SideScrollerMovesComponent>(hero, out var moves);
+            bool haveMoves = world.TryGetComponent<SideMoveIntentComponent>(hero, out var moves);
             if (haveMoves)
             {
                 // Dive button: air dive / belly slide. Down pressed in the air: ground pound (not while aiming Mote down).
-                moves.DivePressed = live && (moves.DivePressed || input.DivePressed);
-                moves.PoundPressed = live && (moves.PoundPressed || (input.DownPressed && !aiming && !heroBody.Grounded));
+                moves.DashPressed = live && (moves.DashPressed || input.DivePressed);
+                moves.SlamPressed = live && (moves.SlamPressed || (input.DownPressed && !aiming && !heroBody.Grounded));
             }
             var moteIntent = new CompanionIntentComponent { ThrowHeld = live && input.ThrowHeld, Aim = live ? input.Move : Vector2.Zero };
             if (live && deltaTime > 0f && _ctx.Drive != null && _ctx.Drive(world, hero, ref intent, ref moves, ref moteIntent)) { }
@@ -111,7 +111,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 PipWorld.Dust(world, new Vector2(body.WallSide > 0 ? body.Pixel.X + body.Box.Width : body.Pixel.X, body.Pixel.Y + 4), 1, 10f);
 
             if (body.Has(SideScrollerEvents.HitHead)) HeadBump(world, level, body);
-            if (world.TryGetComponent<SideScrollerMovesComponent>(hero, out var mv)) MoveEffects(world, level, hero, ref h, body, mv);
+            if (world.TryGetComponent<SideMoveStateComponent>(hero, out var mv)) MoveEffects(world, level, hero, ref h, body, mv);
 
             world.AddComponent(hero, h);
 
@@ -146,17 +146,17 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         }
 
         /// <summary>Feel and world effects of the extra moves (dust, sounds, squash; pound breaks soil, hits blocks below, dazes enemies).</summary>
-        private void MoveEffects(World world, PipLevelState level, Entity hero, ref PipHeroComponent h, SideScrollerBodyComponent body, SideScrollerMovesComponent mv)
+        private void MoveEffects(World world, PipLevelState level, Entity hero, ref PipHeroComponent h, SideScrollerBodyComponent body, SideMoveStateComponent mv)
         {
             var feet = new Vector2(body.Center.X, body.Bottom);
-            if (mv.Has(SideScrollerMoveEvents.Dived)) { _ctx.StatDives++; _ctx.Audio.Play(PipSound.Dive); PipWorld.Burst(world, body.Center, new Color(250, 245, 220), 5, 50f, 0.25f, 0f); h.Squash = 0.3f; }
-            if (mv.Has(SideScrollerMoveEvents.SlideStarted)) { _ctx.Audio.Play(PipSound.Land, 0.5f); PipWorld.Dust(world, feet, 5, 40f); }
-            if (mv.State == SideScrollerMoveState.Slide && (int)(level.Time * 30) % 3 == 0) PipWorld.Dust(world, feet - new Vector2(body.Facing * 6, 0), 1, 25f);
-            if (mv.Has(SideScrollerMoveEvents.SlideHopped)) { _ctx.StatSlideHops++; _ctx.StatJumps++; _ctx.Audio.Play(PipSound.Jump); PipWorld.Dust(world, feet, 6, 50f); h.Squash = -0.3f; }
-            if (mv.Has(SideScrollerMoveEvents.PoundStarted)) { _ctx.Audio.Play(PipSound.PoundStart, 0.7f); h.Squash = -0.15f; }
-            if (mv.Has(SideScrollerMoveEvents.PoundJumped)) { _ctx.StatJumps++; _ctx.StatHighJumps++; _ctx.Audio.Play(PipSound.DoubleJump); PipWorld.Burst(world, feet, new Color(250, 240, 200), 8, 70f, 0.35f, 0f); h.Squash = -0.35f; }
-            if (mv.Has(SideScrollerMoveEvents.DiveRefreshed)) { _ctx.Audio.Play(PipSound.Catch); }
-            if (mv.Has(SideScrollerMoveEvents.PoundLanded))
+            if (mv.Happened(SideMoveEvents.DashStart)) { _ctx.StatDives++; _ctx.Audio.Play(PipSound.Dive); PipWorld.Burst(world, body.Center, new Color(250, 245, 220), 5, 50f, 0.25f, 0f); h.Squash = 0.3f; }
+            if (mv.Happened(SideMoveEvents.SlideStart)) { _ctx.Audio.Play(PipSound.Land, 0.5f); PipWorld.Dust(world, feet, 5, 40f); }
+            if (mv.Move == SideMove.Slide && (int)(level.Time * 30) % 3 == 0) PipWorld.Dust(world, feet - new Vector2(body.Facing * 6, 0), 1, 25f);
+            if (mv.Happened(SideMoveEvents.SlideHop)) { _ctx.StatSlideHops++; _ctx.StatJumps++; _ctx.Audio.Play(PipSound.Jump); PipWorld.Dust(world, feet, 6, 50f); h.Squash = -0.3f; }
+            if (mv.Happened(SideMoveEvents.SlamStart)) { _ctx.Audio.Play(PipSound.PoundStart, 0.7f); h.Squash = -0.15f; }
+            if (mv.Happened(SideMoveEvents.SlamJump)) { _ctx.StatJumps++; _ctx.StatHighJumps++; _ctx.Audio.Play(PipSound.DoubleJump); PipWorld.Burst(world, feet, new Color(250, 240, 200), 8, 70f, 0.35f, 0f); h.Squash = -0.35f; }
+            if (mv.Happened(SideMoveEvents.DashRefreshed)) { _ctx.Audio.Play(PipSound.Catch); }
+            if (mv.Happened(SideMoveEvents.SlamLand))
             {
                 _ctx.StatPounds++;
                 h.Squash = 0.4f;
@@ -231,7 +231,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             int away = body.Center.X >= sourceX ? 1 : -1;
             body.Velocity = new Vector2(away * PipTuning.HurtKnockbackX, -PipTuning.HurtKnockbackY);
             body.Grounded = false;
-            if (world.TryGetComponent<SideScrollerMovesComponent>(hero, out var mv)) { SideScrollerMoves.Cancel(ref mv); world.AddComponent(hero, mv); }
+            if (world.TryGetComponent<SideMoveStateComponent>(hero, out var mv)) { SideMoves.Cancel(ref mv); world.AddComponent(hero, mv); }
             body.Rising = false;
             world.AddComponent(hero, body);
             HitStop.Trigger(world, PipTuning.HitStopHurt);
@@ -283,7 +283,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             body.Grounded = false;
             world.AddComponent(hero, body);
             SideScrollerWorld.SyncPosition(world, hero, body);
-            if (world.TryGetComponent<SideScrollerMovesComponent>(hero, out var mv)) { SideScrollerMoves.Cancel(ref mv); world.AddComponent(hero, mv); }
+            if (world.TryGetComponent<SideMoveStateComponent>(hero, out var mv)) { SideMoves.Cancel(ref mv); world.AddComponent(hero, mv); }
             var h = world.GetComponent<PipHeroComponent>(hero);
             h.Dead = false;
             h.PreviousBottom = body.Bottom;

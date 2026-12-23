@@ -431,3 +431,10 @@ This is a short, practical record of recurring failures, their underlying cause,
 - **Cause:** the E press that closed the last page was also read by `TdPlayerSystem` as a new Interact in the same frame. Edge shutters closed the moment the room spawned, while the hero still stood on the edge tile.
 - **Fix:** `TdFlowSystem` clears `InteractPressed`/`SwordPressed` after turning a page. Shutters wait (`TdSession.ShuttersPending`) until the hero's box is a full tile inside the room.
 - **Guardrail:** `ThornvaleTests.Pipeline_TalkingPagesThroughTheDialogue`, `Pipeline_EdgeShuttersWaitForTheHeroToStepIn_ThenClose`.
+
+### PIP & MOTE hills reshuffled while scrolling (2026-12-22)
+
+- **Symptom:** The user saw a "broken glitching background" in the first clips of the round-2 PIP & MOTE trailer (still there after round 2).
+- **Cause:** `PipWorldRenderer.DrawBand` wrapped the scroll (`scroll % (2 * period)`) and gave each hill block the height of its index counted from the wrap point. When the scroll wrapped, every index shifted by two and the whole skyline jumped (every 550 px of camera for the near band, 1600 px for the far one). Blocks were also placed on fractional pixels.
+- **Fix:** Generic `Rendering/ParallaxSkyline` (strip heights from the band position only, whole-pixel strips covering the view for any scroll); Pip uses it through `Presentation/PipBackdrop`. `ParallaxSkylineTests` walks the camera through every level.
+- **Guardrail:** In a wrapped/tiled parallax layer, any per-tile variation must be keyed to the tile's layer index (`floor((x + scroll) / period)`), never to a loop counter after the wrap.
