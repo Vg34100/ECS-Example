@@ -7,6 +7,7 @@ W, H = 120, 70
 g = [['T'] * W for _ in range(H)]
 chests, npcs, signs, wares, warps = {}, {}, {}, {}, {}
 regions = []
+winds = []   # (x, y, w, h, fx, fy): wind zones in tiles, force in px/s (round 3, HEFT: feather rides them)
 
 def put(x, y, ch):
     if 0 <= x < W and 0 <= y < H: g[y][x] = ch
@@ -300,6 +301,41 @@ chest(115, 63, 'piece')
 for (x, y, ch) in [(30, 64, 'w'), (78, 65, 'w'), (58, 63, 'm'), (100, 64, 'm')]:
     put(x, y, ch)
 
+
+# ------------------------------------------------------------------ ROUND 3: THE MILLRACE + the spots the HEFT CHARM opens
+# The old mill on an island in the river (west of the old bridge): the river widens into a bay, hook posts on the woods
+# bank and the island's south tip (VINE HOOK), stairs down to the MILLRACE (dungeon 3, HEFT CHARM).
+fill(3, 19, 14, 20, '~'); fill(3, 25, 14, 26, '~')
+stamp(5, 21, [
+    '########',
+    '#..>...#',
+    '#...P..#',
+    '........'])
+stairs(8, 22, 'd3', 9 + 20, 7 + 20)            # MILLRACE entry room (1,2) tile (9,7)
+fill(8, 27, 12, 28, '.'); put(10, 28, 'P')       # bank post: hook back from the island
+sign(12, 28, 'THE OLD MILL. A HOOK WOULD REACH THE POST ON ITS ISLAND.')
+# SUNKEN CHEST: on the lake bed west of the shrine island. Only STONE walks down there.
+stamp(49, 9, ['*~*', '~C~', '*~*'])
+chests[(50, 10)] = 'piece'
+# HEAVY GATE (the fields): a walled nook behind a gate; push the boulder onto the heavy plate (only STONE moves it).
+stamp(106, 49, [
+    '########',
+    '#..C...#',
+    '#......#',
+    '###II###'])
+chests[(109, 50)] = 'piece'
+fill(102, 54, 109, 56, '.'); put(104, 55, 'Q'); put(108, 55, 'Y')
+sign(102, 57, 'A HEAVY PLATE. NOBODY HERE CAN MOVE THAT BOULDER.')
+# UPDRAFT (high cliffs): wind over a chasm to a walled ledge (FEATHER rides it, STONE drops).
+stamp(98, 9, [
+    '##########',
+    '..^^^^^.C#',
+    '..^^^^^..#',
+    '..^^^^^..#',
+    '##########'])
+chests[(106, 10)] = 'glints:60'
+winds.append((99, 10, 6, 3, 75, 0))
+
 # ------------------------------------------------------------------ checks + output
 rows = [''.join(r) for r in g]
 assert len(rows) == H and all(len(r) == W for r in rows)
@@ -335,6 +371,8 @@ if len(sys.argv) > 1 and not sys.argv[1].startswith('--'):
     for (x, y), w in sorted(signs.items(), key=lambda kv: (kv[0][1], kv[0][0])): out.append(f'            m.Signs[new Point({x}, {y})] = {cs(w)};')
     for (x, y), (a, tx, ty) in sorted(warps.items(), key=lambda kv: (kv[0][1], kv[0][0])):
         out.append(f'            m.Warps[new Point({x}, {y})] = new TdWarp({cs(a)}, new Point({tx}, {ty}));')
+    for (x, y, w, h, fx, fy) in winds:
+        out.append(f'            m.Winds.Add((new Rectangle({x}, {y}, {w}, {h}), new Vector2({fx}f, {fy}f)));')
     for (name, x0, y0, x1, y1, (r, gg, b)) in regions:
         out.append(f'            m.Regions.Add(new TdRegion({cs(name)}, new Rectangle({x0}, {y0}, {x1 - x0 + 1}, {y1 - y0 + 1}), new Color({r}, {gg}, {b})));')
     out.append('        }')

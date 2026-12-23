@@ -10,11 +10,14 @@ namespace ECS_Base.Mechanics.TopDown.Data
     /// Settings > CONTROLS, saved with the settings); the pad layout is fixed. Movement: WASD / arrows / left stick / d-pad.
     ///   SWORD J, SPACE / X     INTERACT E, ENTER / A     DASH K, SHIFT / B     SEEDS L, Q / Y
     ///   HOOK U, R / RB          MAP TAB, M / BACK          PAUSE ESC, P / START
+    ///   TOOL I, F / LB (the equipped dungeon tool; the action id stays "Gimmick" so saved bindings keep working)
+    ///   NEXT TOOL O, Z / LT     POWER G, C / RT (world-scale gimmick prototypes, labs only)
     /// </summary>
     public static class TdControls
     {
-        public const string Sword = "Sword", Interact = "Interact", Dash = "Dash", Seeds = "Seeds", Hook = "Hook", Map = "Map", Pause = "Pause", Gimmick = "Gimmick";
-        public static readonly IReadOnlyList<string> Actions = new[] { Sword, Interact, Dash, Seeds, Hook, Gimmick, Map, Pause };
+        public const string Sword = "Sword", Interact = "Interact", Dash = "Dash", Seeds = "Seeds", Hook = "Hook", Map = "Map", Pause = "Pause", Gimmick = "Gimmick",
+            NextTool = "NextTool", Power = "Power";
+        public static readonly IReadOnlyList<string> Actions = new[] { Sword, Interact, Dash, Seeds, Hook, Gimmick, NextTool, Power, Map, Pause };
 
         public static InputBindingMap CreateMap() => new InputBindingMap()
             .Define(Sword, InputBinding.FromKey(Keys.J), InputBinding.FromKey(Keys.Space))
@@ -23,6 +26,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
             .Define(Seeds, InputBinding.FromKey(Keys.L), InputBinding.FromKey(Keys.Q))
             .Define(Hook, InputBinding.FromKey(Keys.U), InputBinding.FromKey(Keys.R))
             .Define(Gimmick, InputBinding.FromKey(Keys.I), InputBinding.FromKey(Keys.F))
+            .Define(NextTool, InputBinding.FromKey(Keys.O), InputBinding.FromKey(Keys.Z))
+            .Define(Power, InputBinding.FromKey(Keys.G), InputBinding.FromKey(Keys.C))
             .Define(Map, InputBinding.FromKey(Keys.Tab), InputBinding.FromKey(Keys.M))
             .Define(Pause, InputBinding.FromKey(Keys.Escape), InputBinding.FromKey(Keys.P));
 
@@ -37,6 +42,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
             Seeds => Buttons.Y,
             Hook => Buttons.RightShoulder,
             Gimmick => Buttons.LeftShoulder,
+            NextTool => Buttons.LeftTrigger,
+            Power => Buttons.RightTrigger,
             Map => Buttons.Back,
             Pause => Buttons.Start,
             _ => 0,
@@ -44,12 +51,12 @@ namespace ECS_Base.Mechanics.TopDown.Data
 
         public static string PadLabel(string action) => action switch
         {
-            Sword => "X", Interact => "A", Dash => "B", Seeds => "Y", Hook => "RB", Gimmick => "LB", Map => "BACK", Pause => "START", _ => "-",
+            Sword => "X", Interact => "A", Dash => "B", Seeds => "Y", Hook => "RB", Gimmick => "LB", NextTool => "LT", Power => "RT", Map => "BACK", Pause => "START", _ => "-",
         };
 
         public static string Label(string action) => action switch
         {
-            Sword => "SWORD", Interact => "TALK / OPEN", Dash => "DASH", Seeds => "BLAST SEED", Hook => "VINE HOOK", Gimmick => "GIMMICK", Map => "MAP", Pause => "PAUSE", _ => action.ToUpperInvariant(),
+            Sword => "SWORD", Interact => "TALK / OPEN", Dash => "DASH", Seeds => "BLAST SEED", Hook => "VINE HOOK", Gimmick => "TOOL", NextTool => "NEXT TOOL", Power => "POWER", Map => "MAP", Pause => "PAUSE", _ => action.ToUpperInvariant(),
         };
 
         public static bool IsDown(string action, KeyboardState keyboard, MouseState mouse, GamePadState pad) =>

@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.TopDown.Data
 {
-    public enum TdEnemyKind : byte { Mossling, Beetle, Spitter, Shellback, Flitter, Burrower, Wisp, Guard, BrambleBeetle, MireMoth }
+    public enum TdEnemyKind : byte { Mossling, Beetle, Spitter, Shellback, Flitter, Burrower, Wisp, Guard, BrambleBeetle, MireMoth, Grindback }
 
     /// <summary>One enemy type: stats and look; <see cref="TdEnemyRecipes.Apply"/> adds its behaviour from shared parts.</summary>
     public readonly struct TdEnemyRecipe
@@ -53,6 +53,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             new TdEnemyRecipe(TdEnemyKind.Guard, "THORN GUARD", 'g', 4, 12, 12, 2, false, false, new Color(190, 60, 60), "Stalks you and lunges."),
             new TdEnemyRecipe(TdEnemyKind.BrambleBeetle, "BRAMBLE BEETLE", 'Z', 12, 28, 22, 2, false, false, new Color(150, 90, 50), "Charges and stuns itself on walls."),
             new TdEnemyRecipe(TdEnemyKind.MireMoth, "MIRE MOTH", 'Z', 14, 26, 18, 2, true, false, new Color(150, 170, 110), "Out of reach until the hook pulls it down."),
+            new TdEnemyRecipe(TdEnemyKind.Grindback, "GRINDBACK", 'Z', 14, 26, 22, 2, false, false, new Color(140, 138, 150), "Rams. Only someone heavy can stop it."),
         };
 
         public static TdEnemyRecipe Get(TdEnemyKind kind) => All[(int)kind];
@@ -61,7 +62,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
         {
             if (letter == TdTiles.Boss)
             {
-                recipe = Get(bossKind == TdWorld.BossMoth ? TdEnemyKind.MireMoth : TdEnemyKind.BrambleBeetle);
+                recipe = Get(bossKind == TdWorld.BossMoth ? TdEnemyKind.MireMoth : bossKind == TdWorld.BossGrindback ? TdEnemyKind.Grindback : TdEnemyKind.BrambleBeetle);
                 return true;
             }
             foreach (var r in All)
@@ -151,6 +152,10 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 case TdEnemyKind.BrambleBeetle:
                     world.AddComponent(e, new FrontGuardComponent(halfArc: 1.2f, turnRate: 0f));
                     world.AddComponent(e, new TdBossComponent { State = TdBossState.Intro, Timer = 1.2f });
+                    break;
+                case TdEnemyKind.Grindback:
+                    world.AddComponent(e, new FrontGuardComponent(halfArc: 1.2f, turnRate: 0f));
+                    world.AddComponent(e, new TdBossComponent { State = TdBossState.Intro, Timer = 1.2f, ShotTimer = Systems.TdBossTuning.GrindGustEvery });
                     break;
                 case TdEnemyKind.MireMoth:
                     world.AddComponent(e, new TdBossComponent { State = TdBossState.Intro, Timer = 1.2f, Height = 14f, SummonTimer = 6f, ShotTimer = 2.5f });

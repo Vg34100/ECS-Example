@@ -123,3 +123,74 @@ RoomCamera (dungeons), PixelSlideMover, NavigationField, AI recipes, Combat, Sta
 - Footage keys added: `tile:X@Y`, `time:N`, `gimmick:`, `bosshp:N`, `reveal[:N]`; bot verbs `to@X@Y[@timeout]`,
   `gim`, `hold@DIR@s[@X@Y]`, `zap@s`.
 - Not done: wiring a gimmick into progression (waiting for the pick), a third dungeon (not this round), real art.
+
+# Round 3 (2026-12-22)
+
+## The user's notes
+"I don't see any of these being a main gimmick; it feels like how in Ocarina of Time you get a new equipment item that is
+essential for the dungeon." Picks: GIMMICK = a mix (all three become items), GET IT = found in a dungeon, CAMERA = keep
+the follow camera clamped to regions. Still wanted: a real *main gimmick* at the scale of Echoes of Wisdom's echoes or a
+light/dark world. Reference images in /mnt/a/tmp/refs (look, don't copy).
+
+## 1. SWAP / HEFT / BIND become dungeon items (the item plan)
+One TOOL slot on the HUD (TOOL = I / F / pad LB, the old GIMMICK button) uses the equipped tool; NEXT TOOL (O / pad LT)
+cycles the tools you own. Tools are saved (`TdSave.Tools`, `TdSave.EquippedTool`; new fields, old saves load with none).
+
+| Item | Dungeon | Sits beside | Found | Overworld spots it opens |
+|---|---|---|---|---|
+| **HEFT CHARM** (FEATHER / STONE) | **THE MILLRACE**, new dungeon 3 (built this round) | DASH BOOTS (both are "how you move"; stone can't dash) | mid-dungeon, after the first locked door | SUNKEN CHEST at the bottom of the lake (heart piece), HEAVY GATE in the fields (push the boulder onto the heavy plate: heart piece), UPDRAFT over the cliff gap (feather: glints) |
+| **BIND VINE** (tie two things) | MIRE TEMPLE, replacing the VINE HOOK later (BIND does all the hook does: tie a post, throw past it, you are pulled) | BLAST SEEDS | where the hook is now (VINE SHRINE) | the FALLEN BRIDGE to the lake shrine becomes a two-post vine bridge; river posts; crates into the glade sinkholes |
+| **SWAP STAFF** (trade places) | a future dungeon 4 (a ruin of statues and totems) | THORN/VINE HOOK (both cross gaps; swap needs something on the far side) | mid-dungeon | totem relays over the high-cliff chasm and the shore rocks; enemies swapped onto plates |
+
+Why HEFT first: it needs no aiming (bot- and pad-friendly), it reads every room differently (water, wind, plates,
+guards), and it gives a clean boss idea. The MILLRACE is the third wardstone: the shrine now wants three.
+
+### THE MILLRACE (dungeon 3, entrance: the mill island in the river, reached with the hook)
+Entry -> clear the GRAIN STORE (small key) -> locked door -> CHARM ROOM (HEFT CHARM, a pressure-plate exit you can only
+hold in STONE) -> after the charm: RIVERBED HALL (walk the channel bottom in STONE), BOULDER ROOM (push the boulder onto the
+heavy plate: small key), UPDRAFT (FEATHER rides the wind over the wheel pit: GREAT KEY), CRUMBLE GALLERY (stone breaks the
+shield guards; cracked floor holds only feather) -> boss GRINDBACK.
+**GRINDBACK** (boss): a millstone beetle. Its charges rebound off walls without stunning it; it only flips when it rams the
+hero standing in STONE (held ground). In FEATHER a ram throws you far. Phase 2 (half health): gusts sweep the room
+(FEATHER is blown toward the pits, STONE holds), and it charges twice.
+
+## 2. Three world-scale main-gimmick prototypes (labs only, POWER = G / C / pad RT, F6 cycles in DevMode)
+Each is one central change to how every screen reads, not one more tool. Each has a 2x2 lab (`--scenario
+gimmick:<name>`, never saved): three rooms for the power and a fourth that combines it with a dungeon item.
+- **TWO VALES**: at rift stones you flip the whole map between the WAKING vale and the WITHERED vale. Rivers run dry,
+  dead trees stand where paths were, enemy sets change. Combo room: HEFT (stone walks the flooded channel in one vale,
+  feather rides the updraft over the dry pit in the other).
+- **SHRINK**: at burrows you shrink. Small, you fit through root cracks, tall grass becomes a maze, and enemies don't see
+  you. Grow back wherever there is room. Combo room: BLAST SEEDS (carry a seed through a crack to a cracked wall).
+- **IMPRINT**: touch a creature with POWER to copy its trait, then use it on the world: HOP (from a mossling: hop over
+  gaps), SPARK (from a wisp: light braziers, which open shutters), SHELL (from a shellback: a moment of armor that bashes
+  what you walk into). One trait at a time. Combo room: HEFT (a feather hop goes far, a stone hop lands hard on a heavy
+  plate).
+Not in progression until the user picks.
+
+## 3. Rough spots
+- Boss rubble shadows drew above the hero (drawn in the overlay pass): ground tells now draw under bodies, only the
+  falling rock draws on top.
+- The BIND bot tied an enemy to the hero: a miss with a light first end (an enemy) now drops the vine instead of tying
+  the hero; only a post or heavy prop pulls the hero.
+
+## Shared pieces reused
+FollowCamera/RoomCamera, PixelSlideMover, BodyWeight (HEFT), Binding, PositionSwap, AI recipes (FrontGuard, LeapAttack),
+Stats/Invulnerability, Navigation, InputBindingMap, SafeSaveFile.
+
+## New generic mechanics (no game references)
+- `WorldPhase/`: `PhaseLayers<T>` (two values per cell, flip returns the changed cells), `PhaseFlipRules` (refuse a flip
+  that would put a body inside something solid).
+- `BodyScale/`: `BodyScaleComponent` (normal / small), `ScaleRules` (resize a box keeping its feet, find room to grow).
+- `Imprint/`: `ImprintSourceComponent`, `ImprintCarrierComponent`, `ImprintRules` (take from the nearest source in
+  reach, one trait at a time, optional limited uses).
+
+## Round 3 status (2026-12-22)
+- Built: HEFT CHARM end to end (THE MILLRACE: charm mid-dungeon in the CHARM ROOM, then wading, the boulder and heavy
+  plate, the wind pit, boss GRINDBACK flipped by standing STONE when it rams; phase 2 adds gusts that blow a FEATHER
+  hero into the pits). Overworld: SUNKEN CHEST, HEAVY GATE nook, cliff UPDRAFT. Three wardstones now end the game.
+  SWAP STAFF and BIND VINE are real tools in code (save, equip, NEXT TOOL) but have no dungeon yet; their labs stay.
+- Built: the three power labs. Changes from the plan above: IMPRINT reach is 34 px (a "touch" at 28 px could not catch
+  a bouncing wisp); beaten creatures also leave their trait behind for 6 s; the TWO VALES combo room's wind blows west
+  (toward the chest); the IMPRINT combo's stone hop stuns creatures around where it lands (no heavy plate). SHRINK's combo sends the seed through the crack by planting it inside the root chamber.
+- Not built: dungeon 4 (SWAP STAFF), BIND VINE in the MIRE TEMPLE, any power in the real vale.

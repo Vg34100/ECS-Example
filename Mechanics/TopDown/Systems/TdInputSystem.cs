@@ -13,6 +13,8 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         public bool SwordPressed, InteractPressed, DashPressed, SeedsPressed, HookPressed, MapPressed, PausePressed;
         /// <summary>The prototype verb (round 2) and the dev key that cycles prototypes (F5, DevMode only).</summary>
         public bool GimmickPressed, DevGimmickPressed;
+        /// <summary>Round 3: cycle owned tools; the world-scale gimmick prototype (POWER) and its dev cycle key (F6).</summary>
+        public bool NextToolPressed, PowerPressed, DevPowerPressed;
         public bool SwordHeld;
         public bool Up, Down, Left, Right, Confirm, Back;
         /// <summary>A new key press this frame (for rebinding), None if none.</summary>
@@ -50,6 +52,9 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             input.MapPressed = Pressed(TdControls.Map);
             input.GimmickPressed = Pressed(TdControls.Gimmick);
             input.DevGimmickPressed = DevMode.Enabled && KeyPressed(Keys.F5);
+            input.NextToolPressed = Pressed(TdControls.NextTool);
+            input.PowerPressed = Pressed(TdControls.Power);
+            input.DevPowerPressed = DevMode.Enabled && KeyPressed(Keys.F6);
             input.PausePressed = Pressed(TdControls.Pause);
 
             // Menus: arrows / WASD / stick / d-pad edges; confirm = interact keys, sword keys or pad A; back = pause keys or pad B.

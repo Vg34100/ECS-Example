@@ -40,6 +40,19 @@ namespace ECS_Base.Mechanics.TopDown.Gimmicks
             _ => TdGimmick.None,
         };
 
+        /// <summary>Round 3: the gimmicks are dungeon tools. Save id ("heft") and item name ("HEFT CHARM").</summary>
+        public static string ToolId(TdGimmick g) => g switch { TdGimmick.Swap => "swap", TdGimmick.Heft => "heft", TdGimmick.Bind => "bind", _ => null };
+
+        public static TdGimmick FromTool(string id) => id switch { "swap" => TdGimmick.Swap, "heft" => TdGimmick.Heft, "bind" => TdGimmick.Bind, _ => TdGimmick.None };
+
+        public static string ToolName(TdGimmick g) => g switch
+        {
+            TdGimmick.Swap => "SWAP STAFF",
+            TdGimmick.Heft => "HEFT CHARM",
+            TdGimmick.Bind => "BIND VINE",
+            _ => "",
+        };
+
         /// <summary>One-line pitch (shown on the test area's first sign and in the report).</summary>
         public static string Pitch(TdGimmick g) => g switch
         {
@@ -90,6 +103,8 @@ namespace ECS_Base.Mechanics.TopDown.Gimmicks
     public sealed class TdGimmickState
     {
         public TdGimmick Active;
+        /// <summary>F5 picked the gimmick by hand: the equipped tool no longer overrides it (dev only).</summary>
+        public bool DevOverride;
         public float Cooldown;
         // BIND
         public TdBindEnd Pending;

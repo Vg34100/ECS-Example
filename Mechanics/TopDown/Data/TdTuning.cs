@@ -11,6 +11,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public const float WalkSpeed = 78f;
         public const int PlayerBox = 10;
         public const int StartHearts = 3;
+        /// <summary>Wardstones the lake shrine wants (round 3: the MILLRACE holds the third).</summary>
+        public const int WardstonesNeeded = 3;
         public const int PiecesPerHeart = 4;
         public const float HurtInvulnerable = 1.1f;
         public const float HurtKnockback = 190f;

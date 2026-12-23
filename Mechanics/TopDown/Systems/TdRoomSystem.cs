@@ -180,6 +180,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         public static void EnterRoom(World world, TdSession session, Point room)
         {
             DespawnRoom(world);
+            TdBossSystem.EndGust(session); // a boss gust never outlives its room
             if (TdLog.Enabled) Console.WriteLine($"[thornvale] room {session.Area?.Id} {room.X},{room.Y}");
             session.Room = room;
             session.ActiveRect = TdSession.RoomRect(room);
@@ -244,6 +245,15 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 SpawnClearReward(world, session, TdSession.RoomRect(room).Center.ToVector2());
             if (live > 0 && TdRules.RoomHasEdgeShutters(session, room) && !session.IsBossRoomDone(room))
                 session.ShuttersPending = true;
+        }
+
+        /// <summary>The room's creatures are replaced by the ones its spawn list has now (TWO VALES: the other vale's creatures).</summary>
+        public static void RespawnEnemies(World world, TdSession session)
+        {
+            foreach (var e in world.Query<TdEnemyComponent, TdRoomEntityComponent>().ToList())
+                if (!world.GetComponent<TdEnemyComponent>(e).Boss) world.RemoveEntity(e);
+            session.Cleared.Remove(session.Room);
+            SpawnRoom(world, session, session.Room);
         }
 
         /// <summary>Closes pending edge shutters once the hero's box is clear of the room's edge tiles.</summary>
