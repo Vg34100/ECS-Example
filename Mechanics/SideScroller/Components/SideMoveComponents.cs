@@ -18,6 +18,19 @@ namespace ECS_Base.Mechanics.SideScroller.Components
         Dash,
         Slam,
         Swim,
+        /// <summary>Belly slide on the ground (<see cref="SideSlideComponent"/>).</summary>
+        Slide,
+        /// <summary>Just landed from a slam: a short recovery, and the window for a slam jump.</summary>
+        SlamLand,
+    }
+
+    /// <summary>How a <see cref="SideDashComponent"/> moves the body.</summary>
+    public enum SideDashShape : byte
+    {
+        /// <summary>A straight, gravity-free burst for <see cref="SideDashComponent.Time"/> seconds (HIGHPINE's gust charm).</summary>
+        Burst,
+        /// <summary>A forward lunge with a small hop and floaty gravity that lasts until it lands or hits a wall (PIP &amp; MOTE's air dive).</summary>
+        Lunge,
     }
 
     /// <summary>One-frame events of the move add-ons (the plain motion events stay in <see cref="SideScrollerBodyComponent.Events"/>).</summary>
@@ -42,6 +55,14 @@ namespace ECS_Base.Mechanics.SideScroller.Components
         StaminaEmpty = 1 << 12,
         /// <summary>A glider is being lifted by rising air this frame.</summary>
         Updraft = 1 << 13,
+        SlideStart = 1 << 14,
+        /// <summary>Jumped out of a slide (keeps and boosts the speed).</summary>
+        SlideHop = 1 << 15,
+        SlideEnd = 1 << 16,
+        /// <summary>Jumped right after a slam landed (the high jump).</summary>
+        SlamJump = 1 << 17,
+        /// <summary><see cref="Systems.SideDash.Refresh"/> gave the air dash back (catching a thrown partner...).</summary>
+        DashRefreshed = 1 << 18,
     }
 
     /// <summary>The extra intent the move add-ons read (the base intent has MoveX / jump / down).</summary>
@@ -70,9 +91,21 @@ namespace ECS_Base.Mechanics.SideScroller.Components
         public Point DashWallPoint;
         /// <summary>Pixel under the feet at the last <see cref="SideMoveEvents.SlamLand"/>.</summary>
         public Point SlamPoint;
+        /// <summary>A jump pressed this recently is used by the next landing (slide hop, slam jump).</summary>
+        public float HopBufferTimer;
+        /// <summary>Time left to turn a slam landing into a slam jump.</summary>
+        public float SlamJumpTimer;
+        /// <summary><see cref="Systems.SideDash.Refresh"/> calls in this air time (reset on landing); games can cap them.</summary>
+        public int AirRefreshes;
 
         public readonly bool Happened(SideMoveEvents e) => (Events & e) != 0;
         public readonly bool Is(SideMove move) => Move == move;
+        /// <summary>Slam windup or fall (not the landing).</summary>
+        public readonly bool IsSlamming => Move == SideMove.Slam;
+        /// <summary>Dashing or sliding (body-first moves that can bump into things).</summary>
+        public readonly bool IsLunging => Move == SideMove.Dash || Move == SideMove.Slide;
+        /// <summary>Slam windup still running (needs the body's <see cref="SideSlamComponent"/>).</summary>
+        public readonly bool InSlamWindup(in SideSlamComponent slam) => Move == SideMove.Slam && MoveTime < slam.Windup;
     }
 
     /// <summary>CLIMB: push into a wall in the air (or into it + up on the ground) to hold on; climbing costs stamina
@@ -111,23 +144,98 @@ namespace ECS_Base.Mechanics.SideScroller.Components
         public static SideGlideComponent Default => new SideGlideComponent { FallSpeed = 42f, Speed = 120f, UpdraftAcceleration = 1000f, UpdraftMaxRise = 170f };
     }
 
-    /// <summary>DASH: a short fixed-speed burst, one per airtime. Reports the wall it ran into (break cracked walls).</summary>
+    /// <summary>
+    /// DASH: a sideways burst, one per air time. <see cref="Shape"/> picks a straight timed burst or a lunge that arcs
+    /// until landing (an air dive). Reports the wall it ran into (break cracked walls). With a <see cref="SideSlideComponent"/>
+    /// the dash button on the ground slides instead, and a lunge that lands turns into a slide.
+    /// </summary>
     public struct SideDashComponent
     {
+        public SideDashShape Shape;
+        /// <summary>Horizontal speed (a lunge keeps a faster run speed).</summary>
         public float Speed;
+        /// <summary>Burst length in seconds (Burst only).</summary>
         public float Time;
         public float Cooldown;
+        /// <summary>No dash on the ground.</summary>
+        public bool AirOnly;
+        /// <summary>A wall jump gives the air dash back.</summary>
+        public bool RefreshOnWallJump;
 
-        public static SideDashComponent Default => new SideDashComponent { Speed = 310f, Time = .17f, Cooldown = .3f };
+        // Lunge only.
+        /// <summary>Vertical speed at the start (negative = a small hop up, so a lunge at the apex still travels).</summary>
+        public float Lift;
+        public float GravityScale;
+        /// <summary>Horizontal slowdown, px/s^2.</summary>
+        public float Drag;
+        /// <summary>Acceleration while holding against the lunge, px/s^2.</summary>
+        public float Brake;
+        public float MaxFall;
+
+        /// <summary>Upward speed of a <see cref="Systems.SideDash.Refresh"/> pop.</summary>
+        public float RefreshPopSpeed;
+
+        public static SideDashComponent Default => new SideDashComponent { Shape = SideDashShape.Burst, Speed = 310f, Time = .17f, Cooldown = .3f, RefreshPopSpeed = 250f };
+
+        /// <summary>An air dive for a 16 px hero on <see cref="SideScrollerTuning.Default"/> (run 150, jump 350, gravity 1100).</summary>
+        public static SideDashComponent DefaultLunge => new SideDashComponent
+        {
+            Shape = SideDashShape.Lunge, Speed = 265f, AirOnly = true, RefreshOnWallJump = true,
+            Lift = -150f, GravityScale = .8f, Drag = 70f, Brake = 700f, MaxFall = 300f, RefreshPopSpeed = 250f,
+        };
     }
 
-    /// <summary>SLAM: in the air, stop, then drop straight down fast. Reports where it landed (break cracked floors).</summary>
+    /// <summary>
+    /// SLAM: in the air, stop for <see cref="Windup"/>, then drop straight down fast. Reports where it landed (break cracked
+    /// floors). Optional: a recovery after landing and a SLAM JUMP (jump right after landing for a much higher jump).
+    /// </summary>
     public struct SideSlamComponent
     {
+        /// <summary>Seconds of hang before the drop (the drop starts on the first frame past it).</summary>
         public float Windup;
+        /// <summary>Drop speed on the first frame (px/s).</summary>
         public float Speed;
+        /// <summary>The drop speeds up by this much per second (0 = constant speed).</summary>
+        public float Acceleration;
+        /// <summary>Seconds in the air before a slam can start (no slam from a tiny hop).</summary>
+        public float MinAirTime;
+        /// <summary>A slam can cancel a running dash.</summary>
+        public bool FromDash;
+        /// <summary>Seconds stuck after landing (unless a slam jump starts).</summary>
+        public float Recover;
+        /// <summary>Seconds after landing in which jump gives a slam jump (0 = no slam jump).</summary>
+        public float JumpWindow;
+        public float JumpSpeed;
+        /// <summary>A jump pressed this long before landing counts for the slam jump.</summary>
+        public float JumpBuffer;
 
         public static SideSlamComponent Default => new SideSlamComponent { Windup = .09f, Speed = 430f };
+
+        /// <summary>Peak height in pixels of a slam jump (ignoring apex hang), for level design checks.</summary>
+        public readonly float JumpHeight(float gravity) => gravity > 0f ? JumpSpeed * JumpSpeed / (2f * gravity) : 0f;
+    }
+
+    /// <summary>
+    /// SLIDE: a belly slide on the ground (dash button on the ground, or a lunge that lands), slowing by friction;
+    /// jump out of it for a SLIDE HOP that keeps and boosts the speed.
+    /// </summary>
+    public struct SideSlideComponent
+    {
+        /// <summary>Speed of a slide started on the ground (kept if already faster).</summary>
+        public float GroundSpeed;
+        public float Friction;
+        /// <summary>The slide ends below this speed.</summary>
+        public float MinSpeed;
+        public float HopSpeedY;
+        public float HopBoost;
+        public float HopMaxX;
+        /// <summary>A jump pressed this long before a lunge lands becomes a slide hop on the landing frame.</summary>
+        public float HopBuffer;
+
+        public static SideSlideComponent Default => new SideSlideComponent
+        {
+            GroundSpeed = 230f, Friction = 330f, MinSpeed = 45f, HopSpeedY = 300f, HopBoost = 1.12f, HopMaxX = 300f, HopBuffer = .12f,
+        };
     }
 
     /// <summary>SWIM: move freely in water, jump out at the surface. Without it water raises <see cref="SideMoveEvents.ColdWater"/>.</summary>

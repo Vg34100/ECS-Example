@@ -47,10 +47,10 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
 
             // Sky and parallax bands (screen space)
             _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: RenderResolution.Matrix);
-            for (int i = 0; i < 12; i++)
-                _d.Rect(0, i * 60, 1280, 61, Color.Lerp(pal.SkyTop, pal.SkyBottom, i / 11f));
-            DrawBand(pal.Far, cam.X * 0.2f, 470, 90, 160, 70);
-            DrawBand(pal.Near, cam.X * 0.4f, 540, 70, 110, 50);
+            for (int i = 0; i < PipBackdrop.SkySteps; i++)
+                _d.Rect(0, i * PipBackdrop.SkyStep, 1280, PipBackdrop.SkyStep + 1, Color.Lerp(pal.SkyTop, pal.SkyBottom, i / (PipBackdrop.SkySteps - 1f)));
+            DrawBand(pal.Far, PipBackdrop.Far, cam.X);
+            DrawBand(pal.Near, PipBackdrop.Near, cam.X);
             _batch.End();
 
             _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: _camera.GetViewMatrix(world));
@@ -69,16 +69,14 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             _batch.End();
         }
 
-        private void DrawBand(Color c, float scroll, int baseY, int amp, int period, int width)
+        private readonly System.Collections.Generic.List<ParallaxSkyline.Strip> _strips = new();
+
+        /// <summary>One hill band: strips anchored to the band (see <see cref="ParallaxSkyline"/>), so it slides and never reshuffles.</summary>
+        private void DrawBand(Color c, in PipBackdrop.Band band, float cameraX)
         {
-            float offset = -(scroll % (period * 2));
-            for (float x = offset - period * 2; x < 1280 + period * 2; x += period)
-            {
-                int k = (int)Math.Floor((x - offset) / period);
-                float h = amp * (0.55f + 0.45f * MathF.Abs(MathF.Sin(k * 1.7f)));
-                _d.Rect(x, baseY - h, period + 1, h + 400, c);
-                _d.Rect(x + period * 0.25f, baseY - h - width * 0.3f, period * 0.5f, width * 0.3f + 1, c);
-            }
+            PipBackdrop.Strips(band, cameraX, _strips);
+            foreach (var st in _strips)
+                _d.Rect(st.X, band.BaseY - st.Height, st.Width, st.Height + 400, c);
         }
 
         private bool SolidLook(PipLevelState level, int x, int y)
@@ -574,8 +572,8 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 _d.Rect(p.X + sw - 5, p.Y + sh - 4, 2, 2, PipPalette.Ink);
                 return;
             }
-            var mv = world.TryGetComponent<SideScrollerMovesComponent>(hero, out var m0) ? m0 : default;
-            if (mv.State != SideScrollerMoveState.None && mv.State != SideScrollerMoveState.PoundLand) { DrawHeroMove(b, mv, body, h.Coat, t); return; }
+            var mv = world.TryGetComponent<SideMoveStateComponent>(hero, out var m0) ? m0 : default;
+            if (mv.Move != SideMove.None && mv.Move != SideMove.SlamLand) { DrawHeroMove(b, mv, body, h.Coat, t); return; }
             // tail
             float tailWave = MathF.Sin(t * 8f) * 1.5f;
             _d.Rect(f > 0 ? p.X - 5 : p.X + sw, p.Y + sh - 6 + tailWave * 0.3f, 5, 1, PipPalette.HeroEar);
@@ -607,13 +605,13 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
         }
 
         /// <summary>Pip in a dive (stretched flat, arms ahead), a belly slide (flat on the ground) or a pound (curled ball).</summary>
-        private void DrawHeroMove(SideScrollerBodyComponent b, SideScrollerMovesComponent mv, Color body, bool coat, float t)
+        private void DrawHeroMove(SideScrollerBodyComponent b, SideMoveStateComponent mv, Color body, bool coat, float t)
         {
             int f = b.Facing;
             var c = b.Center;
-            if (mv.State == SideScrollerMoveState.Dive || mv.State == SideScrollerMoveState.Slide)
+            if (mv.Move == SideMove.Dash || mv.Move == SideMove.Slide)
             {
-                bool slide = mv.State == SideScrollerMoveState.Slide;
+                bool slide = mv.Move == SideMove.Slide;
                 float w = 18f, hh = slide ? 8f : 9f;
                 float x = c.X - w / 2f, y = slide ? b.Bottom - hh : c.Y - hh / 2f;
                 _d.Rect(x + 1, y, w - 2, hh, body);
@@ -631,14 +629,15 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             }
             // pound: a curled ball that spins during the hang, with speed lines while dropping
             float r = 7f;
-            float spin = mv.State == SideScrollerMoveState.PoundHang ? mv.Time * 40f : 0f;
+            bool hang = mv.InSlamWindup(PipTuning.Pound);
+            float spin = hang ? mv.MoveTime * 40f : 0f;
             _d.Rect(c.X - r, c.Y - r + 1, r * 2, r * 2 - 2, body);
             _d.Rect(c.X - r + 1, c.Y - r, r * 2 - 2, r * 2, body);
             var ear = new Vector2(MathF.Cos(spin), MathF.Sin(spin)) * 5f;
             _d.Rect(c.X - ear.X - 2, c.Y - 6 - ear.Y * 0.3f, 4, 3, PipPalette.HeroEar);
             _d.Rect(c.X - 3, c.Y + 1, 6, 4, PipPalette.HeroBelly);
             if (coat) _d.Rect(c.X - 5, c.Y - r, 10, 2, PipPalette.Coat);
-            if (mv.State == SideScrollerMoveState.PoundFall)
+            if (mv.Move == SideMove.Slam && !hang)
                 for (int k = -1; k <= 1; k++) _d.Rect(c.X + k * 5, c.Y - r - 10, 1, 7, Color.White * 0.55f);
         }
 

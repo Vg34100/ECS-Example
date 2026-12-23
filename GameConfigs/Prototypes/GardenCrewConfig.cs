@@ -95,7 +95,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new GardenFeedbackSystem());
             systemManager.AddSystem(new GardenMusicSystem());
             systemManager.AddSystem(new ProceduralMusicSystem(GardenMusicSystem.Player, () => _session.Settings.MusicVolume));
-            systemManager.AddSystem(new GardenRenderSystem(game.GraphicsDevice));
+            systemManager.AddSystem(new GardenRenderSystem(game.GraphicsDevice, () => _session.Look));
             systemManager.AddSystem(new GardenHudSystem(game.GraphicsDevice, font, _session, tutorialSteps));
 
             BuildWorld(world, tutorialSteps);
@@ -157,6 +157,8 @@ namespace ECS_Base.GameConfigs.Prototypes
                             world.AddComponent(ce, clock);
                         }
                     if (sc.KeeperAt.HasValue && built.Keeper != null) MoveKeeperAndSquad(world, built.Keeper, sc.KeeperAt.Value);
+                    if (sc.Lineup && built.Keeper != null)
+                        GardenLineup.Spawn(world, world.GetComponent<Transform3DComponent>(built.Keeper).Position, sc.CameraYaw ?? 0f);
                     if (sc.PieceNear)
                         foreach (var te in world.Query<TreasureComponent>().ToList())
                         {

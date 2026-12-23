@@ -221,6 +221,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             ShellRow.Toggle("fullscreen", "FULLSCREEN", _session.Settings.Fullscreen),
             ShellRow.Button("controls", "CONTROLS"),
             ShellRow.Toggle("tutorial", "SHOW TUTORIAL ON DAY 1", !_session.Settings.TutorialDone),
+            ShellRow.Choice("look", "RETRO LOOK", Math.Clamp(_session.Settings.RetroLook, 0, 3), GardenLook.Names),
             ShellRow.Button("back", "BACK"));
 
         private void SettingsAction(World world, ShellRow row)
@@ -232,6 +233,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                 case "sfx": s.SfxVolume = row.Value; GardenSounds.Volume = s.SfxVolume; break;
                 case "fullscreen": s.Fullscreen = row.Value >= .5f; _session.SetFullscreen?.Invoke(s.Fullscreen); break;
                 case "tutorial": s.TutorialDone = row.Value < .5f; break;
+                case "look": s.RetroLook = row.Selected; _session.Scenario.Look = null; break;
                 case "controls": GardenFlow.Set(world, GardenScreen.Controls, GardenScreen.Settings); return;
                 case "back": GardenFlow.Set(world, _settingsReturn); break;
             }

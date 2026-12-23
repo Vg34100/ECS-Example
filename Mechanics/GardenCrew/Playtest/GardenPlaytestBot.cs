@@ -24,7 +24,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
     /// (fairies: lanterns), boss / fight (creatures), dusk (head home and whistle), win (dial pieces), menus (shell screens),
     /// walk (a walk across the open garden on <see cref="WalkRoute"/>: bridge, hill, pond, rockery terraces, shed ramp;
     /// swings the camera behind now and then), vista (stand still, camera turns slowly: stills of the terrain),
-    /// camera (stand still and show the camera: zoom stops, turning, behind, lock-on), map (opens the map screen).
+    /// camera (stand still and show the camera: zoom stops, turning, behind, lock-on), map (opens the map screen),
+    /// follow (the walk without ever pressing C: shows the camera swinging behind by itself), still / lineup (stand still:
+    /// look comparisons with lookcycle:N, the model lineup with the lineup key).
     /// Footage only, not balance.
     /// </summary>
     public sealed class GardenPlaytestBot : IPlaytestBot
@@ -38,6 +40,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
         private Vector3 _whistleAt;
         private int _routeIndex;
         private float _recenterTimer, _cameraStep;
+        private float _bestDist = float.MaxValue, _stuckTimer;
 
         /// <summary>The garden walk (meters, X east / Z south): camp, bridge, hill top, pond, rockery ramps and terraces, shed.</summary>
         public static readonly Vector2[] WalkRoute =
@@ -93,6 +96,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                     return;
             }
             if (_mode == "menus") { Menus(input, screen); }
+            if (_mode == "still" || _mode == "lineup") return; // stand still: look comparisons, the model lineup
             Play(world, time, input);
         }
 
@@ -147,7 +151,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                 if (time > 2f && time < 2.2f && GardenFlow.Screen(world) == GardenScreen.Playing) input.Tap(Keys.M);
                 return;
             }
-            if (_mode == "walk") { WalkTour(world, input, kp, 1f / 60f); return; }
+            if (_mode == "walk" || _mode == "follow") { WalkTour(world, input, kp, 1f / 60f); return; }
 
             // Pull cocoons in reach (any mode: a bigger crew makes better footage).
             var cocoon = GardenInputSystem.NearestCocoon(world, kp);
@@ -202,9 +206,15 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
             if (cocoon != null && _pullTimer <= 0f) { input.Tap(Keys.F); _pullTimer = .25f; }
             if (_routeIndex >= WalkRoute.Length) { Aim(world, input, kp + new Vector3(0f, 0f, -3f)); return; }
             var goal = new Vector3(WalkRoute[_routeIndex].X, kp.Y, WalkRoute[_routeIndex].Y);
-            if (SquadRules.DistanceXZ(kp, goal) < 1.6f)
+            float dist = SquadRules.DistanceXZ(kp, goal);
+            // Stuck (8-way keys against a rail or post): give up on this point after 2.5 s without progress.
+            if (dist < _bestDist - .4f) { _bestDist = dist; _stuckTimer = 0f; }
+            else _stuckTimer += dt;
+            if (dist < 1.6f || _stuckTimer > 2.5f)
             {
+                if (dist >= 1.6f) Log($"walk point {_routeIndex} skipped (stuck at {kp.X:0.0},{kp.Z:0.0})");
                 _routeIndex++;
+                _bestDist = float.MaxValue; _stuckTimer = 0f;
                 Log($"walk point {_routeIndex}/{WalkRoute.Length} at {kp.X:0.0},{kp.Y:0.0},{kp.Z:0.0}");
                 return;
             }
@@ -212,7 +222,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
             Aim(world, input, goal);
             // Bring the camera round behind the keeper every few seconds (shows the recenter and keeps the view ahead).
             _recenterTimer -= dt;
-            if (_recenterTimer <= 0f) { input.Tap(Keys.C); _recenterTimer = 3.5f; }
+            // "follow" never presses C: the camera swings behind on its own (rig auto-follow).
+            if (_recenterTimer <= 0f && _mode != "follow") { input.Tap(Keys.C); _recenterTimer = 3.5f; }
             // Whistle now and then so the crew keeps up.
             if (_whistleTimer <= 0f) { _whistleTimer = 6f; }
             if (_whistleTimer > 5.4f) { Aim(world, input, kp); input.Hold(GardenControls.Map, GardenControls.Whistle, true); }

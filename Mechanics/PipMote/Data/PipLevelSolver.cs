@@ -11,6 +11,7 @@ using ECS_Base.Mechanics.PixelTerrain.Systems;
 using ECS_Base.Mechanics.SideScroller.Components;
 using ECS_Base.Mechanics.SideScroller.Data;
 using ECS_Base.Mechanics.SideScroller.Systems;
+using ECS_Base.Mechanics.Stats.Components;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.PipMote.Data
@@ -86,7 +87,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
     }
 
     /// <summary>
-    /// Level reachability check that plays the level with the game's real motion code (<see cref="SideScrollerMoves"/>,
+    /// Level reachability check that plays the level with the game's real motion code (<see cref="SideMoves"/>,
     /// <see cref="CompanionSystem"/>, <see cref="PipMoves"/>). From every reachable standing tile it tries a fixed set of
     /// input "macros" (walks, jumps of several heights and air control, drop-throughs, wall-jump climbs, dives with slides
     /// and slide hops, pounds and pound jumps, throw-dive-catch chains), records where each one lands and every sunstone /
@@ -366,10 +367,12 @@ namespace ECS_Base.Mechanics.PipMote.Data
             edgeStones = null;
             edgeGoal = edgeSecret = false;
             var t = PipTuning.Hero;
-            var mt = PipTuning.Moves;
+            var set = PipTuning.MoveSet;
             var body = new SideScrollerBodyComponent(start, Box) { Grounded = true, WasGrounded = true, Facing = m.Dir };
             if (m.RunStart) body.Velocity.X = m.Dir * t.RunSpeed;
-            var moves = new SideScrollerMovesComponent();
+            var moves = new SideMoveIntentComponent();
+            var moveState = new SideMoveStateComponent();
+            var stamina = new StaminaComponent(1, float.MaxValue / 4f, 0f);
             var mote = new CompanionComponent(body.Center, PipTuning.MoteRange, PipTuning.MoteThrowSpeed, PipTuning.MoteReturnSpeed, new Vector2(-12, -12));
             var map = lv.Maps[state];
             var runner = new PipMacroRunner(m, body);
@@ -378,13 +381,13 @@ namespace ECS_Base.Mechanics.PipMote.Data
             bool finished = false;
             while (!runner.TimedOut)
             {
-                runner.Input(body, ref moves, out var intent, out bool throwHeld, out var aim);
+                runner.Input(body, moveState, ref moves, out var intent, out bool throwHeld, out var aim);
 
                 // Wind: constant updrafts / currents.
                 for (int i = 0; i < lv.Updrafts.Count; i++)
                     if (lv.Updrafts[i].Contains(body.Center.ToPoint())) body.ExternalAcceleration += lv.UpdraftForce[i];
 
-                SideScrollerMoves.Step(ref body, ref moves, intent, t, mt, map, 1f / 60f);
+                SideMoves.Step(ref body, intent, moves, t, ref moveState, set, ref stamina, map, null, 1f / 60f);
 
                 if (m.Kind == PipMacroKind.Catch)
                 {
@@ -393,7 +396,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     var grid = new SideScrollerGrid(map, int.MaxValue, true);
                     CompanionSystem.Step(ref mote, new CompanionIntentComponent { ThrowHeld = throwHeld, Aim = aim }, 1f / 60f,
                         p => grid.IsSolid((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y)));
-                    if (PipMoves.TryCatch(ref body, ref moves, ref mote, mt)) runner.NoteCatch();
+                    if (PipMoves.TryCatch(ref body, ref moveState, ref mote, set.Dash.Value)) runner.NoteCatch();
                 }
 
                 // Head bump on a switch flips the colors (the same tiles PipHeroSystem tries).
@@ -408,7 +411,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     }
                 }
                 // Pound onto a switch flips it too.
-                if (moves.Has(SideScrollerMoveEvents.PoundLanded))
+                if (moveState.Happened(SideMoveEvents.SlamLand))
                     for (int x = (body.Pixel.X + 1) / TS; x <= (body.Pixel.X + Box.Width - 2) / TS; x++)
                         if (lv.Layout.At(x, body.Bottom / TS) == PipTile.Switch) { landState = 1 - landState; map = lv.Maps[landState]; break; }
 
@@ -424,10 +427,10 @@ namespace ECS_Base.Mechanics.PipMote.Data
                 // a landing is where the move ends (the deck carries Pip on).
                 if (body.Grounded && runner.Frame >= 2 && lv.MoverTiles.Contains(new Point((int)(body.Center.X / TS), body.Bottom / TS - 1)))
                 {
-                    if (moves.State != SideScrollerMoveState.None) return false;
+                    if (moveState.Move != SideMove.None) return false;
                     if (!body.WasGrounded) { finished = true; break; }
                 }
-                if (runner.After(body, moves)) { finished = true; break; }
+                if (runner.After(body, moveState)) { finished = true; break; }
             }
             frames = runner.Frame;
             if (!finished) { Commit(hitStones, false, false, collected, ref goal, ref secret, false); return false; }

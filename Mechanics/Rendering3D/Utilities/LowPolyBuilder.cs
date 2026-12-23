@@ -40,6 +40,37 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
             return vb;
         }
 
+        /// <summary>The vertices as an array (for model parts built in code).</summary>
+        public VertexPositionNormalColorTexture[] ToArray() => Vertices.ToArray();
+
+        /// <summary>Moves / turns every vertex added since <paramref name="from"/> (normals turn with it).</summary>
+        public void Transform(Matrix m, int from = 0)
+        {
+            for (int i = Math.Max(0, from); i < Vertices.Count; i++)
+            {
+                var v = Vertices[i];
+                v.Position = Vector3.Transform(v.Position, m);
+                var n = Vector3.TransformNormal(v.Normal, m);
+                v.Normal = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.Up;
+                Vertices[i] = v;
+            }
+        }
+
+        /// <summary>
+        /// Rewrites vertex colors (baked shading): <paramref name="shade"/> gets each vertex's position, normal and color
+        /// and returns the new color. Applies to vertices added since <paramref name="from"/>.
+        /// </summary>
+        public void Shade(Func<Vector3, Vector3, Color, Color> shade, int from = 0)
+        {
+            if (shade == null) return;
+            for (int i = Math.Max(0, from); i < Vertices.Count; i++)
+            {
+                var v = Vertices[i];
+                v.Color = shade(v.Position, v.Normal, v.Color);
+                Vertices[i] = v;
+            }
+        }
+
         /// <summary>One flat-shaded triangle.</summary>
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector2 ua, Vector2 ub, Vector2 uc, Color color)
         {

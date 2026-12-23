@@ -81,9 +81,9 @@ namespace ECS_Base.Mechanics.PipMote.Systems
 
             // Dive catch: a diving Pip grabs the thrown Mote, gets the dive back and pops up.
             if (c.IsThrown && PipWorld.TryHero(world, out var catcher, out var cbody) &&
-                world.TryGetComponent<SideScrollerMovesComponent>(catcher, out var cmoves) &&
-                world.TryGetComponent<SideScrollerMoveTuningComponent>(catcher, out var ctuning) &&
-                PipMoves.TryCatch(ref cbody, ref cmoves, ref c, ctuning.Tuning))
+                world.TryGetComponent<SideMoveStateComponent>(catcher, out var cmoves) &&
+                world.TryGetComponent<SideDashComponent>(catcher, out var cdive) &&
+                PipMoves.TryCatch(ref cbody, ref cmoves, ref c, cdive))
             {
                 world.AddComponent(catcher, cbody);
                 world.AddComponent(catcher, cmoves);

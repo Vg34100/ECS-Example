@@ -21,6 +21,76 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         public static VertexPositionNormalColorTexture[] Terrain(TerrainHeightField field) =>
             TerrainMeshBuilder.Build(field, (i, j, s) => Look(field, i, j, (GardenSurface)s));
 
+        /// <summary>
+        /// The terrain with the look's baked shading: occlusion from the height field (<paramref name="occlusion"/> is
+        /// returned for the props), big grass color patches and a soft tint per region. Without baking = the round-2 mesh.
+        /// </summary>
+        public static VertexPositionNormalColorTexture[] Terrain(TerrainHeightField field, GardenLookProfile look, out float[] occlusion)
+        {
+            occlusion = null;
+            if (look == null || !look.Bake) return Terrain(field);
+            var ao = occlusion = TerrainShading.Occlusion(field, look.Shading);
+            int cols = field.Columns + 1;
+            return TerrainMeshBuilder.Build(field, (i, j, s) => Look(field, i, j, (GardenSurface)s), (i, j) =>
+            {
+                int ci = Math.Clamp(i, 0, field.Columns), cj = Math.Clamp(j, 0, field.Rows);
+                var p = field.SamplePosition(ci, cj);
+                return ao[cj * cols + ci] * Tint(p.X, p.Y, look);
+            }, look.TerrainTileSpan);
+        }
+
+        /// <summary>Region tint + big patches at a ground point (1 = unchanged).</summary>
+        public static Vector3 Tint(float x, float z, GardenLookProfile look)
+        {
+            // Soft region tint: average of a few nearby points so region edges blend over a few meters.
+            var t = Vector3.Zero;
+            for (int k = 0; k < 5; k++)
+            {
+                float ox = k == 1 ? 4f : k == 2 ? -4f : 0f, oz = k == 3 ? 4f : k == 4 ? -4f : 0f;
+                t += RegionTint(GardenMap.RegionAt(new Vector3(x + ox, 0f, z + oz)).Area);
+            }
+            t /= 5f;
+            t = Vector3.Lerp(Vector3.One, t, look.RegionTint);
+            // Big low-frequency patches: sunny yellow-green against deep cool green (the lawn never reads as one color).
+            float n = TerrainBuilder.ValueNoise(x / 16f, z / 16f, 31) * .7f + TerrainBuilder.ValueNoise(x / 6f, z / 6f, 32) * .3f;
+            var patch = Vector3.Lerp(new Vector3(.8f, .92f, .86f), new Vector3(1.1f, 1.05f, .8f), Math.Clamp(n * .5f + .5f, 0f, 1f));
+            return t * Vector3.Lerp(Vector3.One, patch, look.Patches);
+        }
+
+        private static Vector3 RegionTint(GardenArea area) => area switch
+        {
+            GardenArea.Camp => new Vector3(1.05f, 1f, .9f),
+            GardenArea.Rockery => new Vector3(1.04f, .97f, .9f),
+            GardenArea.Pond => new Vector3(.9f, 1f, 1.02f),
+            GardenArea.Shed => new Vector3(.93f, .9f, .88f),
+            GardenArea.Hill => new Vector3(1.03f, 1.03f, .9f),
+            GardenArea.Ditch => new Vector3(.88f, .96f, .95f),
+            _ => Vector3.One,
+        };
+
+        /// <summary>
+        /// Props baked with the look: dark at the base rising to full light over <see cref="GardenLookProfile.PropGradientHeight"/>
+        /// meters above the ground under them, times the terrain occlusion where they stand.
+        /// </summary>
+        public static LowPolyBuilder Props(World world, TerrainHeightField field, GardenLookProfile look, float[] occlusion)
+        {
+            var b = Props(world, field);
+            if (look == null || !look.Bake || field == null) return b;
+            float baseLight = look.PropBase, height = MathF.Max(.1f, look.PropGradientHeight);
+            b.Shade((pos, n, c) =>
+            {
+                if (!field.Contains(pos.X, pos.Z)) return c; // trees and hills beyond the fence: fog does the work
+                float above = pos.Y - field.HeightAt(pos.X, pos.Z);
+                float t = Math.Clamp(above / height, 0f, 1f);
+                float k = MathHelper.Lerp(baseLight, 1f, t * (2f - t));
+                float ao = TerrainShading.At(field, occlusion, pos.X, pos.Z);
+                k *= MathHelper.Lerp(ao, 1f, t * .5f);
+                if (n.Y < -.4f) k *= .75f; // undersides
+                return new Color(c.ToVector3() * k * Tint(pos.X, pos.Z, look));
+            });
+            return b;
+        }
+
         private static TerrainCellLook Look(TerrainHeightField f, int i, int j, GardenSurface s)
         {
             uint h = Hash(i, j);

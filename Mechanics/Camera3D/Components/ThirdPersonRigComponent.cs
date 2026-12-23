@@ -29,6 +29,22 @@ namespace ECS_Base.Mechanics.Camera3D.Components
         public float LockZoomPerMeter;
         /// <summary>Minimum height of the camera (and its view line) above the ground.</summary>
         public float GroundClearance;
+        /// <summary>
+        /// Auto-follow: while the target walks, the yaw slowly swings behind its motion. Rate = fraction of the gap closed
+        /// per second (0 = off); it waits <see cref="AutoFollowDelay"/> seconds of walking above
+        /// <see cref="AutoFollowMinSpeed"/>, holds off for <see cref="AutoFollowManualHold"/> seconds after a manual turn
+        /// (<see cref="NoteManualTurn"/>), never while locked on, and ignores motion more than <see cref="AutoFollowMaxAngle"/>
+        /// radians from the camera's facing (walking toward the camera does not spin it round).
+        /// </summary>
+        public float AutoFollowRate, AutoFollowDelay, AutoFollowMinSpeed, AutoFollowManualHold, AutoFollowMaxAngle;
+        /// <summary>Auto-follow state (written by the system; <see cref="ManualTurnTimer"/> by <see cref="NoteManualTurn"/>).</summary>
+        public float AutoFollowWalk, ManualTurnTimer;
+        public Vector3 LastTargetPosition;
+        public bool HasLastTarget;
+
+        /// <summary>The game calls this when the player turns the camera by hand (pauses auto-follow).</summary>
+        public void NoteManualTurn() => ManualTurnTimer = AutoFollowManualHold;
+
         /// <summary>Eased state (written by the system).</summary>
         public float CurrentDistance, CurrentPitch, LockBlend;
         public bool Initialized;
@@ -44,6 +60,10 @@ namespace ECS_Base.Mechanics.Camera3D.Components
             LockYawFollow = 2.5f,
             LockZoomPerMeter = .35f,
             GroundClearance = .8f,
+            AutoFollowDelay = .6f,
+            AutoFollowMinSpeed = 1.2f,
+            AutoFollowManualHold = 1.5f,
+            AutoFollowMaxAngle = 2.3f,
         };
 
         public readonly float ZoomDistance => Zoom <= 0 ? ZoomNear : Zoom == 1 ? ZoomMid : ZoomFar;

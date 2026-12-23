@@ -16,6 +16,7 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
         public SideDashComponent? Dash;
         public SideSlamComponent? Slam;
         public SideSwimComponent? Swim;
+        public SideSlideComponent? Slide;
     }
 
     /// <summary>
@@ -35,6 +36,8 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
             state.MoveTime += dt;
             state.RegrabTimer = Math.Max(0f, state.RegrabTimer - dt);
             state.DashCooldown = Math.Max(0f, state.DashCooldown - dt);
+            state.HopBufferTimer = Math.Max(0f, state.HopBufferTimer - dt);
+            state.SlamJumpTimer = Math.Max(0f, state.SlamJumpTimer - dt);
 
             if (env != null && WaterAtCenter(env, body) && state.Move != SideMove.Swim)
             {
@@ -51,10 +54,21 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
                     SideClimb.Vault(ref body, tuning, ref state, set.Climb.Value, map, dt);
                     break;
                 case SideMove.Dash when set.Dash.HasValue:
-                    SideDash.Step(ref body, tuning, ref state, set.Dash.Value, map, dt);
+                    if (moves.SlamPressed && set.Slam.HasValue && set.Slam.Value.FromDash && SideSlam.CanStart(body, set.Slam.Value))
+                    {
+                        SideSlam.Start(ref body, ref state);
+                        SideSlam.Step(ref body, intent, tuning, ref state, set.Slam.Value, map, dt);
+                    }
+                    else SideDash.Step(ref body, intent, tuning, ref state, set.Dash.Value, set, map, dt);
                     break;
                 case SideMove.Slam when set.Slam.HasValue:
-                    SideSlam.Step(ref body, ref state, set.Slam.Value, map, dt);
+                    SideSlam.Step(ref body, intent, tuning, ref state, set.Slam.Value, map, dt);
+                    break;
+                case SideMove.SlamLand when set.Slam.HasValue:
+                    SideSlam.StepLand(ref body, intent, tuning, ref state, set.Slam.Value, map, dt);
+                    break;
+                case SideMove.Slide when set.Slide.HasValue:
+                    SideSlide.Step(ref body, intent, tuning, ref state, set.Slide.Value, map, dt);
                     break;
                 case SideMove.Swim when set.Swim.HasValue:
                     SideSwim.Step(ref body, intent, moves, tuning, ref state, set.Swim.Value, map, env, dt);
@@ -64,7 +78,7 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
                     break;
             }
 
-            if (body.Grounded) state.AirDashUsed = false;
+            if (body.Grounded) { state.AirDashUsed = false; state.AirRefreshes = 0; }
 
             // Stamina comes back on the ground and in water, after a short delay.
             if ((body.Grounded || state.Move == SideMove.Swim) && state.Move != SideMove.Climb)
@@ -84,15 +98,22 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
         {
             if (state.Move != SideMove.Glide) state.Move = SideMove.None;
 
-            if (moves.DashPressed && set.Dash.HasValue && SideDash.CanStart(body, state))
-            {
-                SideDash.Start(ref body, intent, ref state, set.Dash.Value);
-                SideDash.Step(ref body, tuning, ref state, set.Dash.Value, map, dt);
-                return;
-            }
-            if (moves.SlamPressed && set.Slam.HasValue && !body.Grounded)
+            if (moves.SlamPressed && set.Slam.HasValue && SideSlam.CanStart(body, set.Slam.Value))
             {
                 SideSlam.Start(ref body, ref state);
+                SideSlam.Step(ref body, intent, tuning, ref state, set.Slam.Value, map, dt);
+                return;
+            }
+            if (moves.DashPressed && body.Grounded && set.Slide.HasValue)
+            {
+                SideSlide.Start(ref body, intent, ref state, set.Slide.Value);
+                SideSlide.Step(ref body, intent, tuning, ref state, set.Slide.Value, map, dt);
+                return;
+            }
+            if (moves.DashPressed && set.Dash.HasValue && SideDash.CanStart(body, state, set.Dash.Value))
+            {
+                SideDash.Start(ref body, intent, ref state, set.Dash.Value);
+                SideDash.Step(ref body, intent, tuning, ref state, set.Dash.Value, set, map, dt);
                 return;
             }
 
@@ -102,6 +123,7 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
             if (gliding) SideGlide.AfterStep(ref body, ref state, set.Glide.Value, env);
             // A jump this frame ends the glide (the next frames decide again).
             if (body.Has(SideScrollerEvents.Jumped) && state.Move == SideMove.Glide) SetMove(ref state, SideMove.None);
+            if (body.Has(SideScrollerEvents.WallJumped) && set.Dash.HasValue && set.Dash.Value.RefreshOnWallJump) state.AirDashUsed = false;
 
             if (set.Climb.HasValue) SideClimb.TryGrab(ref body, intent, moves, ref state, set.Climb.Value, stamina, map);
         }
@@ -112,6 +134,38 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
         {
             state.Move = move;
             state.MoveTime = 0f;
+        }
+
+        /// <summary>Ends whatever move is running (hurt, respawn, a stomp bounce, a cutscene).</summary>
+        public static void Cancel(ref SideMoveStateComponent state)
+        {
+            SetMove(ref state, SideMove.None);
+            state.HopBufferTimer = 0f;
+            state.SlamJumpTimer = 0f;
+        }
+
+        /// <summary>The same dead zone as <see cref="SideScrollerMotion.Step"/>.</summary>
+        public static float DeadZoned(float moveX)
+        {
+            float input = Math.Clamp(moveX, -1f, 1f);
+            return Math.Abs(input) < 0.2f ? 0f : input;
+        }
+
+        /// <summary>Direction a move starts in: the held direction, else the facing.</summary>
+        public static int InputDirection(in SideScrollerIntentComponent intent, in SideScrollerBodyComponent body)
+        {
+            int dir = Math.Sign(DeadZoned(intent.MoveX));
+            return dir != 0 ? dir : (body.Facing >= 0 ? 1 : -1);
+        }
+
+        /// <summary>Leaves the ground with the velocity already set (move-made jumps).</summary>
+        public static void Launch(ref SideScrollerBodyComponent body)
+        {
+            body.Grounded = false;
+            body.Rising = true;
+            body.CoyoteTimer = 0f;
+            body.BufferTimer = 0f;
+            body.Remainder.Y = 0f;
         }
 
         /// <summary>

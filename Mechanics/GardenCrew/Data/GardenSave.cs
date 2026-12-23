@@ -84,6 +84,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public float SfxVolume { get; set; } = .8f;
         public bool TutorialDone { get; set; }
         public bool Fullscreen { get; set; }
+        /// <summary>Retro look strength (<see cref="GardenLookLevel"/>; files without it get the default).</summary>
+        public int RetroLook { get; set; } = (int)GardenLook.Default;
         public Dictionary<string, string[]> Bindings { get; set; } = new Dictionary<string, string[]>();
     }
 

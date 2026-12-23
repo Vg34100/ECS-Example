@@ -61,6 +61,48 @@ namespace ECS_Base.Mechanics.Rendering3D.Data
             return null;
         }
 
+        /// <summary>
+        /// A group made in code (no file): named parts from triangle lists, positions used as given (no recentering).
+        /// Lets code-built models use the same GPU upload, rigs and drawing as loaded ones.
+        /// </summary>
+        public static ObjModelGroup GroupFromParts(string name, IEnumerable<(string Part, VertexPositionNormalColorTexture[] Vertices)> parts)
+        {
+            var group = new ObjModelGroup { Name = name ?? string.Empty };
+            var all = new List<Vector3>();
+            foreach (var (partName, vertices) in parts)
+            {
+                if (vertices == null || vertices.Length == 0) continue;
+                var pts = new Vector3[vertices.Length];
+                for (int k = 0; k < pts.Length; k++) pts[k] = vertices[k].Position;
+                all.AddRange(pts);
+                group.Parts.Add(new ObjModelPart { Name = partName ?? string.Empty, Vertices = vertices, Bounds = BoundingBox.CreateFromPoints(pts) });
+            }
+            group.Bounds = all.Count > 0 ? BoundingBox.CreateFromPoints(all) : new BoundingBox();
+            return group;
+        }
+
+        /// <summary>
+        /// A copy with new vertex colors (baked shading); names, materials, bounds and pivots are kept, so rigs built for
+        /// this model work on the copy.
+        /// </summary>
+        public ObjModelData Recolored(Func<ObjModelGroup, ObjModelPart, VertexPositionNormalColorTexture, Color> color)
+        {
+            var copy = new ObjModelData { AtlasFile = AtlasFile };
+            foreach (var kv in Materials) copy.Materials[kv.Key] = kv.Value;
+            foreach (var g in Groups)
+            {
+                var ng = new ObjModelGroup { Name = g.Name, Bounds = g.Bounds, Pivot = g.Pivot };
+                foreach (var p in g.Parts)
+                {
+                    var verts = (VertexPositionNormalColorTexture[])p.Vertices.Clone();
+                    if (color != null) for (int k = 0; k < verts.Length; k++) verts[k].Color = color(g, p, verts[k]);
+                    ng.Parts.Add(new ObjModelPart { Name = p.Name, Material = p.Material, Vertices = verts, Bounds = p.Bounds });
+                }
+                copy.Groups.Add(ng);
+            }
+            return copy;
+        }
+
         /// <summary>Reads an OBJ file and its MTL library (same folder).</summary>
         public static ObjModelData Load(string objPath)
         {

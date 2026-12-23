@@ -1,4 +1,6 @@
+using ECS_Base.Mechanics.SideScroller.Components;
 using ECS_Base.Mechanics.SideScroller.Data;
+using ECS_Base.Mechanics.SideScroller.Systems;
 
 namespace ECS_Base.Mechanics.PipMote.Data
 {
@@ -6,8 +8,19 @@ namespace ECS_Base.Mechanics.PipMote.Data
     public static class PipTuning
     {
         public static SideScrollerTuning Hero => SideScrollerTuning.Default;
-        /// <summary>Air dive, belly slide, slide hop, ground pound, pound jump (numbers in SideScrollerMoveTuning.Default).</summary>
-        public static SideScrollerMoveTuning Moves => SideScrollerMoveTuning.Default;
+        // Pip's moves on the shared SideScroller move add-ons (owning the component = owning the move).
+        /// <summary>AIR DIVE = the shared dash in its lunge shape: air only, once per air time, a wall jump gives it back.</summary>
+        public static SideDashComponent Dive => SideDashComponent.DefaultLunge;
+        /// <summary>BELLY SLIDE + SLIDE HOP (dive button on the ground, or a dive that lands).</summary>
+        public static SideSlideComponent Slide => SideSlideComponent.Default;
+        /// <summary>GROUND POUND + POUND JUMP = the shared slam with a landing window. Windup .14 = the round-2 hang of
+        /// .12 s plus its standing frame (the drop starts on frame 9 either way).</summary>
+        public static SideSlamComponent Pound => new SideSlamComponent
+        {
+            Windup = .14f, Speed = 470f, Acceleration = 900f, MinAirTime = .06f, FromDash = true,
+            Recover = .14f, JumpWindow = .2f, JumpSpeed = 445f, JumpBuffer = .12f,
+        };
+        public static SideMoveSet MoveSet => new SideMoveSet { Dash = Dive, Slide = Slide, Slam = Pound };
 
         // Moves in PIP &amp; MOTE
         /// <summary>A diving Pip catches a thrown Mote within this distance (center to center) once Mote has flown this far.</summary>

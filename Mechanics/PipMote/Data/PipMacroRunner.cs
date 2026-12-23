@@ -44,15 +44,15 @@ namespace ECS_Base.Mechanics.PipMote.Data
         public bool Pounded => _pounded;
 
         /// <summary>Inputs for this frame. Sets the one-frame dive / pound presses on <paramref name="moves"/>.</summary>
-        public void Input(in SideScrollerBodyComponent body, ref SideScrollerMovesComponent moves, out SideScrollerIntentComponent intent, out bool throwHeld, out Vector2 aim)
+        public void Input(in SideScrollerBodyComponent body, in SideMoveStateComponent state, ref SideMoveIntentComponent moves, out SideScrollerIntentComponent intent, out bool throwHeld, out Vector2 aim)
         {
             intent = new SideScrollerIntentComponent();
             throwHeld = false;
             aim = Vector2.Zero;
             int f = Frame;
             var m = M;
-            moves.DivePressed = false;
-            moves.PoundPressed = false;
+            moves.DashPressed = false;
+            moves.SlamPressed = false;
             switch (m.Kind)
             {
                 case PipMacroKind.Walk:
@@ -86,41 +86,41 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     intent.JumpPressed = f == 0;
                     intent.JumpHeld = f < m.Hold;
                     intent.MoveX = _dir;
-                    moves.DivePressed = f == m.A;
-                    if (moves.State == SideScrollerMoveState.Slide)
+                    moves.DashPressed = f == m.A;
+                    if (state.Move == SideMove.Slide)
                     {
                         if (!_slideSeen) { _slideSeen = true; _phaseStart = f; }
                         if (m.Mode == 1 && f - _phaseStart == 0) { intent.JumpPressed = true; intent.JumpHeld = true; }
                         if (m.Mode == 2 && f - _phaseStart == 10) { intent.JumpPressed = true; intent.JumpHeld = true; }
                     }
-                    if (moves.Events.HasFlag(SideScrollerMoveEvents.SlideHopped) || (_slideSeen && moves.State == SideScrollerMoveState.None && !body.Grounded)) intent.JumpHeld = true;
+                    if (state.Happened(SideMoveEvents.SlideHop) || (_slideSeen && state.Move == SideMove.None && !body.Grounded)) intent.JumpHeld = true;
                     if (m.Mode > 0 && _slideSeen) intent.JumpHeld = true;
                     break;
                 case PipMacroKind.Slide:
                     intent.MoveX = _dir;
-                    moves.DivePressed = f == 0;
+                    moves.DashPressed = f == 0;
                     if (m.A > 0 && f == m.A) intent.JumpPressed = true;
                     intent.JumpHeld = m.A > 0 && f >= m.A;
                     break;
                 case PipMacroKind.WalkDive:
                     intent.MoveX = _dir;
                     if (!body.Grounded && _eventFrame < 0) _eventFrame = f;
-                    moves.DivePressed = _eventFrame >= 0 && f == _eventFrame + 2;
+                    moves.DashPressed = _eventFrame >= 0 && f == _eventFrame + 2;
                     break;
                 case PipMacroKind.WallDive:
                     intent.JumpHeld = true;
                     intent.JumpPressed = f == 0;
                     intent.MoveX = _dir;
                     if (!body.Grounded && body.WallSide != 0 && body.Velocity.Y > -40f && _kicks == 0) { intent.JumpPressed = true; _kicks = 1; _eventFrame = f; _dir = -body.WallSide; }
-                    if (_kicks == 1 && f == _eventFrame + 6) moves.DivePressed = true;
+                    if (_kicks == 1 && f == _eventFrame + 6) moves.DashPressed = true;
                     if (_kicks == 1) intent.MoveX = _dir;
                     break;
                 case PipMacroKind.Pound:
                     intent.JumpPressed = f == 0;
                     intent.JumpHeld = f < m.Hold;
                     intent.MoveX = m.Mode == 0 ? _dir : 0f;
-                    moves.PoundPressed = f == m.A;
-                    if (moves.State == SideScrollerMoveState.PoundLand && !_pounded) { _pounded = true; _phaseStart = f; }
+                    moves.SlamPressed = f == m.A;
+                    if (state.Move == SideMove.SlamLand && !_pounded) { _pounded = true; _phaseStart = f; }
                     if (_pounded)
                     {
                         int after = f - _phaseStart;
@@ -137,7 +137,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     aim = m.Mode == 0 ? new Vector2(_dir, 0) : new Vector2(_dir, -1);
                     // throw right after the jump / each catch, dive m.A frames later
                     if (f == 1 || (m.B == 0 && _lastThrow >= 0 && f == _lastThrow)) throwHeld = true;
-                    if (f == 3 + m.A || (m.B == 0 && _eventFrame >= 0 && f == _eventFrame + 8 + m.A)) moves.DivePressed = true;
+                    if (f == 3 + m.A || (m.B == 0 && _eventFrame >= 0 && f == _eventFrame + 8 + m.A)) moves.DashPressed = true;
                     break;
             }
         }
@@ -152,11 +152,11 @@ namespace ECS_Base.Mechanics.PipMote.Data
         }
 
         /// <summary>After the motion step: advances the frame; true when the macro has finished (standing again).</summary>
-        public bool After(in SideScrollerBodyComponent body, in SideScrollerMovesComponent moves)
+        public bool After(in SideScrollerBodyComponent body, in SideMoveStateComponent state)
         {
             int f = Frame;
             if (!body.Grounded) _left = true;
-            bool settled = body.Grounded && moves.State == SideScrollerMoveState.None && f >= 2;
+            bool settled = body.Grounded && state.Move == SideMove.None && f >= 2;
             bool done = M.Kind switch
             {
                 PipMacroKind.Walk => settled && (_left || (int)(body.Center.X / 16) != _startTileX) && Math.Abs(body.Velocity.X) < 1f,

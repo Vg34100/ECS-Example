@@ -91,7 +91,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             foreach (var ce in world.Query<ThirdPersonRigComponent>().ToList())
             {
                 var rig = world.GetComponent<ThirdPersonRigComponent>(ce);
-                rig.YawTarget += TurnInput(now, pad) * dt;
+                float turn = TurnInput(now, pad);
+                rig.YawTarget += turn * dt;
+                if (turn != 0f) rig.NoteManualTurn();
                 bool zoomPad = pad.Triggers.Right > .5f && _prevPad.Triggers.Right <= .5f;
                 if (map.WasPressed(GardenControls.Zoom, now, _prev) || zoomPad) rig.Zoom = (rig.Zoom + 1) % 3;
                 if (map.WasPressed(GardenControls.Recenter, now, _prev) || Pressed(pad, Buttons.RightStick)) rig.RecenterRequested = true;

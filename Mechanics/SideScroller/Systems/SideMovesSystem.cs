@@ -42,6 +42,7 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
             if (world.TryGetComponent<SideDashComponent>(entity, out var dash)) set.Dash = dash;
             if (world.TryGetComponent<SideSlamComponent>(entity, out var slam)) set.Slam = slam;
             if (world.TryGetComponent<SideSwimComponent>(entity, out var swim)) set.Swim = swim;
+            if (world.TryGetComponent<SideSlideComponent>(entity, out var slide)) set.Slide = slide;
             return set;
         }
 

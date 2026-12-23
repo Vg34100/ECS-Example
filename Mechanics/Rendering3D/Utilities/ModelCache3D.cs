@@ -59,14 +59,7 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
                     model = new GpuModel { Data = data };
                     if (data.AtlasFile.Length > 0)
                         model.Atlas = LoadMipmapped(device, Path.Combine(Path.GetDirectoryName(objPath) ?? string.Empty, data.AtlasFile));
-                    foreach (var g in data.Groups)
-                        foreach (var p in g.Parts)
-                        {
-                            var vb = new VertexBuffer(device, VertexPositionNormalColorTexture.Declaration, p.Vertices.Length, BufferUsage.WriteOnly);
-                            vb.SetData(p.Vertices);
-                            data.Materials.TryGetValue(p.Material, out var mat);
-                            model.Parts[p] = new GpuModelPart { Source = p, Buffer = vb, Triangles = p.Vertices.Length / 3, Glow = mat?.Glow ?? false };
-                        }
+                    UploadParts(device, model, part => data.Materials.TryGetValue(part.Material, out var mat) && mat.Glow);
                 }
             }
             catch (Exception ex)
@@ -77,6 +70,30 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
             }
             cache[objPath] = model;
             return model;
+        }
+
+        /// <summary>
+        /// Puts a model made in code on the GPU (not cached: the caller owns and disposes it). <paramref name="atlas"/> is
+        /// kept as the model's atlas only when given (a shared atlas should be drawn explicitly instead, so Dispose leaves it).
+        /// </summary>
+        public static GpuModel Upload(GraphicsDevice device, ObjModelData data, Func<ObjModelPart, bool> glow = null, Texture2D atlas = null)
+        {
+            if (device == null || data == null) return null;
+            var model = new GpuModel { Data = data, Atlas = atlas };
+            UploadParts(device, model, glow);
+            return model;
+        }
+
+        private static void UploadParts(GraphicsDevice device, GpuModel model, Func<ObjModelPart, bool> glow)
+        {
+            foreach (var g in model.Data.Groups)
+                foreach (var p in g.Parts)
+                {
+                    if (p.Vertices.Length == 0) continue;
+                    var vb = new VertexBuffer(device, VertexPositionNormalColorTexture.Declaration, p.Vertices.Length, BufferUsage.WriteOnly);
+                    vb.SetData(p.Vertices);
+                    model.Parts[p] = new GpuModelPart { Source = p, Buffer = vb, Triangles = p.Vertices.Length / 3, Glow = glow?.Invoke(p) ?? false };
+                }
         }
 
         /// <summary>A texture from a PNG with a full box-filtered mip chain (shared per device and path), or null.</summary>
@@ -92,7 +109,8 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
             return tex;
         }
 
-        public static Texture2D LoadMipmapped(GraphicsDevice device, string path)
+        /// <param name="grade">Optional color change applied to every pixel before the mips are built (palette grading).</param>
+        public static Texture2D LoadMipmapped(GraphicsDevice device, string path, Func<Color, Color> grade = null)
         {
             Color[] data;
             int w, h;
@@ -104,6 +122,8 @@ namespace ECS_Base.Mechanics.Rendering3D.Utilities
                 data = new Color[w * h];
                 flat.GetData(data);
             }
+            if (grade != null)
+                for (int i = 0; i < data.Length; i++) data[i] = grade(data[i]);
             var tex = new Texture2D(device, w, h, true, SurfaceFormat.Color);
             int level = 0;
             while (true)

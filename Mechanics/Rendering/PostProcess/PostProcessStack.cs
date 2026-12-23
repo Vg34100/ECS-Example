@@ -17,6 +17,9 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
         private readonly GraphicsDevice _device;
         private readonly SpriteBatch _batch;
         private RenderTarget2D _scene;
+        private bool _sceneDepth;
+        private Texture2D _graded;
+        private Color[] _pixels;
         private Texture2D _glow, _gradient, _vignette;
         private float _vignetteStart = -1f;
         private RenderTargetBinding[] _savedTargets;
@@ -36,29 +39,52 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
             _batch = new SpriteBatch(device);
         }
 
-        /// <summary>Starts drawing the scene into the stack's target; returns the matrix to use for scene batches.</summary>
-        public Matrix BeginScene(PostProcessProfile profile, Color clear)
+        /// <summary>
+        /// Scene pixels per virtual pixel for a profile at an output scale (virtual to real pixels): whole output pixels per
+        /// scene pixel, from <see cref="PostProcessProfile.SceneLines"/> when set, else <see cref="PostProcessProfile.PixelScale"/>.
+        /// </summary>
+        public static float SceneScaleFor(PostProcessProfile profile, float outputScale, int virtualHeight)
+        {
+            profile ??= PostProcessProfile.Off;
+            float output = outputScale <= 0f ? 1f : outputScale;
+            if (profile.SceneLines > 0)
+            {
+                int k = Math.Max(1, (int)MathF.Round(virtualHeight * output / profile.SceneLines));
+                return output / k;
+            }
+            int scale = Math.Max(1, profile.PixelScale);
+            return scale == 1 ? output : output / Math.Max(1, (int)MathF.Round(scale * output));
+        }
+
+        /// <summary>
+        /// Starts drawing the scene into the stack's target; returns the matrix to use for scene batches.
+        /// <paramref name="depth"/> gives the target a depth buffer (3D scenes; cleared with the color).
+        /// </summary>
+        public Matrix BeginScene(PostProcessProfile profile, Color clear, bool depth = false)
         {
             Profile = profile ?? PostProcessProfile.Off;
             _virtual = RenderResolution.VirtualViewport(_device);
-            // Whole output pixels per scene pixel (so every chunky pixel is the same size), close to PixelScale virtual pixels.
-            int scale = Math.Max(1, Profile.PixelScale);
-            float output = RenderResolution.Scale;
-            SceneScale = scale == 1 ? output : output / Math.Max(1, (int)MathF.Round(scale * output));
+            // Whole output pixels per scene pixel (so every chunky pixel is the same size).
+            SceneScale = SceneScaleFor(Profile, RenderResolution.Scale, _virtual.Y);
             int w = Math.Max(1, (int)MathF.Ceiling(_virtual.X * SceneScale)), h = Math.Max(1, (int)MathF.Ceiling(_virtual.Y * SceneScale));
-            if (_scene == null || _scene.Width != w || _scene.Height != h)
+            if (_scene == null || _scene.Width != w || _scene.Height != h || _sceneDepth != depth)
             {
                 _scene?.Dispose();
-                _scene = new RenderTarget2D(_device, w, h, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.DiscardContents);
+                _scene = new RenderTarget2D(_device, w, h, false, SurfaceFormat.Color, depth ? DepthFormat.Depth24 : DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
+                _sceneDepth = depth;
             }
             _savedTargets = _device.GetRenderTargets();
             _savedViewport = _device.Viewport;
             _device.SetRenderTarget(_scene);
-            _device.Clear(clear);
+            if (depth) _device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, clear, 1f, 0);
+            else _device.Clear(clear);
             _glows.Clear();
             InScene = true;
             return Matrix.CreateScale(SceneScale, SceneScale, 1f);
         }
+
+        /// <summary>Size of the current scene target in pixels (0 before the first scene).</summary>
+        public Point SceneSize => _scene == null ? Point.Zero : new Point(_scene.Width, _scene.Height);
 
         /// <summary>Queues a soft additive glow at a virtual-screen position (drawn into the scene, so it gets the scene's pixels).</summary>
         public void Glow(Vector2 at, float radius, Color color)
@@ -83,6 +109,23 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
                 _batch.End();
             }
 
+            // CPU color pass (dither, color levels, contrast, saturation) on the small frame.
+            Texture2D source = _scene;
+            if (p.NeedsColorPass)
+            {
+                int n = _scene.Width * _scene.Height;
+                if (_pixels == null || _pixels.Length != n) _pixels = new Color[n];
+                _scene.GetData(_pixels);
+                PostProcessColor.Apply(_pixels, _scene.Width, _scene.Height, p);
+                if (_graded == null || _graded.Width != _scene.Width || _graded.Height != _scene.Height)
+                {
+                    _graded?.Dispose();
+                    _graded = new Texture2D(_device, _scene.Width, _scene.Height, false, SurfaceFormat.Color);
+                }
+                _graded.SetData(_pixels);
+                source = _graded;
+            }
+
             if (_savedTargets == null || _savedTargets.Length == 0) _device.SetRenderTarget(null);
             else _device.SetRenderTargets(_savedTargets);
             _device.Viewport = _savedViewport;
@@ -90,7 +133,7 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
             var full = new Rectangle(0, 0, _virtual.X, _virtual.Y);
             var white = WhitePixel.For(_device);
             _batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, null, null, null, RenderResolution.Matrix);
-            _batch.Draw(_scene, full, p.Tint);
+            _batch.Draw(source, full, p.Tint);
             _batch.End();
 
             if (p.Lift.R + p.Lift.G + p.Lift.B > 0)
@@ -178,6 +221,7 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
         public void Dispose()
         {
             _scene?.Dispose();
+            _graded?.Dispose();
             _vignette?.Dispose();
             _batch.Dispose();
         }
