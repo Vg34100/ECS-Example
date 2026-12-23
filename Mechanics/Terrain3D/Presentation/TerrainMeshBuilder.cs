@@ -23,7 +23,13 @@ namespace ECS_Base.Mechanics.Terrain3D.Presentation
     /// </summary>
     public static class TerrainMeshBuilder
     {
-        public static VertexPositionNormalColorTexture[] Build(TerrainHeightField field, Func<int, int, byte, TerrainCellLook> look)
+        /// <param name="cornerShade">Optional color multiplied into each corner (sample i, j): baked occlusion, region tint.</param>
+        /// <param name="mirrorSpan">
+        /// 0 = the whole tile on every cell (with its quarter turns). Above 0 = the tile stretches over this many cells and
+        /// mirrors at every repeat, so neighbor cells share their edges: no seams or grid, the texture reads continuous
+        /// (the N64 way of wrapping one texture over many quads). Rotation is ignored then.
+        /// </param>
+        public static VertexPositionNormalColorTexture[] Build(TerrainHeightField field, Func<int, int, byte, TerrainCellLook> look, Func<int, int, Vector3> cornerShade = null, int mirrorSpan = 0)
         {
             var verts = new VertexPositionNormalColorTexture[field.Columns * field.Rows * 6];
             int n = 0;
@@ -32,20 +38,41 @@ namespace ECS_Base.Mechanics.Terrain3D.Presentation
                 {
                     var l = look(i, j, field.Surface[j * field.Columns + i]);
                     Vector2 uv00 = l.Tile.At(0, 0), uv10 = l.Tile.At(1, 0), uv01 = l.Tile.At(0, 1), uv11 = l.Tile.At(1, 1);
-                    for (int r = 0; r < (l.Rotation & 3); r++) (uv00, uv10, uv11, uv01) = (uv10, uv11, uv01, uv00);
+                    if (mirrorSpan > 0)
+                    {
+                        float u0 = Mirror(i, mirrorSpan), u1 = Mirror(i + 1, mirrorSpan), v0 = Mirror(j, mirrorSpan), v1 = Mirror(j + 1, mirrorSpan);
+                        uv00 = l.Tile.At(u0, v0); uv10 = l.Tile.At(u1, v0); uv01 = l.Tile.At(u0, v1); uv11 = l.Tile.At(u1, v1);
+                    }
+                    else
+                        for (int r = 0; r < (l.Rotation & 3); r++) (uv00, uv10, uv11, uv01) = (uv10, uv11, uv01, uv00);
                     var p00 = Corner(field, i, j); var p10 = Corner(field, i + 1, j);
                     var p01 = Corner(field, i, j + 1); var p11 = Corner(field, i + 1, j + 1);
                     var n00 = field.SampleNormal(i, j); var n10 = field.SampleNormal(i + 1, j);
                     var n01 = field.SampleNormal(i, j + 1); var n11 = field.SampleNormal(i + 1, j + 1);
+                    Color c00 = l.Color, c10 = l.Color, c01 = l.Color, c11 = l.Color;
+                    if (cornerShade != null)
+                    {
+                        var lc = l.Color.ToVector3();
+                        c00 = new Color(lc * cornerShade(i, j)); c10 = new Color(lc * cornerShade(i + 1, j));
+                        c01 = new Color(lc * cornerShade(i, j + 1)); c11 = new Color(lc * cornerShade(i + 1, j + 1));
+                    }
                     // (00, 10, 11) and (00, 11, 01): matches TerrainHeightField.TerrainHeightAt.
-                    verts[n++] = new VertexPositionNormalColorTexture(p00, n00, l.Color, uv00);
-                    verts[n++] = new VertexPositionNormalColorTexture(p10, n10, l.Color, uv10);
-                    verts[n++] = new VertexPositionNormalColorTexture(p11, n11, l.Color, uv11);
-                    verts[n++] = new VertexPositionNormalColorTexture(p00, n00, l.Color, uv00);
-                    verts[n++] = new VertexPositionNormalColorTexture(p11, n11, l.Color, uv11);
-                    verts[n++] = new VertexPositionNormalColorTexture(p01, n01, l.Color, uv01);
+                    verts[n++] = new VertexPositionNormalColorTexture(p00, n00, c00, uv00);
+                    verts[n++] = new VertexPositionNormalColorTexture(p10, n10, c10, uv10);
+                    verts[n++] = new VertexPositionNormalColorTexture(p11, n11, c11, uv11);
+                    verts[n++] = new VertexPositionNormalColorTexture(p00, n00, c00, uv00);
+                    verts[n++] = new VertexPositionNormalColorTexture(p11, n11, c11, uv11);
+                    verts[n++] = new VertexPositionNormalColorTexture(p01, n01, c01, uv01);
                 }
             return verts;
+        }
+
+        /// <summary>Triangle wave 0..1..0 over 2 * <paramref name="span"/> samples (mirrored tiling).</summary>
+        public static float Mirror(int index, int span)
+        {
+            int period = 2 * span;
+            int k = ((index % period) + period) % period;
+            return k <= span ? k / (float)span : (period - k) / (float)span;
         }
 
         private static Vector3 Corner(TerrainHeightField f, int i, int j)
