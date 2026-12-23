@@ -8,6 +8,9 @@ using ECS_Base.Mechanics.GardenCrew.Components;
 using ECS_Base.Mechanics.GardenCrew.Data;
 using ECS_Base.Mechanics.GardenCrew.Systems;
 using ECS_Base.Mechanics.Particles.Systems;
+using ECS_Base.Mechanics.Rendering.PostProcess;
+using ECS_Base.Mechanics.Rendering3D.Data;
+using ECS_Base.Mechanics.Terrain3D.Presentation;
 using ECS_Base.Mechanics.Rendering3D.Components;
 using ECS_Base.Mechanics.Rendering3D.Utilities;
 using ECS_Base.Mechanics.Squad.Components;
@@ -46,21 +49,85 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         private Vector3 _keeper, _camera;
         private bool _hasKeeper;
 
+        // Round 3: retro look, code-built models, ground-hugging shadows.
+        private readonly Func<GardenLookLevel> _lookSource;
+        private readonly PostProcessStack _post;
+        private GardenLookProfile _look = GardenLook.Off;
+        private GardenLookLevel _builtLook = (GardenLookLevel)(-1);
+        private Texture2D _drawAtlas;
+        private bool _ownsDrawAtlas;
+        private GpuModel _shaded, _things;
+        private Dictionary<ObjModelPart, GardenPartInfo> _thingInfo;
+        private readonly Dictionary<string, List<(GpuModelPart Gpu, GardenPartInfo Info)>> _thingRigs = new();
+        private readonly List<VertexPositionNormalColorTexture> _shadows = new();
+        private readonly Dictionary<int, Vector3> _lastPos = new();
+        private float[] _occlusion;
+        private float _fogStart, _fogEnd;
+
+        /// <summary>The look in use (for tests and footage logs).</summary>
+        public GardenLookLevel Look => _look.Level;
+
         public static readonly Color DarkGround = new Color(38, 42, 50);
         public static readonly Color LitGround = new Color(112, 116, 92);
 
-        public GardenRenderSystem(GraphicsDevice device)
+        public GardenRenderSystem(GraphicsDevice device, Func<GardenLookLevel> look = null)
         {
             _device = device;
             _batch = new PrimitiveBatch3D(device);
             _mesh = new MeshBatch3D(device);
+            _post = new PostProcessStack(device);
+            _lookSource = look;
         }
 
         public void Dispose()
         {
             _batch.Dispose();
             _mesh.Dispose();
+            _post.Dispose();
             DisposeStatic();
+            DisposeLook();
+        }
+
+        private void DisposeLook()
+        {
+            _things?.Dispose(); _things = null;
+            _shaded?.Dispose(); _shaded = null;
+            if (_ownsDrawAtlas) _drawAtlas?.Dispose();
+            _drawAtlas = null; _ownsDrawAtlas = false;
+            _thingRigs.Clear();
+            _rigs.Clear();
+        }
+
+        /// <summary>Rebuilds what depends on the look: graded atlas, shaded character copy, creature/loot models, baked terrain.</summary>
+        private void EnsureLook()
+        {
+            if (_builtLook == _look.Level) return;
+            _builtLook = _look.Level;
+            DisposeLook();
+            DisposeStatic();
+            string dir = System.IO.Path.Combine(AppContext.BaseDirectory, GardenAtlas.Folder);
+            string atlasPath = System.IO.Path.Combine(dir, GardenAtlas.AtlasFile);
+            _drawAtlas = _atlas;
+            if (_atlas != null && _look.UsesAtlasGrade && System.IO.File.Exists(atlasPath))
+            {
+                try { _drawAtlas = ModelCache3D.LoadMipmapped(_device, atlasPath, _look.Grade); _ownsDrawAtlas = true; }
+                catch (Exception ex) { Console.WriteLine($"[garden] atlas grade failed: {ex.Message}"); _drawAtlas = _atlas; }
+            }
+            if (_atlas == null) return; // no atlas: primitives only
+            if (_model != null && _look.ModelBase < .999f)
+            {
+                float baseLight = _look.ModelBase;
+                var copy = _model.Data.Recolored((g, part, v) =>
+                {
+                    float span = MathF.Max(.01f, g.Bounds.Max.Y - g.Bounds.Min.Y);
+                    float t = Math.Clamp((v.Position.Y - g.Bounds.Min.Y) / span, 0f, 1f);
+                    return new Color(v.Color.ToVector3() * MathHelper.Lerp(baseLight, 1f, MathF.Sqrt(t)));
+                });
+                _shaded = ModelCache3D.Upload(_device, copy, part => copy.Materials.TryGetValue(part.Material, out var m) && m.Glow);
+            }
+            var (data, info) = GardenCreatureModels.Build(_look.ModelBase);
+            _thingInfo = info;
+            _things = ModelCache3D.Upload(_device, data, part => info.TryGetValue(part, out var i) && i.Glow);
         }
 
         private void DisposeStatic()
@@ -83,10 +150,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 _model = ModelCache3D.Get(_device, System.IO.Path.Combine(dir, GardenAtlas.ModelFile));
                 _atlas = _model?.Atlas ?? ModelCache3D.Texture(_device, System.IO.Path.Combine(dir, GardenAtlas.AtlasFile));
             }
+            EnsureLook();
             if (_terrain == null || ReferenceEquals(_terrain, _builtFor)) return;
             DisposeStatic();
             _builtFor = _terrain;
-            var verts = GardenScenery.Terrain(_terrain);
+            var verts = GardenScenery.Terrain(_terrain, _look, out _occlusion);
             _terrainTris = verts.Length / 3;
             if (verts.Length > 0)
             {
@@ -94,7 +162,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 _terrainBuffer.SetData(verts);
             }
             _water = GardenScenery.Water(_terrain);
-            var props = GardenScenery.Props(world, _terrain);
+            var props = GardenScenery.Props(world, _terrain, _look, _occlusion);
             _propsTris = props.Triangles;
             _propsBuffer = props.ToBuffer(_device);
             var sky = GardenScenery.Sky();
@@ -105,7 +173,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         private List<GardenRigPart> Rig(string group)
         {
             if (_model == null) return null;
-            if (!_rigs.TryGetValue(group, out var rig)) _rigs[group] = rig = GardenModels.BuildRig(_model, group);
+            if (!_rigs.TryGetValue(group, out var rig)) _rigs[group] = rig = GardenModels.BuildRig(_shaded ?? _model, group);
             return rig;
         }
 
@@ -116,8 +184,72 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             if (rig == null || rig.Count == 0) return false;
             Matrix root = pre * Matrix.CreateScale(scale) * Matrix.CreateRotationY(yaw) * Matrix.CreateTranslation(feet);
             foreach (var part in rig)
-                _mesh.Draw(part.Gpu, GardenModels.PartMatrix(part, pose, group) * root, _model.Atlas, tint, 1f, emissive);
+                _mesh.Draw(part.Gpu, GardenModels.PartMatrix(part, pose, group) * root, _drawAtlas ?? _model.Atlas, tint, 1f, emissive);
             return true;
+        }
+
+        /// <summary>Draws a code-built creature / loot model; false when it is missing (draw primitives instead).</summary>
+        private bool DrawThing(string group, Vector3 at, float yaw, float scale, in GardenPose pose, Color tint, float emissive, Matrix pre)
+        {
+            if (_things == null || group == null) return false;
+            if (!_thingRigs.TryGetValue(group, out var rig))
+            {
+                rig = null;
+                var g = _things.Data.Group(group);
+                if (g != null)
+                {
+                    rig = new List<(GpuModelPart, GardenPartInfo)>();
+                    foreach (var part in g.Parts)
+                    {
+                        var gpu = _things.Part(part);
+                        if (gpu != null && _thingInfo.TryGetValue(part, out var info)) rig.Add((gpu, info));
+                    }
+                }
+                _thingRigs[group] = rig;
+            }
+            if (rig == null || rig.Count == 0) return false;
+            Matrix root = pre * Matrix.CreateScale(scale) * Matrix.CreateRotationY(yaw) * Matrix.CreateTranslation(at);
+            foreach (var (gpu, info) in rig)
+                _mesh.Draw(gpu, GardenCreatureModels.PartMatrix(info, pose, group) * root, _drawAtlas, tint, 1f, emissive);
+            return true;
+        }
+
+        /// <summary>Height of a code-built model (0 when missing).</summary>
+        private float ThingHeight(string group) => _things?.Data.Group(group) is { } g ? g.Bounds.Max.Y - g.Bounds.Min.Y : 0f;
+
+        /// <summary>A blob shadow lying on the terrain (fades out into the fog).</summary>
+        private void Shadow(Vector3 ground, float radius, float alpha = .28f)
+        {
+            if (_fogEnd > _fogStart)
+            {
+                float d = Vector3.Distance(ground, _camera);
+                alpha *= 1f - MathHelper.Clamp((d - _fogStart) / (_fogEnd - _fogStart), 0f, 1f);
+            }
+            TerrainDecal.Disc(_shadows, _terrain, ground, radius, Color.Black, alpha, .05f, 12);
+        }
+
+        private float Speed(int id, Vector3 p)
+        {
+            float speed = _lastPos.TryGetValue(id, out var last) ? new Vector2(p.X - last.X, p.Z - last.Z).Length() * 60f : 0f;
+            _lastPos[id] = p;
+            return speed > 30f ? 0f : speed;
+        }
+
+        private static Render3DEnvironmentComponent Adjust(Render3DEnvironmentComponent env, GardenLookProfile look)
+        {
+            if (look.Level == GardenLookLevel.Off) return env;
+            if (look.FogEnd > look.FogStart && look.FogEnd > 0f) { env.FogStart = look.FogStart; env.FogEnd = look.FogEnd; }
+            if (look.FogIsSky) env.FogColor = env.SkyColor;
+            Color Scale(Color c, float k) => new Color(c.ToVector3() * k);
+            env.SunColor = Scale(env.SunColor, look.SunScale);
+            env.AmbientColor = Scale(env.AmbientColor, look.AmbientScale);
+            env.FillColor = Scale(env.FillColor, look.AmbientScale);
+            if (MathF.Abs(look.SunElevation - 1f) > .001f && env.SunDirection != Vector3.Zero)
+            {
+                var d = env.SunDirection;
+                env.SunDirection = Vector3.Normalize(new Vector3(d.X, d.Y * look.SunElevation, d.Z));
+            }
+            return env;
         }
 
         public void Draw(World world)
@@ -128,10 +260,16 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             if (!found) return;
             _time += 1f / 60f;
 
-            var env = Render3DEnvironmentComponent.Find(world);
+            var level = _lookSource?.Invoke() ?? GardenLookLevel.Off;
+            if (level != _look.Level) _look = GardenLook.Get(level);
+            var env = Adjust(Render3DEnvironmentComponent.Find(world), _look);
+            _fogStart = env.FogStart; _fogEnd = env.FogEnd;
             _terrain = TerrainGround.For(world);
-            _device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, env.SkyColor, 1f, 0);
+            bool post = _look.Level != GardenLookLevel.Off;
+            if (post) _post.BeginScene(_look.Post, env.SkyColor, depth: true);
+            else _device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, env.SkyColor, 1f, 0);
             EnsureStatic(world);
+            _shadows.Clear();
             var view = cam.ViewMatrix;
             var projection = cam.ProjectionMatrix(_device.Viewport.AspectRatio);
             _lights = GardenLight.Collect(world);
@@ -142,13 +280,16 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             // Textured pass: sky, terrain, props, characters.
             _mesh.ApplyEnvironment(env);
             _mesh.Begin(view, projection, cam.Position);
-            if (_skyBuffer != null) _mesh.Draw(_skyBuffer, _skyTris, Matrix.CreateScale(.38f) * Matrix.CreateTranslation(cam.Position.X, 0f, cam.Position.Z), _atlas, Color.White, 1f, 0f, unlit: true);
-            if (_terrainBuffer != null) _mesh.Draw(_terrainBuffer, _terrainTris, Matrix.Identity, _atlas, Color.White);
-            if (_propsBuffer != null) _mesh.Draw(_propsBuffer, _propsTris, Matrix.Identity, _atlas, Color.White);
+            var atlas = _drawAtlas ?? _atlas;
+            if (_skyBuffer != null) _mesh.Draw(_skyBuffer, _skyTris, Matrix.CreateScale(.38f) * Matrix.CreateTranslation(cam.Position.X, 0f, cam.Position.Z), atlas, Color.White, 1f, 0f, unlit: true);
+            if (_terrainBuffer != null) _mesh.Draw(_terrainBuffer, _terrainTris, Matrix.Identity, atlas, Color.White);
+            if (_propsBuffer != null) _mesh.Draw(_propsBuffer, _propsTris, Matrix.Identity, atlas, Color.White);
             bool keeperModel = DrawKeeperModel(world);
             var modelHelpers = DrawHelperModels(world);
             _mesh.End();
 
+            // Primitives and code-built models share this pass (both batches draw immediately; translucent ones sort at End).
+            _mesh.Begin(view, projection, cam.Position);
             _batch.ApplyEnvironment(env);
             _batch.Begin(view, projection, cam.Position);
             if (_terrainBuffer == null) DrawGround(world);
@@ -159,6 +300,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             DrawCocoons(world);
             DrawLoot(world);
             DrawCreatures(world);
+            DrawShowcase(world);
             DrawHelpers(world, modelHelpers);
             if (!keeperModel) DrawKeeper(world);
             else DrawKeeperExtras(world);
@@ -168,15 +310,25 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             DrawCursor(world);
             _batch.Offset = Vector3.Zero;
             _batch.End();
+            _mesh.End();
+
+            // Blob shadows on the ground (one translucent unlit list).
+            if (_shadows.Count >= 3)
+            {
+                _mesh.Begin(view, projection, cam.Position);
+                _mesh.DrawUser(_shadows.ToArray(), _shadows.Count / 3, Matrix.Identity, null, Color.Black, .99f, 0f, unlit: true);
+                _mesh.End();
+            }
 
             // Water last (see-through over what lies under it).
             if (_water != null && _water.Length > 0)
             {
                 _mesh.Begin(view, projection, cam.Position);
                 float shimmer = .9f + MathF.Sin(_time * 1.3f) * .05f;
-                _mesh.DrawUser(_water, _water.Length / 3, Matrix.Identity, _atlas, new Color(shimmer, shimmer, 1f), .72f, .1f);
+                _mesh.DrawUser(_water, _water.Length / 3, Matrix.Identity, _drawAtlas ?? _atlas, new Color(shimmer, shimmer, 1f), .72f, .1f);
                 _mesh.End();
             }
+            if (post) _post.EndScene();
         }
 
         // ------------------------------------------------------------------ models
@@ -277,7 +429,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             {
                 var t = world.GetComponent<Transform3DComponent>(e);
                 var g = new Vector3(t.Position.X, G(t.Position), t.Position.Z);
-                _batch.Shadow(g + new Vector3(0f, .03f, 0f), .5f, .32f);
+                Shadow(g + new Vector3(0f, .03f, 0f), .5f, .32f);
                 if (world.TryGetComponent<SquadLeaderComponent>(e, out var leader) && leader.Whistling)
                     _batch.Sphere(g + new Vector3(0f, 2.15f, 0f), new Vector3(.22f), new Color(255, 120, 90), 0f, 1f, 1f);
             }
@@ -557,7 +709,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                         bool on = site.Progress * 4f > i;
                         _batch.Cube(bulb + new Vector3(MathF.Cos(a) * .55f, -.1f, MathF.Sin(a) * .55f), new Vector3(.1f), on ? new Color(255, 232, 140) : new Color(60, 64, 72), a, 1f, on ? 1f : 0f);
                     }
-                _batch.Shadow(new Vector3(p.X, 0f, p.Z), .4f);
+                Shadow(new Vector3(p.X, 0f, p.Z), .4f);
             }
             _batch.Offset = Vector3.Zero;
         }
@@ -623,6 +775,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 _batch.Offset = new Vector3(0f, p.Y, 0f);
                 float wiggle = MathF.Sin(_time * 5f + e.Id) * .08f;
                 bool dark = Dark(world, p);
+                if (DrawThing(GardenCreatureModels.CocoonOf(c.Kind), new Vector3(p.X, p.Y, p.Z), e.Id * 1.3f, 1f,
+                        new GardenPose { Time = _time * 1.6f + e.Id }, dark ? Shade(Color.White, true) : Color.White, c.Kind == HelperKind.Fairy ? .15f : 0f, Matrix.Identity)) continue;
                 _batch.Sphere(new Vector3(p.X, .04f, p.Z), new Vector3(.8f, .16f, .8f), Shade(new Color(110, 84, 58), dark));
                 var color = Shade(GardenKinds.Of(c.Kind).Color, dark);
                 switch (c.Kind)
@@ -652,16 +806,32 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 var t = world.GetComponent<Transform3DComponent>(e);
                 var p = t.Position;
                 bool dark = Dark(world, p);
-                _batch.Shadow(new Vector3(p.X, G(p) + .02f, p.Z), c.Radius * .9f);
+                Shadow(new Vector3(p.X, G(p) + .02f, p.Z), c.Radius * .9f);
                 if (world.TryGetComponent<TreasureComponent>(e, out var tr))
                 {
                     var def = GardenTreasures.Get(tr.TreasureId);
-                    DrawTreasure(def, p, dark);
+                    if (!DrawThing(GardenCreatureModels.GroupOf(def.Shape), p, t.Rotation.Y + (def.IsDialPiece ? 0f : _time * .4f), 1f, new GardenPose { Time = _time },
+                            dark ? Shade(Color.White, true) : Color.White, dark ? 0f : .18f, Matrix.Identity))
+                        DrawTreasure(def, p, dark);
                     if (def.IsDialPiece && !c.Moving)
                         _batch.Cylinder(new Vector3(p.X, G(p) + 4f, p.Z), new Vector3(.35f, 8f, .35f), new Color(255, 230, 120), 0f, .22f, 1f);
                     continue;
                 }
                 if (!world.TryGetComponent<LootComponent>(e, out var loot)) continue;
+                if (_things != null)
+                {
+                    Color lt = dark ? Shade(Color.White, true) : Color.White;
+                    if (loot.Shape == LootShape.Carcass)
+                    {
+                        // The creature's own model on its back, a bit smaller and darker.
+                        string cg = GardenCreatureModels.GroupOf(loot.FromCreature);
+                        float s = MathHelper.Clamp(c.Radius / .6f, .5f, 1.2f) * .8f;
+                        float h = ThingHeight(cg) * s;
+                        var flip = Matrix.CreateRotationZ(MathHelper.Pi) * Matrix.CreateTranslation(0f, h / MathF.Max(.01f, s), 0f);
+                        if (DrawThing(cg, new Vector3(p.X, G(p) - h * .15f, p.Z), t.Rotation.Y, s, new GardenPose { Time = 0f }, new Color(lt.ToVector3() * .75f), 0f, flip)) continue;
+                    }
+                    else if (DrawThing(GardenCreatureModels.GroupOf(loot.Shape), p, t.Rotation.Y + e.Id * .7f, 1f, new GardenPose { Time = _time }, lt, 0f, Matrix.Identity)) continue;
+                }
                 switch (loot.Shape)
                 {
                     case LootShape.Seed:
@@ -760,8 +930,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 float bob = MathF.Sin(_time * 8f + e.Id) * .03f;
                 float ground = G(p);
                 _batch.Offset = new Vector3(0f, gc.Kind == CreatureKind.GloomMoth ? 0f : ground, 0f);
-                _batch.Shadow(new Vector3(p.X, gc.Kind == CreatureKind.GloomMoth ? ground : 0f, p.Z), (hasBrain ? c.Radius : .6f) * deadScale);
+                Shadow(new Vector3(p.X, gc.Kind == CreatureKind.GloomMoth ? ground : 0f, p.Z), (hasBrain ? c.Radius : .6f) * deadScale);
                 if (deadScale <= 0f) continue;
+                if (_things != null && DrawCreatureModel(world, e, gc, c, hasBrain, p, ground, yaw, deadScale, windup, tell, dark, emissive)) continue;
 
                 switch (gc.Kind)
                 {
@@ -860,6 +1031,70 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             }
         }
 
+        /// <summary>Footage lineup models (no gameplay).</summary>
+        private void DrawShowcase(World world)
+        {
+            foreach (var e in world.Query<GardenShowcaseComponent>())
+            {
+                var sc = world.GetComponent<GardenShowcaseComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                bool big = sc.Group == GardenCreatureModels.Ironhorn;
+                var pose = new GardenPose
+                {
+                    Time = _time + e.Id * .37f,
+                    Walk = _time * (big ? 6f : 11f) + e.Id,
+                    Stride = sc.Walk ? 1f : 0f,
+                    Windup = sc.Walk ? MathF.Max(0f, MathF.Sin(_time * 1.3f + e.Id)) : 0f,
+                    Lean = sc.Group == GardenCreatureModels.SnapBulb ? MathF.Max(0f, MathF.Sin(_time * 1.3f + e.Id)) * .45f : 0f,
+                    Flap = _time * 14f, FlapAmount = .7f,
+                };
+                float r = MathF.Max(.3f, ThingHeight(sc.Group) * (big ? .9f : .5f));
+                float lift = sc.Lift < 0f ? -(_things?.Data.Group(sc.Group)?.Bounds.Min.Y ?? 0f) : sc.Lift;
+                Shadow(p, sc.Lift > 0f ? r * .6f : r, .3f);
+                DrawThing(sc.Group, p + new Vector3(0f, lift, 0f), sc.Yaw, sc.Scale <= 0f ? 1f : sc.Scale, pose, Color.White, 0f, Matrix.Identity);
+            }
+        }
+
+        /// <summary>A creature from its code-built model, plus the tells that stay primitives (stun stars, sleep motes).</summary>
+        private bool DrawCreatureModel(World world, Entity e, GardenCreatureComponent gc, CreatureComponent c, bool hasBrain, Vector3 p, float ground, float yaw,
+            float deadScale, bool windup, float tell, bool dark, float emissive)
+        {
+            string group = GardenCreatureModels.GroupOf(gc.Kind);
+            bool moth = gc.Kind == CreatureKind.GloomMoth;
+            bool charging = hasBrain && c.Mode == CreatureMode.Charge;
+            float speed = Speed(e.Id, p);
+            var pose = new GardenPose
+            {
+                Time = _time + e.Id * .37f,
+                Walk = _time * (gc.Kind == CreatureKind.Ironhorn ? (charging ? 15f : 6f) : 13f) + e.Id,
+                Stride = gc.Dead ? 0f : MathHelper.Clamp(speed / 1.4f, 0f, 1f),
+                Windup = windup ? .65f + .35f * tell : 0f,
+                Lean = gc.Kind == CreatureKind.SnapBulb ? (windup ? .45f : hasBrain && c.Mode == CreatureMode.Recover ? -.12f : .06f) : 0f,
+                Flap = _time * (c.Asleep ? 2f : 16f) + e.Id,
+                FlapAmount = c.Asleep ? .1f : .75f,
+            };
+            Vector3 at = moth ? new Vector3(p.X, MathF.Max(ground + .3f, p.Y), p.Z) : new Vector3(p.X, ground + (charging ? MathF.Abs(MathF.Sin(_time * 20f)) * .12f : 0f), p.Z);
+            Color tint = dark && !moth ? Shade(Color.White, true) : Color.White;
+            if (windup) tint = Color.Lerp(tint, new Color(255, 110, 90), tell * .55f);
+            if (!DrawThing(group, at, yaw, deadScale, pose, tint, emissive, Matrix.Identity)) return false;
+
+            _batch.Offset = Vector3.Zero;
+            var fwd = SquadRules.Forward(yaw);
+            if (gc.Kind == CreatureKind.Ironhorn && hasBrain && c.Stunned)
+            {
+                var head = at + fwd * 1.9f + new Vector3(0f, 1.6f, 0f);
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = _time * 4f + i * MathHelper.PiOver2;
+                    _batch.Cube(head + new Vector3(MathF.Cos(a) * .9f, 0f, MathF.Sin(a) * .9f), new Vector3(.22f), new Color(255, 236, 120), a, 1f, 1f);
+                }
+            }
+            if (moth && c.Asleep && !gc.Dead)
+                for (int i = 0; i < 3; i++)
+                    _batch.Cube(at + new Vector3(MathF.Cos(_time * 3f + i * 2.1f) * .6f, .7f, MathF.Sin(_time * 3f + i * 2.1f) * .6f), new Vector3(.12f), new Color(255, 240, 150), _time, 1f, 1f);
+            return true;
+        }
+
         private void Eyes(Vector3 head, Vector3 fwd, Vector3 right, float spread, float size, Color? color = null)
         {
             var c = color ?? Color.White;
@@ -902,7 +1137,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 float hop = moving ? MathF.Abs(MathF.Sin(m.StateTime * 14f + e.Id)) * .05f : 0f;
                 bool flying = m.State == SquadState.Thrown || m.State == SquadState.Knocked;
                 float ground = G(p);
-                _batch.Shadow(new Vector3(p.X, ground + .02f, p.Z), a.Radius * (flying ? .7f : 1f), flying ? .18f : .28f);
+                Shadow(new Vector3(p.X, ground + .02f, p.Z), a.Radius * (flying ? .7f : 1f), flying ? .18f : .28f);
                 if (modelsDrawn)
                 {
                     if (m.Kind == (int)HelperKind.Fairy && GardenLight.InDarkZone(world, p))
@@ -978,13 +1213,13 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 var p = new Vector3(t.Position.X, G(t.Position), t.Position.Z);
                 bool ko = k.KnockedOut;
                 bool invuln = world.TryGetComponent<StatsComponent>(e, out var stats) && stats.IsInvulnerable && !ko;
-                if (invuln && (int)(_time * 20f) % 2 == 0) { _batch.Shadow(p, .45f); continue; }
+                if (invuln && (int)(_time * 20f) % 2 == 0) { Shadow(p, .45f); continue; }
                 float yaw = t.Rotation.Y;
                 Vector3 fwd = SquadRules.Forward(yaw), right = new Vector3(-fwd.Z, 0f, fwd.X);
                 float speed = world.TryGetComponent<ECS_Base.Mechanics.Movement3D.Components.CharacterController3DComponent>(e, out var cc) ? new Vector2(cc.Velocity.X, cc.Velocity.Z).Length() : 0f;
                 float walk = speed > .3f ? MathF.Sin(_time * 12f) : 0f;
                 Color coat = Color.Lerp(new Color(52, 92, 170), Color.White, k.HurtFlash * .7f);
-                _batch.Shadow(p, .45f, .32f);
+                Shadow(p, .45f, .32f);
                 if (ko)
                 {
                     _batch.Draw(PrimitiveShape3D.Cylinder, Matrix.CreateScale(.62f, .9f, .62f) * Matrix.CreateRotationX(MathHelper.PiOver2) * Matrix.CreateRotationY(yaw) * Matrix.CreateTranslation(p + new Vector3(0f, .3f, 0f)), coat);
@@ -1015,7 +1250,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 var p = world.GetComponent<Transform3DComponent>(e).Position;
                 _batch.Offset = Vector3.Zero;
                 _batch.Sphere(p, new Vector3(.45f), new Color(170, 210, 80), 0f, 1f, .3f);
-                _batch.Shadow(new Vector3(p.X, G(p) + .02f, p.Z), .3f, .2f);
+                Shadow(new Vector3(p.X, G(p) + .02f, p.Z), .3f, .2f);
             }
         }
 

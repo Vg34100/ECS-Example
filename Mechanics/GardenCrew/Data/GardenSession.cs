@@ -70,6 +70,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
 
         /// <summary>True the first time <paramref name="key"/> is seen this session (one-shot callouts).</summary>
         public bool FirstTime(string key) => SeenThisSession.Add(key);
+
+        /// <summary>The retro look in use: the scenario's (footage) or the setting's.</summary>
+        public GardenLookLevel Look => Scenario.LookCycle > 0f
+            ? (GardenLookLevel)((int)(Clock / Scenario.LookCycle) % 4)
+            : Scenario.Look ?? (GardenLookLevel)Math.Clamp(Settings.RetroLook, 0, 3);
     }
 
     /// <summary>
@@ -96,6 +101,12 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public int CameraZoom = -1;
         /// <summary>Footage: the last dial piece waits just north of camp (with flags:boss).</summary>
         public bool PieceNear;
+        /// <summary>look:off|light|medium|heavy (footage: overrides the setting).</summary>
+        public GardenLookLevel? Look;
+        /// <summary>lineup: every model in a row at camp (footage of the models).</summary>
+        public bool Lineup;
+        /// <summary>lookcycle:N - footage: OFF, LIGHT, MEDIUM, HEAVY for N seconds each, round and round (same shot, every look).</summary>
+        public float LookCycle;
         public string Raw = string.Empty;
         public bool Applied;
         public int AppliedDay;
@@ -155,6 +166,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                     case "cam": s.CameraYaw = F(value, 0f); break;
                     case "zoom": s.CameraZoom = (int)F(value, 1f); break;
                     case "piecenear": s.PieceNear = true; break;
+                    case "look": if (GardenLook.TryParse(value, out var look)) s.Look = look; break;
+                    case "lineup": s.Lineup = true; s.SkipTitle = true; break;
+                    case "lookcycle": s.LookCycle = F(value, 3f); break;
                 }
             }
             return s;

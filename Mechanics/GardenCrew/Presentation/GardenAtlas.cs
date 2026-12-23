@@ -21,5 +21,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             Plank = T(22), MushCap = T(23), MushStem = T(24), Clover = T(25), Hill = T(26), Hill2 = T(27), TreeCrown = T(28), Fence = T(29),
             Sky = T(30), Cloud = T(31), Skin = T(32), Straw = T(34), HatBand = T(35), Shell = T(45), Belly = T(46), BugLeg = T(47),
             Black = T(43), White = T(44), Stone = T(50), Moss = T(51), Glow = T(52), Wing = T(54);
+
+        /// <summary>Round-3 tiles painted by tools/garden-atlas-tiles.py (creatures, loot, treasures).</summary>
+        public static readonly AtlasRect Mite = T(56), MiteDark = T(57), BulbPetal = T(58), BulbMouth = T(59), Beetle = T(60), BeetleDark = T(61),
+            Grub = T(62), GrubDark = T(63), MothWing = T(64), MothFur = T(65), Iron = T(66), IronDark = T(67), Horn = T(68),
+            Acorn = T(69), AcornCap = T(70), Seed = T(71), Gold = T(72), DialFace = T(73), Silver = T(74), Glass = T(75),
+            Brass = T(76), Thread = T(77), Coin = T(78), Cocoon = T(79);
     }
 }

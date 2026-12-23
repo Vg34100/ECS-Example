@@ -93,6 +93,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                     return;
             }
             if (_mode == "menus") { Menus(input, screen); }
+            if (_mode == "still" || _mode == "lineup") return; // stand still: look comparisons, the model lineup
             Play(world, time, input);
         }
 

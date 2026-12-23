@@ -143,4 +143,16 @@ namespace ECS_Base.Mechanics.GardenCrew.Components
         public Vector2 Min, Max;
         public readonly bool Contains(Vector3 p) => p.X >= Min.X && p.X <= Max.X && p.Z >= Min.Y && p.Z <= Max.Y;
     }
+
+    /// <summary>A model on display (footage lineup only): drawn by the renderer, no gameplay.</summary>
+    public struct GardenShowcaseComponent
+    {
+        public string Group;
+        public float Yaw;
+        public float Scale;
+        /// <summary>Walk in place (legs and wings move).</summary>
+        public bool Walk;
+        /// <summary>Centered models (loot, the moth) hover at this height above the ground.</summary>
+        public float Lift;
+    }
 }
