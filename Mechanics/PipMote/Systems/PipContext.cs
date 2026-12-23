@@ -147,7 +147,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
 
     /// <summary>Route bot hook: fills Pip's intent, move presses and Mote's intent for one live frame.</summary>
     public delegate bool PipDriveHook(World world, Entity hero, ref ECS_Base.Mechanics.SideScroller.Components.SideScrollerIntentComponent intent,
-        ref ECS_Base.Mechanics.SideScroller.Components.SideScrollerMovesComponent moves, ref ECS_Base.Mechanics.Companion.Components.CompanionIntentComponent mote);
+        ref ECS_Base.Mechanics.SideScroller.Components.SideMoveIntentComponent moves, ref ECS_Base.Mechanics.Companion.Components.CompanionIntentComponent mote);
 
     /// <summary>Footage-only setup parsed from --scenario (keys joined by '/').</summary>
     public sealed class PipScenario

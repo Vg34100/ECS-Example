@@ -144,8 +144,11 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             world.AddComponent(hero, body);
             world.AddComponent(hero, new SideScrollerIntentComponent());
             world.AddComponent(hero, new SideScrollerTuningComponent(PipBadges.Apply(PipTuning.Hero, ctx.Save.BadgesEquipped)));
-            world.AddComponent(hero, new SideScrollerMovesComponent());
-            world.AddComponent(hero, new SideScrollerMoveTuningComponent(PipTuning.Moves));
+            world.AddComponent(hero, new SideMoveIntentComponent());
+            world.AddComponent(hero, new SideMoveStateComponent());
+            world.AddComponent(hero, PipTuning.Dive);
+            world.AddComponent(hero, PipTuning.Slide);
+            world.AddComponent(hero, PipTuning.Pound);
             world.AddComponent(hero, new PositionComponent { Value = new Vector2(spawnPixel.X, spawnPixel.Y) });
             world.AddComponent(hero, new ColliderComponent(new Rectangle(0, 0, PipTuning.HeroWidth, PipTuning.HeroHeight), ColliderComponent.ColliderType.Dynamic));
             int maxHealth = PipBadges.MaxHealth(ctx.Save.BadgesEquipped);

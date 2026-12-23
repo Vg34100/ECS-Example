@@ -244,18 +244,18 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             // Contact with Pip
             if (haveHero && !h.Dead && boss.State != PipBossState.Defeated && boss.State != PipBossState.Idle && heroBody.Bounds.Intersects(body.Bounds))
             {
-                var mv = world.TryGetComponent<SideScrollerMovesComponent>(hero, out var m0) ? m0 : default;
+                var mv = world.TryGetComponent<SideMoveStateComponent>(hero, out var m0) ? m0 : default;
                 bool stomp = StompRules.IsStomp(heroBody.Bounds, heroBody.Velocity.Y, h.PreviousBottom, body.Bounds, 9);
                 if (stomp && boss.State == PipBossState.Dazed)
                 {
-                    int damage = mv.IsPounding ? PipBossTuning.PoundDamage : PipBossTuning.StompDamage;
+                    int damage = mv.IsSlamming ? PipBossTuning.PoundDamage : PipBossTuning.StompDamage;
                     enemy.Health = Math.Max(0, enemy.Health - damage);
                     enemy.HurtFlash = 0.4f;
                     boss.State = PipBossState.Hurt;
                     boss.Timer = PipBossTuning.HurtTime;
                     boss.Flipped = false;
                     boss.Phase = PhaseFor(enemy.Health);
-                    if (mv.IsPounding) { SideScrollerMoves.Cancel(ref mv); world.AddComponent(hero, mv); }
+                    if (mv.IsSlamming) { SideMoves.Cancel(ref mv); world.AddComponent(hero, mv); }
                     if (damage > 1) PipWorld.Popup(world, body.Center - new Vector2(0, 30), "POUND x2", new Color(255, 220, 140));
                     heroBody.Velocity.Y = -PipTuning.StompBounceHeld;
                     heroBody.Velocity.X = heroBody.Center.X < body.Center.X ? -120f : 120f;
