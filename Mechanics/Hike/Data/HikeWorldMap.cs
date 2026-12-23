@@ -98,6 +98,30 @@ namespace ECS_Base.Mechanics.Hike.Data
             ("vent", new Point(212, 93)),
         };
 
+        /// <summary>
+        /// One char per screen (20 x 11.25 tiles, what the camera shows at zoom 2), from the generator's
+        /// screen check: ' ' unreachable, '0' nothing to do, 'c' coins only, else the main thing on it
+        /// (f campfire, n NPC, s secret or collectible, j movement challenge, e critter, l landmark or lookout).
+        /// </summary>
+        public const float ScreenTilesWide = 20f, ScreenTilesHigh = 11.25f;
+
+        public static readonly string[] Screens =
+        {
+            "        l     ",
+            "       00     ",
+            "        0ss   ",
+            "     n  0fes  ",
+            "     f0 s  f  ",
+            "     sffe 000 ",
+            "    0c00  s0s ",
+            "   0fc0c s000 ",
+            "   c0c0c cef0 ",
+            " lfcsfnfs 0 cf",
+            "fn0c00    0 00",
+            "ccfefeeccecec0",
+            "              ",
+        };
+
         public static readonly string[] Rows =
         {
             @"..............................................................................................................................................................................................................................................................................",

@@ -1,6 +1,8 @@
 # Authoring aid for HIGHPINE's world: builds the island as text rows, checks it with a coarse reachability
 # solver (gear chain, every collectible, gates closed before their gear) and writes Mechanics/Hike/Data/HikeWorldMap.cs.
-#   python tools/highpine-world.py [out.cs] [--preview preview.png]
+#   python tools/highpine-world.py [Mechanics/Hike/Data/HikeWorldMap.cs] [--check] [--preview preview.png]
+# --check (also run whenever the map is written): per-gear-stage reachability, softlocks, region coverage, and the
+# SCREEN CHECK: every reachable screen (20 x 11.25 tiles) must have something to do on it (exit code 1 otherwise).
 # Edit this file, not HikeWorldMap.cs. Legend: see HikeLegend in HikeTerrain.cs.
 import os
 import sys
@@ -9,6 +11,7 @@ W, H = 270, 140
 SEA = 118  # top row of the sea
 
 g = [['.'] * W for _ in range(H)]
+SCREENS = []    # screen classes for HikeWorldMap.Screens (filled by --check)
 spots = {}      # warp name -> (x, y) standing tile (feet on the tile below)
 regions = []    # (name, x0, y0, x1, y1) first match wins (listed most specific first)
 
@@ -737,11 +740,9 @@ def near(tiles, x, y, r=2):
     return False
 
 
-def traps(gear, segments):
+def traps(seen, edges):
     """Reachable standing spots that can't get back to any campfire (softlocks; there is no fail state)."""
     from collections import deque
-    edges = {}
-    seen = solve(spots['spawn'], gear, segments, edges)
     fires = [(x, y) for (c, x, y) in markers() if c in 'BS']
     good = deque(st for st in seen if st[0] == 's' and (st[1], st[2]) in fires)
     ok = set(good)
@@ -762,6 +763,79 @@ def region_of(x, y):
     return '?'
 
 
+SCREEN_W, SCREEN_H = 20, 11.25   # tiles one screen shows at zoom 2 (1280 x 720 / 2 / 32)
+# What counts as "something to do" on a screen, by marker char (plain coins don't count).
+THING_KINDS = {
+    'fire': 'BS',
+    'npc': NPC_CHARS,
+    'secret': 'eGKQLy',
+    'challenge': 'j',
+    'enemy': 'khmr',
+    'landmark': 'TFiw',
+}
+COIN_CHARS = 'co'
+
+
+def screen_of(x, y):
+    return int(x // SCREEN_W), int(y // SCREEN_H)
+
+
+def screen_check(tiles, got, verbose=True):
+    """Classifies every screen (SCREEN_W x SCREEN_H tiles) with reachable tiles: the kinds of things to do on it, or
+    coins only, or empty. Returns {(col, row): set of kinds} for reachable screens ('coins' / nothing for the rest)."""
+    screens = {}
+    for (x, y) in tiles:
+        screens.setdefault(screen_of(x, y), set())
+    for (c, x, y) in got:
+        sc = screen_of(x, y)
+        if sc not in screens:
+            continue
+        for kind, chars in THING_KINDS.items():
+            if c in chars:
+                screens[sc].add(kind)
+        if c in COIN_CHARS:
+            screens[sc].add('coins')
+    if verbose:
+        names = {}
+        for (x, y) in tiles:
+            names.setdefault(screen_of(x, y), {}).setdefault(region_of(x, y), 0)
+            names[screen_of(x, y)][region_of(x, y)] += 1
+        busy = [s for s, k in screens.items() if k - {'coins'}]
+        coins_only = [s for s, k in screens.items() if k == {'coins'}]
+        empty = [s for s, k in screens.items() if not k]
+        print(f'screens: {len(screens)} reachable, {len(busy)} with something to do, {len(coins_only)} coins only, '
+              f'{len(empty)} empty', file=sys.stderr)
+        for kind in THING_KINDS:
+            print(f'  {kind:10s} {sum(1 for k in screens.values() if kind in k)}', file=sys.stderr)
+        for s in sorted(coins_only + empty, key=lambda s: (s[1], s[0])):
+            x, y = int(s[0] * SCREEN_W + SCREEN_W / 2), int(s[1] * SCREEN_H + SCREEN_H / 2)
+            print(f'  {"coins" if screens[s] else "EMPTY"} screen {s} (tiles {int(s[0] * SCREEN_W)}-{int((s[0] + 1) * SCREEN_W) - 1}, '
+                  f'{int(s[1] * SCREEN_H)}-{int((s[1] + 1) * SCREEN_H) - 1}) {max(names[s], key=names[s].get)}', file=sys.stderr)
+    return screens
+
+
+def screen_rows(screens):
+    """One char per screen for HikeWorldMap.Screens: ' ' unreachable, '0' empty, 'c' coins only, else the first
+    kind letter in THING_KINDS order (f fire, n npc, s secret, j challenge, e enemy, l landmark)."""
+    cols, rows = int(-(-W // SCREEN_W)), int(-(-H // SCREEN_H))
+    letter = {'fire': 'f', 'npc': 'n', 'secret': 's', 'challenge': 'j', 'enemy': 'e', 'landmark': 'l'}
+    out = []
+    for r in range(rows):
+        line = ''
+        for c in range(cols):
+            k = screens.get((c, r))
+            if k is None:
+                line += ' '
+            elif not k:
+                line += '0'
+            elif k == {'coins'}:
+                line += 'c'
+            else:
+                line += next(letter[n] for n in THING_KINDS if n in k)
+        out.append(line)
+    return out
+
+
 def check():
     sx, sy = spots['spawn']
     stages = [
@@ -777,12 +851,22 @@ def check():
     marks = markers()
     result = {}
     for name, gear, seg in stages:
-        tiles = reachable_tiles(solve((sx, sy), gear, seg))
+        edges = {}
+        seen = solve((sx, sy), gear, seg, edges)
+        tiles = reachable_tiles(seen)
         got = [m for m in marks if (near(tiles, m[1], m[2]) if m[0] in 'com' else near_row(tiles, m[1], m[2]))]
+        bad = traps(seen, edges) if name in TRAP_STAGES else None
         result[name] = (tiles, got)
         coins_got = sum(1 for m in got if m[0] in 'co')
-        print(f'{name:22s} tiles {len(tiles):5d}  markers {len(got)}/{len(marks)}  coins {coins_got}', file=sys.stderr)
+        print(f'{name:22s} tiles {len(tiles):5d}  markers {len(got)}/{len(marks)}  coins {coins_got}'
+              + (f'  traps {len(bad)} {bad[:10]}' if bad is not None else ''), file=sys.stderr)
+        if bad:
+            PROBLEMS.append(f'{len(bad)} softlock spots with {name}: {bad[:10]}')
     return result, marks
+
+
+TRAP_STAGES = ('start', 'claws', 'claws+cape', 'claws+cape+boots', 'all 5 seg')
+PROBLEMS = []
 
 # =====================================================================================================================
 # Output helpers
@@ -840,6 +924,19 @@ def write_cs(path):
         lines.append(f'            ("{k}", new Point({x}, {y})),')
     lines.append('        };')
     lines.append('')
+    lines.append(f'        /// <summary>')
+    lines.append(f'        /// One char per screen ({SCREEN_W} x {SCREEN_H} tiles, what the camera shows at zoom 2), from the generator\'s')
+    lines.append(f'        /// screen check: \' \' unreachable, \'0\' nothing to do, \'c\' coins only, else the main thing on it')
+    lines.append(f'        /// (f campfire, n NPC, s secret or collectible, j movement challenge, e critter, l landmark or lookout).')
+    lines.append(f'        /// </summary>')
+    lines.append(f'        public const float ScreenTilesWide = {SCREEN_W}f, ScreenTilesHigh = {SCREEN_H}f;')
+    lines.append('')
+    lines.append('        public static readonly string[] Screens =')
+    lines.append('        {')
+    for r in SCREENS:
+        lines.append('            "' + r + '",')
+    lines.append('        };')
+    lines.append('')
     lines.append('        public static readonly string[] Rows =')
     lines.append('        {')
     for y in range(H):
@@ -854,19 +951,18 @@ def write_cs(path):
 if __name__ == '__main__':
     args = sys.argv[1:]
     res = None
-    if '--check' in args:
+    writing = any(not a.startswith('--') and ':' not in a and ',' not in a and not a.endswith('.png') for a in args)
+    if '--check' in args or writing:
+        # Writing the map always runs the whole check (a map that fails it is still written, but the exit code is 1).
         res, marks = check()
-        args.remove('--check')
+        if '--check' in args:
+            args.remove('--check')
         def show(stage, chars):
             tiles, got = res[stage]
             names = [k for k, v in spots.items() if near(tiles, v[0], v[1])]
             print(stage, 'markers', ''.join(sorted(set(m[0] for m in got if m[0] in chars))), file=sys.stderr)
         for st in res:
             show(st, 'GKQFTL' + NPC_CHARS + 'Bey')
-        for gear, seg in ((set(), 2), ({'claws'}, 2), ({'claws', 'cape'}, 2), ({'claws', 'cape', 'boots'}, 3),
-                          ({'claws', 'cape', 'boots', 'goggles', 'charm'}, 5)):
-            bad = traps(gear, seg)
-            print('traps', sorted(gear), len(bad), bad[:12], file=sys.stderr)
         for m in marks:
             if m[0] in 'eyLKGQTF' + NPC_CHARS + 'B':
                 first = next((st for st in res if m in res[st][1]), None)
@@ -875,6 +971,15 @@ if __name__ == '__main__':
         print('reachable tiles outside every region:', len(uncovered), uncovered, file=sys.stderr)
         missing = [m for m in marks if m not in res['all 9 seg'][1] and m[0] != 'm']
         print('unreachable with everything:', missing, file=sys.stderr)
+        if missing:
+            PROBLEMS.append(f'unreachable markers: {missing}')
+        if uncovered:
+            PROBLEMS.append(f'{len(uncovered)} reachable tiles outside every region')
+        screens = screen_check(*res['all 9 seg'])
+        SCREENS[:] = screen_rows(screens)
+        empty = sorted(sc for sc, k in screens.items() if not k)
+        if empty:
+            PROBLEMS.append(f'{len(empty)} reachable screens with nothing on them: {empty}')
     if '--trace' in args:
         i = args.index('--trace')
         stage, tx, ty = args[i + 1].split(':')
@@ -896,3 +1001,8 @@ if __name__ == '__main__':
     if args:
         write_cs(args[0])
         print('wrote', args[0], file=sys.stderr)
+    if PROBLEMS:
+        print('CHECK FAILED:', file=sys.stderr)
+        for p in PROBLEMS:
+            print('  ' + p, file=sys.stderr)
+        sys.exit(1)

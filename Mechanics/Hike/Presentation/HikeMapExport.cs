@@ -25,10 +25,66 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             string whole = Path.Combine(directory, "highpine-map.png");
             PngWriter.Write(map, whole);
 
+            string screens = Path.Combine(directory, "highpine-screens.png");
+            PngWriter.Write(DrawScreens(terrain, map), screens);
+
             ScreenRectangle(map, terrain);
             string scaled = Path.Combine(directory, "highpine-map-screen.png");
             PngWriter.Write(map, scaled);
-            return new[] { whole, scaled };
+            return new[] { whole, scaled, screens };
+        }
+
+        /// <summary>Screen counts from the generator's screen check (<see cref="HikeWorldMap.Screens"/>).</summary>
+        public static (int Reachable, int Busy, int CoinsOnly, int Empty) ScreenCounts()
+        {
+            int reach = 0, busy = 0, coins = 0, empty = 0;
+            foreach (var row in HikeWorldMap.Screens)
+                foreach (char c in row)
+                {
+                    if (c == ' ') continue;
+                    reach++;
+                    if (c == '0') empty++;
+                    else if (c == 'c') coins++;
+                    else busy++;
+                }
+            return (reach, busy, coins, empty);
+        }
+
+        /// <summary>
+        /// The map with one box per screen (what the camera shows at zoom 2): green = something to do, yellow = coins
+        /// only, red = nothing, dark = can't be reached. The letter in the corner is the main thing on the screen.
+        /// </summary>
+        public static CpuImage DrawScreens(HikeTerrain t, CpuImage map = null)
+        {
+            const int header = 64;
+            map ??= Draw(t);
+            var img = new CpuImage(map.Width, map.Height, Color.Black);
+            img.Paste(map, 0, 0);
+            img.FillRect(0, 0, img.Width, header, new Color(20, 26, 36));
+            float sw = HikeWorldMap.ScreenTilesWide * Scale, sh = HikeWorldMap.ScreenTilesHigh * Scale;
+            for (int r = 0; r < HikeWorldMap.Screens.Length; r++)
+                for (int c = 0; c < HikeWorldMap.Screens[r].Length; c++)
+                {
+                    char k = HikeWorldMap.Screens[r][c];
+                    var tint = k switch
+                    {
+                        ' ' => new Color(10, 12, 20, 150),
+                        '0' => new Color(230, 50, 60, 110),
+                        'c' => new Color(240, 190, 40, 100),
+                        _ => new Color(60, 200, 110, 70),
+                    };
+                    int x0 = (int)(c * sw), y0 = (int)(r * sh) + header, x1 = (int)((c + 1) * sw), y1 = (int)((r + 1) * sh) + header;
+                    for (int y = y0; y < Math.Min(y1, img.Height); y++)
+                        for (int x = x0; x < Math.Min(x1, img.Width); x++) img.Blend(x, y, tint);
+                    img.Frame(x0, y0, x1 - x0, y1 - y0, 1, new Color(230, 236, 250, 120));
+                    if (k != ' ' && k != '0' && k != 'c') img.Text(k.ToString().ToUpperInvariant(), x0 + 4, y0 + 4, 2, Color.White, new Color(0, 0, 0, 160));
+                }
+            var (reach, busy, coins, empty) = ScreenCounts();
+            img.Text($"HIGHPINE  1 BOX = 1 SCREEN  {reach} REACHABLE  GREEN {busy} SOMETHING TO DO  YELLOW {coins} COINS ONLY  RED {empty} EMPTY",
+                16, 14, 3, new Color(255, 236, 190), new Color(0, 0, 0, 150));
+            img.Text("LETTER = MAIN THING: F CAMPFIRE  N NPC  S SECRET OR COLLECTIBLE  J MOVEMENT CHALLENGE  E CRITTER  L LANDMARK OR LOOKOUT",
+                16, 44, 1, Color.White);
+            return img;
         }
 
         public static CpuImage Draw(HikeTerrain t)
