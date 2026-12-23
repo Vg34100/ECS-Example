@@ -53,7 +53,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             t = Vector3.Lerp(Vector3.One, t, look.RegionTint);
             // Big low-frequency patches: sunny yellow-green against deep cool green (the lawn never reads as one color).
             float n = TerrainBuilder.ValueNoise(x / 16f, z / 16f, 31) * .7f + TerrainBuilder.ValueNoise(x / 6f, z / 6f, 32) * .3f;
-            var patch = Vector3.Lerp(new Vector3(.86f, .95f, .9f), new Vector3(1.07f, 1.03f, .84f), Math.Clamp(n * .5f + .5f, 0f, 1f));
+            var patch = Vector3.Lerp(new Vector3(.8f, .92f, .86f), new Vector3(1.1f, 1.05f, .8f), Math.Clamp(n * .5f + .5f, 0f, 1f));
             return t * Vector3.Lerp(Vector3.One, patch, look.Patches);
         }
 
