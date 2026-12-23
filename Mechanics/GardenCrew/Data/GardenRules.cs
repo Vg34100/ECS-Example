@@ -54,6 +54,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public const float LockOnRange = 14f;
         public const float CameraClearance = .9f;
 
+        /// <summary>Follow camera: swings behind the keeper while walking (fraction per second, delay, min speed, hold after Q/E).</summary>
+        public const float CameraFollowRate = .9f, CameraFollowDelay = .6f, CameraFollowMinSpeed = 1.5f, CameraFollowManualHold = 1.6f;
+
         public static ECS_Base.Mechanics.Camera3D.Components.ThirdPersonRigComponent CameraRig()
         {
             var rig = ECS_Base.Mechanics.Camera3D.Components.ThirdPersonRigComponent.Create(
@@ -62,6 +65,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
             rig.LockFraming = .45f;
             rig.LockYawFollow = 1.6f;
             rig.LockZoomPerMeter = .3f;
+            rig.AutoFollowRate = CameraFollowRate;
+            rig.AutoFollowDelay = CameraFollowDelay;
+            rig.AutoFollowMinSpeed = CameraFollowMinSpeed;
+            rig.AutoFollowManualHold = CameraFollowManualHold;
             return rig;
         }
 

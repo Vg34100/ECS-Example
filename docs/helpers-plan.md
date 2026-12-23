@@ -98,3 +98,49 @@ GameShell (ShellMenu), Tutorial, InputBindings, SafeSaveFile, HitStop, WorldRand
 - `Rendering3D/ObjModel*`: OBJ + MTL loader split by group/object into parts (bounds per part for pivots),
   per-device cache, IDisposable; `MeshBatch3D` (textured, lit, fogged, tint/flash/alpha); `LowPolyBuilder`
   (ellipsoid, prism, leaf, box, quad into one static vertex list with atlas UVs) for props.
+
+# Round 3 (2026-12-22): retro look, follow camera, every creature and loot modeled
+
+## User notes (round 2 trailer)
+"can you find me a few reference examples of what other 'retro looking style 3d games' look like? i like it a bit
+better, but something still feels a bit off, maybe its missing some post processing?"
+Picks: CAMERA = slowly swing behind you while you walk; MODELS = IRONHORN, the creatures and the loot in the same
+low-poly style; MAP = show everything faded (kept as it is).
+References seen: Corn Kidz 64, Toree 3D, Pseudoregalia, Super Kiwi 64 (its mushroom garden is the closest scene), Lunistice.
+
+## What was off (our frame vs the references)
+Ours: full resolution, one flat bright green everywhere, no fog to speak of, no shading variation (every terrain quad
+one color, props lit the same top to bottom), sharp. Theirs: a low-resolution frame scaled up with hard pixels, soft
+(bilinear) textures inside it, deep shading baked into the geometry (dark crevices, dark bases, light tops), darker and
+warmer greens with big color patches, distance fog in the sky color, sometimes a reduced palette with dithering.
+
+## What changes and why
+1. **Retro render.** The 3D scene is drawn into a low-resolution target (about 240 lines, whole-pixel scale) and scaled up
+   with nearest filtering; the HUD stays sharp at full resolution. Textures keep N64-style bilinear filtering (soft
+   texels inside hard frame pixels): the atlas was painted for that look and the closest references (Super Kiwi 64,
+   Corn Kidz 64) are N64 homages; PS1 point sampling would fight the painted gradients. Optional ordered dither and
+   color-depth reduction, contrast and saturation run as a CPU pass on the small frame (no shader, works everywhere).
+   Distance fog in the sky color. Three strengths (LIGHT / MEDIUM / HEAVY) + OFF as data; scenario key `look:`, and a
+   RETRO LOOK row in Settings.
+2. **Baked shading.** Terrain vertex colors get ambient occlusion from the height field (horizon + cavity: dark at slope
+   bottoms, ditch and pond banks, under terraces), slow color patches and a tint per region (warmer rockery, cooler
+   pond banks, dusty shed yard). Props get a dark-to-light gradient from their base up plus the terrain occlusion where
+   they stand. The atlas is graded per look (muted, warmer). Sun stronger, ambient darker.
+3. **Follow camera.** The third-person rig slowly swings behind the keeper while walking (after a short delay, never
+   while turning by hand, locked on or standing still, never when walking toward the camera). Q/E and C still work.
+4. **Models.** IRONHORN, the five creatures, carcasses, cocoons, food (seed, berry, acorn, twig) and the six
+   treasures incl. dial pieces as low-poly models built with LowPolyBuilder from the same atlas (new tiles appended by
+   `tools/garden-atlas-tiles.py`), animated per part in code like the four characters. No atlas = primitives.
+5. **Rough spot: shadows clipping on slopes.** Blob shadows become terrain-hugging decals (a small disc mesh that
+   follows the ground) instead of flat discs that sink into slopes.
+
+## Shared pieces reused
+PostProcessStack/Profile (HIGHPINE's), MeshBatch3D, LowPolyBuilder, ModelCache3D, Terrain3D, ThirdPersonRig, Playtest.
+
+## New generic pieces (no game references)
+- `Rendering/PostProcess`: `SceneLines` (fixed line count, whole-pixel scale), depth buffer option for 3D scenes,
+  `PostProcessColor` (CPU pass: contrast, saturation, ordered 4x4 dither, color levels). HIGHPINE's profiles are unchanged.
+- `Terrain3D/Presentation/TerrainShading` (per-sample occlusion from a height field) and `TerrainDecal` (ground-hugging
+  disc mesh); `TerrainMeshBuilder` takes an optional per-corner color.
+- `Rendering3D/LowPolyBuilder`: vertex shading pass; `PartModel3D` (named parts with pivots built from LowPolyBuilder).
+- `Camera3D/ThirdPersonRig`: auto-follow (delay, rate, min speed, manual-turn hold, off while locked).

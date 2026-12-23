@@ -36,6 +36,22 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
         /// <summary>Scales every light glow (0 = no glows).</summary>
         public float GlowStrength = 1f;
 
+        /// <summary>
+        /// When above 0: draw the scene at about this many lines instead of <see cref="PixelScale"/> (whole output pixels
+        /// per scene pixel, so 1080 output lines and 240 asked = 4x = 270 lines).
+        /// </summary>
+        public int SceneLines;
+
+        /// <summary>CPU color pass on the small scene (see <see cref="PostProcessColor"/>): 1 = unchanged.</summary>
+        public float Contrast = 1f, Saturation = 1f;
+        /// <summary>Levels per color channel (0 = full 8-bit color; 32 = 5 bits like a 16-bit frame buffer).</summary>
+        public int ColorLevels;
+        /// <summary>Ordered (4x4 Bayer) dither strength, in color-level steps (0 = off, 1 = one full step).</summary>
+        public float Dither;
+
+        /// <summary>True when the CPU color pass has anything to do.</summary>
+        public bool NeedsColorPass => ColorLevels > 1 || MathF.Abs(Contrast - 1f) > .001f || MathF.Abs(Saturation - 1f) > .001f;
+
         /// <summary>A color after haze for a layer at <paramref name="depth"/> (0 near .. 1 far).</summary>
         public Color Haze(Color color, float depth)
         {
@@ -64,6 +80,11 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
                 VignetteStrength = MathHelper.Lerp(a.VignetteStrength, b.VignetteStrength, t),
                 VignetteStart = MathHelper.Lerp(a.VignetteStart, b.VignetteStart, t),
                 GlowStrength = MathHelper.Lerp(a.GlowStrength, b.GlowStrength, t),
+                SceneLines = t < .5f ? a.SceneLines : b.SceneLines,
+                Contrast = MathHelper.Lerp(a.Contrast, b.Contrast, t),
+                Saturation = MathHelper.Lerp(a.Saturation, b.Saturation, t),
+                ColorLevels = t < .5f ? a.ColorLevels : b.ColorLevels,
+                Dither = MathHelper.Lerp(a.Dither, b.Dither, t),
             };
         }
 

@@ -8,7 +8,7 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.GardenCrew.Presentation
 {
     /// <summary>What a model part does when the character moves.</summary>
-    public enum GardenPartRole { Body, Leg, Arm, Foot, Wing, Antenna, Flag, Lantern }
+    public enum GardenPartRole { Body, Leg, Arm, Foot, Wing, Antenna, Flag, Lantern, Head, Mandible, Jaw, Stem, Segment, Mouth }
 
     /// <summary>One drawable part of a character with its animation role and pivot (model space, meters).</summary>
     public sealed class GardenRigPart
@@ -32,6 +32,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         public float Time;
         /// <summary>Keeper: right arm raised (whistle) / swung forward (throw), 0..1.</summary>
         public float ArmUp, Throw;
+        /// <summary>Creatures: wind-up tell 0..1 (jaws gape, head drops) and the snap bulb's lean (radians, + = forward).</summary>
+        public float Windup, Lean;
     }
 
     /// <summary>

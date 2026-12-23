@@ -44,6 +44,7 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 rig.YawTarget = cam.Yaw + MathHelper.WrapAngle(tt.Rotation.Y - cam.Yaw);
                 rig.RecenterRequested = false;
             }
+            else AutoFollow(ref rig, tt.Position, dt);
 
             // Lock-on: lean the look point toward the locked entity and swing round to keep it ahead.
             Vector3 lockPos = anchor;
@@ -97,6 +98,25 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
             }
             cam.Target = focus + shake;
             cam.Position = position + shake;
+        }
+
+        /// <summary>Swings the yaw target slowly behind the target's motion (see <see cref="ThirdPersonRigComponent.AutoFollowRate"/>).</summary>
+        public static void AutoFollow(ref ThirdPersonRigComponent rig, Vector3 target, float dt)
+        {
+            if (rig.AutoFollowRate <= 0f || dt <= 0f) return;
+            Vector3 move = rig.HasLastTarget ? target - rig.LastTargetPosition : Vector3.Zero;
+            move.Y = 0f;
+            rig.LastTargetPosition = target;
+            rig.HasLastTarget = true;
+            rig.ManualTurnTimer = MathF.Max(0f, rig.ManualTurnTimer - dt);
+            float speed = move.Length() / dt;
+            bool walking = speed >= rig.AutoFollowMinSpeed && speed < 60f; // a jump of 1 m+ per frame is a teleport
+            rig.AutoFollowWalk = walking ? rig.AutoFollowWalk + dt : 0f;
+            if (!walking || rig.AutoFollowWalk < rig.AutoFollowDelay || rig.ManualTurnTimer > 0f || rig.LockTargetId >= 0) return;
+            float want = MathF.Atan2(-move.X, -move.Z);
+            float diff = MathHelper.WrapAngle(want - rig.YawTarget);
+            if (MathF.Abs(diff) > rig.AutoFollowMaxAngle) return;
+            rig.YawTarget += diff * (1f - MathF.Exp(-rig.AutoFollowRate * dt));
         }
 
         private static bool Use(Vector3 p, out Vector3 o) { o = p; return true; }
