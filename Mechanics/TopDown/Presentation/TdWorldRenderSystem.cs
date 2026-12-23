@@ -45,6 +45,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             var view = ViewRect(world);
             DrawTiles(session, view);
             DrawGimmickGround(world, session);
+            DrawBossGroundTells(world);
             DrawProps(world, session);
             DrawPickups(world);
             DrawSeeds(world);
@@ -83,6 +84,12 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 Floor = new Color(60, 88, 80), FloorDot = new Color(70, 100, 90), Path = new Color(84, 110, 96),
                 Wall = new Color(50, 70, 76), WallTop = new Color(76, 104, 108), WallDark = new Color(26, 38, 44),
                 Water = new Color(46, 96, 90), Accent = new Color(170, 220, 140),
+            },
+            TdTheme.Mill => new Palette
+            {
+                Floor = new Color(92, 96, 104), FloorDot = new Color(104, 108, 116), Path = new Color(120, 110, 92),
+                Wall = new Color(96, 78, 60), WallTop = new Color(128, 104, 78), WallDark = new Color(52, 42, 34),
+                Water = new Color(52, 92, 130), Accent = new Color(210, 200, 170),
             },
             TdTheme.Interior => new Palette
             {
@@ -354,7 +361,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 _p.Rect(x, y + 10, 16, 6, pal.WallDark);
                 _p.Rect(x, y + 10, 16, 1, TdPaint.Shade(pal.WallDark, 1.3f));
             }
-            if (session.Area.Theme == TdTheme.Cellar || session.Area.Theme == TdTheme.Interior)
+            if (session.Area.Theme == TdTheme.Cellar || session.Area.Theme == TdTheme.Interior || session.Area.Theme == TdTheme.Mill)
             {
                 // bricks
                 for (int row = 0; row < (openBelow ? 2 : 4); row++)
@@ -452,6 +459,19 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 case "glints":
                     _p.Diamond(c, 3, 5, new Color(255, 220, 110));
                     break;
+                case "heft": // a charm: half feather, half stone
+                    _p.Disc(c, 4.5f, new Color(150, 150, 160));
+                    _p.Rect(c.X, c.Y - 4, 4, 8, new Color(235, 245, 255));
+                    _p.Rect(c.X - 1, c.Y - 7, 2, 3, new Color(200, 170, 90));
+                    break;
+                case "swap":
+                    _p.Line(c + new Vector2(-4, 5), c + new Vector2(3, -4), new Color(150, 110, 70), 2);
+                    _p.Disc(c + new Vector2(3, -4), 2.5f, new Color(200, 170, 255));
+                    break;
+                case "bind":
+                    _p.Ring(c, 4f, new Color(110, 200, 90), 2f, 12);
+                    _p.Rect(c.X + 2, c.Y + 2, 3, 3, new Color(70, 140, 60));
+                    break;
             }
         }
 
@@ -531,6 +551,9 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                     case TdEnemyKind.Beetle:
                     case TdEnemyKind.BrambleBeetle:
                         DrawBeetle(world, e, enemy, c, r, body, tell);
+                        break;
+                    case TdEnemyKind.Grindback:
+                        DrawGrindback(world, e, c, r, body, tell);
                         break;
                     case TdEnemyKind.Spitter:
                     {
@@ -665,6 +688,49 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 _p.Rect(c.X + f.X * 4 + 1, c.Y + f.Y * 4 - 2, 2, 2, new Color(255, 80, 60));
             }
             if (tell > 0f) _p.Ring(c, rx + 4f + MathF.Sin(_time * 20f) * 1.5f, new Color(255, 90, 60) * 0.7f);
+        }
+
+        /// <summary>GRINDBACK: a millstone shell on legs (grooves turn while it rams); flipped, the soft underside shows.</summary>
+        private void DrawGrindback(World world, Entity e, Vector2 c, Rectangle r, Color body, float tell)
+        {
+            var boss = world.TryGetComponent<TdBossComponent>(e, out var b) ? b : default;
+            var f = world.TryGetComponent<FrontGuardComponent>(e, out var guard) ? guard.Facing : Vector2.UnitY;
+            float rx = r.Width / 2f, ry = r.Height / 2f;
+            Shadow(c + new Vector2(0, ry - 4), r.Width);
+            if (boss.State == TdBossState.Stunned)
+            {
+                _p.Ellipse(c, rx, ry, TdPaint.Shade(body, 0.55f));
+                _p.Ellipse(c, rx * 0.72f, ry * 0.68f, new Color(220, 180, 150));
+                for (int i = 0; i < 4; i++)
+                {
+                    float wig = MathF.Sin(_time * 22f + i) * 2f;
+                    _p.Rect(c.X - rx * 0.7f + i * rx * 0.45f, c.Y - ry - 3 + wig, 2, 4, new Color(60, 50, 44));
+                }
+                return;
+            }
+            float lift = tell > 0f ? 2f : 0f;
+            var at = c - new Vector2(0, lift);
+            for (int i = 0; i < 4; i++) // legs
+            {
+                float step = MathF.Sin(_time * (boss.State == TdBossState.Charge ? 30f : 10f) + i * 1.6f) * 1.5f;
+                _p.Rect(at.X - rx + 2 + i * (rx * 2 - 6) / 3f, at.Y + ry - 3 + step, 3, 4, new Color(60, 54, 50));
+            }
+            _p.Ellipse(at, rx, ry, body);
+            _p.Ellipse(at, rx * 0.68f, ry * 0.62f, TdPaint.Shade(body, 0.86f));
+            float spin = boss.State == TdBossState.Charge ? _time * 14f : _time * 1.5f;
+            for (int i = 0; i < 6; i++) // grooves
+            {
+                float a = spin + i * MathHelper.Pi / 3f;
+                var d = new Vector2(MathF.Cos(a) * rx * 0.62f, MathF.Sin(a) * ry * 0.58f);
+                _p.Line(at + d * 0.3f, at + d, TdPaint.Shade(body, 0.6f));
+            }
+            _p.Disc(at, 3f, new Color(50, 46, 44));
+            var side = new Vector2(-f.Y, f.X);
+            _p.Line(at + f * rx * 0.8f + side * 4f, at + f * (rx + 7f) + side * 5f, new Color(210, 205, 190), 3f);
+            _p.Line(at + f * rx * 0.8f - side * 4f, at + f * (rx + 7f) - side * 5f, new Color(210, 205, 190), 3f);
+            _p.Rect(at.X + f.X * 6 - 3, at.Y + f.Y * 6 - 2, 2, 2, new Color(255, 200, 80));
+            _p.Rect(at.X + f.X * 6 + 1, at.Y + f.Y * 6 - 2, 2, 2, new Color(255, 200, 80));
+            if (tell > 0f || boss.State == TdBossState.Windup) _p.Ring(at, rx + 4f + MathF.Sin(_time * 20f) * 1.5f, new Color(255, 90, 60) * 0.7f);
         }
 
         private void DrawMoth(World world, Entity e, Vector2 c, Rectangle r, Color body)

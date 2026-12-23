@@ -13,7 +13,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     /// Footage setup from <c>--scenario</c> (keys split by '/', values use '+' and '@' because cmd splits on ; , =):
     ///   title              stay on the title screen (the bot picks NEW GAME)
     ///   area:ow|d1|d2|...  start area          room:X@Y     room in it       at:X@Y   local tile in the room
-    ///   items:seeds+boots+hook   hearts:N   hp:N (half hearts)   glints:N   seeds:N   keys:N   greatkey   stones:N
+    ///   items:seeds+boots+hook(+heft+swap+bind: dungeon tools, the first is equipped)   hearts:N   hp:N (half hearts)   glints:N   seeds:N   keys:N   greatkey   stones:N
     ///   tutorial           keep the first-minutes tutorial (off otherwise)
     ///   flag:name          set a save flag (repeatable, e.g. flag:talked:elder needs no '@')
     ///   tile:X@Y           global tile of the area (open overworld)     time:N   play time so far, in minutes
@@ -99,6 +99,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             if (Items.Contains("seeds")) { save.HasSeeds = true; save.Seeds = TdTuning.SeedsStart; }
             if (Items.Contains("boots")) save.HasBoots = true;
             if (Items.Contains("hook")) save.HasHook = true;
+            foreach (var tool in new[] { "heft", "swap", "bind" })
+                if (Items.Contains(tool)) { save.Tools.Add(tool); save.EquippedTool ??= tool; }
             if (Hearts > 0) save.Hearts = Hearts;
             save.Health = Health > 0 ? Math.Min(Health, save.MaxHealth) : save.MaxHealth;
             if (Glints >= 0) save.Glints = Glints;

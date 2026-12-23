@@ -180,6 +180,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         public static void EnterRoom(World world, TdSession session, Point room)
         {
             DespawnRoom(world);
+            TdBossSystem.EndGust(session); // a boss gust never outlives its room
             if (TdLog.Enabled) Console.WriteLine($"[thornvale] room {session.Area?.Id} {room.X},{room.Y}");
             session.Room = room;
             session.ActiveRect = TdSession.RoomRect(room);

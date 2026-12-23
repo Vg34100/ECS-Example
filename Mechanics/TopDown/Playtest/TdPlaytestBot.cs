@@ -525,6 +525,32 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             if (time - _lastPress > 0.3f) { input.Tap(Keys.J); _lastPress = time; }
         }
 
+        /// <summary>
+        /// GRINDBACK: take the first ram in FEATHER (it throws you, for the footage), then turn to STONE and stand on the
+        /// ram line; when it flips, walk up and swing until it rights itself.
+        /// </summary>
+        private void Grindback(World world, TdSession session, Entity player, TdPlayerComponent pc, Entity boss, TdBossComponent b, Vector2 bc, Vector2 me,
+            BotInput input, float dt, float time)
+        {
+            bool stone = Gimmicks.TdGimmickSystem.IsStone(world);
+            if (pc.HurtFlash > 0f) _grindHit = true;
+            bool wantStone = _grindHit || _stepTime > 14f;
+            Vector2 to = bc - me;
+            if (b.State == TdBossState.Stunned)
+            {
+                if (to.Length() > 20f) WalkTo(world, session, me, bc, input, dt);
+                else { FaceToward(input, to); if (time - _lastPress > 0.28f) { input.Tap(Keys.J); _lastPress = time; } }
+                return;
+            }
+            if (stone != wantStone && pc.Action == TdPlayerAction.Free && time - _lastPress > 0.5f) { input.Tap(Keys.I); _lastPress = time; return; }
+            // Hold a spot in the open middle of the room (away from the pits), facing the boss.
+            var room = TdSession.RoomRect(session.Room);
+            var spot = new Vector2(room.Center.X + (bc.X < room.Center.X ? 40f : -40f), room.Top + 56f);
+            if (Vector2.Distance(me, spot) > 6f && b.State != TdBossState.Charge) WalkTo(world, session, me, spot, input, dt);
+        }
+
+        private bool _grindHit;
+
         private void Strafe(BotInput input, float dt)
         {
             _strafeTimer -= dt;
@@ -534,6 +560,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
 
         private void Boss(World world, TdSession session, Entity player, TdPlayerComponent pc, BotInput input, float dt, float time)
         {
+            // (GRINDBACK is handled in its own method below.)
             Vector2 me = TdQuery.Center(world, player);
             Entity boss = null;
             foreach (var e in world.Query<TdBossComponent>()) { boss = e; break; }
@@ -543,6 +570,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             Vector2 bc = TdQuery.Center(world, boss);
             Vector2 to = bc - me;
             float dist = to.Length();
+            if (enemy.Kind == TdEnemyKind.Grindback) { Grindback(world, session, player, pc, boss, b, bc, me, input, dt, time); return; }
             if (enemy.Kind == TdEnemyKind.BrambleBeetle)
             {
                 switch (b.State)

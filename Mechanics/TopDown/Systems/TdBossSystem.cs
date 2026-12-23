@@ -65,6 +65,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 }
 
                 if (enemy.Kind == TdEnemyKind.BrambleBeetle) Beetle(world, session, e, ref boss, ref enemy, ref velocity, center, toPlayer, angry, deltaTime);
+                else if (enemy.Kind == TdEnemyKind.Grindback) Grindback(world, session, e, player, ref boss, ref enemy, ref velocity, center, toPlayer, angry, deltaTime);
                 else Moth(world, session, e, ref boss, ref enemy, ref velocity, center, target, toPlayer, angry, deltaTime);
 
                 if (boss.State == TdBossState.Dead)
@@ -78,7 +79,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                         TdActions.Burst(world, at, TdFxKind.Puff, new Color(240, 230, 210), 6, 60f, 0.4f, 3f);
                         TdSounds.Play(TdSounds.Blast, 0.4f, 0.3f);
                     }
-                    if (boss.Timer <= 0f) { Defeat(world, session, e, center); continue; }
+                    if (boss.Timer <= 0f) { EndGust(session); Defeat(world, session, e, center); continue; }
                 }
 
                 world.AddComponent(e, boss);
@@ -158,6 +159,128 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             body.BounceOnWalls = false;
             world.AddComponent(e, guard);
             world.AddComponent(e, body);
+        }
+
+        // ------------------------------------------------------------------ GRINDBACK (round 3, THE MILLRACE)
+
+        /// <summary>
+        /// A millstone beetle. Its rams rebound off walls without stunning it; it only flips when it rams the hero standing
+        /// in STONE (HEFT CHARM). Phase 2: two rams in a row, and gusts sweep the room toward the pits (feather is blown,
+        /// stone holds).
+        /// </summary>
+        private static void Grindback(World world, TdSession session, Entity e, Entity player, ref TdBossComponent boss, ref TdEnemyComponent enemy,
+            ref VelocityComponent velocity, Vector2 center, Vector2 toPlayer, bool angry, float dt)
+        {
+            var guard = world.GetComponent<FrontGuardComponent>(e);
+            var body = world.GetComponent<TdBodyComponent>(e);
+            enemy.ContactDamage = 2;
+            if (angry && boss.State != TdBossState.Intro && boss.State != TdBossState.Dead) UpdateGust(world, session, ref boss, dt);
+            switch (boss.State)
+            {
+                case TdBossState.Intro:
+                    velocity.Value = Vector2.Zero;
+                    guard.Facing = toPlayer;
+                    enemy.ContactDamage = 0;
+                    if (boss.Timer <= 0f) { boss.State = TdBossState.Roam; boss.Timer = TdBossTuning.GrindRoam; TdSounds.Play(TdSounds.Roar, 1f, -0.4f); CameraShakeSystem.TriggerShake(world, 0.4f); }
+                    break;
+                case TdBossState.Roam:
+                    guard.Facing = FrontGuardSystem.RotateToward(guard.Facing, toPlayer, 2.2f * dt);
+                    velocity.Value = guard.Facing * 22f;
+                    if (boss.Timer <= 0f)
+                    {
+                        boss.State = TdBossState.Windup;
+                        boss.Timer = TdBossTuning.GrindWindup;
+                        boss.ChargesLeft = angry ? TdBossTuning.GrindChargesAngry : TdBossTuning.GrindCharges;
+                    }
+                    break;
+                case TdBossState.Windup:
+                    velocity.Value = Vector2.Zero;
+                    guard.Facing = FrontGuardSystem.RotateToward(guard.Facing, toPlayer, 6f * dt);
+                    if ((int)(boss.Timer * 12) % 2 == 0) TdActions.Burst(world, center + new Vector2(0, 9), TdFxKind.Dust, new Color(170, 170, 175), 1, 25f, 0.3f, 3f);
+                    if (boss.Timer <= 0f)
+                    {
+                        boss.State = TdBossState.Charge;
+                        boss.Direction = TdPlayerSystem.Snap8(guard.Facing);
+                        guard.Facing = boss.Direction;
+                        boss.Timer = 2.5f;
+                        TdSounds.Play(TdSounds.Roar, 0.7f, -0.1f);
+                    }
+                    break;
+                case TdBossState.Charge:
+                {
+                    velocity.Value = boss.Direction * (angry ? TdBossTuning.GrindChargeAngry : TdBossTuning.GrindCharge);
+                    if ((int)(boss.Timer * 30) % 2 == 0) TdActions.Burst(world, center + new Vector2(0, 9), TdFxKind.Dust, new Color(170, 170, 175), 1, 20f, 0.35f, 3f);
+                    var me = TdQuery.Bounds(world, e); me.Inflate(2, 2);
+                    if (me.Intersects(TdQuery.Bounds(world, player)) && Gimmicks.TdGimmickSystem.IsStone(world))
+                    {
+                        // It rams a hero who will not move: it flips over, open from every side.
+                        enemy.ContactDamage = 0;
+                        boss.State = TdBossState.Stunned;
+                        boss.Timer = TdBossTuning.GrindStun;
+                        velocity.Value = Vector2.Zero;
+                        CameraShakeSystem.TriggerShake(world, 0.7f);
+                        HitStop.Trigger(world, 0.12f, 0.3f);
+                        TdSounds.Play(TdSounds.Smash, 1f, -0.3f);
+                        TdActions.Burst(world, (center + TdQuery.Center(world, player)) / 2f, TdFxKind.Puff, new Color(200, 200, 205), 12, 80f, 0.5f, 4f);
+                        TdActions.FloatText(world, center + new Vector2(0, -18), "FLIPPED", new Color(255, 220, 140));
+                        break;
+                    }
+                    if (body.HitWallThisFrame || boss.Timer <= 0f)
+                    {
+                        // Rebounds off the wall: no stun, it just turns for the next ram.
+                        CameraShakeSystem.TriggerShake(world, 0.35f);
+                        TdSounds.Play(TdSounds.Smash, 0.7f, 0.2f);
+                        TdActions.Burst(world, center + boss.Direction * 12f, TdFxKind.Puff, new Color(170, 170, 175), 8, 60f, 0.45f, 3f);
+                        boss.ChargesLeft--;
+                        guard.Facing = -boss.Direction;
+                        velocity.Value = Vector2.Zero;
+                        if (boss.ChargesLeft > 0) { boss.State = TdBossState.Windup; boss.Timer = 0.4f; }
+                        else { boss.State = TdBossState.Roam; boss.Timer = TdBossTuning.GrindRoam; }
+                    }
+                    break;
+                }
+                case TdBossState.Stunned:
+                    velocity.Value = Vector2.Zero;
+                    enemy.ContactDamage = 0;
+                    if (boss.Timer <= 0f) { boss.State = TdBossState.Roam; boss.Timer = TdBossTuning.GrindRoam; }
+                    break;
+            }
+            body.BounceOnWalls = false;
+            world.AddComponent(e, guard);
+            world.AddComponent(e, body);
+        }
+
+        /// <summary>Phase 2 gusts: a tell (leaves blow), then wind across the room toward its pits for a few seconds.</summary>
+        private static void UpdateGust(World world, TdSession session, ref TdBossComponent boss, float dt)
+        {
+            var room = TdSession.RoomRect(session.Room);
+            if (boss.SummonTimer > 0f)
+            {
+                boss.SummonTimer -= dt;
+                if (boss.SummonTimer <= 0f) { EndGust(session); boss.ShotTimer = TdBossTuning.GrindGustEvery; }
+                return;
+            }
+            boss.ShotTimer -= dt;
+            if (boss.ShotTimer > 0f && boss.ShotTimer < TdBossTuning.GrindGustTell && (int)(boss.ShotTimer * 20) % 3 == 0)
+            {
+                var r = WorldRandom.Get(world);
+                var at = new Vector2(room.Left + 20 + (float)r.NextDouble() * (room.Width - 40), room.Top + 20);
+                TdActions.Burst(world, at, TdFxKind.Leaf, new Color(220, 230, 240), 1, 30f, 0.6f, 2f);
+            }
+            if (boss.ShotTimer <= 0f)
+            {
+                boss.SummonTimer = TdBossTuning.GrindGustSeconds;
+                session.Winds.Add(new BodyWeight.Components.AirCurrentComponent(room, new Vector2(0f, TdBossTuning.GrindGustForce)));
+                TdSounds.Play(TdSounds.Dash, 0.8f, -0.5f);
+                session.ShowToast("A GUST!", 1f);
+            }
+        }
+
+        /// <summary>Removes the boss gust (the wind zone covering the whole room).</summary>
+        public static void EndGust(TdSession session)
+        {
+            var room = TdSession.RoomRect(session.Room);
+            session.Winds.RemoveAll(w => w.Area == room);
         }
 
         // ------------------------------------------------------------------ MIRE MOTH
@@ -396,5 +519,9 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         public const float RubbleTell = 0.9f, RubbleRadius = 11f;
         public const float MothDiveTell = 0.9f, MothDiveSpeed = 230f, MothDiveGrounded = 1.4f, MothDiveEvery = 6.5f;
         public const int MothSporeRing = 8;
+        // GRINDBACK (round 3)
+        public const float GrindRoam = 1.6f, GrindWindup = 0.8f, GrindCharge = 165f, GrindChargeAngry = 200f, GrindStun = 2.6f;
+        public const int GrindCharges = 1, GrindChargesAngry = 2;
+        public const float GrindGustEvery = 5f, GrindGustTell = 1f, GrindGustSeconds = 2.4f, GrindGustForce = 52f;
     }
 }

@@ -162,6 +162,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 foreach (var (rect, force) in room.Winds)
                     Winds.Add(new BodyWeight.Components.AirCurrentComponent(
                         new Rectangle((room.Cell.X * TdTiles.RoomW + rect.X) * TdTiles.Size, (room.Cell.Y * TdTiles.RoomH + rect.Y) * TdTiles.Size, rect.Width * TdTiles.Size, rect.Height * TdTiles.Size), force));
+            foreach (var (rect, force) in Area.OpenWinds)
+                Winds.Add(new BodyWeight.Components.AirCurrentComponent(new Rectangle(rect.X * TdTiles.Size, rect.Y * TdTiles.Size, rect.Width * TdTiles.Size, rect.Height * TdTiles.Size), force));
             foreach (var room in Area.Rooms.Values)
             {
                 int chest = 0, npc = 0, sign = 0, ware = 0, warp = 0;

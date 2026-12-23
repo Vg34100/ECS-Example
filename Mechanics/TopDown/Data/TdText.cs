@@ -17,6 +17,9 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 "seeds" => ("BLAST SEEDS", $"Press {Prompt(TdControls.Seeds)} to plant one. Blasts open cracked stone."),
                 "boots" => ("DASH BOOTS", $"Press {Prompt(TdControls.Dash)} to dash. Smash brittle rock, jump short pits."),
                 "hook" => ("VINE HOOK", $"Press {Prompt(TdControls.Hook)} to throw it. Pulls you to posts, stuns enemies."),
+                "heft" => ("HEFT CHARM", $"Press {Prompt(TdControls.Gimmick)} to turn to STONE and back. Stone sinks, holds heavy plates, stands its ground. Feather rides the wind."),
+                "swap" => ("SWAP STAFF", $"Press {Prompt(TdControls.Gimmick)} to throw a swap bolt. You trade places with what it hits."),
+                "bind" => ("BIND VINE", $"Press {Prompt(TdControls.Gimmick)} twice to tie two things. The lighter one is pulled to the heavier."),
                 "key" => ("SMALL KEY", "Opens one locked door in this dungeon."),
                 "greatkey" => ("GREAT KEY", "Opens the great door to this dungeon's keeper."),
                 "piece" => ("HEART PIECE", "Four pieces make a new heart."),
@@ -63,13 +66,14 @@ namespace ECS_Base.Mechanics.TopDown.Data
             switch (id)
             {
                 case TdWorld.ElderId:
-                    if (save.Wardstones >= 2) return new[] { "Both wardstones. Take them to the shrine on the lake.", "The shore path is north of here. The hook will get you across." };
-                    if (save.Wardstones == 1) return new[] { "One wardstone home. The other is in the Mire Temple.", "It lies past the old bridge to the north-west. Brittle rock blocks the bridge, and the temple door is cracked stone." };
+                    if (save.Wardstones >= TdTuning.WardstonesNeeded) return new[] { "All three wardstones. Take them to the shrine on the lake.", "The shore path is north of here. The hook will get you across." };
+                    if (save.Wardstones == 2) return new[] { "Two home. The last one went down with the old mill.", "The mill sits on the island in the river, west of the old bridge. The hook will get you onto it." };
+                    if (save.Wardstones == 1) return new[] { "One wardstone home. The next is in the Mire Temple.", "It lies past the old bridge to the north-west. Brittle rock blocks the bridge, and the temple door is cracked stone." };
                     return new[]
                     {
-                        "The two wardstones that kept the vale safe were carried underground.",
-                        "One lies in the Rootcellar, east along the road. The other in the Mire Temple, north-west across the river.",
-                        "Bring both to the shrine on the lake. Start with the Rootcellar.",
+                        "The three wardstones that kept the vale safe were carried underground.",
+                        "One lies in the Rootcellar, east along the road. One in the Mire Temple, north-west across the river. One under the old mill on the river.",
+                        "Bring them to the shrine on the lake. Start with the Rootcellar.",
                     };
                 case TdWorld.FisherId:
                     return save.HasHook
@@ -90,9 +94,12 @@ namespace ECS_Base.Mechanics.TopDown.Data
             }
         }
 
-        public static string[] ShrineLines(TdSave save) => save.Wardstones >= 2
-            ? new[] { "You set both wardstones into the shrine." }
-            : new[] { $"Two hollows in the stone. {(save.Wardstones == 1 ? "One wardstone fits. One is missing." : "Both are empty.")}" };
+        public static string[] ShrineLines(TdSave save)
+        {
+            int need = TdTuning.WardstonesNeeded, have = Math.Min(save.Wardstones, need);
+            if (have >= need) return new[] { "You set the wardstones into the shrine." };
+            return new[] { $"{need} hollows in the stone. " + (have == 0 ? "All are empty." : $"{have} filled, {need - have} missing.") };
+        }
 
         public static string FormatTime(float seconds)
         {

@@ -183,9 +183,13 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 var violet = new Color(200, 170, 255);
                 _p.Rect(sx, 8, 108, 62, new Color(44, 34, 60));
                 _p.Outline(sx, 8, 108, 62, violet, 2f);
-                string name = session.Gimmick == Gimmicks.TdGimmick.Heft ? (session.HeroWadesWater ? "STONE" : "FEATHER") : Gimmicks.TdGimmickInfo.Name(session.Gimmick);
-                TextCentered(name, sx + 54, 18, violet, 1f);
-                if (session.Gimmick == Gimmicks.TdGimmick.Bind && session.Gim.Pending.IsSet) TextCentered("TIED: 1", sx + 54, 34, new Color(150, 230, 120), 0.7f);
+                // Round 3: the gimmicks are dungeon tools (item name on top, HEFT's weight under it).
+                bool lab = session.Area?.Prototype == true;
+                string name = lab ? Gimmicks.TdGimmickInfo.Name(session.Gimmick) : Gimmicks.TdGimmickInfo.ToolName(session.Gimmick);
+                TextCentered(name, sx + 54, 14, violet, lab ? 1f : 0.75f);
+                if (session.Gimmick == Gimmicks.TdGimmick.Heft) TextCentered(session.HeroWadesWater ? "STONE" : "FEATHER", sx + 54, 31, session.HeroWadesWater ? new Color(200, 200, 215) : new Color(230, 250, 255), 0.8f);
+                if (session.Gimmick == Gimmicks.TdGimmick.Bind && session.Gim.Pending.IsSet) TextCentered("TIED: 1", sx + 54, 31, new Color(150, 230, 120), 0.7f);
+                if (!lab && session.Save.Tools.Count > 1) Text($"{TdControls.Prompt(TdControls.NextTool)}", sx + 4, 50, Dim, 0.6f);
                 TextCentered($"{TdControls.Prompt(TdControls.Gimmick)}", sx + 54, 48, Gold, 0.85f);
             }
             Slot("HOOK", TdControls.Hook, "hook", save.HasHook);
@@ -193,7 +197,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             Slot("SEEDS", TdControls.Seeds, "seeds", save.HasSeeds);
             Slot("SWORD", TdControls.Sword, "sword", true);
             // wardstones
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < TdTuning.WardstonesNeeded; i++)
                 _p.Diamond(new Vector2(sx - 26 - i * 22, 40), 7, 12, i < save.Wardstones ? new Color(190, 120, 255) : new Color(60, 52, 70));
         }
 
@@ -456,18 +460,18 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             for (int i = 0; i < actions.Count + 2; i++)
             {
                 bool sel = i == session.SubIndex;
-                float iy = y + 100 + i * 50;
-                if (sel) _p.Rect(x + 20, iy - 6, w - 40, 40, new Color(255, 196, 90, 40));
+                float iy = y + 96 + i * 36; // 12 rows (round 3 added NEXT TOOL and POWER)
+                if (sel) _p.Rect(x + 20, iy - 5, w - 40, 32, new Color(255, 196, 90, 40));
                 if (i < actions.Count)
                 {
                     string a = actions[i];
-                    Text(TdControls.Label(a), x + 40, iy, sel ? Focus : Paper, 1.1f);
+                    Text(TdControls.Label(a), x + 40, iy, sel ? Focus : Paper, 1.0f);
                     string keys = session.RebindAction == a ? "PRESS A KEY..." : string.Join("  ", Enumerable.Range(0, InputBindingMap.SlotsPerAction)
                         .Select(s => TdControls.Bindings.Get(a, s)).Where(b => !b.IsNone).Select(b => TdControls.Short(b.Label)));
-                    Text(keys, x + 330, iy, session.RebindAction == a ? Gold : Paper, 1.1f);
-                    Text(TdControls.PadLabel(a), x + 610, iy, Dim, 1.1f);
+                    Text(keys, x + 330, iy, session.RebindAction == a ? Gold : Paper, 1.0f);
+                    Text(TdControls.PadLabel(a), x + 610, iy, Dim, 1.0f);
                 }
-                else Text(i == actions.Count ? "RESET TO DEFAULTS" : "BACK", x + 40, iy, sel ? Focus : Dim, 1.1f);
+                else Text(i == actions.Count ? "RESET TO DEFAULTS" : "BACK", x + 40, iy, sel ? Focus : Dim, 1.0f);
             }
             TextCentered("MOVE: WASD / ARROWS / LEFT STICK / D-PAD", W / 2f, y + h - 44, Dim, 0.9f);
         }

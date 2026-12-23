@@ -123,6 +123,13 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             if (enemy.BombOnly) { reason = "bomb"; return true; }
             if (enemy.Kind == TdEnemyKind.MireMoth && world.TryGetComponent<TdBossComponent>(e, out var moth) && moth.State != TdBossState.Grounded) { reason = "high"; return true; }
             if (enemy.Kind == TdEnemyKind.BrambleBeetle && world.TryGetComponent<TdBossComponent>(e, out var beetle) && beetle.State == TdBossState.Stunned) return false;
+            if (enemy.Kind == TdEnemyKind.Grindback && world.TryGetComponent<TdBossComponent>(e, out var grind))
+            {
+                // A millstone: no sword (and no stone swing) gets through until it is flipped on its back.
+                if (grind.State == TdBossState.Stunned) return false;
+                reason = "millstone";
+                return true;
+            }
             if (world.TryGetComponent<FrontGuardComponent>(e, out var guard) && !world.HasComponent<ActionLockComponent>(e) && FrontGuard.Blocks(guard, hitDir))
             {
                 if (Gimmicks.TdGimmickSystem.IsStone(world))
@@ -147,6 +154,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             {
                 if (reason == "bomb") session.ShowToast("THE SWORD PASSES THROUGH. TRY A BLAST.", 1.6f);
                 else if (reason == "high") session.ShowToast("OUT OF REACH. PULL IT DOWN.", 1.6f);
+                else if (reason == "millstone") session.ShowToast("SOLID STONE. STAND YOUR GROUND WHEN IT RAMS.", 1.8f);
             }
         }
 

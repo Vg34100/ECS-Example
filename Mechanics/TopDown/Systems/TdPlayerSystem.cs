@@ -447,7 +447,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         private static void Shrine(World world, TdSession session)
         {
             var lines = TdText.ShrineLines(session.Save);
-            if (session.Save.Wardstones >= 2)
+            if (session.Save.Wardstones >= TdTuning.WardstonesNeeded)
                 session.Say("SHRINE", lines, () => TdFlowSystem.BeginEnding(world, session));
             else session.Say("SHRINE", lines);
             TdSounds.Play(TdSounds.Text);
