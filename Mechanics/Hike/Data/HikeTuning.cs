@@ -59,7 +59,18 @@ namespace ECS_Base.Mechanics.Hike.Data
         public const int FishNeeded = 3, FishCoins = 5;
         public const int LetterCoins = 20;
 
+        // Day clock.
+        /// <summary>Real seconds for one whole day (dawn, day, dusk, night).</summary>
+        public const float DayLengthSeconds = 960f;
+        /// <summary>Where a new game and a night's sleep start (0 = midnight, .25 sunrise, .5 noon).</summary>
+        public const float DayStart = .27f;
+        /// <summary>Resting at a campfire from this time of day (or before <see cref="SleepUntil"/>) sleeps till morning.</summary>
+        public const float SleepFrom = .72f, SleepUntil = .22f;
+        public static bool RestSleeps(float time01) => time01 >= SleepFrom || time01 < SleepUntil;
+
         // Camera.
         public const float CameraFollow = 7f, CameraLookAhead = 40f, CameraLookUp = 30f;
+        /// <summary>Sitting at a lookout: zoom and how far the camera pans out over the view (px).</summary>
+        public const float LookoutZoom = 1f, LookoutPan = 300f, LookoutRise = 40f;
     }
 }

@@ -7,7 +7,7 @@
 import os
 import sys
 
-W, H = 270, 140
+W, H = 400, 190   # round 3: the old island keeps its coordinates (saves key tiles); new land east and below
 SEA = 118  # top row of the sea
 
 g = [['.'] * W for _ in range(H)]
@@ -88,8 +88,12 @@ def solid_or_floor(c):
     return c in SOLID or c in SLOPES or c == '='
 
 
-def region(name, x0, y0, x1, y1):
-    regions.append((name, x0, y0, x1, y1))
+def region(name, x0, y0, x1, y1, first=False):
+    """first=True: a pocket inside bigger regions (checked before them)."""
+    if first:
+        regions.insert(0, (name, x0, y0, x1, y1))
+    else:
+        regions.append((name, x0, y0, x1, y1))
 
 
 # =====================================================================================================================
@@ -181,7 +185,8 @@ on(None, 5, 110, 'c')
 
 # Sea cave: a flooded tunnel from the west sea bed under the shore to an air pocket below the village.
 region('SEA CAVE', 0, 120, 47, 131)
-fill(7, 121, 40, 128, '~')
+fill(7, 121, 39, 128, '~')
+fill(40, 124, 40, 128, '~')
 fill(1, 121, 6, 128, '~')
 fill(41, 119, 47, 125, '.')          # air pocket (dry chamber)
 fill(41, 126, 47, 128, '#')
@@ -241,7 +246,7 @@ fill(114, 106, 123, 106, '#')
 fill(113, 106, 113, 118, '#')
 on('canyon-fire', 115, 100, 'B')
 on('kip', 122, 100, '7')
-fill(117, 50, 120, 105, '^')
+fill(116, 50, 119, 105, '^')
 on(None, 114, 100, 'c')
 for y in (92, 84, 76, 68):
     put(118, y, 'c')
@@ -330,8 +335,8 @@ for x in range(110, 258, 14):
     put(x, 130, 'c')
 on(None, 130, 128, 'k'); on(None, 190, 128, 'k'); on(None, 220, 128, 'm')
 on('tunnel', 200, 128)
-carve(259, 112, 261, 128)            # ladder up to the east beach
-ladder(259, 261, 112, 130)
+carve(260, 112, 262, 128)            # ladder up to the east beach
+ladder(260, 262, 112, 130)
 
 # =====================================================================================================================
 # SUMMIT: ice cave behind the high terrace (cracked wall, gust charm), the chimney (5 stamina segments), the top
@@ -399,13 +404,13 @@ region('HIVE HOLLOW', 182, 58, 240, 124)
 region('FOREST', 64, 93, 78, 107)
 region('UPDRAFT CANYON', 110, 93, 113, 124)
 region('LAKE', 136, 73, 151, 95)
-region('EAST BEACH', 241, 80, 269, 139)
+region('EAST BEACH', 241, 80, 269, 131)
 carve(190, 66, 236, 93)
 fill(190, 94, 236, 97, '#')
 carve(232, 52, 233, 65)              # hole from the orchard shelf
 ladder(232, 233, 52, 65)
 fill(232, 66, 233, 93, '^')          # vent under it
-fill(212, 67, 213, 93, '^')          # vent in the middle
+fill(212, 68, 213, 93, '^')          # vent in the middle
 fill(201, 71, 210, 71, '#')          # high shelf (glide off the middle vent)
 fill(216, 76, 222, 76, '#')
 fill(196, 88, 199, 93, '#')          # a climbing block
@@ -423,6 +428,474 @@ for x in (192, 194, 216, 218, 220):
 on(None, 202, 66, 'c'); on(None, 206, 66, 'c'); on(None, 219, 70, 'c')
 
 
+
+
+
+# =====================================================================================================================
+# ROUND 3 helpers: movement-challenge cairns, lookouts, landmarks (the screen check counts them; see check_courses)
+# =====================================================================================================================
+COURSES = []    # (name, start (x, y) standing tile, cairn (x, y), min moves)
+LOOKOUTS = []   # (name, x, y)
+
+
+def cairn(name, start, x, y_from, min_moves=4, segments=9):
+    """A trail cairn at the end of a movement challenge. The check needs `min_moves` real moves (landings, climbs,
+    glides; walking is free) from `start` to reach it with every piece of gear and `segments` stamina segments
+    (9 = more than the summit needs; a climbing course sets the stamina it is meant for)."""
+    y = on(None, x, y_from, 'j')
+    COURSES.append((name, start, (x, y), min_moves, segments))
+    spots['cairn-' + name] = start
+
+
+def lookout(name, x, y_from):
+    """A lookout bench: sit to take in the view. The check wants it outdoors with open air in front."""
+    y = on('look-' + name, x, y_from, 'w')
+    LOOKOUTS.append((name, x, y))
+
+
+def brambles(x0, x1, y):
+    for x in range(x0, x1 + 1):
+        if get(x, y) == '.':
+            put(x, y, '*')
+
+
+def knobs(xs_tops, bottom):
+    """Rock knobs (1 wide) with their top row, standing on row `bottom` + 1."""
+    for x, top in xs_tops:
+        fill(x, top, x, bottom, '#')
+
+
+# =====================================================================================================================
+# THE DEEP (round 3): a band of caves under the island, under the old tunnel. Ways in: Bram's dig (a cracked floor:
+# stone boots), ladders down from the old tunnel, the sea cave's flooded shaft (goggles), the warm vents. HK shape:
+# each region has its own look and camp, the tunnel above is the "highway", the deep is the long way round.
+# =====================================================================================================================
+
+# ---- ROOT CATHEDRAL: the forest's roots come down through a tall hall under Bram's dig.
+region('ROOT CATHEDRAL', 62, 126, 103, 180)
+fill(86, 126, 88, 126, 'x')          # Bram's dig floor is cracked (slam)
+carve(86, 127, 88, 131)
+carve(70, 132, 101, 178)             # the hall
+ladder(86, 88, 127, 139)             # root rungs down from the dig onto the top ledge
+fill(76, 140, 122, 140, '#')         # L1: the great root (runs east into the glowworm grotto)
+carve(102, 136, 103, 139)            # door to the grotto
+fill(70, 152, 86, 152, '#')          # L2
+ladder(74, 75, 140, 151)             # L2 -> L1
+fill(70, 164, 96, 173, '#')          # L3: a root mass over the floor tunnel
+ladder(87, 88, 152, 163)             # L3 -> L2
+ladder(98, 99, 164, 178)             # floor -> L3
+on('roots', 90, 132)
+on(None, 89, 139, 'z')               # landmark: THE TAPROOT (drawn through the hall)
+carve(89, 129, 90, 130)              # niche off the rungs
+put(90, 130, 'l')                    # deep lantern 1
+carve(63, 139, 69, 142)              # west alcove (glide off the great root)
+put(64, floor_under(64, 139), 'n')   # coin cache
+on('root-fire', 78, 145, 'B')
+on(None, 84, 145, 'k')
+put(72, floor_under(72, 158), 'l')   # deep lantern 2
+on(None, 90, 158, 'm')
+# Challenge: THE ROOT CRAWL. A low tunnel under L3, the floor all brambles, rock knobs to hop on.
+brambles(73, 96, 178)
+knobs([(94, 177), (91, 176), (88, 177), (85, 175), (82, 176), (79, 177), (76, 176)], 178)
+fill(70, 178, 72, 178, '.')
+cairn('root-crawl', (98, 178), 71, 175)
+
+# ---- GLOWWORM GROTTO: a wide low cave lit by glowworms, Glim's home. Ladder up to the old tunnel.
+region('GLOWWORM GROTTO', 104, 132, 156, 157)
+carve(104, 136, 155, 149)
+fill(104, 140, 122, 140, '#')        # the great root's east end
+fill(106, 140, 107, 140, '=')
+ladder(112, 113, 140, 149)           # floor -> the great root's east end (a balcony)
+carve(106, 131, 107, 139)
+fill(106, 131, 107, 131, '.')
+ladder(106, 107, 131, 139)           # balcony -> the old tunnel (rungs through the tunnel floor)
+put(106, 140, '='); put(107, 140, '=')
+on('grotto', 120, 140)
+on('grotto-fire', 118, 140, 'B')
+on('glim', 125, 140, 'H')
+put(109, floor_under(109, 140), 'l')  # deep lantern 3
+# Challenge: GLOW HOP. Rungs climbing east over a bramble pool to a high shelf under a low ceiling.
+brambles(127, 151, 149)
+for i, (x, y) in enumerate(((128, 148), (131, 147), (134, 146), (137, 145), (140, 144), (143, 143))):
+    row(x, x + 1, y, '=')
+fill(146, 142, 151, 142, '#')        # the shelf
+fill(146, 136, 155, 138, '#')        # low ceiling over it
+fill(152, 139, 155, 149, '#')        # east wall stops a climb from the floor
+cairn('glow-hop', (126, 149), 148, 139)
+on(None, 115, 139, 'h')
+on(None, 120, 139, 'k')
+
+# ---- STILL WATER: an underground lake under the grotto (a ladder down from the grotto floor onto an island).
+region('STILL WATER', 100, 158, 165, 184)
+carve(104, 158, 162, 181)
+fill(110, 172, 156, 179, '~')        # the lake
+fill(104, 180, 162, 181, '#')        # lake bed
+fill(104, 179, 109, 179, '#')        # west shore
+carve(100, 174, 103, 178)            # passage from the root cathedral floor
+fill(122, 168, 125, 181, '#')        # island A
+fill(134, 166, 137, 181, '#')        # island B
+fill(157, 168, 162, 181, '#')        # east shore
+carve(123, 150, 124, 157)
+ladder(123, 124, 150, 167)           # grotto floor -> island A
+on('stillwater', 106, 170)
+on(None, 107, 170, 'r')
+put(135, floor_under(135, 160), 'f')  # fossil piece 1 (Rook)
+put(147, 179, 'n')                    # a cache on the lake bed (goggles)
+put(129, 179, 'n')
+put(116, 177, 'o'); put(131, 176, 'o'); put(151, 178, 'o')
+put(160, floor_under(160, 160), 'l')  # deep lantern 4
+on('still-fire', 158, 160, 'B')
+
+# ---- FOSSIL HALL: a high chamber with a huge fossil in the back wall, Rook's dig. Ladder up to the tunnel.
+region('FOSSIL HALL', 163, 131, 236, 172)
+carve(163, 162, 180, 167)            # passage from the lake's east shore
+fill(163, 168, 180, 171, '#')
+carve(181, 138, 232, 168)
+fill(181, 169, 232, 171, '#')
+carve(212, 131, 214, 137)
+ladder(212, 214, 131, 168)           # up to the old tunnel (through its floor)
+fill(212, 131, 214, 131, '=')
+on('fossil', 200, 160)
+on('fossil-fire', 192, 160, 'B')
+on('rook', 204, 160, 'E')
+on(None, 198, 160, 'z')              # landmark: the great fossil
+on(None, 222, 160, 'k')
+# Bone ledges up the west wall to a high fossil piece.
+row(182, 186, 164, '=')
+row(186, 189, 161, '#'); row(182, 185, 158, '#'); row(187, 190, 155, '#'); row(182, 185, 152, '#')
+put(183, floor_under(183, 146), 'f')  # fossil piece 2
+row(214, 219, 150, '=')
+on(None, 217, 146, 'm')
+row(215, 218, 142, '#')
+put(217, 141, 'n')
+# Challenge: THE RIB WALK. Ribs of the fossil over a bramble floor, under the hall's low east end.
+fill(222, 138, 232, 155, '#')        # low ceiling at the east end
+brambles(205, 232, 168)
+knobs([(207, 166), (210, 165), (213, 166), (216, 164), (219, 165), (222, 166), (225, 165), (228, 166)], 168)
+fill(230, 166, 232, 168, '#')
+cairn('rib-walk', (203, 168), 231, 160)
+
+# ---- WARM VENTS: a tall steamy shaft under the east beach; steam lifts a glider. East to the tide caves.
+region('WARM VENTS', 226, 132, 282, 186)
+carve(233, 160, 240, 168)            # from the fossil hall's east end (under the rib walk)
+fill(233, 169, 240, 169, '#')
+carve(241, 136, 276, 175)
+carve(252, 131, 253, 135)
+ladder(252, 253, 131, 147)           # up to the old tunnel
+fill(252, 131, 253, 131, '=')
+fill(246, 148, 259, 148, '#')        # top ledge under the tunnel ladder
+put(252, 148, '='); put(253, 148, '=')
+fill(241, 169, 248, 169, '#')        # west ledge (from the fossil hall)
+ladder(249, 250, 169, 175)           # floor -> west ledge
+fill(266, 156, 276, 156, '#')        # east ledge, the door to the tide caves
+on('vents', 244, 160)
+on('vent-fire', 246, 160, 'B')
+fill(256, 149, 257, 175, '^')        # the big vent (from the floor to the top ledge)
+fill(263, 157, 264, 175, '^')        # a short vent beside the east ledge
+on(None, 270, 150, 'h')
+on(None, 245, 175, 'h')
+put(251, 140, 'm')
+put(265, 163, 'm')
+on(None, 270, 168, 'r')
+put(275, floor_under(275, 150), 'e')  # sunseed on the east ledge
+on(None, 258, 140, 'm')
+# Challenge: STEAM STEPS. A dead-end tunnel west under the west ledge: bramble floor, two short vents (cape).
+carve(226, 170, 240, 175)
+brambles(229, 240, 175)
+for vx in (238, 234, 230):
+    fill(vx, 171, vx, 175, '^')
+cairn('steam-steps', (242, 175), 227, 172, 3)
+
+# =====================================================================================================================
+# LANTERN ISLE (round 3): the second island east across the strait, the tall crag you see in the skyline from the
+# shore. Swim the strait (goggles) or come up through the tide caves. Cove -> gull cliffs (claws) -> windy heath ->
+# the lighthouse on the crag (Lumen). The way back: swim, or the campfires.
+# =====================================================================================================================
+region('STRAIT', 266, 100, 297, 140)
+fill(270, 131, 296, 134, '~')        # the strait is deeper than the shore
+fill(279, 115, 283, 130, '#')        # SANDBAR: a little islet halfway
+fill(278, 116, 278, 130, '#'); fill(284, 116, 284, 130, '#')
+on('sandbar', 281, 100)
+on('sandbar-fire', 280, 100, 'B')
+on(None, 283, 100, 'r')
+fill(284, 134, 291, 134, '#')        # the wreck's hull on the strait floor
+fill(284, 131, 284, 133, '#'); fill(291, 132, 291, 133, '#')
+put(287, 133, 'z')                   # landmark: THE WRECK
+put(289, 133, 'p')                   # lamp lens 1 (Lumen)
+put(274, 130, 'n')                   # a cache under the dock
+put(272, 116, 'm')                   # a gull over the strait
+put(275, 128, 'o'); put(293, 126, 'o')
+spots['strait'] = (274, 120)
+
+# Island profile: the cove beach, the gull cliffs (an uneven stair of short walls: claws), the windy heath, and the
+# crag (a sheer west face with ledges; a stair inside it for walkers).
+ISLE = [(297, 140), (297, 118), (300, 116), (306, 115), (312, 114), (318, 113), (322, 112)]
+CLIFF = [(322, 106), (325, 101), (326, 96), (330, 91), (331, 86), (334, 81), (336, 75), (339, 70), (340, 65),
+         (343, 60), (346, 56)]
+x_prev = 322
+for (x, top) in CLIFF:
+    ISLE += [(x, ISLE[-1][1]), (x, top)]
+ISLE += [(350, 55), (353, 54), (357, 54), (360, 53), (364, 53), (368, 52), (376, 52),   # WINDY HEATH
+         (376, 17), (378, 16), (394, 16), (396, 20), (398, 30), (399, 40), (399, 140)]  # the crag
+surface(ISLE)
+
+region('DRIFTWOOD COVE', 297, 96, 321, 120)
+on('cove', 307, 100)
+on('cove-fire', 309, 100, 'B')
+lookout('cove', 300, 100)            # looking back west at Highpine
+on(None, 314, 100, 'r')
+on(None, 318, 100, 'h')
+# A sea cave in the foot of the cliff behind a cracked wall: a coin cache (gust charm).
+fill(322, 108, 322, 111, 'X')
+carve(323, 108, 328, 111)
+put(327, 111, 'n')
+
+region('GULL CLIFFS', 322, 50, 346, 112)
+on('cliffs', 324, 100)
+put(326, floor_under(326, 90), 'm')
+put(329, floor_under(329, 85), 'p')  # lamp lens 2 in a gull nest
+on('cliff-fire', 333, 80, 'B')
+put(337, floor_under(337, 66), 'm')
+on(None, 341, 60, 'h')
+put(344, 57, 'm')
+
+region('WINDY HEATH', 346, 34, 375, 60)
+on('heath', 356, 40)
+on('heath-fire', 352, 40, 'B')
+lookout('heath', 348, 40)
+on(None, 364, 40, 'z')               # landmark: STANDING STONES
+on(None, 370, 40, 'h')
+
+# The crag. Outside: ledges up the west face to a cairn under a rock hood (claws). Inside: the keeper's stair.
+region('LIGHTHOUSE', 376, 0, 399, 60)
+region('LIGHTHOUSE', 366, 0, 375, 33)
+# Ledges stand off the face by one tile (climb the face, jump back onto a ledge to rest).
+fill(371, 46, 374, 46, '#')          # face ledge 1
+fill(371, 40, 374, 40, '#')          # face ledge 2
+fill(371, 34, 374, 34, '#')          # face ledge 3
+fill(368, 28, 374, 28, '#')          # the cairn ledge
+fill(367, 24, 375, 25, '#')          # its hood (no way past it up the face, and no drop onto the ledge from above)
+put(372, 45, 'm')
+put(372, floor_under(372, 36), 'n')
+cairn('crag-face', (373, 50), 369, 26, 4, segments=5)
+carve(376, 49, 379, 51)              # the crag door
+fill(372, 51, 375, 51, '#')          # a step at the foot of the face (jump from it to grab the face)
+carve(380, 46, 392, 51)              # stair room 1
+ladder(390, 391, 41, 51)
+carve(380, 36, 392, 40)              # stair room 2
+ladder(381, 382, 31, 40)
+carve(380, 26, 392, 30)              # stair room 3
+carve(390, 16, 391, 25)
+ladder(390, 391, 16, 30)             # up through the crag top
+on('crag', 384, 46)
+on('crag-fire', 386, 46, 'B')
+put(386, floor_under(386, 36), 'n')
+put(386, 28, 'm')
+on('lighthouse', 386, 5)
+on('lumen', 383, 5, 'D')
+put(378, floor_under(378, 5), 'z')    # landmark: THE LIGHTHOUSE (drawn)
+
+# ---- TIDE CAVES: under the cove; from the strait floor (a cave mouth) and from the warm vents.
+region('TIDE CAVES', 277, 118, 345, 165)
+carve(297, 121, 300, 126)            # underwater mouth from the strait
+fill(297, 121, 300, 126, '~')
+carve(301, 120, 314, 127)            # air pocket (dry)
+fill(301, 128, 314, 128, '#')
+fill(301, 124, 303, 127, '~')
+on('tide', 308, 120)
+on('tide-fire', 311, 120, 'B')
+carve(314, 128, 316, 136)            # flooded shaft down to the tide pool
+fill(314, 128, 316, 136, '~')
+carve(310, 137, 339, 152)            # THE TIDE POOL chamber
+fill(310, 141, 339, 152, '~')
+fill(314, 128, 316, 140, '~')
+fill(317, 139, 319, 152, '#'); fill(330, 138, 334, 152, '#')
+put(318, floor_under(318, 137), 'r'); put(332, floor_under(332, 137), 'r')
+put(338, 150, 'p')                   # lamp lens 3 on the pool floor
+put(326, 151, 'n')
+carve(277, 150, 312, 155)            # long flooded passage west to the warm vents' east ledge
+fill(280, 150, 312, 155, '~')
+fill(277, 156, 279, 156, '#')        # dry step at the warm vents end
+put(290, 154, 'z')                   # landmark: THE DROWNED ARCH
+fill(288, 150, 288, 152, '#'); fill(292, 150, 292, 152, '#')
+put(305, 154, 'n')
+# A cracked floor on the cove beach drops into the tide cave's air pocket (stone boots): a shortcut.
+fill(304, 115, 305, 115, 'x')
+carve(304, 116, 305, 119)
+ladder(304, 305, 116, 127)
+
+
+
+
+# =====================================================================================================================
+# ROUND 3: new pockets inside the old island (each is a loop or a shortcut, HK style)
+# =====================================================================================================================
+# ICEFALL: a frozen shaft from the ice chamber down to the deep spring's dry shelf. Falling down is the shortcut;
+# climbing back up needs the claws (ice ledges every 6 rows, a camp halfway).
+region('ICEFALL', 166, 58, 176, 95, first=True)
+fill(168, 58, 169, 58, '.')
+carve(167, 59, 170, 103)
+for i, yy in enumerate((64, 70, 76, 82, 88, 94)):
+    row(167 + (i % 2) * 2, 168 + (i % 2) * 2, yy, '#')
+carve(171, 78, 175, 81)              # the halfway camp
+on('icefall', 172, 78)
+on('icefall-fire', 174, 78, 'B')
+put(169, 61, 'm')
+put(170, floor_under(170, 66), 'n')
+on(None, 168, 89, 'h')
+put(170, floor_under(170, 92), 'm')
+
+# SUNKEN GROTTO: under the sea cave (goggles). Dive through a shaft in the sea cave floor; air pockets with a
+# camp; an east chamber whose passage comes out on the root cathedral's middle ledge (a loop back to the mine).
+region('SUNKEN GROTTO', 0, 132, 61, 158)
+carve(33, 129, 34, 136)
+fill(33, 129, 34, 136, '~')
+carve(2, 137, 58, 156)
+fill(2, 137, 46, 156, '~')
+fill(10, 140, 14, 140, '#'); carve(8, 137, 16, 139)          # air pocket with a camp
+on('sunken', 13, 137)
+on('sunken-fire', 11, 137, 'B')
+fill(41, 142, 44, 142, '#'); carve(40, 138, 45, 141)         # a second air pocket
+on(None, 42, 138, 'r')
+fill(47, 152, 58, 156, '#')                                  # east chamber floor
+carve(59, 148, 69, 151)                                      # passage to the root cathedral's middle ledge
+on('sunken-east', 52, 146)
+on(None, 55, 146, 'k')
+put(28, 141, 'n')
+put(7, 155, 'z')                     # landmark: THE OLD ANCHOR
+put(30, 155, 'e')                    # a sunseed on the grotto floor
+put(12, 128, 'n')                    # sea cave: a cache on the floor
+put(25, 128, 'f')                    # fossil piece 3, in the sea cave
+
+# WIND CAVES: inside Gale Ridge. A cracked floor on the ridge top (stone boots) drops in; the hive hollow's middle
+# vent now blows all the way up into the caves (cape), so the hollow and the ridge top are one loop.
+region('WIND CAVES', 199, 28, 220, 67, first=True)
+fill(208, 27, 209, 27, 'x')
+carve(208, 28, 209, 33)
+carve(201, 34, 216, 40)              # upper cave
+ladder(208, 209, 28, 40)
+carve(203, 45, 218, 52)              # lower cave
+carve(205, 41, 206, 44)
+ladder(205, 206, 41, 52)
+carve(212, 53, 213, 67)
+fill(212, 46, 213, 67, '^')          # the hive vent continues up through the ridge
+on(None, 203, 34, 'z')               # landmark: THE WIND CHIMES
+put(215, floor_under(215, 34), 'n')
+on(None, 216, 45, 'm')
+put(214, 60, 'm')
+
+
+# =====================================================================================================================
+# ROUND 3: the old island's empty screens (each gets something worth the screen: a secret, a lookout, a critter...)
+# =====================================================================================================================
+# Lake drain: an air pocket with a cache halfway down, a dry side cave with a crab, a moth over the spring.
+carve(148, 70, 151, 72)
+put(150, 72, 'n')
+carve(140, 82, 145, 87)
+on(None, 142, 82, 'r')
+put(144, 98, 'm')
+# Summit: a lookout on the west shoulder, a balcony off the rung shaft (cache), a dash niche with a sunseed.
+lookout('summit-west', 155, 10)
+carve(175, 19, 178, 20)
+put(177, 20, 'n')
+carve(167, 28, 170, 30)
+fill(171, 28, 171, 30, 'X')
+put(168, 30, 'e')
+put(173, 38, 'm')
+# Orchard and the east cliffs: a lookout over the strait to the far isle, a moth on the ladder, caches on ledges.
+lookout('east-cliffs', 241, 55)
+put(230, 60, 'm')
+put(220, 75, 'n')
+put(214, 84, 'm'); put(231, 85, 'm')
+put(250, floor_under(250, 82), 'n')
+on(None, 244, 92, 'k')
+on(None, 256, 100, 'h')
+# Hive ladder: a dash niche with a cache, a side cave with a beetle.
+fill(208, 104, 208, 106, 'X')
+carve(209, 104, 211, 106)
+put(211, 106, 'n')
+carve(201, 116, 204, 118)
+on(None, 202, 116, 'k')
+# Root hollow: a root ledge off the rungs with a cache.
+row(84, 89, 98, '=')
+put(87, 97, 'n')
+# Lower caves: a beetle on the high ledge, a niche off the up-shaft, Sorrel the trail builder in the gallery.
+on(None, 84, 119, 'k')
+carve(113, 114, 115, 115)
+put(115, 115, 'n')
+on('sorrel', 70, 119, 'A')
+# Forest: an overlook at the west end of the shelf, where Aster paints the village.
+lookout('forest', 79, 80)
+on('aster', 82, 80, 'C')
+put(98, 77, 'm')
+
+
+
+# ---- BARROW CAVES: old halls under the windy heath. Slam through the cracked turf by the standing stones, or come
+# up from the tide pool. Upper hall: camp, the barrow, a bramble course; lower hall: a cold pool (goggles).
+region('BARROW CAVES', 340, 53, 396, 117)
+fill(362, 53, 363, 53, 'x')
+carve(362, 54, 363, 64)
+carve(350, 65, 394, 78)
+ladder(362, 363, 54, 78)
+fill(386, 53, 387, 53, '=')          # up into the crag's base room
+carve(386, 54, 387, 64)
+ladder(386, 387, 54, 78)
+on('barrow', 372, 70)
+on('barrow-fire', 368, 70, 'B')
+on(None, 379, 70, 'z')               # landmark: THE BARROW
+on(None, 391, 70, 'k')
+put(392, floor_under(392, 66), 'n')
+put(375, 67, 'm')
+row(380, 384, 72, '#')               # a ledge over the barrow
+# Challenge: THE BARROW STEPS. Stones over brambles to the west end, under a low roof.
+fill(350, 65, 361, 70, '#')
+brambles(351, 364, 78)
+knobs([(352, 76), (355, 75), (358, 76), (361, 75)], 78)
+fill(351, 73, 364, 73, '#')          # the low roof: no long glide over the stones
+fill(350, 75, 350, 78, '#')
+cairn('barrow-steps', (367, 78), 351, 74)
+# Shaft niches (each screen of a shaft has something).
+carve(364, 58, 366, 60); put(365, 60, 'n')
+put(386, 59, 'm')
+# Down to the lower hall.
+carve(370, 79, 371, 95)
+carve(365, 83, 376, 93)              # a chimney room halfway down
+row(365, 368, 88, '#'); row(373, 376, 88, '#')
+carve(346, 96, 392, 110)
+ladder(370, 371, 79, 110)
+on(None, 366, 84, 'h')
+put(375, floor_under(375, 84), 'n')
+put(374, 91, 'm')
+row(346, 353, 101, '#'); put(351, 100, 'n')   # a high shelf by the tide shaft
+fill(376, 104, 392, 110, '~')
+put(390, 110, 'e')                   # a sunseed at the bottom of the cold pool
+put(381, 110, 'n')
+on(None, 360, 100, 'h')
+on(None, 356, 102, 'r')
+on(None, 372, 100, 'k')
+row(358, 364, 104, '#'); put(361, floor_under(361, 98), 'm')
+# West: a shaft down into the tide pool (a loop with the tide caves).
+carve(341, 96, 345, 100)
+carve(341, 101, 342, 140)
+carve(340, 137, 343, 140)
+ladder(341, 342, 96, 140)
+carve(343, 113, 345, 116); put(344, 116, 'n')     # a niche in the tide shaft
+carve(343, 124, 345, 129); on(None, 344, 125, 'r')  # a crab's ledge room
+on(None, 343, 137, 'h')
+
+# Coin-only screens: something real on each.
+row(114, 115, 72, '#'); lookout('canyon', 115, 66)              # a perch on the canyon wall, glide out of the updraft
+put(117, 84, 'm')                                              # a swift in the updraft
+row(114, 115, 96, '#'); put(115, 95, 'n')                      # a lower perch with a cache
+on(None, 71, 95, 'h')                                          # village face
+on(None, 65, 104, 'k')
+carve(148, 91, 150, 93); on(None, 149, 91, 'r')               # a pocket off the lake drain
+on(None, 193, 88, 'h')                                         # hive hollow west
+on(None, 33, 105, 'h')                                         # the slope up to the village
+on(None, 77, 119, 'k')                                         # lower caves
+put(152, floor_under(152, 125), 'z')                           # landmark: the old cart in the tunnel
+put(170, 128, 'm'); on(None, 202, 125, 'k'); on(None, 246, 125, 'h')
 
 
 # =====================================================================================================================
@@ -470,7 +943,7 @@ RUN, JUMP, GRAV, FALLX, MAXFALL = 128.0, 338.0, 950.0, 1.3, 340.0
 GLIDE_FALL, GLIDE_RUN = 42.0, 120.0
 CLIMB_TILES_PER_SEGMENT = 72.0 / T
 SWIM_JUMP = .9
-NPC_CHARS = '123456789ab'
+NPC_CHARS = '123456789abACDEH'   # NPC ids 1.. in this order (HikeLegend.NpcId)
 
 
 def passable(c, gear):
@@ -558,25 +1031,45 @@ def arcs(px, py, vx0, vy0, gear, glide_hold, steer=None, from_water=False):
 
 def standing(x, y, gear):
     c = get(x, y)
+    if c == '*':
+        return False
     if not passable(c, gear) or is_water(c):
         return c in SLOPES
     return floor_tile(get(x, y + 1), gear) or c in SLOPES
 
 
-def solve(start, gear, segments, edges=None):
+def solve(start, gear, segments, edges=None, cost=None):
+    """Breadth-first over standing/swimming/climbing/updraft states. With `cost` (a dict), it is a 0-1 search
+    instead: walking and swimming one tile are free, every other move (a jump or fall landing, a climb, a glide)
+    costs 1; `cost` ends up with the fewest moves to each state."""
     from collections import deque
     seen = {}
     q = deque()
     cur = [None]
 
-    def push(state):
+    def push(state, w=1):
         if edges is not None and cur[0] is not None:
             edges.setdefault(state, set()).add(cur[0])
+        if cost is not None:
+            nd = (cost[cur[0]] if cur[0] is not None else 0) + w
+            if nd < cost.get(state, 1 << 30):
+                cost[state] = nd
+                seen[state] = cur[0]
+                if w == 0:
+                    q.appendleft(state)
+                else:
+                    q.append(state)
+            return
         if state not in seen:
             seen[state] = cur[0]
             q.append(state)
 
-    push(('s',) + start)
+    if cost is not None:
+        cost[('s',) + start] = 0
+        seen[('s',) + start] = None
+        q.append(('s',) + start)
+    else:
+        push(('s',) + start)
     climb_max = segments * CLIMB_TILES_PER_SEGMENT
     while q:
         st = q.popleft()
@@ -612,7 +1105,7 @@ def solve(start, gear, segments, edges=None):
             # walk off a ledge / walk to neighbours directly
             for d in (-1, 1):
                 if standing(x + d, y, gear):
-                    push(('s', x + d, y))
+                    push(('s', x + d, y), 0)
             # wall right beside you
             if 'claws' in gear:
                 for d in (-1, 1):
@@ -625,7 +1118,7 @@ def solve(start, gear, segments, edges=None):
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 c = get(x + dx, y + dy)
                 if is_water(c):
-                    push(('w', x + dx, y + dy))
+                    push(('w', x + dx, y + dy), 0)
                 elif passable(c, gear) and c != '^':
                     # leave the water: jump out from the surface or walk out sideways
                     px, py = (x + dx) * T + T / 2, (y + dy + 1) * T - 1
@@ -644,7 +1137,8 @@ def solve(start, gear, segments, edges=None):
                 for vx in (-GLIDE_RUN, GLIDE_RUN):
                     for glide in (True, False):
                         for r in arcs(x * T + T / 2, (yy + 1) * T, vx, -60, gear, glide):
-                            if r[0] != 'updraft':
+                            # gliding off into another column is fine (vent chains); the same column is not a move
+                            if r[0] != 'updraft' or abs(r[1][0] - x) > 2:
                                 handle(r, gear, push)
         # climbing states are expanded inline (see handle_climb)
         if kind == 'cw':
@@ -715,7 +1209,7 @@ def markers():
     for y in range(H):
         for x in range(W):
             c = g[y][x]
-            if c in 'SBceokhmrGKQFTiLy' or c in NPC_CHARS:
+            if c in 'SBceokhmrGKQFTiLyjwnfplz' or c in NPC_CHARS:
                 out.append((c, x, y))
     return out
 
@@ -768,10 +1262,10 @@ SCREEN_W, SCREEN_H = 20, 11.25   # tiles one screen shows at zoom 2 (1280 x 720 
 THING_KINDS = {
     'fire': 'BS',
     'npc': NPC_CHARS,
-    'secret': 'eGKQLy',
-    'challenge': 'j',
+    'secret': 'eGKQLynfpl',   # sunseeds, errand items, coin caches, fossils, lenses, deep lanterns
+    'challenge': 'j',         # a cairn at the end of a checked course (check_courses); the course start counts too
     'enemy': 'khmr',
-    'landmark': 'TFiw',
+    'landmark': 'TFwz',       # summit, race flag, lookouts, landmarks (signs don't count)
 }
 COIN_CHARS = 'co'
 
@@ -795,9 +1289,14 @@ def screen_check(tiles, got, verbose=True):
                 screens[sc].add(kind)
         if c in COIN_CHARS:
             screens[sc].add('coins')
+    for (name, start, cairn_at, need, seg) in COURSES:   # the course start's screen has the challenge too
+        if start in tiles and screen_of(*start) in screens and not any(name in p for p in PROBLEMS):
+            screens[screen_of(*start)].add('challenge')
     if verbose:
         names = {}
+        cells = {}
         for (x, y) in tiles:
+            cells.setdefault(screen_of(x, y), []).append((x, y))
             names.setdefault(screen_of(x, y), {}).setdefault(region_of(x, y), 0)
             names[screen_of(x, y)][region_of(x, y)] += 1
         busy = [s for s, k in screens.items() if k - {'coins'}]
@@ -810,7 +1309,8 @@ def screen_check(tiles, got, verbose=True):
         for s in sorted(coins_only + empty, key=lambda s: (s[1], s[0])):
             x, y = int(s[0] * SCREEN_W + SCREEN_W / 2), int(s[1] * SCREEN_H + SCREEN_H / 2)
             print(f'  {"coins" if screens[s] else "EMPTY"} screen {s} (tiles {int(s[0] * SCREEN_W)}-{int((s[0] + 1) * SCREEN_W) - 1}, '
-                  f'{int(s[1] * SCREEN_H)}-{int((s[1] + 1) * SCREEN_H) - 1}) {max(names[s], key=names[s].get)}', file=sys.stderr)
+                  f'{int(s[1] * SCREEN_H)}-{int((s[1] + 1) * SCREEN_H) - 1}) {max(names[s], key=names[s].get)} '
+                  f'{len(cells[s])} tiles e.g. {sorted(cells[s])[:: max(1, len(cells[s]) // 6)][:6]}', file=sys.stderr)
     return screens
 
 
@@ -850,12 +1350,11 @@ def check():
     ]
     marks = markers()
     result = {}
-    for name, gear, seg in stages:
-        edges = {}
-        seen = solve((sx, sy), gear, seg, edges)
-        tiles = reachable_tiles(seen)
+    import multiprocessing as mp
+    with mp.get_context('fork').Pool(min(len(stages), os.cpu_count() or 1)) as pool:
+        outs = pool.map(_stage, [(name, gear, seg, (sx, sy)) for name, gear, seg in stages])
+    for (name, gear, seg), (tiles, bad) in zip(stages, outs):
         got = [m for m in marks if (near(tiles, m[1], m[2]) if m[0] in 'com' else near_row(tiles, m[1], m[2]))]
-        bad = traps(seen, edges) if name in TRAP_STAGES else None
         result[name] = (tiles, got)
         coins_got = sum(1 for m in got if m[0] in 'co')
         print(f'{name:22s} tiles {len(tiles):5d}  markers {len(got)}/{len(marks)}  coins {coins_got}'
@@ -863,6 +1362,45 @@ def check():
         if bad:
             PROBLEMS.append(f'{len(bad)} softlock spots with {name}: {bad[:10]}')
     return result, marks
+
+
+def _stage(job):
+    name, gear, seg, start = job
+    edges = {}
+    seen = solve(start, gear, seg, edges)
+    return reachable_tiles(seen), (traps(seen, edges) if name in TRAP_STAGES else None)
+
+
+def check_courses():
+    """Every cairn needs real moves from its course start (full gear, 9 segments): see `cairn`."""
+    full = {'claws', 'cape', 'boots', 'goggles', 'charm'}
+    import multiprocessing as mp
+    with mp.get_context('fork').Pool(min(max(1, len(COURSES)), os.cpu_count() or 1)) as pool:
+        outs = pool.map(_course, [(c, full) for c in COURSES])
+    for (name, start, (cx, cy), need, seg), got in zip(COURSES, outs):
+        ok = got is not None and got >= need
+        print(f'  course {name:14s} moves {got} (needs {need}, {seg} segments) {"ok" if ok else "TOO EASY" if got is not None else "UNREACHABLE"}', file=sys.stderr)
+        if not ok:
+            PROBLEMS.append(f'course {name}: {got} moves from {start} to the cairn at {(cx, cy)}, needs {need}')
+    for (name, x, y) in LOOKOUTS:
+        sky = all(get(x, yy) not in SOLID and get(x, yy) not in SLOPES for yy in range(0, y))
+        open_tiles = max(sum(1 for dx in range(1, 13) for dy in range(-4, 6) if get(x + d * dx, y + dy) in '.~^')
+                         for d in (-1, 1))
+        ok = sky and open_tiles >= 70
+        print(f'  lookout {name:12s} sky {sky} open {open_tiles}/120 {"ok" if ok else "NO VIEW"}', file=sys.stderr)
+        if not ok:
+            PROBLEMS.append(f'lookout {name} at {(x, y)} has no view (sky {sky}, open {open_tiles})')
+
+
+def _course(job):
+    (name, start, (cx, cy), need, seg), gear = job
+    cost = {}
+    solve(start, gear, seg, cost=cost)
+    best = None
+    for st, c in cost.items():
+        if st[0] in ('s', 'w') and abs(st[1] - cx) <= 1 and st[2] in (cy, cy - 1):
+            best = c if best is None else min(best, c)
+    return best
 
 
 TRAP_STAGES = ('start', 'claws', 'claws+cape', 'claws+cape+boots', 'all 5 seg')
@@ -948,6 +1486,20 @@ def write_cs(path):
         f.write('\n'.join(lines) + '\n')
 
 
+def space_coins():
+    """Round 3 rough spot: coins right next to a campfire read as clutter (and hide under the fire). Drop any coin
+    within 2 tiles sideways / 1 up or down of a campfire."""
+    fires = [(x, y) for y in range(H) for x in range(W) if g[y][x] == 'B']
+    for (fx, fy) in fires:
+        for y in range(fy - 1, fy + 2):
+            for x in range(fx - 2, fx + 3):
+                if get(x, y) in COIN_CHARS:
+                    put(x, y, '.' if get(x, y) == 'c' else '~')
+
+
+space_coins()
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     res = None
@@ -975,6 +1527,7 @@ if __name__ == '__main__':
             PROBLEMS.append(f'unreachable markers: {missing}')
         if uncovered:
             PROBLEMS.append(f'{len(uncovered)} reachable tiles outside every region')
+        check_courses()
         screens = screen_check(*res['all 9 seg'])
         SCREENS[:] = screen_rows(screens)
         empty = sorted(sc for sc, k in screens.items() if not k)

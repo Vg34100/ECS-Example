@@ -94,7 +94,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
 
         public static void SetSeeds(World world, HikeGame game, int seeds)
         {
-            game.Progress.Seeds = Math.Clamp(seeds, 0, 6);
+            game.Progress.Seeds = Math.Clamp(seeds, 0, HikeContent.SeedTotal(game.Terrain));
             HikeWorldBuilder.SyncPlayerToProgress(world, game);
         }
 
@@ -141,6 +141,13 @@ namespace ECS_Base.Mechanics.Hike.Playtest
         public bool TutorialOff, ErrandsDone;
         /// <summary>look:off draws without the post-process stack (before/after stills).</summary>
         public bool LookOff;
+        /// <summary>detail:off draws the round 2 terrain (before/after stills).</summary>
+        public bool DetailOff;
+        /// <summary>time:N sets the clock (0..1: .27 dawn, .5 noon, .75 dusk, .9 night); timefreeze keeps it there; timescale:N speeds it up.</summary>
+        public float Time = -1f, TimeScale = 1f;
+        public bool TimeFreeze;
+        /// <summary>zoom:N holds the camera zoom (footage of the big island).</summary>
+        public float Zoom = -1f;
         public string Raw = string.Empty;
 
         public static HikeScenario Parse(string text)
@@ -161,6 +168,11 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     case "tutorial": s.TutorialOff = value == "off"; break;
                     case "errands": s.ErrandsDone = value == "done"; break;
                     case "look": s.LookOff = value == "off"; break;
+                    case "detail": s.DetailOff = value == "off"; break;
+                    case "time": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.Time); break;
+                    case "timefreeze": s.TimeFreeze = true; break;
+                    case "timescale": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.TimeScale); break;
+                    case "zoom": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.Zoom); break;
                 }
             }
             return s;
@@ -178,6 +190,11 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                 foreach (var f in new[] { HikeFlags.LunchDelivered, HikeFlags.SpoolDelivered, HikeFlags.KiteDelivered, HikeFlags.RaceWon, HikeFlags.FishingDone })
                     game.Progress.Set(f);
             if (Warp != null) HikeCheats.Warp(world, game, Warp);
+            game.TerrainDetail = !DetailOff;
+            if (Time >= 0f) game.SetTimeOfDay(Time, false);
+            if (TimeFreeze) game.FreezeTimeOfDay(true);
+            if (TimeScale != 1f) game.DayLengthScale = TimeScale;
+            if (Zoom > 0f) game.ZoomHold = Zoom;
         }
     }
 }

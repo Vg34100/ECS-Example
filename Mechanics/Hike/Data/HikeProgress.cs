@@ -34,6 +34,9 @@ namespace ECS_Base.Mechanics.Hike.Data
         public float BestRace { get; set; }
         public float PlayTime { get; set; }
         public int Critters { get; set; }
+        /// <summary>Time of day when saved (0..1, 0 = not saved yet: start in the morning) and days passed.</summary>
+        public float TimeOfDay { get; set; }
+        public int Days { get; set; }
 
         public HikeGear Abilities => (HikeGear)Gear;
         public bool HasGear(HikeGear a) => (Gear & (int)a) == (int)a;
@@ -86,6 +89,9 @@ namespace ECS_Base.Mechanics.Hike.Data
         public const string LetterCarried = "letter:carried", LetterDelivered = "letter:done", LetterThanked = "letter:thanked";
         public const string BellAsked = "bell:asked", BellCarried = "bell:carried", BellDelivered = "bell:done";
         public const string BeesAsked = "bees:asked", BeesDelivered = "bees:done";
+        // Round 3 errands.
+        public const string CairnsDone = "cairns:done", LookoutsDone = "lookouts:done", LensesDone = "lenses:done",
+            FossilsDone = "fossils:done", LanternsDone = "lanterns:done";
         /// <summary>A round 1 save was moved onto the round 2 island (pickups and campfires reset).</summary>
         public const string MovedToNewIsland = "moved:2";
         public static string Met(int npc) => "met:" + npc;

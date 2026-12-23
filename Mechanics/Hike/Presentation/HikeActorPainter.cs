@@ -226,6 +226,61 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     s.Ellipse(f + new Vector2(face * 2.5f, -12f - breathe), 2.6f, 2f, a);
                     Eye(s, f + new Vector2(face * 2f, -14.5f - breathe));
                     break;
+                case HikeNpcShape.Stoat: // long body, trail builder's stone under one arm
+                    s.Ellipse(f + new Vector2(-face * 6f, -4f), 4f, 1.6f, HikeShapes.Darken(b, .3f), -face * .4f);
+                    s.Ellipse(f + new Vector2(0, -8f - breathe), 4f, 8f, b);
+                    s.Ellipse(f + new Vector2(face * 1f, -7f - breathe), 2.4f, 5.5f, a);
+                    s.Circ(f + new Vector2(face * 1.5f, -17f - breathe), 3.8f, b);
+                    s.Circ(f + new Vector2(-face * 1f, -20.5f - breathe), 1.4f, b);
+                    s.Circ(f + new Vector2(face * 3.5f, -20f - breathe), 1.4f, b);
+                    Eye(s, f + new Vector2(face * 3f, -17.5f - breathe));
+                    s.Ellipse(f + new Vector2(face * 6f, -8f - breathe), 3.5f, 2.6f, new Color(150, 150, 156));
+                    break;
+                case HikeNpcShape.Raccoon: // masked face, ringed tail, a brush
+                    for (int i = 0; i < 3; i++) s.Ellipse(f + new Vector2(-face * (6f + i * 2.5f), -4f - i * 2f), 2.6f, 2f, i % 2 == 0 ? b : a);
+                    s.Ellipse(f + new Vector2(0, -8f - breathe), 7f, 7.5f, b);
+                    s.Circ(f + new Vector2(face * 2f, -17f - breathe), 5.5f, b);
+                    s.Rect(f.X + face * 2f - 5f, f.Y - 19f - breathe, 10f, 3f, a);
+                    s.Tri(f + new Vector2(-2f + face * 2f, -21f - breathe), 3f, 4f, b);
+                    s.Tri(f + new Vector2(4f + face * 2f, -21f - breathe), 3f, 4f, b);
+                    s.Circ(f + new Vector2(face * 4f, -17.8f - breathe), 1f, Color.White);
+                    s.Line(f + new Vector2(face * 6f, -8f), f + new Vector2(face * 11f, -16f), 1.2f, new Color(150, 110, 70));
+                    s.Circ(f + new Vector2(face * 11.5f, -17f), 1.6f, new Color(220, 90, 90));
+                    break;
+                case HikeNpcShape.Gull: // keeper's cap
+                    s.Line(f + new Vector2(-2f, 0), f + new Vector2(-2f, -5f), 1f, new Color(230, 170, 60));
+                    s.Line(f + new Vector2(2f, 0), f + new Vector2(2f, -5f), 1f, new Color(230, 170, 60));
+                    s.Ellipse(f + new Vector2(0, -10f - breathe), 7f, 6f, b);
+                    s.Ellipse(f + new Vector2(-face * 2f, -11f - breathe), 5f, 3f, a, -face * .2f);
+                    s.Circ(f + new Vector2(face * 2f, -18f - breathe), 4.2f, b);
+                    s.Tri(f + new Vector2(face * 6f, -18f - breathe), 2.2f, 5f, new Color(236, 190, 60), face * MathF.PI / 2f);
+                    Eye(s, f + new Vector2(face * 3f, -19f - breathe));
+                    s.Rect(f.X + face * 2f - 4.5f, f.Y - 23f - breathe, 9f, 2.5f, new Color(40, 50, 80));
+                    s.Rect(f.X + face * 2f - 3.5f, f.Y - 25f - breathe, 7f, 2f, new Color(40, 50, 80));
+                    break;
+                case HikeNpcShape.Crow: // a little hammer
+                    s.Line(f + new Vector2(-2f, 0), f + new Vector2(-2f, -5f), 1f, new Color(60, 60, 60));
+                    s.Line(f + new Vector2(2f, 0), f + new Vector2(2f, -5f), 1f, new Color(60, 60, 60));
+                    s.Ellipse(f + new Vector2(0, -10f - breathe), 6.5f, 6.5f, b);
+                    s.Tri(f + new Vector2(-face * 6f, -8f), 3f, 7f, b, face * 1.8f);
+                    s.Circ(f + new Vector2(face * 2f, -18f - breathe), 4.5f, b);
+                    s.Tri(f + new Vector2(face * 6.5f, -18f - breathe), 2.6f, 5f, new Color(90, 90, 96), face * MathF.PI / 2f);
+                    Eye(s, f + new Vector2(face * 3f, -19f - breathe));
+                    s.Line(f + new Vector2(face * 5f, -10f), f + new Vector2(face * 9f, -4f), 1.2f, new Color(140, 100, 60));
+                    s.Rect(f.X + face * 9f - 2.5f, f.Y - 6f, 5f, 2.5f, a);
+                    break;
+                case HikeNpcShape.Bat: // folded wings, a lantern on a pole
+                    s.Ellipse(f + new Vector2(0, -8f - breathe), 5.5f, 7.5f, b);
+                    s.Tri(f + new Vector2(-5f, -6f), 4f, 10f, HikeShapes.Darken(b, .25f), .3f);
+                    s.Tri(f + new Vector2(5f, -6f), 4f, 10f, HikeShapes.Darken(b, .25f), -.3f);
+                    s.Circ(f + new Vector2(face * 1f, -16f - breathe), 4.2f, b);
+                    s.Tri(f + new Vector2(-2.5f + face, -19f - breathe), 3f, 5f, b);
+                    s.Tri(f + new Vector2(2.5f + face, -19f - breathe), 3f, 5f, b);
+                    Eye(s, f + new Vector2(face * 2.5f, -16.5f - breathe));
+                    s.Line(f + new Vector2(face * 7f, 0f), f + new Vector2(face * 7f, -22f), 1f, new Color(120, 90, 60));
+                    s.Circ(f + new Vector2(face * 7f, -22f), 5f + MathF.Sin(time * 4f) * .5f, a * .35f);
+                    s.Circ(f + new Vector2(face * 7f, -22f), 2f, a);
+                    break;
             }
         }
 
@@ -344,6 +399,24 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     s.Rect(b.X + 2f, b.Y - 3f, 1.4f, 6f, new Color(50, 40, 30));
                     break;
                 }
+                case HikeMarker.Cache: // a small wooden box with a coin on top
+                    s.Rect(c.X - 6f, c.Y - 3f, 12f, 8f, new Color(140, 96, 56));
+                    s.Rect(c.X - 6f, c.Y - 4f, 12f, 2f, new Color(170, 120, 70));
+                    s.Rect(c.X - 1f, c.Y - 2f, 2f, 3f, new Color(250, 210, 80));
+                    s.Circ(c + new Vector2(0, -8f), 2.5f, new Color(252, 210, 80));
+                    break;
+                case HikeMarker.Fossil: // a curled shell
+                    s.Circ(c, 9f, new Color(255, 240, 210, 40));
+                    s.Circ(c, 5.5f, new Color(220, 206, 176));
+                    s.Circ(c + new Vector2(1f, -.5f), 3.5f, new Color(190, 172, 140));
+                    s.Circ(c + new Vector2(1.5f, -1f), 1.6f, new Color(220, 206, 176));
+                    break;
+                case HikeMarker.Lens: // a glass disc
+                    s.Circ(c, 10f + MathF.Sin(time * 4f) * 1f, new Color(200, 240, 255, 50));
+                    s.Circ(c, 5.5f, new Color(150, 200, 230));
+                    s.Circ(c, 4f, new Color(210, 240, 255));
+                    s.Circ(c + new Vector2(-1.5f, -1.5f), 1.4f, Color.White);
+                    break;
                 case HikeMarker.Charm:
                     s.Circ(c, 10f + MathF.Sin(time * 5f) * 2f, new Color(140, 230, 255, 60));
                     s.Circ(c, 5f, new Color(120, 220, 250));
@@ -362,6 +435,43 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             float flick = MathF.Sin(time * 13f) * 1.2f;
             s.Tri(f + new Vector2(0, -3f), 9f, h + flick, new Color(240, 110, 40));
             s.Tri(f + new Vector2(0, -3f), 5f, h * .65f - flick * .5f, new Color(255, 210, 90));
+        }
+
+        /// <summary>A trail cairn: stacked stones; topped = a white stone and a little flag.</summary>
+        public static void Cairn(HikeShapes s, Vector2 f, bool topped, float time)
+        {
+            var stone = new Color(150, 146, 140);
+            s.Ellipse(f + new Vector2(0, -3f), 8f, 3.5f, HikeShapes.Darken(stone, .15f));
+            s.Ellipse(f + new Vector2(0, -8.5f), 6.5f, 3f, stone);
+            s.Ellipse(f + new Vector2(.5f, -13f), 5f, 2.5f, HikeShapes.Lighten(stone, .1f));
+            if (topped)
+            {
+                s.Ellipse(f + new Vector2(0, -17f), 3.5f, 2.2f, new Color(240, 238, 230));
+                Flag(s, f + new Vector2(3f, -14f), new Color(240, 200, 80), time, 14f);
+            }
+            else s.Ellipse(f + new Vector2(6f, -2f), 3f, 2f, new Color(240, 238, 230));
+        }
+
+        /// <summary>A deep lantern on a post; lit = a soft green glow.</summary>
+        public static void Lantern(HikeShapes s, Vector2 f, bool lit, float time)
+        {
+            s.Rect(f.X - 1f, f.Y - 22f, 2f, 22f, new Color(90, 70, 50));
+            s.Rect(f.X - 1f, f.Y - 22f, 7f, 1.5f, new Color(90, 70, 50));
+            var at = f + new Vector2(6f, -16f);
+            if (lit) s.Circ(at, 14f + MathF.Sin(time * 3f) * 1.5f, new Color(150, 255, 200, 45));
+            s.Rect(at.X - 3.5f, at.Y - 4f, 7f, 8f, new Color(60, 56, 52));
+            s.Rect(at.X - 2.5f, at.Y - 3f, 5f, 6f, lit ? new Color(180, 255, 210) : new Color(40, 50, 50));
+        }
+
+        /// <summary>A lookout bench facing the view.</summary>
+        public static void LookoutBench(HikeShapes s, Vector2 f, bool visited)
+        {
+            var wood = new Color(150, 104, 64);
+            s.Rect(f.X - 11f, f.Y - 7f, 22f, 2.5f, wood);
+            s.Rect(f.X - 11f, f.Y - 13f, 22f, 2f, HikeShapes.Darken(wood, .15f));
+            s.Rect(f.X - 9f, f.Y - 13f, 2f, 13f, HikeShapes.Darken(wood, .3f));
+            s.Rect(f.X + 7f, f.Y - 13f, 2f, 13f, HikeShapes.Darken(wood, .3f));
+            if (visited) s.Circ(f + new Vector2(0, -17f), 1.8f, new Color(240, 200, 80));
         }
 
         public static void Sign(HikeShapes s, Vector2 f)

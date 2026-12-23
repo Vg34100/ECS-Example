@@ -106,15 +106,26 @@ namespace ECS_Base.Mechanics.MapExport.Data
         private readonly System.Collections.Generic.List<Rectangle> _labels = new System.Collections.Generic.List<Rectangle>();
 
         /// <summary>
-        /// Like <see cref="Label"/>, but moves the label up (one label height at a time, at most 4 times) while it would
-        /// overlap a label placed earlier with this method, so neighbors' names don't print over each other.
+        /// Like <see cref="Label"/>, but while it would overlap a label placed earlier with this method it tries other
+        /// spots (up, down, then further up/down, then left/right), so neighbors' names don't print over each other.
         /// </summary>
         public void LabelAvoiding(string text, int cx, int y, int scale, Color c, Color plate)
         {
             int w = PixelFont5x7.Width(text, scale) + 4 * scale, h = 11 * scale;
-            var r = new Rectangle(cx - w / 2, y - 2 * scale, w, h);
-            for (int tries = 0; tries < 4 && _labels.Exists(o => o.Intersects(r)); tries++) r.Y -= h + scale;
+            var start = new Rectangle(cx - w / 2, y - 2 * scale, w, h);
+            var r = start;
+            int step = h + scale;
+            var offsets = new[]
+            {
+                new Point(0, -step), new Point(0, step), new Point(0, -2 * step), new Point(0, 2 * step),
+                new Point(-w / 2 - 2 * scale, 0), new Point(w / 2 + 2 * scale, 0), new Point(0, -3 * step), new Point(0, 3 * step),
+                new Point(-w / 2 - 2 * scale, -step), new Point(w / 2 + 2 * scale, -step),
+            };
+            for (int i = 0; i < offsets.Length && _labels.Exists(o => o.Intersects(r)); i++)
+                r = new Rectangle(start.X + offsets[i].X, start.Y + offsets[i].Y, w, h);
+            if (_labels.Exists(o => o.Intersects(r))) r = start;
             _labels.Add(r);
+            cx = r.X + w / 2;
             Label(text, cx, r.Y + 2 * scale, scale, c, plate);
         }
 

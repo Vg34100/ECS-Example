@@ -173,7 +173,13 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 var target = HikePlayerSystem.FindTarget(world, game, body.Center);
                 if (target.kind != HikePlayerSystem.TargetKind.None)
                 {
-                    string verb = target.kind == HikePlayerSystem.TargetKind.Npc ? "TALK" : target.kind == HikePlayerSystem.TargetKind.Campfire ? "REST" : "READ";
+                    string verb = target.kind switch
+                    {
+                        HikePlayerSystem.TargetKind.Npc => "TALK",
+                        HikePlayerSystem.TargetKind.Campfire => "REST",
+                        HikePlayerSystem.TargetKind.Lookout => "SIT",
+                        _ => "READ",
+                    };
                     float lift = target.kind == HikePlayerSystem.TargetKind.Npc ? (HikeContent.Npc(target.npc)?.Height ?? 20) + 14 : 30;
                     Pill(ToScreen(game, target.at - new Vector2(0, lift)), game.Controls.Prompt(HikeControls.Talk), verb);
                 }
@@ -475,6 +481,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
             Vector2 M(Vector2 worldPos) => new Vector2(ox + worldPos.X / HikeTerrain.TileSize * scale, oy + worldPos.Y / HikeTerrain.TileSize * scale);
             var p = game.Progress;
+            _mapLabels.Clear();
             foreach (var spot in t.Markers)
             {
                 var at = M(spot.Foot - new Vector2(0, 8));
@@ -508,6 +515,22 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                         break;
                     case HikeMarker.Bell:
                         if (p.Has(HikeFlags.BellAsked) && !p.Has(HikeFlags.BellCarried) && !p.Has(HikeFlags.BellDelivered)) Pin(at, "BELL");
+                        break;
+                    case HikeMarker.Cairn:
+                        if (!seen) break;
+                        _s.Tri(at + new Vector2(0, 4), 7f, 8f, p.Collected.Contains(spot.Id) ? new Color(250, 220, 120) : new Color(190, 186, 176));
+                        break;
+                    case HikeMarker.Lookout:
+                        if (!seen) break;
+                        _s.Rect(at.X - 4, at.Y, 8, 2.5f, p.Collected.Contains(spot.Id) ? new Color(250, 220, 120) : new Color(190, 150, 110));
+                        break;
+                    case HikeMarker.Landmark:
+                        if (!seen) break;
+                        _s.Circ(at, 3.5f, new Color(255, 248, 230));
+                        MapLabel(HikeContent.LandmarkName(spot), at + new Vector2(0, -14), .75f, new Color(255, 248, 230));
+                        break;
+                    case HikeMarker.Lens:
+                        if (p.Has(HikeFlags.Met(14)) && !p.Collected.Contains(spot.Id) && !p.Has(HikeFlags.LensesDone)) Pin(at, "LENS");
                         break;
                 }
             }
@@ -555,7 +578,20 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             float bob = MathF.Sin(Environment.TickCount / 300f) * 1.5f;
             _s.Circ(at + new Vector2(0, -6 + bob), 5f, Accent);
             _s.Tri(at + new Vector2(0, 2 + bob), 6f, 6f, Accent, MathF.PI);
-            Write(label, at.X + 8, at.Y - 16, .9f, Accent);
+            MapLabel(label, at + new Vector2(8 + Measure(label, .9f).X / 2f, -16), .9f, Accent);
+        }
+
+        /// <summary>Map labels placed this frame (so names never print over each other).</summary>
+        private readonly System.Collections.Generic.List<Rectangle> _mapLabels = new System.Collections.Generic.List<Rectangle>();
+
+        /// <summary>A map label centered on <paramref name="at"/>, moved up/down/sideways until it overlaps no earlier one.</summary>
+        private void MapLabel(string text, Vector2 at, float scale, Color color)
+        {
+            var size = Measure(text, scale);
+            var r = HikeLabelPlacer.Place(_mapLabels, new Rectangle((int)(at.X - size.X / 2f - 3), (int)(at.Y - 2), (int)size.X + 6, (int)size.Y + 2));
+            _mapLabels.Add(r);
+            _s.Rect(r.X, r.Y, r.Width, r.Height, new Color(12, 16, 24, 170));
+            Write(text, r.X + r.Width / 2f, r.Y + 1, scale, color, .5f);
         }
 
         // ------------------------------------------------------------------ ending
