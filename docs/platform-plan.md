@@ -132,7 +132,7 @@ one dive catch per jump (kept), secret exits hidden until found (kept), unify Pi
    1600 px for the far one, so in the first seconds of every clip (Pip runs right from the start) the hills visibly
    reshuffled. Also the blocks sat on fractional pixels. Fix: generic `Rendering/ParallaxSkyline` (pure: strips anchored
    to the band, height from the band position only, whole pixels, coverage for any scroll), Pip's numbers in
-   `PipPresentation/PipBackdrop` (rolling hills in 4 px strips, finer sky gradient). `ParallaxSkylineTests`: coverage,
+   `Presentation/PipBackdrop` (rolling hills in 4 px strips, finer sky gradient). `ParallaxSkylineTests`: coverage,
    continuity and no cliffs at camera positions all through every level, plus a test that the round-2 band fails the
    same check.
 2. **One move framework.** HIGHPINE's model wins (one component per move, owning the component = owning the move, one
