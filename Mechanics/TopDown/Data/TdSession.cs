@@ -118,6 +118,11 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public readonly List<BodyWeight.Components.AirCurrentComponent> Winds = new List<BodyWeight.Components.AirCurrentComponent>();
         /// <summary>The hero walks on the bottom of water (HEFT: STONE).</summary>
         public bool HeroWadesWater;
+
+        // ---------------------------------------------------------------- world-scale power prototypes (round 3)
+        public readonly Powers.TdPowerState Pow = new Powers.TdPowerState();
+        /// <summary>SHRINK: the hero is small (root cracks are open, tall grass is a wall).</summary>
+        public bool HeroSmall;
         public Rectangle AreaRect => new Rectangle(0, 0, Width * TdTiles.Size, Height * TdTiles.Size);
         /// <summary>Where non-player bodies may go: their room, or the whole open map.</summary>
         public Rectangle BodyBounds => IsOpen ? AreaRect : RoomRect(Room);
@@ -162,6 +167,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 foreach (var (rect, force) in room.Winds)
                     Winds.Add(new BodyWeight.Components.AirCurrentComponent(
                         new Rectangle((room.Cell.X * TdTiles.RoomW + rect.X) * TdTiles.Size, (room.Cell.Y * TdTiles.RoomH + rect.Y) * TdTiles.Size, rect.Width * TdTiles.Size, rect.Height * TdTiles.Size), force));
+            foreach (var (rect, force) in Area.OpenWinds)
+                Winds.Add(new BodyWeight.Components.AirCurrentComponent(new Rectangle(rect.X * TdTiles.Size, rect.Y * TdTiles.Size, rect.Width * TdTiles.Size, rect.Height * TdTiles.Size), force));
             foreach (var room in Area.Rooms.Values)
             {
                 int chest = 0, npc = 0, sign = 0, ware = 0, warp = 0;
@@ -236,6 +243,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 Seen = new DiscoveryGrid(Width * TdTiles.Size, Height * TdTiles.Size, SeenCell * TdTiles.Size, SeenCell * TdTiles.Size);
                 if (Save.Seen != null && Save.Seen.TryGetValue(Area.Id, out var seen)) Seen.Load(seen);
             }
+            Powers.TdPowerRules.OnAreaLoaded(this);
         }
 
         /// <summary>Writes the open map's fog into the save.</summary>
@@ -284,7 +292,9 @@ namespace ECS_Base.Mechanics.TopDown.Data
             {
                 Components.TdBodyKind.Flyer => TdTiles.BlocksFlyer(c),
                 Components.TdBodyKind.Walker => TdTiles.BlocksWalker(c),
-                _ => TdTiles.BlocksPlayer(c) && !(c == TdTiles.Water && _session.HeroWadesWater),
+                _ => _session.HeroSmall
+                    ? c == TdTiles.Grass || (TdTiles.BlocksPlayer(c) && c != TdTiles.Crack && !(c == TdTiles.Water && _session.HeroWadesWater))
+                    : TdTiles.BlocksPlayer(c) && !(c == TdTiles.Water && _session.HeroWadesWater),
             };
         }
     }

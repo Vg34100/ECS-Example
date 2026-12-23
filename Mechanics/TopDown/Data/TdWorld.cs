@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.TopDown.Data
 {
-    public enum TdTheme { Vale, Cellar, Mire, Interior }
+    public enum TdTheme { Vale, Cellar, Mire, Interior, Mill }
 
     /// <summary>A stairs / door target: area id and the global tile the player appears on.</summary>
     public sealed class TdWarp
@@ -55,6 +55,11 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public TdRoomDef Named(string name) { Name = name; return this; }
         /// <summary>Wind zones (local tiles, force in px/s): push light bodies (HEFT prototype).</summary>
         public List<(Rectangle tiles, Vector2 force)> Winds = new List<(Rectangle, Vector2)>();
+        /// <summary>TWO VALES prototype (round 3): the room in the other vale (null = the same in both), and its wind zones there.</summary>
+        public string[] AltRows;
+        public List<(Rectangle tiles, Vector2 force)> AltWinds = new List<(Rectangle, Vector2)>();
+        public TdRoomDef Other(params string[] rows) { AltRows = rows; return this; }
+        public TdRoomDef OtherWind(int x, int y, int w, int h, float fx, float fy) { AltWinds.Add((new Rectangle(x, y, w, h), new Vector2(fx, fy))); return this; }
         public TdRoomDef Wind(int x, int y, int w, int h, float fx, float fy) { Winds.Add((new Rectangle(x, y, w, h), new Vector2(fx, fy))); return this; }
         public TdRoomDef AfterBossTo(int tileX, int tileY, string area, Point globalTile)
         {
@@ -91,6 +96,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public readonly Dictionary<Point, string> Wares = new Dictionary<Point, string>();
         public readonly Dictionary<Point, TdWarp> Warps = new Dictionary<Point, TdWarp>();
         public readonly List<TdRegion> Regions = new List<TdRegion>();
+        /// <summary>Wind zones in global tiles (round 3: the HEFT CHARM's updraft spots).</summary>
+        public readonly List<(Rectangle tiles, Vector2 force)> Winds = new List<(Rectangle, Vector2)>();
     }
 
     /// <summary>An area: the overworld, a dungeon or an interior, a grid of rooms.</summary>
@@ -99,6 +106,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         /// <summary>Open map: a follow camera, no screen edges, things spawn near the view (rooms are only 20x10 chunks).</summary>
         public bool Open;
         public readonly List<TdRegion> Regions = new List<TdRegion>();
+        /// <summary>Open maps: wind zones in global tiles (rooms keep their own local ones).</summary>
+        public readonly List<(Rectangle tiles, Vector2 force)> OpenWinds = new List<(Rectangle, Vector2)>();
 
         public TdRegion RegionAt(Point tile)
         {
@@ -116,6 +125,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             if (w % TdTiles.RoomW != 0 || h % TdTiles.RoomH != 0) throw new ArgumentException($"open map {id} must be a multiple of {TdTiles.RoomW}x{TdTiles.RoomH}");
             var area = new TdAreaDef { Id = id, Name = name, Theme = theme, Music = music, Open = true, RoomsW = w / TdTiles.RoomW, RoomsH = h / TdTiles.RoomH };
             area.Regions.AddRange(map.Regions);
+            area.OpenWinds.AddRange(map.Winds);
             for (int cy = 0; cy < area.RoomsH; cy++)
                 for (int cx = 0; cx < area.RoomsW; cx++)
                 {
@@ -199,8 +209,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
 
         private static Dictionary<string, TdAreaDef> Build()
         {
-            var list = new List<TdAreaDef> { BuildOverworld(), BuildCellar(), BuildMire(), BuildShop(), BuildCliffCave(), BuildHermitCave(), BuildRuinsCave(), BuildWoodCave(), BuildMarshCellar(),
-                BuildSwapLab(), BuildHeftLab(), BuildBindLab() };
+            var list = new List<TdAreaDef> { BuildOverworld(), BuildCellar(), BuildMire(), BuildMillrace(), BuildShop(), BuildCliffCave(), BuildHermitCave(), BuildRuinsCave(), BuildWoodCave(), BuildMarshCellar(),
+                BuildSwapLab(), BuildHeftLab(), BuildBindLab(), BuildValesLab(), BuildShrinkLab(), BuildImprintLab() };
             var map = new Dictionary<string, TdAreaDef>();
             foreach (var a in list) map[a.Id] = a;
             return map;

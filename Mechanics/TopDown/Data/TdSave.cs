@@ -24,6 +24,9 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public bool HasBoots { get; set; }
         public bool HasHook { get; set; }
         public int Wardstones { get; set; }
+        /// <summary>Dungeon tools owned (round 3: "heft", "swap", "bind"), in the order found, and the one on the TOOL button.</summary>
+        public List<string> Tools { get; set; } = new List<string>();
+        public string EquippedTool { get; set; }
         public bool Finished { get; set; }
         public HashSet<string> Flags { get; set; } = new HashSet<string>();
         public Dictionary<string, int> SmallKeys { get; set; } = new Dictionary<string, int>();
@@ -137,6 +140,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
             save.GreatKeys ??= new HashSet<string>();
             save.Visited ??= new HashSet<string>();
             save.Seen ??= new Dictionary<string, string>();
+            save.Tools ??= new List<string>();
+            if (save.EquippedTool != null && !save.Tools.Contains(save.EquippedTool)) save.EquippedTool = save.Tools.Count > 0 ? save.Tools[0] : null;
             save.Hearts = Math.Clamp(save.Hearts, 1, 20);
             save.Health = Math.Clamp(save.Health, 1, save.MaxHealth);
             if (string.IsNullOrEmpty(save.Area)) save.Area = TdWorld.StartArea;

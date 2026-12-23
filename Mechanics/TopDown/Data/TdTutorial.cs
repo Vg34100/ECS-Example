@@ -29,7 +29,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             },
             new TutorialStep
             {
-                Id = Goal, Title = "GOAL", Body = _ => $"Bring both wardstones to the shrine. {TdText.Prompt(TdControls.Map)} shows the map.",
+                Id = Goal, Title = "GOAL", Body = _ => $"Bring the three wardstones to the shrine. {TdText.Prompt(TdControls.Map)} shows the map.",
                 Duration = 5f, ShowInPips = false, DoneHold = 0f,
             },
         };

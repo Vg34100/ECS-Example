@@ -72,7 +72,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                     }
                     if (pc.Facing == Vector2.Zero) pc.Facing = Vector2.UnitY;
 
-                    if (input.SwordPressed && pc.SwordCooldown <= 0f) StartSword(world, session, ref pc, ref velocity);
+                    if (input.SwordPressed && pc.SwordCooldown <= 0f && !session.HeroSmall) StartSword(world, session, ref pc, ref velocity);
                     else if (input.DashPressed && session.Save.HasBoots && pc.DashCooldown <= 0f) StartDash(world, ref pc, ref velocity, center);
                     else if (input.SeedsPressed && session.Save.HasSeeds) PlantSeed(world, session, player, pc, center);
                     else if (input.HookPressed && session.Save.HasHook) StartHook(ref pc, ref velocity, center);
@@ -447,7 +447,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         private static void Shrine(World world, TdSession session)
         {
             var lines = TdText.ShrineLines(session.Save);
-            if (session.Save.Wardstones >= 2)
+            if (session.Save.Wardstones >= TdTuning.WardstonesNeeded)
                 session.Say("SHRINE", lines, () => TdFlowSystem.BeginEnding(world, session));
             else session.Say("SHRINE", lines);
             TdSounds.Play(TdSounds.Text);

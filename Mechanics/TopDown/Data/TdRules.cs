@@ -27,6 +27,12 @@ namespace ECS_Base.Mechanics.TopDown.Data
                     save.Seeds = Math.Min(save.SeedsMax, save.Seeds + Math.Max(1, amount));
                     return true;
                 case "boots": save.HasBoots = true; return true;
+                case "heft":
+                case "swap":
+                case "bind":
+                    if (!save.Tools.Contains(kind)) save.Tools.Add(kind);
+                    save.EquippedTool = kind;
+                    return true;
                 case "hook": save.HasHook = true; return true;
                 case "key": save.Keys().AddSmall(session.Area?.Dungeon ?? "none"); return true;
                 case "greatkey": save.Keys().AddGreat(session.Area?.Dungeon ?? "none"); return true;
@@ -61,7 +67,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public static bool IsBigItem(string id)
         {
             var (kind, _) = TdText.Parse(id);
-            return kind is "seeds" or "boots" or "hook" or "greatkey" or "piece" or "container" or "stone";
+            return kind is "seeds" or "boots" or "hook" or "greatkey" or "piece" or "container" or "stone" or "heft" or "swap" or "bind";
         }
 
         public enum OpenResult { Nothing, Opened, NeedKey, NeedGreatKey }
@@ -253,6 +259,15 @@ namespace ECS_Base.Mechanics.TopDown.Data
                     if (edge && def.Rows[ly][lx] == TdTiles.Shutter) return true;
                 }
             return false;
+        }
+
+        /// <summary>NEXT TOOL: equips the tool after the current one (in the order found). False with fewer than two tools.</summary>
+        public static bool NextTool(TdSave save)
+        {
+            if (save.Tools.Count < 2) return false;
+            int i = save.Tools.IndexOf(save.EquippedTool);
+            save.EquippedTool = save.Tools[(i + 1) % save.Tools.Count];
+            return true;
         }
 
         /// <summary>Player damage in half hearts; returns true if it was fatal.</summary>

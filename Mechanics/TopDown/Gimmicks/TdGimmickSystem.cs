@@ -54,7 +54,14 @@ namespace ECS_Base.Mechanics.TopDown.Gimmicks
             if (session == null || player == null || session.Grid == null) return;
             var gim = session.Gim;
             var input = session.Input;
-            if (input.DevGimmickPressed && session.Screen == TdScreen.Play) Cycle(world, session);
+            if (input.DevGimmickPressed && session.Screen == TdScreen.Play) { Cycle(world, session); gim.DevOverride = true; }
+            if (input.NextToolPressed && session.Screen == TdScreen.Play && TdRules.NextTool(session.Save))
+            {
+                gim.DevOverride = false;
+                session.ShowToast($"TOOL: {TdGimmickInfo.ToolName(TdGimmickInfo.FromTool(session.Save.EquippedTool))}", 1.4f);
+                TdSounds.Play(TdSounds.Text);
+            }
+            SyncTool(world, session);
             if (TdQuery.Frozen(world, session)) return;
 
             gim.Cooldown = Math.Max(0f, gim.Cooldown - deltaTime);
@@ -91,6 +98,17 @@ namespace ECS_Base.Mechanics.TopDown.Gimmicks
             TdPlates.Update(world, session);
 
             world.AddComponent(player, velocity);
+        }
+
+        /// <summary>
+        /// Outside the gimmick labs, the TOOL button uses the equipped dungeon tool from the save (round 3). The labs keep
+        /// whatever the scenario turned on, and F5 (dev) overrides until NEXT TOOL is pressed.
+        /// </summary>
+        public static void SyncTool(World world, TdSession session)
+        {
+            if (session.Area == null || session.Area.Prototype || session.Gim.DevOverride) return;
+            var want = TdGimmickInfo.FromTool(session.Save.EquippedTool);
+            if (want != session.Gimmick) Activate(world, session, want);
         }
 
         /// <summary>Dev key F5: none -> SWAP -> HEFT -> BIND -> none.</summary>
@@ -408,6 +426,14 @@ namespace ECS_Base.Mechanics.TopDown.Gimmicks
             if (!hit.IsSet)
             {
                 if (!gim.Pending.IsSet) { Fizzle(world, at, null, session); return; }
+                // A miss ties the first end to the hero only when that end outweighs the hero (a post, a boulder): you are
+                // pulled to it. A light first end (an enemy, a crate) would be yanked into your face: the vine just drops.
+                if (!MissTiesHero(MassOf(world, gim.Pending)))
+                {
+                    gim.Pending = default;
+                    Fizzle(world, at, null, session);
+                    return;
+                }
                 hit = new TdBindEnd { Kind = TdBindEnd.Kinds.Hero, EntityId = player.Id };
             }
             TdSounds.Play(TdSounds.HookHit, 0.8f);
@@ -423,6 +449,9 @@ namespace ECS_Base.Mechanics.TopDown.Gimmicks
             if (Same(a, hit)) return;
             Resolve(world, session, player, a, hit);
         }
+
+        /// <summary>Does a missed second throw tie the hero to this first end? Only when it is heavier than the hero.</summary>
+        public static bool MissTiesHero(BindMass firstEnd) => BindRules.Resolve(BindMass.Medium, firstEnd) == BindOutcome.PullA;
 
         private static bool Same(TdBindEnd a, TdBindEnd b) => a.Kind == b.Kind && (a.Kind == TdBindEnd.Kinds.Post ? a.Tile == b.Tile : a.EntityId == b.EntityId);
 

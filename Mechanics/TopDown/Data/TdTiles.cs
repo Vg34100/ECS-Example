@@ -23,6 +23,9 @@ namespace ECS_Base.Mechanics.TopDown.Data
 
         public static bool IsProp(char c) => c == Totem || c == Crate || c == Boulder;
 
+        // World-scale power prototypes (round 3): TWO VALES rift stones, SHRINK burrows and root cracks, IMPRINT braziers.
+        public const char Rift = '0', Burrow = 'j', Crack = 'n', Brazier = 'y', BrazierLit = 'z';
+
         // Entity letters
         public const char PlayerStart = '@', SmallKey = 'K', HeartPiece = 'h', Boss = 'Z';
 
@@ -36,7 +39,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
         {
             Wall or Tree or Water or Bush or BushStairs or Cracked or Brittle or Post or Locked or GreatDoor or Shutter or
             Switch or SwitchOn or Sign or HouseWall or Roof or Pedestal or Statue or Chest or ChestOpen or Npc or Ware or Ledge or
-            Totem or Crate or Boulder or Gate => true,
+            Totem or Crate or Boulder or Gate or Rift or Crack or Brazier or BrazierLit => true,
             _ => false,
         };
 

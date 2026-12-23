@@ -13,7 +13,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     /// Footage setup from <c>--scenario</c> (keys split by '/', values use '+' and '@' because cmd splits on ; , =):
     ///   title              stay on the title screen (the bot picks NEW GAME)
     ///   area:ow|d1|d2|...  start area          room:X@Y     room in it       at:X@Y   local tile in the room
-    ///   items:seeds+boots+hook   hearts:N   hp:N (half hearts)   glints:N   seeds:N   keys:N   greatkey   stones:N
+    ///   items:seeds+boots+hook(+heft+swap+bind: dungeon tools, the first is equipped)   hearts:N   hp:N (half hearts)   glints:N   seeds:N   keys:N   greatkey   stones:N
     ///   tutorial           keep the first-minutes tutorial (off otherwise)
     ///   flag:name          set a save flag (repeatable, e.g. flag:talked:elder needs no '@')
     ///   tile:X@Y           global tile of the area (open overworld)     time:N   play time so far, in minutes
@@ -21,6 +21,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     ///   reveal[:N]         open map: uncover the fog (all, or the tiles left of column N)
     ///   bosshp:N           the room's boss starts at N% health (50 or less = its second phase)
     ///   gimmick:swap|heft|bind   turn a main-gimmick prototype on and start in its test area (unless area: is given)
+    ///   gimmick:twovales|shrink|imprint (or power:...)   a world-scale power prototype and its lab (its combo tool too)
     ///   plan:step+step...  what the bot does (see <see cref="TdPlaytestBot"/>)
     /// </summary>
     public sealed class TdScenario
@@ -38,6 +39,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public readonly List<string> Plan = new List<string>();
         public bool Applied;
         public Gimmicks.TdGimmick Gimmick;
+        /// <summary>Round 3: a world-scale power prototype (gimmick:twovales|shrink|imprint).</summary>
+        public Powers.TdPower Power;
         public int BossHealthPercent = -1;
         public int Reveal = -1;
 
@@ -73,6 +76,14 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     case "reveal": s.Reveal = value == "" ? int.MaxValue : Int(value); break;
                     case "bosshp": s.BossHealthPercent = Int(value); break;
                     case "gimmick":
+                    case "power":
+                        var power = Powers.TdPowerInfo.Parse(value);
+                        if (power != Powers.TdPower.None)
+                        {
+                            s.Power = power;
+                            if (s.Area == null) s.Area = Powers.TdPowerInfo.Area(power);
+                            break;
+                        }
                         s.Gimmick = Gimmicks.TdGimmickInfo.Parse(value);
                         if (s.Area == null && s.Gimmick != Gimmicks.TdGimmick.None) s.Area = Gimmicks.TdGimmickInfo.Area(s.Gimmick);
                         break;
@@ -99,6 +110,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             if (Items.Contains("seeds")) { save.HasSeeds = true; save.Seeds = TdTuning.SeedsStart; }
             if (Items.Contains("boots")) save.HasBoots = true;
             if (Items.Contains("hook")) save.HasHook = true;
+            foreach (var tool in new[] { "heft", "swap", "bind" })
+                if (Items.Contains(tool)) { save.Tools.Add(tool); save.EquippedTool ??= tool; }
             if (Hearts > 0) save.Hearts = Hearts;
             save.Health = Health > 0 ? Math.Min(Health, save.MaxHealth) : save.MaxHealth;
             if (Glints >= 0) save.Glints = Glints;
@@ -112,6 +125,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 if (GreatKey) save.GreatKeys.Add(dungeon);
             }
             if (Minutes >= 0f) save.PlaySeconds = Minutes * 60f;
+            if (Powers.TdPowerInfo.ComboItem(Power) == "seeds" && !save.HasSeeds) { save.HasSeeds = true; save.Seeds = Math.Max(save.Seeds, 5); }
             if (Area != null && Tile.HasValue)
             {
                 save.Area = Area;
@@ -136,7 +150,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             return save;
         }
 
-        public bool HasSetup => Area != null || Gimmick != Gimmicks.TdGimmick.None || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
+        public bool HasSetup => Area != null || Gimmick != Gimmicks.TdGimmick.None || Power != Powers.TdPower.None || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
     }
 
     /// <summary>Applies the scenario once (autoplay only: no scenario outside playtests).</summary>
@@ -182,6 +196,11 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     world.AddComponent(boss, stats);
                 }
             if (scenario.Gimmick != Gimmicks.TdGimmick.None) Gimmicks.TdGimmickSystem.Activate(world, session, scenario.Gimmick);
+            if (scenario.Power != Powers.TdPower.None)
+            {
+                Powers.TdPowerSystem.Activate(world, session, scenario.Power);
+                if (Powers.TdPowerInfo.ComboItem(scenario.Power) == "heft" && scenario.Gimmick == Gimmicks.TdGimmick.None) Gimmicks.TdGimmickSystem.Activate(world, session, Gimmicks.TdGimmick.Heft);
+            }
             if (scenario.Ending) TdFlowSystem.BeginEnding(world, session);
             Console.WriteLine($"[thornvale] scenario applied: area={session.Area?.Id} room={session.Room}");
         }

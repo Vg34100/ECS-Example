@@ -4,6 +4,7 @@ using System.Linq;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Combat.Components;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.Movement.Components;
 using ECS_Base.Mechanics.Playtest;
 using ECS_Base.Mechanics.TopDown.Components;
 using ECS_Base.Mechanics.TopDown.Data;
@@ -69,6 +70,31 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             "to@17@14", "face@W", "gim@0.4", "face@W", "gim@1.2", "to@11@15", "face@W", "gim@0.4", "face@W", "gim@1.2", "wait@1",
         };
 
+        /// <summary>World-scale power lab tours (round 3; gimmick:twovales|shrink|imprint and no plan). Global tiles.</summary>
+        public static readonly string[] ValesPlan =
+        {
+            "wait@0.6", "to@3@2", "pow@0.9", "to@10@3", "to@13@2", "pow@0.9", "to@18@4", "exit@E",
+            "to@23@2", "wait@0.6", "pow@1.2", "wait@0.8", "to@36@8", "exit@S",
+            "to@25@16", "pow@1.0", "to@25@13", "to@23@13", "face@N", "talk", "wait@0.4", "to@25@16", "pow@0.8", "to@21@17", "exit@W",
+            "to@12@17", "hold@W@2.4", "to@2@13", "face@N", "talk", "wait@0.4", "to@3@16", "pow@0.8", "gim@0.4", "to@7@17", "hold@E@3.0", "wait@1",
+        };
+
+        public static readonly string[] ShrinkPlan =
+        {
+            "wait@0.6", "to@6@5", "pow@0.8", "to@13@5", "pow@0.8", "exit@E",
+            "to@21@4", "pow@0.8", "to@26@2", "to@33@2", "to@34@7", "to@36@8", "exit@S",
+            "to@26@12@8", "face@S", "pow@0.05", "swing", "wait@0.25", "swing", "wait@0.25", "swing", "fight@10", "exit@W",
+            "to@12@16", "pow@0.8", "to@6@16", "face@W", "seed", "to@12@16", "wait@1.6", "to@3@14", "pow@0.6", "to@2@13", "face@N", "talk", "wait@1",
+        };
+
+        public static readonly string[] ImprintPlan =
+        {
+            "wait@0.5", "take@HOP", "to@8@4", "face@E", "pow@1.0", "wait@0.3", "exit@E",
+            "wait@0.4", "take@SPARK", "to@25@4", "face@N", "pow@0.8", "to@34@4", "face@N", "pow@1.0", "to@36@7", "exit@S",
+            "take@SHELL", "to@27@14", "face@E", "pow@0.4", "hold@E@1.2", "fight@16", "exit@W",
+            "wait@0.5", "take@HOP", "to@13@14", "face@W", "pow@1.0", "wait@0.4", "to@7@14", "gim@0.4", "face@W", "pow@1.2", "wait@1",
+        };
+
         public TdPlaytestBot(string name, TdScenario scenario)
         {
             _name = name ?? "default";
@@ -79,7 +105,13 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 Gimmicks.TdGimmick.Swap => SwapPlan,
                 Gimmicks.TdGimmick.Heft => HeftPlan,
                 Gimmicks.TdGimmick.Bind => BindPlan,
-                _ => Tour,
+                _ => _scenario.Power switch
+                {
+                    Powers.TdPower.TwoVales => ValesPlan,
+                    Powers.TdPower.Shrink => ShrinkPlan,
+                    Powers.TdPower.Imprint => ImprintPlan,
+                    _ => Tour,
+                },
             });
         }
 
@@ -170,7 +202,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     if (Vector2.Distance(me, target) < 4f) return true;
                     if (_stepTime > Arg(parts, 3, 40f)) { Console.WriteLine($"[thornvale-bot] timeout {CurrentStep} at {TdSession.TileAt(me)}"); return true; }
                     // Things in the way get the sword (bushes, grass, nearby enemies) so the route never stalls.
-                    if (NearEnemy(world, me, 22f, out var foe)) { FaceToward(input, TdQuery.Center(world, foe) - me); if (time - _lastPress > 0.3f) { input.Tap(Keys.J); _lastPress = time; } return false; }
+                    if (!session.HeroSmall && NearEnemy(world, me, 22f, out var foe)) { FaceToward(input, TdQuery.Center(world, foe) - me); if (time - _lastPress > 0.3f) { input.Tap(Keys.J); _lastPress = time; } return false; }
                     WalkTo(world, session, me, target, input, dt);
                     return false;
                 }
@@ -198,6 +230,25 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     if (_stepTime < 0.06f) { Hold(input, Dir(parts.Length > 1 ? parts[1] : "S")); return false; }
                     return true;
                 case "gim": return Press(input, Keys.I, time) && _stepTime > Arg(parts, 1, 0.3f);
+                case "pow": return Press(input, Keys.G, time) && _stepTime > Arg(parts, 1, 0.3f);
+                case "take":
+                {
+                    // IMPRINT: walk up to the nearest creature (or left-behind trait) with that trait and copy it.
+                    string want = parts.Length > 1 ? parts[1].ToUpperInvariant() : null;
+                    if (world.TryGetComponent<Imprint.Components.ImprintCarrierComponent>(player, out var carried) && carried.Trait == want && want != null) return _stepTime > 0.4f;
+                    Vector2? src = null;
+                    foreach (var e in world.Query<Imprint.Components.ImprintSourceComponent, PositionComponent>())
+                    {
+                        if (want != null && world.GetComponent<Imprint.Components.ImprintSourceComponent>(e).Trait != want) continue;
+                        if (world.TryGetComponent<TdEnemyComponent>(e, out var en) && en.Dying) continue;
+                        var at = world.HasComponent<Powers.TdTraitOrbComponent>(e) ? world.GetComponent<PositionComponent>(e).Value : TdQuery.Center(world, e);
+                        if (src == null || Vector2.Distance(at, me) < Vector2.Distance(src.Value, me)) src = at;
+                    }
+                    if (src == null || _stepTime > Arg(parts, 2, 8f)) return true;
+                    if (Vector2.Distance(src.Value, me) > 28f) WalkTo(world, session, me, src.Value, input, dt);
+                    else if (time - _lastPress > 0.35f) { input.Tap(Keys.G); _lastPress = time; }
+                    return false;
+                }
                 case "hold":
                 {
                     // hold@DIR@seconds[@X@Y]: hold a direction (pushing, wading, riding the wind); stops early once tile X,Y is an open gate.
@@ -358,6 +409,14 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             if (d.Y > 0.38f) input.Hold(Keys.S, true);
         }
 
+        /// <summary>Route blocking as the hero has it now (small: root cracks open, grass is a wall; STONE wades water).</summary>
+        private static bool Blocks(TdSession session, char c)
+        {
+            if (c == TdTiles.Water && session.HeroWadesWater) return false;
+            if (session.HeroSmall) return c == TdTiles.Grass || (TdTiles.BlocksPlayer(c) && c != TdTiles.Crack);
+            return TdTiles.BlocksPlayer(c);
+        }
+
         private List<Point> _path;
         private Point _pathGoal = new Point(-999, -999);
         private float _pathAge;
@@ -401,7 +460,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                     if (st.Y == 1 && session.Tile(n) == TdTiles.Ledge) n = new Point(n.X, n.Y + 1); // hop
                     if (prev.ContainsKey(n) || !bounds.Contains(n)) continue;
                     char c = session.Tile(n);
-                    if (n != goal && (TdTiles.BlocksPlayer(c) || c == TdTiles.Pit)) continue;
+                    if (n != goal && (Blocks(session, c) || c == TdTiles.Pit)) continue;
                     prev[n] = p;
                     queue.Enqueue(n);
                 }
@@ -525,6 +584,32 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             if (time - _lastPress > 0.3f) { input.Tap(Keys.J); _lastPress = time; }
         }
 
+        /// <summary>
+        /// GRINDBACK: take the first ram in FEATHER (it throws you, for the footage), then turn to STONE and stand on the
+        /// ram line; when it flips, walk up and swing until it rights itself.
+        /// </summary>
+        private void Grindback(World world, TdSession session, Entity player, TdPlayerComponent pc, Entity boss, TdBossComponent b, Vector2 bc, Vector2 me,
+            BotInput input, float dt, float time)
+        {
+            bool stone = Gimmicks.TdGimmickSystem.IsStone(world);
+            if (pc.HurtFlash > 0f) _grindHit = true;
+            bool wantStone = _grindHit || _stepTime > 14f;
+            Vector2 to = bc - me;
+            if (b.State == TdBossState.Stunned)
+            {
+                if (to.Length() > 20f) WalkTo(world, session, me, bc, input, dt);
+                else { FaceToward(input, to); if (time - _lastPress > 0.28f) { input.Tap(Keys.J); _lastPress = time; } }
+                return;
+            }
+            if (stone != wantStone && pc.Action == TdPlayerAction.Free && time - _lastPress > 0.5f) { input.Tap(Keys.I); _lastPress = time; return; }
+            // Hold a spot in the open middle of the room (away from the pits), facing the boss.
+            var room = TdSession.RoomRect(session.Room);
+            var spot = new Vector2(room.Center.X + (bc.X < room.Center.X ? 40f : -40f), room.Top + 56f);
+            if (Vector2.Distance(me, spot) > 6f && b.State != TdBossState.Charge) WalkTo(world, session, me, spot, input, dt);
+        }
+
+        private bool _grindHit;
+
         private void Strafe(BotInput input, float dt)
         {
             _strafeTimer -= dt;
@@ -534,6 +619,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
 
         private void Boss(World world, TdSession session, Entity player, TdPlayerComponent pc, BotInput input, float dt, float time)
         {
+            // (GRINDBACK is handled in its own method below.)
             Vector2 me = TdQuery.Center(world, player);
             Entity boss = null;
             foreach (var e in world.Query<TdBossComponent>()) { boss = e; break; }
@@ -543,6 +629,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             Vector2 bc = TdQuery.Center(world, boss);
             Vector2 to = bc - me;
             float dist = to.Length();
+            if (enemy.Kind == TdEnemyKind.Grindback) { Grindback(world, session, player, pc, boss, b, bc, me, input, dt, time); return; }
             if (enemy.Kind == TdEnemyKind.BrambleBeetle)
             {
                 switch (b.State)
