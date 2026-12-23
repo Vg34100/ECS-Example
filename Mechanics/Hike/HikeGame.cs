@@ -229,6 +229,21 @@ namespace ECS_Base.Mechanics.Hike
             }
         }
 
+        /// <summary>The time of day the screen shows: late morning on the title, noon for the ending, else the clock.</summary>
+        public float DisplayTimeOfDay => Mode == HikeMode.Title ? HikeTuning.TitleTimeOfDay
+            : Mode == HikeMode.Ending || Mode == HikeMode.Credits ? .5f : TimeOfDay;
+
+        /// <summary>Days passed on the clock (0 on the first day).</summary>
+        public int DaysPassed
+        {
+            get
+            {
+                foreach (var e in World.Query<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>())
+                    return World.GetComponent<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>(e).Day;
+                return 0;
+            }
+        }
+
         /// <summary>Sets or skips the day clock (resting till morning, scenario keys).</summary>
         public void SetTimeOfDay(float time01, bool skipForward)
         {

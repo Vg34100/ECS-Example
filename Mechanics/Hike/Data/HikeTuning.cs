@@ -63,7 +63,9 @@ namespace ECS_Base.Mechanics.Hike.Data
         /// <summary>Real seconds for one whole day (dawn, day, dusk, night).</summary>
         public const float DayLengthSeconds = 960f;
         /// <summary>Where a new game and a night's sleep start (0 = midnight, .25 sunrise, .5 noon).</summary>
-        public const float DayStart = .27f;
+        public const float DayStart = .31f;
+        /// <summary>The title screen always shows late morning.</summary>
+        public const float TitleTimeOfDay = .42f;
         /// <summary>Resting at a campfire from this time of day (or before <see cref="SleepUntil"/>) sleeps till morning.</summary>
         public const float SleepFrom = .72f, SleepUntil = .22f;
         public static bool RestSleeps(float time01) => time01 >= SleepFrom || time01 < SleepUntil;

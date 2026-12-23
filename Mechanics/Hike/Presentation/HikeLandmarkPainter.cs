@@ -112,9 +112,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                         float night = tod > .72f || tod < .26f ? 1f : .25f;
                         float a = MathF.Sin(time * .9f);
                         var dir = new Vector2(MathF.Cos(a * 1.2f) * (a >= 0 ? 1 : -1), MathF.Sin(a * 1.2f) * .15f);
-                        for (int i = 1; i <= 12; i++)
-                            s.Circ(lamp + dir * (i * 40f), 6f + i * 3f, new Color(255, 240, 180) * (.12f * night * (1f - i / 13f)));
-                        s.Circ(lamp, 18f, new Color(255, 236, 160) * (.4f * night));
+                        for (int i = 1; i <= 22; i++)
+                            s.Circ(lamp + dir * (i * 34f), 5f + i * 2.6f, new Color(255, 240, 180) * (.22f * night * (1f - i / 23f)));
+                        s.Circ(lamp, 22f, new Color(255, 236, 160) * (.5f * night));
                     }
                     break;
                 }

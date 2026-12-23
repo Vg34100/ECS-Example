@@ -162,3 +162,18 @@ Map labels overlap (in-game map and the export), campfire glow too bright, hive 
 
 ## Not touched
 `Mechanics/SideScroller` move code (the PIP & MOTE agent unifies the two move frameworks this round).
+
+## Round 3 result
+- Screens: 156 reachable, 156 with something on them (fire 28, NPC 12, secret/collectible 52, challenge 12, critter 75,
+  landmark/lookout 18; a screen can count for several kinds). Round 2 had 81 reachable, 28 empty.
+- New areas: THE DEEP under the island (root cathedral, glowworm grotto, still water, fossil hall, warm vents, all
+  joined by the old tunnel and ladders), the LANTERN ISLE across the strait (driftwood cove, gull cliffs, windy heath,
+  lighthouse, tide caves, barrow caves), pockets in the old island (icefall, sunken grotto, wind caves). Loops: tide pool
+  to barrow, hive vent to wind caves, sunken grotto to the root cathedral, icefall shortcut.
+- New NPCs/errands: SORREL (top 6 cairns = ends of the movement challenges), ASTER (sit at 5 lookouts), LUMEN (3 lamp
+  lenses, lights the lighthouse), ROOK (3 fossil pieces, 40 coins), GLIM (light 4 deep lanterns). Coin caches (+10).
+- Day clock: generic `DayCycle/TimeOfDay*` (looping); HIGHPINE day = 16 min, grades dawn/day/dusk/night, sky colors,
+  stars, sun and moon; rest at night sleeps till morning; saved.
+- Terrain detail: `HikeTerrainPainter` (region rock blended across borders, cap, tufts, seams, crevices, rim light,
+  pebbles, speckles, altitude tint). `detail:off` = round 2 look.
+- Still open: cave shapes are boxy rectangles (no organic roughening yet); the vents chamber is big and empty-looking.

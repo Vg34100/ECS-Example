@@ -50,7 +50,17 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     depth = Math.Min(depth + 1, 99);
                     int tx = x / HikeTerrain.TileSize, ty = y / HikeTerrain.TileSize;
                     var region = HikeContent.Regions[regionOfTile[ty * t.TilesWide + tx]];
-                    data[ly * size + lx] = detail ? Detailed(t, region, x, y, depth, cap, f) : Plain(t, region, x, y, depth, f);
+                    if (detail)
+                    {
+                        // Region rock blends across region borders: look the stone region up at a wavy, dithered
+                        // offset so the rectangles never show as straight seams.
+                        int jx = (int)(MathF.Sin(y * .021f + x * .004f) * 44f + MathF.Sin(y * .093f) * 12f) + (int)(Hash(x, y) % 17) - 8;
+                        int jy = (int)(MathF.Sin(x * .017f + 1.7f) * 40f + MathF.Sin(x * .081f) * 10f) + (int)((Hash(x, y) >> 8) % 17) - 8;
+                        int rtx = Math.Clamp((x + jx) / HikeTerrain.TileSize, 0, t.TilesWide - 1), rty = Math.Clamp((y + jy) / HikeTerrain.TileSize, 0, t.TilesHigh - 1);
+                        var stone = HikeContent.Regions[regionOfTile[rty * t.TilesWide + rtx]];
+                        data[ly * size + lx] = Detailed(t, region, stone, x, y, depth, cap, f);
+                    }
+                    else data[ly * size + lx] = Plain(t, region, x, y, depth, f);
                 }
             }
             return data;
@@ -96,12 +106,12 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             return Color.Lerp(rock, look.HighRockTint, altitude * altitude * look.AltitudeShift);
         }
 
-        private static Color Detailed(HikeTerrain t, HikeRegion region, int x, int y, int depth, int cap, byte f)
+        private static Color Detailed(HikeTerrain t, HikeRegion region, HikeRegion stone, int x, int y, int depth, int cap, byte f)
         {
             var look = HikeLook.Surface;
             var px = t.Pixels; int w = t.Width, h = t.Height;
             int ty = y / HikeTerrain.TileSize;
-            var rock = RegionRock(region, ty, t.TilesHigh);
+            var rock = RegionRock(stone, ty, t.TilesHigh);
             if ((f & HikeTerrain.Unsafe) != 0) return Crack(rock, x, y);
 
             uint hash = Hash(x, y);

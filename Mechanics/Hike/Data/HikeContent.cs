@@ -45,6 +45,8 @@ namespace ECS_Base.Mechanics.Hike.Data
         public int Trees = 0;
         /// <summary>Underground (cave music, no sky).</summary>
         public bool Cave;
+        /// <summary>Glowworms hang from the ceilings (the grotto).</summary>
+        public bool Glowworms;
         public Color Leaves = new Color(96, 160, 80);
     }
 
@@ -487,7 +489,7 @@ namespace ECS_Base.Mechanics.Hike.Data
                 case 14: // LUMEN, lighthouse keeper: three lamp lenses
                 {
                     int found = Found(p, 'p');
-                    if (p.Has(HikeFlags.LensesDone)) return Lines("The lamp is lit. You'll see the beam from Highpine every night now.");
+                    if (p.Has(HikeFlags.LensesDone)) return Lines("The lamp is lit. The beam sweeps the strait every night now.");
                     if (found >= LensesNeeded)
                         return new HikeTalk
                         {
@@ -595,8 +597,8 @@ namespace ECS_Base.Mechanics.Hike.Data
             "HIVE HOLLOW" => new HikeRegion { Top = new Color(196, 160, 84), Rock = new Color(112, 92, 64), Back = new Color(66, 52, 34), Trees = -1, Cave = true },
             // Round 3: the deep, the far isle, new pockets.
             "ROOT CATHEDRAL" => new HikeRegion { Top = new Color(132, 100, 70), Rock = new Color(92, 70, 56), Back = new Color(40, 30, 26), Trees = -1, Cave = true },
-            "GLOWWORM GROTTO" => new HikeRegion { Top = new Color(90, 132, 120), Rock = new Color(58, 70, 74), Back = new Color(20, 30, 36), Trees = -1, Cave = true },
-            "STILL WATER" => new HikeRegion { Top = new Color(96, 118, 140), Rock = new Color(58, 66, 86), Back = new Color(22, 28, 44), Trees = -1, Cave = true },
+            "GLOWWORM GROTTO" => new HikeRegion { Top = new Color(90, 132, 120), Rock = new Color(58, 70, 74), Back = new Color(20, 30, 36), Trees = -1, Cave = true, Glowworms = true },
+            "STILL WATER" => new HikeRegion { Top = new Color(96, 118, 140), Rock = new Color(58, 66, 86), Back = new Color(22, 28, 44), Trees = -1, Cave = true, Glowworms = true },
             "FOSSIL HALL" => new HikeRegion { Top = new Color(196, 180, 150), Rock = new Color(120, 104, 88), Back = new Color(46, 38, 34), Trees = -1, Cave = true },
             "WARM VENTS" => new HikeRegion { Top = new Color(170, 120, 90), Rock = new Color(110, 76, 62), Back = new Color(52, 30, 30), Trees = -1, Cave = true },
             "TIDE CAVES" => new HikeRegion { Top = new Color(96, 150, 150), Rock = new Color(60, 84, 96), Back = new Color(20, 40, 52), Trees = -1, Cave = true },

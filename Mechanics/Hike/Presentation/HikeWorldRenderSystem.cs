@@ -69,7 +69,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             float altitude = 1f - Math.Clamp(game.Camera.Y / (t.Height * .85f), 0f, 1f);
             var region = HikeContent.RegionAt((int)(game.Camera.X / HikeTerrain.TileSize), (int)(game.Camera.Y / HikeTerrain.TileSize));
             bool ending = game.Mode == HikeMode.Ending || game.Mode == HikeMode.Credits;
-            var target = HikeLook.Target(altitude, region.Cave && game.HasPlayer, ending, game.TimeOfDay);
+            var target = HikeLook.Target(altitude, region.Cave && game.HasPlayer, ending, game.DisplayTimeOfDay);
             if (_look == null || dt >= 1f) _look = target;
             else _look = PostProcessProfile.Lerp(_look, target, 1f - MathF.Exp(-dt * 3f / HikeLook.EaseSeconds));
             return _look;
@@ -100,7 +100,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             float height01 = Math.Clamp(game.Camera.Y / t.Height, 0f, 1f);
             var top = Color.Lerp(new Color(70, 120, 196), new Color(110, 160, 214), height01);
             var bottom = Color.Lerp(new Color(176, 214, 238), new Color(214, 232, 240), height01);
-            float tod = game.Mode == HikeMode.Ending || game.Mode == HikeMode.Credits ? .5f : game.TimeOfDay;
+            float tod = game.DisplayTimeOfDay;
             var sky = HikeLook.DaySky(tod);
             top = Color.Lerp(top, sky.top, sky.weight);
             bottom = Color.Lerp(bottom, sky.bottom, sky.weight);
@@ -133,6 +133,19 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     var region = HikeContent.Regions[_regionOfTile[ty * t.TilesWide + tx]];
                     var wall = HikeShapes.Darken(Color.Lerp(HikeContent.RockAt(ty, t.TilesHigh), region.Back, .5f), .3f) * shade;
                     _s.Rect(tx * HikeTerrain.TileSize, ty * HikeTerrain.TileSize, HikeTerrain.TileSize, HikeTerrain.TileSize, wall);
+                    // Glowworms hang from the grotto's ceilings (a thread and a soft green-blue dot).
+                    if (region.Glowworms && HikeLegend.IsSolidTile(t.TileAt(tx, ty - 1)) && !HikeLegend.IsSolidTile(tile))
+                    {
+                        uint h = HikeTerrainPainter.Hash(tx, ty);
+                        if (h % 3 == 0)
+                        {
+                            float gx = tx * HikeTerrain.TileSize + 6 + h % 20, len = 6 + (h >> 5) % 22;
+                            float pulse = .7f + .3f * MathF.Sin(game.Time * 1.7f + h % 7);
+                            _s.Rect(gx, ty * HikeTerrain.TileSize, 1f, len, new Color(140, 220, 210, 70));
+                            _s.Rect(gx - .5f, ty * HikeTerrain.TileSize + len, 2f, 2f, new Color(170, 255, 230) * pulse);
+                            if (h % 2 == 0) _post.Glow(Vector2.Transform(new Vector2(gx, ty * HikeTerrain.TileSize + len), toScreen), 18f, new Color(120, 255, 220) * (.3f * pulse));
+                        }
+                    }
                 }
 
             // Trees and buildings behind everything.
@@ -157,7 +170,23 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             // Brambles.
             for (int ty = ty0; ty <= ty1; ty++)
                 for (int tx = tx0; tx <= tx1; tx++)
-                    if (t.TileAt(tx, ty) == HikeTile.Bramble) Bramble(tx, ty);
+                {
+                    var tile = t.TileAt(tx, ty);
+                    if (tile == HikeTile.Bramble) Bramble(tx, ty);
+                    else if (tile == HikeTile.Updraft)
+                    {
+                        // Updrafts read as a faint rising shimmer (round 3: the warm vents were an empty dark room).
+                        float x = tx * HikeTerrain.TileSize, y = ty * HikeTerrain.TileSize;
+                        _s.Rect(x, y, HikeTerrain.TileSize, HikeTerrain.TileSize, new Color(230, 240, 255) * .05f);
+                        uint h = HikeTerrainPainter.Hash(tx, 3);
+                        for (int k = 0; k < 2; k++)
+                        {
+                            float sx = x + 4 + (h >> (k * 4)) % 24;
+                            float sy = y + HikeTerrain.TileSize - (game.Time * (70f + k * 30f) + (h % 64) + ty * 13) % HikeTerrain.TileSize;
+                            _s.Rect(sx, sy, 1f, 6f, new Color(240, 248, 255) * .22f);
+                        }
+                    }
+                }
 
             // Props.
             foreach (var e in world.Query<HikeCampfireComponent>())

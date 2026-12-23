@@ -305,7 +305,10 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             if (npc != null)
             {
                 var w = Measure(npc.Name, 1.3f).X + 30;
-                _s.Rect(210, 512, w, 30, npc.Body);
+                // Name plate in the NPC's color, darkened enough that white text always reads (Lumen is white).
+                var plate = npc.Body;
+                if (plate.R * .3f + plate.G * .59f + plate.B * .11f > 140f) plate = HikeShapes.Darken(npc.Accent, .25f);
+                _s.Rect(210, 512, w, 30, plate);
                 Write(npc.Name, 225, 515, 1.3f, Color.White);
             }
             foreach (var (l, i) in Wrap(shown, 1.35f, 850).Select((l, i) => (l, i))) Write(l, 215, 558 + i * 28, 1.35f, Text);
@@ -464,6 +467,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             float ox = 40f, oy = 90f + (560f - t.TilesHigh * scale) / 2f;
             Write("MAP", 40, 30, 2f, Accent);
             Write($"{(int)MathF.Round(game.Discovery.Fraction * 100f)}% EXPLORED", 930, 40, 1.2f, Text, 1f);
+            Write($"DAY {game.DaysPassed + 1}  {ECS_Base.Mechanics.DayCycle.Data.TimeOfDay.PartOfDay(game.TimeOfDay)}", 930, 64, 1f, Dim, 1f);
             _s.Rect(ox - 6, oy - 6, t.TilesWide * scale + 12, t.TilesHigh * scale + 12, new Color(30, 38, 52));
             for (int ty = 0; ty < t.TilesHigh; ty++)
                 for (int tx = 0; tx < t.TilesWide; tx++)
