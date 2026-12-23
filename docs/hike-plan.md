@@ -116,3 +116,64 @@ marker when they have news); ending and feel checks.
   4 (`Mechanics/Rendering/PostProcess`, Highpine profiles in `Data/HikeLook`; scenario key `look:off`; altitude and
   region pick the look instead of a day clock: Highpine has no time of day, the ending uses the sunset profile),
   5 (menus hide world-anchored text, NPC halo + name tag within 260 px).
+
+---
+
+# Round 3 (2026-12-22, branch vector/side-hike3)
+
+The user's notes on round 2: the island is still not big enough (compare with Hollow Knight's sizing) and not every
+screen has enough to do. This round: "a very well designed 150" screens instead of going for 300 at once. Picks: SIZE
+bigger, PIXELS 3 (kept), TIME a real day clock, LOOK = terrain surface detail and color variety (still programmer
+shapes) so the cozy island-hike look lands.
+
+## 1. Screen check (generator, first)
+`tools/highpine-world.py` counts every screen (20 x 11.25 tiles = what the camera shows at zoom 2) that has a tile
+reachable with full gear and classifies it: campfire, NPC, secret/collectible (not plain coins), movement challenge,
+critter, landmark/lookout, coins only, or empty. Movement challenges and lookouts get explicit markers so they count
+honestly: a CAIRN ('j') at the end of a course only counts if the solver needs several real moves (jumps, climbs,
+glides, swims, not walking) to reach it from the course start; a LOOKOUT ('w') must be outdoors with open air in
+front. The check prints counts and the empty list and exits 1 if any reachable screen is empty. The classes are
+written into `HikeWorldMap.Screens`; the map export draws them as `highpine-screens.png` (one box per screen).
+Round-2 baseline with this check: 81 reachable, 37 with something, 16 coins only, 28 empty.
+
+## 2. ~150 well designed screens
+The island grows east (a sea strait and a second island with its own peak, the one you see in the skyline from the
+start) and down (a deep cave layer under the island), and the dark insides of the mountains get caves. Keeps the
+Hollow Knight structure: regions with their own identity, vertical shafts, loops and shortcuts back to campfires,
+gates you see before you can pass them, far peaks that become real places. Existing map coordinates stay where they
+are (saves key pickups and broken walls by tile), new land is added to the east and below. More NPCs and errands
+(trail cairns, lookouts, a lighthouse, fossils, deep lanterns), secrets (coin caches behind cracked rock), movement
+challenges and lookouts. Every reachable screen passes the screen check; the gear-stage, softlock and region checks
+still pass.
+
+## 3. Day clock
+A generic `Mechanics/DayCycle` already exists (GARDEN CREW): if it fits, Highpine uses it; else a small generic clock.
+Dawn, day, dusk and a calm blue night drive the post-process profile (data in `HikeLook`, lerped by time of day) and
+the sky, sun/moon and skyline tints. Length is data (`HikeTuning`). Resting at a campfire at dusk or night skips to
+morning. No fail state, nothing changes rules at night. Time of day is saved.
+
+## 4. Terrain surface detail
+The chunk baker gets per-region ground palettes, grass/moss caps with ragged edges, strata bands, darker crevices
+and inner corners, speckles and pebbles, edge highlights, foliage tufts, and a color shift with altitude. All
+deterministic (hashed from the pixel position), baked once per chunk, numbers in `HikeLook`.
+
+## 5. Rough spots
+Map labels overlap (in-game map and the export), campfire glow too bright, hive cave too dark, coin/campfire spacing.
+
+## Not touched
+`Mechanics/SideScroller` move code (the PIP & MOTE agent unifies the two move frameworks this round).
+
+## Round 3 result
+- Screens: 156 reachable, 156 with something on them (fire 28, NPC 12, secret/collectible 52, challenge 12, critter 75,
+  landmark/lookout 18; a screen can count for several kinds). Round 2 had 81 reachable, 28 empty.
+- New areas: THE DEEP under the island (root cathedral, glowworm grotto, still water, fossil hall, warm vents, all
+  joined by the old tunnel and ladders), the LANTERN ISLE across the strait (driftwood cove, gull cliffs, windy heath,
+  lighthouse, tide caves, barrow caves), pockets in the old island (icefall, sunken grotto, wind caves). Loops: tide pool
+  to barrow, hive vent to wind caves, sunken grotto to the root cathedral, icefall shortcut.
+- New NPCs/errands: SORREL (top 6 cairns = ends of the movement challenges), ASTER (sit at 5 lookouts), LUMEN (3 lamp
+  lenses, lights the lighthouse), ROOK (3 fossil pieces, 40 coins), GLIM (light 4 deep lanterns). Coin caches (+10).
+- Day clock: generic `DayCycle/TimeOfDay*` (looping); HIGHPINE day = 16 min, grades dawn/day/dusk/night, sky colors,
+  stars, sun and moon; rest at night sleeps till morning; saved.
+- Terrain detail: `HikeTerrainPainter` (region rock blended across borders, cap, tufts, seams, crevices, rim light,
+  pebbles, speckles, altitude tint). `detail:off` = round 2 look.
+- Still open: cave shapes are boxy rectangles (no organic roughening yet); the vents chamber is big and empty-looking.

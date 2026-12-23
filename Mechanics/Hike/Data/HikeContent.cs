@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike.Data
 {
-    public enum HikeNpcShape : byte { Beaver, Mole, Hedgehog, Heron, Owl, Badger, Hare, Otter, Swallow, Goat, Bear }
+    public enum HikeNpcShape : byte { Beaver, Mole, Hedgehog, Heron, Owl, Badger, Hare, Otter, Swallow, Goat, Bear, Stoat, Raccoon, Gull, Crow, Bat }
 
     public enum HikeTalkAction : byte { None, OpenShop, StartFishing, StartRace }
 
@@ -45,6 +45,8 @@ namespace ECS_Base.Mechanics.Hike.Data
         public int Trees = 0;
         /// <summary>Underground (cave music, no sky).</summary>
         public bool Cave;
+        /// <summary>Glowworms hang from the ceilings (the grotto).</summary>
+        public bool Glowworms;
         public Color Leaves = new Color(96, 160, 80);
     }
 
@@ -78,12 +80,21 @@ namespace ECS_Base.Mechanics.Hike.Data
             new HikeNpc { Id = 9, Name = "WREN", Role = "Mail carrier", Shape = HikeNpcShape.Swallow, Body = new Color(54, 70, 118), Accent = new Color(226, 112, 76), Width = 12, Height = 16 },
             new HikeNpc { Id = 10, Name = "TANSY", Role = "Bell keeper", Shape = HikeNpcShape.Goat, Body = new Color(232, 226, 210), Accent = new Color(150, 120, 90), Width = 16, Height = 22 },
             new HikeNpc { Id = 11, Name = "HOLLIS", Role = "Beekeeper", Shape = HikeNpcShape.Bear, Body = new Color(146, 100, 64), Accent = new Color(240, 220, 150), Width = 20, Height = 24 },
+            // Round 3.
+            new HikeNpc { Id = 12, Name = "SORREL", Role = "Trail builder", Shape = HikeNpcShape.Stoat, Body = new Color(184, 120, 70), Accent = new Color(246, 236, 214), Width = 12, Height = 18 },
+            new HikeNpc { Id = 13, Name = "ASTER", Role = "Painter", Shape = HikeNpcShape.Raccoon, Body = new Color(126, 124, 130), Accent = new Color(60, 56, 64), Width = 16, Height = 18 },
+            new HikeNpc { Id = 14, Name = "LUMEN", Role = "Lighthouse keeper", Shape = HikeNpcShape.Gull, Body = new Color(236, 238, 242), Accent = new Color(120, 130, 146), Width = 14, Height = 20 },
+            new HikeNpc { Id = 15, Name = "ROOK", Role = "Fossil hunter", Shape = HikeNpcShape.Crow, Body = new Color(52, 54, 70), Accent = new Color(200, 170, 90), Width = 14, Height = 20 },
+            new HikeNpc { Id = 16, Name = "GLIM", Role = "Lantern keeper", Shape = HikeNpcShape.Bat, Body = new Color(96, 78, 100), Accent = new Color(170, 240, 200), Width = 14, Height = 16 },
         };
 
-        /// <summary>Sunseeds on the island: the ones on the map plus the rewards (shop, Pebble, Tansy, Hollis).</summary>
+        /// <summary>
+        /// Sunseeds on the island: the ones on the map plus the rewards (shop, Pebble, Tansy, Hollis, Kip's race, and
+        /// round 3: Sorrel, Aster, Lumen, Glim).
+        /// </summary>
         public static int SeedTotal(HikeTerrain terrain)
         {
-            int n = 4;
+            int n = 9;
             foreach (var m in terrain.Markers) if (m.Kind == HikeMarker.Seed) n++;
             return n;
         }
@@ -99,6 +110,45 @@ namespace ECS_Base.Mechanics.Hike.Data
         }
 
         public static HikeNpc Npc(int id) => Array.Find(Npcs, n => n.Id == id);
+
+        // ------------------------------------------------------------------ round 3 collections
+
+        /// <summary>How many markers of a kind the island has (cairns, lookouts, fossils, lenses, lanterns).</summary>
+        public static int CountOnMap(HikeTerrain terrain, HikeMarker kind)
+        {
+            int n = 0;
+            foreach (var m in terrain.Markers) if (m.Kind == kind) n++;
+            return n;
+        }
+
+        /// <summary>Collected markers of one char ("j:" cairns topped, "w:" lookouts sat at, "f:" fossils...).</summary>
+        public static int Found(HikeProgress p, char marker)
+        {
+            int n = 0;
+            string prefix = marker + ":";
+            foreach (var id in p.Collected) if (id.StartsWith(prefix)) n++;
+            return n;
+        }
+
+        /// <summary>Errand sizes (the map has at least this many of each; the tests check it).</summary>
+        public const int CairnsNeeded = 6, LookoutsNeeded = 5, FossilsNeeded = 3, LensesNeeded = 3, LanternsNeeded = 4;
+        public const int CacheCoins = 10, CairnCoins = 3, FossilCoins = 40;
+
+        /// <summary>The name of a landmark marker, from where it stands.</summary>
+        public static string LandmarkName(HikeMarkerSpot spot) => RegionAt(spot.Tile.X, spot.Tile.Y).Name switch
+        {
+            "ROOT CATHEDRAL" => "THE TAPROOT",
+            "FOSSIL HALL" => "THE GREAT FOSSIL",
+            "STRAIT" => "THE WRECK",
+            "TIDE CAVES" => "THE DROWNED ARCH",
+            "WINDY HEATH" => "THE STANDING STONES",
+            "LIGHTHOUSE" => "THE LIGHTHOUSE",
+            "SUNKEN GROTTO" => "THE OLD ANCHOR",
+            "WIND CAVES" => "THE WIND CHIMES",
+            "OLD TUNNEL" => "THE OLD CART",
+            "BARROW CAVES" => "THE BARROW",
+            var n => n,
+        };
 
         public static HikeGear AbilityOf(HikeGearItem gear) => gear switch
         {
@@ -383,6 +433,136 @@ namespace ECS_Base.Mechanics.Hike.Data
                         Apply = q => { Meet(q); q.Set(HikeFlags.BeesAsked); },
                     };
                 }
+
+                case 12: // SORREL, trail builder: top the cairns at the ends of the hard routes
+                {
+                    int found = Found(p, 'j');
+                    if (p.Has(HikeFlags.CairnsDone)) return Lines($"You've topped {found} cairns now. I'll have to build harder ones.");
+                    if (found >= CairnsNeeded)
+                        return new HikeTalk
+                        {
+                            HasNews = true,
+                            Lines = new[] { $"{found} cairns? You really went everywhere.", "Here, a sunseed. You've earned the extra stamina." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.CairnsDone); q.Seeds++; },
+                            Toast = "GOT A SUNSEED",
+                        };
+                    if (met) return Lines($"You've topped {found} of {CairnsNeeded}. Cairns are at the ends of the hardest routes: brambles, steep faces, steam.");
+                    return new HikeTalk
+                    {
+                        HasNews = true,
+                        Lines = new[]
+                        {
+                            "Hello. I'm Sorrel. I build the trails on this island.",
+                            "At the end of every hard route I leave a cairn. Touch the top stone when you get there.",
+                            $"Top {CairnsNeeded} of them and come tell me. There's one in the roots right under this mine.",
+                        },
+                        Apply = Meet,
+                    };
+                }
+
+                case 13: // ASTER, painter: sit at the lookouts
+                {
+                    int found = Found(p, 'w');
+                    if (p.Has(HikeFlags.LookoutsDone)) return Lines("I'm painting the far isle next. The lighthouse in the morning light.");
+                    if (found >= LookoutsNeeded)
+                        return new HikeTalk
+                        {
+                            HasNews = true,
+                            Lines = new[] { $"You sat at {found} lookouts? Then you've seen what I see.", "Take this sunseed. I found it under my easel." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.LookoutsDone); q.Seeds++; },
+                            Toast = "GOT A SUNSEED",
+                        };
+                    if (met) return Lines($"You've sat at {found} of {LookoutsNeeded} lookouts. Press {{Talk}} at a bench to sit and take in the view.");
+                    return new HikeTalk
+                    {
+                        HasNews = true,
+                        Lines = new[]
+                        {
+                            "Oh, hello. I'm Aster. I paint the island from its best spots.",
+                            "There are benches at the lookouts. Sit at one with {Talk} and just look for a while.",
+                            $"Sit at {LookoutsNeeded} of them and tell me what you saw. This bench counts.",
+                        },
+                        Apply = Meet,
+                    };
+                }
+
+                case 14: // LUMEN, lighthouse keeper: three lamp lenses
+                {
+                    int found = Found(p, 'p');
+                    if (p.Has(HikeFlags.LensesDone)) return Lines("The lamp is lit. The beam sweeps the strait every night now.");
+                    if (found >= LensesNeeded)
+                        return new HikeTalk
+                        {
+                            HasNews = true,
+                            Lines = new[] { "All three lenses. Let me fit them.", "There. The lamp is lit again. Take this sunseed, I've kept it by the lamp for years." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.LensesDone); q.Seeds++; },
+                            Toast = "THE LIGHTHOUSE IS LIT. GOT A SUNSEED",
+                        };
+                    if (met) return Lines($"You've found {found} of {LensesNeeded} lenses. One went down with the wreck, one is in a gull nest, one in the tide caves.");
+                    return new HikeTalk
+                    {
+                        HasNews = true,
+                        Lines = new[]
+                        {
+                            "A visitor, up here? I'm Lumen. I keep the light.",
+                            "The storm broke the lamp and scattered its three lenses.",
+                            "One sank with the wreck in the strait, one a gull took to its nest on the cliffs, one washed into the tide caves.",
+                        },
+                        Apply = Meet,
+                    };
+                }
+
+                case 15: // ROOK, fossil hunter: three fossil pieces
+                {
+                    int found = Found(p, 'f');
+                    if (p.Has(HikeFlags.FossilsDone)) return Lines("The skull fits. It's a fish, I think. A very big one.");
+                    if (found >= FossilsNeeded)
+                        return new HikeTalk
+                        {
+                            HasNews = true,
+                            Lines = new[] { "All three pieces. Look, they fit together.", $"Here's {FossilCoins} coins for your trouble." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.FossilsDone); q.Coins += FossilCoins; },
+                            Toast = $"GOT {FossilCoins} COINS",
+                        };
+                    if (met) return Lines($"You've found {found} of {FossilsNeeded} pieces. One is in this hall, one in the still water, one in the sea cave.");
+                    return new HikeTalk
+                    {
+                        HasNews = true,
+                        Lines = new[]
+                        {
+                            "Careful, that's a very old bone. I'm Rook.",
+                            "This fossil is missing three pieces. They broke off and ended up all over the deep.",
+                            "If you find them, bring them here.",
+                        },
+                        Apply = Meet,
+                    };
+                }
+
+                case 16: // GLIM, lantern keeper: light the deep lanterns
+                {
+                    int found = Found(p, 'l');
+                    if (p.Has(HikeFlags.LanternsDone)) return Lines("The deep is lit. The glowworms like it too.");
+                    if (found >= LanternsNeeded)
+                        return new HikeTalk
+                        {
+                            HasNews = true,
+                            Lines = new[] { "All four lanterns are lit. I can see the whole deep from here.", "Take this sunseed. It grew in the lantern light." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.LanternsDone); q.Seeds++; },
+                            Toast = "GOT A SUNSEED",
+                        };
+                    if (met) return Lines($"You've lit {found} of {LanternsNeeded}. Walk up to a lantern to light it.");
+                    return new HikeTalk
+                    {
+                        HasNews = true,
+                        Lines = new[]
+                        {
+                            "Oh! A visitor. I'm Glim. I look after the lanterns down here.",
+                            $"The damp put out {LanternsNeeded} of them: two in the root cathedral, one here, one by the still water.",
+                            "Walk up to one and it lights again.",
+                        },
+                        Apply = Meet,
+                    };
+                }
             }
             return Lines("...");
         }
@@ -414,7 +594,23 @@ namespace ECS_Base.Mechanics.Hike.Data
             "MEADOW" => new HikeRegion { Top = new Color(150, 196, 96), Rock = new Color(128, 110, 90), Back = new Color(150, 196, 226) },
             "ORCHARD" => new HikeRegion { Top = new Color(128, 180, 84), Rock = new Color(130, 108, 86), Back = new Color(150, 198, 226), Leaves = new Color(110, 170, 80) },
             "EAST BEACH" => new HikeRegion { Top = new Color(232, 214, 160), Rock = new Color(124, 112, 104), Back = new Color(140, 190, 220), Trees = 1 },
-            "HIVE HOLLOW" => new HikeRegion { Top = new Color(196, 160, 84), Rock = new Color(112, 92, 64), Back = new Color(44, 36, 26), Trees = -1, Cave = true },
+            "HIVE HOLLOW" => new HikeRegion { Top = new Color(196, 160, 84), Rock = new Color(112, 92, 64), Back = new Color(66, 52, 34), Trees = -1, Cave = true },
+            // Round 3: the deep, the far isle, new pockets.
+            "ROOT CATHEDRAL" => new HikeRegion { Top = new Color(132, 100, 70), Rock = new Color(92, 70, 56), Back = new Color(40, 30, 26), Trees = -1, Cave = true },
+            "GLOWWORM GROTTO" => new HikeRegion { Top = new Color(90, 132, 120), Rock = new Color(58, 70, 74), Back = new Color(20, 30, 36), Trees = -1, Cave = true, Glowworms = true },
+            "STILL WATER" => new HikeRegion { Top = new Color(96, 118, 140), Rock = new Color(58, 66, 86), Back = new Color(22, 28, 44), Trees = -1, Cave = true, Glowworms = true },
+            "FOSSIL HALL" => new HikeRegion { Top = new Color(196, 180, 150), Rock = new Color(120, 104, 88), Back = new Color(46, 38, 34), Trees = -1, Cave = true },
+            "WARM VENTS" => new HikeRegion { Top = new Color(170, 120, 90), Rock = new Color(110, 76, 62), Back = new Color(52, 30, 30), Trees = -1, Cave = true },
+            "TIDE CAVES" => new HikeRegion { Top = new Color(96, 150, 150), Rock = new Color(60, 84, 96), Back = new Color(20, 40, 52), Trees = -1, Cave = true },
+            "SUNKEN GROTTO" => new HikeRegion { Top = new Color(90, 130, 150), Rock = new Color(54, 70, 92), Back = new Color(18, 30, 48), Trees = -1, Cave = true },
+            "ICEFALL" => new HikeRegion { Top = new Color(214, 232, 246), Rock = new Color(116, 132, 160), Back = new Color(48, 62, 90), Trees = -1, Cave = true },
+            "BARROW CAVES" => new HikeRegion { Top = new Color(150, 130, 150), Rock = new Color(96, 88, 100), Back = new Color(36, 30, 42), Trees = -1, Cave = true },
+            "WIND CAVES" => new HikeRegion { Top = new Color(186, 196, 170), Rock = new Color(120, 118, 116), Back = new Color(56, 58, 66), Trees = -1, Cave = true },
+            "STRAIT" => new HikeRegion { Top = new Color(234, 214, 160), Rock = new Color(124, 112, 104), Back = new Color(140, 190, 220), Trees = -1 },
+            "DRIFTWOOD COVE" => new HikeRegion { Top = new Color(238, 222, 172), Rock = new Color(140, 120, 100), Back = new Color(150, 198, 226), Trees = 1 },
+            "GULL CLIFFS" => new HikeRegion { Top = new Color(176, 194, 120), Rock = new Color(138, 124, 112), Back = new Color(150, 194, 226), Trees = -1 },
+            "WINDY HEATH" => new HikeRegion { Top = new Color(166, 140, 170), Rock = new Color(130, 118, 120), Back = new Color(156, 190, 226), Trees = 2, Leaves = new Color(86, 120, 96) },
+            "LIGHTHOUSE" => new HikeRegion { Top = new Color(200, 210, 196), Rock = new Color(124, 126, 140), Back = new Color(150, 184, 222), Trees = -1 },
             _ => new HikeRegion { Top = new Color(112, 176, 90), Rock = new Color(124, 108, 92), Back = new Color(150, 198, 226) },
         };
 
@@ -459,6 +655,9 @@ namespace ECS_Base.Mechanics.Hike.Data
             "LOWER CAVES" => "MINE CAMP",
             "HIGH TERRACE" => "HIGH CAMP",
             "UPDRAFT CANYON" => "CANYON CAMP",
+            "GLOWWORM GROTTO" => "GROTTO CAMP",
+            "ROOT CATHEDRAL" => "ROOT CAMP",
+            "LIGHTHOUSE" => spot.Tile.Y < 20 ? "LAMP CAMP" : "CRAG CAMP",
             var n => n + " CAMP",
         };
 
@@ -473,13 +672,14 @@ namespace ECS_Base.Mechanics.Hike.Data
         {
             "HIGHPINE",
             "",
-            "A round 2 prototype",
+            "A round 3 prototype",
             "Built on the ECS-Base shared mechanics",
             "",
             "Moss, a marmot with a red scarf",
             "Odo, Marla, Nettle, Ferris",
             "Juniper, Bram, Kip, Pebble",
             "Wren, Tansy and Hollis",
+            "Sorrel, Aster, Lumen, Rook and Glim",
             "",
             "Programmer art and procedural sound",
             "",

@@ -45,6 +45,14 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 zoom = MathHelper.Lerp(HikeTuning.Zoom, .5f, k * k);
                 follow = 3f;
             }
+            else if (game.Lookout.Active && game.Mode == HikeMode.Play)
+            {
+                // Sitting at a lookout: ease out and look over the open side.
+                var spot = game.Lookout.Spot;
+                target = spot.Foot + new Vector2(game.Lookout.Side * HikeTuning.LookoutPan, -HikeTuning.LookoutRise);
+                zoom = HikeTuning.LookoutZoom;
+                follow = 1.2f;
+            }
             else
             {
                 var body = game.PlayerBody;
@@ -55,6 +63,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 target = body.Center + new Vector2(look, up - 10f);
             }
 
+            if (game.ZoomHold > 0f && game.Mode == HikeMode.Play) zoom = game.ZoomHold;
             game.Zoom = game.CameraSnap ? zoom : MathHelper.Lerp(game.Zoom, zoom, 1f - MathF.Exp(-dt * 2f));
             var desired = Clamp(target, game);
             game.Camera = game.CameraSnap ? desired : Vector2.Lerp(game.Camera, desired, 1f - MathF.Exp(-dt * follow));

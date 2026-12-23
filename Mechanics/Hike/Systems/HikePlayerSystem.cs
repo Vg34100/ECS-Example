@@ -39,6 +39,18 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     if (Math.Abs(stick.X) > HikeControls.StickDeadzone) moveX = Math.Clamp(stick.X * 1.3f, -1f, 1f);
                     if (Math.Abs(stick.Y) > .5f) moveY = -Math.Sign(stick.Y);
                 }
+                if (game.Lookout.Active)
+                {
+                    // Sitting at a lookout: any move, jump or dash stands you up (that press does nothing else).
+                    game.Lookout.Time += dt;
+                    if (moveX != 0f || moveY != 0f || game.Pressed(HikeControls.Jump) || game.Pressed(HikeControls.Dash) || game.Pressed(HikeControls.Bonk))
+                        game.Lookout.Active = false;
+                    hero.XBefore = body.Pixel.X;
+                    world.AddComponent(e, hero);
+                    world.AddComponent(e, intent);
+                    world.AddComponent(e, moves);
+                    return;
+                }
                 bool countdown = game.Race.State == RaceClock.Phase.Countdown;
                 intent.MoveX = countdown ? 0f : moveX;
                 intent.JumpHeld = game.Down(HikeControls.Jump);
@@ -176,6 +188,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             Write(world, e, body, state, stamina, hero);
 
             Pickups(world, game, body);
+            Touch(game, body);
             Interact(world, game, body);
             RaceAndSummit(world, game, body);
             Explore(game, body);
@@ -267,6 +280,25 @@ namespace ECS_Base.Mechanics.Hike.Systems
                         game.Burst(pickup.Center, new Color(250, 210, 70), 10, 50f, .5f, 0f);
                         game.Save();
                         break;
+                    case HikeMarker.Cache:
+                        game.Progress.Coins += HikeContent.CacheCoins;
+                        game.Toast($"FOUND A CACHE. {HikeContent.CacheCoins} COINS");
+                        game.Sounds.Play(HikeSound.Seed, .8f);
+                        game.Burst(pickup.Center, new Color(255, 220, 90), 16, 80f, .5f, 0f);
+                        game.Save();
+                        break;
+                    case HikeMarker.Fossil:
+                        game.Toast($"FOUND A FOSSIL PIECE ({HikeContent.Found(game.Progress, 'f')} OF {HikeContent.FossilsNeeded})");
+                        game.Sounds.Play(HikeSound.Seed, .8f);
+                        game.Burst(pickup.Center, new Color(236, 222, 190), 12, 60f, .5f, 0f);
+                        game.Save();
+                        break;
+                    case HikeMarker.Lens:
+                        game.Toast($"FOUND A LAMP LENS ({HikeContent.Found(game.Progress, 'p')} OF {HikeContent.LensesNeeded})");
+                        game.Sounds.Play(HikeSound.Seed, .8f);
+                        game.Burst(pickup.Center, new Color(200, 240, 255), 14, 70f, .5f, 0f);
+                        game.Save();
+                        break;
                     case HikeMarker.Charm:
                         game.Progress.GiveGear(HikeGear.Dash);
                         HikeWorldBuilder.SyncPlayerToProgress(world, game);
@@ -280,8 +312,35 @@ namespace ECS_Base.Mechanics.Hike.Systems
             }
         }
 
+        /// <summary>Cairns and deep lanterns stay where they are: touching one tops it / lights it (saved by marker id).</summary>
+        private static void Touch(HikeGame game, SideScrollerBodyComponent body)
+        {
+            var center = body.Center;
+            foreach (var spot in game.Terrain.Markers)
+            {
+                if (spot.Kind != HikeMarker.Cairn && spot.Kind != HikeMarker.Lantern) continue;
+                if (Math.Abs(spot.Center.X - center.X) > 22f || Math.Abs(spot.Center.Y - center.Y) > 26f) continue;
+                if (!game.Progress.Collected.Add(spot.Id)) continue;
+                if (spot.Kind == HikeMarker.Cairn)
+                {
+                    game.Progress.Coins += HikeContent.CairnCoins;
+                    int n = HikeContent.Found(game.Progress, 'j');
+                    game.Toast($"TOPPED A CAIRN ({n} OF {HikeContent.CountOnMap(game.Terrain, HikeMarker.Cairn)}). {HikeContent.CairnCoins} COINS");
+                    game.Sounds.Play(HikeSound.Win, .6f);
+                    game.Burst(spot.Foot - new Vector2(0, 18), new Color(240, 230, 200), 14, 70f, .6f, 0f);
+                }
+                else
+                {
+                    game.Toast($"LIT A DEEP LANTERN ({HikeContent.Found(game.Progress, 'l')} OF {HikeContent.LanternsNeeded})");
+                    game.Sounds.Play(HikeSound.Campfire, .7f);
+                    game.Burst(spot.Center, new Color(170, 255, 210), 16, 60f, .7f, -40f);
+                }
+                game.Save();
+            }
+        }
+
         /// <summary>What [TALK] would do right now (for the prompt and the press).</summary>
-        public enum TargetKind { None, Npc, Campfire, Sign }
+        public enum TargetKind { None, Npc, Campfire, Sign, Lookout }
 
         public static (TargetKind kind, int npc, HikeMarkerSpot spot, Vector2 at) FindTarget(World world, HikeGame game, Vector2 center)
         {
@@ -296,10 +355,14 @@ namespace ECS_Base.Mechanics.Hike.Systems
             }
             foreach (var spot in game.Terrain.Markers)
             {
-                if (spot.Kind != HikeMarker.Bench && spot.Kind != HikeMarker.Sign) continue;
+                if (spot.Kind != HikeMarker.Bench && spot.Kind != HikeMarker.Sign && spot.Kind != HikeMarker.Lookout) continue;
                 float d = Vector2.Distance(spot.Foot - new Vector2(0, 10), center);
                 if (d < HikeTuning.CampfireRange && d < best)
-                { best = d; result = (spot.Kind == HikeMarker.Bench ? TargetKind.Campfire : TargetKind.Sign, 0, spot, spot.Foot); }
+                {
+                    best = d;
+                    var kind = spot.Kind switch { HikeMarker.Bench => TargetKind.Campfire, HikeMarker.Lookout => TargetKind.Lookout, _ => TargetKind.Sign };
+                    result = (kind, 0, spot, spot.Foot);
+                }
             }
             return result;
         }
@@ -327,7 +390,43 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 case TargetKind.Sign:
                     HikeFlowSystem.OpenSign(game, HikeContent.Sign(target.spot));
                     break;
+                case TargetKind.Lookout:
+                    SitAtLookout(world, game, target.spot);
+                    break;
             }
+        }
+
+        /// <summary>
+        /// Sit on a lookout bench: the camera eases out and looks over the open side for a while (any move key stands
+        /// you up). The first visit counts for Aster.
+        /// </summary>
+        public static void SitAtLookout(World world, HikeGame game, HikeMarkerSpot spot)
+        {
+            var t = game.Terrain;
+            int open(int dir)
+            {
+                int n = 0;
+                for (int dx = 1; dx <= 14; dx++)
+                    for (int dy = -4; dy <= 8; dy++)
+                        if (!HikeLegend.IsSolidTile(t.TileAt(spot.Tile.X + dir * dx, spot.Tile.Y + dy))) n++;
+                return n;
+            }
+            int side = open(1) >= open(-1) ? 1 : -1;
+            game.Lookout = new HikeLookoutView { Active = true, Spot = spot, Side = side, Time = 0f };
+            if (game.HasPlayer)
+            {
+                var body = world.GetComponent<SideScrollerBodyComponent>(game.Player);
+                body.Velocity = Vector2.Zero;
+                body.Facing = side;
+                world.AddComponent(game.Player, body);
+            }
+            if (game.Progress.Collected.Add(spot.Id))
+            {
+                int n = HikeContent.Found(game.Progress, 'w');
+                game.Toast($"A NEW VIEW ({n} OF {HikeContent.CountOnMap(t, HikeMarker.Lookout)} LOOKOUTS)");
+                game.Save();
+            }
+            game.Sounds.Play(HikeSound.Campfire, .5f, .3f);
         }
 
         public static void Rest(World world, HikeGame game, HikeMarkerSpot fire)
@@ -337,10 +436,14 @@ namespace ECS_Base.Mechanics.Hike.Systems
             var stamina = world.GetComponent<StaminaComponent>(game.Player);
             stamina.CurrentStamina = stamina.TotalMaxStamina;
             world.AddComponent(game.Player, stamina);
+            // Resting in the evening or at night sleeps until morning (no fail state: night is just darker and calm).
+            bool slept = HikeTuning.RestSleeps(game.TimeOfDay);
+            if (slept) { game.SetTimeOfDay(HikeTuning.DayStart, true); game.Fade = 1f; }
             game.Save();
             game.Sounds.Play(HikeSound.Campfire);
             game.Burst(fire.Foot - new Vector2(0, 8), new Color(255, 170, 60), 18, 70f, .8f, -60f);
             game.Toast((first ? "NEW CAMPFIRE. " : "") + "SAVED AT " + HikeContent.CampfireName(fire));
+            if (slept) game.Toast("YOU SLEEP BY THE FIRE UNTIL MORNING");
             if (first && game.Progress.Campfires.Count == 2) game.Toast("OPEN THE MAP AT A CAMPFIRE TO TRAVEL");
         }
 

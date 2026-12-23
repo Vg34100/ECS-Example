@@ -16,7 +16,8 @@ namespace ECS_Base.Mechanics.Hike.Playtest
     /// <summary>
     /// Footage bot. "tour" (default) plays the trailer beats in order: title, beach + Odo, bonk, climb, shop, glide up the
     /// updraft, pound, dash, swim, fishing, map, the old watch (Tansy), the hive vents, the lake dive, a lost bee, the
-    /// summit chimney, summit + ending. "beat-&lt;name&gt;" plays one beat; "shell" tours the
+    /// summit chimney, summit + ending; round 3 adds deep, fossil, vents, strait, lookout, daycycle, lighthouse before the
+    /// chimney ("r3" plays only those). "beat-&lt;name&gt;" plays one beat; "shell" tours the
     /// menus. Each beat sets itself up (warp + gear) so a run never depends on the bot's platforming.
     /// Logs "[hike-beat] name" to stdout.
     /// </summary>
@@ -67,6 +68,14 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                 _beats = all.Where(b => b.Name == wanted).ToList();
                 if (_beats.Count == 0) _beats = all;
             }
+            else if (name == "r3")
+            {
+                // Round 3 beats only (the deep, the isle, the day clock).
+                int from = all.FindIndex(b => b.Name == "deep"), to = all.FindIndex(b => b.Name == "lighthouse");
+                _beats = all.GetRange(from, to - from + 1);
+            }
+            else if (name == "stills") _beats = StillBeats();
+            else if (name == "times") _beats = TimeBeats();
             else if (name == "shell") _beats = ShellBeats();
             else if (name == "free") _beats = new List<Beat> { new Beat { Name = "free", Seconds = 9999f, Drive = c => { } } };
             else _beats = all;
@@ -351,10 +360,96 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     }
                 },
             },
+            // ---- round 3: the deep, the lantern isle, the day clock
+            new Beat
+            {
+                Name = "deep", Seconds = 9f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); g.Progress.Set(HikeFlags.Met(16)); HikeCheats.Warp(w, g, "grotto", -1); },
+                Drive = c =>
+                {
+                    // Down in the glowworm grotto: walk left to the dark lantern (it lights), then back to Glim.
+                    if (c.T < .5f) return;
+                    if (c.T < 3.2f) c.Hold(HikeControls.Left);
+                    else if (c.T < 6.4f) c.Hold(HikeControls.Right);
+                    else c.Pulse(HikeControls.Talk, 1.1f, .08f);
+                },
+            },
+            new Beat
+            {
+                Name = "fossil", Seconds = 7f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); HikeCheats.Warp(w, g, "fossil", 1); },
+                Drive = c =>
+                {
+                    // The fossil hall: walk past the great fossil to Rook, talk.
+                    if (c.T < .4f) return;
+                    var rook = HikeCheats.Spot(c.Game, "rook") ?? Vector2.Zero;
+                    if (c.Body.Feet().X < rook.X - 30f) c.Hold(HikeControls.Right);
+                    else c.Pulse(HikeControls.Talk, 1.2f, .08f);
+                },
+            },
+            new Beat
+            {
+                Name = "vents", Seconds = 8f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); HikeCheats.Warp(w, g, "vents", 1); },
+                Drive = c =>
+                {
+                    // Warm vents: glide up the big steam column, drift right.
+                    if (c.T < .5f) return;
+                    var vent = 256.5f * 32f;
+                    var b = c.Body;
+                    if (c.T < 3f) { if (b.Center.X < vent - 6f) c.Hold(HikeControls.Right); else if (b.Center.X > vent + 6f) c.Hold(HikeControls.Left); }
+                    else c.Hold(HikeControls.Right);
+                    if (c.T > 1.2f) c.Hold(HikeControls.Jump);
+                },
+            },
+            new Beat
+            {
+                Name = "strait", Seconds = 8f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); g.SetTimeOfDay(.66f, false); HikeCheats.Warp(w, g, "sandbar", 1); },
+                Drive = c =>
+                {
+                    // Across the strait to the lantern isle: swim east past the wreck.
+                    if (c.T < .5f) return;
+                    c.Hold(HikeControls.Right);
+                    if (c.Body.Grounded) c.Pulse(HikeControls.Jump, .9f, .15f);
+                },
+            },
+            new Beat
+            {
+                Name = "lookout", Seconds = 8f,
+                Setup = (w, g) => { g.SetTimeOfDay(.73f, false); HikeCheats.Warp(w, g, "look-heath", -1); },
+                Drive = c =>
+                {
+                    // Sit on the heath lookout at dusk: the camera pulls out over the isle.
+                    if (c.T > .8f && c.T < .9f) c.Hold(HikeControls.Talk);
+                },
+            },
+            new Beat
+            {
+                Name = "daycycle", Seconds = 14f,
+                Setup = (w, g) => { g.SetTimeOfDay(.2f, false); g.DayLengthScale = HikeTuning.DayLengthSeconds / 18f; HikeCheats.Warp(w, g, "cove", 1); },
+                Drive = c =>
+                {
+                    // A day in 18 s at driftwood cove: dawn, noon, dusk, night.
+                    if (c.T > 13.8f) c.Game.DayLengthScale = 1f;
+                    if (c.T > 1f && c.T < 2.5f) c.Hold(HikeControls.Right);
+                },
+            },
+            new Beat
+            {
+                Name = "lighthouse", Seconds = 8f,
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); g.Progress.Set(HikeFlags.LensesDone); g.SetTimeOfDay(.9f, false); HikeCheats.Warp(w, g, "lumen", -1); },
+                Drive = c =>
+                {
+                    // The lit lighthouse at night: talk to Lumen, then walk out under the beam.
+                    if (c.T > .6f && c.T < 3.4f) c.Pulse(HikeControls.Talk, 1f, .08f);
+                    if (c.T > 4.4f && c.Game.Mode == HikeMode.Play) c.Hold(HikeControls.Left);
+                },
+            },
             new Beat
             {
                 Name = "chimney", Seconds = 9f,
-                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); HikeCheats.SetSeeds(w, g, HikeTuning.SummitSegments - HikeTuning.StartSegments); HikeCheats.Warp(w, g, "chimney"); },
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); HikeCheats.SetSeeds(w, g, HikeTuning.SummitSegments - HikeTuning.StartSegments); g.SetTimeOfDay(.45f, false); HikeCheats.Warp(w, g, "chimney"); },
                 Drive = c =>
                 {
                     // The best way up: jump straight up beside the wall and grab it at the top of the jump.
@@ -371,7 +466,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             new Beat
             {
                 Name = "summit", Seconds = 22f,
-                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); HikeCheats.SetSeeds(w, g, 4); HikeCheats.Warp(w, g, "summit-approach", -1); },
+                Setup = (w, g) => { HikeCheats.GiveGear(w, g, HikeGear.All); HikeCheats.SetSeeds(w, g, 4); g.SetTimeOfDay(.5f, false); HikeCheats.Warp(w, g, "summit-approach", -1); },
                 Drive = c =>
                 {
                     if (c.Game.Mode != HikeMode.Play) return;
@@ -387,6 +482,22 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                 },
             },
         };
+
+        /// <summary>Spots for terrain before/after stills (2.5 s each, noon, clock stopped; add detail:off for "before").</summary>
+        public static readonly string[] StillSpots = { "village-fire", "forest", "watch", "orchard", "grotto", "fossil", "cliffs", "heath" };
+
+        private List<Beat> StillBeats() => StillSpots.Select(spot => new Beat
+        {
+            Name = "still-" + spot, Seconds = 2.5f,
+            Setup = (w, g) => { g.SetTimeOfDay(.5f, false); g.FreezeTimeOfDay(true); HikeCheats.Warp(w, g, spot); },
+        }).ToList();
+
+        /// <summary>The same spot at dawn, day, dusk and night (3 s each, clock stopped).</summary>
+        private List<Beat> TimeBeats() => new[] { .27f, .5f, .745f, .9f }.Select(t => new Beat
+        {
+            Name = $"time-{t:0.00}", Seconds = 3f,
+            Setup = (w, g) => { g.SetTimeOfDay(t, false); g.FreezeTimeOfDay(true); HikeCheats.Warp(w, g, _scenario.Warp ?? "village-fire"); },
+        }).ToList();
 
         private static Point Tile(string spot) => HikeWorldMap.Spots.First(s => s.Name == spot).Tile;
 

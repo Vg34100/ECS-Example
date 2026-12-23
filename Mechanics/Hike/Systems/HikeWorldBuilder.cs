@@ -46,7 +46,12 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     case HikeMarker.Charm:
                     case HikeMarker.Bell:
                     case HikeMarker.Bee:
+                    case HikeMarker.Cache:
+                    case HikeMarker.Fossil:
+                    case HikeMarker.Lens:
                         if (p.Collected.Contains(spot.Id)) break;
+                        if (spot.Kind == HikeMarker.Fossil && p.Has(HikeFlags.FossilsDone)) break;
+                        if (spot.Kind == HikeMarker.Lens && p.Has(HikeFlags.LensesDone)) break;
                         if (spot.Kind == HikeMarker.Bell && (p.Has(HikeFlags.BellCarried) || p.Has(HikeFlags.BellDelivered))) break;
                         if (spot.Kind == HikeMarker.Bee && p.Has(HikeFlags.BeesDelivered)) break;
                         if (spot.Kind == HikeMarker.Spool && (p.Has(HikeFlags.SpoolCarried) || p.Has(HikeFlags.SpoolDelivered))) break;

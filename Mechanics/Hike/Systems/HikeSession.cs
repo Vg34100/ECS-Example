@@ -35,6 +35,10 @@ namespace ECS_Base.Mechanics.Hike.Systems
             // The shared side-scroller reads the island through these two singletons.
             world.AddComponent(holder, new SideScrollerLevelComponent(terrain.CollisionMap));
             world.AddComponent(holder, new SideScrollerEnvironmentComponent(terrain));
+            // The day clock (saved with the progress; a new game starts in the morning).
+            var clock = new ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent(HikeTuning.DayLengthSeconds,
+                progress.TimeOfDay > 0f ? progress.TimeOfDay : HikeTuning.DayStart) { Day = progress.Days };
+            world.AddComponent(holder, clock);
             HikeWorldBuilder.Populate(world, game);
 
             if (start == HikeStart.Title)
@@ -64,6 +68,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             new SideMovesSystem(BodiesSuspended),
             new HikePlayerSystem(),
             new HikeCritterSystem(),
+            new HikeClockSystem(),
         };
 
         /// <summary>The music player (one per process; tracks render on worker threads at first use).</summary>

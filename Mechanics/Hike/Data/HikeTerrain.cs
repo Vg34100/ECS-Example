@@ -15,6 +15,8 @@ namespace ECS_Base.Mechanics.Hike.Data
     public enum HikeMarker : byte
     {
         None, Spawn, Bench, Coin, Seed, Npc, Beetle, Hopper, Moth, Crab, Spool, Kite, Charm, RaceFinish, Summit, Sign, Bell, Bee,
+        // Round 3.
+        Cairn, Lookout, Cache, Fossil, Lens, Lantern, Landmark,
     }
 
     public readonly struct HikeMarkerSpot
@@ -36,7 +38,9 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// 'X' cracked wall (DASH breaks), '~' water, '^' updraft, '*' brambles. Markers (on air unless noted):
     /// 'S' spawn, 'B' campfire, 'c' coin, 'o' coin in water, 'e' sunseed, '1'-'9' 'a' 'b' NPCs 1-11
     /// (<see cref="HikeContent.Npcs"/>), 'k' beetle, 'h' hopper, 'm' moth, 'r' shell crab, 'G' lost spool, 'K' lost kite,
-    /// 'Q' gust charm, 'L' lost bell, 'y' lost bee, 'F' race finish, 'T' summit, 'i' sign.
+    /// 'Q' gust charm, 'L' lost bell, 'y' lost bee, 'F' race finish, 'T' summit, 'i' sign. Round 3: 'j' trail cairn (end of a
+    /// movement challenge), 'w' lookout bench, 'n' coin cache, 'f' fossil piece, 'p' lamp lens, 'l' deep lantern,
+    /// 'z' landmark (named by region, <see cref="HikeContent.LandmarkName"/>), NPCs 12-16 'A' 'C' 'D' 'E' 'H'.
     /// </summary>
     public static class HikeLegend
     {
@@ -64,7 +68,14 @@ namespace ECS_Base.Mechanics.Hike.Data
             'B' => HikeMarker.Bench,
             'c' or 'o' => HikeMarker.Coin,
             'e' => HikeMarker.Seed,
-            >= '1' and <= '9' or 'a' or 'b' => HikeMarker.Npc,
+            >= '1' and <= '9' or 'a' or 'b' or 'A' or 'C' or 'D' or 'E' or 'H' => HikeMarker.Npc,
+            'j' => HikeMarker.Cairn,
+            'w' => HikeMarker.Lookout,
+            'n' => HikeMarker.Cache,
+            'f' => HikeMarker.Fossil,
+            'p' => HikeMarker.Lens,
+            'l' => HikeMarker.Lantern,
+            'z' => HikeMarker.Landmark,
             'L' => HikeMarker.Bell,
             'y' => HikeMarker.Bee,
             'k' => HikeMarker.Beetle,
@@ -80,8 +91,11 @@ namespace ECS_Base.Mechanics.Hike.Data
             _ => HikeMarker.None,
         };
 
-        /// <summary>NPC id of an NPC marker char ('1'-'9' = 1-9, 'a' = 10, 'b' = 11), 0 otherwise.</summary>
-        public static int NpcId(char c) => c >= '1' && c <= '9' ? c - '0' : c == 'a' ? 10 : c == 'b' ? 11 : 0;
+        /// <summary>NPC marker chars in id order (id 1 = '1').</summary>
+        public const string NpcChars = "123456789abACDEH";
+
+        /// <summary>NPC id of an NPC marker char ('1'-'9' = 1-9, 'a' = 10, 'b' = 11, then 'A' 'C' 'D' 'E' 'H' = 12-16), 0 otherwise.</summary>
+        public static int NpcId(char c) => NpcChars.IndexOf(c) + 1;
 
         public static PixelTileShape ShapeOf(HikeTile tile) => tile switch
         {

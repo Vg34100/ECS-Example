@@ -25,6 +25,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         private readonly HikeShapes _s;
         private Texture2D[,] _chunks;
         private HikeTerrain _builtFor;
+        private bool _detail = true;
         private int[] _regionOfTile;
         private readonly List<(Vector2 foot, int kind, float size, Color leaves)> _trees = new List<(Vector2, int, float, Color)>();
         private float[] _skyline;
@@ -68,7 +69,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             float altitude = 1f - Math.Clamp(game.Camera.Y / (t.Height * .85f), 0f, 1f);
             var region = HikeContent.RegionAt((int)(game.Camera.X / HikeTerrain.TileSize), (int)(game.Camera.Y / HikeTerrain.TileSize));
             bool ending = game.Mode == HikeMode.Ending || game.Mode == HikeMode.Credits;
-            var target = HikeLook.Target(altitude, region.Cave && game.HasPlayer, ending);
+            var target = HikeLook.Target(altitude, region.Cave && game.HasPlayer, ending, game.DisplayTimeOfDay);
             if (_look == null || dt >= 1f) _look = target;
             else _look = PostProcessProfile.Lerp(_look, target, 1f - MathF.Exp(-dt * 3f / HikeLook.EaseSeconds));
             return _look;
@@ -80,6 +81,12 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             if (game == null) return;
             var t = game.Terrain;
             if (_builtFor != t) Build(t);
+            if (_detail != game.TerrainDetail)
+            {
+                _detail = game.TerrainDetail;
+                foreach (var chunk in _chunks) chunk?.Dispose();
+                Array.Clear(_chunks);
+            }
             RefreshChunks(t, game);
 
             // Everything up to the UI goes through the post-process stack (chunky pixels, grade, vignette, glows).
@@ -93,10 +100,13 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             float height01 = Math.Clamp(game.Camera.Y / t.Height, 0f, 1f);
             var top = Color.Lerp(new Color(70, 120, 196), new Color(110, 160, 214), height01);
             var bottom = Color.Lerp(new Color(176, 214, 238), new Color(214, 232, 240), height01);
+            float tod = game.DisplayTimeOfDay;
+            var sky = HikeLook.DaySky(tod);
+            top = Color.Lerp(top, sky.top, sky.weight);
+            bottom = Color.Lerp(bottom, sky.bottom, sky.weight);
             for (int i = 0; i < 24; i++)
                 _s.Rect(0, i * 30, 1280, 31, Color.Lerp(top, bottom, i / 23f));
-            _s.Circ(new Vector2(1040, 120), 46f, new Color(255, 244, 210, 70));
-            _s.Circ(new Vector2(1040, 120), 30f, new Color(255, 246, 220));
+            DrawSkyLights(tod, sky.stars);
             DrawSkyline(game);
             DrawClouds(game);
             _batch.End();
@@ -123,6 +133,19 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     var region = HikeContent.Regions[_regionOfTile[ty * t.TilesWide + tx]];
                     var wall = HikeShapes.Darken(Color.Lerp(HikeContent.RockAt(ty, t.TilesHigh), region.Back, .5f), .3f) * shade;
                     _s.Rect(tx * HikeTerrain.TileSize, ty * HikeTerrain.TileSize, HikeTerrain.TileSize, HikeTerrain.TileSize, wall);
+                    // Glowworms hang from the grotto's ceilings (a thread and a soft green-blue dot).
+                    if (region.Glowworms && HikeLegend.IsSolidTile(t.TileAt(tx, ty - 1)) && !HikeLegend.IsSolidTile(tile))
+                    {
+                        uint h = HikeTerrainPainter.Hash(tx, ty);
+                        if (h % 3 == 0)
+                        {
+                            float gx = tx * HikeTerrain.TileSize + 6 + h % 20, len = 6 + (h >> 5) % 22;
+                            float pulse = .7f + .3f * MathF.Sin(game.Time * 1.7f + h % 7);
+                            _s.Rect(gx, ty * HikeTerrain.TileSize, 1f, len, new Color(140, 220, 210, 70));
+                            _s.Rect(gx - .5f, ty * HikeTerrain.TileSize + len, 2f, 2f, new Color(170, 255, 230) * pulse);
+                            if (h % 2 == 0) _post.Glow(Vector2.Transform(new Vector2(gx, ty * HikeTerrain.TileSize + len), toScreen), 18f, new Color(120, 255, 220) * (.3f * pulse));
+                        }
+                    }
                 }
 
             // Trees and buildings behind everything.
@@ -147,7 +170,23 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             // Brambles.
             for (int ty = ty0; ty <= ty1; ty++)
                 for (int tx = tx0; tx <= tx1; tx++)
-                    if (t.TileAt(tx, ty) == HikeTile.Bramble) Bramble(tx, ty);
+                {
+                    var tile = t.TileAt(tx, ty);
+                    if (tile == HikeTile.Bramble) Bramble(tx, ty);
+                    else if (tile == HikeTile.Updraft)
+                    {
+                        // Updrafts read as a faint rising shimmer (round 3: the warm vents were an empty dark room).
+                        float x = tx * HikeTerrain.TileSize, y = ty * HikeTerrain.TileSize;
+                        _s.Rect(x, y, HikeTerrain.TileSize, HikeTerrain.TileSize, new Color(230, 240, 255) * .05f);
+                        uint h = HikeTerrainPainter.Hash(tx, 3);
+                        for (int k = 0; k < 2; k++)
+                        {
+                            float sx = x + 4 + (h >> (k * 4)) % 24;
+                            float sy = y + HikeTerrain.TileSize - (game.Time * (70f + k * 30f) + (h % 64) + ty * 13) % HikeTerrain.TileSize;
+                            _s.Rect(sx, sy, 1f, 6f, new Color(240, 248, 255) * .22f);
+                        }
+                    }
+                }
 
             // Props.
             foreach (var e in world.Query<HikeCampfireComponent>())
@@ -156,13 +195,22 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 bool lit = game.Progress.Campfires.Contains(fire.Id);
                 HikeActorPainter.Campfire(_s, fire.Foot, lit, game.Time);
                 float flicker = 1f + MathF.Sin(game.Time * 9f + fire.Foot.X) * .06f;
-                _post.Glow(Vector2.Transform(fire.Foot - new Vector2(0, 10), toScreen), (lit ? 120f : 50f) * flicker, lit ? new Color(255, 150, 70) * .55f : new Color(255, 130, 60) * .2f);
+                _post.Glow(Vector2.Transform(fire.Foot - new Vector2(0, 10), toScreen), (lit ? HikeLook.CampfireGlowRadius : 44f) * flicker, lit ? HikeLook.CampfireGlow : new Color(255, 130, 60) * .16f);
             }
             foreach (var spot in t.Markers)
             {
                 if (spot.Kind == HikeMarker.Sign) HikeActorPainter.Sign(_s, spot.Foot);
                 else if (spot.Kind == HikeMarker.RaceFinish) HikeActorPainter.Flag(_s, spot.Foot, new Color(240, 200, 60), game.Time);
                 else if (spot.Kind == HikeMarker.Summit) HikeActorPainter.Summit(_s, spot.Foot, game.Progress.Has(HikeFlags.Summit), game.Time);
+                else if (spot.Kind == HikeMarker.Cairn) HikeActorPainter.Cairn(_s, spot.Foot, game.Progress.Collected.Contains(spot.Id), game.Time);
+                else if (spot.Kind == HikeMarker.Lookout) HikeActorPainter.LookoutBench(_s, spot.Foot, game.Progress.Collected.Contains(spot.Id));
+                else if (spot.Kind == HikeMarker.Landmark) HikeLandmarkPainter.Draw(_s, spot, HikeContent.LandmarkName(spot), game);
+                else if (spot.Kind == HikeMarker.Lantern)
+                {
+                    bool lit = game.Progress.Collected.Contains(spot.Id) || game.Progress.Has(HikeFlags.LanternsDone);
+                    HikeActorPainter.Lantern(_s, spot.Foot, lit, game.Time);
+                    if (lit) _post.Glow(Vector2.Transform(spot.Foot + new Vector2(6, -16), toScreen), 70f, new Color(140, 255, 200) * .35f);
+                }
             }
             foreach (var e in world.Query<HikePickupComponent>())
             {
@@ -335,6 +383,35 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             }
         }
 
+        /// <summary>Stars, and the sun or moon on an arc across the sky by the time of day.</summary>
+        private void DrawSkyLights(float tod, float stars)
+        {
+            if (stars > .01f)
+                for (int i = 0; i < 70; i++)
+                {
+                    uint h = (uint)(i * 2654435761u);
+                    float x = h % 1280, y = (h >> 11) % 420;
+                    float twinkle = .6f + .4f * MathF.Sin(tod * 900f + i);
+                    _s.Rect(x, y, i % 7 == 0 ? 2f : 1f, i % 7 == 0 ? 2f : 1f, new Color(230, 236, 255) * (stars * twinkle));
+                }
+            // Sun from .25 to .75, moon from .75 to .25; both rise on the left and set on the right.
+            bool sun = tod >= .25f && tod < .75f;
+            float k = sun ? (tod - .25f) / .5f : ((tod + .25f) % 1f) / .5f;
+            var at = new Vector2(120f + k * 1040f, 330f - MathF.Sin(k * MathF.PI) * 250f);
+            if (sun)
+            {
+                var warm = Color.Lerp(new Color(255, 200, 150), new Color(255, 246, 220), MathF.Sin(k * MathF.PI));
+                _s.Circ(at, 46f, warm * .28f);
+                _s.Circ(at, 30f, warm);
+            }
+            else
+            {
+                _s.Circ(at, 34f, new Color(200, 214, 255) * .18f);
+                _s.Circ(at, 20f, new Color(226, 232, 246));
+                _s.Circ(at + new Vector2(7f, -4f), 17f, new Color(30, 36, 70) * .5f);
+            }
+        }
+
         private void DrawSkyline(HikeGame game)
         {
             if (_skyline == null) return;
@@ -467,71 +544,13 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         private void BakeChunk(HikeTerrain t, int cx, int cy)
         {
-            var data = Bake(t, cx, cy);
+            var data = HikeTerrainPainter.Bake(t, _regionOfTile, cx, cy, _detail);
             _chunks[cx, cy] ??= new Texture2D(_device, HikeTerrain.ChunkSize, HikeTerrain.ChunkSize);
             _chunks[cx, cy].SetData(data);
         }
 
         /// <summary>Frames a chunk stays baked after it was last drawn.</summary>
         private const int ChunkKeepFrames = 600;
-
-        private Color[] Bake(HikeTerrain t, int cx, int cy)
-        {
-            int size = HikeTerrain.ChunkSize;
-            var data = new Color[size * size];
-            int x0 = cx * size, y0 = cy * size;
-            var px = t.Pixels;
-            int w = t.Width, h = t.Height;
-            for (int lx = 0; lx < size; lx++)
-            {
-                int x = x0 + lx;
-                if (x >= w) break;
-                // Solid run length above the chunk top (capped), so surface bands continue across chunks.
-                int depth = 0;
-                for (int y = y0 - 1; y >= 0 && y >= y0 - 10; y--) { if ((px[y * w + x] & HikeTerrain.Solid) != 0) depth++; else break; }
-                if (depth >= 10) depth = 99;
-                for (int ly = 0; ly < size; ly++)
-                {
-                    int y = y0 + ly;
-                    if (y >= h) break;
-                    byte f = px[y * w + x];
-                    if ((f & HikeTerrain.Solid) == 0)
-                    {
-                        depth = 0;
-                        if ((f & HikeTerrain.OneWay) != 0)
-                        {
-                            int inTile = y % HikeTerrain.TileSize;
-                            data[ly * size + lx] = inTile < 2 ? new Color(206, 160, 104) : inTile >= 5 ? new Color(110, 76, 46) : new Color(160, 116, 72);
-                        }
-                        continue;
-                    }
-                    depth = Math.Min(depth + 1, 99);
-                    int tx = x / HikeTerrain.TileSize, ty = y / HikeTerrain.TileSize;
-                    var region = HikeContent.Regions[_regionOfTile[ty * t.TilesWide + tx]];
-                    var rock = HikeContent.RockAt(ty, t.TilesHigh);
-                    bool edge = !Solid(px, w, h, x - 1, y) || !Solid(px, w, h, x + 1, y) || !Solid(px, w, h, x, y + 1);
-                    Color c;
-                    if ((f & HikeTerrain.Unsafe) != 0)
-                    {
-                        var crack = HikeShapes.Lighten(rock, .18f);
-                        int lx2 = x % HikeTerrain.TileSize, ly2 = y % HikeTerrain.TileSize;
-                        bool line = (lx2 + ly2 * 2) % 13 == 0 || (lx2 * 3 - ly2 + 64) % 17 == 0 || lx2 == 0 || ly2 == 0;
-                        c = line ? HikeShapes.Darken(rock, .45f) : crack;
-                    }
-                    else if (depth <= 3) c = depth == 1 ? HikeShapes.Lighten(region.Top, .18f) : region.Top;
-                    else if (depth <= 6) c = HikeShapes.Darken(region.Top, .28f);
-                    else
-                    {
-                        // Wavy strata instead of a tile checker (a checker turns slopes into stair steps).
-                        int band = (y + (int)(7f * MathF.Sin(x * .019f) + 4f * MathF.Sin(x * .061f + 1.3f))) / 14;
-                        c = (band % 3) switch { 0 => rock, 1 => HikeShapes.Darken(rock, .06f), _ => HikeShapes.Lighten(rock, .035f) };
-                    }
-                    if (edge && depth > 3) c = HikeShapes.Darken(rock, .38f);
-                    data[ly * size + lx] = c;
-                }
-            }
-            return data;
-        }
 
         private static bool Solid(byte[] px, int w, int h, int x, int y) => x < 0 || x >= w || y >= h || (y >= 0 && (px[y * w + x] & HikeTerrain.Solid) != 0);
 

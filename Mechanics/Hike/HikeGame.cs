@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Exploration.Data;
 using ECS_Base.Mechanics.Hike.Components;
@@ -21,6 +22,15 @@ namespace ECS_Base.Mechanics.Hike
         public Vector2 Position, Velocity;
         public float Life, MaxLife, Size, Gravity;
         public Color Color;
+    }
+
+    /// <summary>Sitting at a lookout bench: the camera pulls out over the open side (<see cref="Side"/>).</summary>
+    public struct HikeLookoutView
+    {
+        public bool Active;
+        public HikeMarkerSpot Spot;
+        public int Side;
+        public float Time;
     }
 
     public struct HikeToast
@@ -62,7 +72,15 @@ namespace ECS_Base.Mechanics.Hike
         public float Zoom = HikeTuning.Zoom;
         /// <summary>Post-process look on (chunky pixels, grade, vignette, glows). Off for before/after footage (scenario look:off).</summary>
         public bool PostLook = true;
+        /// <summary>Round 3 terrain surface detail (off = the round 2 look, for before/after footage).</summary>
+        public bool TerrainDetail = true;
+        /// <summary>Footage: the clock runs this many times faster (scenario key timescale:N).</summary>
+        public float DayLengthScale = 1f;
+        /// <summary>Footage: hold the camera at this zoom (scenario key zoom:N; 0 = normal).</summary>
+        public float ZoomHold;
         public float Shake;
+        /// <summary>Sitting at a lookout (camera pull-out); cleared by any move input.</summary>
+        public HikeLookoutView Lookout;
         public bool CameraSnap = true;
 
         // Menus.
@@ -200,8 +218,63 @@ namespace ECS_Base.Mechanics.Hike
         // ------------------------------------------------------------------ save
 
         /// <summary>Writes the save (positions are not saved: you wake at the last campfire).</summary>
+        /// <summary>The day clock (0 = midnight, .25 sunrise, .5 noon, .75 sunset); noon when the world has none.</summary>
+        public float TimeOfDay
+        {
+            get
+            {
+                foreach (var e in World.Query<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>())
+                    return World.GetComponent<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>(e).Time01;
+                return .5f;
+            }
+        }
+
+        /// <summary>The time of day the screen shows: late morning on the title, noon for the ending, else the clock.</summary>
+        public float DisplayTimeOfDay => Mode == HikeMode.Title ? HikeTuning.TitleTimeOfDay
+            : Mode == HikeMode.Ending || Mode == HikeMode.Credits ? .5f : TimeOfDay;
+
+        /// <summary>Days passed on the clock (0 on the first day).</summary>
+        public int DaysPassed
+        {
+            get
+            {
+                foreach (var e in World.Query<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>())
+                    return World.GetComponent<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>(e).Day;
+                return 0;
+            }
+        }
+
+        /// <summary>Sets or skips the day clock (resting till morning, scenario keys).</summary>
+        public void SetTimeOfDay(float time01, bool skipForward)
+        {
+            foreach (var e in World.Query<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>().ToList())
+            {
+                var clock = World.GetComponent<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>(e);
+                if (skipForward) ECS_Base.Mechanics.DayCycle.Data.TimeOfDay.SkipTo(ref clock, time01);
+                else clock.Time01 = ECS_Base.Mechanics.DayCycle.Data.TimeOfDay.Wrap(time01);
+                World.AddComponent(e, clock);
+            }
+        }
+
+        /// <summary>Stops or restarts the day clock (footage at a fixed time).</summary>
+        public void FreezeTimeOfDay(bool frozen)
+        {
+            foreach (var e in World.Query<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>().ToList())
+            {
+                var clock = World.GetComponent<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>(e);
+                clock.Frozen = frozen;
+                World.AddComponent(e, clock);
+            }
+        }
+
         public void Save()
         {
+            foreach (var e in World.Query<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>())
+            {
+                var clock = World.GetComponent<ECS_Base.Mechanics.DayCycle.Components.TimeOfDayComponent>(e);
+                Progress.TimeOfDay = Math.Max(.0001f, clock.Time01);
+                Progress.Days = clock.Day;
+            }
             Progress.Discovery = Discovery.Save();
             Store?.SaveProgress(Progress);
         }
