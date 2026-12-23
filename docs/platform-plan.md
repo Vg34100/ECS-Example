@@ -120,3 +120,28 @@ New generic: `SideScrollerMoveTuning`, `SideScrollerMovesComponent`, `SideScroll
   the aim and the throw button on the same frame threw forward (Companion keeps the last aim); boss attacks all have a
   tell of 0.6 s or more and every daze is long enough to run 6 tiles and stomp (test).
 
+
+## Round 3 (2026-12-22): the background glitch, one move framework
+
+User notes: "you still didnt fix what looks like broken glitching background in the first clips of round 2". Picks:
+one dive catch per jump (kept), secret exits hidden until found (kept), unify Pip's and HIGHPINE's moves.
+
+1. **Background glitch.** Cause (found in `PipWorldRenderer.DrawBand`): each hill block's height was picked by its index
+   counted from the wrap point (`scroll % (2 * period)`), not by its position in the band. Every time the scroll wrapped,
+   the indices shifted by two and the whole skyline jumped: every 550 px of camera travel for the near band, every
+   1600 px for the far one, so in the first seconds of every clip (Pip runs right from the start) the hills visibly
+   reshuffled. Also the blocks sat on fractional pixels. Fix: generic `Rendering/ParallaxSkyline` (pure: strips anchored
+   to the band, height from the band position only, whole pixels, coverage for any scroll), Pip's numbers in
+   `PipPresentation/PipBackdrop` (rolling hills in 4 px strips, finer sky gradient). `ParallaxSkylineTests`: coverage,
+   continuity and no cliffs at camera positions all through every level, plus a test that the round-2 band fails the
+   same check.
+2. **One move framework.** HIGHPINE's model wins (one component per move, owning the component = owning the move, one
+   `SideMoveStateComponent`, `SideMovesSystem`). Pip's moves become add-ons of it: AIR DIVE = `SideDashComponent` with
+   `Shape = Lunge` (HIGHPINE's gust dash is `Shape = Burst`); GROUND POUND + POUND JUMP = `SideSlamComponent` with
+   `Recover` / `JumpWindow` / `JumpSpeed` / `Acceleration` (HIGHPINE's slam leaves them 0); BELLY SLIDE + SLIDE HOP =
+   new `SideSlideComponent`. Dive refresh = `SideDash.Refresh`. Deleted: `SideScrollerMovesComponent`,
+   `SideScrollerMoveTuning(+Component)`, `SideScrollerMoves`, `SideScrollerMovesMotionSystem`. Feel parity:
+   `MoveFeelParityTests` replays 8 scripted inputs per game and compares the whole frame-by-frame path with the paths
+   recorded before the merge (16/16 identical). HIGHPINE code is untouched (its components keep their defaults).
+3. **Rough spots.** The footage bot now jumps on enemies it meets on its route (`PipRouteDriver` stomp hunt). Trailer
+   captions go in a bar under the picture, never over the HUD.
