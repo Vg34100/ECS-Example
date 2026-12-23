@@ -73,14 +73,15 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             Console.WriteLine($"[pip-bot] route plan {result} edges {_graph.Edges.Count} actions {_graph.Actions.Count}");
         }
 
-        public bool Drive(World world, Entity hero, ref SideScrollerIntentComponent intent, ref SideScrollerMovesComponent moves, ref CompanionIntentComponent mote)
+        public bool Drive(World world, Entity hero, ref SideScrollerIntentComponent intent, ref SideMoveIntentComponent moves, ref CompanionIntentComponent mote)
         {
             var level = _ctx.Level;
             if (level == null || _graph == null || level.Def != _def) return false;
             var body = world.GetComponent<SideScrollerBodyComponent>(hero);
             var h = world.GetComponent<PipHeroComponent>(hero);
             intent = new SideScrollerIntentComponent();
-            moves.DivePressed = moves.PoundPressed = false;
+            moves.DashPressed = moves.SlamPressed = false;
+            var moveState = world.TryGetComponent<SideMoveStateComponent>(hero, out var ms) ? ms : default;
             mote = new CompanionIntentComponent();
 
             if (h.HurtFlash > 0.5f && _runner != null) { _runner = null; NoteFail(); } // knocked back: plan again on landing
@@ -92,12 +93,12 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 if (_runnerStarted)
                 {
                     if (_ctx.StatCatches != _catchesSeen) { _catchesSeen = _ctx.StatCatches; _runner.NoteCatch(); }
-                    if (_runner.After(body, moves) || _runner.TimedOut) { _runner = null; CheckLanding(body, level); }
+                    if (_runner.After(body, moveState) || _runner.TimedOut) { _runner = null; CheckLanding(body, level); }
                 }
                 if (_runner != null)
                 {
                     _runnerStarted = true;
-                    _runner.Input(body, ref moves, out intent, out bool throwHeld, out var aim);
+                    _runner.Input(body, moveState, ref moves, out intent, out bool throwHeld, out var aim);
                     mote = new CompanionIntentComponent { ThrowHeld = throwHeld, Aim = aim };
                     return true;
                 }
@@ -116,7 +117,9 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             }
 
             if (_waitFrames > 0) { _waitFrames--; return true; }
-            if (!body.Grounded || moves.State != SideScrollerMoveState.None) return true;
+            if (Hunt(world, body, ref intent)) return true;
+            if (!body.Grounded || moveState.Move != SideMove.None) return true;
+            if (_huntCooldown <= 0 && StartHunt(world, body, ref intent)) return true;
 
             // Standing: where are we, what next?
             var node = ((int)(body.Center.X / 16), body.Bottom / 16 - 1, level.RedSolid ? 0 : 1);
@@ -156,7 +159,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                 StartRunner(world, hero, ref body, e.Macro, !onMover, e.From);
                 _current = e;
                 _deathsAtStart = level.Deaths;
-                _runner.Input(body, ref moves, out intent, out bool th, out var aim0);
+                _runner.Input(body, moveState, ref moves, out intent, out bool th, out var aim0);
                 _runnerStarted = true;
                 mote = new CompanionIntentComponent { ThrowHeld = th, Aim = aim0 };
                 return true;
@@ -173,6 +176,70 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             _throwDir = act.Dir;
             _throwFrames = 0;
             mote = new CompanionIntentComponent { ThrowHeld = true, Aim = Vector2.Zero };
+            return true;
+        }
+
+        // ------------------------------------------------------------------ stomps (footage: the bot used to walk past every enemy)
+
+        private Entity _huntTarget;
+        private int _huntFrames = -1, _huntCooldown;
+
+        /// <summary>
+        /// Standing, with a stompable enemy on the same floor 16-120 px away and nothing solid in between: jump at it.
+        /// The route plan simply starts again from wherever Pip lands.
+        /// </summary>
+        private bool StartHunt(World world, in SideScrollerBodyComponent body, ref SideScrollerIntentComponent intent)
+        {
+            var level = _ctx.Level;
+            var grid = level.Map.Grid();
+            foreach (var e in world.Query<PipEnemyComponent, SideScrollerBodyComponent>().ToList())
+            {
+                if (world.HasComponent<PipBossComponent>(e)) continue;
+                var enemy = world.GetComponent<PipEnemyComponent>(e);
+                if (enemy.Health <= 0 || (PipEnemies.Info(enemy.Kind).Spiked && enemy.Flipped <= 0f)) continue;
+                var eb = world.GetComponent<SideScrollerBodyComponent>(e);
+                if (!eb.Grounded || Math.Abs(eb.Bottom - body.Bottom) > 6) continue;
+                float dx = eb.Center.X - body.Center.X;
+                if (Math.Abs(dx) < 16f || Math.Abs(dx) > 120f) continue;
+                bool blocked = false;
+                int y = body.Pixel.Y + body.Box.Height / 2;
+                for (int x = (int)Math.Min(body.Center.X, eb.Center.X); x <= (int)Math.Max(body.Center.X, eb.Center.X) && !blocked; x += 4)
+                    if (grid.IsSolid(x, y) || grid.IsSolid(x, y - 20)) blocked = true;
+                if (blocked) continue;
+                _huntTarget = e;
+                _huntFrames = 0;
+                _runner = null;
+                _current = null;
+                intent.JumpPressed = true;
+                intent.JumpHeld = true;
+                intent.MoveX = Math.Sign(dx);
+                Console.WriteLine($"[pip-bot] {level.Time:0.00}s stomp hunt {enemy.Kind} dx {dx:0}");
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>In the air after <see cref="StartHunt"/>: steer over the enemy and come down on it.</summary>
+        private bool Hunt(World world, in SideScrollerBodyComponent body, ref SideScrollerIntentComponent intent)
+        {
+            if (_huntCooldown > 0) _huntCooldown--;
+            if (_huntFrames < 0) return false;
+            _huntFrames++;
+            bool alive = world.HasComponent<PipEnemyComponent>(_huntTarget) && world.HasComponent<SideScrollerBodyComponent>(_huntTarget);
+            if ((body.Grounded && _huntFrames > 3) || _huntFrames > 90)
+            {
+                Console.WriteLine($"[pip-bot] stomp hunt {(alive && world.GetComponent<PipEnemyComponent>(_huntTarget).Health > 0 ? "missed" : "hit")}");
+                _huntFrames = -1;
+                _huntCooldown = 45;
+                return false;
+            }
+            intent.JumpHeld = _huntFrames < 14;
+            if (alive)
+            {
+                var eb = world.GetComponent<SideScrollerBodyComponent>(_huntTarget);
+                float dx = eb.Center.X - body.Center.X;
+                intent.MoveX = Math.Abs(dx) > 3f ? Math.Sign(dx) : 0f;
+            }
             return true;
         }
 
