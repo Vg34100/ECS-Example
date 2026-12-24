@@ -338,53 +338,8 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             for (int i = 0; i < 3; i++) _s.Circ(new Vector2(x + 7 + i * 9f, y - 8 - (i % 2) * 5f), 1.8f, new Color(200, 50, 60));
         }
 
-        private void DrawHuts(HikeGame game)
-        {
-            foreach (var spot in game.Terrain.Markers)
-            {
-                if (spot.Kind != HikeMarker.Npc) continue;
-                var f = spot.Foot;
-                switch (spot.Char)
-                {
-                    case '1': HikeActorPainter.Hut(_s, f + new Vector2(28, 0), 30, 24, new Color(150, 110, 76), new Color(84, 120, 70)); break;
-                    case '2':
-                        _s.Rect(f.X - 22, f.Y - 30, 3, 30, new Color(110, 76, 46)); _s.Rect(f.X + 19, f.Y - 30, 3, 30, new Color(110, 76, 46));
-                        for (int i = 0; i < 6; i++) _s.Rect(f.X - 24 + i * 8, f.Y - 34, 8, 7, i % 2 == 0 ? new Color(220, 80, 70) : new Color(244, 236, 220));
-                        _s.Rect(f.X - 20, f.Y - 10, 40, 10, new Color(160, 116, 74));
-                        break;
-                    case '3': HikeActorPainter.Hut(_s, f + new Vector2(-30, 0), 34, 26, new Color(200, 170, 130), new Color(170, 80, 60)); break;
-                    case '5': HikeActorPainter.Hut(_s, f + new Vector2(-34, 32), 30, 26, new Color(140, 110, 84), new Color(80, 130, 80)); break;
-                    case '6':
-                        _s.Rect(f.X - 30, f.Y - 8, 12, 8, new Color(110, 80, 60));
-                        _s.Circ(f + new Vector2(-24, -10), 3f, new Color(110, 110, 120));
-                        break;
-                    case '4': _s.Rect(f.X + 10, f.Y - 6, 8, 6, new Color(120, 90, 70)); break;
-                    case '9':
-                        // Mail hut with a red post box.
-                        HikeActorPainter.Hut(_s, f + new Vector2(-30, 0), 28, 22, new Color(170, 150, 120), new Color(70, 90, 140));
-                        _s.Rect(f.X + 14, f.Y - 16, 7, 9, new Color(200, 60, 50)); _s.Rect(f.X + 16.5f, f.Y - 7, 2, 7, new Color(90, 70, 50));
-                        break;
-                    case 'a':
-                        // The bell post (empty until the bell is back).
-                        _s.Rect(f.X + 18, f.Y - 40, 3, 40, new Color(110, 80, 56)); _s.Rect(f.X + 8, f.Y - 40, 22, 3, new Color(110, 80, 56));
-                        if (game.Progress.Has(HikeFlags.BellDelivered))
-                        {
-                            float sw = MathF.Sin(game.Time * 2f) * 2f;
-                            _s.Ellipse(new Vector2(f.X + 12 + sw, f.Y - 31), 4.5f, 5f, new Color(214, 170, 60));
-                        }
-                        break;
-                    case 'b':
-                        // Two hives.
-                        for (int i = 0; i < 2; i++)
-                        {
-                            float hx = f.X - 34 + i * 16;
-                            _s.Rect(hx, f.Y - 4, 12, 4, new Color(110, 80, 56));
-                            for (int k = 0; k < 3; k++) _s.Rect(hx - 1 + k, f.Y - 8 - k * 4, 14 - k * 2, 4, k % 2 == 0 ? new Color(236, 200, 110) : new Color(214, 176, 90));
-                        }
-                        break;
-                }
-            }
-        }
+        /// <summary>Village buildings (round 4: <see cref="HikeHousePainter"/>).</summary>
+        private void DrawHuts(HikeGame game) => HikeHousePainter.DrawAll(_s, game);
 
         /// <summary>Stars, and the sun or moon on an arc across the sky by the time of day.</summary>
         private void DrawSkyLights(float tod, float stars)

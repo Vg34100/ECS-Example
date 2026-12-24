@@ -41,6 +41,17 @@ namespace ECS_Base.Mechanics.SideScroller.Systems
             body.Velocity = Vector2.Zero;
             body.GravityScale = 0f;
             if (!c.Attached && !Attach(ref c, ref body, map)) return;
+            if (c.Home == Point.Zero) c.Home = body.Pixel;
+            c.LeashCooldown = Math.Max(0f, c.LeashCooldown - dt);
+            if (c.Leash > 0f && c.LeashCooldown <= 0f)
+            {
+                float dx = body.Pixel.X - c.Home.X, dy = body.Pixel.Y - c.Home.Y;
+                if (dx * dx + dy * dy > c.Leash * c.Leash)
+                {
+                    c.Spin = -c.Spin; // wander back the way it came
+                    c.LeashCooldown = 2f;
+                }
+            }
             c.Remainder += c.Speed * dt;
             int steps = (int)c.Remainder;
             c.Remainder -= steps;

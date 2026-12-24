@@ -56,7 +56,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         // Pill bug.
         public const float PillWalk = 20f, PillRoll = 110f, PillSpook = 60f, PillRollTime = 2.2f;
         // Wall snail.
-        public const float SnailSpeed = 11f;
+        public const float SnailSpeed = 11f, SnailLeash = 120f;
         // Cave bat.
         public const float BatTriggerRange = 90f, BatTriggerBelow = 150f, BatSwoopSpeed = 170f, BatRest = 2.5f;
         // Jelly: drift box (px) and the push it gives a swimmer.
@@ -143,7 +143,7 @@ namespace ECS_Base.Mechanics.Hike.Data
                     // Crawl toward the wall beside the marker so it climbs it (rock on the right = clockwise).
                     var t = s.Tile;
                     int spin = HikeLegend.IsSolidTile(HikeTerrainOf(w)?.TileAt(t.X + 1, t.Y) ?? HikeTile.Air) ? 1 : -1;
-                    w.AddComponent(e, new SurfaceCrawlerComponent(SnailSpeed, spin));
+                    w.AddComponent(e, new SurfaceCrawlerComponent(SnailSpeed, spin) { Leash = SnailLeash });
                 },
             },
             new HikeCritterRecipe

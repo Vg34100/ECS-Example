@@ -18,6 +18,10 @@ namespace ECS_Base.Mechanics.SideScroller.Components
         /// <summary>Smoothed angle for drawing (radians; 0 = on a floor).</summary>
         public float DrawAngle;
         public bool Attached;
+        /// <summary>Turns back when this far (px) from <see cref="Home"/> (0 = roams the whole surface).</summary>
+        public float Leash;
+        public Point Home;
+        public float LeashCooldown;
 
         public SurfaceCrawlerComponent(float speed, int spin = 1)
         {

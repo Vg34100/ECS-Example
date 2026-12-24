@@ -77,7 +77,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
         {
             var t = game.Terrain;
             var e = world.CreateEntity();
-            var o = new HikeObstacleComponent { Kind = kind, Tile = spot.Tile, Foot = spot.Foot, Direction = 1, Anim = spot.Tile.X * .31f };
+            var o = new HikeObstacleComponent { Kind = kind, Tile = spot.Tile, Foot = spot.Foot, Direction = 1 };
             switch (kind)
             {
                 case HikeObstacleKind.Icicle:

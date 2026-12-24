@@ -132,7 +132,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
     /// --scenario keys (joined with '/'): skip:title, warp:&lt;spot&gt;, gear:all|climb+glide+swim+pound+dash, seeds:N,
     /// coins:N, tutorial:off, errands:done, fresh. Spots: see <see cref="HikeCheats.Spot"/>.
     /// </summary>
-    public sealed class HikeScenario
+    public sealed partial class HikeScenario
     {
         public bool SkipTitle;
         public string Warp;
@@ -172,6 +172,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     case "time": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.Time); break;
                     case "timefreeze": s.TimeFreeze = true; break;
                     case "timescale": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.TimeScale); break;
+                    case "lineup": s.Lineup = value == string.Empty ? "creatures" : value; s.SkipTitle = true; break;
                     case "zoom": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.Zoom); break;
                 }
             }
@@ -195,6 +196,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             if (TimeFreeze) game.FreezeTimeOfDay(true);
             if (TimeScale != 1f) game.DayLengthScale = TimeScale;
             if (Zoom > 0f) game.ZoomHold = Zoom;
+            if (Lineup != null) HikeLineup.Build(world, game, Lineup);
         }
     }
 }
