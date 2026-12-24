@@ -121,6 +121,8 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         private TdDialogue _readDialogue;
         private float _pageDoneAt = -1f, _lineupTime;
         private int _lineupPresses;
+        /// <summary>Bot "menus": title SETTINGS (walk every row), back, NEW GAME, then the pause menu.</summary>
+        private readonly MenuTourScript _menuTour = MenuTourScript.Parse("2:Up 2.4:Up 2.8:Enter 3.8:Down*5@0.9 9:Escape 10.6:Enter 15:Escape 16:Down*3@0.9");
 
         public string CurrentStep => _step < _plan.Count ? _plan[_step] : "done";
 
@@ -130,6 +132,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             _clock = time;
             var session = TdQuery.Session(world);
             if (session == null) return;
+            if (_name == "menus") { _menuTour.Step(time, input); return; } // settings + pause for screenshots
             var player = TdQuery.Player(world);
 
             if (session.Screen == TdScreen.Title)

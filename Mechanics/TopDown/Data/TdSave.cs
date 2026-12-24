@@ -60,6 +60,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public float Master { get; set; } = 0.8f;
         public float Music { get; set; } = 0.7f;
         public float Sfx { get; set; } = 0.9f;
+        /// <summary>Fullscreen (borderless by default, see Game1.FullscreenStyle); F11 / Alt+Enter keep it in sync.</summary>
+        public bool Fullscreen { get; set; }
         public Dictionary<string, string[]> Bindings { get; set; }
 
         public float SfxVolume => Math.Clamp(Master * Sfx, 0f, 1f);

@@ -39,11 +39,15 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             _scenario = scenario ?? new PipScenario();
         }
 
+        /// <summary>Bot "menus": title SETTINGS (walk every row), back, then the map's pause menu.</summary>
+        private readonly MenuTourScript _menuTour = MenuTourScript.Parse("2:Up 2.4:Up 2.8:Enter 3.8:Down*4@0.9 8.5:Escape 10:Enter 13:Escape 14:Down*3@0.9");
+
         public void Step(World world, float time, float dt, BotInput input)
         {
             PipContext ctx = null;
             foreach (var e in world.Query<PipContextComponent>()) { ctx = world.GetComponent<PipContextComponent>(e).Context; break; }
             input.ReleaseAll();
+            if (_name == "menus") { _menuTour.Step(time, input); return; } // settings + pause for screenshots
             if (ctx == null) { Apply(time, input); return; }
 
             if (ctx.Screen == PipScreen.Ending && !ctx.DialogueOpen && ctx.ScreenTime < 8f) { Apply(time, input); return; }

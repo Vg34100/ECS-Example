@@ -39,7 +39,19 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             if (screen == GardenScreen.Title || screen == GardenScreen.Win) track = GardenMusic.Title;
             else
             {
-                if (DayClockSystem.TryGet(world, out var clock) && (clock.IsDusk || clock.Ended)) track = GardenMusic.Dusk;
+                if (DayClockSystem.TryGet(world, out var clock))
+                {
+                    if (clock.IsDusk || clock.Ended) track = GardenMusic.Dusk;
+                    else if (clock.Fraction >= .5f) track = GardenMusic.Afternoon;
+                }
+                // IRONHORN awake and hunting (not dead) takes over with its own track.
+                foreach (var e in world.Query<GardenCreatureComponent>())
+                {
+                    var gc = world.GetComponent<GardenCreatureComponent>(e);
+                    if (gc.Kind != CreatureKind.Ironhorn || gc.Dead) continue;
+                    if (world.TryGetComponent<CreatureComponent>(e, out var brain) && brain.Mode is CreatureMode.Chase or CreatureMode.Windup or CreatureMode.Charge)
+                        track = GardenMusic.Boss;
+                }
                 int fighting = 0;
                 foreach (var e in world.Query<SwarmTargetComponent>()) fighting += world.GetComponent<SwarmTargetComponent>(e).Latched;
                 int hunting = 0;

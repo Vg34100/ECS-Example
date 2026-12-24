@@ -427,7 +427,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 var c = game.PlayerBody.Center;
                 var region = HikeContent.RegionAt((int)(c.X / HikeTerrain.TileSize), (int)(c.Y / HikeTerrain.TileSize));
                 bool cave = region.Cave;
-                track = cave ? HikeMusic.Cave : HikeMusic.Trail;
+                track = cave ? HikeMusic.Cave : HikeMusic.ForRegion(region.Name, game.DisplayTimeOfDay);
                 intensity = game.Race.IsActive ? 1f : Math.Abs(game.PlayerBody.Velocity.X) > 40f ? .6f : .4f;
             }
             float duck = game.Mode is HikeMode.Pause or HikeMode.Settings or HikeMode.Controls or HikeMode.Map ? .5f : 1f;

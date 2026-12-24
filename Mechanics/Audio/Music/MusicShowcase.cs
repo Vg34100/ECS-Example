@@ -49,9 +49,26 @@ namespace ECS_Base.Mechanics.Audio.Music
         public int? PresenceExitBeats;
         public float? PresenceExitFadeBeats;
 
+        /// <summary>One full pass of a track plus <paramref name="tailSeconds"/> of its start again (so the loop seam is heard).</summary>
+        public static MusicShowcaseRender Once(string fileName, MusicTrack track, float intensity, double tailSeconds = 6) =>
+            new MusicShowcaseRender { FileName = fileName, Seconds = track.LoopFrames / (double)MusicTrack.SampleRate + tailSeconds, Cues = new[] { new MusicCue(0, track.Name, intensity) } };
+
         /// <summary>One track at a fixed intensity for <paramref name="loops"/> loops (the seams are audible in the middle).</summary>
         public static MusicShowcaseRender Loop(string fileName, MusicTrack track, float intensity, int loops = 2) =>
             new MusicShowcaseRender { FileName = fileName, Seconds = track.LoopFrames * loops / (double)MusicTrack.SampleRate, Cues = new[] { new MusicCue(0, track.Name, intensity) } };
+    }
+
+    /// <summary>A plain list of tracks and showcase renders (for games whose config does not implement <see cref="IMusicShowcase"/>).</summary>
+    public sealed class MusicShowcaseSet : IMusicShowcase
+    {
+        public IReadOnlyList<MusicTrack> MusicTracks { get; }
+        public IReadOnlyList<MusicShowcaseRender> MusicShowcase { get; }
+
+        public MusicShowcaseSet(IReadOnlyList<MusicTrack> tracks, IReadOnlyList<MusicShowcaseRender> renders = null)
+        {
+            MusicTracks = tracks;
+            MusicShowcase = renders ?? tracks.Select(t => MusicShowcaseRender.Once(t.Name + ".wav", t, 1f)).ToArray();
+        }
     }
 
     /// <summary>A prototype that can render its music to files (<c>--render-music &lt;dir&gt;</c>).</summary>

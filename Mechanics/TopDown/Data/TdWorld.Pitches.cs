@@ -37,7 +37,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             map.Signs[new Point(49, 8)] = "THE LAMP HOUSE. Keep the {erase}first flame{/} burning.";
             map.Signs[new Point(28, 17)] = "{erase}MERRYWICK{/}. The lamp that never goes out.";
             map.Warps[new Point(51, 6)] = new TdWarp(LampHouse, new Point(9, 28));
-            var area = TdAreaDef.FromOpenMap(LampVale, "MERRYWICK", TdTheme.Vale, TdMusicTracks.Vale, map);
+            var area = TdAreaDef.FromOpenMap(LampVale, "MERRYWICK", TdTheme.Vale, TdMusicTracks.Village, map);
             area.Prototype = true;
             TdAreaDef.SetOtherLayer(area, LampFaded);
             return area;
@@ -119,7 +119,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             map.Npcs[new Point(35, 15)] = MotherId;
             map.Signs[new Point(22, 8)] = "The beacon on the islet keeps the night off Hollin. Nobody has reached it since the stepping stones sank.";
             map.Signs[new Point(17, 16)] = "Mind the ditch. Mosslings get in through it.";
-            var area = TdAreaDef.FromOpenMap(ChangeVale, "HOLLIN", TdTheme.Vale, TdMusicTracks.Vale, map);
+            var area = TdAreaDef.FromOpenMap(ChangeVale, "HOLLIN", TdTheme.Vale, TdMusicTracks.Village, map);
             area.Prototype = true;
             return area;
         }
@@ -132,7 +132,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             map.Npcs[new Point(18, 10)] = KitId;
             map.Npcs[new Point(23, 14)] = VeyId;
             map.Signs[new Point(6, 8)] = "TOWN RULE ONE: no running on the shell when she turns.";
-            var area = TdAreaDef.FromOpenMap(TownBack, "THE WALKING TOWN", TdTheme.Beast, TdMusicTracks.Vale, map);
+            var area = TdAreaDef.FromOpenMap(TownBack, "THE WALKING TOWN", TdTheme.Beast, TdMusicTracks.Village, map);
             area.Prototype = true;
             return area;
         }

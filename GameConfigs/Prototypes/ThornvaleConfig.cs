@@ -69,6 +69,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             game.CursorGameplayActive = w => TdQuery.Session(w)?.Screen == TdScreen.Play;
             TdSaveStore.UseGameSave(); // tests never get here: they keep the in-memory store
             TdSounds.Bank.Volume = () => TdSaveStore.Settings.SfxVolume;
+            TdFlowSystem.SetFullscreen = game.SetFullscreen; // ignored under autoplay
+            game.FullscreenToggled = on => { TdSaveStore.Settings.Fullscreen = on; TdSaveStore.SaveSettings(); };
+            if (TdSaveStore.Settings.Fullscreen && !game.IsFullscreen) game.SetFullscreen(true);
 
             var screenSize = new Vector2(Game1.VirtualWidth, Game1.VirtualHeight);
             var cameraSystem = new CameraSystem(screenSize);
