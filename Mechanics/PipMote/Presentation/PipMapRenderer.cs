@@ -228,7 +228,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
         private void DrawSpot(string id, Vector2 p, bool here, float t)
         {
             var save = _ctx.Save;
-            if (here) _d.Dot(p, 26f + MathF.Sin(t * 5f) * 2f, new Color(255, 240, 170, 90));
+            if (here) _d.Dot(p, 26f + MathF.Sin(t * 5f) * 2f, new Color(255, 240, 170) * (90f / 255f));
             switch (id)
             {
                 case PipMapData.Home:

@@ -172,7 +172,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
             new PipLevelDef
             {
                 Id = "1-4", Name = "SWITCH GROVE", Gimmick = "Switches swap red and blue blocks; soft soil, nut blocks and a helm", Theme = PipTheme.Grove,
-                Dark = false, Boss = false, Music = PipMusic.Level, Par = 230f,
+                Dark = false, Boss = false, Music = PipMusic.Grove, Par = 230f,
                 Kind = PipLevelKind.Main, TimeLimit = 0f, Hearts = 0, RewardBadge = -1,
                 Signs = new List<string> { "Hit the switch from below to swap red and blue blocks.", "Mote can hit a switch from far away.", "Pound a switch from above to flip it.", "Pound the soft soil to go under the wall.", "A seed pod. Hit it with Mote and see what drops." },
                 Rows = new[]
@@ -212,7 +212,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
             new PipLevelDef
             {
                 Id = "1-5", Name = "HOLLOW CLIMB", Gimmick = "Climb the hollow, then the canopy with a burr coat", Theme = PipTheme.Hollow,
-                Dark = false, Boss = false, Music = PipMusic.Level, Par = 240f,
+                Dark = false, Boss = false, Music = PipMusic.Grove, Par = 240f,
                 Kind = PipLevelKind.Main, TimeLimit = 0f, Hearts = 0, RewardBadge = -1,
                 Signs = new List<string> { "A burr coat! Grab a wall and climb it with up.", "Walls too far apart? Kick off, then dive across.", "Jump at a wall, hold toward it to slide, press {JUMP} to kick off." },
                 Rows = new[]
@@ -451,7 +451,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
             new PipLevelDef
             {
                 Id = "S-2", Name = "ROOT BURROW", Gimmick = "Secret: pound down through the roots", Theme = PipTheme.Hollow,
-                Dark = false, Boss = false, Music = PipMusic.Level, Par = 100f,
+                Dark = false, Boss = false, Music = PipMusic.Grove, Par = 100f,
                 Kind = PipLevelKind.Secret, TimeLimit = 0f, Hearts = 0, RewardBadge = -1,
                 Signs = new List<string> { "Soft soil all the way down. Pound!" },
                 Rows = new[]
@@ -627,7 +627,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
             new PipLevelDef
             {
                 Id = "C-3", Name = "CLIMB TRIAL", Gimmick = "Trial: climb with the burr coat. Clear it for a badge.", Theme = PipTheme.Hollow,
-                Dark = false, Boss = false, Music = PipMusic.Level, Par = 45f,
+                Dark = false, Boss = false, Music = PipMusic.Grove, Par = 45f,
                 Kind = PipLevelKind.Challenge, TimeLimit = 0f, Hearts = 0, RewardBadge = 7,
                 Signs = new List<string> { "Grab the wall and climb. Jump to let go." },
                 Rows = new[]
@@ -687,7 +687,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
             new PipLevelDef
             {
                 Id = "C-4", Name = "POUND TRIAL", Gimmick = "Trial: pound, then jump as you land. Clear it for a badge.", Theme = PipTheme.Grove,
-                Dark = false, Boss = false, Music = PipMusic.Level, Par = 45f,
+                Dark = false, Boss = false, Music = PipMusic.Grove, Par = 45f,
                 Kind = PipLevelKind.Challenge, TimeLimit = 0f, Hearts = 0, RewardBadge = 8,
                 Signs = new List<string> { "Pound, then press jump as you land to go extra high." },
                 Rows = new[]
@@ -737,7 +737,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
             new PipLevelDef
             {
                 Id = "X-1", Name = "SEED CELLAR", Gimmick = "Bonus room: grab all the seeds you can in 30 seconds.", Theme = PipTheme.Hollow,
-                Dark = false, Boss = false, Music = PipMusic.Level, Par = 30f,
+                Dark = false, Boss = false, Music = PipMusic.Grove, Par = 30f,
                 Kind = PipLevelKind.Bonus, TimeLimit = 30f, Hearts = 0, RewardBadge = -1,
                 Signs = new List<string> {  },
                 Rows = new[]

@@ -123,14 +123,28 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             if (map.Spot == ti) { if (!_jump.Busy(time)) _jump.Press(time + 0.034f, 0.08f); return; }
             var path = PipOverworld.PathTo(here, field.Spots[ti].Cell, Open);
             if (path == null || path.Count == 0) return;
-            var aim = field.CenterOf(path[Math.Min(path.Count - 1, 1)]);
-            var d = aim - map.Walker.Position;
-            if (d.LengthSquared() < 1f) return;
-            d.Normalize();
-            if (d.X > 0.38f) input.Hold(Keys.Right, true);
-            else if (d.X < -0.38f) input.Hold(Keys.Left, true);
-            if (d.Y > 0.38f) input.Hold(Keys.Down, true);
-            else if (d.Y < -0.38f) input.Hold(Keys.Up, true);
+            // Walk cell to cell along the path: move on one axis at a time, lining up with the cell centre first
+            // (holding two arrows at a corner used to wedge Pip against the wood).
+            var next = path[Math.Min(path.Count - 1, 1)];
+            var center = field.CenterOf(here);
+            var pos = map.Walker.Position;
+            int sx = Math.Sign(next.X - here.X), sy = Math.Sign(next.Y - here.Y);
+            if (sx != 0)
+            {
+                if (Math.Abs(pos.Y - center.Y) > 2f) input.Hold(pos.Y < center.Y ? Keys.Down : Keys.Up, true);
+                else input.Hold(sx > 0 ? Keys.Right : Keys.Left, true);
+            }
+            else if (sy != 0)
+            {
+                if (Math.Abs(pos.X - center.X) > 2f) input.Hold(pos.X < center.X ? Keys.Right : Keys.Left, true);
+                else input.Hold(sy > 0 ? Keys.Down : Keys.Up, true);
+            }
+            else
+            {
+                var d = field.CenterOf(next) - pos;
+                if (Math.Abs(d.X) > 1f) input.Hold(d.X > 0 ? Keys.Right : Keys.Left, true);
+                if (Math.Abs(d.Y) > 1f) input.Hold(d.Y > 0 ? Keys.Down : Keys.Up, true);
+            }
         }
 
         private void StepLevel(World world, PipContext ctx, float time, float dt, BotInput input)

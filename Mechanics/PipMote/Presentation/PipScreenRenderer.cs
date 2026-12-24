@@ -387,7 +387,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 var item = items[i];
                 bool sel = i == _ctx.SubIndex;
                 var row = new Rectangle(r.X + 20, (int)y, r.Width - 40, rowH - 6);
-                if (sel) _d.Panel(row, new Color(250, 230, 170, 60), PipPalette.Accent);
+                if (sel) _d.Panel(row, new Color(250, 230, 170) * (60f / 255f), PipPalette.Accent); // premultiplied: a faint gold tint, not a white bar
                 var col = sel ? PipPalette.TextMain : PipPalette.TextDim;
                 if (ov == PipOverlay.Shop && i < PipBadges.All.Length)
                 {
@@ -514,7 +514,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 {
                     bool sel = i == _ctx.MenuIndex;
                     var row = new Rectangle(r.X + 16, r.Y + 20 + i * 46, r.Width - 32, 40);
-                    if (sel) _d.Panel(row, new Color(250, 230, 170, 60), PipPalette.Accent);
+                    if (sel) _d.Panel(row, new Color(250, 230, 170) * (60f / 255f), PipPalette.Accent); // premultiplied: a faint gold tint, not a white bar
                     _d.TextCentered(items[i].Label, row.Center.ToVector2(), sel ? PipPalette.TextMain : PipPalette.TextDim, 1.4f);
                 }
                 Hints(ConfirmKey, "SELECT");

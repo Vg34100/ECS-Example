@@ -821,7 +821,10 @@ for lv in levels:
     out.append('            new PipLevelDef')
     out.append('            {')
     out.append(f'                Id = {cs(lv.id)}, Name = {cs(lv.name)}, Gimmick = {cs(lv.gimmick)}, Theme = PipTheme.{lv.theme},')
-    out.append(f'                Dark = {"true" if lv.dark else "false"}, Boss = {"true" if lv.boss else "false"}, Music = {lv.music}, Par = {lv.par}f,')
+    music = lv.music
+    if music == 'PipMusic.Level' and lv.theme in ('Grove', 'Hollow'):
+        music = 'PipMusic.Grove'  # wooded levels get the GROVE tune
+    out.append(f'                Dark = {"true" if lv.dark else "false"}, Boss = {"true" if lv.boss else "false"}, Music = {music}, Par = {lv.par}f,')
     out.append(f'                Kind = PipLevelKind.{lv.kind}, TimeLimit = {lv.time_limit}f, Hearts = {lv.hearts}, RewardBadge = {lv.badge},')
     out.append('                Signs = new List<string> { ' + ', '.join(cs(t[2]) for t in signs) + ' },')
     if lv.movers:
