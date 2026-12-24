@@ -295,19 +295,42 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             var goals = _session.TodayGoals;
             if (goals == null || goals.Count == 0) return;
             float scale = .64f;
-            int lineH = 22;
-            var r = new Rectangle(20, 86, 300, 30 + goals.Count * lineH);
+            int lineH = (int)Measure("A", scale).Y + 2;
+            // Narrow enough to stay clear of the centered banners; long goals wrap (the pixel UI font is wide).
+            const int Width = 320, TextW = Width - 44;
+            var lines = new List<List<string>>();
+            int count = 0;
+            foreach (var g in goals) { var w = Wrap(g.Text, TextW, scale); lines.Add(w); count += w.Count; }
+            var r = new Rectangle(20, 86, Width, 32 + count * lineH + (goals.Count - 1) * 4);
             Box(r, Panel * .85f);
             Text("TODAY", r.X + 12, r.Y + 6, _session.TodayRewarded ? Accent : Ink, .7f);
+            int y = r.Y + 28;
             for (int i = 0; i < goals.Count; i++)
             {
                 bool done = goals[i].Done(_session.Progress, _session.Report);
-                int y = r.Y + 28 + i * lineH;
-                var box = new Rectangle(r.X + 12, y + 3, 12, 12);
+                var box = new Rectangle(r.X + 12, y + (lineH - 12) / 2, 12, 12);
                 Fill(box, done ? Accent : new Color(110, 104, 84));
                 if (!done) Fill(new Rectangle(box.X + 2, box.Y + 2, 8, 8), new Color(36, 40, 34));
-                Text(Fit(goals[i].Text, 262, scale), r.X + 32, y, done ? Dim : Ink, scale);
+                foreach (var line in lines[i]) { Text(line, r.X + 32, y, done ? Dim : Ink, scale); y += lineH; }
+                y += 4;
             }
+        }
+
+        /// <summary>Word-wraps to lines no wider than <paramref name="width"/> (at most 2 lines; the rest is cut).</summary>
+        private List<string> Wrap(string text, int width, float scale)
+        {
+            var result = new List<string>();
+            string line = string.Empty;
+            foreach (var word in text.Split(' '))
+            {
+                string next = line.Length == 0 ? word : line + " " + word;
+                if (Measure(next, scale).X <= width || line.Length == 0) line = next;
+                else { result.Add(line); line = word; }
+            }
+            if (line.Length > 0) result.Add(line);
+            if (result.Count > 2) { result[1] = Fit(string.Join(" ", result.GetRange(1, result.Count - 1)), width, scale); result.RemoveRange(2, result.Count - 2); }
+            for (int i = 0; i < result.Count; i++) result[i] = Fit(result[i], width, scale);
+            return result;
         }
 
         private string Fit(string text, int width, float scale)
@@ -320,7 +343,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         private void DrawGoal()
         {
             var p = _session.Progress;
-            var r = new Rectangle(1280 - 20 - 270, 18, 270, 62);
+            var r = new Rectangle(1280 - 20 - 270, 18, 270, 82);
             Box(r, Panel);
             Text("DIAL PIECES", r.X + 12, r.Y + 6, Ink, .8f);
             for (int i = 0; i < GardenTreasures.DialPieces; i++)
@@ -330,7 +353,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 Fill(pip, have ? Accent : new Color(110, 104, 84));
                 if (!have) Fill(new Rectangle(pip.X + 2, pip.Y + 2, pip.Width - 4, pip.Height - 4), new Color(36, 40, 34));
             }
-            TextRight($"TREASURES {p.TreasuresFound}/{GardenTreasures.TreasureCount}", r.Right - 12, r.Y + 34, Dim, .72f);
+            Text($"TREASURES {p.TreasuresFound}/{GardenTreasures.TreasureCount}", r.X + 12, r.Y + 56, Dim, .72f);
         }
 
         private void DrawSquad(World world)
@@ -349,12 +372,17 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             }
             var kinds = Enumerable.Range(0, GardenKinds.Count).Where(k => _session.Progress.IsUnlocked((HelperKind)k) || squad[k] + field[k] > 0).ToList();
             int rowH = 30;
-            var r = new Rectangle(20, 720 - 20 - 64 - kinds.Count * rowH, 330, 64 + kinds.Count * rowH);
+            // Columns go after the widest name and header (measured: the pixel UI font is wider than the SpriteFont).
+            int nameW = 0;
+            foreach (int k in kinds) nameW = Math.Max(nameW, (int)Measure(GardenKinds.Of(k).Name, .72f).X);
+            int colW = Math.Max(52, (int)Measure("SQUAD", .65f).X + 12);
+            int c0 = Math.Max(150, 34 + nameW + 14), c1 = c0 + colW, c2 = c1 + colW;
+            var r = new Rectangle(20, 720 - 20 - 64 - kinds.Count * rowH, Math.Max(330, c2 + colW), 64 + kinds.Count * rowH);
             Box(r, Panel);
             Text("CREW", r.X + 12, r.Y + 8, Ink, .85f);
-            Text("SQUAD", r.X + 150, r.Y + 10, Dim, .65f);
-            Text("FIELD", r.X + 210, r.Y + 10, Dim, .65f);
-            Text("NEST", r.X + 270, r.Y + 10, Dim, .65f);
+            Text("SQUAD", r.X + c0, r.Y + 10, Dim, .65f);
+            Text("FIELD", r.X + c1, r.Y + 10, Dim, .65f);
+            Text("NEST", r.X + c2, r.Y + 10, Dim, .65f);
             for (int i = 0; i < kinds.Count; i++)
             {
                 int k = kinds[i];
@@ -362,14 +390,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 bool selected = leader.SelectedKind == k;
                 if (selected) Fill(new Rectangle(r.X + 6, y - 2, r.Width - 12, rowH - 2), GardenKinds.ColorOf(k) * .22f);
                 Fill(new Rectangle(r.X + 12, y + 5, 14, 14), GardenKinds.ColorOf(k));
-                // Long names (COTTON HELPER) shrink to fit before the SQUAD column.
-                string name = GardenKinds.Of(k).Name;
-                float ns = .72f;
-                while (ns > .5f && Measure(name, ns).X > 108) ns -= .02f;
-                Text(name, r.X + 34, y + 2 + (int)((.72f - ns) * 14), selected ? Ink : Dim, ns);
-                Text(squad[k].ToString(), r.X + 150, y + 2, Ink, .8f);
-                Text(field[k].ToString(), r.X + 210, y + 2, Dim, .8f);
-                Text(_session.Progress.Stored[k].ToString(), r.X + 270, y + 2, Dim, .8f);
+                Text(GardenKinds.Of(k).Name, r.X + 34, y + 2, selected ? Ink : Dim, .72f);
+                Text(squad[k].ToString(), r.X + c0, y + 2, Ink, .8f);
+                Text(field[k].ToString(), r.X + c1, y + 2, Dim, .8f);
+                Text(_session.Progress.Stored[k].ToString(), r.X + c2, y + 2, Dim, .8f);
             }
             int total = squad.Sum();
             Text($"{total}/{GardenRules.MaxFollowers}", r.X + 12, r.Bottom - 26, total >= GardenRules.MaxFollowers ? Accent : Dim, .7f);
@@ -579,7 +603,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 ? (Input.InputDeviceTracker.IsGamepad ? "D-PAD RIGHT  CALL OUT 1      LEFT  SEND IN 1      A  CALL OUT 10      B  CLOSE"
                                                       : "RIGHT  CALL OUT 1      LEFT  SEND IN 1      ENTER  CALL OUT 10      ESC  CLOSE")
                 : $"{GardenControls.ConfirmLabel}  SELECT      {GardenControls.BackLabel}  CLOSE";
-            var hb = new Rectangle(r.X, r.Bottom + 10, r.Width, 34);
+            int hw = Math.Max(r.Width, (int)Measure(hint, .66f).X + 40);
+            var hb = new Rectangle(640 - hw / 2, r.Bottom + 10, hw, 34);
             Box(hb, Panel);
             TextCentered(hint, 640, hb.Y + 6, Ink, .66f);
         }
