@@ -18,3 +18,8 @@
 /importer:EffectImporter
 /processor:EffectProcessor
 /build:Presentation.fx
+
+#begin PostProcessColor.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/build:PostProcessColor.fx

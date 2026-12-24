@@ -34,6 +34,7 @@ namespace ECS_Base
         private System.Action<World> _afterRestart;
         private RenderTarget2D _sceneTarget;
         private Point _loggedBackBuffer;
+        private bool _loggedRenderer;
         private Effect _presentationEffect;
         private readonly PlaytestSession _playtest;
         /// <summary>Set when the prototype ships as its own game: no test-bed quit/restart keys.</summary>
@@ -89,6 +90,8 @@ namespace ECS_Base
             _graphics.PreferredBackBufferWidth = VirtualWidth;
             _graphics.PreferredBackBufferHeight = VirtualHeight;
             Content.RootDirectory = "Content";
+            // The back buffer keeps its contents when a pass renders into a target and comes back (pixel-UI layer).
+            _graphics.PreparingDeviceSettings += (_, e) => e.GraphicsDeviceInformation.PresentationParameters.RenderTargetUsage = RenderTargetUsage.PreserveContents;
             Window.ClientSizeChanged += OnClientSizeChanged;
             _cursor = new CursorConfinement(new SdlCursorGrab(() => Window.Handle));
             Deactivated += (_, _) => _cursor.Release(); // alt-tab never keeps the cursor
@@ -97,12 +100,18 @@ namespace ECS_Base
                 DisplayDiagnostics.LogPath = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "debug.txt");
                 Activated += (_, _) => DisplayDiagnostics.Note("window activated");
                 Deactivated += (_, _) => DisplayDiagnostics.Note("window deactivated");
+                _graphics.DeviceCreated += (_, _) => DisplayDiagnostics.Note("graphics device created");
+                _graphics.DeviceResetting += (_, _) => DisplayDiagnostics.Note("graphics device resetting");
+                _graphics.DeviceReset += (_, _) => DisplayDiagnostics.Note($"graphics device reset: back buffer {DescribeBackBuffer()}");
+                _graphics.DeviceDisposing += (_, _) => DisplayDiagnostics.Note("graphics device disposing");
+                SystemManager.DrawFailed += (system, message) => DisplayDiagnostics.NoteDrawError(system, message);
             }
             // Real mouse positions are window pixels; game code works in the 1280x720 frame.
             InputDevices.PointerTransform = MapPointerToVirtual;
             IsMouseVisible = true;
             _identity = config as IGameIdentity;
             Window.Title = _identity?.Title ?? $"ECS-Base - {config.Name}";
+            if (NoVsync && _playtest == null) _graphics.SynchronizeWithVerticalRetrace = false;
             if (_playtest != null)
             {
                 // Autoplay steps a fixed 1/60 s per update; without --realtime it runs as fast as it can.
@@ -129,44 +138,57 @@ namespace ECS_Base
             Window.AllowUserResizing = true;
         }
 
-        /// <summary>How fullscreen is made (Program sets it from --borderless-window). See <see cref="FullscreenStyle"/>.</summary>
-        public static FullscreenStyle FullscreenStyle { get; set; } = FullscreenStyle.Desktop;
+        /// <summary>How fullscreen is made (Program sets it from the display flags). See <see cref="FullscreenStyle"/>.</summary>
+        public static FullscreenStyle FullscreenStyle { get; set; } = FullscreenStyle.BorderlessWindow;
         private Point _windowedPosition;
 
-        /// <summary>Borderless fullscreen at the resolution of the monitor the window is on, or back to a 1280x720 window. No-op in autoplay.</summary>
+        /// <summary>
+        /// Fullscreen over the monitor the window is on (borderless window by default, see <see cref="FullscreenStyle"/>),
+        /// or back to a 1280x720 window. No-op in autoplay.
+        /// </summary>
         public void SetFullscreen(bool fullscreen)
         {
             if (_playtest != null || fullscreen == _isFullscreen) return;
             _isFullscreen = fullscreen;
             var primary = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+            var style = FullscreenStyle;
             if (fullscreen)
             {
                 _windowedPosition = Window.Position;
-                // The window's own monitor, not the primary one: SDL fullscreen covers the monitor the window is on.
+                // The window's own monitor, not the primary one: fullscreen covers the monitor the window is on.
                 var bounds = WindowDisplay.ChooseFullscreenBounds(WindowDisplay.DisplayBoundsOf(Window.Handle), new Point(primary.Width, primary.Height));
-                _graphics.HardwareModeSwitch = false; // desktop ("borderless") fullscreen, no mode change
-                _graphics.PreferredBackBufferWidth = bounds.Width;
-                _graphics.PreferredBackBufferHeight = bounds.Height;
-                if (FullscreenStyle == FullscreenStyle.BorderlessWindow)
+                if (style == FullscreenStyle.BorderlessWindow)
                 {
+                    var window = WindowDisplay.BorderlessWindowBounds(bounds, WindowDisplay.BorderlessOverscan);
                     Window.IsBorderless = true;
+                    _graphics.HardwareModeSwitch = false;
                     _graphics.IsFullScreen = false;
+                    _graphics.PreferredBackBufferWidth = window.Width;
+                    _graphics.PreferredBackBufferHeight = window.Height;
+                    ApplyDisplayChange();
+                    Window.Position = window.Location;
                 }
-                else _graphics.IsFullScreen = true;
-                ApplyDisplayChange();
-                if (FullscreenStyle == FullscreenStyle.BorderlessWindow) Window.Position = bounds.Location;
+                else
+                {
+                    // Desktop = SDL fullscreen-desktop (no mode change); Exclusive = a real mode switch at the monitor size.
+                    _graphics.HardwareModeSwitch = style == FullscreenStyle.Exclusive;
+                    _graphics.PreferredBackBufferWidth = bounds.Width;
+                    _graphics.PreferredBackBufferHeight = bounds.Height;
+                    _graphics.IsFullScreen = true;
+                    ApplyDisplayChange();
+                }
             }
             else
             {
                 _graphics.IsFullScreen = false;
-                if (FullscreenStyle == FullscreenStyle.BorderlessWindow) Window.IsBorderless = false;
+                if (style == FullscreenStyle.BorderlessWindow) Window.IsBorderless = false;
                 _graphics.PreferredBackBufferWidth = VirtualWidth;
                 _graphics.PreferredBackBufferHeight = VirtualHeight;
                 ApplyDisplayChange();
-                if (FullscreenStyle == FullscreenStyle.BorderlessWindow) Window.Position = _windowedPosition;
+                if (style == FullscreenStyle.BorderlessWindow) Window.Position = _windowedPosition;
             }
             ResyncBackBufferToWindow("fullscreen");
-            DisplayDiagnostics.Note($"fullscreen {(fullscreen ? "on" : "off")} ({FullscreenStyle}): back buffer {DescribeBackBuffer()}");
+            DisplayDiagnostics.Note($"fullscreen {(fullscreen ? "on" : "off")} ({style}{(style == FullscreenStyle.BorderlessWindow ? $", overscan {WindowDisplay.BorderlessOverscan}" : "")}): back buffer {DescribeBackBuffer()}");
         }
 
         private void ApplyDisplayChange()
@@ -233,6 +255,7 @@ namespace ECS_Base
         protected override void OnExiting(object sender, System.EventArgs args)
         {
             _cursor.Release();
+            DisplayDiagnostics.FlushSummary();
             _playtest?.Dispose();
             ECS_Base.Mechanics.Audio.Music.ProceduralMusicPlayer.DisposeAll();
             base.OnExiting(sender, args);
@@ -333,6 +356,11 @@ namespace ECS_Base
             UIFonts.SetLargerSizes(largerFonts);
             // Presentation.fx is not in Content.mgcb (it only compiles with the Windows toolchain), so a fresh checkout
             // has no Presentation.xnb: run without the CRT filter instead of crashing.
+            if (Mechanics.Rendering.PostProcess.PostProcessStack.ColorEffect == null)
+            {
+                try { Mechanics.Rendering.PostProcess.PostProcessStack.ColorEffect = Content.Load<Effect>("PostProcessColor"); }
+                catch (Microsoft.Xna.Framework.Content.ContentLoadException) { System.Console.WriteLine("[presentation] GPU color pass missing: retro looks read the scene back on the CPU"); }
+            }
             try { _presentationEffect ??= Content.Load<Effect>("Presentation"); }
             catch (Microsoft.Xna.Framework.Content.ContentLoadException ex)
             {
@@ -503,6 +531,15 @@ namespace ECS_Base
                 }
             }
 
+            // Dev: Ctrl+Alt+M marks "I just saw a glitch" in debug.txt, with the frame summary up to that moment.
+            if (DisplayDiagnostics.Enabled && keyboard.IsKeyDown(Keys.M) && _previousKeyboardState.IsKeyUp(Keys.M) &&
+                (keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl)) &&
+                (keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt)))
+            {
+                DisplayDiagnostics.Note($"USER MARK (Ctrl+Alt+M): back buffer {DescribeBackBuffer()}");
+                DisplayDiagnostics.FlushSummary();
+            }
+
             if (_displayOptionsEnabled)
             {
                 bool alt = keyboard.IsKeyDown(Keys.LeftAlt) || keyboard.IsKeyDown(Keys.RightAlt);
@@ -532,7 +569,15 @@ namespace ECS_Base
         {
             bool usePresentationFilter = TryGetPresentationFilter(out var filter) && _presentationEffect != null;
             var pp = GraphicsDevice.PresentationParameters;
-            if (DisplayDiagnostics.Enabled) NoteHitch();
+            if (DisplayDiagnostics.Enabled)
+            {
+                if (!_loggedRenderer)
+                {
+                    _loggedRenderer = true;
+                    DisplayDiagnostics.Note($"renderer: {DisplayDiagnostics.OpenGlRenderer()}; vsync {_graphics.SynchronizeWithVerticalRetrace}, fixed step {IsFixedTimeStep}, fullscreen style {FullscreenStyle}, color pass {(Mechanics.Rendering.PostProcess.PostProcessStack.ColorEffect != null && !Mechanics.Rendering.PostProcess.PostProcessStack.ForceCpuColor ? "gpu" : "cpu")}");
+                }
+                NoteHitch();
+            }
             if (DisplayDiagnostics.Enabled && (pp.BackBufferWidth != _loggedBackBuffer.X || pp.BackBufferHeight != _loggedBackBuffer.Y))
             {
                 _loggedBackBuffer = new Point(pp.BackBufferWidth, pp.BackBufferHeight);
@@ -556,10 +601,13 @@ namespace ECS_Base
                 else EnsureSceneTarget(VirtualWidth, VirtualHeight);
                 GraphicsDevice.SetRenderTarget(_sceneTarget);
             }
-            else if (output != null)
+            else
             {
+                // Direct to the back buffer (or the autoplay frame): say so every frame, so a target a draw system left
+                // bound last frame can never swallow this one (a black window until something unbinds it).
                 GraphicsDevice.SetRenderTarget(output);
             }
+            RenderTarget2D expectedTarget = viaScene ? _sceneTarget : output;
 
             GraphicsDevice.Clear(Color.Black);
 
@@ -571,8 +619,13 @@ namespace ECS_Base
             }
 
             // Draw all systems through the system manager
-            try { _systemManager.Draw(_world); }
+            try
+            {
+                _systemManager.Draw(_world);
+                Mechanics.Rendering.PostProcess.PixelUiLayer.EndActive();
+            }
             finally { RenderResolution.EndFrame(); }
+            CheckRenderTargetAfterSystems(expectedTarget);
 
             if (viaScene)
             {
@@ -607,7 +660,70 @@ namespace ECS_Base
                 }
             }
 
+            if (ProbeFrames && output == null) ProbeBackBuffer();
             base.Draw(gameTime);
+        }
+
+        /// <summary>
+        /// --probe-frames (dev): reads the finished back buffer every frame (before Present) and logs frames that are much
+        /// darker than the frames around them, to tell "the game drew a black frame" from "the screen showed one".
+        /// </summary>
+        public static bool ProbeFrames { get; set; }
+
+        /// <summary>--no-vsync: present without waiting for the vertical blank (display glitch comparisons).</summary>
+        public static bool NoVsync { get; set; }
+        private Color[] _probePixels, _probePrevious;
+
+        private void SaveProbe(string name, Color[] pixels, int w, int h)
+        {
+            try
+            {
+                string dir = _playtest?.Options.OutputDirectory ?? System.AppDomain.CurrentDomain.BaseDirectory;
+                using var texture = new Texture2D(GraphicsDevice, w, h);
+                texture.SetData(pixels);
+                using var file = System.IO.File.Create(System.IO.Path.Combine(dir, name));
+                texture.SaveAsPng(file, w, h);
+            }
+            catch (System.Exception ex) { System.Console.WriteLine($"[probe] save failed: {ex.Message}"); }
+        }
+        private readonly System.Collections.Generic.Queue<float> _probeRecent = new System.Collections.Generic.Queue<float>();
+        private int _probeFrames, _probeDips;
+        private float _probeMin = float.MaxValue;
+
+        private void ProbeBackBuffer()
+        {
+            var pp = GraphicsDevice.PresentationParameters;
+            int w = pp.BackBufferWidth, h = pp.BackBufferHeight;
+            if (_probePixels == null || _probePixels.Length != w * h) _probePixels = new Color[w * h];
+            try { GraphicsDevice.GetBackBufferData(_probePixels); }
+            catch (System.Exception ex) { System.Console.WriteLine($"[probe] back buffer read failed: {ex.Message}"); ProbeFrames = false; return; }
+            long sum = 0;
+            int n = 0;
+            for (int i = 0; i < _probePixels.Length; i += 61) { var c = _probePixels[i]; sum += c.R * 3 + c.G * 6 + c.B; n++; }
+            float luma = sum / (10f * System.Math.Max(1, n));
+            _probeFrames++;
+            if (luma < _probeMin) _probeMin = luma;
+            if (_probeRecent.Count >= 8)
+            {
+                float avg = 0f;
+                foreach (var v in _probeRecent) avg += v;
+                avg /= _probeRecent.Count;
+                if (avg > 20f && luma < avg * .5f)
+                {
+                    _probeDips++;
+                    System.Console.WriteLine($"[probe] frame {_probeFrames}: luma {luma:0} vs recent {avg:0}");
+                    if (_probeDips <= 6)
+                    {
+                        SaveProbe($"probe-{_probeFrames}-dark.png", _probePixels, w, h);
+                        if (_probePrevious != null) SaveProbe($"probe-{_probeFrames}-before.png", _probePrevious, w, h);
+                    }
+                }
+                _probeRecent.Dequeue();
+            }
+            _probeRecent.Enqueue(luma);
+            _probePrevious ??= new Color[_probePixels.Length];
+            if (_probePrevious.Length == _probePixels.Length) System.Array.Copy(_probePixels, _probePrevious, _probePixels.Length);
+            if (_probeFrames % 600 == 0) System.Console.WriteLine($"[probe] {_probeFrames} frames, {_probeDips} dark dips, min luma {_probeMin:0}");
         }
 
         /// <summary>Keeps the cursor in the window during live play (see <see cref="CursorConfinement"/>).</summary>
@@ -620,10 +736,25 @@ namespace ECS_Base
             if (before != _cursor.IsConfined) DisplayDiagnostics.Note($"cursor {(_cursor.IsConfined ? "confined" : "released")}");
         }
 
+        /// <summary>
+        /// Draw systems must leave the target they found bound (post-process stacks, map bakes...). One that throws
+        /// mid-pass or forgets leaves its own target bound: the rest of the frame would vanish into it (black frames).
+        /// Logged (dev) and put back every time.
+        /// </summary>
+        private void CheckRenderTargetAfterSystems(RenderTarget2D expected)
+        {
+            RenderTarget2D bound = null;
+            if (GraphicsDevice.RenderTargetCount > 0) bound = GraphicsDevice.GetRenderTargets()[0].RenderTarget as RenderTarget2D;
+            if (bound == expected) return;
+            DisplayDiagnostics.NoteRenderTargetLeak(bound == null ? "back buffer" : $"{bound.Width}x{bound.Height} target", expected == null ? "back buffer" : $"{expected.Width}x{expected.Height} target");
+            GraphicsDevice.SetRenderTarget(expected);
+        }
+
         private void NoteHitch()
         {
             double ms = _frameClock.IsRunning ? _frameClock.Elapsed.TotalMilliseconds : 0;
             _frameClock.Restart();
+            DisplayDiagnostics.NoteFrame(ms, _isFullscreen);
             int gen2 = System.GC.CollectionCount(2);
             if (ms > 100)
                 DisplayDiagnostics.Note($"hitch {ms:0} ms between frames (gen2 GCs +{gen2 - _gen2AtLastFrame}{(_restartedSinceDraw ? ", world restart" : "")}, fullscreen {_isFullscreen})");
@@ -654,7 +785,9 @@ namespace ECS_Base
             DisplayDiagnostics.Note($"scene target {(_sceneTarget == null ? "created" : "resized")} {width}x{height} (was {(_sceneTarget == null ? "none" : $"{_sceneTarget.Width}x{_sceneTarget.Height}")})");
             _sceneTarget?.Dispose();
             // Depth so 3D prototypes still work when a resized window routes them through the scene target.
-            _sceneTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            // PreserveContents: a post-process pass (pixel-UI layer) switches away and back mid-frame; a discard target
+            // would come back cleared, losing the scene already drawn into it.
+            _sceneTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
         }
     }
 }

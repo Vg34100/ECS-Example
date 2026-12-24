@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.GameShell.Presentation;
 using System;
 using System.Collections.Generic;
 using ECS_Base.Mechanics.Camera.Systems;
@@ -305,6 +306,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
         {
             var ov = _ctx.Overlay;
             if (ov == PipOverlay.None || ov == PipOverlay.Results || ov == PipOverlay.Credits) return;
+            if (ov is PipOverlay.Pause or PipOverlay.Settings or PipOverlay.Confirm) { DrawSkinnedOverlay(ov); return; }
             _d.Rect(0, 0, 1280, 720, new Color(10, 8, 16) * 0.55f);
             string title = ov switch
             {
@@ -362,6 +364,31 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             if (!string.IsNullOrEmpty(detail)) _d.TextCentered(detail, new Vector2(640, r.Bottom - 34), PipPalette.TextMain, 1.1f);
             if (ov == PipOverlay.Controls)
                 _d.TextCentered(InputDeviceTracker.IsGamepad ? "Gamepad: stick move, A jump, X / B throw, START pause." : "Select a row and press a new key.", new Vector2(640, r.Bottom - 26), PipPalette.TextDim, 1f);
+            Hints(ConfirmKey, "SELECT", BackKey, "BACK");
+        }
+
+        private float _menuTime;
+
+        /// <summary>Pause / settings / confirm through the shared shell renderer with PIP's storybook skin.</summary>
+        private void DrawSkinnedOverlay(PipOverlay ov)
+        {
+            _menuTime += 1f / 60f;
+            string title = ov switch { PipOverlay.Pause => "PAUSED", PipOverlay.Settings => "SETTINGS", _ => "START A NEW GAME?" };
+            var items = PipMenus.For(_ctx, ov);
+            var view = new ShellMenuView(title) { Selected = _ctx.SubIndex, CenteredRows = ov != PipOverlay.Settings, Width = ov == PipOverlay.Confirm ? 600 : 560 };
+            foreach (var item in items)
+            {
+                string v = item.Value ?? string.Empty;
+                ShellViewRow row;
+                if (v == "ON" || v == "OFF") row = ShellViewRow.Toggle(item.Label, v == "ON");
+                else if (item.Adjust != null && v.EndsWith("%") && int.TryParse(v.TrimEnd('%'), out int pct)) row = ShellViewRow.Slider(item.Label, pct / 100f);
+                else if (item.Adjust != null) row = ShellViewRow.Choice(item.Label, v);
+                else row = ShellViewRow.Button(item.Label, v);
+                row.Enabled = item.Enabled;
+                view.Add(row);
+            }
+            view.Detail = _ctx.SubIndex >= 0 && _ctx.SubIndex < items.Count ? items[_ctx.SubIndex].Detail : null;
+            ShellMenuRenderer.Draw(_batch, _d.Font, PipShellSkin.Skin, view, _menuTime);
             Hints(ConfirmKey, "SELECT", BackKey, "BACK");
         }
 
