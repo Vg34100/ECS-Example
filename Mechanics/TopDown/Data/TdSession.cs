@@ -148,6 +148,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
 
         // ---------------------------------------------------------------- world-scale power prototypes (round 3)
         public readonly Powers.TdPowerState Pow = new Powers.TdPowerState();
+        /// <summary>Round 4: the direction pitch running (none in the real game).</summary>
+        public readonly Pitches.TdPitchState Pitch = new Pitches.TdPitchState();
         /// <summary>SHRINK: the hero is small (root cracks are open, tall grass is a wall).</summary>
         public bool HeroSmall;
         public Rectangle AreaRect => new Rectangle(0, 0, Width * TdTiles.Size, Height * TdTiles.Size);
@@ -271,6 +273,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 if (Save.Seen != null && Save.Seen.TryGetValue(Area.Id, out var seen)) Seen.Load(seen);
             }
             Powers.TdPowerRules.OnAreaLoaded(this);
+            Pitches.TdPitchRules.OnAreaLoaded(this);
         }
 
         /// <summary>Writes the open map's fog into the save.</summary>

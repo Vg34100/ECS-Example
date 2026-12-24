@@ -299,7 +299,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             string verb = c switch
             {
                 TdTiles.Chest => "OPEN", TdTiles.Npc => "TALK", TdTiles.Sign => "READ", TdTiles.Pedestal => "SHRINE",
-                TdTiles.Locked or TdTiles.GreatDoor => "UNLOCK", TdTiles.Ware => WareVerb(session, target.Value), _ => null,
+                TdTiles.Locked or TdTiles.GreatDoor => "UNLOCK", TdTiles.Ware => WareVerb(session, target.Value), TdTiles.Lamp => "LIGHT", TdTiles.LampLit => "LOOK", _ => null,
             };
             if (verb == null) return;
             var tileTop = CameraSystem.WorldToScreen(world, TdSession.TileCenter(target.Value) - new Vector2(0, 14));

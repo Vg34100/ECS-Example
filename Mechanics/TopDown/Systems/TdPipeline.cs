@@ -79,6 +79,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             systemManager.AddSystem(new TdGated("stats", stats.Update));
             systemManager.AddSystem(new TdGated("invulnerability", new InvulnerabilitySystem().Update));
             systemManager.AddSystem(new TdGated("action-lock", new ActionLockSystem().Update));
+            systemManager.AddSystem(new Pitches.TdPitchInputSystem());
             systemManager.AddSystem(new TdPlayerSystem());
             var combat = new TdCombatSystem(stats);
             systemManager.AddSystem(new Gimmicks.TdGimmickSystem(combat));
@@ -93,6 +94,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             systemManager.AddSystem(new TargetedAttackSystem(suspended));
             systemManager.AddSystem(new TdEnemySystem());
             systemManager.AddSystem(new TdBossSystem());
+            systemManager.AddSystem(new Pitches.TdPitchSystem());
             systemManager.AddSystem(new TdGated("knockback", new KnockbackSystem().Update));
             systemManager.AddSystem(new TdBodyMoveSystem());
             systemManager.AddSystem(new Powers.TdPowerLateSystem(powers));

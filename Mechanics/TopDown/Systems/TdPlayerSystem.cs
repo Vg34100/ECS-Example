@@ -72,7 +72,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                     }
                     if (pc.Facing == Vector2.Zero) pc.Facing = Vector2.UnitY;
 
-                    if (input.SwordPressed && pc.SwordCooldown <= 0f && !session.HeroSmall) StartSword(world, session, ref pc, ref velocity);
+                    if (input.SwordPressed && pc.SwordCooldown <= 0f && !session.HeroSmall && !Pitches.TdPitchRules.NoSword(session)) StartSword(world, session, ref pc, ref velocity);
                     else if (input.DashPressed && session.Save.HasBoots && pc.DashCooldown <= 0f) StartDash(world, ref pc, ref velocity, center);
                     else if (input.SeedsPressed && session.Save.HasSeeds) PlantSeed(world, session, player, pc, center);
                     else if (input.HookPressed && session.Save.HasHook) StartHook(ref pc, ref velocity, center);
@@ -354,13 +354,14 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             if (!target.HasValue) return;
             var tile = target.Value;
             char c = session.Tile(tile);
+            if (Pitches.TdPitchSystem.TryInteract(world, session, tile, c)) { pc = world.GetComponent<TdPlayerComponent>(player); return; }
             switch (c)
             {
                 case TdTiles.Chest:
                 {
                     string contents = TdRules.OpenChest(session, tile);
                     TdSounds.Play(TdSounds.Unlock, 0.6f);
-                    if (contents != null) TdActions.Reward(world, session, contents);
+                    if (contents != null && !Pitches.TdPitchSystem.TryReward(world, session, contents)) TdActions.Reward(world, session, contents);
                     TdSaveStore.Save(session.Save);
                     break;
                 }
@@ -393,13 +394,14 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             {
                 var tile = TdSession.TileAt(center + dir.ToVector2() * reach);
                 char c = session.Tile(tile);
-                if (c is TdTiles.Chest or TdTiles.Npc or TdTiles.Sign or TdTiles.Ware or TdTiles.Pedestal or TdTiles.Locked or TdTiles.GreatDoor) return tile;
+                if (c is TdTiles.Chest or TdTiles.Npc or TdTiles.Sign or TdTiles.Ware or TdTiles.Pedestal or TdTiles.Locked or TdTiles.GreatDoor or TdTiles.Lamp or TdTiles.LampLit) return tile;
             }
             return null;
         }
 
         private static void Talk(World world, TdSession session, string npc)
         {
+            if (Pitches.TdPitchSystem.TryTalk(world, session, npc)) return;
             var lines = TdText.NpcLines(npc, session.Save);
             Action after = null;
             if (npc == TdWorld.HermitId && session.SetFlag("gift:hermit")) after = () => TdActions.Reward(world, session, "piece");

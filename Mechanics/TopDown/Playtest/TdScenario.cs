@@ -22,6 +22,9 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
     ///   bosshp:N           the room's boss starts at N% health (50 or less = its second phase)
     ///   gimmick:swap|heft|bind   turn a main-gimmick prototype on and start in its test area (unless area: is given)
     ///   gimmick:twovales|shrink|imprint (or power:...)   a world-scale power prototype and its lab (its combo tool too)
+    ///   pitch:lamplighter|changeling|walkingtown   round 4: start a direction pitch (a fresh, never-saved adventure)
+    ///   stage:NAME         where the pitch starts: lamplighter dungeon|dark|boss|lamp|ribbon, changeling lineup|village|islet,
+    ///                      walkingtown scene|town|scout (default: the beginning)          design:a|b|c (fern|soot|burl)
     ///   plan:step+step...  what the bot does (see <see cref="TdPlaytestBot"/>)
     /// </summary>
     public sealed class TdScenario
@@ -43,6 +46,10 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public Powers.TdPower Power;
         public int BossHealthPercent = -1;
         public int Reveal = -1;
+        /// <summary>Round 4: a direction pitch, its footage stage and the changeling design.</summary>
+        public Pitches.TdPitch Pitch;
+        public string Stage = "";
+        public Presentation.TdChangelingDesign Design;
 
         public static TdScenario Parse(string text)
         {
@@ -87,6 +94,9 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                         s.Gimmick = Gimmicks.TdGimmickInfo.Parse(value);
                         if (s.Area == null && s.Gimmick != Gimmicks.TdGimmick.None) s.Area = Gimmicks.TdGimmickInfo.Area(s.Gimmick);
                         break;
+                    case "pitch": s.Pitch = Pitches.TdPitchInfo.Parse(value); break;
+                    case "stage": s.Stage = value.ToLowerInvariant(); break;
+                    case "design": s.Design = Presentation.TdChangelingArt.Parse(value); break;
                     case "plan": s.Plan.AddRange(value.Split('+', StringSplitOptions.RemoveEmptyEntries)); break;
                 }
             }
@@ -150,7 +160,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             return save;
         }
 
-        public bool HasSetup => Area != null || Gimmick != Gimmicks.TdGimmick.None || Power != Powers.TdPower.None || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
+        public bool HasSetup => Pitch != Pitches.TdPitch.None || Area != null || Gimmick != Gimmicks.TdGimmick.None || Power != Powers.TdPower.None || Items.Count > 0 || Ending || Hearts > 0 || Glints >= 0;
     }
 
     /// <summary>Applies the scenario once (autoplay only: no scenario outside playtests).</summary>
@@ -168,6 +178,20 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             if (session == null) return;
             scenario.Applied = true;
             if (scenario.Title) return;
+            if (scenario.Pitch != Pitches.TdPitch.None)
+            {
+                Pitches.TdPitchRules.Start(world, session, scenario.Pitch, scenario.Stage, scenario.Design);
+                if (scenario.BossHealthPercent > 0)
+                    foreach (var boss in world.Query<Components.TdEnemyComponent, ECS_Base.Mechanics.Stats.Components.StatsComponent>())
+                    {
+                        if (!world.GetComponent<Components.TdEnemyComponent>(boss).Boss) continue;
+                        var bs = world.GetComponent<ECS_Base.Mechanics.Stats.Components.StatsComponent>(boss);
+                        bs.Health = Math.Max(1f, bs.MaxHealth * scenario.BossHealthPercent / 100f);
+                        world.AddComponent(boss, bs);
+                    }
+                Console.WriteLine($"[thornvale] scenario applied: pitch={scenario.Pitch} stage={scenario.Stage}");
+                return;
+            }
             var save = scenario.BuildSave();
             TdFlowSystem.StartGame(world, session, save);
             if (scenario.Area != null)

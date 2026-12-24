@@ -85,6 +85,7 @@ namespace ECS_Base.GameConfigs.Prototypes
 
             game.WorldOverlaySystems.Add(new TdWorldRenderSystem(game.GraphicsDevice, cameraSystem));
             game.ScreenOverlaySystems.Add(new TdHudRenderSystem(game.GraphicsDevice, game.Content, tutorialSteps));
+            game.ScreenOverlaySystems.Add(new TdPitchScreenRenderSystem(game.GraphicsDevice, game.Content));
         }
     }
 }

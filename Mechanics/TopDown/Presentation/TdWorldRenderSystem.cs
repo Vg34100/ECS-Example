@@ -55,6 +55,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             DrawShots(world);
             DrawGimmickOverlay(world, session);
             DrawPowerOverlay(world, session);
+            DrawPitchOverlay(world, session, view);
             DrawFx(world);
             _batch.End();
         }
@@ -93,6 +94,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 Wall = new Color(96, 78, 60), WallTop = new Color(128, 104, 78), WallDark = new Color(52, 42, 34),
                 Water = new Color(52, 92, 130), Accent = new Color(210, 200, 170),
             },
+            TdTheme.Lamp or TdTheme.Beast => PitchThemePalette(theme),
             TdTheme.Interior => new Palette
             {
                 Floor = new Color(150, 120, 90), FloorDot = new Color(140, 110, 84), Path = new Color(160, 130, 98),
@@ -156,9 +158,10 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                     var tilePal = pal;
                     if (tint != null) { tilePal.Floor = tint[tx, ty]; tilePal.FloorDot = TdPaint.Shade(tint[tx, ty], 1.1f); }
                     if (session.Pow.Withered) WitherPalette(ref tilePal);
+                    PitchPalette(session, ref tilePal, tx, ty);
                     char c = session.Tile(tx, ty);
                     if (TdTiles.IsProp(c)) c = Gimmicks.TdProps.Under(session, new Point(tx, ty)); // the prop itself is drawn by DrawProps
-                    if (!DrawGimmickTile(session, tilePal, tx, ty, c) && !DrawPowerTile(session, tilePal, tx, ty, c)) DrawTile(session, tilePal, tx, ty, c);
+                    if (!DrawPitchTile(session, tilePal, tx, ty, c) && !DrawGimmickTile(session, tilePal, tx, ty, c) && !DrawPowerTile(session, tilePal, tx, ty, c)) DrawTile(session, tilePal, tx, ty, c);
                 }
         }
 
@@ -475,6 +478,9 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                     _p.Ring(c, 4f, new Color(110, 200, 90), 2f, 12);
                     _p.Rect(c.X + 2, c.Y + 2, 3, 3, new Color(70, 140, 60));
                     break;
+                default:
+                    DrawPitchItemIcon(kind, c);
+                    break;
             }
         }
 
@@ -535,7 +541,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 bool stunned = world.HasComponent<ActionLockComponent>(e) && !world.HasComponent<SurfaceCycleComponent>(e);
                 float tell = TellAmount(world, e);
                 Vector2 shake = tell > 0f ? new Vector2(MathF.Sin(_time * 70f) * 0.8f * tell, 0) : Vector2.Zero;
-                Color body = flash ? Color.White : recipe.Color;
+                Color body = flash ? Color.White : HushTint(session, e, recipe.Color);
                 if (tell > 0f && !flash) body = TdPaint.Mix(body, new Color(255, 80, 60), 0.35f + 0.35f * MathF.Sin(_time * 30f));
                 if (enemy.Dying) body = Color.White * (enemy.DeathTimer / 0.22f);
                 c += shake;
@@ -557,6 +563,9 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                         break;
                     case TdEnemyKind.Grindback:
                         DrawGrindback(world, e, c, r, body, tell);
+                        break;
+                    case TdEnemyKind.HushWarden:
+                        DrawWarden(world, e, c, r, body, tell);
                         break;
                     case TdEnemyKind.Spitter:
                     {
@@ -814,6 +823,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 c.Y -= MathF.Sin(ht * MathF.PI) * TdTuning.HopHeight;
             }
 
+            if (DrawPitchHero(world, session, player, pc, c)) return;
             Color tunic = pc.HurtFlash > 0f ? new Color(255, 140, 140) : new Color(60, 170, 150);
             Color hair = new Color(230, 140, 60);
             float bob = pc.Action == TdPlayerAction.Free && world.GetComponent<VelocityComponent>(player).Value.LengthSquared() > 1f ? (MathF.Sin(pc.StepTime * 16f) > 0 ? -1 : 0) : 0;
