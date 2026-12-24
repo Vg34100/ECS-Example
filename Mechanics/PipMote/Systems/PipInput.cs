@@ -13,6 +13,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
     public sealed class PipInput
     {
         public InputBindingMap Map { get; } = PipControls.CreateMap();
+        /// <summary>Player slot this input belongs to (0 = player 1). Slots past 0 read nothing yet (couch co-op later).</summary>
+        public int PadIndex;
 
         private InputSnapshot _previous;
         private GamePadState _previousPad;
@@ -27,6 +29,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
 
         public void Update()
         {
+            if (PadIndex > 0) { Move = Vector2.Zero; Swallow(); JumpHeld = ThrowHeld = DownHeld = false; return; }
             var now = InputSnapshot.Capture();
             var pad = InputDevices.GamePad();
             if (!_hasPrevious) { _previous = now; _previousPad = pad; _hasPrevious = true; }

@@ -21,12 +21,19 @@ namespace ECS_Base.Mechanics.PipMote.Systems
 
         public void Update(World world, float deltaTime)
         {
-            if (!PipWorld.TryHero(world, out var hero, out var heroBody)) return;
+            foreach (var hero in world.Query<PipHeroComponent, SideScrollerBodyComponent>().ToList())
+                UpdateHero(world, hero, deltaTime);
+        }
+
+        private void UpdateHero(World world, Entity hero, float deltaTime)
+        {
+            var heroBody = world.GetComponent<SideScrollerBodyComponent>(hero);
+            int slot = world.TryGetComponent<ECS_Base.Mechanics.Input.Components.PlayerSlotComponent>(hero, out var ps) ? ps.Index : 0;
             var h = world.GetComponent<PipHeroComponent>(hero);
             h.PreviousBottom = heroBody.Bottom; // before the move: stomps compare against it
             world.AddComponent(hero, h);
             bool live = !_ctx.Suspended(world) && !h.Dead && !h.Frozen;
-            var input = _ctx.Input;
+            var input = _ctx.InputFor(slot);
             var intent = world.GetComponent<SideScrollerIntentComponent>(hero);
             // Aiming Mote on the ground plants Pip's feet, so the stick / arrows only aim (turning still works).
             bool aiming = PipWorld.TryMote(world, out _, out var moteNow) && moteNow.State == ECS_Base.Mechanics.Companion.Components.CompanionState.Aiming;
@@ -50,12 +57,13 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 // Dive button: air dive / belly slide. Down pressed in the air: ground pound (not while aiming Mote down).
                 moves.DashPressed = live && (moves.DashPressed || input.DivePressed);
                 moves.SlamPressed = live && (moves.SlamPressed || (input.DownPressed && !aiming && !heroBody.Grounded));
+                moves.MoveY = live ? input.Move.Y : 0f; // climbing with the BURR COAT
             }
             var moteIntent = new CompanionIntentComponent { ThrowHeld = live && input.ThrowHeld, Aim = live ? input.Move : Vector2.Zero };
-            if (live && deltaTime > 0f && _ctx.Drive != null && _ctx.Drive(world, hero, ref intent, ref moves, ref moteIntent)) { }
+            if (slot == 0 && live && deltaTime > 0f && _ctx.Drive != null && _ctx.Drive(world, hero, ref intent, ref moves, ref moteIntent)) { }
             world.AddComponent(hero, intent);
             if (haveMoves) world.AddComponent(hero, moves);
-            if (PipWorld.TryMote(world, out var mote, out _)) world.AddComponent(mote, moteIntent);
+            if (slot == 0 && PipWorld.TryMote(world, out var mote, out _)) world.AddComponent(mote, moteIntent);
         }
     }
 
@@ -78,7 +86,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             level.Time += deltaTime;
             h.HurtFlash = Math.Max(0f, h.HurtFlash - deltaTime);
             h.ThrowAnim = Math.Max(0f, h.ThrowAnim - deltaTime);
-            h.Squash = MathHelper.Lerp(h.Squash, 0f, 1f - MathF.Exp(-14f * deltaTime));
+            h.Squash = MathHelper.Lerp(h.Squash, 0f, 1f - MathF.Exp(-PipJuice.SquashRecover * deltaTime));
+            if (h.SeedChainTimer > 0f) { h.SeedChainTimer -= deltaTime; if (h.SeedChainTimer <= 0f) h.SeedChain = 0; }
             if (body.Grounded && Math.Abs(body.Velocity.X) > 10f) h.RunCycle += deltaTime * Math.Abs(body.Velocity.X) / 12f;
 
             if (h.Dead)
@@ -98,19 +107,19 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 if (_jumpStartY != int.MinValue && _jumpStartY - _jumpPeakY >= 40) _ctx.StatHighJumps++;
                 _jumpStartY = int.MinValue;
             }
-            if (body.Has(SideScrollerEvents.Jumped)) { _ctx.Audio.Play(PipSound.Jump); PipWorld.Dust(world, feet, 4, 30f); h.Squash = -0.25f; }
+            if (body.Has(SideScrollerEvents.Jumped)) { _ctx.Audio.Play(PipSound.Jump); PipWorld.Dust(world, feet, 4, 30f); h.Squash = PipJuice.JumpStretch; }
             if (body.Has(SideScrollerEvents.AirJumped)) { _ctx.Audio.Play(PipSound.DoubleJump); PipWorld.Burst(world, feet, new Color(250, 240, 200), 6, 60f, 0.3f, 0f); h.Squash = -0.2f; }
             if (body.Has(SideScrollerEvents.WallJumped)) { _ctx.Audio.Play(PipSound.WallJump); PipWorld.Dust(world, new Vector2(body.Facing > 0 ? body.Pixel.X : body.Pixel.X + body.Box.Width, body.Center.Y), 4, 20f); h.Squash = -0.2f; }
             if (body.Has(SideScrollerEvents.Landed) && body.LandingSpeed > 120f)
             {
-                h.Squash = Math.Min(0.35f, body.LandingSpeed / 900f);
+                h.Squash = Math.Min(PipJuice.LandSquashMax, body.LandingSpeed * PipJuice.LandSquashPerSpeed);
                 PipWorld.Dust(world, feet, body.LandingSpeed > 260f ? 7 : 4);
                 _ctx.Audio.Play(PipSound.Land, 0.6f);
             }
             if (body.WallSliding && (int)(level.Time * 12) % 3 == 0)
                 PipWorld.Dust(world, new Vector2(body.WallSide > 0 ? body.Pixel.X + body.Box.Width : body.Pixel.X, body.Pixel.Y + 4), 1, 10f);
 
-            if (body.Has(SideScrollerEvents.HitHead)) HeadBump(world, level, body);
+            if (body.Has(SideScrollerEvents.HitHead)) HeadBump(world, level, body, h.Power == PipPower.Helm);
             if (world.TryGetComponent<SideMoveStateComponent>(hero, out var mv)) MoveEffects(world, level, hero, ref h, body, mv);
 
             world.AddComponent(hero, h);
@@ -156,13 +165,20 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             if (mv.Happened(SideMoveEvents.SlamStart)) { _ctx.Audio.Play(PipSound.PoundStart, 0.7f); h.Squash = -0.15f; }
             if (mv.Happened(SideMoveEvents.SlamJump)) { _ctx.StatJumps++; _ctx.StatHighJumps++; _ctx.Audio.Play(PipSound.DoubleJump); PipWorld.Burst(world, feet, new Color(250, 240, 200), 8, 70f, 0.35f, 0f); h.Squash = -0.35f; }
             if (mv.Happened(SideMoveEvents.DashRefreshed)) { _ctx.Audio.Play(PipSound.Catch); }
+            if (mv.Happened(SideMoveEvents.GlideStart)) { _ctx.Audio.Play(PipSound.DoubleJump, 0.4f, 0.4f); PipWorld.Burst(world, body.Center - new Vector2(0, 6), PipPowers.Info(PipPower.Cape).Main, 6, 40f, 0.4f, -20f); }
+            if (mv.Happened(SideMoveEvents.ClimbStart)) { _ctx.Audio.Play(PipSound.Land, 0.5f, 0.3f); PipWorld.Dust(world, new Vector2(body.Facing > 0 ? body.Pixel.X + body.Box.Width : body.Pixel.X, body.Center.Y), 3, 20f); }
+            if (mv.Happened(SideMoveEvents.ClimbJump)) { _ctx.Audio.Play(PipSound.WallJump); h.Squash = PipJuice.JumpStretch; }
+            if (mv.Move == SideMove.Climb && Math.Abs(body.Velocity.Y) > 1f && (int)(level.Time * 10) % 3 == 0)
+                PipWorld.Dust(world, new Vector2(body.Facing > 0 ? body.Pixel.X + body.Box.Width : body.Pixel.X, body.Center.Y), 1, 8f);
             if (mv.Happened(SideMoveEvents.SlamLand))
             {
                 _ctx.StatPounds++;
-                h.Squash = 0.4f;
+                h.Squash = PipJuice.PoundSquash;
                 _ctx.Audio.Play(PipSound.Pound);
-                PipWorld.Dust(world, feet, 10, 90f);
-                PipWorld.Shake(world, 0.25f);
+                PipWorld.Dust(world, feet, 12, 100f);
+                PipWorld.Ring(world, feet, new Color(250, 240, 210), 10, 120f);
+                PipWorld.Shake(world, PipJuice.PoundShake);
+                HitStop.Trigger(world, PipJuice.PoundHitStop, 0.2f);
                 PoundGround(world, _ctx, body);
             }
         }
@@ -173,11 +189,12 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             int row = body.Bottom / 16;
             int x0 = (body.Pixel.X + 1) / 16, x1 = (body.Pixel.X + body.Box.Width - 2) / 16;
             bool hitSwitch = false;
+            bool helm = PipWorld.TryHero(world, out var ph, out _) && world.GetComponent<PipHeroComponent>(ph).Power == PipPower.Helm;
             for (int tx = x0; tx <= x1; tx++)
             {
                 var t = ctx.Level.Layout.At(tx, row);
                 if (t == PipTile.Switch) { if (!hitSwitch) PipBlocks.Bump(world, ctx, new Point(tx, row), false); hitSwitch = true; }
-                else PipBlocks.Bump(world, ctx, new Point(tx, row), fromMote: false, fromPound: true);
+                else PipBlocks.Bump(world, ctx, new Point(tx, row), fromMote: false, fromPound: true, helm: helm);
             }
             foreach (var e in world.Query<PipEnemyComponent, SideScrollerBodyComponent>().ToList())
             {
@@ -190,13 +207,13 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             ctx.OnPound?.Invoke(world, body);
         }
 
-        private void HeadBump(World world, PipLevelState level, SideScrollerBodyComponent body)
+        private void HeadBump(World world, PipLevelState level, SideScrollerBodyComponent body, bool helm)
         {
             int y = (body.Pixel.Y - 1) / 16;
             int cx = (int)(body.Center.X / 16);
             // The tile right above the middle wins; then the corners.
             foreach (int tx in new[] { cx, body.Pixel.X / 16, (body.Pixel.X + body.Box.Width - 1) / 16 })
-                if (PipBlocks.Bump(world, _ctx, new Point(tx, y), fromMote: false)) return;
+                if (PipBlocks.Bump(world, _ctx, new Point(tx, y), fromMote: false, helm: helm)) return;
         }
 
         public static bool TouchesHazard(PipLevelState level, in SideScrollerBodyComponent body)
@@ -238,16 +255,12 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             PipWorld.Shake(world, 0.35f);
             ctx.Audio.Play(PipSound.Hurt);
             h.HurtFlash = 0.3f;
-            if (h.Coat)
+            world.AddComponent(hero, h);
+            if (PipPowerRules.TakeHit(world, ctx, hero))
             {
-                h.Coat = false;
-                world.AddComponent(hero, h);
-                PipWorld.Burst(world, body.Center, new Color(120, 200, 90), 14, 120f);
-                PipWorld.Popup(world, body.Center - new Vector2(0, 14), "COAT LOST", new Color(160, 230, 120));
                 InvulnerabilitySystem.Grant(world, hero, PipTuning.HurtInvulnerability);
                 return true;
             }
-            world.AddComponent(hero, h);
             stats.TakeDamage(1f);
             world.AddComponent(hero, stats);
             PipWorld.Burst(world, body.Center, new Color(255, 120, 110), 10, 110f);
@@ -263,8 +276,9 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             if (h.Dead) return;
             h.Dead = true;
             h.DeadTimer = PipTuning.RespawnDelay;
-            h.Coat = false;
             world.AddComponent(hero, h);
+            PipPowerRules.Give(world, ctx, hero, PipPower.None, quiet: true);
+            ctx.Barks?.Faint();
             if (ctx.Level != null) ctx.Level.Deaths++;
             var body = world.GetComponent<SideScrollerBodyComponent>(hero);
             body.Velocity = new Vector2(0f, -220f);

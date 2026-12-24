@@ -70,6 +70,21 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             }
         }
 
+        /// <summary>A flat ring of sparks spreading sideways (pound landings, enemy pops).</summary>
+        public static void Ring(World world, Vector2 at, Color color, int count, float speed, float life = 0.35f)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = i / (float)count * MathF.PI * 2f;
+                var e = world.CreateEntity();
+                world.AddComponent(e, new PipParticleComponent
+                {
+                    Position = at, Velocity = new Vector2(MathF.Cos(a) * speed, MathF.Sin(a) * speed * 0.35f),
+                    Life = life, MaxLife = life, Color = color, Size = 2.5f, Gravity = 0f,
+                });
+            }
+        }
+
         public static void Popup(World world, Vector2 at, string text, Color color)
         {
             var e = world.CreateEntity();

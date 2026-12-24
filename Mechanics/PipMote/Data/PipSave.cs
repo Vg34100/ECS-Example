@@ -38,6 +38,8 @@ namespace ECS_Base.Mechanics.PipMote.Data
         public float SoundVolume { get; set; } = 0.8f;
         public bool Fullscreen { get; set; }
         public Dictionary<string, string[]> Bindings { get; set; } = new Dictionary<string, string[]>();
+        /// <summary>Power-up picked at the Mossy Inn for the next level (a <see cref="PipPower"/> value, 0 = none).</summary>
+        public int InnPower { get; set; }
 
         public PipLevelRecord Record(string id)
         {

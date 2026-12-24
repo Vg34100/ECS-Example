@@ -36,7 +36,20 @@ namespace ECS_Base.Mechanics.PipMote.Systems
     public sealed class PipMoteSystem
     {
         private readonly PipContext _ctx;
+        private float _trail;
         public PipMoteSystem(PipContext ctx) { _ctx = ctx; }
+
+        /// <summary>Lights a lantern (Mote flew into it, or a FIREFLY Pip touched it).</summary>
+        public static void Light(World world, PipContext ctx, Entity e)
+        {
+            var lantern = world.GetComponent<PipLanternComponent>(e);
+            if (lantern.Lit) return;
+            lantern.Lit = true;
+            world.AddComponent(e, lantern);
+            world.AddComponent(e, new LightSourceComponent(PipTuning.LanternLight, 1f, 0.55f));
+            ctx.Audio.Play(PipSound.Lantern);
+            PipWorld.Burst(world, new Vector2(lantern.Tile.X * 16 + 8, lantern.Tile.Y * 16 + 8), new Color(255, 210, 120), 14, 90f, 0.6f, -40f);
+        }
 
         /// <summary>Solid test for the companion: tiles that block Mote (one-ways do not).</summary>
         public static Func<Vector2, bool> SolidTest(PipContext ctx) => p =>
@@ -96,6 +109,18 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             }
 
             if (!c.IsThrown) return;
+            _trail -= deltaTime;
+            if (_trail <= 0f)
+            {
+                _trail = PipJuice.MoteTrailEvery;
+                var pe = world.CreateEntity();
+                world.AddComponent(pe, new PipParticleComponent
+                {
+                    Position = c.Position + new Vector2(PipWorld.Rand(world, -2f, 2f), PipWorld.Rand(world, -2f, 2f)),
+                    Velocity = new Vector2(PipWorld.Rand(world, -12f, 12f), PipWorld.Rand(world, -12f, 12f)),
+                    Life = 0.35f, MaxLife = 0.35f, Color = new Color(235, 255, 160), Size = 2f, Gravity = -10f,
+                });
+            }
             var hit = new Rectangle((int)c.Position.X - 5, (int)c.Position.Y - 5, 10, 10);
 
             foreach (var e in world.Query<PipLanternComponent>().ToList())
@@ -104,11 +129,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 if (lantern.Lit) continue;
                 var r = new Rectangle(lantern.Tile.X * 16 + 2, lantern.Tile.Y * 16 + 2, 12, 12);
                 if (!r.Intersects(hit)) continue;
-                lantern.Lit = true;
-                world.AddComponent(e, lantern);
-                world.AddComponent(e, new LightSourceComponent(PipTuning.LanternLight, 1f, 0.55f));
-                _ctx.Audio.Play(PipSound.Lantern);
-                PipWorld.Burst(world, r.Center.ToVector2(), new Color(255, 210, 120), 14, 90f, 0.6f, -40f);
+                Light(world, _ctx, e);
             }
 
             if (c.State == CompanionState.Outbound)

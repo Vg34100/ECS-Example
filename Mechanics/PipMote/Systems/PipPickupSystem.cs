@@ -40,6 +40,11 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     if (p.Position.Y > level.Map.PixelHeight + 40) { world.RemoveEntity(e); continue; }
                 }
                 if (p.Life > 0f) p.Life -= deltaTime;
+                if (p.Expire > 0f)
+                {
+                    p.Expire -= deltaTime;
+                    if (p.Expire <= 0f) { PipWorld.Burst(world, p.Position, new Color(230, 230, 230), 8, 50f, 0.4f, -20f); world.RemoveEntity(e); continue; }
+                }
                 world.AddComponent(e, p);
                 if (!live || p.Life > 0f) continue;
                 var box = new Rectangle((int)p.Position.X - 5, (int)p.Position.Y - 5, 10, 10);
@@ -54,9 +59,24 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             switch (p.Kind)
             {
                 case PipPickupKind.Seed:
-                    level.Seeds++;
-                    ctx.Audio.Play(PipSound.Seed, 0.6f);
-                    PipWorld.Burst(world, p.Position, new Color(255, 225, 110), 4, 50f, 0.25f, 0f, 1.5f);
+                    {
+                        level.Seeds++;
+                        int chain = 0;
+                        if (PipWorld.TryHero(world, out var sh, out _))
+                        {
+                            var hh = world.GetComponent<PipHeroComponent>(sh);
+                            chain = hh.SeedChainTimer > 0f ? hh.SeedChain + 1 : 0;
+                            hh.SeedChain = chain;
+                            hh.SeedChainTimer = PipJuice.SeedChainWindow;
+                            world.AddComponent(sh, hh);
+                        }
+                        ctx.Audio.Play(PipSound.Seed, 0.6f, Math.Min(PipJuice.ChainPitchMax, chain * PipJuice.ChainPitchStep));
+                        PipWorld.Burst(world, p.Position, new Color(255, 225, 110), 5 + Math.Min(chain, 6), 55f, 0.3f, 0f, 1.5f);
+                        if (chain >= 4 && chain % 4 == 0) PipWorld.Popup(world, p.Position - new Vector2(0, 10), $"x{chain + 1}", new Color(255, 225, 110));
+                        break;
+                    }
+                case PipPickupKind.Power:
+                    if (PipWorld.TryHero(world, out var ph, out _)) PipPowerRules.Give(world, ctx, ph, (PipPower)p.Index);
                     break;
                 case PipPickupKind.Sunstone:
                     level.SunstonesThisRun |= 1 << p.Index;
@@ -76,16 +96,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     ctx.Audio.Play(PipSound.Heart);
                     PipWorld.Popup(world, p.Position - new Vector2(0, 12), "+1 HEART", new Color(255, 130, 140));
                     break;
-                case PipPickupKind.Coat:
-                    if (PipWorld.TryHero(world, out var h2, out _))
-                    {
-                        var h = world.GetComponent<PipHeroComponent>(h2);
-                        h.Coat = true;
-                        world.AddComponent(h2, h);
-                    }
-                    ctx.Audio.Play(PipSound.Coat);
-                    PipWorld.Popup(world, p.Position - new Vector2(0, 12), "THORN COAT", new Color(150, 230, 110));
-                    PipWorld.Burst(world, p.Position, new Color(150, 230, 110), 14, 100f);
+                case PipPickupKind.Coat: // round 1-3 thorn coat: now the acorn helm
+                    if (PipWorld.TryHero(world, out var h2, out _)) PipPowerRules.Give(world, ctx, h2, PipPower.Helm);
                     break;
             }
         }
@@ -105,6 +117,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             world.AddComponent(checkpoint, flag);
             if (ctx.Level != null) ctx.Level.Flag = Math.Max(ctx.Level.Flag, flag.Order);
             ctx.Audio.Play(PipSound.Flag);
+            int flagCount = world.Query<PipFlagComponent>().Count();
+            if (ctx.Level != null) ctx.Barks?.Flag(ctx.Level.Def.Id, flag.Order, flagCount);
             var at = new Vector2(flag.Tile.X * 16 + 8, flag.Tile.Y * 16 - 20);
             PipWorld.Popup(world, at, "FLAG", new Color(140, 220, 255));
             PipWorld.Burst(world, at, new Color(140, 220, 255), 12, 90f, 0.5f, 0f);

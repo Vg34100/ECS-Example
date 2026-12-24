@@ -61,6 +61,12 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         /// <summary>Left through the secret exit gate this run.</summary>
         public bool SecretExit;
         public float SwitchFlash;
+        /// <summary>The FIREFLY is on: glowcaps are solid.</summary>
+        public bool Glow;
+        /// <summary>Power-up moments this run (pedestals taken, pods opened), for logs and tests.</summary>
+        public int PowerUps;
+        /// <summary>Bonus room: seconds left (0 = no timer).</summary>
+        public float TimeLimit;
 
         public int SunstonesNow => SunstonesThisRun | SunstonesBefore;
     }
@@ -72,7 +78,11 @@ namespace ECS_Base.Mechanics.PipMote.Systems
     public sealed class PipContext
     {
         public PipSaveData Save;
+        /// <summary>Player 1's input. Couch co-op later: one <see cref="PipInput"/> per <see cref="InputFor"/> slot.</summary>
         public PipInput Input = new PipInput();
+        private readonly List<PipInput> _extraInputs = new List<PipInput>();
+        /// <summary>Mote's (and the NPCs') speech bubble.</summary>
+        public PipBarker Barks;
         public IPipHost Host;
         public PipScreen Screen;
         public PipLevelState Level;
@@ -94,7 +104,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public PipAudio Audio = new PipAudio();
         public bool Autoplay;
         // Counters for the tutorial and logs (this world only).
-        public int StatJumps, StatHighJumps, StatStomps, StatThrows, StatDives, StatPounds, StatSlideHops, StatCatches;
+        public int StatJumps, StatHighJumps, StatStomps, StatThrows, StatDives, StatPounds, StatSlideHops, StatCatches, StatPowers;
         public float StatDistance;
         public ECS_Base.Mechanics.Companion.Components.CompanionState MoteBefore;
         /// <summary>Footage scenario flags (from --scenario).</summary>
@@ -110,6 +120,18 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             Host = host ?? new PipNullHost();
             Screen = screen;
             Input.Map.LoadSaveData(Save.Bindings);
+            Barks = new PipBarker(this);
+        }
+
+        /// <summary>
+        /// Input for player slot <paramref name="slot"/> (0 = player 1, the keyboard / first pad). Slots past 0 exist so a
+        /// second player can be added later without shared statics; today nothing reads them.
+        /// </summary>
+        public PipInput InputFor(int slot)
+        {
+            if (slot <= 0) return Input;
+            while (_extraInputs.Count < slot) _extraInputs.Add(new PipInput { PadIndex = _extraInputs.Count + 1 });
+            return _extraInputs[slot - 1];
         }
 
         public bool DialogueOpen => DialogueIndex < Dialogue.Count;
@@ -168,6 +190,12 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public bool SecretExit;
         /// <summary>Route bot: -1 = every sunstone first, 0 = none (stones:off), 1..3 = only that one.</summary>
         public int Stones = -1;
+        /// <summary>Footage: no proximity hints from Mote (quiet).</summary>
+        public bool Quiet;
+        /// <summary>Footage / tests: start the level wearing this power-up (power:cape|burr|helm|firefly).</summary>
+        public PipPower Power;
+        /// <summary>Map footage: start on this map spot (at:home).</summary>
+        public string MapAt;
         /// <summary>Levels marked cleared (cleared:1-1+1-2) and levels whose secret exit was used (secrets:1-2+1-4).</summary>
         public List<string> Cleared = new List<string>(), Secrets = new List<string>();
 
@@ -196,6 +224,9 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     case "exit": s.SecretExit = value == "secret"; break;
                     case "stones": s.Stones = value == "off" ? 0 : int.TryParse(value, out int n) ? n : -1; break;
                     case "shop": s.OpenShop = true; s.Screen ??= "map"; s.SkipTitle = true; break;
+                    case "quiet": s.Quiet = true; break;
+                    case "power": s.Power = value switch { "cape" => PipPower.Cape, "burr" => PipPower.Burr, "helm" => PipPower.Helm, "firefly" => PipPower.Firefly, _ => PipPower.None }; break;
+                    case "mapat": s.MapAt = value; s.Screen ??= "map"; s.SkipTitle = true; break;
                 }
             }
             return s;

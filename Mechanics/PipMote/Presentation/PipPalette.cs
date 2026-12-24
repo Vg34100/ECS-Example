@@ -26,6 +26,10 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 new Color(80, 66, 70), new Color(90, 120, 100), new Color(84, 78, 104), new Color(60, 56, 78), new Color(150, 120, 90)),
             PipTheme.Den => new PipPalette(new Color(50, 24, 22), new Color(96, 46, 36), new Color(80, 40, 32), new Color(100, 52, 40),
                 new Color(110, 70, 50), new Color(140, 110, 60), new Color(116, 74, 62), new Color(84, 52, 44), new Color(170, 120, 80)),
+            PipTheme.Dusk => new PipPalette(new Color(70, 60, 120), new Color(240, 150, 120), new Color(120, 90, 130), new Color(80, 70, 100),
+                new Color(120, 80, 64), new Color(96, 150, 80), new Color(130, 120, 140), new Color(92, 84, 104), new Color(180, 130, 96)),
+            PipTheme.Falls => new PipPalette(new Color(14, 26, 40), new Color(30, 60, 78), new Color(24, 48, 64), new Color(30, 64, 80),
+                new Color(60, 70, 80), new Color(70, 140, 130), new Color(70, 96, 112), new Color(48, 66, 80), new Color(130, 120, 100)),
             _ => new PipPalette(new Color(120, 190, 240), new Color(214, 238, 250), new Color(150, 205, 170), new Color(110, 180, 120),
                 new Color(150, 100, 62), new Color(92, 182, 72), new Color(140, 140, 150), new Color(105, 105, 118), new Color(190, 140, 90)),
         };

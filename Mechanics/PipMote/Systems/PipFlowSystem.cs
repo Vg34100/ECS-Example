@@ -122,6 +122,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                         level.Phase = PipLevelPhase.Playing;
                         level.PhaseTime = 0f;
                         if (level.Def.Intro.Length > 0 && !ctx.Scenario.SkipIntro) ctx.SayOnce("intro-" + level.Def.Id, level.Def.Intro);
+                        ctx.Barks?.LevelStart(level.Def.Id);
                         input.Swallow();
                     }
                     break;
