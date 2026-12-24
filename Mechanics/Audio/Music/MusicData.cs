@@ -6,8 +6,18 @@ namespace ECS_Base.Mechanics.Audio.Music
     /// <summary>Oscillator shape of a <see cref="SynthPatch"/>.</summary>
     public enum SynthWave { Sine, Triangle, Saw, Square, Pulse, Noise }
 
-    /// <summary>Synthesized drum voices (no samples).</summary>
-    public enum DrumSound { Kick, Snare, Clap, ClosedHat, OpenHat, Crash, Tom }
+    /// <summary>
+    /// Synthesized drum voices (no samples). The soft kit (Shaker onward, added 2026-12-24 for the cozy side games)
+    /// is quieter and rounder than the VECTOR kit; the pitched ones (Woodblock, Timpani, Chime, like Tom) use the note pitch.
+    /// Append new sounds at the end only.
+    /// </summary>
+    public enum DrumSound { Kick, Snare, Clap, ClosedHat, OpenHat, Crash, Tom, Shaker, Rim, SoftKick, Brush, Woodblock, Timpani, Chime }
+
+    /// <summary>
+    /// How a <see cref="SynthPatch"/> makes its tone. Subtractive = oscillators into a low-pass (the original synth);
+    /// Pluck = a plucked string (Karplus-Strong); Fm = two-operator FM (mallets, bells, electric piano, celesta).
+    /// </summary>
+    public enum SynthModel { Subtractive, Pluck, Fm }
 
     /// <summary>
     /// A subtractive synth voice: detuned oscillators, ADSR, a resonant low-pass with its own decay envelope,
@@ -33,6 +43,26 @@ namespace ECS_Base.Mechanics.Audio.Music
         public float Drive;
         public float VibratoRate, VibratoCents, VibratoDelay;
         public float Gain = 1f;
+
+        // ---- Added 2026-12-24. Defaults keep the original subtractive voice bit for bit.
+        public SynthModel Model = SynthModel.Subtractive;
+        /// <summary>Pluck: seconds for the string to ring down by about 60 dB.</summary>
+        public float PluckDecay = 1.5f;
+        /// <summary>Pluck: 0 = dull, felted; 1 = bright, metallic. Shapes the pick noise and the string's damping.</summary>
+        public float PluckBrightness = .5f;
+        /// <summary>Fm: modulator frequency as a multiple of the note (integers = harmonic; 3.5, 7.1... = bell-like).</summary>
+        public float FmRatio = 1f;
+        /// <summary>Fm: modulation index at note start (brightness of the strike); decays to <see cref="FmIndexSustain"/> over <see cref="FmIndexDecay"/> s.</summary>
+        public float FmIndex, FmIndexDecay = .25f, FmIndexSustain;
+        /// <summary>Exponential decay from 1 toward <see cref="Sustain"/> with time constant <see cref="Decay"/> (mallets, plucks, bells).</summary>
+        public bool ExpDecay;
+        /// <summary>Breath: band-passed noise at the note's pitch following the envelope (flute, ocarina, whistle).</summary>
+        public float BreathNoise;
+        /// <summary>Amplitude wobble (vibraphone motor, organ leslie).</summary>
+        public float TremoloRate, TremoloDepth;
+
+        /// <summary>True when the patch uses any of the 2026-12-24 voice features (rendered by the extended voice).</summary>
+        public bool IsExtended => Model != SynthModel.Subtractive || ExpDecay || BreathNoise > 0f || TremoloDepth > 0f;
 
         public SynthPatch Clone() => (SynthPatch)MemberwiseClone();
     }
@@ -70,8 +100,18 @@ namespace ECS_Base.Mechanics.Audio.Music
         public float DelaySend;
         /// <summary>Beat-synced ducking depth 0..1 ("sidechain pump" under the kick).</summary>
         public float Pump;
+        /// <summary>Amount sent to the track's reverb (needs <see cref="MusicTrack.ReverbMix"/> above 0).</summary>
+        public float ReverbSend;
 
         public MusicLayer(string name, int stem = 0) { Name = name; Stem = stem; }
+
+        /// <summary>An empty instrument layer (fill it with <see cref="MusicArrangement"/> sections or <see cref="Notes"/>).</summary>
+        public static MusicLayer Instrument(string name, SynthPatch patch, float gain, int stem = 0, float pan = 0f, float delay = 0f, float reverb = 0f) =>
+            new MusicLayer(name, stem) { Patch = patch, Gain = gain, Pan = pan, DelaySend = delay, ReverbSend = reverb };
+
+        /// <summary>An empty drum layer.</summary>
+        public static MusicLayer Drums(string name, DrumSound sound, float gain, int stem = 0, float pan = 0f, float reverb = 0f) =>
+            new MusicLayer(name, stem) { Drum = sound, Gain = gain, Pan = pan, ReverbSend = reverb };
     }
 
     /// <summary>
@@ -133,6 +173,14 @@ namespace ECS_Base.Mechanics.Audio.Music
         public float TargetPeak = .89f;
         /// <summary>Recovery time (s) of the per-beat pump used by layers with <see cref="MusicLayer.Pump"/>.</summary>
         public float PumpRelease = .16f;
+        /// <summary>Wet level of the reverb return (0 = no reverb, the original behavior).</summary>
+        public float ReverbMix;
+        /// <summary>Room size 0..1 (comb feedback: small room .. long hall).</summary>
+        public float ReverbSize = .7f;
+        /// <summary>High-frequency damping of the tail 0..1 (higher = darker, softer).</summary>
+        public float ReverbDamp = .45f;
+        /// <summary>Seconds before the tail starts.</summary>
+        public float ReverbPreDelay = .02f;
         public List<MusicStem> Stems = new List<MusicStem> { new MusicStem("main") };
         public List<MusicLayer> Layers = new List<MusicLayer>();
         /// <summary>Scale and chords, for quantized one-shots (optional).</summary>

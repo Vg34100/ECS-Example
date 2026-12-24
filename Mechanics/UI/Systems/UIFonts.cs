@@ -38,14 +38,49 @@ namespace ECS_Base.Mechanics.UI.Systems
             return (font, scale);
         }
 
+        // ------------------------------------------------------------------ pixel text (the pixel-UI layer)
+
+        /// <summary>While set, all text goes through this bitmap face instead of the SpriteFont (see PixelUiLayer).</summary>
+        public static ECS_Base.Mechanics.UI.Pixel.PixelFace PixelFace { get; private set; }
+        /// <summary>Virtual pixels per UI pixel while <see cref="PixelFace"/> is set.</summary>
+        public static float PixelUnit { get; private set; } = 2f;
+
+        public static void SetPixelMode(ECS_Base.Mechanics.UI.Pixel.PixelFace face, float unit)
+        {
+            PixelFace = face;
+            PixelUnit = unit > 0f ? unit : 2f;
+        }
+
+        public static void ClearPixelMode() => PixelFace = null;
+
+        /// <summary>Whole font-pixel multiple for text the SpriteFont would draw <paramref name="scale"/>x (about the same line height).</summary>
+        public static int PixelMultiple(SpriteFont font, float scale, ECS_Base.Mechanics.UI.Pixel.PixelFace face, float unit)
+        {
+            float line = (font?.LineSpacing ?? 16) * scale;
+            return System.Math.Max(1, (int)System.MathF.Round(line / (face.LineHeight * unit)));
+        }
+
         public static Vector2 Measure(SpriteFont font, string text, float scale)
         {
+            var face = PixelFace;
+            if (face != null)
+            {
+                var size = face.Measure(text ?? string.Empty);
+                return new Vector2(size.X, size.Y) * (PixelMultiple(font, scale, face, PixelUnit) * PixelUnit);
+            }
             var (drawFont, drawScale) = Pick(font, scale);
             return drawFont.MeasureString(text) * drawScale;
         }
 
         public static void DrawString(SpriteBatch spriteBatch, SpriteFont font, string text, Vector2 position, Color color, float scale)
         {
+            var face = PixelFace;
+            if (face != null)
+            {
+                int perUnit = System.Math.Max(1, (int)System.MathF.Round(PixelUnit * RenderResolution.Scale));
+                ECS_Base.Mechanics.UI.Pixel.PixelFontRenderer.Draw(spriteBatch, face, text, position, color, PixelMultiple(font, scale, face, PixelUnit) * perUnit, RenderResolution.Scale);
+                return;
+            }
             var (drawFont, drawScale) = Pick(font, scale);
             spriteBatch.DrawString(drawFont, text, position, color, 0f, Vector2.Zero, drawScale, SpriteEffects.None, 0f);
         }

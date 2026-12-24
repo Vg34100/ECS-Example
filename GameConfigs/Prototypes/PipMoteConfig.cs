@@ -74,6 +74,8 @@ namespace ECS_Base.GameConfigs.Prototypes
                 PipSaveStore.UseGameSave();
                 _save = PipSaveStore.Load();
             }
+            game.EnableDisplayOptions(); // F11 / Alt+Enter (off under autoplay), kept in the save
+            game.FullscreenToggled = on => { if (_save != null) { _save.Fullscreen = on; PipSaveStore.Save(_save); } };
             if (!_fullscreenApplied)
             {
                 _fullscreenApplied = true;

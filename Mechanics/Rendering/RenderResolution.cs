@@ -42,6 +42,27 @@ namespace ECS_Base.Mechanics.Rendering
         {
             Scale = 1f;
             Matrix = Matrix.Identity;
+            _pushed.Clear();
+        }
+
+        private static readonly System.Collections.Generic.Stack<float> _pushed = new System.Collections.Generic.Stack<float>();
+
+        /// <summary>
+        /// Draw into a smaller target for a while (the pixel-UI layer): virtual -> target becomes <paramref name="scale"/>
+        /// until <see cref="PopScale"/>. Draw code keeps passing <see cref="Matrix"/> and needs no change.
+        /// </summary>
+        public static void PushScale(float scale)
+        {
+            _pushed.Push(Scale);
+            Scale = scale > 0f ? scale : 1f;
+            Matrix = Math.Abs(Scale - 1f) < .0001f ? Matrix.Identity : Matrix.CreateScale(Scale, Scale, 1f);
+        }
+
+        public static void PopScale()
+        {
+            if (_pushed.Count == 0) return;
+            Scale = _pushed.Pop();
+            Matrix = Math.Abs(Scale - 1f) < .0001f ? Matrix.Identity : Matrix.CreateScale(Scale, Scale, 1f);
         }
 
         /// <summary>The current viewport measured in virtual pixels (use instead of Viewport.Width/Height in draw code).</summary>
