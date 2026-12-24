@@ -19,6 +19,7 @@ ECS_Base.Mechanics.Core.DevMode.ApplyArgs(args);
 ECS_Base.Mechanics.Rendering.RenderResolution.ForceOff = System.Array.IndexOf(args, "--classic-render") >= 0;
 ECS_Base.Game1.FullscreenStyle = ECS_Base.Mechanics.Rendering.WindowDisplay.StyleFromArgs(args, out int borderlessOverscan);
 ECS_Base.Mechanics.Rendering.WindowDisplay.BorderlessOverscan = borderlessOverscan;
+ECS_Base.Mechanics.Rendering.PostProcess.PixelUiLayer.Enabled = System.Array.IndexOf(args, "--hd-ui") < 0;
 ECS_Base.Game1.NoVsync = System.Array.IndexOf(args, "--no-vsync") >= 0;
 ECS_Base.Game1.ProbeFrames = System.Array.IndexOf(args, "--probe-frames") >= 0;
 ECS_Base.Mechanics.Rendering.PostProcess.PostProcessStack.ForceCpuColor = System.Array.IndexOf(args, "--cpu-color") >= 0;

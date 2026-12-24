@@ -51,6 +51,8 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
         /// <summary>Scene pixels per virtual pixel for the current scene (use it to snap cameras to scene pixels).</summary>
         public float SceneScale { get; private set; } = 1f;
 
+        private PixelUiLayer _uiLayer;
+
         public PostProcessStack(GraphicsDevice device)
         {
             _device = device;
@@ -206,6 +208,13 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
                 _batch.Draw(_vignette, full, new Color(vc.R, vc.G, vc.B, (byte)(255 * Math.Clamp(p.VignetteStrength, 0f, 1f))));
             }
             _batch.End();
+
+            // Pixel UI: the rest of the frame (HUD, menus...) is drawn on the same chunky grid as the scene.
+            if (PixelUiLayer.Wants(p, SceneScale, RenderResolution.Scale))
+            {
+                _uiLayer ??= new PixelUiLayer(_device);
+                _uiLayer.Begin();
+            }
         }
 
         private void RestoreTargets()
@@ -274,6 +283,7 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
             _scene?.Dispose();
             _graded?.Dispose();
             _vignette?.Dispose();
+            _uiLayer?.Dispose();
             _batch.Dispose();
         }
     }

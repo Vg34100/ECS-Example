@@ -90,6 +90,8 @@ namespace ECS_Base
             _graphics.PreferredBackBufferWidth = VirtualWidth;
             _graphics.PreferredBackBufferHeight = VirtualHeight;
             Content.RootDirectory = "Content";
+            // The back buffer keeps its contents when a pass renders into a target and comes back (pixel-UI layer).
+            _graphics.PreparingDeviceSettings += (_, e) => e.GraphicsDeviceInformation.PresentationParameters.RenderTargetUsage = RenderTargetUsage.PreserveContents;
             Window.ClientSizeChanged += OnClientSizeChanged;
             _cursor = new CursorConfinement(new SdlCursorGrab(() => Window.Handle));
             Deactivated += (_, _) => _cursor.Release(); // alt-tab never keeps the cursor
@@ -617,7 +619,11 @@ namespace ECS_Base
             }
 
             // Draw all systems through the system manager
-            try { _systemManager.Draw(_world); }
+            try
+            {
+                _systemManager.Draw(_world);
+                Mechanics.Rendering.PostProcess.PixelUiLayer.EndActive();
+            }
             finally { RenderResolution.EndFrame(); }
             CheckRenderTargetAfterSystems(expectedTarget);
 
@@ -779,7 +785,9 @@ namespace ECS_Base
             DisplayDiagnostics.Note($"scene target {(_sceneTarget == null ? "created" : "resized")} {width}x{height} (was {(_sceneTarget == null ? "none" : $"{_sceneTarget.Width}x{_sceneTarget.Height}")})");
             _sceneTarget?.Dispose();
             // Depth so 3D prototypes still work when a resized window routes them through the scene target.
-            _sceneTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            // PreserveContents: a post-process pass (pixel-UI layer) switches away and back mid-frame; a discard target
+            // would come back cleared, losing the scene already drawn into it.
+            _sceneTarget = new RenderTarget2D(GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
         }
     }
 }
