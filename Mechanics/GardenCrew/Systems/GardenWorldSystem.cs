@@ -36,7 +36,83 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             UpdateBridge(world);
             UpdateLanterns(world, deltaTime);
             UpdateDarkness(world);
+            UpdatePuddles(world);
+            UpdateBuried(world);
+            UpdateScoutMarks(world);
             UpdateSightings(world);
+            UpdateFairyLoot(world);
+        }
+
+        private void UpdatePuddles(World world)
+        {
+            foreach (var e in world.Query<PuddleComponent>().ToList())
+            {
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                var blocker = world.GetComponent<GroundBlockerComponent>(e);
+                if (!site.Done || !blocker.Active) continue;
+                blocker.Active = false;
+                world.AddComponent(e, blocker);
+                _session.Progress.Set(world.GetComponent<PuddleComponent>(e).Flag);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                Particle3DSystem.Burst(world, p + new Vector3(0f, .3f, 0f), new Color(180, 220, 255), 16, 3f, .6f, .08f);
+                GardenSounds.Play(GardenSfx.Splash, .6f, .2f);
+                if (_session.FirstTime("puddle")) _session.Banner("PUDDLE SOAKED UP", "Cotton helpers drink up standing water.", new Color(200, 230, 255));
+            }
+        }
+
+        private void UpdateBuried(World world)
+        {
+            foreach (var e in world.Query<BuriedComponent>().ToList())
+            {
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                if (!site.Done) continue;
+                var b = world.GetComponent<BuriedComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                world.RemoveEntity(e);
+                _session.Progress.Set(b.Flag);
+                Particle3DSystem.Burst(world, p + new Vector3(0f, .3f, 0f), new Color(120, 90, 60), 20, 3.5f, .6f, .09f);
+                GardenSounds.Play(GardenSfx.WallHit, .6f, .3f);
+                var def = GardenTreasures.Get(b.TreasureId);
+                if (def != null) GardenLayout.SpawnTreasure(world, _session.Progress, def, p);
+                else GardenLayout.SpawnLoot(world, p, LootShape.Berry, Math.Max(1, b.LootValue), 2f);
+                _session.Banner("DUG UP", def != null ? def.Name : "Something good was buried here.", new Color(220, 190, 140));
+            }
+        }
+
+        /// <summary>Leaf scouts mark buried spots and treasures they pass on the map.</summary>
+        private static void UpdateScoutMarks(World world)
+        {
+            var scouts = new List<Vector3>();
+            foreach (var e in world.Query<SquadMemberComponent>())
+                if (world.GetComponent<SquadMemberComponent>(e).Kind == (int)HelperKind.Scout) scouts.Add(world.GetComponent<Transform3DComponent>(e).Position);
+            if (scouts.Count == 0) return;
+            void Mark(Entity e)
+            {
+                if (world.HasComponent<MapMarkComponent>(e)) return;
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                foreach (var s in scouts)
+                    if (SquadRules.DistanceXZ(s, p) <= GardenRules.ScoutMarkRadius) { world.AddComponent(e, new MapMarkComponent()); return; }
+            }
+            foreach (var e in world.Query<BuriedComponent>().ToList()) Mark(e);
+            foreach (var e in world.Query<TreasureComponent>().ToList()) Mark(e);
+        }
+
+        /// <summary>The first fairy loot seen with fairies unlocked: say what it is for (once per save).</summary>
+        private void UpdateFairyLoot(World world)
+        {
+            var p = _session.Progress;
+            if (p.Has(GardenFlag.PollenTaught) || !p.IsUnlocked(HelperKind.Fairy)) return;
+            Vector3 keeper = Vector3.Zero;
+            foreach (var e in world.Query<KeeperComponent>()) keeper = world.GetComponent<Transform3DComponent>(e).Position;
+            foreach (var e in world.Query<LootComponent>())
+            {
+                var shape = world.GetComponent<LootComponent>(e).Shape;
+                if (shape != LootShape.Pollen && shape != LootShape.Spore) continue;
+                if (SquadRules.DistanceXZ(world.GetComponent<Transform3DComponent>(e).Position, keeper) > 12f) continue;
+                p.Set(GardenFlag.PollenTaught);
+                _session.Banner(shape == LootShape.Spore ? "GLOW SPORES" : "POLLEN", "Only leaf fairies can lift it. Fairies carry it to the nest and it hatches more fairies.", GardenKinds.Fairy.Color, 7f);
+                return;
+            }
         }
 
         private void UpdateGates(World world, float dt)
@@ -101,6 +177,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
 
         private void UpdateBridge(World world)
         {
+            UpdateDecks(world);
             var terrain = TerrainGround.For(world);
             foreach (var e in world.Query<BridgeComponent>().ToList())
             {
@@ -114,6 +191,27 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                 GardenSounds.Play(GardenSfx.Treasure, .8f, -.4f);
                 HitStop.Trigger(world, .08f, .3f);
                 _session.Banner("BRIDGE BUILT", "The far side of the ditch is open: the hill and the pond.", new Color(230, 200, 150));
+            }
+        }
+
+        /// <summary>Decks that open when their build site is done or their wall is broken (the hose bridge, the roots).</summary>
+        private void UpdateDecks(World world)
+        {
+            var terrain = TerrainGround.For(world);
+            if (terrain == null) return;
+            foreach (var e in world.Query<DeckOpenerComponent>().ToList())
+            {
+                var d = world.GetComponent<DeckOpenerComponent>(e);
+                bool done = world.TryGetComponent<WorkSiteComponent>(e, out var site) && site.Done;
+                var deck = terrain.Deck(d.Deck);
+                if (!done || deck == null || deck.Enabled) continue;
+                terrain.SetDeck(d.Deck, true);
+                _session.Progress.Set(d.Flag);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                Particle3DSystem.Burst(world, p + new Vector3(0f, .5f, 0f), new Color(170, 200, 140), 24, 4f, .8f, .12f);
+                GardenSounds.Play(GardenSfx.Treasure, .7f, -.3f);
+                HitStop.Trigger(world, .06f, .3f);
+                if (!string.IsNullOrEmpty(d.Banner)) _session.Banner(d.Banner, d.Body, new Color(200, 230, 170));
             }
         }
 
@@ -198,6 +296,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             foreach (var e in world.Query<SquadMemberComponent>())
                 if (world.GetComponent<SquadMemberComponent>(e).Kind == (int)HelperKind.Fairy)
                     lights.Add((world.GetComponent<Transform3DComponent>(e).Position, GardenRules.FairyLightRadius));
+            foreach (var e in world.Query<LootComponent>())
+                if (world.GetComponent<LootComponent>(e).Shape == LootShape.Spore)
+                    lights.Add((world.GetComponent<Transform3DComponent>(e).Position, GardenRules.SporeLightRadius));
             return lights;
         }
 

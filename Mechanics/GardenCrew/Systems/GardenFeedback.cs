@@ -86,6 +86,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                     case SquadEventType.Dismissed:
                         GardenSounds.Play(GardenSfx.UiBack, .5f);
                         break;
+                    case SquadEventType.RangedHit:
+                        // A pebble lands: a puff of grit where it hit.
+                        Particle3DSystem.Burst(world, ev.Position, new Color(150, 140, 126), 5, 2.5f, .3f, .07f);
+                        GardenSounds.Play(GardenSfx.CreatureHit, .35f, .4f);
+                        break;
                 }
             }
 

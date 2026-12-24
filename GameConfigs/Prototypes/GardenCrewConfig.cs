@@ -76,6 +76,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadCarrySystem(suspended));
             systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadWorkSiteSystem(suspended));
             systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadAttackSystem(suspended));
+            systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadRangedSystem(suspended));
             var combat = new GardenCombatSystem(_session);
             systemManager.AddSystem(new CreatureBrainSystem(combat, suspended));
             systemManager.AddSystem(new InvulnerabilitySystem());
@@ -157,6 +158,13 @@ namespace ECS_Base.GameConfigs.Prototypes
                             world.AddComponent(ce, clock);
                         }
                     if (sc.KeeperAt.HasValue && built.Keeper != null) MoveKeeperAndSquad(world, built.Keeper, sc.KeeperAt.Value);
+                    if ((sc.Lab == "helpers" || sc.Lab == "lineup") && built.Keeper != null)
+                    {
+                        GardenLab.Lineup = sc.Lab == "lineup";
+                        GardenLab.Spawn(world, _session.Progress, built.Keeper, sc.CameraYaw ?? 0f);
+                        _session.Banners.Clear();
+                        _session.QuietBanners = new System.Collections.Generic.HashSet<string> { "PUDDLE SOAKED UP", "DUG UP", "HATCHED" };
+                    }
                     if (sc.Lineup && built.Keeper != null)
                         GardenLineup.Spawn(world, world.GetComponent<Transform3DComponent>(built.Keeper).Position, sc.CameraYaw ?? 0f);
                     if (sc.PieceNear)
@@ -178,6 +186,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 if (_session.Progress.Day == 1 && !_session.Settings.TutorialDone && !sc.TutorialOff)
                     TutorialSequenceSystem.Start(world);
                 _session.Banner($"DAY {_session.Progress.Day}", DayIntro(), new Color(255, 244, 210), 4f);
+                GardenNest.Teach(_session);
             }
             else if (screen == GardenScreen.Title && built.Camera != null)
             {

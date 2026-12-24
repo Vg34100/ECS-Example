@@ -27,5 +27,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             Grub = T(62), GrubDark = T(63), MothWing = T(64), MothFur = T(65), Iron = T(66), IronDark = T(67), Horn = T(68),
             Acorn = T(69), AcornCap = T(70), Seed = T(71), Gold = T(72), DialFace = T(73), Silver = T(74), Glass = T(75),
             Brass = T(76), Thread = T(77), Coin = T(78), Cocoon = T(79);
+
+        /// <summary>Round-4 tiles (the three new helpers, fairy loot, new landmarks).</summary>
+        public static readonly AtlasRect RedCloth = T(80), RedDark = T(81), Cotton = T(82), HoodDark = T(83), LeafCloak = T(84), Staff = T(85),
+            Pollen = T(86), Spore = T(87), Hose = T(88), PetalPink = T(89), Compost = T(90), Boot = T(91);
     }
 }

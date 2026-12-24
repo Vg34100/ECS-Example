@@ -124,6 +124,19 @@ tile('brass',      '#e8b45a', '#a8742a', 8, all_(sheen(6, '#fff0c0', .6), speck(
 tile('thread',     '#e8789a', '#b04468', 6, rings('#ffb0c8', .5, 3))
 tile('coin',       '#d8bc6a', '#94783a', 12, all_(eye_spot(16, 16, 9, '#b09850', '#c8ac60'), speck(['#6a5426'], 16)))
 tile('cocoon',     '#f8efd8', '#d0bc98', 8, strands('#fffaf0', .5))
+# -- round 4: the three new helpers, fairy loot, new landmarks (80..) -----------------------------
+tile('red_cloth',  '#f45a44', '#cc3a2a', 10, all_(hatch('#c03424', .35), sheen(5, '#ff8a70', .45)))
+tile('red_dark',   '#8a2218', '#5a140e', 8)
+tile('cotton',     '#fbf6ea', '#ddd2bc', 10, all_(spots('#ffffff', 10, 4, 4, .6), speck(['#c8bca4'], 14)))
+tile('hood_dark',  '#2a2224', '#141012', 6)
+tile('leaf_cloak', '#7cc04a', '#4e9030', 10, all_(vline(15, '#a8d878', .55), hatch('#4a8a2a', .3)))
+tile('staff',      '#8a5e36', '#5e3c1e', 8, all_(rings('#4a2e16', .4, 5), vline(10, '#a87a4a', .4)))
+tile('pollen',     '#ffe25a', '#e8a828', 16, all_(spots('#fff6a8', 8, 3, 3, .8), speck(['#c88a18'], 24)))
+tile('spore',      '#b8fff0', '#48c8b0', 8, all_(sheen(6, '#ffffff', .7), speck(['#e8fff8'], 10, 2)))
+tile('hose',       '#4caa4c', '#2c742c', 8, all_(rings('#3a8a3a', .5, 6), sheen(6, '#a8e8a0', .5)))
+tile('petal_pink', '#f6a8c8', '#d86a98', 8, all_(vline(15, '#ffd8e8', .6), speck(['#b84a78'], 10)))
+tile('compost',    '#5a4228', '#2e2014', 22, speck(['#8a6a3a', '#6a7a2a', '#a8784a', '#2a1a0e'], 60, 2))
+tile('boot',       '#6a4228', '#3e2414', 8, sheen(6, '#9a6a44', .4))
 
 def paint(im):
     px = im.load()

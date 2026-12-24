@@ -36,7 +36,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Components
         public CocoonComponent(HelperKind kind, bool wild) { Kind = kind; Age = 0f; Wild = wild; }
     }
 
-    public enum LootShape { Seed, Berry, Acorn, Carcass, Twig }
+    public enum LootShape { Seed, Berry, Acorn, Carcass, Twig, Pollen, Spore }
 
     /// <summary>Food loot: hatches <see cref="Value"/> cocoons at the nest.</summary>
     public struct LootComponent
@@ -70,6 +70,12 @@ namespace ECS_Base.Mechanics.GardenCrew.Components
         BossDefeated = 5,
         Lantern0 = 8, Lantern1 = 9, Lantern2 = 10, Lantern3 = 11, Lantern4 = 12,
         SeenRockery = 16, SeenShed = 17, SeenSouthBank = 18,
+        /// <summary>The nest was explained (the first day it held helpers).</summary>
+        NestTaught = 24,
+        /// <summary>Fairy loot (pollen, spores) was explained.</summary>
+        PollenTaught = 25,
+        /// <summary>Lab scenario only (never in the garden).</summary>
+        LabWall = 40, LabPuddle = 41, LabBuried = 42,
     }
 
     /// <summary>A cracked wall (shared Break site + ground blocker). <see cref="Flag"/> remembers it broken.</summary>
@@ -134,6 +140,35 @@ namespace ECS_Base.Mechanics.GardenCrew.Components
         public bool Dead;
         public float DeadTime;
         public GardenCreatureComponent(CreatureKind kind) { Kind = kind; HurtFlash = 0f; LastHealth = -1f; Dead = false; DeadTime = 0f; }
+    }
+
+    /// <summary>A puddle (shared Break site needing Soak + ground blocker): soaked up, it dries and the way opens.</summary>
+    public struct PuddleComponent
+    {
+        public float Radius;
+        public GardenFlag Flag;
+        public PuddleComponent(float radius, GardenFlag flag) { Radius = radius; Flag = flag; }
+    }
+
+    /// <summary>Something buried (shared Break site needing Dig): dug up, it pops out as loot or a treasure.</summary>
+    public struct BuriedComponent
+    {
+        /// <summary>Treasure id to dig up (-1 = food loot of <see cref="LootValue"/>).</summary>
+        public int TreasureId;
+        public int LootValue;
+        public GardenFlag Flag;
+    }
+
+    /// <summary>Marked on the map by a leaf scout that walked past it.</summary>
+    public struct MapMarkComponent { }
+
+    /// <summary>A walkable deck that opens when a build site gets its deliveries (the twig bridge, the hose) or a wall breaks (the roots).</summary>
+    public struct DeckOpenerComponent
+    {
+        public string Deck;
+        public GardenFlag Flag;
+        public string Banner;
+        public string Body;
     }
 
     /// <summary>A named area: entering it shows its title once.</summary>

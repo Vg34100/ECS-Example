@@ -229,6 +229,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
 
         private void DrawPlay(World world, bool hintsOnly = true)
         {
+            DrawNestLabel(world, hintsOnly);
             DrawClock(world);
             DrawGoal();
             DrawSquad(world);
@@ -343,7 +344,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 (GardenControls.Label(GardenControls.Whistle), "WHISTLE"),
                 (GardenControls.Label(GardenControls.Swap), "SWAP TYPE"),
                 (GardenControls.Label(GardenControls.Dismiss), "DISMISS"),
-                (GardenControls.Label(GardenControls.Interact), InteractText(world)),
+                (InteractText(world) == "OPEN NEST" ? GardenControls.NestLabel : GardenControls.Label(GardenControls.Interact), InteractText(world)),
                 (GardenControls.Label(GardenControls.TurnLeft) + " " + GardenControls.Label(GardenControls.TurnRight), "TURN CAMERA"),
                 (GardenControls.Label(GardenControls.Zoom) + " " + GardenControls.Label(GardenControls.Recenter), "ZOOM, BEHIND"),
                 (GardenControls.Label(GardenControls.LockOn), "LOCK ON"),
@@ -362,13 +363,48 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             }
         }
 
+        /// <summary>Over the nest in the world: helpers waiting inside per type, and the prompt when the keeper stands by it.</summary>
+        private void DrawNestLabel(World world, bool prompt)
+        {
+            var keeper = world.Query<KeeperComponent>().FirstOrDefault();
+            if (keeper == null) return;
+            var kp = world.GetComponent<Rendering3D.Components.Transform3DComponent>(keeper).Position;
+            float dist = Squad.Data.SquadRules.DistanceXZ(kp, GardenRules.NestPosition);
+            if (dist > 30f) return;
+            var nestTop = GardenRules.NestPosition + new Vector3(0f, Terrain3D.Data.TerrainGround.Height(world, GardenRules.NestPosition) + 2.4f, 0f);
+            if (!GardenInputSystem.TryProject(world, nestTop, out var at) || at.X < 120 || at.X > 1160 || at.Y < 130 || at.Y > 640) return;
+            var rows = GardenNest.Rows(_session.Progress).Where(r => r.Kind == GardenNestRowKind.Helper).ToList();
+            bool near = GardenNest.InReach(kp);
+            float scale = .72f;
+            int cell = 66;
+            int width = Math.Max(150, rows.Count * cell + 20);
+            var r = new Rectangle((int)at.X - width / 2, (int)at.Y - 46, width, 40);
+            Box(r, Panel * (near ? 1f : .75f), near ? Accent : (Color?)null);
+            TextCentered("NEST", r.Center.X, r.Y - 22, near ? Accent : Ink, .66f);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                int k = rows[i].Helper;
+                int x = r.X + 10 + i * cell + (width - 20 - rows.Count * cell) / 2;
+                Fill(new Rectangle(x + 4, r.Y + 13, 14, 14), GardenKinds.ColorOf(k));
+                Text(_session.Progress.Stored[k].ToString(), x + 24, r.Y + 9, _session.Progress.Stored[k] > 0 ? Ink : Dim, scale);
+            }
+            if (near && prompt)
+            {
+                string text = $"{GardenControls.NestLabel}  CALL OUT HELPERS";
+                var size = Measure(text, .72f);
+                var pr = new Rectangle((int)(at.X - size.X / 2f) - 12, r.Bottom + 8, (int)size.X + 24, 30);
+                Box(pr, Accent * .9f);
+                TextCentered(text, at.X, pr.Y + 4, new Color(30, 30, 24), .72f);
+            }
+        }
+
         private static string InteractText(World world)
         {
             var keeper = world.Query<KeeperComponent>().FirstOrDefault();
             if (keeper == null) return "PULL";
             var p = world.GetComponent<Rendering3D.Components.Transform3DComponent>(keeper).Position;
             if (GardenInputSystem.NearestCocoon(world, p) != null) return "PULL UP";
-            if (Squad.Data.SquadRules.DistanceXZ(p, GardenRules.NestPosition) <= GardenRules.NestReach) return "NEST";
+            if (GardenNest.InReach(p)) return "OPEN NEST";
             return "PULL / NEST";
         }
 
@@ -469,35 +505,51 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
 
         private void DrawNestPanel(World world)
         {
-            var kinds = Enumerable.Range(0, GardenKinds.Count).Where(k => _session.Progress.IsUnlocked((HelperKind)k)).ToList();
-            int row = 0;
-            foreach (var e in world.Query<GardenFlowComponent>()) row = world.GetComponent<GardenFlowComponent>(e).PanelRow;
-            var leaderEntity = world.Query<SquadLeaderComponent>().FirstOrDefault();
-            var r = new Rectangle(640 - 260, 220, 520, 120 + kinds.Count * 46);
-            Box(r, new Color(20, 26, 22) * .92f, Accent);
+            var rows = GardenNest.Rows(_session.Progress);
+            int sel = 0;
+            foreach (var e in world.Query<GardenFlowComponent>()) sel = Math.Clamp(world.GetComponent<GardenFlowComponent>(e).PanelRow, 0, rows.Count - 1);
+            int rowH = 46;
+            var r = new Rectangle(640 - 300, 150, 600, 150 + rows.Count * rowH);
+            Box(r, new Color(20, 26, 22) * .94f, Accent);
             TextCentered("THE NEST", 640, r.Y + 12, Accent, 1.1f);
-            Text("SQUAD", r.X + 250, r.Y + 52, Dim, .7f);
-            Text("IN NEST", r.X + 380, r.Y + 52, Dim, .7f);
-            for (int i = 0; i < kinds.Count; i++)
+            TextCentered("Helpers wait here between trips and from day to day.", 640, r.Y + 46, Dim, .66f);
+            Text("WITH YOU", r.X + 330, r.Y + 76, Dim, .66f);
+            Text("IN NEST", r.X + 460, r.Y + 76, Dim, .66f);
+            for (int i = 0; i < rows.Count; i++)
             {
-                int k = kinds[i];
-                int y = r.Y + 80 + i * 46;
-                bool sel = i == row;
-                if (sel) Fill(new Rectangle(r.X + 10, y - 4, r.Width - 20, 40), GardenKinds.ColorOf(k) * .25f);
-                Fill(new Rectangle(r.X + 24, y + 6, 18, 18), GardenKinds.ColorOf(k));
-                Text(GardenKinds.Of(k).Name, r.X + 54, y + 4, sel ? Ink : Dim, .85f);
-                int squad = 0;
-                if (leaderEntity != null)
-                    foreach (var m in world.Query<SquadMemberComponent>())
+                var row = rows[i];
+                int y = r.Y + 102 + i * rowH;
+                bool on = i == sel;
+                var line = new Rectangle(r.X + 10, y - 4, r.Width - 20, rowH - 6);
+                if (row.Kind == GardenNestRowKind.Helper)
+                {
+                    int k = row.Helper;
+                    if (on) Box(line, GardenKinds.ColorOf(k) * .25f, Accent);
+                    Fill(new Rectangle(r.X + 24, y + 7, 18, 18), GardenKinds.ColorOf(k));
+                    Text(GardenKinds.Of(k).Plural, r.X + 54, y + 4, on ? Ink : Dim, .8f);
+                    Text(GardenNest.InSquad(world, k).ToString(), r.X + 345, y + 4, Ink, .85f);
+                    Text(_session.Progress.Stored[k].ToString(), r.X + 475, y + 4, Ink, .85f);
+                    if (on)
                     {
-                        var mc = world.GetComponent<SquadMemberComponent>(m);
-                        if (mc.LeaderId == leaderEntity.Id && mc.Kind == k && mc.State == SquadState.Following) squad++;
+                        TextRight("<", r.X + 330, y + 4, Accent, .85f);
+                        Text(">", r.X + 530, y + 4, Accent, .85f);
                     }
-                Text(squad.ToString(), r.X + 250, y + 4, Ink, .85f);
-                Text(_session.Progress.Stored[k].ToString(), r.X + 380, y + 4, Ink, .85f);
+                }
+                else
+                {
+                    if (i == rows.Count - 2) Fill(new Rectangle(r.X + 20, y - 8, r.Width - 40, 1), Dim * .5f);
+                    if (on) Box(line, Accent * .2f, Accent);
+                    string label = row.Kind == GardenNestRowKind.SendSquadIn ? "SEND MY WHOLE SQUAD IN" : "CLOSE";
+                    TextCentered(label, 640, y + 4, on ? Accent : Ink, .8f);
+                }
             }
-            string hint = InputDeviceHint("LEFT / RIGHT  PUT BACK / TAKE OUT", "D-PAD LEFT / RIGHT  PUT BACK / TAKE OUT");
-            TextCentered(hint, 640, r.Bottom - 34, Dim, .7f);
+            string hint = rows[sel].Kind == GardenNestRowKind.Helper
+                ? (Input.InputDeviceTracker.IsGamepad ? "D-PAD RIGHT  CALL OUT 1      LEFT  SEND IN 1      A  CALL OUT 10      B  CLOSE"
+                                                      : "RIGHT  CALL OUT 1      LEFT  SEND IN 1      ENTER  CALL OUT 10      ESC  CLOSE")
+                : $"{GardenControls.ConfirmLabel}  SELECT      {GardenControls.BackLabel}  CLOSE";
+            var hb = new Rectangle(640 - 380, r.Bottom + 10, 760, 34);
+            Box(hb, Panel);
+            TextCentered(hint, 640, hb.Y + 6, Ink, .66f);
         }
 
         private static string InputDeviceHint(string keyboard, string pad) => Input.InputDeviceTracker.IsGamepad ? pad : keyboard;

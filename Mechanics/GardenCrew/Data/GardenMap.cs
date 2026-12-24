@@ -27,6 +27,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
     /// </summary>
     public static class GardenMap
     {
+        /// <summary>Glow spores in the shed (fairy loot), near the fairy buds and the first lantern.</summary>
+        public static readonly (float X, float Z)[] ShedSpores = { (-4.5f, -38.5f), (4f, -39f), (7f, -42.5f), (-9.5f, -47f), (-3f, -48f) };
+
         public static readonly Vector2 Min = new Vector2(-70f, -76f);
         public static readonly Vector2 Max = new Vector2(80f, 80f);
         public const float CellSize = 1f;

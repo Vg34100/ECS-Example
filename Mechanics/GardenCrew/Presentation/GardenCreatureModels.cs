@@ -50,6 +50,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             LootShape.Berry => Berry,
             LootShape.Acorn => Acorn,
             LootShape.Twig => Twig,
+            LootShape.Pollen => GardenHelperModels.Pollen,
+            LootShape.Spore => GardenHelperModels.Spore,
             _ => null, // carcass: the creature's own model, upside down
         };
 
@@ -107,6 +109,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             });
             Add(Button, BuildButton);
             Add(Spool, BuildSpool);
+            GardenHelperModels.AddAll(Add);
             Add(Coin, m =>
             {
                 m.Part("coin").Prism(new Vector3(0f, -.06f, 0f), new Vector3(0f, .06f, 0f), .5f, .5f, 16, GardenAtlas.Coin, Color.White, true, GardenAtlas.Coin);
@@ -374,6 +377,15 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                     pod.Leaf(new Vector3(0f, .55f, 0f), .3f, .3f, .2f, GardenAtlas.Leaf, Color.White, 1.1f, .8f, 3, .3f);
                     pod.Leaf(new Vector3(0f, .55f, 0f), 3.4f, .26f, .18f, GardenAtlas.Leaf, Color.White, 1.1f, .8f, 3, .3f);
                     break;
+                case HelperKind.Ranger:
+                    pod.Prism(new Vector3(0f, .52f, 0f), new Vector3(0f, .74f, 0f), .1f, 0f, 4, GardenAtlas.RedCloth, Color.White);
+                    break;
+                case HelperKind.Cotton:
+                    pod.Ellipsoid(new Vector3(0f, .58f, 0f), new Vector3(.12f, .08f, .12f), 6, 3, GardenAtlas.Cotton, Color.White);
+                    break;
+                case HelperKind.Scout:
+                    pod.Leaf(new Vector3(0f, .55f, 0f), .1f, .32f, .16f, GardenAtlas.LeafCloak, Color.White, 1.3f, .4f, 3, .3f);
+                    break;
                 default:
                     for (int s = -1; s <= 1; s += 2) pod.Prism(new Vector3(s * .05f, .54f, 0f), new Vector3(s * .12f, .74f, -.05f), .025f, .015f, 4, GardenAtlas.BugLeg, Color.White);
                     break;
@@ -486,6 +498,34 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 }
                 case GardenPartRole.Antenna:
                     return About(Matrix.CreateRotationX(MathF.Sin(pose.Time * 5f + p.Side) * .2f));
+                case GardenPartRole.Limb:
+                {
+                    // Biped legs: swing forward / back round the hip, opposite sides.
+                    float swing = MathF.Sin(pose.Walk) * .7f * pose.Stride * p.Side;
+                    return About(Matrix.CreateRotationX(swing));
+                }
+                case GardenPartRole.Hand:
+                {
+                    // Arms swing against the legs; raised over the head to carry; the right arm throws / digs on the act.
+                    float swing = -MathF.Sin(pose.Walk) * .55f * pose.Stride * p.Side;
+                    float up = MathHelper.Lerp(swing, 2.6f, pose.Carry);
+                    if (p.Side > 0) up += MathF.Sin(MathHelper.Clamp(pose.Act, 0f, 1f) * MathF.PI) * 2.2f;
+                    return About(Matrix.CreateRotationX(up) * Matrix.CreateRotationZ(-.1f * p.Side * (1f - pose.Carry)));
+                }
+                case GardenPartRole.Tool:
+                {
+                    // The scout's staff swings with the right hand; on the act it chops down (digging).
+                    float swing = -MathF.Sin(pose.Walk) * .4f * pose.Stride;
+                    float act = MathF.Sin(MathHelper.Clamp(pose.Act, 0f, 1f) * MathF.PI) * 1.4f;
+                    return About(Matrix.CreateRotationX(swing - act));
+                }
+                case GardenPartRole.Puff:
+                {
+                    // Cotton breathes, squashes on each step, swells while soaking.
+                    float breathe = 1f + MathF.Sin(pose.Time * 2.2f) * .03f + pose.Act * .12f;
+                    float step = MathF.Abs(MathF.Sin(pose.Walk)) * .05f * pose.Stride;
+                    return About(Matrix.CreateScale(breathe + step * .5f, breathe - step, breathe + step * .5f));
+                }
                 default:
                     return Matrix.Identity;
             }

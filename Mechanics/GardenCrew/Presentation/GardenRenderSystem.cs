@@ -296,6 +296,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             DrawScenery(world);
             DrawDarkness(world);
             DrawSites(world);
+            DrawRound4Sites(world);
             DrawCamp(world);
             DrawCocoons(world);
             DrawLoot(world);
@@ -380,6 +381,12 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 var p = t.Position;
                 bool moving = m.State == SquadState.Following || (m.State == SquadState.Working && (!m.Arrived || m.Job == SquadJob.Carry));
                 bool flying = m.State == SquadState.Thrown || m.State == SquadState.Knocked;
+                string thing = GardenHelperModels.GroupOf(kind);
+                if (thing != null)
+                {
+                    DrawNewHelper(world, e, m, a, t, thing, moving, flying);
+                    continue;
+                }
                 bool fairy = kind == HelperKind.Fairy;
                 var pose = new GardenPose
                 {
@@ -419,6 +426,33 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 DrawCharacter(group, feet, t.Rotation.Y, scale, pose, tint, fairy ? .35f : 0f, pre);
             }
             return true;
+        }
+
+        /// <summary>A round-4 helper (code-built model): walk, carry (arms up), act (ranger strike, scout dig, cotton soak), thrown tumble.</summary>
+        private void DrawNewHelper(World world, Entity e, in SquadMemberComponent m, in SquadAbilitiesComponent a, in Transform3DComponent t, string group, bool moving, bool flying)
+        {
+            var p = t.Position;
+            float act = 0f;
+            if (world.TryGetComponent<SquadRangedComponent>(e, out var ranged) && ranged.SinceShot < .4f) act = 1f - ranged.SinceShot / .4f;
+            else if (m.State == SquadState.Working && m.Job == SquadJob.Site && m.Arrived) act = MathF.Max(0f, MathF.Sin(_time * 7f + e.Id));
+            var pose = new GardenPose
+            {
+                Walk = m.StateTime * 13f + e.Id,
+                Stride = moving && !flying ? 1f : 0f,
+                Time = _time + e.Id * .37f,
+                Act = act,
+                Carry = m.State == SquadState.Working && m.Job == SquadJob.Carry && m.Arrived ? 1f : 0f,
+            };
+            float ground = G(p);
+            float hop = moving ? MathF.Abs(MathF.Sin(pose.Walk)) * .05f : 0f;
+            // Floaters (cotton) drift a little above the ground and over water instead of at the fliers' hover height.
+            float feetY = a.Can(SquadAbility.Fly)
+                ? MathF.Max(ground, GardenMap.WaterLevel) + .1f + MathF.Sin(_time * 3f + e.Id) * .04f
+                : MathF.Max(ground, p.Y - SquadRules.RestHeight(a)) + hop;
+            Matrix pre = Matrix.Identity;
+            if (flying) pre = Matrix.CreateTranslation(0f, -.3f, 0f) * Matrix.CreateRotationX(t.Rotation.X) * Matrix.CreateTranslation(0f, .3f, 0f);
+            bool dark = Dark(world, p);
+            DrawThing(group, new Vector3(p.X, flying ? p.Y - .3f : feetY, p.Z), t.Rotation.Y, 1f, pose, dark ? Shade(Color.White, true) : Color.White, .12f, pre);
         }
 
         /// <summary>Shadow, whistle beacon and glow round the keeper model.</summary>
@@ -715,6 +749,36 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         }
 
         /// <summary>A cable lying on the terrain between two points (follows the ground in short pieces).</summary>
+        /// <summary>Puddles (shrink while soaked), buried spots (a soil mound with a twig marker), the sprinkler and the hose / roots decks.</summary>
+        private void DrawRound4Sites(World world)
+        {
+            _batch.Offset = Vector3.Zero;
+            foreach (var e in world.Query<PuddleComponent>())
+            {
+                var pd = world.GetComponent<PuddleComponent>(e);
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                if (site.Done) continue;
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float r = pd.Radius * (1f - site.Progress * .85f);
+                float shimmer = MathF.Sin(_time * 2f + e.Id) * .04f;
+                _batch.Cylinder(new Vector3(p.X, p.Y + .05f, p.Z), new Vector3(r * 2f, .04f, r * 1.7f), new Color(96, 156, 210), 0f, .78f, .15f + shimmer);
+                _batch.Cylinder(new Vector3(p.X + r * .2f, p.Y + .07f, p.Z - r * .15f), new Vector3(r * .7f, .02f, r * .5f), new Color(190, 226, 250), 0f, .5f, .4f);
+            }
+            foreach (var e in world.Query<BuriedComponent>())
+            {
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                bool dark = Dark(world, p);
+                float shake = site.Workers > 0 ? MathF.Sin(_time * 30f) * .04f : 0f;
+                _batch.Sphere(new Vector3(p.X + shake, p.Y + .05f, p.Z), new Vector3(1.3f, .45f, 1.1f) * (1f - site.Progress * .4f), Shade(new Color(110, 82, 56), dark));
+                // A crossed twig marker so it reads as "dig here".
+                var top = new Vector3(p.X, p.Y + .35f, p.Z);
+                _batch.Segment(top + new Vector3(-.25f, 0f, -.25f), top + new Vector3(.25f, .35f, .25f), .05f, Shade(new Color(150, 110, 70), dark));
+                _batch.Segment(top + new Vector3(.25f, 0f, -.25f), top + new Vector3(-.25f, .35f, .25f), .05f, Shade(new Color(150, 110, 70), dark));
+            }
+            DrawSprinklers(world);
+        }
+
         private void CableOnGround(Vector3 a, Vector3 b, Color color)
         {
             int n = Math.Max(1, (int)(Vector3.Distance(a, b) / 1.5f));
@@ -1254,6 +1318,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             }
         }
 
+        private void DrawSprinklers(World world) { }
+
         // ------------------------------------------------------------------ cursor
 
         private void DrawCursor(World world)
@@ -1272,12 +1338,22 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 if (leader.Whistling)
                     Ring(cursor, MathF.Max(.4f, leader.WhistleRadius), 28, new Color(255, 96, 60), -_time * 2f, .22f);
 
+                // Aimed target (snap or lock): a marker on it, and the arc lands on it.
+                Vector3 aim = cursor;
+                bool locked = false;
+                foreach (var ce in world.Query<ThirdPersonRigComponent>()) locked = world.GetComponent<ThirdPersonRigComponent>(ce).LockTargetId >= 0;
+                if (leader.HasThrowTarget && world.TryGetEntity(leader.ThrowTargetId, out var aimed) && world.TryGetComponent<Transform3DComponent>(aimed, out var at))
+                {
+                    aim = SquadCommandSystem.LandingSpot(world, aimed, at.Position, kp);
+                    DrawTargetMarker(world, aimed, at.Position, locked ? new Color(255, 236, 120) : ringColor, locked);
+                }
+
                 // Throw arc preview: dots on the path to the landing point.
                 if (leader.FollowerCount > 0 && leader.SelectedKind >= 0)
                 {
                     var abilities = GardenKinds.Of(leader.SelectedKind).Abilities;
                     var start = kp + new Vector3(0f, .9f, 0f);
-                    var land = SquadCommandSystem.ClampThrow(kp, cursor, leader.ThrowRange * abilities.ThrowRangeScale);
+                    var land = SquadCommandSystem.ClampThrow(kp, aim, leader.ThrowRange * abilities.ThrowRangeScale);
                     land.Y = SquadRules.RestHeight(abilities) + G(land);
                     var v = SquadCommandSystem.LaunchVelocity(start, land, abilities.ThrowAirTime);
                     float time = SquadRules.DistanceXZ(start, land) / MathF.Max(.01f, new Vector2(v.X, v.Z).Length());
@@ -1290,6 +1366,34 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                     Ring(land, .3f, 6, ringColor, 0f, .08f, .8f);
                 }
             }
+        }
+
+        /// <summary>Marks the throw target: four corner brackets on the ground round it and a pip bobbing over it (bigger when locked).</summary>
+        private void DrawTargetMarker(World world, Entity target, Vector3 p, Color color, bool locked)
+        {
+            float radius = .6f, height = 1f;
+            if (world.TryGetComponent<SwarmTargetComponent>(target, out var st)) { radius = st.Radius; height = st.Radius * 1.4f + (p.Y - G(p)); }
+            else if (world.TryGetComponent<CarryableComponent>(target, out var c)) { radius = c.Radius; height = c.Radius * 1.3f + .3f; }
+            else if (world.TryGetComponent<ECS_Base.Mechanics.Navigation.Components.GroundBlockerComponent>(target, out var b) && b.Active) { radius = MathF.Max(b.Half.X, b.Half.Y); height = 2.4f; }
+            else if (world.TryGetComponent<WorkSiteComponent>(target, out var site)) { radius = site.Radius * .8f; height = 1.2f; }
+            float r = radius + .35f + MathF.Sin(_time * 6f) * .06f;
+            float spin = _time * (locked ? 1.6f : .8f);
+            for (int i = 0; i < 4; i++)
+            {
+                float a = spin + i * MathHelper.PiOver2;
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    var p0 = new Vector3(p.X + MathF.Cos(a) * r, 0f, p.Z + MathF.Sin(a) * r);
+                    var p1 = new Vector3(p.X + MathF.Cos(a + k * .35f) * r, 0f, p.Z + MathF.Sin(a + k * .35f) * r);
+                    p0.Y = G(p0) + .1f; p1.Y = G(p1) + .1f;
+                    _batch.Segment(p0, p1, locked ? .2f : .14f, color, 1f, .9f);
+                }
+            }
+            float top = G(p) + height + .45f + MathF.Abs(MathF.Sin(_time * 4f)) * .2f;
+            var tip = new Vector3(p.X, top, p.Z);
+            float s = locked ? .3f : .22f;
+            _batch.Cube(tip, new Vector3(s, s * .6f, s), color, MathHelper.PiOver4, 1f, .9f);
+            _batch.Cube(tip + new Vector3(0f, s * .9f, 0f), new Vector3(s * .5f, s * .9f, s * .5f), color, MathHelper.PiOver4, 1f, .9f);
         }
 
         private void Ring(Vector3 center, float radius, int segments, Color color, float phase, float thickness, float alpha = 1f)

@@ -73,6 +73,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public static string MoveLabel => InputDeviceTracker.IsGamepad ? "L-STICK"
             : $"{Map.Get(MoveUp, 0).Label}{Map.Get(MoveLeft, 0).Label}{Map.Get(MoveDown, 0).Label}{Map.Get(MoveRight, 0).Label}";
 
+        /// <summary>The nest opens with the interact key, or D-pad up on a pad (A throws).</summary>
+        public static string NestLabel => InputDeviceTracker.IsGamepad ? "D-PAD UP" : Label(Interact);
+
         public static string CursorLabel => InputDeviceTracker.IsGamepad ? "R-STICK" : "MOUSE";
         public static string PauseLabel => InputDeviceTracker.IsGamepad ? "START" : "ESC";
         public static string ConfirmLabel => InputDeviceTracker.IsGamepad ? "A" : "ENTER";

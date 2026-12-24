@@ -162,16 +162,25 @@ namespace ECS_Base.Mechanics.Squad.Systems
             var landed = t.Position;
             bool wasKnocked = m.State == SquadState.Knocked;
             int retarget = m.RetargetId;
+            int intended = m.IntendedTargetId;
+            m.IntendedTargetId = -1;
             SquadRules.MakeIdle(ref m, landed);
             m.RetargetId = retarget;
             SquadRules.Raise(world, SquadEventType.Landed, landed, m.Kind, e.Id);
+
+            // An aimed throw takes the job it was aimed at, wherever it came down.
+            if (!wasKnocked && intended >= 0 && SquadRules.TryAssignJobOn(world, ref m, a, intended))
+            {
+                SquadRules.Raise(world, SquadEventType.JobStarted, landed, m.Kind, e.Id, m.TargetId);
+                return;
+            }
 
             if (wasKnocked && retarget >= 0 && world.TryGetEntity(retarget, out var target) &&
                 world.TryGetComponent<Transform3DComponent>(target, out var tt) &&
                 world.TryGetComponent<SwarmTargetComponent>(target, out var st) &&
                 !(world.TryGetComponent<StatsComponent>(target, out var stats) && stats.IsDead) &&
                 SquadRules.DistanceXZ(landed, tt.Position) < st.Radius + 5f &&
-                (tt.Position.Y - TerrainGround.Height(ground, tt.Position) <= st.AirborneHeight || a.Can(SquadAbility.Fly)))
+                SquadRules.CanReach(world, a, st, tt.Position))
             {
                 SquadRules.StartJob(ref m, SquadJob.Attack, retarget, m.Slot);
                 return;
@@ -210,6 +219,8 @@ namespace ECS_Base.Mechanics.Squad.Systems
                     var st = world.GetComponent<SwarmTargetComponent>(target);
                     goal = tt.Position;
                     arrive = st.Radius + a.Radius + .15f;
+                    // Rangers stop at their range (they don't latch).
+                    if (world.TryGetComponent<SquadRangedComponent>(e, out var ranged)) arrive = MathF.Max(arrive, st.Radius + ranged.Range * .9f);
                     break;
                 default:
                     SquadRules.MakeIdle(ref m, t.Position);
@@ -219,7 +230,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
             if (WalkTo(nav, ground, e, ref m, a, ref t, goal, a.MoveSpeed, arrive, dt))
             {
                 m.Arrived = true;
-                if (m.Job == SquadJob.Attack)
+                if (m.Job == SquadJob.Attack && !world.HasComponent<SquadRangedComponent>(e))
                 {
                     var st = world.GetComponent<SwarmTargetComponent>(target);
                     Vector3 d = t.Position - tt.Position;

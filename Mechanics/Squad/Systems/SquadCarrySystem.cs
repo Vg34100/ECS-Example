@@ -147,7 +147,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
                     var a = world.GetComponent<SquadAbilitiesComponent>(ce);
                     var mt = world.GetComponent<Transform3DComponent>(ce);
                     Vector3 grip = SquadRules.RingPoint(t.Position, c.Radius + a.Radius * .7f, m.Slot, Math.Max(4, c.MaxCarriers));
-                    mt.Position = new Vector3(grip.X, Terrain3D.Data.TerrainGround.Height(ground, grip) + a.Radius + (c.Moving ? MathF.Abs(MathF.Sin(m.StateTime * 14f + m.Slot)) * .06f : 0f), grip.Z);
+                    mt.Position = new Vector3(grip.X, Terrain3D.Data.TerrainGround.Height(ground, grip) + SquadRules.RestHeight(a) * (a.Can(SquadAbility.Fly) ? .8f : 1f) + (c.Moving ? MathF.Abs(MathF.Sin(m.StateTime * 14f + m.Slot)) * .06f : 0f), grip.Z);
                     mt.Rotation.Y = MathF.Atan2(-(t.Position.X - grip.X), -(t.Position.Z - grip.Z));
                     world.AddComponent(ce, mt);
                 }

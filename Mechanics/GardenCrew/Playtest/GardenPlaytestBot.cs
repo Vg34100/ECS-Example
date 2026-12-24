@@ -146,6 +146,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                 return;
             }
             if (_mode == "camera") { CameraTour(world, time, input, kp); return; }
+            if (_mode == "lab") { LabTour(world, time, input, kp, leader); return; }
             if (_mode == "map")
             {
                 if (time > 2f && time < 2.2f && GardenFlow.Screen(world) == GardenScreen.Playing) input.Tap(Keys.M);
@@ -227,6 +228,29 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
             // Whistle now and then so the crew keeps up.
             if (_whistleTimer <= 0f) { _whistleTimer = 6f; }
             if (_whistleTimer > 5.4f) { Aim(world, input, kp); input.Hold(GardenControls.Map, GardenControls.Whistle, true); }
+        }
+
+        /// <summary>
+        /// The helper lab: stands still, then for each helper type in turn swaps to it, aims at its job (the pointer on the
+        /// target's body, so the aim assist snaps) and throws two. 5 s per type, carrier bug to leaf scout.
+        /// </summary>
+        private void LabTour(World world, float time, BotInput input, Vector3 kp, SquadLeaderComponent leader)
+        {
+            float t = time - 2.5f;
+            if (t < 0f || GardenLab.Jobs.Count == 0) { Aim(world, input, kp + SquadRules.Forward(GardenInputSystem.CameraYaw(world)) * 4f); return; }
+            int step = (int)(t / 5f);
+            if (step >= GardenLab.Jobs.Count) { Aim(world, input, kp + SquadRules.Forward(GardenInputSystem.CameraYaw(world)) * 6f); return; }
+            var (kind, id) = GardenLab.Jobs[step];
+            if (!world.TryGetEntity(id, out var target) || !world.TryGetComponent<Transform3DComponent>(target, out var tt)) return;
+            Aim(world, input, tt.Position + new Vector3(0f, .3f, 0f));
+            Log($"lab: {kind} -> #{id} (aimed {leader.HasThrowTarget} {leader.ThrowTargetId})");
+            if (leader.SelectedKind != (int)kind)
+            {
+                if (_swapTimer <= 0f) { input.Tap(Keys.R); _swapTimer = .2f; }
+                return;
+            }
+            float inStep = t - step * 5f;
+            if (inStep > .4f && inStep < 1.6f && _throwTimer <= 0f) { input.Tap(Keys.Space); _throwTimer = .45f; }
         }
 
         /// <summary>Stand still and show the camera: turn, zoom stops, swing behind, lock on to the nearest creature.</summary>

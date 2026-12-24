@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using ECS_Base.Mechanics.Camera3D.Components;
 using ECS_Base.Mechanics.Core;
+using ECS_Base.Mechanics.GardenCrew.Presentation;
 using ECS_Base.Mechanics.GardenCrew.Components;
 using ECS_Base.Mechanics.GardenCrew.Data;
 using ECS_Base.Mechanics.Input;
@@ -99,37 +100,44 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                 if (map.WasPressed(GardenControls.Recenter, now, _prev) || Pressed(pad, Buttons.RightStick)) rig.RecenterRequested = true;
                 bool lockPad = pad.Triggers.Left > .5f && _prevPad.Triggers.Left <= .5f;
                 if (map.WasPressed(GardenControls.LockOn, now, _prev) || lockPad)
-                    rig.LockTargetId = rig.LockTargetId >= 0 ? -1 : LockCandidate(world, keeper);
-                // Drop the lock when the creature is gone, dead or far away.
-                if (rig.LockTargetId >= 0 && !LockStillValid(world, keeper, rig.LockTargetId)) rig.LockTargetId = -1;
+                {
+                    // Cycle: nearest, next, ..., off. Creatures, loot and obstacles all lock.
+                    rig.LockTargetId = CycleLock(world, keeper, rig.LockTargetId);
+                    if (rig.LockTargetId >= 0) GardenSounds.Play(GardenSfx.UiMove, .5f, .3f);
+                }
+                // Drop the lock when the thing is gone, finished or far away.
+                if (rig.LockTargetId >= 0 && !GardenAim.StillValid(world, world.GetComponent<Transform3DComponent>(keeper).Position, rig.LockTargetId, GardenRules.LockOnRange * 1.4f)) rig.LockTargetId = -1;
                 world.AddComponent(ce, rig);
             }
         }
 
-        /// <summary>The live creature nearest the cursor / keeper within lock-on range, or -1.</summary>
-        public static int LockCandidate(World world, Entity keeper)
+        /// <summary>The first lock-on target (nearest the keeper, a little toward the cursor) within range, or -1.</summary>
+        public static int LockCandidate(World world, Entity keeper) => CycleLock(world, keeper, -1);
+
+        /// <summary>The next lock-on target after <paramref name="current"/> (-1 after the last one: lock off).</summary>
+        public static int CycleLock(World world, Entity keeper, int current)
         {
             var kp = world.GetComponent<Transform3DComponent>(keeper).Position;
             var cursor = world.GetComponent<SquadLeaderComponent>(keeper).Cursor;
-            int best = -1;
-            float bd = float.MaxValue;
-            foreach (var e in world.Query<GardenCreatureComponent>())
-            {
-                if (world.GetComponent<GardenCreatureComponent>(e).Dead) continue;
-                var p = world.GetComponent<Transform3DComponent>(e).Position;
-                float d = SquadRules.DistanceXZ(p, kp);
-                if (d > GardenRules.LockOnRange) continue;
-                float score = d + SquadRules.DistanceXZ(p, cursor) * .5f;
-                if (score < bd) { bd = score; best = e.Id; }
-            }
-            return best;
+            var candidates = GardenAim.Candidates(world, kp, GardenRules.LockOnRange);
+            return ThrowAim.NextLock(candidates, kp, cursor, current, GardenRules.LockOnRange);
         }
 
-        private static bool LockStillValid(World world, Entity keeper, int id)
+        /// <summary>
+        /// The throw target this frame: the locked thing, else the target the pointer is on (ray against bodies) or the one
+        /// nearest the cursor within the assist radius that the selected type can work on. -1 = plain ground throw.
+        /// </summary>
+        public static int AimTarget(World world, Entity keeper, Vector3 rayOrigin, Vector3 rayDirection, bool pad)
         {
-            if (!world.TryGetEntity(id, out var e) || !world.TryGetComponent<GardenCreatureComponent>(e, out var gc) || gc.Dead) return false;
             var kp = world.GetComponent<Transform3DComponent>(keeper).Position;
-            return SquadRules.DistanceXZ(world.GetComponent<Transform3DComponent>(e).Position, kp) <= GardenRules.LockOnRange * 1.4f;
+            var leader = world.GetComponent<SquadLeaderComponent>(keeper);
+            foreach (var ce in world.Query<ThirdPersonRigComponent>())
+            {
+                int locked = world.GetComponent<ThirdPersonRigComponent>(ce).LockTargetId;
+                if (locked >= 0) return locked;
+            }
+            var candidates = GardenAim.Candidates(world, kp, GardenRules.ThrowRange * 1.6f, leader.SelectedKind);
+            return ThrowAim.Pick(candidates, rayOrigin, rayDirection, leader.Cursor, pad ? GardenRules.AimAssistRadiusPad : GardenRules.AimAssistRadius);
         }
 
         private void Drive(World world, Entity keeper, InputSnapshot now, GamePadState pad, MouseState mouse, float dt)
@@ -145,7 +153,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             if (mouseMoved) k.MouseCursor = true;
             if (InputDeviceTracker.IsGamepad && !mouseMoved) k.MouseCursor = false;
             Vector3 cursor;
-            if (k.MouseCursor && TryGroundUnderPointer(world, mouse.Position.ToVector2(), out var hit)) cursor = hit;
+            Vector3 rayOrigin = Vector3.Zero, rayDirection = Vector3.Zero;
+            if (k.MouseCursor && TryGroundUnderPointer(world, mouse.Position.ToVector2(), out var hit, out rayOrigin, out rayDirection)) cursor = hit;
             else
             {
                 Vector2 stick = pad.ThumbSticks.Right;
@@ -160,6 +169,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             }
             cursor.Y = TerrainGround.Height(world, cursor);
             leader.Cursor = cursor;
+            world.AddComponent(keeper, leader);
+            int aimed = AimTarget(world, keeper, rayOrigin, k.MouseCursor ? rayDirection : Vector3.Zero, !k.MouseCursor);
+            if (System.Environment.GetEnvironmentVariable("GARDEN_AIM_DEBUG") != null) Console.WriteLine($"[aim] mm {mouseMoved} mc {k.MouseCursor} pad {InputDeviceTracker.IsGamepad} mouse {mouse.Position} cur {cursor.X:0.0},{cursor.Z:0.0} ray {rayDirection.Length():0.0} sel {leader.SelectedKind} -> {aimed}");
+            leader.HasThrowTarget = aimed >= 0;
+            leader.ThrowTargetId = aimed;
 
             bool padA = Pressed(pad, Buttons.A);
             bool interact = map.WasPressed(GardenControls.Interact, now, _prev) || Pressed(pad, Buttons.DPadUp);
@@ -225,9 +239,14 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
         }
 
         /// <summary>Ground point under a pointer in the 1280x720 frame (on the terrain when there is one, else y = 0).</summary>
-        public static bool TryGroundUnderPointer(World world, Vector2 pointer, out Vector3 hit)
+        public static bool TryGroundUnderPointer(World world, Vector2 pointer, out Vector3 hit) => TryGroundUnderPointer(world, pointer, out hit, out _, out _);
+
+        /// <summary>Ground under the pointer plus the view ray it came from (origin on the near plane, direction).</summary>
+        public static bool TryGroundUnderPointer(World world, Vector2 pointer, out Vector3 hit, out Vector3 rayOrigin, out Vector3 rayDirection)
         {
             hit = Vector3.Zero;
+            rayOrigin = Vector3.Zero;
+            rayDirection = Vector3.Zero;
             Camera3DComponent cam = default;
             bool found = false;
             foreach (var e in world.Query<Camera3DComponent>()) { cam = world.GetComponent<Camera3DComponent>(e); found = true; break; }
@@ -237,6 +256,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             Vector3 near = Unproject(new Vector4(nx, ny, 0f, 1f), inv);
             Vector3 far = Unproject(new Vector4(nx, ny, 1f, 1f), inv);
             Vector3 dir = far - near;
+            rayOrigin = near;
+            rayDirection = dir;
             var terrain = TerrainGround.For(world);
             if (terrain != null)
             {
