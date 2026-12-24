@@ -144,3 +144,79 @@ PostProcessStack/Profile (HIGHPINE's), MeshBatch3D, LowPolyBuilder, ModelCache3D
   disc mesh); `TerrainMeshBuilder` takes an optional per-corner color.
 - `Rendering3D/LowPolyBuilder`: vertex shading pass; `PartModel3D` (named parts with pivots built from LowPolyBuilder).
 - `Camera3D/ThirdPersonRig`: auto-follow (delay, rate, min speed, manual-turn hold, off while locked).
+
+# Round 4 (2026-12-24): aiming, the nest, fairies that multiply, three new helpers, a bigger garden
+
+## User notes (first hand play)
+"nice i like it" / "i want more interesting more design" / "a solid single tech demo, but i can complete it in 2 days" /
+lock-on "only seems to lock in the camera ... it doesnt actually lock the cursor so the helpers will land correctly, also has
+to work with collectables too ... hard to attack something real close to me" / "can the light fairies not pick up things?
+then how are you supposed to get more light fairies?" / "how are you supposed to interact with the nest? i saw ... 14
+beetles in the nest but i had zero clue how to interact with it". Concept sheet: docs/references/garden-crew/helper-lineup-concept.webp
+(Rock Helper, Red Helper, Beetle Carrier, Cotton Helper, Leaf Scout, Leaf Lantern).
+
+## What changes and why
+1. **Aiming.** Why close throws failed: the mouse cursor is the ground point under the pointer, and a creature standing
+   in front of the keeper hides that point, so the ground hit lands BEHIND it. Now the pointer ray is tested against the
+   bodies of targets first (creatures, loot, treasures, walls, plates, lanterns), then the nearest target within an assist
+   radius (data) of the ground point. The landing marker snaps to the chosen target and helpers thrown at it take that
+   exact job when they land (even a short 1 m lob). Lock-on (T / LT) now locks the THROW TARGET as well as the camera,
+   works on creatures and on loot/obstacles, and cycles: nearest, next, ..., off.
+2. **The nest.** Walking up to it shows a prompt in the world, and the counts per type float over the nest. The nest
+   panel calls helpers out by type (1 per press, 10 on confirm), sends them back in, or sends the whole squad in. A
+   first-time line explains it the first day the nest holds helpers.
+3. **Leaf fairies multiply.** Fairies carry POLLEN and GLOW SPORES: light loot only fliers can lift. Fairy-carried loot
+   hatches fairies at the nest (the nest already hatches the type that carried it). Spores sit right by the wild fairy
+   buds in the shed and the unlock banner says it.
+4. **Three new helpers, built but not placed.** RED HELPER (ranger: thrown far, strikes from range, hits fliers),
+   COTTON HELPER (floats: crosses ditches and water, soaks up puddles), LEAF SCOUT (fast, digs up buried things, marks
+   what it passes on the map). Low-poly models in the sheet's style, animated, recipes in GardenKinds with
+   `InGarden = false`, jobs working in `--scenario lab:helpers` (all six stand in a row and act).
+5. **A bigger, more designed garden (4-6 days).** New landmarks: the FLOWER BED (stem maze, pollen), UNDER THE DECK
+   (dark, lattice walls, dial piece VI), the COMPOST HEAP (steaming soil, grubs, a treasure on top), the SPRINKLER on a
+   timer (helpers in the spray are knocked away; golems are too heavy; a valve plate turns it off), the GARDEN HOSE
+   (carry the nozzle to its hook and the hose becomes a bridge to the pond island, dial piece V), the OLD TREE with roots
+   over the ditch (a root knot golems break opens a second crossing) and a root hollow, the FENCE-TOP PATH from the top
+   rockery terrace along the fence and down beside the shed (a cracked board opens the shortcut back). Win = 6 dial
+   pieces. Optional: more treasures, TODAY goals on the HUD (a small cocoon reward each), a creature book on the map.
+6. **Rough spots.** The shed was a flat navy rectangle: the dark is now see-through enough to read the planks, lit pools
+   are warm, and the keeper carries a faint glow (looks only). The rockery bot froze when the follow camera swung under
+   held keys: the bot now steers in world space through the rig's target yaw and the stuck timer re-routes.
+
+## Shared pieces reused
+Squad (throw, carry, work sites: Break sites with new abilities for soak/dig), Terrain3D decks (hose, roots), Creatures3D,
+DayCycle, ThirdPersonRig lock-on, LowPolyBuilder/PartModel, Tutorial, ShellInputReader, Playtest.
+
+## New generic pieces (no game references)
+- `Squad/Data/ThrowAim`: pick a throw target from a pointer ray (body spheres first) or an assist radius round the cursor;
+  lock-on cycle order.
+- `SquadLeaderComponent.ThrowTargetId` + `SquadMemberComponent.IntendedTargetId`: a throw aimed at a target lands on it
+  and takes that job (falls back to the normal nearby job search).
+- `CarryableComponent.Requires` + `SquadAbilitiesComponent.CarryOnlyMatching`: loot only some members can lift.
+- `SquadAbility.Reach / Soak / Dig` flags and `Squad/Components/SquadRangedComponent` + `Squad/Systems/SquadRangedSystem`:
+  attackers that stop at range and hit on an interval (they can hit airborne targets).
+- `Hazard3D/` timed hazard cycle (off / warning / on) component + system; the game decides what the hazard does.
+- `ThirdPersonRigComponent.LockYawMinDistance`: a locked target closer than this doesn't swing the camera round.
+- `GardenMapExport` uses the shared `MapExport` (CpuImage/PngWriter) + `TerrainMapImage`: `garden --export-map <dir>`.
+
+## As built (end of round 4)
+Built as planned, with these differences:
+- Dial pieces V and VI swapped places: V is UNDER THE DECK (heavy, 12), VI is on the POND ISLAND behind the hose.
+- The OLD TREE's roots are a second crossing over the ditch (root knot = Break site, opens the `roots` deck); no root hollow.
+- The SPRINKLER valve stands inside the spray, so only golems (Heavy, not knocked) can reach and hold it; while 6 weight
+  sits on it the cycle is held off. The hose hook is a Build site that needs the NOZZLE (weight 4) carried to it.
+- TODAY goals: an ordered list of 16 story goals + 2 daily ones; the first 3 open goals show top-left; all 3 done = 4
+  carrier cocoons at the nest.
+- NOT built: the FENCE-TOP PATH, the creature book, putting RED/COTTON/SCOUT in the garden (puddles and buried spots
+  exist only in `lab:helpers`).
+- Aiming: the ray picks the body it passes closest to the middle of (relative to size), so a seed beyond a plate wins;
+  press plates are low, small targets.
+
+## Day-by-day route (estimate from the layout and the bots, not a full human playthrough)
+1. Lawn, seeds to the nest, twig bridge, the HILL and DIAL PIECE I.
+2. ROCKERY: wake the golems, plates and walls, DIAL PIECE II; FLOWER BED fallen stem (golems), pollen.
+3. THE SHED: wild fairy buds, glow spores multiply fairies, lanterns, its treasures.
+4. IRONHORN (DIAL PIECE IV) and DIAL PIECE III in the shed; root knot opens the OLD TREE crossing (blue bead).
+5. UNDER THE DECK: break the lattice, fairies light lanterns 5-7, DIAL PIECE V home; COMPOST (bottle cap).
+6. SPRINKLER: golems hold the valve, carriers take the nozzle to the hook, the hose bridges to the island, DIAL PIECE VI.
+Optional: the 4 non-dial treasures, TODAY goals, a bigger crew before the IRONHORN.

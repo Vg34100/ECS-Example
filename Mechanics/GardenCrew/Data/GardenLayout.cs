@@ -22,7 +22,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
     /// loot, treasures, creatures, wild helpers and the keeper's squad. Positions are meters (X east, Z south, camp at the
     /// origin); everything is placed on the terrain.
     /// </summary>
-    public static class GardenLayout
+    public static partial class GardenLayout
     {
         public static readonly Color GrassColor = new Color(96, 158, 84);
         public static readonly Color HedgeColor = new Color(58, 112, 64);
@@ -51,7 +51,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public static Built Build(World world, GardenProgress progress, float dayLength)
         {
             var b = new Built();
-            b.Terrain = GardenMap.BuildTerrain(progress.Has(GardenFlag.BridgeBuilt));
+            b.Terrain = GardenMap.BuildTerrain(progress);
             TerrainGround.Attach(world, b.Terrain);
             _terrain = b.Terrain;
             try
@@ -77,6 +77,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                 BuildSouth(world, b, progress);
                 BuildRockery(world, progress, b);
                 BuildShed(world, progress, b);
+                BuildLandmarks(world, progress, b);
                 BuildBoundary(world);
             }
             finally { _terrain = null; }
@@ -154,6 +155,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
             var recipe = GardenKinds.Of(kind);
             var e = SquadRules.SpawnMember(world, keeperId, (int)kind, recipe.Abilities, position, state);
             world.AddComponent(e, new CreaturePreyComponent(swallowable: !recipe.Abilities.Can(SquadAbility.Heavy), radius: recipe.Abilities.Radius));
+            if (recipe.Ranged.HasValue) world.AddComponent(e, recipe.Ranged.Value);
             return e;
         }
 
@@ -347,6 +349,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
             foreach (var (x, z) in new[] { (-5f, -34f), (5f, -34.5f), (-8f, -44f), (2f, -62f), (-22f, -50f), (12f, -38f) })
                 Loot(world, b, On(x, z), LootShape.Seed, 2, 1f);
             Loot(world, b, On(-30f, -38f), LootShape.Berry, 4, 2f);
+            // Glow spores (fairy loot): just inside the door by the fairy buds, so the first fairies have something to carry.
+            foreach (var (x, z) in GardenMap.ShedSpores)
+                AiryLoot(world, b, On(x, z), LootShape.Spore, 2, 1f);
 
             Creature(world, p, CreatureKind.GloomMoth, new Vector3(-6f, 0f, -45f));
             Creature(world, p, CreatureKind.GloomMoth, new Vector3(4f, 0f, -56f));
@@ -384,10 +389,52 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public static Entity Loot(World world, Built b, Vector3 position, LootShape shape, int value, float weight)
         {
             var e = world.CreateEntity();
-            float radius = shape switch { LootShape.Seed => .35f, LootShape.Berry => .5f, LootShape.Acorn => .75f, _ => .55f };
+            float radius = shape switch { LootShape.Seed => .35f, LootShape.Berry => .5f, LootShape.Acorn => .75f, LootShape.Pollen => .3f, LootShape.Spore => .35f, _ => .55f };
             world.AddComponent(e, new Transform3DComponent(new Vector3(position.X, GW(world, position.X, position.Z) + radius * .6f, position.Z)));
             world.AddComponent(e, new CarryableComponent(weight, Math.Max(2, (int)weight * 2), b.Nest.Id, radius, 1.8f));
             world.AddComponent(e, new LootComponent(value, shape));
+            return e;
+        }
+
+        /// <summary>Light loot only fliers lift (pollen, glow spores): leaf fairies carry it home and it hatches fairies.</summary>
+        public static Entity AiryLoot(World world, Built b, Vector3 position, LootShape shape, int value, float weight)
+        {
+            var e = Loot(world, b, position, shape, value, weight);
+            var c = world.GetComponent<CarryableComponent>(e);
+            c.Requires = SquadAbility.Fly;
+            c.CarryHeight = 1.05f;
+            c.MaxCarriers = Math.Max(2, (int)weight * 2);
+            world.AddComponent(e, c);
+            return e;
+        }
+
+        /// <summary>Loot placed while playing (dug up, dropped): finds the nest itself.</summary>
+        public static Entity SpawnLoot(World world, Vector3 position, LootShape shape, int value, float weight)
+        {
+            Entity nest = null;
+            foreach (var n in world.Query<NestComponent>()) { nest = n; break; }
+            if (nest == null) return null;
+            var e = Loot(world, new Built { Nest = nest }, position, shape, value, weight);
+            if (shape == LootShape.Pollen || shape == LootShape.Spore)
+            {
+                var c = world.GetComponent<CarryableComponent>(e);
+                c.Requires = SquadAbility.Fly;
+                c.CarryHeight = 1.05f;
+                world.AddComponent(e, c);
+            }
+            return e;
+        }
+
+        /// <summary>A treasure placed while playing (dug up): finds the nest itself.</summary>
+        public static Entity SpawnTreasure(World world, GardenProgress p, TreasureDef t, Vector3 at)
+        {
+            Entity nest = null;
+            foreach (var n in world.Query<NestComponent>()) { nest = n; break; }
+            if (nest == null || p.HasTreasure(t.Id)) return null;
+            var e = Treasure(world, new Built { Nest = nest }, p, t);
+            var tt = world.GetComponent<Transform3DComponent>(e);
+            tt.Position = new Vector3(at.X, GW(world, at.X, at.Z) + .4f, at.Z);
+            world.AddComponent(e, tt);
             return e;
         }
 
@@ -442,6 +489,40 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
             if (broken) { site.Work = work; site.Done = true; }
             world.AddComponent(e, site);
             world.AddComponent(e, new BreakWallComponent(flag, new Vector3(half.X * 2f, 2.2f, half.Y * 2f)));
+        }
+
+        /// <summary>A puddle across a way: blocks walking until cotton helpers soak it up.</summary>
+        public static Entity Puddle(World world, GardenProgress p, GardenFlag flag, Vector3 at, float radius, float work = 8f)
+        {
+            var e = world.CreateEntity();
+            bool dry = p.Has(flag);
+            world.AddComponent(e, new Transform3DComponent(new Vector3(at.X, GW(world, at.X, at.Z), at.Z)));
+            world.AddComponent(e, new GroundBlockerComponent(new Vector2(at.X, at.Z), new Vector2(radius * .8f, radius * .8f), active: !dry));
+            var site = WorkSiteComponent.Create(WorkSiteType.Break, SquadAbility.Soak, radius + .3f, work, maxWorkers: 8);
+            if (dry) { site.Work = work; site.Done = true; }
+            world.AddComponent(e, site);
+            world.AddComponent(e, new PuddleComponent(radius, flag));
+            return e;
+        }
+
+        /// <summary>A buried spot: leaf scouts dig it up (a treasure, or food of <paramref name="lootValue"/>).</summary>
+        public static Entity Buried(World world, GardenProgress p, GardenFlag flag, Vector3 at, int treasureId, int lootValue, float work = 6f)
+        {
+            if (p.Has(flag)) return null;
+            var e = world.CreateEntity();
+            world.AddComponent(e, new Transform3DComponent(new Vector3(at.X, GW(world, at.X, at.Z), at.Z)));
+            world.AddComponent(e, WorkSiteComponent.Create(WorkSiteType.Break, SquadAbility.Dig, .9f, work, maxWorkers: 4));
+            world.AddComponent(e, new BuriedComponent { TreasureId = treasureId, LootValue = lootValue, Flag = flag });
+            return e;
+        }
+
+        /// <summary>A cracked wall (lab / landmarks): golems break it.</summary>
+        public static Entity CrackedWall(World world, GardenProgress p, GardenFlag flag, Vector2 center, Vector2 half, float work)
+        {
+            BreakWall(world, p, flag, center, half, work);
+            Entity last = null;
+            foreach (var e in world.Query<BreakWallComponent>()) last = e;
+            return last;
         }
 
         private static void PlateGate(World world, Vector2 gateCenter, Vector2 half, Vector3 plateAt, float weight)

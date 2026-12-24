@@ -87,7 +87,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             int existing = world.GetComponentCount<CocoonComponent>();
             for (int i = 0; i < count; i++)
             {
-                if (field >= GardenRules.FieldCap) { _session.Progress.Stored[(int)kind]++; continue; }
+                if (field >= GardenRules.FieldCap) { _session.Progress.Stored[(int)kind]++; GardenNest.Teach(_session); continue; }
                 int n = existing + i;
                 float a = n * 2.39996f;
                 float r = GardenRules.CocoonRingMin + (n % 7) / 7f * (GardenRules.CocoonRingMax - GardenRules.CocoonRingMin);

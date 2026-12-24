@@ -125,7 +125,7 @@ namespace ECS_Base.Mechanics.Squad.Data
                     if (world.HasComponent<SquadIgnoredComponent>(e) || !world.TryGetComponent<Transform3DComponent>(e, out var t)) continue;
                     if (world.TryGetComponent<StatsComponent>(e, out var stats) && stats.IsDead) continue;
                     var target = world.GetComponent<SwarmTargetComponent>(e);
-                    if (t.Position.Y - Terrain3D.Data.TerrainGround.Height(world, t.Position) > target.AirborneHeight && !abilities.Can(SquadAbility.Fly)) continue;
+                    if (!CanReach(world, abilities, target, t.Position)) continue;
                     float d = DistanceXZ(position, t.Position) - target.Radius;
                     if (d < searchRadius && d < bestScore) { best = e; bestJob = SquadJob.Attack; bestScore = d; }
                 }
@@ -135,7 +135,7 @@ namespace ECS_Base.Mechanics.Squad.Data
                 {
                     if (world.HasComponent<SquadIgnoredComponent>(e) || !world.TryGetComponent<Transform3DComponent>(e, out var t)) continue;
                     var c = world.GetComponent<CarryableComponent>(e);
-                    if (c.Delivered || CountJob(world, SquadJob.Carry, e.Id) >= c.MaxCarriers) continue;
+                    if (c.Delivered || !CanGrip(abilities, c) || CountJob(world, SquadJob.Carry, e.Id) >= c.MaxCarriers) continue;
                     float d = DistanceXZ(position, t.Position) - c.Radius;
                     if (d < searchRadius && d < bestScore) { best = e; bestJob = SquadJob.Carry; bestScore = d; }
                 }
@@ -154,6 +154,51 @@ namespace ECS_Base.Mechanics.Squad.Data
 
             if (best == null) return false;
             StartJob(ref member, bestJob, best.Id, CountJob(world, bestJob, best.Id));
+            return true;
+        }
+
+        /// <summary>Can a member with these abilities strike a target standing at <paramref name="at"/> (fliers and reach hit it in the air)?</summary>
+        public static bool CanReach(World world, in SquadAbilitiesComponent abilities, in SwarmTargetComponent target, Vector3 at) =>
+            at.Y - Terrain3D.Data.TerrainGround.Height(world, at) <= target.AirborneHeight || abilities.Can(SquadAbility.Fly) || abilities.Can(SquadAbility.Reach);
+
+        /// <summary>Can a member with these abilities grip this load (strength aside)?</summary>
+        public static bool CanGrip(in SquadAbilitiesComponent abilities, in CarryableComponent load)
+        {
+            if (!abilities.Can(SquadAbility.Carry) || abilities.CarryStrength <= 0f) return false;
+            if (load.Requires != SquadAbility.None && !abilities.Can(load.Requires)) return false;
+            if (abilities.CarryOnlyMatching && load.Requires == SquadAbility.None) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// The job a member with these abilities would do on <paramref name="e"/> (attack it, carry it, work at it), or
+        /// <see cref="SquadJob.None"/> when it can't (wrong ability, full, done, out of reach).
+        /// </summary>
+        public static SquadJob JobOn(World world, in SquadAbilitiesComponent abilities, Entity e)
+        {
+            if (e == null || world.HasComponent<SquadIgnoredComponent>(e) || !world.TryGetComponent<Transform3DComponent>(e, out var t)) return SquadJob.None;
+            if (abilities.Can(SquadAbility.Attack) && world.TryGetComponent<SwarmTargetComponent>(e, out var target))
+            {
+                if (world.TryGetComponent<StatsComponent>(e, out var stats) && stats.IsDead) return SquadJob.None;
+                return CanReach(world, abilities, target, t.Position) ? SquadJob.Attack : SquadJob.None;
+            }
+            if (world.TryGetComponent<CarryableComponent>(e, out var c))
+                return !c.Delivered && CanGrip(abilities, c) && CountJob(world, SquadJob.Carry, e.Id) < c.MaxCarriers ? SquadJob.Carry : SquadJob.None;
+            if (world.TryGetComponent<WorkSiteComponent>(e, out var site))
+            {
+                if (site.Type == WorkSiteType.Build || (site.Done && site.Type != WorkSiteType.Press) || !abilities.Can(site.Required)) return SquadJob.None;
+                return CountJob(world, SquadJob.Site, e.Id) < site.MaxWorkers ? SquadJob.Site : SquadJob.None;
+            }
+            return SquadJob.None;
+        }
+
+        /// <summary>Starts the job on one chosen entity (an aimed throw's target); false when this member can't do it.</summary>
+        public static bool TryAssignJobOn(World world, ref SquadMemberComponent member, in SquadAbilitiesComponent abilities, int targetId)
+        {
+            if (targetId < 0 || !world.TryGetEntity(targetId, out var e)) return false;
+            var job = JobOn(world, abilities, e);
+            if (job == SquadJob.None) return false;
+            StartJob(ref member, job, e.Id, CountJob(world, job, e.Id));
             return true;
         }
 

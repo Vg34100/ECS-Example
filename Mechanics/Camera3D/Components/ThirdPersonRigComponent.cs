@@ -25,6 +25,8 @@ namespace ECS_Base.Mechanics.Camera3D.Components
         public float LockFraming;
         /// <summary>How fast the yaw swings to keep the locked entity ahead (per second, 0 = never).</summary>
         public float LockYawFollow;
+        /// <summary>Locked targets closer than this (m) don't swing the camera round (0 = always swing).</summary>
+        public float LockYawMinDistance;
         /// <summary>Extra distance per meter between the target and the locked entity (keeps both in view).</summary>
         public float LockZoomPerMeter;
         /// <summary>Minimum height of the camera (and its view line) above the ground.</summary>

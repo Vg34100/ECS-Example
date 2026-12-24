@@ -68,7 +68,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         public GardenLookLevel Look => _look.Level;
 
         public static readonly Color DarkGround = new Color(38, 42, 50);
-        public static readonly Color LitGround = new Color(112, 116, 92);
+        public static readonly Color LitGround = new Color(150, 142, 100);
 
         public GardenRenderSystem(GraphicsDevice device, Func<GardenLookLevel> look = null)
         {
@@ -296,6 +296,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             DrawScenery(world);
             DrawDarkness(world);
             DrawSites(world);
+            DrawRound4Sites(world);
             DrawCamp(world);
             DrawCocoons(world);
             DrawLoot(world);
@@ -380,6 +381,12 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 var p = t.Position;
                 bool moving = m.State == SquadState.Following || (m.State == SquadState.Working && (!m.Arrived || m.Job == SquadJob.Carry));
                 bool flying = m.State == SquadState.Thrown || m.State == SquadState.Knocked;
+                string thing = GardenHelperModels.GroupOf(kind);
+                if (thing != null)
+                {
+                    DrawNewHelper(world, e, m, a, t, thing, moving, flying);
+                    continue;
+                }
                 bool fairy = kind == HelperKind.Fairy;
                 var pose = new GardenPose
                 {
@@ -419,6 +426,33 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 DrawCharacter(group, feet, t.Rotation.Y, scale, pose, tint, fairy ? .35f : 0f, pre);
             }
             return true;
+        }
+
+        /// <summary>A round-4 helper (code-built model): walk, carry (arms up), act (ranger strike, scout dig, cotton soak), thrown tumble.</summary>
+        private void DrawNewHelper(World world, Entity e, in SquadMemberComponent m, in SquadAbilitiesComponent a, in Transform3DComponent t, string group, bool moving, bool flying)
+        {
+            var p = t.Position;
+            float act = 0f;
+            if (world.TryGetComponent<SquadRangedComponent>(e, out var ranged) && ranged.SinceShot < .4f) act = 1f - ranged.SinceShot / .4f;
+            else if (m.State == SquadState.Working && m.Job == SquadJob.Site && m.Arrived) act = MathF.Max(0f, MathF.Sin(_time * 7f + e.Id));
+            var pose = new GardenPose
+            {
+                Walk = m.StateTime * 13f + e.Id,
+                Stride = moving && !flying ? 1f : 0f,
+                Time = _time + e.Id * .37f,
+                Act = act,
+                Carry = m.State == SquadState.Working && m.Job == SquadJob.Carry && m.Arrived ? 1f : 0f,
+            };
+            float ground = G(p);
+            float hop = moving ? MathF.Abs(MathF.Sin(pose.Walk)) * .05f : 0f;
+            // Floaters (cotton) drift a little above the ground and over water instead of at the fliers' hover height.
+            float feetY = a.Can(SquadAbility.Fly)
+                ? MathF.Max(ground, GardenMap.WaterLevel) + .1f + MathF.Sin(_time * 3f + e.Id) * .04f
+                : MathF.Max(ground, p.Y - SquadRules.RestHeight(a)) + hop;
+            Matrix pre = Matrix.Identity;
+            if (flying) pre = Matrix.CreateTranslation(0f, -.3f, 0f) * Matrix.CreateRotationX(t.Rotation.X) * Matrix.CreateTranslation(0f, .3f, 0f);
+            bool dark = Dark(world, p);
+            DrawThing(group, new Vector3(p.X, flying ? p.Y - .3f : feetY, p.Z), t.Rotation.Y, 1f, pose, dark ? Shade(Color.White, true) : Color.White, .12f, pre);
         }
 
         /// <summary>Shadow, whistle beacon and glow round the keeper model.</summary>
@@ -532,10 +566,39 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                         _batch.Cube(c, new Vector3(s.Size.X * 1.02f, .12f, s.Size.Z * 1.02f), Shade(new Color(110, 86, 60), dark));
                     }
                         break;
+                    case SceneryLook.Lattice:
+                    {
+                        // Garden lattice skirt: a frame and crossing slats with gaps you can see through.
+                        float alpha = Occlusion(p, s.Size);
+                        bool alongX = s.Size.X > s.Size.Z;
+                        float len = alongX ? s.Size.X : s.Size.Z, h = s.Size.Y;
+                        var axis = alongX ? Vector3.UnitX : Vector3.UnitZ;
+                        var c0 = new Vector3(p.X, p.Y, p.Z);
+                        Color wood = s.Color, darkWood = new Color(120, 96, 70);
+                        _batch.Cube(c0 + new Vector3(0f, h, 0f), alongX ? new Vector3(len, .16f, .3f) : new Vector3(.3f, .16f, len), darkWood, 0f, alpha);
+                        _batch.Cube(c0 + new Vector3(0f, .08f, 0f), alongX ? new Vector3(len, .16f, .3f) : new Vector3(.3f, .16f, len), darkWood, 0f, alpha);
+                        for (float u = -len / 2f; u <= len / 2f + .01f; u += 2.4f)
+                            _batch.Cube(c0 + axis * u + new Vector3(0f, h / 2f, 0f), new Vector3(.24f, h, .24f), darkWood, 0f, alpha);
+                        for (float u = -len / 2f; u < len / 2f; u += .9f)
+                        {
+                            var a0 = c0 + axis * u + new Vector3(0f, .1f, 0f);
+                            var a1 = c0 + axis * MathF.Min(len / 2f, u + h) + new Vector3(0f, h, 0f);
+                            var b0 = c0 + axis * MathF.Min(len / 2f, u + h) + new Vector3(0f, .1f, 0f);
+                            var b1 = c0 + axis * u + new Vector3(0f, h, 0f);
+                            if (alpha >= 1f) { _batch.Segment(a0, a1, .06f, wood); _batch.Segment(b0, b1, .06f, wood); }
+                        }
+                    }
+                        break;
+                    case SceneryLook.Post:
+                        _batch.Cube(new Vector3(p.X, p.Y + s.Size.Y / 2f, p.Z), new Vector3(s.Size.X, s.Size.Y, s.Size.Z), Shade(new Color(110, 88, 66), Dark(world, p)));
+                        _batch.Cube(new Vector3(p.X, p.Y + s.Size.Y, p.Z), new Vector3(s.Size.X * 6f, .2f, .3f), new Color(96, 76, 58));
+                        break;
                     case SceneryLook.Rock:
                     case SceneryLook.Pot:
                     case SceneryLook.Fence:
                     case SceneryLook.Boundary:
+                    case SceneryLook.Stem:
+                    case SceneryLook.Trunk:
                         if (_propsBuffer == null) Primitive(s, p);
                         break;
                 }
@@ -566,7 +629,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 var z = world.GetComponent<DarkZoneComponent>(e);
                 float floor = G((z.Min.X + z.Max.X) / 2f, (z.Min.Y + z.Max.Y) / 2f);
                 _batch.Offset = new Vector3(0f, floor, 0f);
-                _batch.Cube(new Vector3((z.Min.X + z.Max.X) / 2f, .02f, (z.Min.Y + z.Max.Y) / 2f), new Vector3(z.Max.X - z.Min.X, .01f, z.Max.Y - z.Min.Y), DarkGround, 0f, .9f);
+                _batch.Cube(new Vector3((z.Min.X + z.Max.X) / 2f, .02f, (z.Min.Y + z.Max.Y) / 2f), new Vector3(z.Max.X - z.Min.X, .01f, z.Max.Y - z.Min.Y), DarkGround, 0f, GardenRules.DarkVeilAlpha);
                 // Shed roof posts give the dark a silhouette.
                 for (float x = z.Min.X + 4f; x < z.Max.X; x += 10f)
                     for (float zz = z.Min.Y + 4f; zz < z.Max.Y; zz += 12f)
@@ -577,7 +640,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 if (!GardenLight.InDarkZone(world, p)) continue;
                 _batch.Offset = new Vector3(0f, G(p), 0f);
                 bool small = r < 4f;
-                _batch.Cylinder(new Vector3(p.X, small ? .04f : .035f, p.Z), new Vector3(r * 2f, .01f, r * 2f), small ? new Color(74, 84, 70) : LitGround, 0f, .55f);
+                _batch.Cylinder(new Vector3(p.X, small ? .04f : .035f, p.Z), new Vector3(r * 2f, .01f, r * 2f), small ? new Color(150, 160, 112) : LitGround, 0f, small ? .4f : .5f, .25f);
             }
             _batch.Offset = Vector3.Zero;
         }
@@ -715,6 +778,36 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
         }
 
         /// <summary>A cable lying on the terrain between two points (follows the ground in short pieces).</summary>
+        /// <summary>Puddles (shrink while soaked), buried spots (a soil mound with a twig marker), the sprinkler and the hose / roots decks.</summary>
+        private void DrawRound4Sites(World world)
+        {
+            _batch.Offset = Vector3.Zero;
+            foreach (var e in world.Query<PuddleComponent>())
+            {
+                var pd = world.GetComponent<PuddleComponent>(e);
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                if (site.Done) continue;
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                float r = pd.Radius * (1f - site.Progress * .85f);
+                float shimmer = MathF.Sin(_time * 2f + e.Id) * .04f;
+                _batch.Cylinder(new Vector3(p.X, p.Y + .05f, p.Z), new Vector3(r * 2f, .04f, r * 1.7f), new Color(96, 156, 210), 0f, .78f, .15f + shimmer);
+                _batch.Cylinder(new Vector3(p.X + r * .2f, p.Y + .07f, p.Z - r * .15f), new Vector3(r * .7f, .02f, r * .5f), new Color(190, 226, 250), 0f, .5f, .4f);
+            }
+            foreach (var e in world.Query<BuriedComponent>())
+            {
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                bool dark = Dark(world, p);
+                float shake = site.Workers > 0 ? MathF.Sin(_time * 30f) * .04f : 0f;
+                _batch.Sphere(new Vector3(p.X + shake, p.Y + .05f, p.Z), new Vector3(1.3f, .45f, 1.1f) * (1f - site.Progress * .4f), Shade(new Color(110, 82, 56), dark));
+                // A crossed twig marker so it reads as "dig here".
+                var top = new Vector3(p.X, p.Y + .35f, p.Z);
+                _batch.Segment(top + new Vector3(-.25f, 0f, -.25f), top + new Vector3(.25f, .35f, .25f), .05f, Shade(new Color(150, 110, 70), dark));
+                _batch.Segment(top + new Vector3(.25f, 0f, -.25f), top + new Vector3(-.25f, .35f, .25f), .05f, Shade(new Color(150, 110, 70), dark));
+            }
+            DrawSprinklers(world);
+        }
+
         private void CableOnGround(Vector3 a, Vector3 b, Color color)
         {
             int n = Math.Max(1, (int)(Vector3.Distance(a, b) / 1.5f));
@@ -1254,6 +1347,98 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             }
         }
 
+        private void DrawSprinklers(World world)
+        {
+            foreach (var e in world.Query<SprinklerComponent>())
+            {
+                var s = world.GetComponent<SprinklerComponent>(e);
+                var cycle = world.GetComponent<Hazard3D.Components.TimedCycleComponent>(e);
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                // Post, spinning head, and a tell: drips before it turns on.
+                _batch.Cylinder(p + new Vector3(0f, .5f, 0f), new Vector3(.25f, 1f, .25f), new Color(70, 120, 70));
+                float spin = cycle.Active ? _time * 9f : _time * .3f;
+                var head = p + new Vector3(0f, 1.05f, 0f);
+                _batch.Cylinder(head, new Vector3(.55f, .18f, .55f), new Color(200, 196, 180));
+                for (int k = 0; k < 2; k++)
+                {
+                    float a = spin + k * MathF.PI;
+                    _batch.Segment(head, head + new Vector3(MathF.Cos(a) * .6f, .15f, MathF.Sin(a) * .6f), .06f, new Color(214, 170, 70));
+                }
+                if (cycle.Warning)
+                    _batch.Sphere(head + new Vector3(0f, .3f + MathF.Abs(MathF.Sin(_time * 12f)) * .2f, 0f), new Vector3(.18f), new Color(150, 200, 255), 0f, .8f, .6f);
+                if (cycle.Active)
+                {
+                    // The spray: translucent arcs out to the radius, and wet ground.
+                    _batch.Cylinder(new Vector3(p.X, G(p) + .05f, p.Z), new Vector3(s.Radius * 2f, .02f, s.Radius * 2f), new Color(130, 180, 230), 0f, .28f, .2f);
+                    for (int k = 0; k < 10; k++)
+                    {
+                        float a = spin * .35f + k * MathHelper.TwoPi / 10f;
+                        for (int i = 1; i <= 5; i++)
+                        {
+                            float f = i / 5f;
+                            var at = head + new Vector3(MathF.Cos(a) * s.Radius * f, MathF.Sin(f * MathF.PI) * 1.6f - f * .8f, MathF.Sin(a) * s.Radius * f);
+                            _batch.Sphere(at, new Vector3(.22f), new Color(190, 225, 255), 0f, .55f, .5f);
+                        }
+                    }
+                }
+            }
+            foreach (var e in world.Query<Data.ValveComponent>())
+            {
+                var p = world.GetComponent<Transform3DComponent>(e).Position;
+                var site = world.GetComponent<WorkSiteComponent>(e);
+                _batch.Cylinder(new Vector3(p.X, p.Y + .06f, p.Z), new Vector3(2.6f, .12f, 2.6f), site.Held ? new Color(120, 200, 120) : new Color(150, 150, 160));
+                // A red valve wheel on a pipe stub that turns while held.
+                var hub = p + new Vector3(0f, .9f, 0f);
+                _batch.Cylinder(p + new Vector3(0f, .45f, 0f), new Vector3(.18f, .9f, .18f), new Color(120, 120, 130));
+                float turn = site.Held ? _time * 3f : 0f;
+                for (int k = 0; k < 4; k++)
+                {
+                    float a = turn + k * MathHelper.PiOver2;
+                    _batch.Segment(hub, hub + new Vector3(MathF.Cos(a) * .55f, 0f, MathF.Sin(a) * .55f), .07f, new Color(200, 50, 40));
+                }
+                _batch.Cylinder(hub, new Vector3(1.15f, .1f, 1.15f), new Color(200, 50, 40), 0f, 1f, .1f);
+                // Weight readout pips: how much weight is on it (whole pips, no ring).
+                int need = (int)MathF.Ceiling(site.PressNeeded), have = (int)MathF.Floor(site.Pressing);
+                for (int i = 0; i < need; i++)
+                {
+                    float x = (i - (need - 1) / 2f) * .32f;
+                    _batch.Cube(hub + new Vector3(x, .7f, 0f), new Vector3(.22f), i < have ? new Color(255, 220, 90) : new Color(70, 70, 80), 0f, 1f, i < have ? .6f : 0f);
+                }
+            }
+            // The hose: a coil by the hook until the nozzle arrives, then a green bridge to the island.
+            var terrain = TerrainGround.For(world);
+            var hose = terrain?.Deck(GardenMap.HoseDeck);
+            if (hose != null)
+            {
+                var hook = GardenMap.HoseHook;
+                var hp = new Vector3(hook.X, G(hook), hook.Z);
+                _batch.Cylinder(hp + new Vector3(0f, .6f, 0f), new Vector3(.2f, 1.2f, .2f), new Color(110, 110, 120));
+                if (hose.Enabled)
+                {
+                    float z = (hose.Min.Y + hose.Max.Y) / 2f;
+                    for (float x = hose.Min.X; x < hose.Max.X; x += .5f)
+                    {
+                        float y = hose.Height - .05f + MathF.Sin(x * 1.7f) * .03f;
+                        _batch.Segment(new Vector3(x, y, z - .35f), new Vector3(x + .55f, y, z - .35f), .32f, new Color(70, 150, 70));
+                        _batch.Segment(new Vector3(x, y, z + .35f), new Vector3(x + .55f, y, z + .35f), .32f, new Color(60, 136, 62));
+                    }
+                }
+                else
+                    for (int k = 0; k < 3; k++)
+                        _batch.Cylinder(hp + new Vector3(-1.4f, .15f + k * .28f, .8f), new Vector3(1.6f - k * .2f, .25f, 1.6f - k * .2f), new Color(70, 150, 70));
+            }
+            // Compost steam (soft puffs rising from the heap).
+            var top = new Vector3(GardenMap.CompostTop.X, 0f, GardenMap.CompostTop.Y);
+            top.Y = G(top);
+            for (int k = 0; k < 5; k++)
+            {
+                float t = (_time * .25f + k / 5f) % 1f;
+                float a = k * 2.1f;
+                var at = top + new Vector3(MathF.Cos(a) * 2.5f, .5f + t * 4f, MathF.Sin(a) * 2.5f);
+                _batch.Sphere(at, new Vector3(.8f + t * 1.4f), new Color(230, 230, 220), 0f, .22f * (1f - t), .3f);
+            }
+        }
+
         // ------------------------------------------------------------------ cursor
 
         private void DrawCursor(World world)
@@ -1272,12 +1457,22 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 if (leader.Whistling)
                     Ring(cursor, MathF.Max(.4f, leader.WhistleRadius), 28, new Color(255, 96, 60), -_time * 2f, .22f);
 
+                // Aimed target (snap or lock): a marker on it, and the arc lands on it.
+                Vector3 aim = cursor;
+                bool locked = false;
+                foreach (var ce in world.Query<ThirdPersonRigComponent>()) locked = world.GetComponent<ThirdPersonRigComponent>(ce).LockTargetId >= 0;
+                if (leader.HasThrowTarget && world.TryGetEntity(leader.ThrowTargetId, out var aimed) && world.TryGetComponent<Transform3DComponent>(aimed, out var at))
+                {
+                    aim = SquadCommandSystem.LandingSpot(world, aimed, at.Position, kp);
+                    DrawTargetMarker(world, aimed, at.Position, locked ? new Color(255, 236, 120) : ringColor, locked);
+                }
+
                 // Throw arc preview: dots on the path to the landing point.
                 if (leader.FollowerCount > 0 && leader.SelectedKind >= 0)
                 {
                     var abilities = GardenKinds.Of(leader.SelectedKind).Abilities;
                     var start = kp + new Vector3(0f, .9f, 0f);
-                    var land = SquadCommandSystem.ClampThrow(kp, cursor, leader.ThrowRange * abilities.ThrowRangeScale);
+                    var land = SquadCommandSystem.ClampThrow(kp, aim, leader.ThrowRange * abilities.ThrowRangeScale);
                     land.Y = SquadRules.RestHeight(abilities) + G(land);
                     var v = SquadCommandSystem.LaunchVelocity(start, land, abilities.ThrowAirTime);
                     float time = SquadRules.DistanceXZ(start, land) / MathF.Max(.01f, new Vector2(v.X, v.Z).Length());
@@ -1290,6 +1485,34 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                     Ring(land, .3f, 6, ringColor, 0f, .08f, .8f);
                 }
             }
+        }
+
+        /// <summary>Marks the throw target: four corner brackets on the ground round it and a pip bobbing over it (bigger when locked).</summary>
+        private void DrawTargetMarker(World world, Entity target, Vector3 p, Color color, bool locked)
+        {
+            float radius = .6f, height = 1f;
+            if (world.TryGetComponent<SwarmTargetComponent>(target, out var st)) { radius = st.Radius; height = st.Radius * 1.4f + (p.Y - G(p)); }
+            else if (world.TryGetComponent<CarryableComponent>(target, out var c)) { radius = c.Radius; height = c.Radius * 1.3f + .3f; }
+            else if (world.TryGetComponent<ECS_Base.Mechanics.Navigation.Components.GroundBlockerComponent>(target, out var b) && b.Active) { radius = MathF.Max(b.Half.X, b.Half.Y); height = 2.4f; }
+            else if (world.TryGetComponent<WorkSiteComponent>(target, out var site)) { radius = site.Radius * .8f; height = 1.2f; }
+            float r = radius + .35f + MathF.Sin(_time * 6f) * .06f;
+            float spin = _time * (locked ? 1.6f : .8f);
+            for (int i = 0; i < 4; i++)
+            {
+                float a = spin + i * MathHelper.PiOver2;
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    var p0 = new Vector3(p.X + MathF.Cos(a) * r, 0f, p.Z + MathF.Sin(a) * r);
+                    var p1 = new Vector3(p.X + MathF.Cos(a + k * .35f) * r, 0f, p.Z + MathF.Sin(a + k * .35f) * r);
+                    p0.Y = G(p0) + .1f; p1.Y = G(p1) + .1f;
+                    _batch.Segment(p0, p1, locked ? .2f : .14f, color, 1f, .9f);
+                }
+            }
+            float top = G(p) + height + .45f + MathF.Abs(MathF.Sin(_time * 4f)) * .2f;
+            var tip = new Vector3(p.X, top, p.Z);
+            float s = locked ? .3f : .22f;
+            _batch.Cube(tip, new Vector3(s, s * .6f, s), color, MathHelper.PiOver4, 1f, .9f);
+            _batch.Cube(tip + new Vector3(0f, s * .9f, 0f), new Vector3(s * .5f, s * .9f, s * .5f), color, MathHelper.PiOver4, 1f, .9f);
         }
 
         private void Ring(Vector3 center, float radius, int segments, Color color, float phase, float thickness, float alpha = 1f)

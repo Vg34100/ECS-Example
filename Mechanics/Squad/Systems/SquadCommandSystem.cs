@@ -123,12 +123,20 @@ namespace ECS_Base.Mechanics.Squad.Systems
                     var abilities = world.GetComponent<SquadAbilitiesComponent>(e);
                     var t = world.GetComponent<Transform3DComponent>(e);
                     Vector3 start = leaderPos + new Vector3(0f, .9f, 0f);
-                    Vector3 target = ClampThrow(leaderPos, leader.Cursor, leader.ThrowRange * (abilities.ThrowRangeScale <= 0f ? 1f : abilities.ThrowRangeScale));
+                    int intended = -1;
+                    Vector3 aim = leader.Cursor;
+                    if (leader.HasThrowTarget && world.TryGetEntity(leader.ThrowTargetId, out var aimed) && world.TryGetComponent<Transform3DComponent>(aimed, out var at))
+                    {
+                        intended = aimed.Id;
+                        aim = LandingSpot(world, aimed, at.Position, leaderPos);
+                    }
+                    Vector3 target = ClampThrow(leaderPos, aim, leader.ThrowRange * (abilities.ThrowRangeScale <= 0f ? 1f : abilities.ThrowRangeScale));
                     target.Y = SquadRules.RestHeight(abilities) + Terrain3D.Data.TerrainGround.Height(world, target);
                     m.State = SquadState.Thrown;
                     m.Job = SquadJob.None;
                     m.TargetId = -1;
                     m.StateTime = 0f;
+                    m.IntendedTargetId = intended;
                     m.Velocity = LaunchVelocity(start, target, abilities.ThrowAirTime <= 0f ? 1f : abilities.ThrowAirTime);
                     t.Position = start;
                     world.AddComponent(e, m);
@@ -166,6 +174,21 @@ namespace ECS_Base.Mechanics.Squad.Systems
             }
 
             leader.FollowerCount = members.Count(x => x.M.State == SquadState.Following);
+        }
+
+        /// <summary>
+        /// Where a throw aimed at <paramref name="target"/> comes down: on a creature's body, at the near edge of loot and of
+        /// work sites (walls stand inside their own blockers, so the arc would bonk off their middle).
+        /// </summary>
+        public static Vector3 LandingSpot(World world, Entity target, Vector3 targetPos, Vector3 from)
+        {
+            float edge = 0f;
+            if (world.TryGetComponent<CarryableComponent>(target, out var c)) edge = c.Radius * .7f;
+            else if (world.TryGetComponent<WorkSiteComponent>(target, out var site)) edge = site.Type == WorkSiteType.Press ? 0f : site.Radius * .75f;
+            Vector3 d = new Vector3(from.X - targetPos.X, 0f, from.Z - targetPos.Z);
+            float len = d.Length();
+            if (edge <= 0f || len < 1e-3f) return targetPos;
+            return targetPos + d / len * MathF.Min(edge, len * .9f);
         }
 
         /// <summary>The landing point: the cursor, pulled in to the throw range.</summary>

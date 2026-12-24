@@ -32,8 +32,11 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// throws them at loot, walls, plates and creatures, and gets everyone home before dusk. Every day is its own world
     /// (rebuilt from the save); the session object carries the save, settings and banners across rebuilds.
     /// </summary>
-    public class GardenCrewConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable
+    public class GardenCrewConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, ECS_Base.Mechanics.MapExport.Data.IMapExportable
     {
+        /// <summary>Headless whole-garden map (<c>--export-map &lt;dir&gt;</c>).</summary>
+        public string[] ExportMap(string directory) => ECS_Base.Mechanics.GardenCrew.Presentation.GardenMapExport.Export(directory);
+
         private readonly GardenSession _session = new GardenSession();
         private Game1 _game;
         private bool _booted;
@@ -76,13 +79,17 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadCarrySystem(suspended));
             systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadWorkSiteSystem(suspended));
             systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadAttackSystem(suspended));
+            systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadRangedSystem(suspended));
+            systemManager.AddSystem(new ECS_Base.Mechanics.Hazard3D.Systems.TimedCycleSystem(suspended));
             var combat = new GardenCombatSystem(_session);
             systemManager.AddSystem(new CreatureBrainSystem(combat, suspended));
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new GroundNavigationSystem(GardenRules.BoundsMin, GardenRules.BoundsMax, suspended));
             systemManager.AddSystem(combat);
             systemManager.AddSystem(new GardenWorldSystem(_session));
-            systemManager.AddSystem(new GardenNestSystem(_session));
+            var nestSystem = new GardenNestSystem(_session);
+            systemManager.AddSystem(nestSystem);
+            systemManager.AddSystem(new GardenGoalsSystem(_session, nestSystem));
             systemManager.AddSystem(new DayClockSystem(suspended));
             systemManager.AddSystem(new GardenDaySystem(_session));
             systemManager.AddSystem(new TutorialSequenceSystem(tutorialSteps, suspended, null, (w, skipped) =>
@@ -157,6 +164,19 @@ namespace ECS_Base.GameConfigs.Prototypes
                             world.AddComponent(ce, clock);
                         }
                     if (sc.KeeperAt.HasValue && built.Keeper != null) MoveKeeperAndSquad(world, built.Keeper, sc.KeeperAt.Value);
+                    if (sc.Lab == "aim" && built.Keeper != null)
+                    {
+                        GardenLab.SpawnAim(world, built.Keeper, sc.CameraYaw ?? 0f);
+                        _session.Banners.Clear();
+                        _session.QuietBanners = new System.Collections.Generic.HashSet<string>();
+                    }
+                    if ((sc.Lab == "helpers" || sc.Lab == "lineup") && built.Keeper != null)
+                    {
+                        GardenLab.Lineup = sc.Lab == "lineup";
+                        GardenLab.Spawn(world, _session.Progress, built.Keeper, sc.CameraYaw ?? 0f);
+                        _session.Banners.Clear();
+                        _session.QuietBanners = new System.Collections.Generic.HashSet<string> { "PUDDLE SOAKED UP", "DUG UP", "HATCHED" };
+                    }
                     if (sc.Lineup && built.Keeper != null)
                         GardenLineup.Spawn(world, world.GetComponent<Transform3DComponent>(built.Keeper).Position, sc.CameraYaw ?? 0f);
                     if (sc.PieceNear)
@@ -178,6 +198,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 if (_session.Progress.Day == 1 && !_session.Settings.TutorialDone && !sc.TutorialOff)
                     TutorialSequenceSystem.Start(world);
                 _session.Banner($"DAY {_session.Progress.Day}", DayIntro(), new Color(255, 244, 210), 4f);
+                GardenNest.Teach(_session);
             }
             else if (screen == GardenScreen.Title && built.Camera != null)
             {

@@ -297,48 +297,47 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
 
         private void NestPanel(World world, ShellMenuInput input)
         {
-            var kinds = Enumerable.Range(0, GardenKinds.Count).Where(k => _session.Progress.IsUnlocked((HelperKind)k)).ToList();
+            var rows = GardenNest.Rows(_session.Progress);
             foreach (var e in world.Query<GardenFlowComponent>().ToList())
             {
                 var f = world.GetComponent<GardenFlowComponent>(e);
-                if (kinds.Count == 0 || input.Back || input.Confirm || _reader.PausePressed) { GardenFlow.Set(world, GardenScreen.Playing); return; }
-                if (input.Up) f.PanelRow = (f.PanelRow + kinds.Count - 1) % kinds.Count;
-                if (input.Down) f.PanelRow = (f.PanelRow + 1) % kinds.Count;
-                f.PanelRow = Math.Clamp(f.PanelRow, 0, kinds.Count - 1);
-                int kind = kinds[f.PanelRow];
-                if (input.Right) TakeOut(world, kind);
-                if (input.Left) PutBack(world, kind);
+                if (input.Back || _reader.PausePressed) { Close(); return; }
+                if (input.Up) { f.PanelRow = (f.PanelRow + rows.Count - 1) % rows.Count; GardenSounds.Play(GardenSfx.UiMove, .5f); }
+                if (input.Down) { f.PanelRow = (f.PanelRow + 1) % rows.Count; GardenSounds.Play(GardenSfx.UiMove, .5f); }
+                f.PanelRow = Math.Clamp(f.PanelRow, 0, rows.Count - 1);
+                var row = rows[f.PanelRow];
                 world.AddComponent(e, f);
+                switch (row.Kind)
+                {
+                    case GardenNestRowKind.Helper:
+                        if (input.Right) TakeOut(world, row.Helper);
+                        if (input.Left) PutBack(world, row.Helper);
+                        if (input.Confirm && GardenNest.CallOut(world, _session.Progress, row.Helper, GardenNest.CallOutBatch) > 0) GardenSounds.Play(GardenSfx.Pull, .7f);
+                        break;
+                    case GardenNestRowKind.SendSquadIn:
+                        if (input.Confirm && GardenNest.SendIn(world, _session.Progress, -1, int.MaxValue) > 0) GardenSounds.Play(GardenSfx.UiBack, .6f);
+                        break;
+                    case GardenNestRowKind.Close:
+                        if (input.Confirm) { Close(); return; }
+                        break;
+                }
+            }
+
+            void Close()
+            {
+                GardenFlow.Set(world, GardenScreen.Playing);
+                GardenSounds.Play(GardenSfx.UiBack, .5f);
             }
         }
 
         public void TakeOut(World world, int kind)
         {
-            if (_session.Progress.Stored[kind] <= 0) return;
-            var keeper = world.Query<KeeperComponent>().FirstOrDefault();
-            if (keeper == null) return;
-            if (SquadRules.CountFollowers(world, keeper.Id) >= GardenRules.MaxFollowers) return;
-            if (world.GetComponentCount<SquadMemberComponent>() >= GardenRules.FieldCap) return;
-            _session.Progress.Stored[kind]--;
-            var at = GardenRules.NestPosition + new Vector3(0f, 0f, 1.3f);
-            GardenLayout.SpawnHelper(world, keeper.Id, (HelperKind)kind, at, SquadState.Following);
-            GardenSounds.Play(GardenSfx.Pull, .5f);
+            if (GardenNest.CallOut(world, _session.Progress, kind, 1) > 0) GardenSounds.Play(GardenSfx.Pull, .5f);
         }
 
         public void PutBack(World world, int kind)
         {
-            var keeper = world.Query<KeeperComponent>().FirstOrDefault();
-            if (keeper == null) return;
-            Entity pick = null;
-            foreach (var e in world.Query<SquadMemberComponent>())
-            {
-                var m = world.GetComponent<SquadMemberComponent>(e);
-                if (m.LeaderId == keeper.Id && m.Kind == kind && m.State == SquadState.Following) { pick = e; break; }
-            }
-            if (pick == null) return;
-            world.RemoveEntity(pick);
-            _session.Progress.Stored[kind]++;
-            GardenSounds.Play(GardenSfx.UiBack, .5f);
+            if (GardenNest.SendIn(world, _session.Progress, kind, 1) > 0) GardenSounds.Play(GardenSfx.UiBack, .5f);
         }
 
         // ------------------------------------------------------------------ day end

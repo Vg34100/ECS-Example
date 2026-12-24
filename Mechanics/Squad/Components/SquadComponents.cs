@@ -22,6 +22,12 @@ namespace ECS_Base.Mechanics.Squad.Components
         Fly = 32,
         /// <summary>Hits hard enough to hurt armored targets fully.</summary>
         Heavy = 64,
+        /// <summary>Can strike targets in the air (a ranger's shot), not only fliers.</summary>
+        Reach = 128,
+        /// <summary>Soaks up water (puddle work sites).</summary>
+        Soak = 256,
+        /// <summary>Digs up buried things (dig work sites).</summary>
+        Dig = 512,
     }
 
     /// <summary>
@@ -43,6 +49,12 @@ namespace ECS_Base.Mechanics.Squad.Components
         public float ThrowReach;
         public Vector3 Cursor;
         public int SelectedKind;
+        /// <summary>
+        /// Aimed throw: when <see cref="HasThrowTarget"/>, throws land on this entity (lock-on / aim assist) and the thrown
+        /// member takes that job when it lands. The game writes it every frame with the cursor.
+        /// </summary>
+        public bool HasThrowTarget;
+        public int ThrowTargetId;
 
         // Commands (set by the game each frame).
         public bool ThrowRequested;
@@ -94,6 +106,8 @@ namespace ECS_Base.Mechanics.Squad.Components
         public int RetargetId;
         /// <summary>Where a dismissed / idle member stands.</summary>
         public Vector3 IdleSpot;
+        /// <summary>The target a throw was aimed at (-1 = none): the member takes that job when it lands.</summary>
+        public int IntendedTargetId;
 
         public SquadMemberComponent(int leaderId, int kind, SquadState state)
         {
@@ -112,6 +126,7 @@ namespace ECS_Base.Mechanics.Squad.Components
             NavVersion = -1;
             RetargetId = -1;
             IdleSpot = Vector3.Zero;
+            IntendedTargetId = -1;
         }
     }
 
@@ -131,6 +146,8 @@ namespace ECS_Base.Mechanics.Squad.Components
         public float ThrowRangeScale;
         /// <summary>Flight time scale (fliers float longer and higher).</summary>
         public float ThrowAirTime;
+        /// <summary>Only grips loot whose <see cref="CarryableComponent.Requires"/> it meets (fliers that carry only airy things).</summary>
+        public bool CarryOnlyMatching;
 
         public readonly bool Can(SquadAbility ability) => (Abilities & ability) == ability;
     }
@@ -151,6 +168,8 @@ namespace ECS_Base.Mechanics.Squad.Components
         public float RestHeight;
         /// <summary>The game can freeze carrying (darkness, a closed gate...).</summary>
         public bool Stalled;
+        /// <summary>Ability a member needs to grip it (None = anyone who can carry).</summary>
+        public SquadAbility Requires;
 
         // Readouts (written by the carry system).
         public float Strength;
@@ -173,6 +192,7 @@ namespace ECS_Base.Mechanics.Squad.Components
             CarryHeight = .55f;
             RestHeight = radius * .6f;
             Stalled = false;
+            Requires = SquadAbility.None;
             Strength = 0f;
             Carriers = 0;
             Moving = false;
@@ -248,7 +268,7 @@ namespace ECS_Base.Mechanics.Squad.Components
         public float ShakeTimer;
         /// <summary>Wind-up before a shake (a visible tell).</summary>
         public float ShakeWindup;
-        /// <summary>Above this height only <see cref="SquadAbility.Fly"/> members can latch.</summary>
+        /// <summary>Above this height only <see cref="SquadAbility.Fly"/> members can latch (and <see cref="SquadAbility.Reach"/> members hit).</summary>
         public float AirborneHeight;
 
         // Readouts.
@@ -278,7 +298,7 @@ namespace ECS_Base.Mechanics.Squad.Components
         public SquadMemberLostComponent(int byId) { ById = byId; }
     }
 
-    public enum SquadEventType { Thrown, Landed, Joined, Whistled, Dismissed, JobStarted, Lifted, Delivered, SiteDone, Latched, ShakenOff, Lost, Swapped }
+    public enum SquadEventType { Thrown, Landed, Joined, Whistled, Dismissed, JobStarted, Lifted, Delivered, SiteDone, Latched, ShakenOff, Lost, Swapped, RangedHit }
 
     /// <summary>One-frame event entity (feedback, tutorial counters, tests). Cleared at the start of the next squad update.</summary>
     public struct SquadEventComponent

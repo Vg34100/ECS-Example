@@ -56,12 +56,13 @@ namespace ECS_Base.Mechanics.Squad.Systems
                         Drop(world, e, ref m, mt, -1);
                         continue;
                     }
-                    if (airborne && !a.Can(SquadAbility.Fly))
+                    if (airborne && !a.Can(SquadAbility.Fly) && !a.Can(SquadAbility.Reach))
                     {
                         Drop(world, e, ref m, mt, targetEntity.Id);
                         continue;
                     }
                     if (!m.Arrived) continue;
+                    if (world.HasComponent<SquadRangedComponent>(e)) continue; // shoots from range (SquadRangedSystem)
                     latched++;
                     float mult = a.Can(SquadAbility.Heavy) || target.LightHitMultiplier <= 0f ? 1f : target.LightHitMultiplier;
                     damage += a.AttackDamagePerSecond * mult * deltaTime;
@@ -90,7 +91,7 @@ namespace ECS_Base.Mechanics.Squad.Systems
                         foreach (var e in attackers)
                         {
                             var m = world.GetComponent<SquadMemberComponent>(e);
-                            if (!m.Arrived || m.State != SquadState.Working) continue;
+                            if (!m.Arrived || m.State != SquadState.Working || world.HasComponent<SquadRangedComponent>(e)) continue;
                             var mt = world.GetComponent<Transform3DComponent>(e);
                             Vector3 outward = new Vector3(m.Anchor.X, 0f, m.Anchor.Z);
                             if (outward.LengthSquared() < 1e-4f) outward = Vector3.UnitX;

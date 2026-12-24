@@ -52,6 +52,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public const float CameraTurnSpeed = 2.2f;
         /// <summary>Lock-on reach (meters from the keeper) and how far the view leans toward the locked creature.</summary>
         public const float LockOnRange = 14f;
+        /// <summary>Aim assist: a throw snaps to a target whose body edge is this close to the cursor (mouse / pad stick).</summary>
+        /// <summary>Locked targets nearer than this don't swing the camera (round 4: a mite at your feet spun the view).</summary>
+        public const float LockNoSwingDistance = 4f;
+
+        public const float AimAssistRadius = 1.3f, AimAssistRadiusPad = 2.2f;
         public const float CameraClearance = .9f;
 
         /// <summary>Follow camera: swings behind the keeper while walking (fraction per second, delay, min speed, hold after Q/E).</summary>
@@ -64,6 +69,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
             rig.GroundClearance = CameraClearance;
             rig.LockFraming = .45f;
             rig.LockYawFollow = 1.6f;
+            rig.LockYawMinDistance = LockNoSwingDistance;
             rig.LockZoomPerMeter = .3f;
             rig.AutoFollowRate = CameraFollowRate;
             rig.AutoFollowDelay = CameraFollowDelay;
@@ -71,6 +77,21 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
             rig.AutoFollowManualHold = CameraFollowManualHold;
             return rig;
         }
+
+        /// <summary>Leaf scouts mark buried spots and treasures within this distance on the map.</summary>
+        public const float ScoutMarkRadius = 9f;
+
+        /// <summary>A glow spore lights the ground round itself (so it can be found, and carried, in the dark).</summary>
+        public const float SporeLightRadius = 2.2f;
+
+        /// <summary>The sprinkler: seconds on / off, how hard it throws light helpers, weight that holds its valve down.</summary>
+        /// <summary>How dark unlit dark ground is drawn (round 3 was .9: the shed read as a flat navy sheet).</summary>
+        public const float DarkVeilAlpha = .66f;
+
+        /// <summary>Carrier cocoons for finishing all three of today's goals.</summary>
+        public const int GoalReward = 4;
+
+        public const float SprinklerOn = 3.5f, SprinklerOff = 3f, SprinklerKnock = 6f, ValveWeight = 6f;
 
         /// <summary>Cocoons a delivered loot value hatches (value 1 = 1 cocoon).</summary>
         public static int CocoonsFor(int value) => value;

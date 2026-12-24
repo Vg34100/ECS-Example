@@ -60,13 +60,21 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public string CapturingAction;
         /// <summary>Seconds since the session began (title animation).</summary>
         public float Clock;
+        /// <summary>TODAY goals (picked at the start of the day by GardenGoalsSystem; not saved).</summary>
+        public List<Systems.GardenGoal> TodayGoals;
+        public int TodayGoalsDay = -1;
+        public bool TodayRewarded;
 
         public void Banner(string title, string body, Color color, float time = 4f)
         {
+            if (QuietBanners != null && !QuietBanners.Contains(title)) return;
             Banners.RemoveAll(b => b.Title == title);
             Banners.Add(new GardenBanner { Title = title, Body = body, Color = color, Time = time });
             if (Banners.Count > 3) Banners.RemoveAt(0);
         }
+
+        /// <summary>Footage (lab): only these banner titles show (null = all).</summary>
+        public System.Collections.Generic.HashSet<string> QuietBanners;
 
         /// <summary>True the first time <paramref name="key"/> is seen this session (one-shot callouts).</summary>
         public bool FirstTime(string key) => SeenThisSession.Add(key);
@@ -107,6 +115,8 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public bool Lineup;
         /// <summary>lookcycle:N - footage: OFF, LIGHT, MEDIUM, HEAVY for N seconds each, round and round (same shot, every look).</summary>
         public float LookCycle;
+        /// <summary>lab:helpers - the helper lab: all six types in a row and one job each (round-4 helpers act here).</summary>
+        public string Lab;
         public string Raw = string.Empty;
         public bool Applied;
         public int AppliedDay;
@@ -135,6 +145,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                             if (k == "all") s.UnlockMask = 7;
                             else if (k == "golem") s.UnlockMask |= 2;
                             else if (k == "fairy") s.UnlockMask |= 4;
+                            else if (k == "ranger" || k == "red") s.UnlockMask |= 8;
+                            else if (k == "cotton") s.UnlockMask |= 16;
+                            else if (k == "scout") s.UnlockMask |= 32;
+                            else if (k == "six") s.UnlockMask = 63;
                         }
                         break;
                     case "flags":
@@ -147,6 +161,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                                 case "nook": s.Flags.Add(GardenFlag.NookWallBroken); break;
                                 case "dialroom": s.Flags.Add(GardenFlag.DialRoomWallBroken); break;
                                 case "boss": s.Flags.Add(GardenFlag.BossDefeated); break;
+                                case "stem": s.Flags.Add(GardenFlag.FallenStemBroken); break;
+                                case "lattice": s.Flags.Add(GardenFlag.LatticeBroken); break;
+                                case "roots": s.Flags.Add(GardenFlag.RootKnotBroken); break;
+                                case "hose": s.Flags.Add(GardenFlag.HoseBuilt); break;
+                                case "decklanterns": s.Flags.Add(GardenFlag.Lantern5); s.Flags.Add(GardenFlag.Lantern6); s.Flags.Add(GardenFlag.Lantern7); break;
                                 case "lanterns":
                                     s.Flags.Add(GardenFlag.Lantern0); s.Flags.Add(GardenFlag.Lantern1); s.Flags.Add(GardenFlag.Lantern2);
                                     s.Flags.Add(GardenFlag.Lantern3); s.Flags.Add(GardenFlag.Lantern4);
@@ -169,6 +188,15 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                     case "look": if (GardenLook.TryParse(value, out var look)) s.Look = look; break;
                     case "lineup": s.Lineup = true; s.SkipTitle = true; break;
                     case "lookcycle": s.LookCycle = F(value, 3f); break;
+                    case "lab":
+                        s.Lab = string.IsNullOrEmpty(value) ? "helpers" : value.ToLowerInvariant();
+                        s.SkipTitle = true;
+                        s.TutorialOff = true;
+                        s.Fresh = true;
+                        s.Squad ??= new int[GardenKinds.Count];
+                        if (!s.KeeperAt.HasValue) s.KeeperAt = new Vector3(-20f, 0f, -4f);
+                        if (s.CameraZoom < 0) s.CameraZoom = 0;
+                        break;
                 }
             }
             return s;
