@@ -362,7 +362,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 bool selected = leader.SelectedKind == k;
                 if (selected) Fill(new Rectangle(r.X + 6, y - 2, r.Width - 12, rowH - 2), GardenKinds.ColorOf(k) * .22f);
                 Fill(new Rectangle(r.X + 12, y + 5, 14, 14), GardenKinds.ColorOf(k));
-                Text(GardenKinds.Of(k).Name, r.X + 34, y + 2, selected ? Ink : Dim, .72f);
+                // Long names (COTTON HELPER) shrink to fit before the SQUAD column.
+                string name = GardenKinds.Of(k).Name;
+                float ns = .72f;
+                while (ns > .5f && Measure(name, ns).X > 108) ns -= .02f;
+                Text(name, r.X + 34, y + 2 + (int)((.72f - ns) * 14), selected ? Ink : Dim, ns);
                 Text(squad[k].ToString(), r.X + 150, y + 2, Ink, .8f);
                 Text(field[k].ToString(), r.X + 210, y + 2, Dim, .8f);
                 Text(_session.Progress.Stored[k].ToString(), r.X + 270, y + 2, Dim, .8f);

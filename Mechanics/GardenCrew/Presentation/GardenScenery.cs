@@ -246,7 +246,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                     float z = MathHelper.Lerp(deck.Min.Y - 1.5f, deck.Max.Y + 1.5f, i / 8f);
                     float y = MathF.Max(field.HeightAt(x, z), deck.Height - .15f + MathF.Sin(i / 8f * MathF.PI) * .25f);
                     var pt = new Vector3(x + MathF.Sin(i * 1.3f) * .2f, y, z);
-                    if (i > 0) b.Prism(prev, pt, .3f, .26f, 6, GardenAtlas.Bark, Color.White);
+                    if (i > 0) b.Prism(prev, pt, .36f, .3f, 6, GardenAtlas.Plank, Color.White); // plank brown: bark read as black bars at distance
                     prev = pt;
                 }
             }
