@@ -196,3 +196,27 @@ DayCycle, ThirdPersonRig lock-on, LowPolyBuilder/PartModel, Tutorial, ShellInput
 - `SquadAbility.Reach / Soak / Dig` flags and `Squad/Components/SquadRangedComponent` + `Squad/Systems/SquadRangedSystem`:
   attackers that stop at range and hit on an interval (they can hit airborne targets).
 - `Hazard3D/` timed hazard cycle (off / warning / on) component + system; the game decides what the hazard does.
+- `ThirdPersonRigComponent.LockYawMinDistance`: a locked target closer than this doesn't swing the camera round.
+- `GardenMapExport` uses the shared `MapExport` (CpuImage/PngWriter) + `TerrainMapImage`: `garden --export-map <dir>`.
+
+## As built (end of round 4)
+Built as planned, with these differences:
+- Dial pieces V and VI swapped places: V is UNDER THE DECK (heavy, 12), VI is on the POND ISLAND behind the hose.
+- The OLD TREE's roots are a second crossing over the ditch (root knot = Break site, opens the `roots` deck); no root hollow.
+- The SPRINKLER valve stands inside the spray, so only golems (Heavy, not knocked) can reach and hold it; while 6 weight
+  sits on it the cycle is held off. The hose hook is a Build site that needs the NOZZLE (weight 4) carried to it.
+- TODAY goals: an ordered list of 16 story goals + 2 daily ones; the first 3 open goals show top-left; all 3 done = 4
+  carrier cocoons at the nest.
+- NOT built: the FENCE-TOP PATH, the creature book, putting RED/COTTON/SCOUT in the garden (puddles and buried spots
+  exist only in `lab:helpers`).
+- Aiming: the ray picks the body it passes closest to the middle of (relative to size), so a seed beyond a plate wins;
+  press plates are low, small targets.
+
+## Day-by-day route (estimate from the layout and the bots, not a full human playthrough)
+1. Lawn, seeds to the nest, twig bridge, the HILL and DIAL PIECE I.
+2. ROCKERY: wake the golems, plates and walls, DIAL PIECE II; FLOWER BED fallen stem (golems), pollen.
+3. THE SHED: wild fairy buds, glow spores multiply fairies, lanterns, its treasures.
+4. IRONHORN (DIAL PIECE IV) and DIAL PIECE III in the shed; root knot opens the OLD TREE crossing (blue bead).
+5. UNDER THE DECK: break the lattice, fairies light lanterns 5-7, DIAL PIECE V home; COMPOST (bottle cap).
+6. SPRINKLER: golems hold the valve, carriers take the nozzle to the hook, the hose bridges to the island, DIAL PIECE VI.
+Optional: the 4 non-dial treasures, TODAY goals, a bigger crew before the IRONHORN.
