@@ -209,6 +209,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                     case TdMenus.Master: settings.Master = Step(settings.Master, step); break;
                     case TdMenus.Music: settings.Music = Step(settings.Music, step); break;
                     case TdMenus.Sfx: settings.Sfx = Step(settings.Sfx, step); break;
+                    case TdMenus.Fullscreen: ToggleFullscreen(settings); break;
                 }
                 TdSounds.Play(TdSounds.Menu);
                 TdSaveStore.SaveSettings();
@@ -217,9 +218,19 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             if (!input.Confirm) return;
             switch (item)
             {
+                case TdMenus.Fullscreen: ToggleFullscreen(settings); TdSounds.Play(TdSounds.Confirm); TdSaveStore.SaveSettings(); break;
                 case TdMenus.ControlsItem: session.Screen = TdScreen.Controls; session.SubIndex = 0; session.RebindAction = null; TdSounds.Play(TdSounds.Confirm); break;
                 case TdMenus.Back: CloseSettings(session); TdSounds.Play(TdSounds.Confirm); break;
             }
+        }
+
+        /// <summary>Switches the window mode (the config wires it to Game1.SetFullscreen; null in tests).</summary>
+        public static Action<bool> SetFullscreen;
+
+        private static void ToggleFullscreen(TdSettings settings)
+        {
+            settings.Fullscreen = !settings.Fullscreen;
+            SetFullscreen?.Invoke(settings.Fullscreen);
         }
 
         private static float Step(float value, int step) => MathF.Round(Math.Clamp(value + step * 0.1f, 0f, 1f) * 10f) / 10f;
@@ -324,7 +335,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
     {
         public const string Continue = "CONTINUE", NewGame = "NEW GAME", SettingsItem = "SETTINGS", Quit = "QUIT",
             Resume = "RESUME", MapItem = "MAP", QuitToTitle = "QUIT TO TITLE",
-            Master = "MASTER VOLUME", Music = "MUSIC", Sfx = "SOUND EFFECTS", ControlsItem = "CONTROLS", Back = "BACK",
+            Master = "MASTER VOLUME", Music = "MUSIC", Sfx = "SOUND EFFECTS", Fullscreen = "FULLSCREEN", ControlsItem = "CONTROLS", Back = "BACK",
             TryAgain = "TRY AGAIN";
         public const float EndingMinSeconds = 4f;
 
@@ -333,7 +344,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             : new[] { NewGame, SettingsItem, Quit };
 
         public static readonly IReadOnlyList<string> PauseItems = new[] { Resume, MapItem, SettingsItem, QuitToTitle };
-        public static readonly IReadOnlyList<string> SettingsItems = new[] { Master, Music, Sfx, ControlsItem, Back };
+        public static readonly IReadOnlyList<string> SettingsItems = new[] { Master, Music, Sfx, Fullscreen, ControlsItem, Back };
         public static readonly IReadOnlyList<string> DeadItems = new[] { TryAgain, QuitToTitle };
     }
 }

@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.GameShell.Presentation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -432,44 +433,26 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
 
         private void DrawMenuPanel(string title, IReadOnlyList<string> items, int index, string footer = null)
         {
-            _p.Rect(0, 0, W, H, new Color(0, 0, 0, 150));
-            float w = 460, h = 120 + items.Count * 52, x = (W - w) / 2f, y = (H - h) / 2f;
-            Panel(x, y, w, h);
-            TextCentered(title, W / 2f, y + 22, Gold, 1.8f);
-            for (int i = 0; i < items.Count; i++)
-            {
-                bool sel = i == index;
-                float iy = y + 90 + i * 52;
-                if (sel) _p.Rect(x + 30, iy - 6, w - 60, 42, new Color(255, 196, 90, 40));
-                TextCentered(items[i], W / 2f, iy, sel ? Focus : Dim, 1.3f);
-            }
-            if (footer != null) TextCentered(footer, W / 2f, y + h + 16, Paper, 1f);
+            var view = new ShellMenuView(title) { Selected = index, CenteredRows = true, Width = 460, Hint = footer };
+            foreach (var item in items) view.Add(ShellViewRow.Button(item));
+            ShellMenuRenderer.Draw(_batch, _font, TdShellSkin.Skin, view, _clock);
         }
 
         private void DrawSettings(TdSession session)
         {
-            _p.Rect(0, 0, W, H, new Color(0, 0, 0, 170));
             var st = TdSaveStore.Settings;
-            float w = 600, h = 400, x = (W - w) / 2f, y = (H - h) / 2f;
-            Panel(x, y, w, h);
-            TextCentered("SETTINGS", W / 2f, y + 22, Gold, 1.8f);
-            var items = TdMenus.SettingsItems;
-            for (int i = 0; i < items.Count; i++)
-            {
-                bool sel = i == session.SubIndex;
-                float iy = y + 96 + i * 56;
-                if (sel) _p.Rect(x + 24, iy - 8, w - 48, 44, new Color(255, 196, 90, 40));
-                Text(items[i], x + 48, iy, sel ? Focus : Dim, 1.2f);
-                float value = items[i] switch { TdMenus.Master => st.Master, TdMenus.Music => st.Music, TdMenus.Sfx => st.Sfx, _ => -1f };
-                if (value >= 0f)
+            var view = new ShellMenuView("SETTINGS") { Selected = session.SubIndex, Width = 600,
+                Hint = InputDeviceTracker.IsGamepad ? "LEFT / RIGHT  CHANGE      A  SELECT      B  BACK" : "LEFT / RIGHT  CHANGE      ENTER  SELECT      ESC  BACK" };
+            foreach (var item in TdMenus.SettingsItems)
+                view.Add(item switch
                 {
-                    // segmented bar (10 pips)
-                    for (int k = 0; k < 10; k++)
-                        _p.Rect(x + w - 48 - (10 - k) * 22, iy + 4, 16, 20, k < (int)MathF.Round(value * 10f) ? (sel ? Focus : Paper) : new Color(60, 56, 70));
-                }
-            }
-            string hint = InputDeviceTracker.IsGamepad ? "LEFT / RIGHT  CHANGE      B  BACK" : "LEFT / RIGHT  CHANGE      ESC  BACK";
-            TextCentered(hint, W / 2f, y + h - 40, Dim, 0.9f);
+                    TdMenus.Master => ShellViewRow.Slider(item, st.Master),
+                    TdMenus.Music => ShellViewRow.Slider(item, st.Music),
+                    TdMenus.Sfx => ShellViewRow.Slider(item, st.Sfx),
+                    TdMenus.Fullscreen => ShellViewRow.Toggle(item, st.Fullscreen),
+                    _ => ShellViewRow.Button(item),
+                });
+            ShellMenuRenderer.Draw(_batch, _font, TdShellSkin.Skin, view, _clock);
         }
 
         private void DrawControls(TdSession session)

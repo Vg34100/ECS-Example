@@ -1,3 +1,4 @@
+using ECS_Base.Mechanics.GameShell.Presentation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -324,17 +325,10 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         private void Menu(HikeGame game, string title, IReadOnlyList<string> items, int selected, float y = 220f)
         {
-            _s.Rect(0, 0, 1280, 720, new Color(0, 0, 0, 120));
-            float h = 90 + items.Count * 44;
-            Box(440, y - 30, 400, h);
-            Write(title, 640, y - 16, 2f, Accent, .5f);
-            for (int i = 0; i < items.Count; i++)
-            {
-                bool sel = i == selected;
-                if (sel) _s.Rect(460, y + 40 + i * 44, 360, 36, new Color(255, 196, 90, 50));
-                Write(items[i], 640, y + 46 + i * 44, 1.4f, sel ? Accent : Text, .5f);
-            }
-            Footer(game, Hint(game, "W S  CHOOSE    ENTER  SELECT    ESC  BACK", "D-PAD  CHOOSE    A  SELECT    B  BACK"));
+            var view = new ShellMenuView(title) { Selected = selected, CenteredRows = true, Width = 420, CenterY = y + 20 + items.Count * 22,
+                Hint = Hint(game, "W S  CHOOSE    ENTER  SELECT    ESC  BACK", "D-PAD  CHOOSE    A  SELECT    B  BACK") };
+            foreach (var item in items) view.Add(ShellViewRow.Button(item));
+            ShellMenuRenderer.Draw(_batch, _font, HikeShellSkin.Skin, view, game.ModeTime);
         }
 
         private void Footer(HikeGame game, string text) => Write(text, 640, 690, 1f, Dim, .5f);
@@ -357,26 +351,22 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         private void Settings(HikeGame game)
         {
-            if (game.SettingsReturn == HikeMode.Title) _s.Rect(0, 0, 1280, 720, new Color(10, 14, 22, 200));
-            else _s.Rect(0, 0, 1280, 720, new Color(0, 0, 0, 120));
-            Box(380, 150, 520, 420);
-            Write("SETTINGS", 640, 166, 2f, Accent, .5f);
-            var s = game.Settings;
+            var st = game.Settings;
+            var view = new ShellMenuView("SETTINGS") { Selected = game.MenuIndex, OverTitle = game.SettingsReturn == HikeMode.Title, CenterY = 380,
+                Hint = Hint(game, "W S  CHOOSE    A D  CHANGE    ENTER  SELECT    ESC  BACK", "D-PAD  CHOOSE / CHANGE    A  SELECT    B  BACK") };
             for (int i = 0; i < HikeFlowSystem.SettingsItems.Length; i++)
             {
-                float y = 236 + i * 50;
-                bool sel = i == game.MenuIndex;
-                if (sel) _s.Rect(400, y - 6, 480, 40, new Color(255, 196, 90, 50));
-                Write(HikeFlowSystem.SettingsItems[i], 420, y, 1.3f, sel ? Accent : Text);
-                float value = i == 0 ? s.Master : i == 1 ? s.Music : i == 2 ? s.Effects : -1f;
-                if (value >= 0f)
+                string label = HikeFlowSystem.SettingsItems[i];
+                view.Add(i switch
                 {
-                    for (int k = 0; k < 10; k++)
-                        _s.Rect(680 + k * 18, y + 4, 14, 20, k < MathF.Round(value * 10f) ? (sel ? Accent : Text) : new Color(70, 70, 80));
-                }
-                else if (i == 3) Write(s.Fullscreen ? "ON" : "OFF", 860, y, 1.3f, sel ? Accent : Text, 1f);
+                    0 => ShellViewRow.Slider(label, st.Master),
+                    1 => ShellViewRow.Slider(label, st.Music),
+                    2 => ShellViewRow.Slider(label, st.Effects),
+                    3 => ShellViewRow.Toggle(label, st.Fullscreen),
+                    _ => ShellViewRow.Button(label),
+                });
             }
-            Footer(game, Hint(game, "W S  CHOOSE    A D  CHANGE    ENTER  SELECT    ESC  BACK", "D-PAD  CHOOSE / CHANGE    A  SELECT    B  BACK"));
+            ShellMenuRenderer.Draw(_batch, _font, HikeShellSkin.Skin, view, game.ModeTime);
         }
 
         private void Controls(HikeGame game)
