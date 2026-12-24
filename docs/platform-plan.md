@@ -212,3 +212,18 @@ the gate flashes, the card bounces in).
 ### 8. Prepared, no content
 `Input/Components/PlayerSlotComponent` on Pip; PIP input per slot (`PipContext.InputFor(slot)`), no shared statics;
 Mote is the partner in slot 0 of a partner table (`PipPartners`), with a reserved second partner slot for world 2.
+
+### Round 4 status (2026-12-24)
+- Built: 4 power-ups (THISTLE CAPE glide, BURR COAT climb, ACORN HELM nut blocks + 2 hits, FIREFLY light + glowcaps),
+  delivered by pedestals and seed pods, dropped on a hit and grabbable again; the MOSSY INN packs one for the next level.
+- Main levels 430-440 tiles wide (1-5: 200x88, was 34x88), midpoint flag, a second half with its own twist and
+  sunstone 3. Solver: with power-ups every main level gets 3 stones + goal; without power-ups stones 1-2 + goal
+  (except 1-7, where a dive/catch line also reaches stone 3).
+- New level kinds: 4 trials (badge rewards), SEED CELLAR bonus room (30 s), BRAMBLE RUN gauntlet (1 heart), MOONLIT FALLS
+  hidden level. 18 levels, 36 sunstones.
+- Walkable map (generated, `tools/pipmote-overworld.py --check`), gates, secret paths, seed bridge shortcut (80),
+  decorations (seed sink), save v3.
+- Mote barks (generic `Dialogue/Data/BarkQueue`), tileset rewrite (`PipTileArt`, `PipPowerArt`), THORNBACK
+  tell -> attack -> dazed opening, juice (`PipJuice`, generic `HitStop.SlowMotion`), co-op prep (`PlayerSlotComponent`,
+  `PipContext.InputFor`, `PipPartners.Second`).
+- Open: real co-op, a second chapter, bark lines for every place on the map, sound for the new power-ups.

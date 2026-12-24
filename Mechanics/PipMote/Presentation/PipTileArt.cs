@@ -251,7 +251,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 _d.Rect(px + 4, py + 5, 7, 5, stone);
                 _d.Rect(px + 5, py + 6, 3, 1, Shade(stone, 0.3f));
             }
-            else if (depth >= 1 && depth <= 3 && (h & 15) == 7)
+            else if (depth >= 1 && depth <= 3 && (h & 31) == 7)
             {
                 var root = Shade(dirt, -0.35f);
                 _d.Rect(px + 2, py + 3, 1, 6, root);
@@ -578,13 +578,20 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                         _d.Triangle(x, baseY - size * 1.6f, size * 0.7f, size * 1.6f + 8, Shade(c, -0.08f)); // spires
                         break;
                     case PipTheme.Sky:
-                        _d.Dot(new Vector2(x, baseY - size * 0.4f), size * 0.6f, Color.Lerp(c, Color.White, 0.3f)); // cloud banks
+                        _d.Rect(x - size * 0.6f, baseY - size * 0.5f, size * 1.2f, size * 0.5f + 8, Color.Lerp(c, Color.White, 0.3f)); _d.Rect(x - size * 0.3f, baseY - size * 0.8f, size * 0.6f, size * 0.3f, Color.Lerp(c, Color.White, 0.3f)); // cloud banks
                         break;
                     default:
-                        _d.Rect(x - 2, baseY - size * 0.5f, 4, size * 0.5f + 8, Shade(c, -0.18f));
-                        _d.Dot(new Vector2(x, baseY - size * 0.7f), size * 0.45f, Shade(c, -0.08f)); // round trees
-                        _d.Dot(new Vector2(x - size * 0.12f, baseY - size * 0.82f), size * 0.2f, Shade(c, 0.05f));
-                        break;
+                        {
+                            // blocky round tree: trunk + three stacked slabs (pixel look, no soft dots)
+                            var crown = Shade(c, -0.1f);
+                            float w = size * 0.9f;
+                            _d.Rect(x - 2, baseY - size * 0.6f, 4, size * 0.6f + 8, Shade(c, -0.22f));
+                            _d.Rect(x - w * 0.35f, baseY - size * 1.25f, w * 0.7f, size * 0.2f, crown);
+                            _d.Rect(x - w * 0.5f, baseY - size * 1.08f, w, size * 0.35f, crown);
+                            _d.Rect(x - w * 0.4f, baseY - size * 0.75f, w * 0.8f, size * 0.18f, crown);
+                            _d.Rect(x - w * 0.3f, baseY - size * 1.2f, w * 0.25f, size * 0.12f, Shade(c, 0.06f));
+                            break;
+                        }
                 }
             }
         }
