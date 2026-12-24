@@ -211,6 +211,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     HikeActorPainter.Lantern(_s, spot.Foot, lit, game.Time);
                     if (lit) _post.Glow(Vector2.Transform(spot.Foot + new Vector2(6, -16), toScreen), 70f, new Color(140, 255, 200) * .35f);
                 }
+                else DrawLeadMarker(game, spot, toScreen);
             }
             foreach (var e in world.Query<HikePickupComponent>())
             {
@@ -227,6 +228,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             foreach (var e in world.Query<HikeNpcComponent>())
             {
                 var npc = world.GetComponent<HikeNpcComponent>(e);
+                if (npc.Hidden) continue;
                 var data = HikeContent.Npc(npc.Id);
                 if (data == null) continue;
                 var foot = npc.Foot;

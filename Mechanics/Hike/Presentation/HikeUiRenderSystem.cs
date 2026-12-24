@@ -56,6 +56,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     Hud(world, game);
                     if (game.Mode == HikeMode.Dialogue) DialogueBox(game);
                     if (game.Mode == HikeMode.Shop) Shop(game);
+                    if (game.Mode == HikeMode.Campfire) CampfireMenu(game);
                     if (game.Mode == HikeMode.Fishing) Fishing(game);
                     if (game.Mode == HikeMode.Pause) Menu(game, "PAUSED", HikeFlowSystem.PauseItems, game.MenuIndex);
                     if (game.Mode == HikeMode.Map) Map(world, game);
@@ -145,6 +146,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             _s.Circ(new Vector2(38, 72), 8f, new Color(196, 140, 30));
             _s.Circ(new Vector2(38, 72), 6f, new Color(252, 210, 80));
             Write(p.Coins.ToString(), 54, 61, 1.4f, Text);
+            SnackHud(game, 16 + Math.Max(150, 30 + segs * 26) + 8);
 
             // Carried errand items.
             var carried = new List<string>();
@@ -185,7 +187,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
             // Menus that cover the screen hide everything anchored to the world (it showed through behind their titles).
-            bool covered = game.Mode is HikeMode.Shop or HikeMode.Map or HikeMode.Pause or HikeMode.Settings or HikeMode.Controls;
+            bool covered = game.Mode is HikeMode.Shop or HikeMode.Map or HikeMode.Pause or HikeMode.Settings or HikeMode.Controls or HikeMode.Campfire;
 
             // Over NPCs: a name tag when you're near (so they read from a distance), "!" when they have something for you.
             foreach (var e in world.Query<HikeNpcComponent>())
@@ -193,7 +195,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 if (covered) break;
                 var npc = world.GetComponent<HikeNpcComponent>(e);
                 var data = HikeContent.Npc(npc.Id);
-                if (data == null) continue;
+                if (data == null || npc.Hidden) continue;
                 var at = ToScreen(game, npc.Foot - new Vector2(0, data.Height + 10));
                 if (at.X < -60 || at.X > 1340 || at.Y < -20 || at.Y > 760) continue;
                 float near = Vector2.Distance(npc.Foot, body.Center);
@@ -417,19 +419,25 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         {
             _s.Rect(0, 0, 1280, 720, new Color(0, 0, 0, 150));
             Box(330, 150, 620, 400);
-            Write("MARLA'S STALL", 640, 166, 2f, Accent, .5f);
+            var shop = HikeShops.Of(game.ShopKind);
+            var wares = shop.Wares;
+            Write(shop.Title, 640, 166, 2f, Accent, .5f);
             Write($"COINS  {game.Progress.Coins}", 920, 220, 1.2f, Text, 1f);
-            for (int i = 0; i <= HikeContent.Wares.Length; i++)
+            float rowH = wares.Length > 4 ? 50 : 66;
+            for (int i = 0; i <= wares.Length; i++)
             {
-                float y = 260 + i * 66;
+                float y = 250 + i * rowH;
                 bool sel = i == game.MenuIndex;
-                if (sel) _s.Rect(350, y - 6, 580, 58, new Color(255, 196, 90, 45));
-                if (i == HikeContent.Wares.Length) { Write("LEAVE", 640, y + 8, 1.4f, sel ? Accent : Text, .5f); continue; }
-                var w = HikeContent.Wares[i];
+                if (sel) _s.Rect(350, y - 6, 580, rowH - 8, new Color(255, 196, 90, 45));
+                if (i == wares.Length) { Write("LEAVE", 640, y + 6, 1.4f, sel ? Accent : Text, .5f); continue; }
+                var w = wares[i];
                 bool owned = w.Owned(game.Progress);
-                Write(w.Name, 370, y, 1.35f, owned ? Dim : sel ? Accent : Text);
-                Write(w.Text, 370, y + 26, 1f, Dim);
-                Write(owned ? "SOLD" : w.Price + " COINS", 910, y + 6, 1.3f, owned ? Dim : game.Progress.Coins >= w.Price ? Good : new Color(230, 120, 110), 1f);
+                string status = w.Wear != null && owned ? (w.Worn(game.Progress) ? "WEARING" : "PUT ON")
+                    : w.Repeat ? (owned ? "FULL" : w.Price + " COINS") : owned ? "SOLD" : w.Price + " COINS";
+                bool dim = owned && w.Wear == null;
+                Write(w.Name, 370, y, 1.3f, dim ? Dim : sel ? Accent : Text);
+                Write(game.Keys(w.Text), 370, y + 24, .95f, Dim);
+                Write(status, 910, y + 6, 1.25f, dim ? Dim : owned || game.Progress.Coins >= w.Price ? Good : new Color(230, 120, 110), 1f);
             }
             Footer(game, Hint(game, "W S  CHOOSE    ENTER  BUY    ESC  LEAVE", "D-PAD  CHOOSE    A  BUY    B  LEAVE"));
         }

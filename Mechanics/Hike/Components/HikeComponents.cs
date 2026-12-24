@@ -40,6 +40,8 @@ namespace ECS_Base.Mechanics.Hike.Components
         public int Facing;
         /// <summary>Kip during a race: drawn along the race path instead of at home.</summary>
         public bool Racing;
+        /// <summary>Round 4: not out right now (night-only NPCs by day); not drawn, can't be talked to.</summary>
+        public bool Hidden;
     }
 
     public struct HikePickupComponent

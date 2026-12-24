@@ -11,7 +11,7 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// </summary>
     public sealed class HikeProgress
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         public int Version { get; set; } = CurrentVersion;
         public int Coins { get; set; }
@@ -37,6 +37,9 @@ namespace ECS_Base.Mechanics.Hike.Data
         /// <summary>Time of day when saved (0..1, 0 = not saved yet: start in the morning) and days passed.</summary>
         public float TimeOfDay { get; set; }
         public int Days { get; set; }
+        /// <summary>Round 4: snacks in the satchel (eat one to refill stamina) and the hat Moss wears ("" = none).</summary>
+        public int Snacks { get; set; }
+        public string Hat { get; set; } = string.Empty;
         /// <summary>Round 4 journal: fish caught by fish id (count).</summary>
         public Dictionary<string, int> FishLog { get; set; } = new Dictionary<string, int>();
         /// <summary>Round 4 journal: critters knocked out by kind name (count).</summary>
@@ -48,6 +51,8 @@ namespace ECS_Base.Mechanics.Hike.Data
         public bool Has(string flag) => Flags.Contains(flag);
         public void Set(string flag) => Flags.Add(flag);
         public int Segments => HikeTuning.StartSegments + Seeds;
+        /// <summary>Round 4: sunseeds on the island (4 rewards + 1 on the map); the tests check the map agrees.</summary>
+        public const int MaxSeeds = 5;
 
         private static readonly JsonSerializerOptions Options = new JsonSerializerOptions { WriteIndented = true };
         public string ToJson() => JsonSerializer.Serialize(this, Options);
@@ -61,6 +66,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             p.LastCampfire ??= string.Empty;
             p.Discovery ??= string.Empty;
             p.FishLog ??= new Dictionary<string, int>();
+            p.Hat ??= string.Empty;
             p.CritterLog ??= new Dictionary<string, int>();
             if (p.Version < 2)
             {
@@ -74,6 +80,12 @@ namespace ECS_Base.Mechanics.Hike.Data
                 // Found sunseeds are on the map again; keep only the ones that were rewards.
                 p.Seeds = (p.Has("bought:seed") ? 1 : 0) + (p.Has(HikeFlags.KiteDelivered) ? 1 : 0);
                 p.Set(HikeFlags.MovedToNewIsland);
+                p.Version = 2;
+            }
+            if (p.Version < 3)
+            {
+                // Round 4 cut the sunseeds to 5 (each one opens something): an older save keeps at most that many.
+                p.Seeds = Math.Min(p.Seeds, MaxSeeds);
                 p.Version = CurrentVersion;
             }
             return p;
@@ -98,6 +110,8 @@ namespace ECS_Base.Mechanics.Hike.Data
         // Round 3 errands.
         public const string CairnsDone = "cairns:done", LookoutsDone = "lookouts:done", LensesDone = "lenses:done",
             FossilsDone = "fossils:done", LanternsDone = "lanterns:done";
+        // Round 4.
+        public const string MoonpetalsDone = "moonpetals:done";
         /// <summary>A round 1 save was moved onto the round 2 island (pickups and campfires reset).</summary>
         public const string MovedToNewIsland = "moved:2";
         public static string Met(int npc) => "met:" + npc;

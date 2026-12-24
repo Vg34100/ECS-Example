@@ -65,10 +65,13 @@ namespace ECS_Base.Mechanics.Hike.Systems
         {
             new HikeInputSystem(),
             new SideScrollerAiSystem(HikeCritterSystem.Target, BodiesSuspended),
+            new SideMoveStaminaGateSystem(BodiesSuspended),
             new SideMovesSystem(BodiesSuspended),
+            new SideMoveStaminaDrainSystem(BodiesSuspended),
             new HikePlayerSystem(),
             new HikeCritterSystem(),
             new HikeClockSystem(),
+            new HikeNightSystem(),
         };
 
         /// <summary>The music player (one per process; tracks render on worker threads at first use).</summary>

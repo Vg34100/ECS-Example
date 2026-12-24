@@ -14,8 +14,8 @@ namespace ECS_Base.Mechanics.Hike.Data
     public sealed class HikeControls
     {
         public const string Left = "Left", Right = "Right", Up = "Up", Down = "Down", Jump = "Jump", Bonk = "Bonk",
-            Dash = "Dash", Talk = "Talk", Map = "Map", Pause = "Pause";
-        public static readonly string[] Actions = { Left, Right, Up, Down, Jump, Bonk, Dash, Talk, Map, Pause };
+            Dash = "Dash", Talk = "Talk", Map = "Map", Pause = "Pause", Snack = "Snack";
+        public static readonly string[] Actions = { Left, Right, Up, Down, Jump, Bonk, Dash, Talk, Snack, Map, Pause };
 
         public InputBindingMap Bindings { get; } = CreateMap();
 
@@ -28,6 +28,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             .Define(Bonk, InputBinding.FromKey(Keys.J), InputBinding.FromMouse(InputMouseButton.Left))
             .Define(Dash, InputBinding.FromKey(Keys.LeftShift), InputBinding.FromKey(Keys.L))
             .Define(Talk, InputBinding.FromKey(Keys.E), InputBinding.FromKey(Keys.Enter))
+            .Define(Snack, InputBinding.FromKey(Keys.Q), InputBinding.FromKey(Keys.F))
             .Define(Map, InputBinding.FromKey(Keys.M), InputBinding.FromKey(Keys.Tab))
             .Define(Pause, InputBinding.FromKey(Keys.Escape), InputBinding.FromKey(Keys.P));
 
@@ -49,6 +50,7 @@ namespace ECS_Base.Mechanics.Hike.Data
                 Talk => pad.IsButtonDown(Buttons.Y),
                 Map => pad.IsButtonDown(Buttons.Back),
                 Pause => pad.IsButtonDown(Buttons.Start),
+                Snack => pad.Triggers.Left > .45f,
                 _ => false,
             };
         }
@@ -56,7 +58,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         public static string PadLabel(string action) => action switch
         {
             Left or Right => "STICK", Up => "UP", Down => "DOWN", Jump => "A", Bonk => "X", Dash => "RB",
-            Talk => "Y", Map => "BACK", Pause => "START", _ => "-",
+            Talk => "Y", Map => "BACK", Pause => "START", Snack => "LT", _ => "-",
         };
 
         public bool IsDown(string action, in HikeInputFrame frame) => Bindings.IsDown(action, frame.Keyboard, frame.Mouse) || PadDown(frame.Pad, action);

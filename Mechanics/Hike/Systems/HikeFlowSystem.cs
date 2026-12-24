@@ -50,6 +50,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 case HikeMode.Dialogue: Dialogue(world, game, dt); break;
                 case HikeMode.Shop: Shop(world, game); break;
                 case HikeMode.Fishing: Fishing(world, game, dt); break;
+                case HikeMode.Campfire: CampfireMenu(world, game); break;
                 case HikeMode.Ending:
                     game.EndingTime += dt;
                     if (game.EndingTime > 11f || (game.EndingTime > 2f && game.MenuConfirm)) game.SetMode(HikeMode.Credits);
@@ -96,7 +97,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             }
         }
 
-        public static readonly string[] PauseItems = { "RESUME", "MAP", "SETTINGS", "QUIT TO TITLE" };
+        public static readonly string[] PauseItems = { "RESUME", "MAP", "RETURN TO CAMPFIRE", "SETTINGS", "QUIT TO TITLE" };
 
         private void Pause(HikeGame game)
         {
@@ -104,12 +105,13 @@ namespace ECS_Base.Mechanics.Hike.Systems
             Navigate(game, PauseItems.Length);
             if (!game.MenuConfirm) return;
             game.Sounds.Play(HikeSound.Confirm);
-            switch (game.MenuIndex)
+            switch (PauseItems[game.MenuIndex])
             {
-                case 0: game.SetMode(HikeMode.Play); break;
-                case 1: OpenMap(game); break;
-                case 2: game.SettingsReturn = HikeMode.Pause; game.SetMode(HikeMode.Settings); break;
-                case 3: game.Save(); game.Request = HikeRequest.ToTitle; break;
+                case "RESUME": game.SetMode(HikeMode.Play); break;
+                case "MAP": OpenMap(game); break;
+                case "RETURN TO CAMPFIRE": ReturnToCampfire(game.World, game); break;
+                case "SETTINGS": game.SettingsReturn = HikeMode.Pause; game.SetMode(HikeMode.Settings); break;
+                case "QUIT TO TITLE": game.Save(); game.Request = HikeRequest.ToTitle; break;
             }
         }
 
@@ -213,7 +215,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
         {
             game.SaveSettings();
             game.SetMode(game.SettingsReturn);
-            if (game.SettingsReturn == HikeMode.Pause) game.MenuIndex = 2;
+            if (game.SettingsReturn == HikeMode.Pause) game.MenuIndex = Array.IndexOf(PauseItems, "SETTINGS");
             if (game.SettingsReturn == HikeMode.Title) game.MenuIndex = TitleItems(game).IndexOf("SETTINGS");
         }
 
@@ -320,7 +322,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             game.Save();
             switch (talk.Then)
             {
-                case HikeTalkAction.OpenShop: game.SetMode(HikeMode.Shop); break;
+                case HikeTalkAction.OpenShop: game.ShopKind = talk.Shop; game.SetMode(HikeMode.Shop); break;
                 case HikeTalkAction.StartFishing: StartFishing(game); break;
                 case HikeTalkAction.StartRace:
                     game.SetMode(HikeMode.Play);
@@ -335,18 +337,20 @@ namespace ECS_Base.Mechanics.Hike.Systems
 
         private void Shop(World world, HikeGame game)
         {
-            int count = HikeContent.Wares.Length + 1;
+            var wares = HikeShops.Of(game.ShopKind).Wares;
+            int count = wares.Length + 1;
             if (game.MenuBack) { game.SetMode(HikeMode.Play); return; }
             Navigate(game, count);
             if (!game.MenuConfirm || game.ModeTime < .15f) return;
-            if (game.MenuIndex >= HikeContent.Wares.Length) { game.SetMode(HikeMode.Play); return; }
-            var ware = HikeContent.Wares[game.MenuIndex];
+            if (game.MenuIndex >= wares.Length) { game.SetMode(HikeMode.Play); return; }
+            var ware = wares[game.MenuIndex];
+            bool wearing = ware.Wear != null && ware.Owned(game.Progress);
             if (HikeContent.Buy(game.Progress, ware))
             {
                 HikeWorldBuilder.SyncPlayerToProgress(world, game);
-                game.Toast("BOUGHT THE " + ware.Name);
-                if (ware.Id == "claws") game.Toast(game.Keys(HikeContent.GearHelp(HikeGearItem.Claws)));
-                game.Sounds.Play(ware.Id == "claws" ? HikeSound.Gear : HikeSound.Seed);
+                if (!wearing) game.Toast(ware.Repeat ? $"BOUGHT {ware.Name} ({game.Progress.Snacks} OF {HikeShops.SnackCap(game.Progress)})" : "BOUGHT THE " + ware.Name);
+                if (ware.Id == "gatekey") OpenGates(world, game);
+                game.Sounds.Play(HikeSound.Seed, wearing ? .5f : 1f);
                 game.Save();
             }
             else game.Sounds.Play(HikeSound.Lose, .6f);

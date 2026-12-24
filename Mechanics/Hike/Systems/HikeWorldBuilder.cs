@@ -22,6 +22,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 var parts = key.Split(',');
                 if (parts.Length == 2 && int.TryParse(parts[0], out int x) && int.TryParse(parts[1], out int y)) game.Terrain.Break(x, y);
             }
+            if (p.Has(HikeShops.GateKeyFlag)) HikeFlowSystem.OpenGates(world, game);
 
             foreach (var spot in game.Terrain.Markers)
             {
@@ -163,6 +164,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             world.AddComponent(e, new SideMoveStateComponent());
             var stamina = new StaminaComponent(game.Progress.Segments, HikeTuning.StaminaPerSegment, HikeTuning.StaminaRecharge);
             world.AddComponent(e, stamina);
+            world.AddComponent(e, HikeTuning.MoveStamina);
             world.AddComponent(e, new SideSafeGroundComponent { Pixel = body.Pixel, Valid = true });
             world.AddComponent(e, new HikePlayerComponent());
             game.Player = e;

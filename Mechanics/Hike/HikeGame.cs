@@ -12,7 +12,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike
 {
-    public enum HikeMode : byte { Title, Play, Dialogue, Shop, Fishing, Map, Pause, Settings, Controls, Ending, Credits }
+    public enum HikeMode : byte { Title, Play, Dialogue, Shop, Fishing, Map, Pause, Settings, Controls, Ending, Credits, Campfire }
 
     /// <summary>What the config should do with the world (it owns Game1.RequestRestart / Exit).</summary>
     public enum HikeRequest : byte { None, NewGame, Continue, ToTitle, Quit }

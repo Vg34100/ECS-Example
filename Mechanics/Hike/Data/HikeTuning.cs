@@ -16,6 +16,25 @@ namespace ECS_Base.Mechanics.Hike.Data
         /// <summary>A climb-jump costs this much stamina (so bouncing between two walls is not free height).</summary>
         public const float ClimbJumpCost = .35f;
 
+        // Round 4: stamina is the island's one resource (climb, glide, dash, swim). Numbers per stamina segment.
+        /// <summary>Gliding drains this much per second (rising air is free): one segment = 4 s of glide.</summary>
+        public const float GlideStaminaPerSecond = .25f;
+        /// <summary>One gust-charm dash costs half a segment (refused below that).</summary>
+        public const float DashStaminaCost = .5f;
+        /// <summary>Head under water drains this much per second (one segment = about 3.3 s = about 10 tiles of diving).</summary>
+        public const float UnderwaterStaminaPerSecond = .3f;
+        /// <summary>Surface swimming is free but stamina does not come back until you are out of the water.</summary>
+        public const float SurfaceStaminaPerSecond = 0f;
+        /// <summary>Tiles of diving one segment buys (swim speed / 32 / underwater rate): the world generator uses the same figure.</summary>
+        public static float DiveTilesPerSegment => SideSwimComponent.Default.Speed / 32f * (StaminaPerSegment / UnderwaterStaminaPerSecond);
+
+        public static SideMoveStaminaComponent MoveStamina => new SideMoveStaminaComponent
+        {
+            GlidePerSecond = GlideStaminaPerSecond, FreeInUpdraft = true, DashCost = DashStaminaCost,
+            UnderwaterPerSecond = UnderwaterStaminaPerSecond, SurfacePerSecond = SurfaceStaminaPerSecond, NoRechargeInWater = true,
+            RechargeDelay = .25f,
+        };
+
         public static readonly PixelHitbox HeroBox = new PixelHitbox(12, 20, 2, 2);
 
         /// <summary>Moss on the shared side-scroller controller (numbers kept from round 1's motor; no wall jump without claws).</summary>
@@ -41,7 +60,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         public const float BonkCooldown = .28f;
         public const float StompBounce = 260f;
         public const float HurtKnockbackX = 170f, HurtKnockbackY = 190f, HurtInvulnerable = 1f;
-        public const int CritterCoinDrop = 2;
+        public const int CritterCoinDrop = 1;
         public const float CritterRespawn = 40f;
 
         // Interaction.
@@ -51,8 +70,14 @@ namespace ECS_Base.Mechanics.Hike.Data
         public const float PickupRange = 14f;
         public const float CampfireRange = 26f;
 
-        // Shop.
-        public const int ClawsPrice = 25, SeedPrice = 40, CompassPrice = 30;
+        // Shops (round 4, see HikeShops). Snacks are the repeatable sink.
+        public const int SnackPrice = 4, Satchel = 3, BigSatchel = 5, SatchelPrice = 45, GateKeyPrice = 35;
+        public const int LinePrice = 40, ReelPrice = 50, LurePrice = 60;
+        public const int CompassPrice = 45, CacheMapPrice = 60, TrailMapPrice = 40, FishChartPrice = 25;
+        /// <summary>A snack refills this many stamina segments (a whole bar if more).</summary>
+        public const float SnackSegments = 2f;
+        /// <summary>Critters drop a coin only this often (round 3 dropped 2 every time: infinite coins).</summary>
+        public const float CritterCoinChance = .35f;
 
         // Minigames.
         public const float RaceLimit = 20f, RaceCountdown = 3f, RaceKipSeconds = 15.5f;
@@ -69,6 +94,11 @@ namespace ECS_Base.Mechanics.Hike.Data
         /// <summary>Resting at a campfire from this time of day (or before <see cref="SleepUntil"/>) sleeps till morning.</summary>
         public const float SleepFrom = .72f, SleepUntil = .22f;
         public static bool RestSleeps(float time01) => time01 >= SleepFrom || time01 < SleepUntil;
+        /// <summary>Round 4: night (night-only NPCs, wisps, moonpetals, night fish) is from NightFrom to NightUntil.</summary>
+        public const float NightFrom = .8f, NightUntil = .2f;
+        public static bool IsNight(float time01) => time01 >= NightFrom || time01 < NightUntil;
+        /// <summary>Campfire menu: sleeping wakes you at <see cref="DayStart"/>, waiting for night stops at this time.</summary>
+        public const float NightStart = .84f;
 
         // Camera.
         public const float CameraFollow = 7f, CameraLookAhead = 40f, CameraLookUp = 30f;

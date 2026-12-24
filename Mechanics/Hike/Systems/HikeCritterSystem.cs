@@ -151,7 +151,9 @@ namespace ECS_Base.Mechanics.Hike.Systems
             game.Burst(c, new Color(250, 250, 240), 12, 110f, .45f, 100f, 3f);
             game.Shake = Math.Max(game.Shake, 2.5f);
             HitStop.Trigger(world, .06f, .15f);
-            for (int i = 0; i < HikeTuning.CritterCoinDrop; i++)
+            // Round 4: a coin only sometimes (round 3 paid 2 per knock-out, forever: the island flooded with coins).
+            int drops = WorldRandom.Get(world).NextDouble() < HikeTuning.CritterCoinChance ? HikeTuning.CritterCoinDrop : 0;
+            for (int i = 0; i < drops; i++)
             {
                 var coin = world.CreateEntity();
                 world.AddComponent(coin, new HikePickupComponent { Kind = HikeMarker.Coin, Id = null, Center = c + new Vector2(i * 10 - 5, -6), Bob = i });
