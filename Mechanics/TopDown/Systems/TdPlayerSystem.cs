@@ -368,7 +368,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                     if (session.Npcs.TryGetValue(tile, out var npc)) Talk(world, session, npc);
                     break;
                 case TdTiles.Sign:
-                    if (session.Signs.TryGetValue(tile, out var text)) { session.Say("SIGN", new[] { text }); TdSounds.Play(TdSounds.Text); }
+                    if (session.Signs.TryGetValue(tile, out var text)) { session.Say("SIGN", new[] { text }); session.Dialogue.Portrait = "sign"; TdSounds.Play(TdSounds.Text); }
                     break;
                 case TdTiles.Ware:
                     if (session.Wares.TryGetValue(tile, out var ware)) Buy(world, session, tile, ware);
@@ -405,6 +405,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
             if (npc == TdWorld.HermitId && session.SetFlag("gift:hermit")) after = () => TdActions.Reward(world, session, "piece");
             if (npc == TdWorld.ElderId) session.SetFlag("talked:elder");
             session.Say(TdText.NpcName(npc), lines, after);
+            if (session.Dialogue != null) session.Dialogue.Portrait = npc;
             TdSounds.Play(TdSounds.Text);
         }
 

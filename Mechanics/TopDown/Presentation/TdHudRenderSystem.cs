@@ -343,19 +343,11 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
 
         private void DrawDialogue(TdSession session)
         {
-            var d = session.Dialogue;
-            if (d == null) return;
-            float x = 120, w = W - 240, h = 168, y = H - h - 24;
-            Panel(x, y, w, h, new Color(200, 170, 110));
-            Text(d.Speaker, x + 24, y + 14, Gold, 1.2f);
-            var lines = Wrap(d.Pages[Math.Min(d.Page, d.Pages.Length - 1)], w - 48, 1.25f);
-            for (int i = 0; i < lines.Count && i < 3; i++) Text(lines[i], x + 24, y + 52 + i * 32, Paper, 1.25f);
-            string more = d.Page < d.Pages.Length - 1 ? "NEXT" : "CLOSE";
-            string hint = $"{TdControls.Prompt(TdControls.Interact)}  {more}";
-            var size = Measure(hint, 0.9f);
-            float blink = (int)(_clock * 2f) % 2 == 0 ? 1f : 0.6f;
-            Text(hint, x + w - size.X - 20, y + h - size.Y - 12, Gold * blink, 0.9f);
+            _dialogueBox ??= new TdDialogueBox(_p, _font);
+            _dialogueBox.Draw(_batch, session.Dialogue, _clock);
         }
+
+        private TdDialogueBox _dialogueBox;
 
         private void DrawTutorial(World world, TdSession session)
         {

@@ -121,20 +121,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
 
             if (session.Dialogue != null)
             {
-                if (input.Confirm || input.Back)
-                {
-                    var d = session.Dialogue;
-                    d.Page++;
-                    TdSounds.Play(TdSounds.Text, 0.6f);
-                    if (d.Page >= d.Pages.Length)
-                    {
-                        session.Dialogue = null;
-                        d.OnClose?.Invoke();
-                    }
-                    // The press that turned the page is spent: the player system must not read it as a new
-                    // interact / swing (that re-opened the dialogue at once).
-                    input.InteractPressed = input.SwordPressed = false;
-                }
+                TdDialogueFlow.Update(session, input, deltaTime);
                 return;
             }
 
