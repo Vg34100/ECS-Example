@@ -18,6 +18,9 @@ namespace ECS_Base.Mechanics.Audio.Music
         public const int BlocksAhead = 5;        // ~230 ms queued
 
         private static readonly List<ProceduralMusicPlayer> Live = new List<ProceduralMusicPlayer>();
+        /// <summary>Tracks longer than this render through <see cref="LongRenderGate"/>.</summary>
+        public const double LongTrackSeconds = 40.0;
+        private static readonly System.Threading.SemaphoreSlim LongRenderGate = new System.Threading.SemaphoreSlim(2);
 
         private readonly object _sync = new object();
         private readonly MusicMixer _mixer = new MusicMixer();
@@ -63,14 +66,19 @@ namespace ECS_Base.Mechanics.Audio.Music
             foreach (var track in tracks)
             {
                 var t = track;
-                jobs.Add(Task.Run(() =>
+                jobs.Add(Task.Run(async () =>
                 {
+                    // Long arranged tracks (2026-12-24) need ~0.1-0.2 GB of float scratch each while rendering:
+                    // at most two of them render at once, so startup doesn't spike memory or hog every core.
+                    bool gated = t.LoopSeconds > LongTrackSeconds;
+                    if (gated) await LongRenderGate.WaitAsync().ConfigureAwait(false);
                     try
                     {
                         var rendered = MusicRenderer.Render(t);
                         lock (_sync) _mixer.Register(rendered);
                     }
                     catch (Exception ex) { Console.WriteLine($"[music] render of {t.Name} failed: {ex.Message}"); }
+                    finally { if (gated) LongRenderGate.Release(); }
                 }));
             }
             _loading = Task.WhenAll(jobs);

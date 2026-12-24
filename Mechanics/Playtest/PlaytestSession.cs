@@ -68,7 +68,7 @@ namespace ECS_Base.Mechanics.Playtest
                 var pp = game.GraphicsDevice.PresentationParameters;
                 int width = Options.FrameWidth > 0 ? Options.FrameWidth : pp.BackBufferWidth;
                 int height = Options.FrameHeight > 0 ? Options.FrameHeight : pp.BackBufferHeight;
-                _frame = new RenderTarget2D(game.GraphicsDevice, width, height);
+                _frame = new RenderTarget2D(game.GraphicsDevice, width, height, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
                 _recorder = new PlaytestRecorder(Options.FfmpegPath, Options.RecordPath, width, height, Options.RecordFps);
             }
         }

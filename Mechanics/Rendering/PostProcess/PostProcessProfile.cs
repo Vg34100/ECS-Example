@@ -9,6 +9,8 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
     /// Profiles blend (<see cref="Lerp"/>), so a game can ease between looks per area or time of day.
     /// Everything works with SpriteBatch and one render target (no shader).
     /// </summary>
+    public enum PixelUiMode { Auto, Off, On }
+
     public sealed class PostProcessProfile
     {
         /// <summary>
@@ -49,6 +51,13 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
         /// <summary>Ordered (4x4 Bayer) dither strength, in color-level steps (0 = off, 1 = one full step).</summary>
         public float Dither;
 
+        /// <summary>
+        /// Pixel UI: Auto (default) = when the scene is drawn chunky (2+ output pixels per scene pixel), everything drawn
+        /// after the scene (HUD, menus, dialogue, map) goes through the low-res UI layer with the pixel font
+        /// (see <see cref="PixelUiLayer"/>). Off = sharp UI. On = always.
+        /// </summary>
+        public PixelUiMode PixelUi = PixelUiMode.Auto;
+
         /// <summary>True when the CPU color pass has anything to do.</summary>
         public bool NeedsColorPass => ColorLevels > 1 || MathF.Abs(Contrast - 1f) > .001f || MathF.Abs(Saturation - 1f) > .001f;
 
@@ -85,6 +94,7 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
                 Saturation = MathHelper.Lerp(a.Saturation, b.Saturation, t),
                 ColorLevels = t < .5f ? a.ColorLevels : b.ColorLevels,
                 Dither = MathHelper.Lerp(a.Dither, b.Dither, t),
+                PixelUi = t < .5f ? a.PixelUi : b.PixelUi,
             };
         }
 
