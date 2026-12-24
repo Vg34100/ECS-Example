@@ -7,6 +7,9 @@ namespace ECS_Base.Mechanics.Core
     {
         public float Remaining;
         public float SinceLast;
+        /// <summary>Slow motion (game time runs at <see cref="SlowScale"/>) for this much more real time.</summary>
+        public float SlowRemaining;
+        public float SlowScale;
     }
 
     /// <summary>
@@ -38,6 +41,19 @@ namespace ECS_Base.Mechanics.Core
             world.AddComponent(holder, state);
         }
 
+        /// <summary>
+        /// Slow motion: game systems see deltaTime x <paramref name="scale"/> for <paramref name="seconds"/> of real time
+        /// (a level-clear moment, a final blow). A hit stop running at the same time still freezes.
+        /// </summary>
+        public static void SlowMotion(World world, float seconds, float scale)
+        {
+            if (seconds <= 0f) return;
+            var (holder, state) = GetOrCreate(world);
+            state.SlowRemaining = Math.Max(state.SlowRemaining, seconds);
+            state.SlowScale = Math.Clamp(scale, 0f, 1f);
+            world.AddComponent(holder, state);
+        }
+
         public static bool IsActive(World world)
         {
             foreach (var entity in world.Query<HitStopStateComponent>())
@@ -54,8 +70,10 @@ namespace ECS_Base.Mechanics.Core
             bool frozen = state.Remaining > 0f;
             if (frozen) { state.Remaining = Math.Max(0f, state.Remaining - deltaTime); state.SinceLast = 0f; }
             else state.SinceLast += deltaTime;
+            float scale = 1f;
+            if (state.SlowRemaining > 0f) { scale = state.SlowScale; state.SlowRemaining = Math.Max(0f, state.SlowRemaining - deltaTime); }
             world.AddComponent(entity, state);
-            return frozen ? 0f : deltaTime;
+            return frozen ? 0f : deltaTime * scale;
         }
 
         private static (Entity, HitStopStateComponent) GetOrCreate(World world)

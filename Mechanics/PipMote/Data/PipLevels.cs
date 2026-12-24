@@ -20,13 +20,13 @@ namespace ECS_Base.Mechanics.PipMote.Data
             }
         }
 
-        /// <summary>Sunstones in the chapter (3 per level, none in the boss arena).</summary>
+        /// <summary>Sunstones in the chapter (3 per main, secret and gauntlet level; none in the boss arena, trials or the bonus room).</summary>
         public static int TotalSunstones
         {
             get
             {
                 int n = 0;
-                foreach (var def in All) if (!def.Boss) n += 3;
+                foreach (var def in All) n += def.SunstoneCount;
                 return n;
             }
         }

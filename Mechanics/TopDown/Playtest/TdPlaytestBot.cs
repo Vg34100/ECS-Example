@@ -105,6 +105,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
                 Gimmicks.TdGimmick.Swap => SwapPlan,
                 Gimmicks.TdGimmick.Heft => HeftPlan,
                 Gimmicks.TdGimmick.Bind => BindPlan,
+                _ when _scenario.Pitch != Pitches.TdPitch.None => PitchPlan(_scenario.Pitch, _scenario.Stage),
                 _ => _scenario.Power switch
                 {
                     Powers.TdPower.TwoVales => ValesPlan,
@@ -115,6 +116,11 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             });
         }
 
+        private float _clock;
+        private int _readPage = -1;
+        private TdDialogue _readDialogue;
+        private float _pageDoneAt = -1f, _lineupTime;
+        private int _lineupPresses;
         /// <summary>Bot "menus": title SETTINGS (walk every row), back, NEW GAME, then the pause menu.</summary>
         private readonly MenuTourScript _menuTour = MenuTourScript.Parse("2:Up 2.4:Up 2.8:Enter 3.8:Down*5@0.9 9:Escape 10.6:Enter 15:Escape 16:Down*3@0.9");
 
@@ -123,6 +129,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public void Step(World world, float time, float deltaTime, BotInput input)
         {
             input.ReleaseAll();
+            _clock = time;
             var session = TdQuery.Session(world);
             if (session == null) return;
             if (_name == "menus") { _menuTour.Step(time, input); return; } // settings + pause for screenshots
@@ -144,9 +151,32 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             {
                 // The press that opened it is spent: never hold the key again after the dialogue closes (re-opens it).
                 if (_stepTime < 0.12f) _stepTime = 0.12f;
-                if (time - _lastPress > 1.4f) { input.Tap(Keys.E); _lastPress = time; }
+                // Round 4: let each page type out, leave it up long enough to read (footage), then page on.
+                var typer = session.Dialogue.Typer;
+                if (session.Dialogue.Page != _readPage || session.Dialogue != _readDialogue) { _readPage = session.Dialogue.Page; _readDialogue = session.Dialogue; _pageDoneAt = -1f; }
+                if (!typer.Done) { _pageDoneAt = -1f; if (time - _lastPress > 6f) { input.Tap(Keys.E); _lastPress = time; } return; }
+                if (_pageDoneAt < 0f) _pageDoneAt = time;
+                float read = Math.Min(2.6f, 0.7f + typer.Text.Length * 0.022f);
+                if (time - _pageDoneAt > read && time - _lastPress > 0.4f) { input.Tap(Keys.E); _lastPress = time; }
                 return;
             }
+            if (session.Pitch.Lineup)
+            {
+                // CHANGELING lineup: look at each design, then start (a lineup-only stage just stays).
+                _lineupTime += deltaTime;
+                if (session.Pitch.Stage == "lineup") return;
+                int want = (int)(_lineupTime / 2.2f);
+                if (want > _lineupPresses && _lineupPresses < 2) { input.Tap(Keys.Right); _lineupPresses++; }
+                else if (_lineupTime > 7.5f && time - _lastPress > 1f)
+                {
+                    // back to the scenario's design, then start
+                    if (session.Pitch.Design != _scenario.Design) input.Tap(Keys.Right);
+                    else input.Tap(Keys.Enter);
+                    _lastPress = time;
+                }
+                return;
+            }
+            if (session.Pitch.Scene) return;
             var pc = world.GetComponent<TdPlayerComponent>(player);
             if (pc.Action == TdPlayerAction.ItemGet)
             {
@@ -164,7 +194,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
 
         private void NextStep()
         {
-            Console.WriteLine($"[thornvale-bot] done {CurrentStep} after {_stepTime:0.0}s");
+            Console.WriteLine($"[thornvale-bot] done {CurrentStep} after {_stepTime:0.0}s at t={_clock:0.0}");
             _step++;
             _stepTime = 0f;
             _stuckTimer = 0f;
@@ -177,6 +207,11 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             switch (verb)
             {
                 case "wait": return _stepTime >= Arg(parts, 1, 1f);
+                case "waitflag": return session.Has(parts.Length > 1 ? parts[1] : "") || _stepTime > Arg(parts, 2, 30f);
+                case "warden":
+                    if (!world.Query<Pitches.TdWardenComponent>().Any() && _stepTime > 1f) return true;
+                    Warden(world, session, player, input, dt, time);
+                    return _stepTime > 150f;
                 case "fight":
                     // Enemies spawn a moment after a room scroll: give them time before calling the room clear.
                     if (!AnyEnemies(world) || _stepTime > Arg(parts, 1, 25f)) return _stepTime > 1.2f;
@@ -692,5 +727,123 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             }
             WalkTo(world, session, me, want, input, dt);
         }
-    }
+    
+        // ------------------------------------------------------------------ round 4 pitches
+
+        public static readonly string[] LampPlan =
+        {
+            "wait@1.2", "to@15@14", "face@E", "talk", "wait@0.6",
+            "to@22@16", "face@E", "talk", "wait@0.4",
+            "to@6@14", "face@N", "talk", "wait@0.6",
+            "to@38@14", "face@N", "talk", "wait@0.6",
+            "to@51@8", "stairs", "wait@0.8",
+            "fight@6", "exit@N", "to@17@18", "face@N", "talk", "wait@0.6",
+            "exit@E", "fight@25", "loot", "exit@W", "to@10@11", "face@N", "talk", "wait@0.4",
+            "exit@N", "to@13@4", "face@N", "swing", "wait@0.8", "exit@E", "warden", "wait@1.0", "stairs", "wait@1.0",
+        };
+        public static readonly string[] LampEndPlan =
+        {
+            "to@29@14", "face@E", "talk", "wait@7",
+            "to@27@5", "face@N", "talk", "wait@0.6", "to@15@14", "face@E", "talk", "wait@1",
+            "to@22@16", "face@E", "talk", "to@38@14", "face@N", "talk", "wait@3",
+        };
+        public static readonly string[] LampBossPlan = { "wait@0.5", "warden", "wait@1.0", "stairs", "wait@1.0" };
+        public static readonly string[] LampDarkPlan = { "wait@0.8", "to@17@18", "face@N", "talk", "wait@0.5", "exit@E", "fight@25", "loot", "exit@W", "to@10@11", "face@N", "talk", "exit@N", "wait@1" };
+
+        public static readonly string[] ChangelingPlan =
+        {
+            "wait@1", "to@4@7", "face@N", "talk", "wait@0.4",
+            "to@12@9", "face@N", "talk", "wait@0.3",
+            "take@HOP@20", "to@11@9", "face@N", "talk", "wait@0.3",
+            "to@13@15", "face@E", "pow@1.0", "wait@0.3",
+            "to@19@13", "face@N", "talk", "wait@0.3",
+            "to@23@6", "face@E", "pow@1.0", "face@E", "pow@1.0", "wait@0.3",
+            "take@SPARK@10", "to@29@5", "face@N", "pow@1.0", "waitflag@cg:beacon@8", "wait@1.5",
+            "to@22@9", "to@19@13", "face@N", "talk", "wait@0.3",
+            "take@HOP@25", "to@34@14", "to@34@15", "face@E", "talk", "wait@4",
+        };
+
+        public static readonly string[] TownPlan =
+        {
+            "wait@1", "to@33@9", "face@E", "talk", "wait@0.5",
+            "to@19@10", "face@W", "talk", "wait@0.5",
+            "to@23@13", "face@S", "talk", "wait@0.5",
+            "to@8@11", "to@7@13", "waitflag@wt:stopped@40", "wait@1.5",
+            "to@20@17", "stairs", "wait@1.5",
+            "to@25@12", "face@N", "talk", "wait@0.5", "to@20@12", "wait@1", "to@30@12", "wait@3",
+        };
+
+        public static string[] PitchPlan(Pitches.TdPitch pitch, string stage) => (pitch, stage ?? "") switch
+        {
+            (Pitches.TdPitch.Lamplighter, "boss") => LampBossPlan,
+            (Pitches.TdPitch.Lamplighter, "dark") => LampDarkPlan,
+            (Pitches.TdPitch.Lamplighter, "lamp") => LampEndPlan,
+            (Pitches.TdPitch.Lamplighter, _) => LampPlan.Concat(LampEndPlan).ToArray(),
+            (Pitches.TdPitch.Changeling, "lineup") => new[] { "wait@60" },
+            (Pitches.TdPitch.Changeling, _) => ChangelingPlan,
+            (Pitches.TdPitch.WalkingTown, "scene") => new[] { "wait@60" },
+            (Pitches.TdPitch.WalkingTown, "scout") => new[] { "wait@1", "to@25@12", "face@N", "talk", "wait@0.5", "to@20@12", "wait@1", "to@30@12", "wait@3" },
+            (Pitches.TdPitch.WalkingTown, _) => TownPlan,
+            _ => Tour,
+        };
+
+        /// <summary>THE HUSH WARDEN: strike it while it is solid, leave the sweep line, hide in the gap of each fog wall.</summary>
+        private void Warden(World world, TdSession session, Entity player, BotInput input, float dt, float time)
+        {
+            Vector2 me = TdQuery.Center(world, player);
+            Entity real = null; Pitches.TdWardenComponent w = default;
+            Entity decoy = null;
+            foreach (var e in world.Query<Pitches.TdWardenComponent>())
+            {
+                var c = world.GetComponent<Pitches.TdWardenComponent>(e);
+                if (c.Decoy) { if (decoy == null && !world.GetComponent<TdEnemyComponent>(e).Dying) decoy = e; continue; }
+                real = e; w = c;
+            }
+            if (real == null) return;
+            var room = TdSession.RoomRect(session.Room);
+            Vector2 bc = TdQuery.Center(world, real), to = bc - me;
+            float dist = to.Length();
+            void Strike(Vector2 at)
+            {
+                var d = at - me;
+                if (d.Length() > 18f) WalkTo(world, session, me, at, input, dt);
+                else { FaceToward(input, d); if (time - _lastPress > 0.28f) { input.Tap(Keys.J); _lastPress = time; } }
+            }
+            switch (w.State)
+            {
+                case Pitches.TdWardenState.Rest:
+                case Pitches.TdWardenState.Drink:
+                    Strike(bc);
+                    return;
+                case Pitches.TdWardenState.Orbit:
+                    // pop one false image first (for the footage), then the real one
+                    if (decoy != null && !_wardenDecoyHit) { Strike(TdQuery.Center(world, decoy)); if (world.GetComponent<TdEnemyComponent>(decoy).Dying) _wardenDecoyHit = true; }
+                    else Strike(bc);
+                    return;
+                case Pitches.TdWardenState.Tell:
+                case Pitches.TdWardenState.Sweep:
+                {
+                    var side = new Vector2(-w.Aim.Y, w.Aim.X);
+                    if (Vector2.Dot(side, me - bc) < 0) side = -side;
+                    if (room.Contains(me + side * 20f)) HoldVector(input, side); else HoldVector(input, -side);
+                    return;
+                }
+                case Pitches.TdWardenState.Dark:
+                    if (w.WaveOn)
+                    {
+                        float across = w.WaveVertical ? room.Top + w.WaveGap : room.Left + w.WaveGap;
+                        var spot = w.WaveVertical ? new Vector2(me.X, across) : new Vector2(across, me.Y);
+                        if (Vector2.Distance(spot, me) > 4f) WalkTo(world, session, me, spot, input, dt);
+                    }
+                    return;
+                default:
+                    if (dist < 44f) HoldVector(input, -to);
+                    else if (dist > 80f) WalkTo(world, session, me, bc, input, dt);
+                    else Strafe(input, dt);
+                    return;
+            }
+        }
+
+        private bool _wardenDecoyHit;
+}
 }

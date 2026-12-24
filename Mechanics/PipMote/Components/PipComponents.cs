@@ -6,7 +6,16 @@ namespace ECS_Base.Mechanics.PipMote.Components
     /// <summary>The hero. Health lives in the shared StatsComponent; this is the rest of Pip's state.</summary>
     public struct PipHeroComponent
     {
-        public bool Coat;
+        /// <summary>Power-up worn now (one at a time).</summary>
+        public PipPower Power;
+        /// <summary>Hits the power-up still takes (the helm starts at two).</summary>
+        public int PowerHits;
+        /// <summary>Seconds since the power-up changed (pickup flash).</summary>
+        public float PowerFlash;
+        /// <summary>Seeds picked up in a row (rising pitch); resets after <see cref="Data.PipJuice.SeedChainWindow"/>.</summary>
+        public int SeedChain;
+        public float SeedChainTimer;
+        public bool Coat => Power != PipPower.None;
         public float DeadTimer;
         public bool Dead;
         public int PreviousBottom;
@@ -44,7 +53,7 @@ namespace ECS_Base.Mechanics.PipMote.Components
         public bool Squashed;
     }
 
-    public enum PipPickupKind : byte { Seed, Sunstone, Heart, Coat }
+    public enum PipPickupKind : byte { Seed, Sunstone, Heart, Coat, Power }
 
     public struct PipPickupComponent
     {
@@ -57,6 +66,34 @@ namespace ECS_Base.Mechanics.PipMote.Components
         public float Bob;
         /// <summary>Already found on an earlier run (sunstones drawn as outlines).</summary>
         public bool Found;
+        /// <summary>&gt; 0: fades away when it runs out (a power-up knocked off Pip).</summary>
+        public float Expire;
+    }
+
+    /// <summary>Which partner this companion is and which player it follows (slot 0 = Mote with player 1).</summary>
+    public struct PipPartnerComponent
+    {
+        public int Slot;
+        public string Partner;
+        public int OwnerSlot;
+    }
+
+    /// <summary>A power-up on a stand. Taken = empty for a few seconds, then it grows back.</summary>
+    public struct PipPedestalComponent
+    {
+        public Point Tile;
+        public PipPower Power;
+        public float Regrow;
+        public readonly bool Ready => Regrow <= 0f;
+    }
+
+    /// <summary>A seed pod tile: a Mote hit pops the power-up out; the pod grows back later.</summary>
+    public struct PipPodComponent
+    {
+        public Point Tile;
+        public PipPower Power;
+        public float Regrow;
+        public bool Open;
     }
 
     public struct PipFlagComponent
@@ -118,18 +155,6 @@ namespace ECS_Base.Mechanics.PipMote.Components
         public int ChargesLeft;
         /// <summary>Flipped on his back (Mote hit him mid-leap): the daze lasts longer.</summary>
         public bool Flipped;
-    }
-
-    public enum PipStoneState : byte { Hanging, Shaking, Falling, Gone }
-
-    /// <summary>A loose stone in the boss arena ceiling: a ground pound shakes the nearest one down; it dazes Thornback.</summary>
-    public struct PipCeilingStoneComponent
-    {
-        public Point Tile;
-        public PipStoneState State;
-        public float Timer;
-        public Vector2 Position;
-        public float VelocityY;
     }
 
     public enum PipBossState : byte { Idle, Intro, WindUp, Charge, Dazed, Leap, Land, Spit, Hurt, Defeated }

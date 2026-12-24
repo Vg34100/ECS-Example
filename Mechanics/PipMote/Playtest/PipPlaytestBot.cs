@@ -106,37 +106,45 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
         {
             if (_mapEnterAt < 0f) _mapEnterAt = time + 1.5f;
             if (time < _mapEnterAt) return;
-            var graph = PipMapData.Build();
+            var field = PipOverworld.Field;
             bool Open(string key) => PipMapData.Meets(key, ctx.Save, ctx.Scenario.AllOpen);
-            // Target: the first open level not cleared yet (in chapter order), else 1-1.
+            var map = ctx.Map;
+            if (map == null) return;
+            var here = field.CellOf(map.Walker.Position);
+            var reach = field.Reachable(here, Open);
+            // Target: the first reachable level not cleared yet (in chapter order), else 1-1.
             string target = null;
             foreach (var def in PipLevels.All)
-                if (!ctx.Save.IsCleared(def.Id) && graph.IsOpen(graph.IndexOf(def.Id), Open)) { target = def.Id; break; }
+                if (!ctx.Save.IsCleared(def.Id) && field.IndexOf(def.Id) >= 0 && reach.Contains(field.Spots[field.IndexOf(def.Id)].Cell)) { target = def.Id; break; }
+            if (!string.IsNullOrEmpty(_scenario.MapTarget)) target = _scenario.MapTarget;
             target ??= "1-1";
-            int ti = graph.IndexOf(target);
-            string here = string.IsNullOrEmpty(ctx.Save.MapNode) ? PipMapData.Home : ctx.Save.MapNode;
-            int hi = graph.IndexOf(here);
-            if (hi == ti) { if (!_jump.Busy(time)) _jump.Press(time + 0.034f, 0.08f); return; }
-            // Breadth-first over open nodes for the next step.
-            var prev = new Dictionary<int, int> { [hi] = -1 };
-            var queue = new Queue<int>();
-            queue.Enqueue(hi);
-            while (queue.Count > 0)
+            int ti = field.IndexOf(target);
+            if (ti < 0) return;
+            if (map.Spot == ti) { if (!_jump.Busy(time)) _jump.Press(time + 0.034f, 0.08f); return; }
+            var path = PipOverworld.PathTo(here, field.Spots[ti].Cell, Open);
+            if (path == null || path.Count == 0) return;
+            // Walk cell to cell along the path: move on one axis at a time, lining up with the cell centre first
+            // (holding two arrows at a corner used to wedge Pip against the wood).
+            var next = path[Math.Min(path.Count - 1, 1)];
+            var center = field.CenterOf(here);
+            var pos = map.Walker.Position;
+            int sx = Math.Sign(next.X - here.X), sy = Math.Sign(next.Y - here.Y);
+            if (sx != 0)
             {
-                int n = queue.Dequeue();
-                if (n == ti) break;
-                foreach (int m in graph.Neighbours(n))
-                    if (!prev.ContainsKey(m) && graph.IsOpen(m, Open)) { prev[m] = n; queue.Enqueue(m); }
+                if (Math.Abs(pos.Y - center.Y) > 2f) input.Hold(pos.Y < center.Y ? Keys.Down : Keys.Up, true);
+                else input.Hold(sx > 0 ? Keys.Right : Keys.Left, true);
             }
-            if (!prev.ContainsKey(ti)) return;
-            int next = ti;
-            while (prev[next] != hi) next = prev[next];
-            var d = graph.Nodes[next].Position - graph.Nodes[hi].Position;
-            d.Normalize();
-            if (d.X > 0.38f) input.Hold(Keys.Right, true);
-            else if (d.X < -0.38f) input.Hold(Keys.Left, true);
-            if (d.Y > 0.38f) input.Hold(Keys.Down, true);
-            else if (d.Y < -0.38f) input.Hold(Keys.Up, true);
+            else if (sy != 0)
+            {
+                if (Math.Abs(pos.X - center.X) > 2f) input.Hold(pos.X < center.X ? Keys.Right : Keys.Left, true);
+                else input.Hold(sy > 0 ? Keys.Down : Keys.Up, true);
+            }
+            else
+            {
+                var d = field.CenterOf(next) - pos;
+                if (Math.Abs(d.X) > 1f) input.Hold(d.X > 0 ? Keys.Right : Keys.Left, true);
+                if (Math.Abs(d.Y) > 1f) input.Hold(d.Y > 0 ? Keys.Down : Keys.Up, true);
+            }
         }
 
         private void StepLevel(World world, PipContext ctx, float time, float dt, BotInput input)
@@ -189,17 +197,6 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
                     break;
                 default:
                     move = Math.Abs(dx) < 90f ? -toward : 0;
-                    // Fury: stand under a hanging stone above the boss's side and pound.
-                    if (boss.Phase >= 3 && boss.State == PipBossState.Spit)
-                        foreach (var se in world.Query<PipCeilingStoneComponent>())
-                        {
-                            var st = world.GetComponent<PipCeilingStoneComponent>(se);
-                            if (st.State != PipStoneState.Hanging || Math.Abs(st.Position.X - bb.Center.X) > 40f) continue;
-                            float sx = st.Position.X - body.Center.X;
-                            move = Math.Abs(sx) > 30f ? Math.Sign(sx) : 0;
-                            if (Math.Abs(sx) < 60f && body.Grounded && !_jump.Busy(time)) { _jump.Press(time + 0.034f, 0.3f); _down.Press(time + 0.3f, 0.05f); }
-                            break;
-                        }
                     break;
             }
             foreach (var w in world.Query<PipShockwaveComponent>())

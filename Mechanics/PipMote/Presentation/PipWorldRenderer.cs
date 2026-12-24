@@ -18,7 +18,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
     /// Draws a level in flat programmer art: sky + two parallax hill bands, tiles, movers, pickups, enemies, the boss,
     /// Pip and Mote, wind streaks and particles. Uses the shared camera view (RenderResolution included).
     /// </summary>
-    public sealed class PipWorldRenderer : IDisposable
+    public sealed partial class PipWorldRenderer : IDisposable
     {
         private readonly PipContext _ctx;
         private readonly CameraSystem _camera;
@@ -49,16 +49,22 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: RenderResolution.Matrix);
             for (int i = 0; i < PipBackdrop.SkySteps; i++)
                 _d.Rect(0, i * PipBackdrop.SkyStep, 1280, PipBackdrop.SkyStep + 1, Color.Lerp(pal.SkyTop, pal.SkyBottom, i / (PipBackdrop.SkySteps - 1f)));
+            DrawSkyDetail(level.Def.Theme, pal, t);
             DrawBand(pal.Far, PipBackdrop.Far, cam.X);
+            DrawBand(Color.Lerp(pal.Far, pal.Near, 0.5f), PipBackdrop.Mid, cam.X);
+            DrawBandDetail(level.Def.Theme, pal, cam.X);
             DrawBand(pal.Near, PipBackdrop.Near, cam.X);
             _batch.End();
 
             _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: _camera.GetViewMatrix(world));
             var view = new Rectangle((int)cam.X - TS, (int)cam.Y - TS, (int)PipCamera.ViewSize.X + TS * 3, (int)PipCamera.ViewSize.Y + TS * 3);
+            DrawBackWall(level, pal, view);
             DrawTiles(level, pal, view, t);
+            DrawDecor(level, pal, view, t);
             DrawWind(world, t);
             DrawMovers(world, pal, level.Def.Theme);
             DrawProps(world, level, t);
+            DrawPedestals(world, t);
             DrawPickups(world, t);
             DrawEnemies(world, t);
             DrawBoss(world, t);
@@ -84,131 +90,6 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             var t = level.Layout.At(x, y);
             if (x < 0 || x >= level.Layout.Width) return true;
             return t == PipTile.Ground || t == PipTile.Stone || t == PipTile.Cracked || t == PipTile.Thorns || t == PipTile.Soil;
-        }
-
-        private void DrawTiles(PipLevelState level, PipPalette pal, Rectangle view, float time)
-        {
-            int x0 = Math.Max(0, view.Left / TS), x1 = Math.Min(level.Layout.Width - 1, view.Right / TS);
-            int y0 = Math.Max(0, view.Top / TS), y1 = Math.Min(level.Layout.Height - 1, view.Bottom / TS);
-            for (int y = y0; y <= y1; y++)
-                for (int x = x0; x <= x1; x++)
-                {
-                    var tile = level.Layout.At(x, y);
-                    if (tile == PipTile.Empty) continue;
-                    int px = x * TS, py = y * TS;
-                    bool openAbove = !SolidLook(level, x, y - 1);
-                    switch (tile)
-                    {
-                        case PipTile.Ground:
-                            _d.Rect(px, py, TS, TS, pal.Dirt);
-                            if ((x * 7 + y * 13) % 5 == 0) _d.Rect(px + 4, py + 7, 2, 2, Color.Lerp(pal.Dirt, Color.Black, 0.2f));
-                            if ((x * 3 + y * 5) % 7 == 0) _d.Rect(px + 10, py + 11, 2, 2, Color.Lerp(pal.Dirt, Color.White, 0.15f));
-                            if (openAbove)
-                            {
-                                _d.Rect(px, py, TS, 5, pal.Grass);
-                                _d.Rect(px, py + 5, TS, 1, Color.Lerp(pal.Grass, Color.Black, 0.35f));
-                                if ((x % 3) == 0) _d.Rect(px + 3, py - 2, 1, 2, pal.Grass);
-                                if ((x % 4) == 1) _d.Rect(px + 11, py - 1, 1, 1, pal.Grass);
-                            }
-                            if (!SolidLook(level, x - 1, y)) _d.Rect(px, py, 1, TS, Color.Lerp(pal.Dirt, Color.Black, 0.3f));
-                            if (!SolidLook(level, x + 1, y)) _d.Rect(px + TS - 1, py, 1, TS, Color.Lerp(pal.Dirt, Color.Black, 0.3f));
-                            break;
-                        case PipTile.Stone:
-                            _d.Rect(px, py, TS, TS, pal.Stone);
-                            _d.Rect(px, py + 7, TS, 1, pal.StoneLine);
-                            _d.Rect(px + ((y % 2) == 0 ? 7 : 2), py, 1, 7, pal.StoneLine);
-                            _d.Rect(px + ((y % 2) == 0 ? 12 : 10), py + 8, 1, 8, pal.StoneLine);
-                            if (openAbove) _d.Rect(px, py, TS, 1, Color.Lerp(pal.Stone, Color.White, 0.3f));
-                            break;
-                        case PipTile.OneWay:
-                            if (level.Def.Theme == PipTheme.Sky)
-                            {
-                                _d.Rect(px, py + 1, TS, 6, pal.Plank);
-                                _d.Rect(px + 2, py - 1, 5, 3, pal.Plank);
-                                _d.Rect(px + 9, py - 2, 5, 3, pal.Plank);
-                                _d.Rect(px, py + 6, TS, 1, new Color(190, 205, 230));
-                            }
-                            else
-                            {
-                                _d.Rect(px, py, TS, 4, pal.Plank);
-                                _d.Rect(px, py + 4, TS, 1, Color.Lerp(pal.Plank, Color.Black, 0.4f));
-                                _d.Rect(px + 7, py + 5, 2, 4, Color.Lerp(pal.Plank, Color.Black, 0.3f));
-                            }
-                            break;
-                        case PipTile.Spikes:
-                            for (int k = 0; k < 3; k++) _d.Triangle(px + 1 + k * 5, py + 9, 5, 7, new Color(220, 220, 230));
-                            _d.Rect(px, py + 15, TS, 1, new Color(120, 120, 140));
-                            break;
-                        case PipTile.Thorns:
-                            _d.Rect(px, py, TS, TS, new Color(50, 90, 50));
-                            for (int k = 0; k < 4; k++) _d.Rect(px + 1 + k * 4, py + 2 + (k % 2) * 6, 2, 2, new Color(230, 230, 200));
-                            break;
-                        case PipTile.Cracked:
-                            _d.Rect(px, py, TS, TS, Color.Lerp(pal.Stone, new Color(170, 140, 110), 0.5f));
-                            _d.Line(new Vector2(px + 3, py + 2), new Vector2(px + 8, py + 8), PipPalette.Ink);
-                            _d.Line(new Vector2(px + 8, py + 8), new Vector2(px + 6, py + 14), PipPalette.Ink);
-                            _d.Line(new Vector2(px + 8, py + 8), new Vector2(px + 13, py + 6), PipPalette.Ink);
-                            _d.Outline(px, py, TS, TS, Color.Lerp(pal.Stone, Color.Black, 0.35f));
-                            break;
-                        case PipTile.Prize:
-                        case PipTile.PrizeCoat:
-                            {
-                                float bob = MathF.Sin(time * 4f + x) * 0.5f;
-                                var c = tile == PipTile.Prize ? new Color(245, 190, 70) : new Color(120, 200, 90);
-                                _d.Rect(px, py, TS, TS, c);
-                                _d.Outline(px, py, TS, TS, Color.Lerp(c, Color.Black, 0.45f));
-                                _d.Rect(px + 6, py + 3 + bob, 4, 2, Color.White);
-                                _d.Rect(px + 9, py + 5 + bob, 2, 3, Color.White);
-                                _d.Rect(px + 7, py + 8 + bob, 2, 2, Color.White);
-                                _d.Rect(px + 7, py + 11 + bob, 2, 2, Color.White);
-                                break;
-                            }
-                        case PipTile.Soil:
-                            {
-                                var soil = new Color(150, 105, 70);
-                                _d.Rect(px, py, TS, TS, soil);
-                                for (int k = 0; k < 5; k++) _d.Rect(px + (x * 5 + k * 7) % 13 + 1, py + (y * 3 + k * 5) % 13 + 1, 2, 2, Color.Lerp(soil, Color.Black, 0.25f));
-                                if (openAbove) { _d.Rect(px, py, TS, 2, Color.Lerp(soil, Color.White, 0.2f)); _d.Rect(px + 3, py + 2, 10, 1, Color.Lerp(soil, Color.Black, 0.35f)); }
-                                _d.Outline(px, py, TS, TS, Color.Lerp(soil, Color.Black, 0.3f));
-                                break;
-                            }
-                        case PipTile.PrizeUsed:
-                            _d.Rect(px, py, TS, TS, new Color(140, 100, 70));
-                            _d.Outline(px, py, TS, TS, new Color(90, 60, 40));
-                            break;
-                        case PipTile.Red:
-                        case PipTile.Blue:
-                            {
-                                bool red = tile == PipTile.Red;
-                                bool solid = red == level.RedSolid;
-                                var c = red ? PipPalette.Red : PipPalette.Blue;
-                                if (solid)
-                                {
-                                    _d.Rect(px, py, TS, TS, c);
-                                    _d.Outline(px, py, TS, TS, Color.Lerp(c, Color.Black, 0.4f));
-                                    _d.Rect(px + 3, py + 3, 3, 3, Color.Lerp(c, Color.White, 0.4f));
-                                }
-                                else
-                                {
-                                    for (int k = 0; k < TS; k += 4)
-                                    {
-                                        _d.Rect(px + k, py, 2, 1, c * 0.8f); _d.Rect(px + k, py + TS - 1, 2, 1, c * 0.8f);
-                                        _d.Rect(px, py + k, 1, 2, c * 0.8f); _d.Rect(px + TS - 1, py + k, 1, 2, c * 0.8f);
-                                    }
-                                }
-                                break;
-                            }
-                        case PipTile.Switch:
-                            {
-                                var c = level.RedSolid ? PipPalette.Red : PipPalette.Blue;
-                                _d.Rect(px, py, TS, TS, new Color(235, 235, 240));
-                                _d.Rect(px + 3, py + 3, TS - 6, TS - 6, c);
-                                _d.Outline(px, py, TS, TS, new Color(90, 90, 100));
-                                if (level.SwitchFlash > 0f) _d.Rect(px, py, TS, TS, Color.White * (level.SwitchFlash * 2f));
-                                break;
-                            }
-                    }
-                }
         }
 
         private void DrawWind(World world, float t)
@@ -342,6 +223,12 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                     case PipPickupKind.Heart:
                         DrawHeart(c - new Vector2(6, 5), 1f, PipPalette.Heart);
                         break;
+                    case PipPickupKind.Power:
+                        {
+                            float alpha = p.Expire > 0f && p.Expire < 1.2f ? ((int)(t * 12) % 2 == 0 ? 0.35f : 1f) : 1f;
+                            DrawPowerItem((PipPower)p.Index, c, t, alpha);
+                            break;
+                        }
                     case PipPickupKind.Coat:
                         _d.Rect(c.X - 6, c.Y - 4, 12, 8, PipPalette.Coat);
                         for (int k = 0; k < 3; k++) _d.Triangle(c.X - 6 + k * 4, c.Y - 8, 4, 4, Color.Lerp(PipPalette.Coat, Color.White, 0.4f));
@@ -485,8 +372,16 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             var p = new Vector2(b.Pixel.X + shake, b.Pixel.Y);
             float w = b.Box.Width, h = b.Box.Height;
             var body = en.HurtFlash > 0f && (int)(t * 20) % 2 == 0 ? Color.White : info.Body;
-            if (boss.State == PipBossState.WindUp) body = Color.Lerp(body, new Color(255, 90, 60), 0.35f + 0.25f * MathF.Sin(t * 20f));
+            bool tell = PipBoss.IsTell(boss, b);
+            if (tell) body = Color.Lerp(body, new Color(255, 90, 60), 0.35f + 0.25f * MathF.Sin(t * 20f));
             bool dazed = boss.State == PipBossState.Dazed || boss.State == PipBossState.Hurt;
+            bool open = PipBoss.IsOpen(boss);
+            if (open)
+            {
+                // The opening: a gold glow round the shell.
+                float glow = 0.45f + 0.25f * MathF.Sin(t * 8f);
+                _d.Rect(p.X - 3, p.Y + 1, w + 6, h + 1, new Color(255, 210, 90) * glow);
+            }
             // legs
             float leg = boss.State == PipBossState.Charge ? (int)(t * 16) % 2 * 2 : 0;
             for (int k = 0; k < 3; k++) _d.Rect(p.X + 6 + k * 12 + leg, p.Y + h - 4, 4, 4, PipPalette.Ink);
@@ -495,8 +390,10 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             _d.Rect(p.X + 6, p.Y + 4, w - 12, 4, body);
             _d.Rect(p.X + 2, p.Y + h - 8, w - 4, 2, Color.Lerp(body, Color.Black, 0.35f));
             // spikes (gone dark when dazed: safe to stomp)
+            // Spikes fold flat while he is open (safe to stomp).
             var spike = dazed ? new Color(110, 100, 90) : info.Accent;
-            for (int k = 0; k < 5; k++) _d.Triangle(p.X + 5 + k * 7, p.Y - 2, 6, 6, spike);
+            if (dazed) for (int k = 0; k < 5; k++) _d.Rect(p.X + 5 + k * 7, p.Y + 2, 6, 2, spike);
+            else for (int k = 0; k < 5; k++) _d.Triangle(p.X + 5 + k * 7, p.Y - 2, 6, 6, spike);
             // head
             float hx = b.Facing > 0 ? p.X + w - 4 : p.X - 8;
             _d.Rect(hx, p.Y + 12, 12, 12, Color.Lerp(info.Body, Color.Black, 0.2f));
@@ -508,15 +405,28 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                     float a = t * 5f + k * 1.6f;
                     _d.Rect(p.X + w / 2 + MathF.Cos(a) * 16 - 1.5f, p.Y - 10 + MathF.Sin(a) * 3, 3, 3, new Color(255, 250, 160));
                 }
+            if (tell)
+            {
+                // "!" over his head for every tell.
+                float bob = MathF.Abs(MathF.Sin(t * 10f)) * 2f;
+                _d.Rect(p.X + w / 2 - 2, p.Y - 24 - bob, 4, 9, new Color(255, 90, 60));
+                _d.Rect(p.X + w / 2 - 2, p.Y - 13 - bob, 4, 3, new Color(255, 90, 60));
+            }
+            if (open)
+            {
+                // A small arrow over him: stomp now.
+                float bob = MathF.Abs(MathF.Sin(t * 6f)) * 3f;
+                _d.Triangle(p.X + w / 2 - 5, p.Y - 20 + bob, 10, 7, new Color(255, 220, 110), down: true);
+            }
             if (boss.Flipped && !b.Grounded)
                 for (int k = 0; k < 3; k++) _d.Rect(p.X + 8 + k * 12, p.Y - 8 - (int)(t * 20 + k) % 3, 3, 3, new Color(255, 250, 160));
             // Crouch tell before a leap: dust puffs and a squat line under the shell.
             if (boss.State == PipBossState.Leap && b.Grounded && boss.Timer > PipBossTuning.LeapTime)
                 _d.Rect(p.X - 2, p.Y + h - 2, w + 4, 2, new Color(255, 90, 60));
-            DrawRidgesAndStones(world, t);
+            DrawRidges(world, t);
         }
 
-        private void DrawRidgesAndStones(World world, float t)
+        private void DrawRidges(World world, float t)
         {
             foreach (var s in world.Query<PipShockwaveComponent>())
             {
@@ -524,22 +434,6 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 float hgt = wv.Height > 0f ? wv.Height : 10f;
                 _d.Triangle(wv.Position.X - 7, wv.Position.Y - hgt, 14, hgt, new Color(240, 200, 120));
                 _d.Rect(wv.Position.X - 2, wv.Position.Y - hgt * 0.6f, 4, hgt * 0.6f, new Color(200, 140, 80));
-            }
-            foreach (var e in world.Query<PipCeilingStoneComponent>())
-            {
-                var st = world.GetComponent<PipCeilingStoneComponent>(e);
-                if (st.State == PipStoneState.Gone)
-                {
-                    // regrowing: a faint outline
-                    _d.Rect(st.Tile.X * 16 + 3, st.Tile.Y * 16, 10, 2, new Color(120, 95, 80, 160));
-                    continue;
-                }
-                var c = st.State == PipStoneState.Shaking ? Color.Lerp(new Color(150, 120, 100), new Color(255, 120, 80), 0.5f + 0.5f * MathF.Sin(t * 30f)) : new Color(150, 120, 100);
-                _d.Rect(st.Position.X - 7, st.Position.Y - 7, 14, 14, c);
-                _d.Rect(st.Position.X - 5, st.Position.Y - 5, 4, 3, Color.Lerp(c, Color.White, 0.25f));
-                _d.Rect(st.Position.X - 7, st.Position.Y + 5, 14, 2, Color.Lerp(c, Color.Black, 0.35f));
-                if (st.State == PipStoneState.Hanging)
-                    for (int k = 0; k < 3; k++) _d.Rect(st.Position.X - 4 + k * 4, st.Position.Y + 9, 1, 1, new Color(200, 180, 160)); // cracks of dust under a loose stone
             }
         }
 
@@ -573,7 +467,8 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 return;
             }
             var mv = world.TryGetComponent<SideMoveStateComponent>(hero, out var m0) ? m0 : default;
-            if (mv.Move != SideMove.None && mv.Move != SideMove.SlamLand) { DrawHeroMove(b, mv, body, h.Coat, t); return; }
+            if (mv.Move != SideMove.None && mv.Move != SideMove.SlamLand && mv.Move != SideMove.Glide && mv.Move != SideMove.Climb) { DrawHeroMove(b, mv, body, h.Coat, t); return; }
+            DrawPowerBehind(h, p, sw, sh, f, mv.Move, t);
             // tail
             float tailWave = MathF.Sin(t * 8f) * 1.5f;
             _d.Rect(f > 0 ? p.X - 5 : p.X + sw, p.Y + sh - 6 + tailWave * 0.3f, 5, 1, PipPalette.HeroEar);
@@ -594,13 +489,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             float step = b.Grounded && Math.Abs(b.Velocity.X) > 10f ? MathF.Sin(h.RunCycle) * 2f : 0f;
             _d.Rect(p.X + 2 + step, p.Y + sh - 1, 3, 2, PipPalette.HeroEar);
             _d.Rect(p.X + sw - 5 - step, p.Y + sh - 1, 3, 2, PipPalette.HeroEar);
-            // thorn coat: green back with spikes
-            if (h.Coat)
-            {
-                float bx = f > 0 ? p.X - 1 : p.X + sw - 4;
-                _d.Rect(bx, p.Y + 1, 5, sh - 3, PipPalette.Coat);
-                for (int k = 0; k < 3; k++) _d.Rect(f > 0 ? bx - 2 : bx + 5, p.Y + 2 + k * 4, 2, 2, Color.Lerp(PipPalette.Coat, Color.White, 0.4f));
-            }
+            DrawPowerFront(h, p, sw, sh, f, mv.Move, t);
             if (b.WallSliding) _d.Rect(f > 0 ? p.X + sw : p.X - 1, p.Y + 4, 1, 6, Color.White * 0.6f);
         }
 

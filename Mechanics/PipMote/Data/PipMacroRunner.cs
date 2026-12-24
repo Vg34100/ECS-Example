@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.PipMote.Data
 {
-    public enum PipMacroKind : byte { Walk, Jump, Drop, Wall, Dive, Slide, WalkDive, WallDive, Pound, Catch }
+    public enum PipMacroKind : byte { Walk, Jump, Drop, Wall, Dive, Slide, WalkDive, WallDive, Pound, Catch, Climb }
 
     /// <summary>One input pattern from a standing start (the level solver tries these; the route bot replays them).</summary>
     public readonly struct PipMacro
@@ -38,7 +38,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
             M = m;
             _dir = m.Dir;
             _startTileX = (int)(start.Center.X / 16);
-            MaxFrames = m.Kind == PipMacroKind.Walk ? 50 : m.Kind == PipMacroKind.Wall ? 480 : 200;
+            MaxFrames = m.Kind == PipMacroKind.Walk ? 50 : m.Kind == PipMacroKind.Wall ? 480 : m.Kind == PipMacroKind.Climb ? 420 : m.Hold >= 400 ? 420 : 200;
         }
 
         public bool Pounded => _pounded;
@@ -53,8 +53,33 @@ namespace ECS_Base.Mechanics.PipMote.Data
             var m = M;
             moves.DashPressed = false;
             moves.SlamPressed = false;
+            moves.MoveY = 0f;
             switch (m.Kind)
             {
+                case PipMacroKind.Climb:
+                    // BURR COAT: jump at the wall, hold toward it and up. Mode 0 climbs to the top; 1 / 2 jump off after A
+                    // frames of climbing (1 = steer away, 2 = let go of the stick).
+                    intent.JumpPressed = f == 0;
+                    intent.JumpHeld = f < 12;
+                    if (state.Move == SideMove.Climb && _eventFrame < 0) _eventFrame = f;
+                    if (_kicks == 0)
+                    {
+                        intent.MoveX = _dir;
+                        moves.MoveY = -1f;
+                        if (m.Mode > 0 && _eventFrame >= 0 && f - _eventFrame >= m.A && state.Move == SideMove.Climb)
+                        {
+                            intent.JumpPressed = true;
+                            intent.JumpHeld = true;
+                            _kicks = 1;
+                            _phaseStart = f;
+                        }
+                    }
+                    else
+                    {
+                        intent.JumpHeld = f - _phaseStart < 14;
+                        intent.MoveX = m.Mode == 1 ? -_dir : 0f;
+                    }
+                    break;
                 case PipMacroKind.Walk:
                     intent.MoveX = (int)(body.Center.X / 16) == _startTileX && !_left ? _dir : 0f;
                     break;
@@ -63,6 +88,11 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     intent.JumpPressed = f == 0;
                     intent.JumpHeld = f < 3;
                     intent.MoveX = m.Mode == 1 && f > 4 ? _dir : 0f;
+                    break;
+                case PipMacroKind.Jump when m.Mode == 4:
+                    // THISTLE CAPE walk-off float: hold jump without pressing it, walk off the edge and glide.
+                    intent.JumpHeld = m.A == 0 || f < m.A;
+                    intent.MoveX = _dir;
                     break;
                 case PipMacroKind.Jump:
                     intent.JumpPressed = f == 0;
@@ -162,6 +192,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
                 PipMacroKind.Walk => settled && (_left || (int)(body.Center.X / 16) != _startTileX) && Math.Abs(body.Velocity.X) < 1f,
                 PipMacroKind.Slide => settled && (_left || f > M.A + 2),
                 PipMacroKind.Pound => settled && _left && (M.B == 0 ? _pounded : (_pounded && f - _phaseStart > 3)),
+                PipMacroKind.Jump when M.Mode == 4 && !_left => f >= 24,
                 _ => settled && _left,
             };
             Frame++;

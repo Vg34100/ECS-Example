@@ -59,12 +59,14 @@ namespace ECS_Base.Mechanics.TopDown.Systems
 
         private void Title(World world, TdSession session, TdInput input)
         {
+            if (session.Pitch.Picker) { Pitches.TdPitchMenu.Update(world, session, input); return; }
             var items = TdMenus.TitleItems(TdSaveStore.HasSave());
             if (Navigate(session, input, items.Count)) TdSounds.Play(TdSounds.Menu);
             if (!input.Confirm) return;
             TdSounds.Play(TdSounds.Confirm);
             switch (items[session.MenuIndex])
             {
+                case TdMenus.Pitches: session.Pitch.Picker = true; session.SubIndex = 0; break;
                 case TdMenus.Continue: StartGame(world, session, TdSaveStore.Load() ?? TdSave.NewGame()); break;
                 case TdMenus.NewGame: StartGame(world, session, TdSave.NewGame()); break;
                 case TdMenus.SettingsItem: OpenSettings(session, TdScreen.Title); break;
@@ -76,6 +78,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         public static void StartGame(World world, TdSession session, TdSave save)
         {
             session.Save = save;
+            session.Pitch.Reset(); // a pitch sets itself up again after this
             if (save.Health <= 0) save.Health = save.MaxHealth;
             session.Screen = TdScreen.Play;
             session.Dialogue = null;
@@ -121,20 +124,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
 
             if (session.Dialogue != null)
             {
-                if (input.Confirm || input.Back)
-                {
-                    var d = session.Dialogue;
-                    d.Page++;
-                    TdSounds.Play(TdSounds.Text, 0.6f);
-                    if (d.Page >= d.Pages.Length)
-                    {
-                        session.Dialogue = null;
-                        d.OnClose?.Invoke();
-                    }
-                    // The press that turned the page is spent: the player system must not read it as a new
-                    // interact / swing (that re-opened the dialogue at once).
-                    input.InteractPressed = input.SwordPressed = false;
-                }
+                TdDialogueFlow.Update(session, input, deltaTime);
                 return;
             }
 
@@ -336,12 +326,18 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         public const string Continue = "CONTINUE", NewGame = "NEW GAME", SettingsItem = "SETTINGS", Quit = "QUIT",
             Resume = "RESUME", MapItem = "MAP", QuitToTitle = "QUIT TO TITLE",
             Master = "MASTER VOLUME", Music = "MUSIC", Sfx = "SOUND EFFECTS", Fullscreen = "FULLSCREEN", ControlsItem = "CONTROLS", Back = "BACK",
-            TryAgain = "TRY AGAIN";
+            TryAgain = "TRY AGAIN",
+            /// <summary>Round 4 (DevMode only): the direction pitches.</summary>
+            Pitches = "PITCHES";
         public const float EndingMinSeconds = 4f;
 
-        public static IReadOnlyList<string> TitleItems(bool hasSave) => hasSave
-            ? new[] { Continue, NewGame, SettingsItem, Quit }
-            : new[] { NewGame, SettingsItem, Quit };
+        public static IReadOnlyList<string> TitleItems(bool hasSave)
+        {
+            var items = new List<string>(hasSave ? new[] { Continue, NewGame, SettingsItem, Quit } : new[] { NewGame, SettingsItem, Quit });
+            // second row: keeps every other row's distance from the bottom (the menus bot counts rows up from the top)
+            if (DevMode.Enabled) items.Insert(1, Pitches);
+            return items;
+        }
 
         public static readonly IReadOnlyList<string> PauseItems = new[] { Resume, MapItem, SettingsItem, QuitToTitle };
         public static readonly IReadOnlyList<string> SettingsItems = new[] { Master, Music, Sfx, Fullscreen, ControlsItem, Back };

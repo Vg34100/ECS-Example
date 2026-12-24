@@ -122,7 +122,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             if (_huntCooldown <= 0 && StartHunt(world, body, ref intent)) return true;
 
             // Standing: where are we, what next?
-            var node = ((int)(body.Center.X / 16), body.Bottom / 16 - 1, level.RedSolid ? 0 : 1);
+            var node = ((int)(body.Center.X / 16), body.Bottom / 16 - 1, PipLevelSolver.StateOf(level.RedSolid, h.Power));
             AdvancePass(level);
             if (!_out.ContainsKey(node) && !_actions.ContainsKey(node))
             {
@@ -285,7 +285,7 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
 
         private void AdvancePass(PipLevelState level)
         {
-            while (_pass < _graph.Waves.Count && _graph.Waves[_pass].All(t => level.Layout.At(t.X, t.Y) is not (PipTile.Cracked or PipTile.Soil)))
+            while (_pass < _graph.Waves.Count && _graph.Waves[_pass].All(t => !Breakable(level.Layout.At(t.X, t.Y))))
                 _pass++;
         }
 
@@ -293,14 +293,14 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
         {
             int pass = Math.Min(_pass, _graph.Passes - 1);
             bool breaking = _pass < _graph.Waves.Count;
-            var wave = breaking ? new HashSet<Point>(_graph.Waves[_pass].Where(t => level.Layout.At(t.X, t.Y) is PipTile.Cracked or PipTile.Soil)) : null;
+            var wave = breaking ? new HashSet<Point>(_graph.Waves[_pass].Where(t => Breakable(level.Layout.At(t.X, t.Y)))) : null;
             int have = level.SunstonesNow;
             bool WantStone(int i) => !_skipStones && (have & (1 << i)) == 0 && (_scenario.Stones < 0 || _scenario.Stones == i + 1);
             bool wantAnyStone = !breaking && Enumerable.Range(0, 3).Any(WantStone) && _scenario.Stones != 0 && StonesReachable(pass, WantStone);
 
             bool ActionHits(PipRouteGraph.Action a) => a.Pass == pass && (breaking ? a.HasBreak && wave.Contains(a.Breaks) : wantAnyStone && a.Stone >= 0 && WantStone(a.Stone));
-            bool EdgeHits(PipRouteGraph.Edge e) => e.Pass == pass && !breaking &&
-                (wantAnyStone ? e.Stones.Any(WantStone) : (secretExit ? e.Secret : e.Goal));
+            bool EdgeHits(PipRouteGraph.Edge e) => e.Pass == pass && (breaking ? e.Breaks != null && e.Breaks.Any(wave.Contains) :
+                (wantAnyStone ? e.Stones.Any(WantStone) : (secretExit ? e.Secret : e.Goal)));
 
             // Dijkstra over standing tiles (cost: walks cheap, fancy moves dearer).
             var dist = new Dictionary<(int, int, int), int> { [start] = 0 };
@@ -329,6 +329,8 @@ namespace ECS_Base.Mechanics.PipMote.Playtest
             }
             return null;
         }
+
+        private static bool Breakable(PipTile t) => t is PipTile.Cracked or PipTile.Soil or PipTile.Nut or PipTile.Pod;
 
         private bool StonesReachable(int pass, Func<int, bool> want) =>
             _graph.Edges.Any(e => e.Pass == pass && e.Stones.Any(i => want(i))) || _graph.Actions.Any(a => a.Pass == pass && a.Stone >= 0 && want(a.Stone));

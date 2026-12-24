@@ -15,13 +15,40 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public char Letter;
     }
 
-    /// <summary>A line of dialogue on screen (speaker + pages).</summary>
+    /// <summary>
+    /// A conversation on screen: pages of rich text (markup in <see cref="Dialogue.Data.RichText"/>), each with an optional
+    /// speaker name, portrait id (also picks the voice) and expression; one typewriter for the current page.
+    /// </summary>
     public sealed class TdDialogue
     {
         public string Speaker;
         public string[] Pages;
         public int Page;
         public System.Action OnClose;
+        /// <summary>Round 4: portrait / voice id for every page (null = none), per-page overrides, expressions.</summary>
+        public string Portrait;
+        public string[] Speakers, Portraits, Expressions;
+        public readonly Dialogue.Data.Typewriter Typer = new Dialogue.Data.Typewriter();
+        public int TypedPage = -1;
+
+        public string NameOf(int page) => Speakers != null && page < Speakers.Length && Speakers[page] != null ? Speakers[page] : Speaker;
+        public string PortraitOf(int page) => Portraits != null && page < Portraits.Length && Portraits[page] != null ? Portraits[page] : Portrait;
+        public string ExpressionOf(int page) => Expressions != null && page < Expressions.Length && Expressions[page] != null ? Expressions[page] : "neutral";
+
+        /// <summary>Starts the typewriter on the current page if it has not started yet.</summary>
+        public void EnsureTyping()
+        {
+            if (TypedPage == Page || Pages == null || Page >= Pages.Length) return;
+            TypedPage = Page;
+            Typer.Start(Dialogue.Data.RichText.Parse(Pages[Page]));
+        }
+    }
+
+    /// <summary>One line of a conversation (round 4): who says it (portrait / voice id), the name shown, the face, the text.</summary>
+    public readonly struct TdLine
+    {
+        public readonly string Who, Name, Face, Text;
+        public TdLine(string who, string name, string face, string text) { Who = who; Name = name; Face = face; Text = text; }
     }
 
     /// <summary>
@@ -121,6 +148,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
 
         // ---------------------------------------------------------------- world-scale power prototypes (round 3)
         public readonly Powers.TdPowerState Pow = new Powers.TdPowerState();
+        /// <summary>Round 4: the direction pitch running (none in the real game).</summary>
+        public readonly Pitches.TdPitchState Pitch = new Pitches.TdPitchState();
         /// <summary>SHRINK: the hero is small (root cracks are open, tall grass is a wall).</summary>
         public bool HeroSmall;
         public Rectangle AreaRect => new Rectangle(0, 0, Width * TdTiles.Size, Height * TdTiles.Size);
@@ -244,6 +273,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
                 if (Save.Seen != null && Save.Seen.TryGetValue(Area.Id, out var seen)) Seen.Load(seen);
             }
             Powers.TdPowerRules.OnAreaLoaded(this);
+            Pitches.TdPitchRules.OnAreaLoaded(this);
         }
 
         /// <summary>Writes the open map's fog into the save.</summary>
@@ -265,6 +295,25 @@ namespace ECS_Base.Mechanics.TopDown.Data
         {
             if (pages == null || pages.Length == 0) return;
             Dialogue = new TdDialogue { Speaker = speaker, Pages = pages, Page = 0, OnClose = onClose };
+        }
+
+        /// <summary>A conversation of several lines, each with its own speaker, portrait and face (round 4).</summary>
+        public void Converse(IReadOnlyList<TdLine> lines, System.Action onClose = null)
+        {
+            if (lines == null || lines.Count == 0) return;
+            var d = new TdDialogue { Speaker = lines[0].Name, Page = 0, OnClose = onClose, Portrait = lines[0].Who };
+            d.Pages = new string[lines.Count];
+            d.Speakers = new string[lines.Count];
+            d.Portraits = new string[lines.Count];
+            d.Expressions = new string[lines.Count];
+            for (int i = 0; i < lines.Count; i++)
+            {
+                d.Pages[i] = lines[i].Text;
+                d.Speakers[i] = lines[i].Name;
+                d.Portraits[i] = lines[i].Who;
+                d.Expressions[i] = lines[i].Face;
+            }
+            Dialogue = d;
         }
 
         public bool IsBossRoomDone(Point room) => Has(RoomKey("boss", room));

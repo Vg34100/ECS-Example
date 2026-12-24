@@ -120,6 +120,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
         private static bool IsSwordProof(World world, Entity e, TdEnemyComponent enemy, Vector2 hitDir, out string reason)
         {
             reason = null;
+            if (Pitches.TdWarden.SwordProof(world, e, out reason)) return true;
             if (enemy.BombOnly) { reason = "bomb"; return true; }
             if (enemy.Kind == TdEnemyKind.MireMoth && world.TryGetComponent<TdBossComponent>(e, out var moth) && moth.State != TdBossState.Grounded) { reason = "high"; return true; }
             if (enemy.Kind == TdEnemyKind.BrambleBeetle && world.TryGetComponent<TdBossComponent>(e, out var beetle) && beetle.State == TdBossState.Stunned) return false;
@@ -155,6 +156,7 @@ namespace ECS_Base.Mechanics.TopDown.Systems
                 if (reason == "bomb") session.ShowToast("THE SWORD PASSES THROUGH. TRY A BLAST.", 1.6f);
                 else if (reason == "high") session.ShowToast("OUT OF REACH. PULL IT DOWN.", 1.6f);
                 else if (reason == "millstone") session.ShowToast("SOLID STONE. STAND YOUR GROUND WHEN IT RAMS.", 1.8f);
+                else if (reason != null && reason.StartsWith("!")) session.ShowToast(reason.Substring(1), 1.8f);
             }
         }
 
