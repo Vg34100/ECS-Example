@@ -79,13 +79,13 @@ def ground_y(x, y_from=0):
     return y - 1
 
 
-SOLID = set('#xX')
+SOLID = set('#xX%')
 SLOPES = set('/\\uUvV')
-WATER = set('~o')
+WATER = set('~oJ')
 
 
 def solid_or_floor(c):
-    return c in SOLID or c in SLOPES or c == '='
+    return c in SOLID or c in SLOPES or c in '=R'
 
 
 def region(name, x0, y0, x1, y1, first=False):
@@ -194,7 +194,7 @@ for x in (12, 18, 24, 30, 36):
     put(x, 124, 'o')
 fill(15, 121, 16, 123, '#'); fill(27, 126, 28, 128, '#')   # rocks to swim around
 on('seacave', 44, 119)
-put(45, floor_under(45, 119), 'e')
+put(45, floor_under(45, 119), 'n')
 put(42, floor_under(42, 119), 'B')
 coins(41, 43, 124, 1)
 # The pocket's east wall is a cracked wall into the mine (a loop back with the gust charm).
@@ -279,17 +279,18 @@ put(96, 97, 'm')
 # Behind a cracked wall: a sunseed (gust charm).
 carve(98, 100, 99, 103)
 fill(97, 101, 97, 103, 'X')
-put(99, 103, 'e')
+put(99, 103, 'n')
 # Cracked floor at the east end: a shortcut down into the mine (stone boots).
 carve(94, 105, 95, 118)
 fill(94, 104, 95, 104, 'x')
 ladder(94, 95, 105, 124)
 # The climb from the forest to the top: walls of 4 with ledges (claws).
+fill(110, 46, 110, 48, '#')          # round 4: a step under the watch spire (two short climbs instead of one too tall)
 on('watch-base', 97, 80)
 on('watch', 109, 30)
 on('watch-fire', 107, 30, 'B')
 on('tansy', 112, 30, 'a')
-on(None, 104, 60, 'e')               # seed on a ledge of the climb
+on(None, 104, 60, 'n')               # a cache on a ledge of the climb
 on(None, 100, 70, 'c'); on(None, 106, 50, 'c')
 
 # =====================================================================================================================
@@ -355,9 +356,41 @@ carve(175, 46, 176, 57)              # chimney shaft; climb its east wall
 on('chimney', 174, 52)
 carve(170, 42, 176, 45)              # upper chamber; jump off the chimney wall onto its floor
 fill(170, 46, 174, 46, '#')
-on(None, 171, 42, 'e')
-carve(172, 6, 174, 40)               # rung shaft up to the summit's east shoulder (no gear)
-ladder(172, 174, 9, 45)
+on(None, 171, 42, 'n')
+# ROUND 4 SUMMIT GATE: the old rung shaft is gone. Above the chimney (CLIMB) the way up is a skill test, one stage
+# per gear, each ending at a checkpoint stone 'Y' (refills stamina, names the next stage):
+#   GLIDE  a bramble pit across the lower hall (east -> west)
+#   DASH   a cracked wall in the middle hall (west -> east; the gust charm's dash breaks it)
+#   SWIM   a rock curtain dipping into a flooded hall (dive under it: goggles)
+#   SLAM   a cracked floor at the west end of the upper hall (pound through it)
+#   GUST   ride the updraft out of the pocket below to the summit's west shoulder (cape held open)
+# The checks prove the summit needs every gear (missing any one = no summit).
+carve(170, 38, 176, 45)              # chimney chamber, now 8 tall: climb its west wall to the glide hall
+carve(153, 38, 169, 41)              # GLIDE hall
+carve(157, 42, 166, 45)
+fill(157, 46, 166, 46, '*')          # bramble pit, 10 wide and 4 deep: glide across (or glide far and claw up its far wall)
+put(174, 45, 'Y')
+put(154, 41, 'Y')
+carve(153, 32, 154, 37)              # climb up the west end
+carve(153, 30, 176, 33)              # DASH hall + SWIM hall
+fill(161, 30, 161, 33, 'X')          # cracked wall
+put(163, 33, 'Y')
+fill(166, 31, 176, 33, '~')          # flooded east end
+fill(170, 30, 170, 32, '#')          # rock curtain: dive under it at the bottom row
+carve(171, 23, 176, 30)              # the room above the far side
+fill(171, 30, 173, 30, '#')          # a shelf at the waterline to climb out on
+put(171, 29, 'Y')
+fill(171, 23, 176, 23, '=')          # one-way boards up to the upper hall (climb the east wall past them)
+carve(162, 19, 176, 22)              # SLAM hall (upper), entered from the room below
+fill(162, 23, 164, 23, 'x')          # cracked floor at its west end
+carve(155, 24, 164, 27)              # the pocket under it
+fill(155, 28, 164, 28, '#')
+carve(155, 8, 156, 23)               # updraft shaft out of the pocket's west end
+fill(155, 9, 156, 27, '^')
+put(158, 27, 'Y')
+put(160, 27, 'n')                    # a cache in the pocket (the old dash niche's)
+carve(157, 20, 158, 21); put(158, 21, 'c')   # coin alcoves off the updraft shaft (ride past, grab them)
+carve(154, 22, 154, 23); put(154, 23, 'c')
 
 on('summit', 168, 0, 'T')
 
@@ -373,7 +406,7 @@ on('col-fire', 184, 30, 'B')
 on(None, 192, 30, 'L')               # Tansy's bell
 on(None, 189, 30, 'h')
 on('ridge', 209, 20)
-on(None, 210, 20, 'e')
+on(None, 210, 20, 'n')
 on('meadow', 222, 30)
 on(None, 219, 30, 'k')
 on(None, 224, 30, 'y')               # a lost bee
@@ -420,7 +453,7 @@ ladder(205, 207, 94, 130)
 carve(190, 44, 191, 65)              # the snow col's ice shaft drops into the hollow
 on('hive', 220, 80)
 on('hive-fire', 226, 80, 'B')
-on(None, 204, 70, 'e')
+on(None, 204, 70, 'n')
 on(None, 224, 80, 'h'); on(None, 202, 80, 'h'); on(None, 208, 70, 'm'); on(None, 228, 70, 'm')
 on(None, 198, 70, 'y')
 for x in (192, 194, 216, 218, 220):
@@ -438,7 +471,7 @@ COURSES = []    # (name, start (x, y) standing tile, cairn (x, y), min moves)
 LOOKOUTS = []   # (name, x, y)
 
 
-def cairn(name, start, x, y_from, min_moves=4, segments=9):
+def cairn(name, start, x, y_from, min_moves=4, segments=7):
     """A trail cairn at the end of a movement challenge. The check needs `min_moves` real moves (landings, climbs,
     glides; walking is free) from `start` to reach it with every piece of gear and `segments` stamina segments
     (9 = more than the summit needs; a climbing course sets the stamina it is meant for)."""
@@ -597,7 +630,7 @@ on(None, 245, 175, 'h')
 put(251, 140, 'm')
 put(265, 163, 'm')
 on(None, 270, 168, 'r')
-put(275, floor_under(275, 150), 'e')  # sunseed on the east ledge
+put(275, floor_under(275, 150), 'n')  # a cache on the east ledge
 on(None, 258, 140, 'm')
 # Challenge: STEAM STEPS. A dead-end tunnel west under the west ledge: bramble floor, two short vents (cape).
 carve(226, 170, 240, 175)
@@ -667,6 +700,7 @@ on(None, 364, 40, 'z')               # landmark: STANDING STONES
 on(None, 370, 40, 'h')
 
 # The crag. Outside: ledges up the west face to a cairn under a rock hood (claws). Inside: the keeper's stair.
+fill(397, 21, 399, 140, '#')         # round 4: no 1-tile slot down the map's east edge (a softlock)
 region('LIGHTHOUSE', 376, 0, 399, 60)
 region('LIGHTHOUSE', 366, 0, 375, 33)
 # Ledges stand off the face by one tile (climb the face, jump back onto a ledge to rest).
@@ -726,6 +760,19 @@ ladder(304, 305, 116, 127)
 
 
 
+
+# =====================================================================================================================
+# ROUND 4 (lead): shopkeepers, the night visitor and moonpetals, the barred gate (shortcut sold as a key)
+# =====================================================================================================================
+on('quill', 129, 50, '0')            # mapmaker on the high terrace, by its campfire
+on('brim', 302, 100, '&')            # hatter in the driftwood cove
+on('vesper', 243, 55, 'M')           # stargazer by the east-cliffs lookout (night only)
+for (mx, my) in ((95, 80), (226, 30), (358, 40), (316, 100), (75, 70)):
+    on(None, mx, my, 'Z')            # moonpetals (night only, Vesper's errand; never needed to finish)
+# The barred gate: a short tunnel from the canyon floor into the deep spring (the key is sold in the village).
+carve(124, 103, 127, 104)
+fill(124, 105, 127, 105, '#')
+fill(126, 103, 126, 104, '%')
 
 # =====================================================================================================================
 # ROUND 3: new pockets inside the old island (each is a loop or a shortcut, HK style)
@@ -794,14 +841,9 @@ put(150, 72, 'n')
 carve(140, 82, 145, 87)
 on(None, 142, 82, 'r')
 put(144, 98, 'm')
-# Summit: a lookout on the west shoulder, a balcony off the rung shaft (cache), a dash niche with a sunseed.
-lookout('summit-west', 155, 10)
-carve(175, 19, 178, 20)
-put(177, 20, 'n')
-carve(167, 28, 170, 30)
-fill(171, 28, 171, 30, 'X')
-put(168, 30, 'e')
-put(173, 38, 'm')
+# Summit: a lookout on the west shoulder (round 4: the balcony and dash niche of the old rung shaft are now the
+# summit gate's halls; its cache sits in the pocket under the slam floor).
+lookout('summit-west', 159, 10)
 # Orchard and the east cliffs: a lookout over the strait to the far isle, a moth on the ladder, caches on ledges.
 lookout('east-cliffs', 241, 55)
 put(230, 60, 'm')
@@ -853,7 +895,7 @@ fill(350, 65, 361, 70, '#')
 brambles(351, 364, 78)
 knobs([(352, 76), (355, 75), (358, 76), (361, 75)], 78)
 fill(351, 73, 364, 73, '#')          # the low roof: no long glide over the stones
-fill(350, 75, 350, 78, '#')
+fill(350, 73, 350, 78, '#')
 cairn('barrow-steps', (367, 78), 351, 74)
 # Shaft niches (each screen of a shaft has something).
 carve(364, 58, 366, 60); put(365, 60, 'n')
@@ -869,7 +911,7 @@ put(375, floor_under(375, 84), 'n')
 put(374, 91, 'm')
 row(346, 353, 101, '#'); put(351, 100, 'n')   # a high shelf by the tide shaft
 fill(376, 104, 392, 110, '~')
-put(390, 110, 'e')                   # a sunseed at the bottom of the cold pool
+put(390, 110, 'n')                   # a cache at the bottom of the cold pool
 put(381, 110, 'n')
 on(None, 360, 100, 'h')
 on(None, 356, 102, 'r')
@@ -898,13 +940,160 @@ put(152, floor_under(152, 125), 'z')                           # landmark: the o
 put(170, 128, 'm'); on(None, 202, 125, 'k'); on(None, 246, 125, 'h')
 
 
+# ==== ROUND 4: FISHING SPOTS (fishing helper) ====
+# 'g' = a fishing spot: an open tile on dry ground (or a dock) at the edge of open water, with water in front to cast
+# into. The game finds the water itself (HikeFlowSystem.FishingWaterFor); these just stand where it reads well.
+FISHING_SPOTS = [
+    ('fish-dock', 269, 111),     # Ferris's dock (east beach)
+    ('fish-jetty', 4, 116),      # the west jetty by the start
+    ('fish-lake', 140, 58),      # the pillar in the high terrace lake
+    ('fish-spring', 150, 103),   # the deep spring pool's east lip
+    ('fish-still', 157, 167),    # still water, by its campfire
+    ('fish-tide', 319, 138),     # the tide pool chamber
+    ('fish-cove', 297, 117),     # driftwood cove beach
+]
+
+
+def place_fishing_spots():
+    for name, x, y in FISHING_SPOTS:
+        assert get(x, y) == '.', f'fishing spot {name} not on open air: {get(x, y)!r}'
+        assert solid_or_floor(get(x, y + 1)), f'fishing spot {name} has no floor'
+        assert any(get(x + dx, y + dy) in WATER for dx in range(-10, 11) for dy in range(1, 10)), f'fishing spot {name} has no water'
+        put(x, y, 'g')
+        spots[name] = (x, y)
+
+
+place_fishing_spots()
+
+
+# =====================================================================================================================
+# ==== ROUND 4: ENEMIES AND OBSTACLES (creatures helper) ====
+# A first set of each new kind (the lead adds more and updates the screen check). Markers stand on reachable tiles;
+# the game hangs ceiling kinds ('I' icicle, 't' cave bat) from the ceiling above their marker, sticks 's' wall snails and
+# 'W' gust vents to the nearest wall beside them, and drifts 'J' jellies inside their water. 'R' crumbling ledges are
+# one-way rungs for the solver (like '='). 'P' puff mushrooms and 'N' wisps are plain air for the solver.
+# Spot pickers are deterministic: they scan a box, keep spots at least `gap` tiles apart, and take up to `n` of them.
+# =====================================================================================================================
+
+def r4_free(x, y):
+    return get(x, y) == '.'
+
+
+def r4_stand(x, y):
+    """Open tile with a real floor under it (not water, not brambles)."""
+    return r4_free(x, y) and solid_or_floor(get(x, y + 1)) and get(x, y - 1) not in WATER
+
+
+def r4_ceiling(x, y, lo=3, hi=8):
+    """Rows from the standing tile up to the first solid tile above it, if it is lo..hi tiles up (else None)."""
+    for k in range(1, hi + 1):
+        c = get(x, y - k)
+        if c in SOLID or c in SLOPES:
+            return k if k >= lo else None
+        if c not in '.ckhmr':
+            return None
+    return None
+
+
+def r4_pick(cands, n, gap):
+    out = []
+    for (x, y) in cands:
+        if all(abs(x - a) >= gap or abs(y - b) >= gap for (a, b) in out):
+            out.append((x, y))
+        if len(out) >= n:
+            break
+    return out
+
+
+def r4_scan(x0, y0, x1, y1, test):
+    return [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if test(x, y)]
+
+
+def r4_place(c, x0, y0, x1, y1, test, n, gap=6):
+    spots_ = r4_pick(r4_scan(x0, y0, x1, y1, test), n, gap)
+    for (x, y) in spots_:
+        put(x, y, c)
+    return spots_
+
+
+def r4_under_ceiling(x, y):
+    return r4_stand(x, y) and r4_ceiling(x, y) is not None and get(x - 1, y) != '#' and get(x + 1, y) != '#'
+
+
+def r4_beside_wall(x, y):
+    """A standing tile with rock on exactly one side and two open tiles on the other (snails, vents)."""
+    left, right = get(x - 1, y) in SOLID, get(x + 1, y) in SOLID
+    if left == right or not r4_free(x, y):
+        return False
+    d = 1 if left else -1
+    return r4_stand(x, y) and r4_free(x + d, y) and r4_free(x + 2 * d, y)
+
+
+def r4_ground_run(x, y, run=3):
+    """A walkable flat run of `run` tiles each side (pill bugs, puff mushrooms)."""
+    return all(r4_stand(x + d, y) or get(x + d, y) in 'ckhmr' for d in range(-run, run + 1)) and r4_stand(x, y)
+
+
+def r4_deep_water(x, y):
+    return get(x, y) == '~' and get(x, y - 1) in WATER | {'.'} and get(x, y + 1) == '~' and get(x - 1, y) == '~' and get(x + 1, y) == '~'
+
+
+def r4_perch(x, y):
+    """A ledge with a drop beside it: open air for 4+ tiles down on one side (diving swifts)."""
+    if not r4_stand(x, y):
+        return False
+    for d in (-1, 1):
+        if all(get(x + d, y + k) == '.' for k in range(0, 5)):
+            return True
+    return False
+
+
+# Icicles: the ice cave, the icefall, the summit chimney's side rooms.
+r4_place('I', 150, 47, 182, 60, r4_under_ceiling, 3, gap=5)
+r4_place('I', 164, 56, 180, 96, r4_under_ceiling, 3, gap=8)
+# Diving swifts: the gull cliffs and the old watch.
+r4_place('d', 322, 50, 346, 112, r4_perch, 3, gap=10)
+r4_place('d', 96, 30, 113, 76, r4_perch, 2, gap=10)
+# Pill bugs: the meadow and orchard slopes.
+r4_place('q', 213, 28, 238, 46, lambda x, y: r4_ground_run(x, y, 1), 2, gap=8)
+r4_place('q', 226, 46, 247, 79, lambda x, y: r4_ground_run(x, y, 1), 2, gap=8)
+# Wall snails: the lower caves and the root cathedral.
+r4_place('s', 48, 114, 123, 130, r4_beside_wall, 3, gap=12)
+r4_place('s', 62, 126, 103, 180, r4_beside_wall, 3, gap=10)
+# Cave bats: the lower caves, the glowworm grotto, the barrow caves.
+r4_place('t', 48, 114, 123, 130, r4_under_ceiling, 2, gap=14)
+r4_place('t', 104, 132, 156, 157, r4_under_ceiling, 2, gap=12)
+r4_place('t', 340, 53, 396, 117, r4_under_ceiling, 2, gap=14)
+# Jellies: the tide caves, the sea cave, the still water.
+r4_place('J', 277, 118, 345, 165, r4_deep_water, 2, gap=10)
+r4_place('J', 0, 120, 47, 131, r4_deep_water, 1, gap=10)
+r4_place('J', 100, 158, 165, 184, r4_deep_water, 2, gap=12)
+# Wisps (night only): the forest and the meadow.
+r4_place('N', 64, 76, 100, 92, lambda x, y: r4_ground_run(x, y, 1), 2, gap=12)
+r4_place('N', 213, 28, 238, 46, r4_stand, 2, gap=10)
+# Crumbling ledges: rungs in two shafts (hive hollow shaft, barrow shaft) become 'R' (one-way for the solver).
+for (x0, x1, ys) in ((205, 207, (110, 111, 112)), (370, 371, (90, 91, 92))):
+    for y in ys:
+        for x in range(x0, x1 + 1):
+            if get(x, y) == '=':
+                put(x, y, 'R')
+# A log roller on Gale Ridge (logs roll west down the ridge toward the snow col).
+put(207, 27, 'O')
+# Gust vents: the wind caves and the windy heath.
+r4_place('W', 199, 28, 220, 67, r4_beside_wall, 2, gap=10)
+r4_place('W', 346, 34, 375, 60, r4_beside_wall, 1, gap=10)
+# Puff mushrooms: the forest and the hive hollow.
+r4_place('P', 64, 76, 100, 92, lambda x, y: r4_ground_run(x, y, 1), 2, gap=10)
+r4_place('P', 182, 58, 240, 124, lambda x, y: r4_ground_run(x, y, 1), 2, gap=12)
+
+
 # =====================================================================================================================
 # Slopes: every 1-tile step on an open surface becomes a 45 degree slope (taller steps stay walls: claws).
 # =====================================================================================================================
 
 def airy(c):
     """Open air, or a marker in open air."""
-    return c not in SOLID and c not in SLOPES and c not in WATER and c not in '=^*'
+    return c not in SOLID and c not in SLOPES and c not in WATER and c not in '=R^*'
 
 
 def add_slopes():
@@ -921,6 +1110,170 @@ def add_slopes():
                 g[y - 1][x] = 'c'
 
 
+# =====================================================================================================================
+# ROUND 4 SHAPE PASS (deterministic): flat floors get humps and dips, tall straight walls get notches, tunnel ceilings
+# get hanging rock, big pools get rocks on the bed. Never inside PROTECT rectangles (gated climbs, courses, the summit
+# trail, the village houses) and never right next to a marker. The checks afterwards prove nothing got cut off.
+# =====================================================================================================================
+PROTECT = [
+    (148, 0, 182, 58),      # summit block, ice cave, chimney (the summit gate)
+    (34, 96, 63, 113),      # village (houses stand on flat ground)
+    (68, 168, 100, 180),    # root crawl course
+    (124, 134, 156, 150),   # glow hop course
+    (202, 136, 233, 169),   # rib walk course
+    (225, 168, 243, 176),   # steam steps course
+    (364, 20, 377, 53),     # crag face course
+    (348, 70, 369, 80),     # barrow steps course
+    (108, 40, 115, 50),     # the watch spire climb (two climbs of 3 on 2 segments)
+    (113, 44, 124, 106),    # updraft canyon (Kip's race)
+    (58, 78, 70, 113),      # the village face (the first claw climb; tests climb it)
+    (95, 124, 125, 132),    # west end of the old tunnel (the creature lineup footage)
+]
+SHAPE_LOG = {'humps': 0, 'dips': 0, 'notches': 0, 'stalactites': 0, 'rocks': 0}
+MARKER_CHARS = 'SBceokhmrGKQFTiLyjwnfplzZgdqstJNIROWPM0&%Y'
+
+
+def protected(x, y):
+    return any(x0 <= x <= x1 and y0 <= y <= y1 for (x0, y0, x1, y1) in PROTECT)
+
+
+def near_marker(x, y, r=3):
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            c = get(x + dx, y + dy)
+            if c in MARKER_CHARS or c in '123456789abACDEH':
+                return True
+    return False
+
+
+def hsh(x, y):
+    return ((x * 73856093) ^ (y * 19349663)) & 0xffff
+
+
+def shape_pass():
+    # floors: runs of walkable flat rock floor, 7+ tiles
+    for y in range(2, H - 3):
+        x = 1
+        while x < W - 1:
+            if g[y][x] == '.' and g[y + 1][x] == '#' and not solid_or_floor(g[y - 1][x]):
+                x0 = x
+                while x < W - 1 and g[y][x] == '.' and g[y + 1][x] == '#' and not solid_or_floor(g[y - 1][x]):
+                    x += 1
+                n = x - x0
+                if n >= 7:
+                    k = 0
+                    for hx in range(x0 + 3, x - 3, 6):
+                        if protected(hx, y) or near_marker(hx, y, 2):
+                            continue
+                        dip = (hsh(hx, y) % 3 == 0) and g[y + 2][hx] == '#' and g[y + 2][hx + 1] == '#' and g[y + 1][hx + 2] == '#'
+                        if dip and not near_marker(hx + 1, y, 2) and not protected(hx + 1, y):
+                            g[y + 1][hx] = '.'
+                            g[y + 1][hx + 1] = '.'
+                            SHAPE_LOG['dips'] += 1
+                        elif g[y - 1][hx] == '.' and g[y - 2][hx] in '.':
+                            g[y][hx] = '#'
+                            SHAPE_LOG['humps'] += 1
+                        k += 1
+            else:
+                x += 1
+    # tunnel ceilings: a 3-high corridor gets hanging rocks between the humps
+    for y in range(3, H - 2):
+        for x in range(2, W - 2):
+            if g[y][x] == '.' and g[y + 1][x] in '#/\\' and g[y - 1][x] == '.' and g[y - 2][x] == '.' and g[y - 3][x] == '#':
+                if (x % 6) == 0 and g[y - 2][x - 1] == '.' and g[y - 2][x + 1] == '.' and not protected(x, y) and not near_marker(x, y - 2, 2):
+                    if g[y][x - 1] == '.' and g[y][x + 1] == '.':
+                        g[y - 2][x] = '#'
+                        SHAPE_LOG['stalactites'] += 1
+    # walls: straight rock faces 5+ tall along open air get a notch (a little alcove with a floor) every 4 rows
+    for d in (-1, 1):
+        for x in range(3, W - 3):
+            y = 1
+            while y < H - 2:
+                if g[y][x] == '#' and g[y][x - d] == '.':
+                    y0 = y
+                    while y < H - 2 and g[y][x] == '#' and g[y][x - d] == '.':
+                        y += 1
+                    if y - y0 >= 5:
+                        for ny in range(y0 + 2, y - 1, 4):
+                            open_side = all(get(x - d * k, ny) == '.' for k in range(1, 5))
+                            thick = get(x + d, ny) == '#' and get(x + 2 * d, ny) == '#' and get(x + d, ny - 1) == '#' and get(x + d, ny + 1) == '#'
+                            below = ny + 1
+                            while below < H - 1 and not solid_or_floor(get(x - d, below)) and get(x - d, below) not in WATER:
+                                below += 1
+                            dry = get(x - d, below) not in WATER
+                            if open_side and thick and dry and g[ny + 1][x] == '#' and g[ny - 1][x] == '#' and not protected(x, ny) and not near_marker(x, ny, 2):
+                                g[ny][x] = '.'
+                                SHAPE_LOG['notches'] += 1
+                else:
+                    y += 1
+    # pools: rocks on the bed of wide deep water (2 tall, every 7 tiles)
+    for y in range(4, H - 1):
+        x = 1
+        while x < W - 1:
+            if g[y][x] == '~' and g[y + 1][x] == '#':
+                x0 = x
+                while x < W - 1 and g[y][x] == '~' and g[y + 1][x] == '#':
+                    x += 1
+                if x - x0 >= 10:
+                    for rx in range(x0 + 4, x - 4, 7):
+                        deep = all(g[y - k][rx] == '~' for k in range(0, 5))
+                        if deep and not protected(rx, y) and not near_marker(rx, y, 2):
+                            g[y][rx] = '#'
+                            g[y - 1][rx] = '#'
+                            if hsh(rx, y) % 2 == 0:
+                                g[y][rx + 1] = '#'
+                            SHAPE_LOG['rocks'] += 1
+            else:
+                x += 1
+
+
+# ROUND 4 HAND PASS: shafts get alcoves with something in them, flat runs get steps (screens flagged by the rules)
+def hand_pass():
+    carve(208, 58, 211, 60); put(209, 60, 'd')          # updraft shaft through the wind caves: perches either side
+    carve(214, 62, 217, 64); put(216, 64, 'd')
+    carve(228, 58, 231, 59); put(229, 59, 's')          # orchard ladder: snail alcoves
+    carve(234, 62, 237, 63); put(236, 63, 's')
+    carve(382, 58, 385, 59); put(383, 59, 's')          # barrow ladder
+    carve(388, 61, 391, 62); put(390, 62, 's')
+    put(151, 72, '#')                                   # waterfall rooms by the lake
+    put(145, 87, '#'); fill(142, 84, 143, 84, '=')
+    put(209, 70, '#'); put(210, 70, '#')                # hive hollow ledge: a step
+    fill(216, 73, 219, 73, '#'); fill(224, 71, 227, 71, '#')
+    fill(205, 81, 209, 81, '#'); fill(216, 86, 219, 86, '#')
+    fill(222, 79, 226, 79, '#'); fill(227, 85, 230, 85, '#')
+    carve(111, 81, 113, 82); put(112, 82, 'd')          # Kip's canyon: perches in the wall
+    carve(111, 86, 113, 87); put(112, 87, 'q')
+    fill(136, 63, 137, 66, '#'); fill(133, 58, 133, 59, '#'); put(125, 57, '#')      # terrace pond rock, a step by the fire
+    fill(143, 63, 143, 66, '#'); put(150, 57, '#')      # lake pond rock, a step up to the shore
+    put(166, 103, '#')                                  # deep spring shelf step
+    put(266, 111, '#'); fill(270, 108, 272, 108, '=')   # east beach: a crate on the pier, a plank above
+    fill(25, 110, 27, 110, '#'); fill(31, 109, 32, 109, '='); fill(35, 108, 36, 108, '=')   # shore: a sea stack on the slope, driftwood
+    put(45, 111, '#'); put(59, 111, '#')   # village: door step, low wall (no floating planks: houses stand on the first floor they find)
+    fill(384, 108, 385, 110, '#'); fill(387, 107, 387, 110, '#'); fill(386, 101, 388, 101, '=')   # barrow cold pool
+    fill(323, 147, 323, 152, '#'); fill(328, 149, 328, 152, '#'); fill(337, 147, 337, 152, '#'); put(325, 140, '#')   # tide pools
+    fill(4, 151, 4, 156, '#'); fill(16, 153, 17, 156, '#')   # sunken grotto bed
+    fill(127, 176, 127, 179, '#'); fill(133, 177, 133, 179, '#')   # still water
+    fill(143, 175, 144, 179, '#'); fill(150, 176, 150, 179, '#')
+    fill(274, 174, 275, 175, '#'); put(273, 175, '#'); fill(267, 171, 269, 171, '=')   # warm vents room
+    put(86, 120, 'q')                                   # root hollow ladder ledge: a pill bug beside the beetle
+    fill(245, 162, 248, 162, '#'); put(246, 161, 'd')   # warm vents: perches for swifts over the vent hall
+    fill(251, 158, 253, 158, '#'); put(252, 157, 'd')
+    put(154, 103, '#'); fill(144, 110, 145, 113, '#')   # deep spring shelf: a step, a rock in the pool
+    fill(205, 152, 208, 152, '#'); fill(217, 147, 219, 147, '#'); put(206, 151, 's'); put(218, 146, 's')   # fossil hall ladder: ledges off it
+
+
+put(117, 130, 'k'); put(121, 130, 'q')   # old tunnel west end: a beetle and a pill bug
+region('UPDRAFT CANYON', 110, 80, 113, 88, first=True)
+region('VILLAGE', 64, 105, 66, 112, first=True)
+region('UPDRAFT CANYON', 109, 100, 109, 104, first=True)
+region('DEEP SPRING', 124, 102, 124, 105, first=True)
+region('DEEP SPRING', 171, 95, 173, 103, first=True)
+
+R4_BEFORE = bool(os.environ.get('R4_BEFORE'))   # measure the map without the round 4 passes (report numbers)
+if not R4_BEFORE:
+    hand_pass()
+    shape_pass()
+print(f'shape pass: {SHAPE_LOG}', file=sys.stderr)
 add_slopes()
 
 # Extra warp spots for footage and tests (standing tiles or water).
@@ -943,7 +1296,21 @@ RUN, JUMP, GRAV, FALLX, MAXFALL = 128.0, 338.0, 950.0, 1.3, 340.0
 GLIDE_FALL, GLIDE_RUN = 42.0, 120.0
 CLIMB_TILES_PER_SEGMENT = 72.0 / T
 SWIM_JUMP = .9
-NPC_CHARS = '123456789abACDEH'   # NPC ids 1.. in this order (HikeLegend.NpcId)
+# Round 4 stamina (HikeTuning): gliding drains .25/s (4 s per segment, updrafts free), under water .3/s. The solver gives
+# each glide a full bar (stamina comes back on the ground) and each dive breath in tiles from the last surface tile.
+GLIDE_SECONDS_PER_SEGMENT = 4.0
+DIVE_TILES_PER_SEGMENT = 95.0 / T / .3 * .9     # swim speed in tiles/s x seconds per segment, 10% margin
+STAGE = {'segments': 9}                          # set per worker process (one stage per process)
+
+
+def breath_tiles():
+    return int(STAGE['segments'] * DIVE_TILES_PER_SEGMENT)
+
+
+def glide_seconds():
+    return STAGE['segments'] * GLIDE_SECONDS_PER_SEGMENT
+NPC_CHARS = '123456789abACDEHM0&'   # NPC ids 1.. in this order (HikeLegend.NpcId)
+R4_MARKERS = 'dqstJNIROWP'       # round 4 enemies and obstacles (see the ROUND 4 block)
 
 
 def passable(c, gear):
@@ -957,7 +1324,7 @@ def passable(c, gear):
 
 
 def floor_tile(c, gear):
-    return (c in SOLID and not passable(c, gear)) or c == '=' or c in SLOPES
+    return (c in SOLID and not passable(c, gear)) or c in '=R' or c in SLOPES
 
 
 def is_water(c):
@@ -974,6 +1341,8 @@ def arcs(px, py, vx0, vy0, gear, glide_hold, steer=None, from_water=False):
     dt = 1 / 30.0
     vx, vy = vx0, vy0
     t = 0.0
+    glide_t = 0.0
+    budget = glide_seconds()
     out = []
     for _ in range(240):
         t += dt
@@ -982,6 +1351,10 @@ def arcs(px, py, vx0, vy0, gear, glide_hold, steer=None, from_water=False):
                 if abs(t - ts) < dt / 2:
                     vx = nvx
         falling = vy > 0
+        if glide_hold and falling and 'cape' in gear:
+            glide_t += dt
+            if glide_t > budget:
+                glide_hold = False   # the bar is empty: the cape folds
         if glide_hold and falling and 'cape' in gear:
             vy = min(vy + GRAV * dt, GLIDE_FALL)
             vx = max(-GLIDE_RUN, min(GLIDE_RUN, vx))
@@ -1071,10 +1444,28 @@ def solve(start, gear, segments, edges=None, cost=None):
     else:
         push(('s',) + start)
     climb_max = segments * CLIMB_TILES_PER_SEGMENT
+    best_breath = {}
+    exit_cache = {}
+    full = breath_tiles()
+
+    def push_water(x, y, b):
+        if b < 0:
+            return
+        have = best_breath.get((x, y), -1)
+        if have >= b:
+            # dominated by a state with more breath here: keep the edge (for the softlock check), not the state
+            if edges is not None and cur[0] is not None:
+                edges.setdefault(('w', x, y, have), set()).add(cur[0])
+            return
+        best_breath[(x, y)] = b
+        push(('w', x, y, b), 0)
+
+    WATER_PUSH[0] = push_water
+    WATER_FULL[0] = full
     while q:
         st = q.popleft()
         cur[0] = st
-        kind, x, y = st
+        kind, x, y = st[0], st[1], st[2]
         if kind == 's':
             px, py = x * T + T / 2, (y + 1) * T
             launches = []
@@ -1084,7 +1475,7 @@ def solve(start, gear, segments, edges=None, cost=None):
                         launches.append((vx, vy))
             launches.append((0, -JUMP))
             # drop through a one-way ledge
-            if get(x, y + 1) == '=':
+            if get(x, y + 1) in '=R':
                 for vx in (0, RUN, -RUN):
                     launches.append(('drop', vx))
             results = []
@@ -1114,18 +1505,26 @@ def solve(start, gear, segments, edges=None, cost=None):
         elif kind == 'cw' or kind == 'c':
             pass
         elif kind == 'w':
-            # swimming
+            # swimming: breath (tiles) refills on a surface tile, every other water tile costs one
+            b = st[3]
+            if best_breath.get((x, y), -1) > b:
+                continue
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 c = get(x + dx, y + dy)
                 if is_water(c):
-                    push(('w', x + dx, y + dy), 0)
+                    surface = not is_water(get(x + dx, y + dy - 1)) and passable(get(x + dx, y + dy - 1), gear)
+                    push_water(x + dx, y + dy, full if surface else b - 1)
                 elif passable(c, gear) and c != '^':
-                    # leave the water: jump out from the surface or walk out sideways
-                    px, py = (x + dx) * T + T / 2, (y + dy + 1) * T - 1
-                    for vx in (-RUN, 0, RUN):
-                        for glide in ((False, True) if 'cape' in gear else (False,)):
-                            for r in arcs(x * T + T / 2, (y + 1) * T - 4, vx, -JUMP * SWIM_JUMP, gear, glide, from_water=True):
-                                handle(r, gear, push)
+                    # leave the water: jump out from the surface or walk out sideways (same results for any breath)
+                    key = (x, y, dx, dy)
+                    if key not in exit_cache:
+                        res = []
+                        for vx in (-RUN, 0, RUN):
+                            for glide in ((False, True) if 'cape' in gear else (False,)):
+                                res += arcs(x * T + T / 2, (y + 1) * T - 4, vx, -JUMP * SWIM_JUMP, gear, glide, from_water=True)
+                        exit_cache[key] = res
+                    for r in exit_cache[key]:
+                        handle(r, gear, push)
                     if standing(x + dx, y + dy, gear):
                         push(('s', x + dx, y + dy))
         elif kind == 'u':
@@ -1148,6 +1547,10 @@ def solve(start, gear, segments, edges=None, cost=None):
     return seen
 
 
+WATER_PUSH = [None]
+WATER_FULL = [0]
+
+
 def handle(r, gear, push):
     kind = r[0]
     if kind == 'land':
@@ -1156,7 +1559,8 @@ def handle(r, gear, push):
             push(('s', x, y))
     elif kind == 'water':
         if 'goggles' in gear:
-            push(('w',) + r[1])
+            x, y = r[1]
+            WATER_PUSH[0](x, y, WATER_FULL[0])
     elif kind == 'updraft':
         push(('u',) + r[1])
     elif kind == 'wall' and 'claws' in gear:
@@ -1209,7 +1613,7 @@ def markers():
     for y in range(H):
         for x in range(W):
             c = g[y][x]
-            if c in 'SBceokhmrGKQFTiLyjwnfplz' or c in NPC_CHARS:
+            if c in 'SBceokhmrGKQFTiLyjwnfplzZgdqstJNIROWPY' or c in NPC_CHARS:
                 out.append((c, x, y))
     return out
 
@@ -1262,7 +1666,7 @@ SCREEN_W, SCREEN_H = 20, 11.25   # tiles one screen shows at zoom 2 (1280 x 720 
 THING_KINDS = {
     'fire': 'BS',
     'npc': NPC_CHARS,
-    'secret': 'eGKQLynfpl',   # sunseeds, errand items, coin caches, fossils, lenses, deep lanterns
+    'secret': 'eGKQLynfplZ',  # sunseeds, errand items, coin caches, fossils, lenses, deep lanterns, moonpetals
     'challenge': 'j',         # a cairn at the end of a checked course (check_courses); the course start counts too
     'enemy': 'khmr',
     'landmark': 'TFwz',       # summit, race flag, lookouts, landmarks (signs don't count)
@@ -1274,12 +1678,259 @@ def screen_of(x, y):
     return int(x // SCREEN_W), int(y // SCREEN_H)
 
 
+STANDING = {}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# ROUND 4 SCREEN QUALITY RULES (enforced by --check). Per reachable screen (SCREEN_W x SCREEN_H tiles):
+#   R1 NO FLAT CORRIDOR: the walkable floor must change height or have a gap somewhere (a screen of 10+ walkable
+#      columns on one or two rows with no step and no gap fails).
+#   R2 NO BARE SHAFT: a shaft screen (reachable rows mostly <= SHAFT_WIDTH wide, SHAFT_ROWS+ rows tall) needs a broken
+#      wall (WALL_BREAKS_MIN separate wall-face segments: ledges, notches, alcoves) instead of two straight walls.
+#   R3 TERRAIN FEATURES: at least FEATURES_MIN of: floor steps, gaps/pits, ledges and platforms, slope runs, overhang
+#      lips, broken wall faces (two face segments = one feature).
+#   R4 CONTENT: a secret, a challenge, an NPC, a landmark, an enemy group (2+) or an obstacle. Critters alone and
+#      campfires alone no longer count.
+# ---------------------------------------------------------------------------------------------------------------------
+FEATURES_MIN = 4
+# A screen is judged once you can really be in it: at least this many reachable tiles (standing, swimming, riding an
+# updraft). Screen-grid slivers (a corner of sky you glide through) are listed, not judged.
+SLIVER_TILES = 8
+QUALITY_INFO = {}
+SHAFT_WIDTH, SHAFT_ROWS, WALL_BREAKS_MIN = 5, 8, 4
+ENEMY_CHARS = 'khmrdqstJ'          # round 4 adds swift d, pill bug q, snail s, bat t, jelly J
+OBSTACLE_CHARS = 'IROWP%'          # icicle, crumbling ledge, log roller, gust vent, puff mushroom, barred gate
+CONTENT_KINDS = ('secret', 'challenge', 'npc', 'landmark', 'enemies', 'obstacle')
+
+
+def screen_rect(sc):
+    c, r = sc
+    return (int(c * SCREEN_W), int(r * SCREEN_H), int((c + 1) * SCREEN_W) - 1, int((r + 1) * SCREEN_H) - 1)
+
+
+def screen_quality(sc, tiles, stand, kinds, got):
+    """Measures one screen. Returns (features dict, failed rule list)."""
+    x0, y0, x1, y1 = screen_rect(sc)
+    inside = lambda x, y: x0 <= x <= x1 and y0 <= y <= y1
+    S = sorted((x, y) for (x, y) in stand if inside(x, y))
+    R = [(x, y) for (x, y) in tiles if inside(x, y)]
+    Rset = set(R)
+    f = {'steps': 0, 'gaps': 0, 'ledges': 0, 'slopes': 0, 'lips': 0, 'walls': 0}
+    by_x = {}
+    for (x, y) in S:
+        by_x.setdefault(x, set()).add(y)
+    xs = sorted(by_x)
+    for a, b in zip(xs, xs[1:]):
+        if b == a + 1 and by_x[a] != by_x[b]:
+            f['steps'] += 1
+    by_y = {}
+    for (x, y) in S:
+        by_y.setdefault(y, []).append(x)
+    for y, row in by_y.items():
+        row.sort()
+        for a, b in zip(row, row[1:]):
+            if 1 < b - a <= 7:
+                f['gaps'] += 1
+    # ledges / platforms: runs of floor under standing tiles that have open air below them (or are one-way)
+    seen_runs = set()
+    for (x, y) in S:
+        fl = get(x, y + 1)
+        if fl == '=' or (fl in SOLID and not solid_or_floor(get(x, y + 2))):
+            k = x
+            while (k - 1, y) in stand and (get(k - 1, y + 1) == '=' or (get(k - 1, y + 1) in SOLID and not solid_or_floor(get(k - 1, y + 2)))):
+                k -= 1
+            seen_runs.add((k, y))
+    f['ledges'] = len(seen_runs)
+    slope_runs = set()
+    for (x, y) in S:
+        if get(x, y) in SLOPES and get(x - 1, y) not in SLOPES:
+            slope_runs.add((x, y))
+    f['slopes'] = len(slope_runs)
+    # the open air around the path: non-solid tiles of the screen within 3 tiles of a reachable tile
+    A = set()
+    for (x, y) in R:
+        for dx in range(-3, 4):
+            for dy in range(-3, 4):
+                ax, ay = x + dx, y + dy
+                if inside(ax, ay) and not solid_or_floor(get(ax, ay)) or (inside(ax, ay) and get(ax, ay) in '=^~'):
+                    A.add((ax, ay))
+    # overhang lips: rock with open air below and open air beside it on that row
+    for (x, y) in A:
+        c = get(x, y - 1)
+        if c in SOLID and (not solid_or_floor(get(x - 1, y - 1)) or not solid_or_floor(get(x + 1, y - 1))):
+            f['lips'] += 1
+    # broken wall faces: separate vertical runs of exposed rock side faces along the open air
+    segs = 0
+    for d in (-1, 1):
+        for (x, y) in A:
+            wx = x + d
+            if get(wx, y) in SOLID and not ((x, y - 1) in A and get(wx, y - 1) in SOLID):
+                segs += 1
+    f['walls'] = segs
+    # water: the bed and the rocks under the surface shape a swim the same way floors shape a walk
+    bed = {}
+    for (x, y) in A:
+        if get(x, y) in WATER:
+            yy = y
+            while yy < H - 1 and get(x, yy) in WATER:
+                yy += 1
+            bed[x] = min(bed.get(x, H), yy) if get(x, yy) in SOLID else bed.get(x, H)
+    bx = sorted(bed)
+    f['bed'] = sum(1 for a, b in zip(bx, bx[1:]) if b == a + 1 and bed[a] != bed[b] and bed[a] < H and bed[b] < H)
+    f['islands'] = sum(1 for (x, y) in A if get(x, y) in WATER and get(x, y - 1) in SOLID and get(x, y + 1) in WATER)
+    score = f['bed'] // 2 + min(f['islands'], 2) + f['steps'] + f['gaps'] + f['ledges'] + f['slopes'] + min(f['lips'], 3) + segs // 2
+    f['score'] = score
+    fails = []
+    rows_used = len(by_y)
+    if len(xs) >= 10 and rows_used <= 2 and f['steps'] == 0 and f['gaps'] == 0:
+        fails.append('R1 flat corridor')
+    widths = {}
+    for (x, y) in A:
+        widths[y] = widths.get(y, 0) + 1
+    narrow = [y for y, n in widths.items() if n <= SHAFT_WIDTH]
+    if len(widths) >= SHAFT_ROWS and len(narrow) >= .7 * len(widths) and segs < WALL_BREAKS_MIN:
+        fails.append('R2 bare shaft')
+    if score < FEATURES_MIN:
+        fails.append(f'R3 features {score}<{FEATURES_MIN}')
+    if not (kinds & set(CONTENT_KINDS)):
+        fails.append('R4 no content')
+    return f, fails
+
+
+def quality_report(screens, tiles, got, stand, verbose=True):
+    """Runs the round 4 rules on every reachable screen; returns {screen: fails}."""
+    out = {}
+    counts_by_screen = {}
+    for (x, y) in tiles:
+        counts_by_screen[screen_of(x, y)] = counts_by_screen.get(screen_of(x, y), 0) + 1
+    slivers = 0
+    for sc, kinds in screens.items():
+        if counts_by_screen.get(sc, 0) < SLIVER_TILES:
+            slivers += 1
+            continue
+        f, fails = screen_quality(sc, tiles, stand, kinds, got)
+        out[sc] = (f, fails)
+    QUALITY_INFO['slivers'] = slivers
+    bad = {sc: v for sc, v in out.items() if v[1]}
+    if verbose:
+        counts = {}
+        for sc, (f, fails) in bad.items():
+            for r in fails:
+                counts[r.split(' ')[0]] = counts.get(r.split(' ')[0], 0) + 1
+        print(f'screen quality: {len(out)} screens, {len(out) - len(bad)} pass, {len(bad)} fail  {dict(sorted(counts.items()))}', file=sys.stderr)
+        if os.environ.get('QUALITY_LIST'):
+            for sc in sorted(bad, key=lambda s: (s[1], s[0])):
+                f, fails = bad[sc]
+                x0, y0, x1, y1 = screen_rect(sc)
+                print(f'  {sc} tiles {x0}-{x1},{y0}-{y1} {region_of((x0 + x1) // 2, (y0 + y1) // 2)}: {fails} {f}', file=sys.stderr)
+    return out
+
+
+# Round 4 content pass: a judged screen with nothing to do gets an enemy pair or an obstacle that fits its region.
+# Markers only, on open tiles (nothing the solver walks on changes), placed away from other markers.
+CAVE_FOES = 'kqk'
+COURSES_BOXES = [(95, 124, 125, 132), (68, 168, 100, 180), (124, 134, 156, 150), (202, 136, 233, 169), (225, 168, 243, 176), (364, 20, 377, 53), (348, 70, 369, 80)]
+
+
+def in_course(x, y):
+    return any(x0 <= x <= x1 and y0 <= y <= y1 for (x0, y0, x1, y1) in COURSES_BOXES)
+def region_theme(name):
+    if name in ('ICE CAVE', 'ICEFALL', 'SUMMIT', 'SNOW COL'):
+        return 'ice'
+    if name in ('WIND CAVES', 'WINDY HEATH', 'GALE RIDGE'):
+        return 'wind'
+    if name in ('TIDE CAVES', 'SEA CAVE', 'SUNKEN GROTTO', 'STILL WATER', 'DEEP SPRING', 'LAKE', 'STRAIT'):
+        return 'water'
+    if name in ('LOWER CAVES', 'OLD TUNNEL', 'ROOT CATHEDRAL', 'ROOT HOLLOW', 'FOSSIL HALL', 'BARROW CAVES', 'GLOWWORM GROTTO', 'WARM VENTS', 'HIVE HOLLOW'):
+        return 'cave'
+    return 'outdoor'
+
+
+CONTENT_LOG = {}
+
+
+def content_pass(quality, tiles, stand):
+    added = 0
+    tset = set(tiles)
+    for sc in sorted(quality, key=lambda s: (s[1], s[0])):
+        f, fails = quality[sc]
+        if not any(r.startswith('R4') for r in fails):
+            continue
+        x0, y0, x1, y1 = screen_rect(sc)
+        cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+        names = {}
+        for (x, y) in tiles:
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                names[region_of(x, y)] = names.get(region_of(x, y), 0) + 1
+        theme = region_theme(max(names, key=names.get) if names else '?')
+        floors = sorted((x, y) for (x, y) in stand if x0 <= x <= x1 and y0 <= y <= y1 and get(x, y) == '.'
+                        and get(x, y + 1) in SOLID and get(x, y - 1) == '.'
+                        and not near_marker(x, y, 2) and not in_course(x, y))
+        ceilings = sorted((x, y) for (x, y) in tset if x0 <= x <= x1 and y0 <= y <= y1 and get(x, y) == '.' and get(x, y - 1) in SOLID
+                          and not near_marker(x, y, 2) and not in_course(x, y))
+        ceilings += sorted((x, y - k) for (x, y) in stand if x0 <= x <= x1 and y0 <= y <= y1 for k in (2, 3)
+                           if get(x, y - k) == '.' and get(x, y - k - 1) in SOLID and all(get(x, y - j) == '.' for j in range(0, k))
+                           and not near_marker(x, y - k, 2) and not in_course(x, y))
+        waters = sorted((x, y) for (x, y) in tset if x0 <= x <= x1 and y0 <= y <= y1 and get(x, y) == '~' and get(x, y - 1) == '~'
+                        and not near_marker(x, y, 2))
+        walls = [(x, y) for (x, y) in floors if get(x - 1, y) in SOLID or get(x + 1, y) in SOLID]
+        h = hsh(*sc)
+        placed = []
+
+        def pair(chars, spots, gap=4):
+            if len(spots) < 2:
+                return False
+            a = spots[h % len(spots)]
+            b = next((p for p in spots[::-1] if abs(p[0] - a[0]) >= gap or abs(p[1] - a[1]) >= 3), None)
+            if b is None:
+                return False
+            put(a[0], a[1], chars[0])
+            put(b[0], b[1], chars[1 % len(chars)])
+            placed.extend([a, b])
+            return True
+
+        def one(c, spots):
+            if not spots:
+                return False
+            p = spots[(h // 7) % len(spots)]
+            put(p[0], p[1], c)
+            placed.append(p)
+            return True
+
+        ok = False
+        if theme == 'water':
+            ok = pair('JJ', waters, 5) or pair('kq', floors)
+        elif theme == 'ice':
+            ok = one('I', ceilings) or pair('qq', floors)
+        elif theme == 'wind':
+            ok = one('W', walls) or pair('dq', floors)
+        elif theme == 'cave':
+            ok = pair(CAVE_FOES[h % 3] + CAVE_FOES[(h + 1) % 3], floors) or one('P', floors)
+        else:
+            ok = pair('dq' if h % 2 else 'hq', floors) or one('P', floors)
+        if not ok:
+            ok = pair('kq', floors, 3) or one('P', floors) or pair('JJ', waters, 3)
+        if not ok:
+            # crowded screens: stand next to what is already there (coins, critters) rather than leave it empty
+            loose = sorted((x, y) for (x, y) in stand if x0 <= x <= x1 and y0 <= y <= y1 and get(x, y) == '.'
+                           and get(x, y + 1) in SOLID and not in_course(x, y) and get(x, y - 1) == '.')
+            have = sum(1 for (x, y) in tset if x0 <= x <= x1 and y0 <= y <= y1 and get(x, y) in ENEMY_CHARS)
+            if have == 1:
+                ok = one('q', loose)
+            if not ok:
+                ok = pair('kq', loose, 3) or one('P', loose) or pair('tt', ceilings, 3)
+        if ok:
+            added += len(placed)
+            CONTENT_LOG[sc] = ''.join(get(x, y) for (x, y) in placed)
+    return added
+
+
 def screen_check(tiles, got, verbose=True):
     """Classifies every screen (SCREEN_W x SCREEN_H tiles) with reachable tiles: the kinds of things to do on it, or
     coins only, or empty. Returns {(col, row): set of kinds} for reachable screens ('coins' / nothing for the rest)."""
     screens = {}
     for (x, y) in tiles:
         screens.setdefault(screen_of(x, y), set())
+    enemy_count = {}
     for (c, x, y) in got:
         sc = screen_of(x, y)
         if sc not in screens:
@@ -1289,6 +1940,23 @@ def screen_check(tiles, got, verbose=True):
                 screens[sc].add(kind)
         if c in COIN_CHARS:
             screens[sc].add('coins')
+        if c in ENEMY_CHARS:
+            enemy_count[sc] = enemy_count.get(sc, 0) + 1
+        if c in OBSTACLE_CHARS:
+            screens[sc].add('obstacle')
+    for sc, n in enemy_count.items():
+        if n >= 2:
+            screens[sc].add('enemies')
+    # brambles next to the walkable floor are an obstacle (3+ tiles on a screen)
+    bram = {}
+    tset = set(tiles)
+    for y in range(H):
+        for x in range(W):
+            if g[y][x] == '*' and any((x + dx, y + dy) in tset for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                bram[screen_of(x, y)] = bram.get(screen_of(x, y), 0) + 1
+    for sc, n in bram.items():
+        if n >= 3 and sc in screens:
+            screens[sc].add('obstacle')
     for (name, start, cairn_at, need, seg) in COURSES:   # the course start's screen has the challenge too
         if start in tiles and screen_of(*start) in screens and not any(name in p for p in PROBLEMS):
             screens[screen_of(*start)].add('challenge')
@@ -1331,48 +1999,49 @@ def screen_rows(screens):
             elif k == {'coins'}:
                 line += 'c'
             else:
-                line += next(letter[n] for n in THING_KINDS if n in k)
+                line += next((letter[n] for n in THING_KINDS if n in k), 'e' if 'enemies' in k else 'j' if 'obstacle' in k else 'c')
         out.append(line)
     return out
 
 
 def check():
     sx, sy = spots['spawn']
-    stages = [
-        ('start', set(), 2),
-        ('claws', {'claws'}, 2),
-        ('claws+cape', {'claws', 'cape'}, 2),
-        ('claws+cape+boots', {'claws', 'cape', 'boots'}, 3),
-        ('+goggles', {'claws', 'cape', 'boots', 'goggles'}, 3),
-        ('+charm 4 seg', {'claws', 'cape', 'boots', 'goggles', 'charm'}, 4),
-        ('all 5 seg', {'claws', 'cape', 'boots', 'goggles', 'charm'}, 5),
-        ('all 9 seg', {'claws', 'cape', 'boots', 'goggles', 'charm'}, 9),
-    ]
+    stages = STAGES + GATE_STAGES
     marks = markers()
     result = {}
     import multiprocessing as mp
     with mp.get_context('fork').Pool(min(len(stages), os.cpu_count() or 1)) as pool:
         outs = pool.map(_stage, [(name, gear, seg, (sx, sy)) for name, gear, seg in stages])
-    for (name, gear, seg), (tiles, bad) in zip(stages, outs):
+    for (name, gear, seg), (tiles, bad, stand_tiles) in zip(stages, outs):
         got = [m for m in marks if (near(tiles, m[1], m[2]) if m[0] in 'com' else near_row(tiles, m[1], m[2]))]
         result[name] = (tiles, got)
+        STANDING[name] = stand_tiles
         coins_got = sum(1 for m in got if m[0] in 'co')
         print(f'{name:22s} tiles {len(tiles):5d}  markers {len(got)}/{len(marks)}  coins {coins_got}'
               + (f'  traps {len(bad)} {bad[:10]}' if bad is not None else ''), file=sys.stderr)
         if bad:
             PROBLEMS.append(f'{len(bad)} softlock spots with {name}: {bad[:10]}')
+    for (name, gear, seg) in GATE_STAGES:
+        tiles, got = result.pop(name)
+        top = any(m[0] == 'T' for m in got)
+        print(f'  summit gate: {name:22s} summit {"REACHED (bad)" if top else "out of reach (ok)"}', file=sys.stderr)
+        if top:
+            PROBLEMS.append(f'summit reachable {name}')
     return result, marks
 
 
 def _stage(job):
     name, gear, seg, start = job
+    STAGE['segments'] = seg
     edges = {}
     seen = solve(start, gear, seg, edges)
-    return reachable_tiles(seen), (traps(seen, edges) if name in TRAP_STAGES else None)
+    STANDING[name] = None
+    stand_tiles = {(st[1], st[2]) for st in seen if st[0] == 's'}
+    return reachable_tiles(seen), (traps(seen, edges) if name in TRAP_STAGES else None), stand_tiles
 
 
 def check_courses():
-    """Every cairn needs real moves from its course start (full gear, 9 segments): see `cairn`."""
+    """Every cairn needs real moves from its course start (full gear, 7 segments): see `cairn`."""
     full = {'claws', 'cape', 'boots', 'goggles', 'charm'}
     import multiprocessing as mp
     with mp.get_context('fork').Pool(min(max(1, len(COURSES)), os.cpu_count() or 1)) as pool:
@@ -1394,6 +2063,7 @@ def check_courses():
 
 def _course(job):
     (name, start, (cx, cy), need, seg), gear = job
+    STAGE['segments'] = seg
     cost = {}
     solve(start, gear, seg, cost=cost)
     best = None
@@ -1403,7 +2073,25 @@ def _course(job):
     return best
 
 
-TRAP_STAGES = ('start', 'claws', 'claws+cape', 'claws+cape+boots', 'all 5 seg')
+# Round 4 gear order: claws (Bram, start area), then boots (Tansy, old watch) and cape (Juniper, forest) in either
+# order, goggles (Ferris, east beach: reachable with boots through the old tunnel), the charm (deep spring). Sunseeds:
+# Kip's race (cape), Pebble, Hollis, Lumen, the sunken grotto. Every stage is checked for softlocks (swim aware).
+STAGES = [
+    ('start', set(), 2),
+    ('claws', {'claws'}, 2),
+    ('claws+boots', {'claws', 'boots'}, 2),
+    ('claws+cape', {'claws', 'cape'}, 2),
+    ('claws+boots+goggles', {'claws', 'boots', 'goggles'}, 2),
+    ('claws+cape+boots', {'claws', 'cape', 'boots'}, 3),
+    ('+goggles', {'claws', 'cape', 'boots', 'goggles'}, 4),
+    ('+charm 5 seg', {'claws', 'cape', 'boots', 'goggles', 'charm'}, 5),
+    ('all 7 seg', {'claws', 'cape', 'boots', 'goggles', 'charm'}, 7),
+]
+FULL = 'all 7 seg'
+TRAP_STAGES = tuple(n for n, _, _ in STAGES)
+# Round 4 summit gate: with any one gear missing the summit must be out of reach (7 segments, so stamina is no excuse).
+ALL_GEAR = ('claws', 'cape', 'boots', 'goggles', 'charm')
+GATE_STAGES = [(f'gate without {g}', set(ALL_GEAR) - {g}, 7) for g in ALL_GEAR]
 PROBLEMS = []
 
 # =====================================================================================================================
@@ -1464,7 +2152,7 @@ def write_cs(path):
     lines.append('')
     lines.append(f'        /// <summary>')
     lines.append(f'        /// One char per screen ({SCREEN_W} x {SCREEN_H} tiles, what the camera shows at zoom 2), from the generator\'s')
-    lines.append(f'        /// screen check: \' \' unreachable, \'0\' nothing to do, \'c\' coins only, else the main thing on it')
+    lines.append(f'        /// screen check: \' \' unreachable, \'-\' a corner you only pass through, \'0\' nothing to do, \'c\' coins only, else the main thing on it')
     lines.append(f'        /// (f campfire, n NPC, s secret or collectible, j movement challenge, e critter, l landmark or lookout).')
     lines.append(f'        /// </summary>')
     lines.append(f'        public const float ScreenTilesWide = {SCREEN_W}f, ScreenTilesHigh = {SCREEN_H}f;')
@@ -1519,31 +2207,58 @@ if __name__ == '__main__':
             if m[0] in 'eyLKGQTF' + NPC_CHARS + 'B':
                 first = next((st for st in res if m in res[st][1]), None)
                 print('  first', m, first, region_of(m[1], m[2]), file=sys.stderr)
-        uncovered = sorted(t for t in res['all 9 seg'][0] if region_of(*t) == '?')
+        uncovered = sorted(t for t in res[FULL][0] if region_of(*t) == '?')
         print('reachable tiles outside every region:', len(uncovered), uncovered, file=sys.stderr)
-        missing = [m for m in marks if m not in res['all 9 seg'][1] and m[0] != 'm']
+        missing = [m for m in marks if m not in res[FULL][1] and m[0] != 'm']
         print('unreachable with everything:', missing, file=sys.stderr)
         if missing:
             PROBLEMS.append(f'unreachable markers: {missing}')
         if uncovered:
             PROBLEMS.append(f'{len(uncovered)} reachable tiles outside every region')
         check_courses()
-        screens = screen_check(*res['all 9 seg'])
+        screens = screen_check(*res[FULL])
         SCREENS[:] = screen_rows(screens)
-        empty = sorted(sc for sc, k in screens.items() if not k)
+        quality = quality_report(screens, res[FULL][0], res[FULL][1], STANDING[FULL], verbose=False)
+        before = sum(1 for v in quality.values() if v[1])
+        added = 0 if R4_BEFORE else content_pass(quality, res[FULL][0], STANDING[FULL])
+        if added:
+            marks = markers()
+            tiles_full = res[FULL][0]
+            got_full = [m for m in marks if (near(tiles_full, m[1], m[2]) if m[0] in 'com' else near_row(tiles_full, m[1], m[2]))]
+            res[FULL] = (tiles_full, got_full)
+            screens = screen_check(tiles_full, got_full, verbose=False)
+            SCREENS[:] = screen_rows(screens)
+        if os.environ.get('QUALITY_LIST'):
+            for sc, v in sorted(CONTENT_LOG.items()):
+                print(f'    placed {sc}: {v}', file=sys.stderr)
+        print(f'content pass: {added} placed on screens with no content ({before} screens failed before it)', file=sys.stderr)
+        quality = quality_report(screens, res[FULL][0], res[FULL][1], STANDING[FULL])
+        # sliver screens (a corner you pass through) are written as '-' when they hold nothing
+        for (cx, cy) in screens:
+            if (cx, cy) not in quality and cy < len(SCREENS) and cx < len(SCREENS[cy]) and SCREENS[cy][cx] in '0c':
+                SCREENS[cy] = SCREENS[cy][:cx] + '-' + SCREENS[cy][cx + 1:]
+        print(f'  {QUALITY_INFO.get("slivers", 0)} sliver screens (< {SLIVER_TILES} reachable tiles) not judged', file=sys.stderr)
+        failing = sorted(sc for sc, (f, fails) in quality.items() if fails)
+        if failing and not os.environ.get('QUALITY_WARN'):
+            PROBLEMS.append(f'{len(failing)} screens fail the round 4 quality rules (QUALITY_LIST=1 lists them): {failing[:12]}')
+        tile_count = {}
+        for (x, y) in res[FULL][0]:
+            tile_count[screen_of(x, y)] = tile_count.get(screen_of(x, y), 0) + 1
+        empty = sorted(sc for sc, k in screens.items() if not k and tile_count.get(sc, 0) >= SLIVER_TILES)
         if empty:
             PROBLEMS.append(f'{len(empty)} reachable screens with nothing on them: {empty}')
     if '--trace' in args:
         i = args.index('--trace')
         stage, tx, ty = args[i + 1].split(':')
-        stages = {'start': (set(), 2), 'ccb': ({'claws', 'cape', 'boots'}, 3), 'claws+cape': ({'claws', 'cape'}, 2), '4': ({'claws', 'cape', 'boots', 'goggles', 'charm'}, 4)}
+        stages = {n: (gr, sg) for n, gr, sg in STAGES}
         gear, seg = stages[stage]
+        STAGE['segments'] = seg
         path = trace(solve(spots['spawn'], gear, seg), int(tx), int(ty))
         print(path, file=sys.stderr)
         del args[i:i + 2]
     if '--preview' in args:
         i = args.index('--preview')
-        preview(args[i + 1], res[os.environ.get('STAGE', 'all 9 seg')][0] if res else None)
+        preview(args[i + 1], res[os.environ.get('STAGE', FULL)][0] if res else None)
         del args[i:i + 2]
     if '--dump' in args:
         i = args.index('--dump')

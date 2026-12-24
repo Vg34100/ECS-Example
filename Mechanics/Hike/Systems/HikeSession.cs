@@ -64,11 +64,22 @@ namespace ECS_Base.Mechanics.Hike.Systems
         public static object[] GameplaySystems() => new object[]
         {
             new HikeInputSystem(),
+            new HopperSenseSystem(HikeCritterSystem.Target, BodiesSuspended),
             new SideScrollerAiSystem(HikeCritterSystem.Target, BodiesSuspended),
+            // Round 4 creatures and obstacles (shared AI pieces, then Highpine's obstacle rules, then gusts).
+            new CurlRollerSystem(HikeCritterSystem.Target, BodiesSuspended),
+            new SwooperSystem(HikeCritterSystem.Target, BodiesSuspended),
+            new SurfaceCrawlerSystem(BodiesSuspended),
+            new DropHazardSystem(HikeCritterSystem.Target, BodiesSuspended),
+            new HikeObstacleSystem(),
+            new ForceZoneSystem(BodiesSuspended),
+            new SideMoveStaminaGateSystem(BodiesSuspended),
             new SideMovesSystem(BodiesSuspended),
+            new SideMoveStaminaDrainSystem(BodiesSuspended),
             new HikePlayerSystem(),
             new HikeCritterSystem(),
             new HikeClockSystem(),
+            new HikeNightSystem(),
         };
 
         /// <summary>The music player (one per process; tracks render on worker threads at first use).</summary>

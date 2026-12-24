@@ -177,3 +177,82 @@ Map labels overlap (in-game map and the export), campfire glow too bright, hive 
 - Terrain detail: `HikeTerrainPainter` (region rock blended across borders, cap, tufts, seams, crevices, rim light,
   pebbles, speckles, altitude tint). `detail:off` = round 2 look.
 - Still open: cave shapes are boxy rectangles (no organic roughening yet); the vents chamber is big and empty-looking.
+
+---
+
+# Round 4 (2026-12-24, branch vector/side-hike4)
+
+The user hand-played round 3. Main notes: progression is the biggest issue (one shop at the start, too many coins (500
+at the end), too many stamina vessels, stamina only matters for climbing, claws are bought); easy softlocks (a pool
+without claws); many screens are plain flat hallways or vertical shafts of floating platforms; some places only reachable
+by gliding from the summit; hard sky/back-wall splits between regions; straight 1-tile walls; no quest log/inventory;
+frogs bounce into walls; too few enemy and obstacle types; houses look ugly; resting skips the night and night has no
+reason; fishing is three timed presses. No map growth this round: make the ~156 screens good.
+
+## 1. Progression (abilities from quests and the world, shops with different jobs, stamina everywhere)
+- CLIMBING CLAWS: Bram the miner gives them for Nettle's lunch (start area; the first errand).
+- STONE BOOTS: Tansy at the old watch gives them when you bring Wren's letter (needs the claws).
+- LEAF CAPE: Juniper's spool (unchanged). DIVE GOGGLES: Ferris after three fish (new fishing). GUST CHARM: found in the
+  deep spring (unchanged). Nothing that moves you is sold.
+- Four shops in four regions, each its own kind:
+  - MARLA (village) TRAIL GOODS: snacks you carry and eat to refill stamina (a new SNACK action), a bigger satchel.
+  - FERRIS (east dock) FISHING GEAR: a stronger line, a night lure, a bigger net (fishing only).
+  - a cartographer on the high terrace: MAPS + MARKERS (seed compass, cache compass, cairn map, lore notes).
+  - a hatter on the lantern isle: HATS AND SCARVES (cosmetics drawn on Moss).
+  - plus one shortcut key (a gate that saves a long walk).
+  Prices re-set so coins have sinks through the whole game; the generator/tests report coins on the map vs. coins
+  spendable.
+- STAMINA (numbers in HikeTuning, generic rules in `SideScroller` new files `SideMoveStaminaComponent` +
+  `SideMoveStamina` gate/drain systems, no change to existing move files): CLIMB as now; GLIDE drains while held (not
+  inside an updraft); DASH costs a chunk (refused without it); SWIM: underwater drains, surface swimming is free but does
+  not recharge. Out of stamina underwater = you wash up at the last safe shore (cozy, no death screen).
+- Fewer vessels (sunseeds), each one opens something: start 2 segments, max 7; the summit gate needs 5; long dives and
+  long glides to optional secrets need 6 and 7. Other old seed rewards give coins, hats, maps or keys instead.
+
+## 2. No softlocks
+- Generator: the trap check runs for every gear stage (swim-aware: water states carry breath left in tiles, from the
+  segments), so every reachable standing spot can get back to a campfire with the gear you can have there.
+- Fallbacks in the game: washing up when out of breath; pause menu RETURN TO CAMPFIRE (always safe).
+- The peak-vessel roof and the watchtower area get real routes (no summit glide needed).
+
+## 3. Screen quality (generator --check, enforced)
+Rules per reachable screen (20 x 11.25 tiles): (a) not a plain corridor: the walkable floor must change height or have
+gaps; (b) not a bare shaft of floating platforms: a shaft screen needs wall features (alcoves, bumps, hazards to dodge);
+(c) at least N terrain features (ledges, overhangs, slopes, pits, pillars, alcoves, one-way ledges); (d) content: a
+secret, challenge, NPC, landmark, enemy group (2+) or obstacle (critters alone and campfires alone no longer count).
+Failing screens are reworked by hand where it matters and by deterministic decoration passes (stepped/irregular walls,
+pillars, ledges, alcoves) that keep every reachability and softlock check green. Before/after counts in the report.
+Walls get depth (irregular stepped edges); biome sky/back-wall colors blend over distance (data), never a hard split.
+
+## 4. Summit gate
+The last climb is a checkpointed skill test in order: climb, glide, dash, slam, swim (goggles), gust (updraft), each with
+a campfire after it; the summit is the reward. Footage bot plays it.
+
+## 5. Quest log + inventory (pause > JOURNAL)
+Tabs: QUESTS (active/done, who, where, map pin), GEAR, COLLECTIONS (vessels, cairns, lookouts, fossils, lenses,
+lanterns, bees, caches), KEY ITEMS, JOURNAL (creatures seen/knocked out, fish caught). Data tables, keyboard + pad.
+Structure studied from Hollow Knight/Silksong-style inventories (tabbed panes, a list on the left and a detail pane on
+the right, counts as pips); no art copied.
+
+## 6. Night with a reason
+Campfire menu: REST UNTIL MORNING / REST UNTIL NIGHT / SAVE ONLY. Night-only: an NPC, critters (wisps), glowing
+secrets (moonpetals), a night fish. Nothing required for progression is night-only (test).
+
+## 7. Enemies and obstacles
+Frogs get real behavior (turn at walls and drops, hop toward Moss in range, no corner bouncing; new generic
+`HopperSense` pieces). New enemy kinds and obstacles as recipe data (see the marker table below), cozy (knockback, no
+death spiral).
+
+## 8. Fishing
+Cast with aim and power, fish shadows in the water, bobber, bite, a short reel fight (tension meter, the fish pulls),
+fish per region and time of day, fish journal, replayable. Fishing spots on the map ('g').
+
+## 9. Houses
+Village buildings in code: roof shapes, chimneys with smoke, windows (lit at night), porches, variety.
+
+## Round 4 marker chars (new)
+Enemies: 'd' DIVING SWIFT, 'q' PILL BUG (curls and rolls), 's' WALL SNAIL (crawls walls/ceilings), 't' CAVE BAT,
+'J' JELLY (drifts in water), 'N' WISP (night only, harmless glow). Obstacles: 'I' ICICLE (falls, regrows),
+'R' CRUMBLING LEDGE (one-way slab that crumbles, comes back), 'O' LOG ROLLER (logs roll down a slope),
+'W' GUST VENT (sideways gust on a timer), 'P' PUFF MUSHROOM (bounce pad). Other: 'g' fishing spot, 'Z' moonpetal
+(night only), 'M' night NPC, '$' shop counter (which shop by region), '%' shortcut gate, 'Y' summit gate checkpoint.

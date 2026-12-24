@@ -8,14 +8,14 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
     /// <summary>Programmer-art actors and props, drawn from flat shapes at their feet position (world pixels).</summary>
-    public static class HikeActorPainter
+    public static partial class HikeActorPainter
     {
         public static readonly Color Fur = new Color(156, 108, 64), FurDark = new Color(112, 76, 46), Belly = new Color(230, 200, 152);
         public static readonly Color Scarf = new Color(214, 58, 48), Cape = new Color(92, 172, 86), Ink = new Color(36, 28, 30);
 
         // ------------------------------------------------------------------ hero
 
-        public static void Hero(HikeShapes s, SideScrollerBodyComponent body, SideMoveStateComponent motor, HikePlayerComponent hero, HikeGear gear, float time)
+        public static void Hero(HikeShapes s, SideScrollerBodyComponent body, SideMoveStateComponent motor, HikePlayerComponent hero, HikeGear gear, float time, string hat = null)
         {
             if (hero.Invulnerable > 0f && (int)(time * 12f) % 2 == 0) return;
             var f = body.Feet();
@@ -70,6 +70,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 s.Circ(head + new Vector2(-2f, -4.4f), 1.6f, new Color(120, 200, 240));
                 s.Circ(head + new Vector2(2f, -4.4f), 1.6f, new Color(120, 200, 240));
             }
+            if (!string.IsNullOrEmpty(hat)) Hat(s, head, face, hat);
 
             // Scarf with a fluttering tail.
             var neck = origin + new Vector2(0f, -12.5f * sy);
@@ -501,14 +502,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             Flag(s, f + new Vector2(0, -10f), new Color(214, 58, 48), time, 34f);
         }
 
-        /// <summary>A little building behind an NPC (programmer-art set dressing).</summary>
-        public static void Hut(HikeShapes s, Vector2 f, int width, int height, Color wall, Color roof)
-        {
-            s.Rect(f.X - width / 2f, f.Y - height, width, height, wall);
-            s.Tri(new Vector2(f.X, f.Y - height), width + 10f, height * .7f, roof);
-            s.Rect(f.X - 4f, f.Y - 12f, 8f, 12f, HikeShapes.Darken(wall, .45f));
-            s.Rect(f.X + width / 2f - 10f, f.Y - height + 6f, 6f, 6f, new Color(250, 230, 160));
-        }
+        /// <summary>A little building (round 4: drawn by <see cref="HikeHousePainter"/>; kept for old callers).</summary>
+        public static void Hut(HikeShapes s, Vector2 f, int width, int height, Color wall, Color roof) =>
+            HikeHousePainter.House(s, f, new HikeHouseStyle { Width = width, Height = height, Wall = wall, Trim = HikeShapes.Darken(wall, .4f), Roof = roof, RoofKind = HikeRoof.Gable, Shingles = true, Windows = 1 }, 0f, 0f);
 
         public static void Tree(HikeShapes s, Vector2 f, int kind, float size, Color leaves, float time)
         {

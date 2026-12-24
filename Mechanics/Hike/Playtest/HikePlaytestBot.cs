@@ -21,7 +21,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
     /// menus. Each beat sets itself up (warp + gear) so a run never depends on the bot's platforming.
     /// Logs "[hike-beat] name" to stdout.
     /// </summary>
-    public sealed class HikePlaytestBot : IPlaytestBot
+    public sealed partial class HikePlaytestBot : IPlaytestBot
     {
         private sealed class Beat
         {
@@ -77,6 +77,10 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             else if (name == "stills") _beats = StillBeats();
             else if (name == "times") _beats = TimeBeats();
             else if (name == "shell") _beats = ShellBeats();
+            else if (name == "creatures") _beats = CreatureBeats();
+            else if (name == "summit") _beats = SummitBeats();
+            else if (name == "fish") _beats = FishBeats();
+            else if (name == "journal") _beats = JournalBeats();
             else if (name == "free") _beats = new List<Beat> { new Beat { Name = "free", Seconds = 9999f, Drive = c => { } } };
             else _beats = all;
             // A single beat (or a scenario) starts in play: skip the title.
@@ -275,20 +279,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     if (c.T > 3.6f) c.Hold(HikeControls.Up);
                 },
             },
-            new Beat
-            {
-                Name = "fish", Seconds = 9f,
-                Setup = (w, g) => { HikeCheats.Warp(w, g, "ferris", 1); HikeFlowSystem.StartFishing(g); },
-                Drive = c =>
-                {
-                    // Press when the needle crosses the middle of the zone; reel in again after each result.
-                    var n = c.Game.Needle;
-                    if (c.Game.Mode != HikeMode.Fishing) return;
-                    if (c.Game.FishPhase == 1 && Math.Abs(n.Position - n.ZoneCenter) < n.ZoneWidth * .2f) c.Hold(HikeControls.Jump);
-                    if (c.Game.FishPhase == 2 && c.Game.ModeTime % 2f < .1f) c.Hold(HikeControls.Jump);
-                    if (c.T > 8.6f) c.Input.Hold(Keys.Escape, true);
-                },
-            },
+            FishBeat("fish", 9f, null),
             new Beat
             {
                 Name = "map", Seconds = 5f,

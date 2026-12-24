@@ -15,7 +15,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
     /// above. A bonk or a stomp knocks one out (it drops coins and comes back later, out of sight); touching one
     /// knocks you back. No health, no death.
     /// </summary>
-    public sealed class HikeCritterSystem
+    public sealed partial class HikeCritterSystem
     {
         public void Update(World world, float dt)
         {
@@ -50,7 +50,15 @@ namespace ECS_Base.Mechanics.Hike.Systems
                         body.Velocity = Vector2.Zero;
                         body.Remainder = Vector2.Zero;
                         world.AddComponent(e, new SideScrollerIntentComponent());
+                        ResetRound4(world, e, ref body);
                     }
+                    world.AddComponent(e, critter);
+                    world.AddComponent(e, body);
+                    continue;
+                }
+
+                if (!Round4Tick(world, game, e, ref critter, ref body, dt))
+                {
                     world.AddComponent(e, critter);
                     world.AddComponent(e, body);
                     continue;
@@ -90,6 +98,11 @@ namespace ECS_Base.Mechanics.Hike.Systems
         private static void Contact(World world, HikeGame game, Entity entity, ref HikeCritterComponent critter, ref SideScrollerBodyComponent body,
             ref SideScrollerBodyComponent hero, ref HikePlayerComponent heroState)
         {
+            if (HikeCritterRecipes.Of(critter.Kind).UsesRules)
+            {
+                ContactByRecipe(world, game, entity, ref critter, ref body, ref hero, ref heroState);
+                return;
+            }
             var bounds = body.Bounds;
             var heroBounds = hero.Bounds;
 
@@ -144,6 +157,8 @@ namespace ECS_Base.Mechanics.Hike.Systems
             if (world.HasComponent<SideScrollerIntentComponent>(entity)) world.RemoveComponent<SideScrollerIntentComponent>(entity);
             critter.RespawnTimer = HikeTuning.CritterRespawn;
             game.Progress.Critters++;
+            var logKey = HikeCritterBook.LogKey(critter.Kind);
+            game.Progress.CritterLog[logKey] = (game.Progress.CritterLog.TryGetValue(logKey, out int seen) ? seen : 0) + 1;
             game.Bonks++;
             var c = body.Center;
             game.Sounds.Play(HikeSound.Bonk);
@@ -151,7 +166,9 @@ namespace ECS_Base.Mechanics.Hike.Systems
             game.Burst(c, new Color(250, 250, 240), 12, 110f, .45f, 100f, 3f);
             game.Shake = Math.Max(game.Shake, 2.5f);
             HitStop.Trigger(world, .06f, .15f);
-            for (int i = 0; i < HikeTuning.CritterCoinDrop; i++)
+            // Round 4: a coin only sometimes (round 3 paid 2 per knock-out, forever: the island flooded with coins).
+            int drops = WorldRandom.Get(world).NextDouble() < HikeTuning.CritterCoinChance ? HikeTuning.CritterCoinDrop : 0;
+            for (int i = 0; i < drops; i++)
             {
                 var coin = world.CreateEntity();
                 world.AddComponent(coin, new HikePickupComponent { Kind = HikeMarker.Coin, Id = null, Center = c + new Vector2(i * 10 - 5, -6), Bob = i });

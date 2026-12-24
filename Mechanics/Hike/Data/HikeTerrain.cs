@@ -10,6 +10,8 @@ namespace ECS_Base.Mechanics.Hike.Data
     {
         Air, Rock, SlopeUp, SlopeDown, GentleUpLow, GentleUpHigh, GentleDownHigh, GentleDownLow,
         OneWay, CrackFloor, CrackWall, Water, Updraft, Bramble,
+        /// <summary>Round 4: a barred gate (solid until the gate key opens it).</summary>
+        Gate,
     }
 
     public enum HikeMarker : byte
@@ -17,6 +19,14 @@ namespace ECS_Base.Mechanics.Hike.Data
         None, Spawn, Bench, Coin, Seed, Npc, Beetle, Hopper, Moth, Crab, Spool, Kite, Charm, RaceFinish, Summit, Sign, Bell, Bee,
         // Round 3.
         Cairn, Lookout, Cache, Fossil, Lens, Lantern, Landmark,
+        // Round 4 (lead): night-only moonpetal, barred gate (opened by the gate key; a solid tile until then).
+        Moonpetal, Gate,
+        // Round 4 (lead): summit trail checkpoint stone (refills stamina, names the next stage).
+        Checkpoint,
+        // Round 4 (creatures helper): enemies, then obstacles (chars in HikeLegend.Round4Marker).
+        Swift, PillBug, WallSnail, Bat, Jelly, Wisp, Icicle, CrumbleLedge, LogRoller, GustVent, PuffMushroom,
+        // Round 4 (fishing helper).
+        FishingSpot,
     }
 
     public readonly struct HikeMarkerSpot
@@ -42,7 +52,7 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// movement challenge), 'w' lookout bench, 'n' coin cache, 'f' fossil piece, 'p' lamp lens, 'l' deep lantern,
     /// 'z' landmark (named by region, <see cref="HikeContent.LandmarkName"/>), NPCs 12-16 'A' 'C' 'D' 'E' 'H'.
     /// </summary>
-    public static class HikeLegend
+    public static partial class HikeLegend
     {
         public static HikeTile TileOf(char c) => c switch
         {
@@ -53,12 +63,13 @@ namespace ECS_Base.Mechanics.Hike.Data
             'U' => HikeTile.GentleUpHigh,
             'v' => HikeTile.GentleDownHigh,
             'V' => HikeTile.GentleDownLow,
-            '=' => HikeTile.OneWay,
+            '=' or 'R' => HikeTile.OneWay,
             'x' => HikeTile.CrackFloor,
             'X' => HikeTile.CrackWall,
-            '~' or 'o' => HikeTile.Water,
+            '~' or 'o' or 'J' => HikeTile.Water,
             '^' => HikeTile.Updraft,
             '*' => HikeTile.Bramble,
+            '%' => HikeTile.Gate,
             _ => HikeTile.Air,
         };
 
@@ -68,7 +79,10 @@ namespace ECS_Base.Mechanics.Hike.Data
             'B' => HikeMarker.Bench,
             'c' or 'o' => HikeMarker.Coin,
             'e' => HikeMarker.Seed,
-            >= '1' and <= '9' or 'a' or 'b' or 'A' or 'C' or 'D' or 'E' or 'H' => HikeMarker.Npc,
+            >= '1' and <= '9' or 'a' or 'b' or 'A' or 'C' or 'D' or 'E' or 'H' or 'M' or '0' or '&' => HikeMarker.Npc,
+            'Z' => HikeMarker.Moonpetal,
+            '%' => HikeMarker.Gate,
+            'Y' => HikeMarker.Checkpoint,
             'j' => HikeMarker.Cairn,
             'w' => HikeMarker.Lookout,
             'n' => HikeMarker.Cache,
@@ -88,18 +102,19 @@ namespace ECS_Base.Mechanics.Hike.Data
             'F' => HikeMarker.RaceFinish,
             'T' => HikeMarker.Summit,
             'i' => HikeMarker.Sign,
-            _ => HikeMarker.None,
+            'g' => HikeMarker.FishingSpot,
+            _ => Round4Marker(c),
         };
 
         /// <summary>NPC marker chars in id order (id 1 = '1').</summary>
-        public const string NpcChars = "123456789abACDEH";
+        public const string NpcChars = "123456789abACDEHM0&";
 
         /// <summary>NPC id of an NPC marker char ('1'-'9' = 1-9, 'a' = 10, 'b' = 11, then 'A' 'C' 'D' 'E' 'H' = 12-16), 0 otherwise.</summary>
         public static int NpcId(char c) => NpcChars.IndexOf(c) + 1;
 
         public static PixelTileShape ShapeOf(HikeTile tile) => tile switch
         {
-            HikeTile.Rock or HikeTile.CrackFloor or HikeTile.CrackWall => PixelTileShape.Full,
+            HikeTile.Rock or HikeTile.CrackFloor or HikeTile.CrackWall or HikeTile.Gate => PixelTileShape.Full,
             HikeTile.SlopeUp => PixelTileShape.SlopeUp,
             HikeTile.SlopeDown => PixelTileShape.SlopeDown,
             HikeTile.GentleUpLow => PixelTileShape.GentleUpLow,
@@ -118,7 +133,7 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// water, updraft, hazard, unsafe). Breaking a cracked tile re-rasterizes its neighbourhood and marks the render
     /// chunk dirty. Outside the map: the sides and bottom are solid, the sky is open.
     /// </summary>
-    public sealed class HikeTerrain : IPixelCollisionLayer, ISideScrollerEnvironment
+    public sealed partial class HikeTerrain : IPixelCollisionLayer, ISideScrollerEnvironment
     {
         public const int TileSize = 32;
         public const int CornerRadius = 7;
@@ -245,7 +260,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         public bool Break(int tx, int ty)
         {
             var tile = TileAt(tx, ty);
-            if (tile != HikeTile.CrackFloor && tile != HikeTile.CrackWall) return false;
+            if (tile != HikeTile.CrackFloor && tile != HikeTile.CrackWall && tile != HikeTile.Gate) return false;
             Tiles[ty * TilesWide + tx] = HikeTile.Air;
             RasterizeArea(tx - 1, ty - 1, tx + 1, ty + 1);
             _skyDistance = null;
@@ -257,7 +272,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         {
             var result = new List<Point>();
             var kind = TileAt(tx, ty);
-            if (kind != HikeTile.CrackFloor && kind != HikeTile.CrackWall) return result;
+            if (kind != HikeTile.CrackFloor && kind != HikeTile.CrackWall && kind != HikeTile.Gate) return result;
             var open = new Stack<Point>();
             var seen = new HashSet<Point>();
             open.Push(new Point(tx, ty));

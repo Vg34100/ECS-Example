@@ -17,6 +17,8 @@ namespace ECS_Base.Mechanics.Hike.Data
         public HikeNpcShape Shape;
         public Color Body, Accent;
         public int Width, Height;
+        /// <summary>Only out at night (round 4). Nothing a night-only NPC gives is needed to finish.</summary>
+        public bool NightOnly;
     }
 
     /// <summary>
@@ -31,6 +33,8 @@ namespace ECS_Base.Mechanics.Hike.Data
         public string Toast;
         /// <summary>The NPC has something new for you (draws a marker over their head).</summary>
         public bool HasNews;
+        /// <summary>Which shop <see cref="HikeTalkAction.OpenShop"/> opens (round 4).</summary>
+        public HikeShopKind Shop;
     }
 
     public enum HikeGearItem : byte { Claws, Cape, Goggles, Boots, Charm }
@@ -56,6 +60,11 @@ namespace ECS_Base.Mechanics.Hike.Data
         public int Price;
         public Func<HikeProgress, bool> Owned;
         public Action<HikeProgress> Give;
+        /// <summary>Round 4: can be bought again (snacks); <see cref="Owned"/> then means "can't carry more".</summary>
+        public bool Repeat;
+        /// <summary>Round 4: worn/used item that the shop can switch on and off once owned (hats).</summary>
+        public Func<HikeProgress, bool> Worn;
+        public Action<HikeProgress> Wear;
     }
 
     /// <summary>
@@ -86,6 +95,10 @@ namespace ECS_Base.Mechanics.Hike.Data
             new HikeNpc { Id = 14, Name = "LUMEN", Role = "Lighthouse keeper", Shape = HikeNpcShape.Gull, Body = new Color(236, 238, 242), Accent = new Color(120, 130, 146), Width = 14, Height = 20 },
             new HikeNpc { Id = 15, Name = "ROOK", Role = "Fossil hunter", Shape = HikeNpcShape.Crow, Body = new Color(52, 54, 70), Accent = new Color(200, 170, 90), Width = 14, Height = 20 },
             new HikeNpc { Id = 16, Name = "GLIM", Role = "Lantern keeper", Shape = HikeNpcShape.Bat, Body = new Color(96, 78, 100), Accent = new Color(170, 240, 200), Width = 14, Height = 16 },
+            // Round 4: a night visitor and two shopkeepers.
+            new HikeNpc { Id = 17, Name = "VESPER", Role = "Stargazer", Shape = HikeNpcShape.Owl, Body = new Color(70, 70, 110), Accent = new Color(220, 220, 255), Width = 16, Height = 20, NightOnly = true },
+            new HikeNpc { Id = 18, Name = "QUILL", Role = "Mapmaker", Shape = HikeNpcShape.Hedgehog, Body = new Color(150, 120, 150), Accent = new Color(90, 70, 96), Width = 16, Height = 15 },
+            new HikeNpc { Id = 19, Name = "BRIM", Role = "Hatter", Shape = HikeNpcShape.Hare, Body = new Color(236, 226, 214), Accent = new Color(200, 120, 160), Width = 12, Height = 26 },
         };
 
         /// <summary>
@@ -94,10 +107,13 @@ namespace ECS_Base.Mechanics.Hike.Data
         /// </summary>
         public static int SeedTotal(HikeTerrain terrain)
         {
-            int n = 9;
+            int n = RewardSeeds;
             foreach (var m in terrain.Markers) if (m.Kind == HikeMarker.Seed) n++;
             return n;
         }
+
+        /// <summary>Round 4: sunseeds given as rewards (Kip's race, Pebble's kite, Hollis's bees, Lumen's lenses).</summary>
+        public const int RewardSeeds = 4;
 
         /// <summary>Lost bees for Hollis (the 'y' markers on the map).</summary>
         public const int BeesNeeded = 3;
@@ -132,7 +148,27 @@ namespace ECS_Base.Mechanics.Hike.Data
 
         /// <summary>Errand sizes (the map has at least this many of each; the tests check it).</summary>
         public const int CairnsNeeded = 6, LookoutsNeeded = 5, FossilsNeeded = 3, LensesNeeded = 3, LanternsNeeded = 4;
-        public const int CacheCoins = 10, CairnCoins = 3, FossilCoins = 40;
+        public const int CacheCoins = 8, CairnCoins = 3, FossilCoins = 40;
+        /// <summary>Round 4 rewards that used to be sunseeds.</summary>
+        public const int BellCoins = 25, CairnsDoneCoins = 30, LookoutsDoneCoins = 25, LanternsDoneCoins = 30, MoonpetalCoins = 40;
+        public const int MoonpetalsNeeded = 3;
+
+        /// <summary>Summit trail stages, bottom to top: what comes after each checkpoint stone (the chimney is stage 1).</summary>
+        public static readonly string[] SummitStages = { "CLIMB", "GLIDE", "DASH", "SWIM", "SLAM", "GUST" };
+
+        /// <summary>The toast of a summit trail checkpoint: stones are numbered bottom to top.</summary>
+        public static string CheckpointText(HikeTerrain terrain, HikeMarkerSpot spot)
+        {
+            int below = 0, total = 0;
+            foreach (var m in terrain.Markers)
+            {
+                if (m.Kind != HikeMarker.Checkpoint) continue;
+                total++;
+                if (m.Tile.Y > spot.Tile.Y || (m.Tile.Y == spot.Tile.Y && m.Tile.X < spot.Tile.X)) below++;
+            }
+            int next = Math.Min(SummitStages.Length - 1, below + 1);
+            return $"SUMMIT TRAIL {next + 1} OF {SummitStages.Length}: {SummitStages[next]}";
+        }
 
         /// <summary>The name of a landmark marker, from where it stands.</summary>
         public static string LandmarkName(HikeMarkerSpot spot) => RegionAt(spot.Tile.X, spot.Tile.Y).Name switch
@@ -187,24 +223,8 @@ namespace ECS_Base.Mechanics.Hike.Data
 
         // ------------------------------------------------------------------ shop
 
-        public static readonly HikeWare[] Wares =
-        {
-            new HikeWare { Id = "claws", Name = "CLIMBING CLAWS", Text = "Climb walls. Uses stamina.", Price = HikeTuning.ClawsPrice,
-                Owned = p => p.HasGear(HikeGear.Climb), Give = p => p.GiveGear(HikeGear.Climb) },
-            new HikeWare { Id = "seed", Name = "SUNSEED", Text = "One more stamina segment.", Price = HikeTuning.SeedPrice,
-                Owned = p => p.Has("bought:seed"), Give = p => { p.Set("bought:seed"); p.Seeds++; } },
-            new HikeWare { Id = "compass", Name = "SEED COMPASS", Text = "Marks every sunseed on your map.", Price = HikeTuning.CompassPrice,
-                Owned = p => p.Has(HikeFlags.CompassBought), Give = p => p.Set(HikeFlags.CompassBought) },
-        };
-
-        /// <summary>Buys a ware: false (and nothing changes) if owned or too expensive.</summary>
-        public static bool Buy(HikeProgress p, HikeWare ware)
-        {
-            if (ware.Owned(p) || p.Coins < ware.Price) return false;
-            p.Coins -= ware.Price;
-            ware.Give(p);
-            return true;
-        }
+        /// <summary>Buys a ware (see <see cref="HikeShops"/>).</summary>
+        public static bool Buy(HikeProgress p, HikeWare ware) => HikeShops.Buy(p, ware);
 
         // ------------------------------------------------------------------ talk
 
@@ -229,26 +249,29 @@ namespace ECS_Base.Mechanics.Hike.Data
                         Toast = "GOT THE TRAIL MAP",
                     };
                     if (p.Has(HikeFlags.Summit)) return Lines("You made it to the top. Everyone in the village saw the beacon.");
-                    if (!p.HasGear(HikeGear.Climb)) return Lines("Marla in the village sells climbing claws. Coins wash up all along the shore.",
-                        "Critters drop a coin or two when you bonk them with {Bonk}.");
+                    if (!p.HasGear(HikeGear.Climb)) return Lines("Nettle in the village is always looking for someone to run lunch down to the mine.",
+                        "Bram the miner has climbing claws he never uses. Help him out and he might lend them.");
+                    if (!p.HasGear(HikeGear.Pound)) return Lines("Wren at the mail hut has a letter for Tansy, up on the old watch.",
+                        "Tansy used to climb in heavy stone boots. Ask her about them.");
                     if (!p.HasGear(HikeGear.Glide)) return Lines("Juniper the tailor lives on the forest shelf, up the rock face past the village.",
                         "She always needs a hand with something.");
-                    if (!p.HasGear(HikeGear.Pound)) return Lines("Nettle in the village is always looking for someone to run lunch down to the mine.");
                     if (!p.HasGear(HikeGear.Swim)) return Lines("There's an old tunnel under the mine that runs all the way to the east beach.",
                         "Ferris fishes off the dock over there. He has spare goggles, I think.");
                     if (!p.HasGear(HikeGear.Dash)) return Lines("A gust charm fell into the lake on the high terrace years ago.",
                         "The lake drains into a deep spring. With goggles you could follow it down.");
-                    if (p.Segments < HikeTuning.SummitSegments) return Lines($"The summit chimney is a long climb. You'll want {HikeTuning.SummitSegments} stamina segments.",
-                        "Sunseeds add a segment each. Some are hidden, some are rewards.");
-                    return Lines("You have everything you need. The way up starts in the ice cave behind the high terrace.");
+                    if (p.Segments < HikeTuning.SummitSegments) return Lines($"The summit trail tests everything you've learned. You'll want {HikeTuning.SummitSegments} stamina segments.",
+                        "Sunseeds add a segment each. Kip, Pebble, Hollis and Lumen all have one for a favor, and one lies in the sunken grotto.");
+                    return Lines("You have everything you need. The summit trail starts in the ice cave behind the high terrace.",
+                        "Climb, glide, dash, slam, swim and ride the wind. There's a campfire after each part.");
 
                 case 2: // MARLA, trader
                     return new HikeTalk
                     {
                         HasNews = !met,
-                        Lines = met ? new[] { "Back again? Have a look." } : new[] { "Hello, I'm Marla. I trade gear for coins.", "Have a look at what I have." },
+                        Lines = met ? new[] { "Back again? Snacks are fresh." } : new[] { "Hello, I'm Marla. I sell trail food.", "A handful of trail mix refills your stamina, even halfway up a wall." },
                         Apply = Meet,
                         Then = HikeTalkAction.OpenShop,
+                        Shop = HikeShopKind.TrailGoods,
                     };
 
                 case 3: // NETTLE, cook: the lunch delivery
@@ -261,6 +284,7 @@ namespace ECS_Base.Mechanics.Hike.Data
                         {
                             "Hi, Moss. Bram went down to the cave this morning and forgot his lunch again.",
                             "Could you take it to him? The mine ladder is at the east end of the village.",
+                            "He has a pair of climbing claws gathering dust. I bet he'd lend them to whoever brings lunch.",
                         },
                         Apply = q => { Meet(q); q.Set(HikeFlags.LunchCarried); },
                         Toast = "GOT BRAM'S LUNCH",
@@ -268,7 +292,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 
                 case 4: // FERRIS, fisher: fishing minigame, goggles after three fish
                     if (p.Has(HikeFlags.FishingDone))
-                        return new HikeTalk { Lines = new[] { "Fancy another round? I'll pay 5 coins a fish." }, Apply = Meet, Then = HikeTalkAction.StartFishing };
+                        return new HikeTalk { Lines = new[] { "Fish anywhere you see a fishing spot. I'll buy whatever you catch, big ones pay more.", "Need tackle?" }, Apply = Meet, Then = HikeTalkAction.OpenShop, Shop = HikeShopKind.FishingGear };
                     if (p.FishCaught >= HikeTuning.FishNeeded)
                         return new HikeTalk
                         {
@@ -287,8 +311,15 @@ namespace ECS_Base.Mechanics.Hike.Data
                         HasNews = !met,
                         Lines = met
                             ? new[] { $"You've caught {p.FishCaught} of {HikeTuning.FishNeeded}. Ready for another cast?" }
-                            : new[] { "Fish are biting off the dock today. Catch three and I'll give you something useful.", "Press {Jump} when the needle is in the green." },
+                            : new[]
+                            {
+                                "Fish are biting off the dock today. Catch three and I'll give you something useful.",
+                                "Here, borrow a rod. Aim with {Up} and {Down}, hold {Jump} and let go to cast.",
+                                "When the float goes right under, press {Jump}. Hold it to reel, and ease off when the fish pulls.",
+                                "There are good spots all over the island. Look for the little posts by the water.",
+                            },
                         Apply = Meet,
+                        Toast = met ? null : "GOT A FISHING ROD",
                         Then = HikeTalkAction.StartFishing,
                     };
 
@@ -310,16 +341,16 @@ namespace ECS_Base.Mechanics.Hike.Data
                         Apply = q => { Meet(q); q.Set(HikeFlags.SpoolAsked); },
                     };
 
-                case 6: // BRAM, miner: lunch -> stone boots
-                    if (p.Has(HikeFlags.LunchDelivered)) return Lines("Cracked floors give way if you slam them. There's one at the end of this mine.",
-                        "Under it is the old tunnel. It runs under the whole island, out to the east beach.");
+                case 6: // BRAM, miner: lunch -> climbing claws
+                    if (p.Has(HikeFlags.LunchDelivered)) return Lines("The rock face past the village is a good first climb. Rest on the ledges.",
+                        "Cracked floors like the one at the end of this mine give way to something heavy. Tansy on the old watch would know.");
                     if (p.Has(HikeFlags.LunchCarried))
                         return new HikeTalk
                         {
                             HasNews = true,
-                            Lines = new[] { "Is that lunch from Nettle? Thank you.", "Take my spare stone boots. In the air, hold {Down} and press {Jump} to slam down.", "Cracked floors break when you slam them." },
-                            Apply = q => { Meet(q); q.Set(HikeFlags.LunchDelivered); q.GiveGear(HikeGear.Pound); },
-                            Toast = "GOT THE STONE BOOTS",
+                            Lines = new[] { "Is that lunch from Nettle? Thank you.", "Here, take my climbing claws. I dig, I don't climb.", "Push into a wall to climb. It uses stamina, so rest on ledges." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.LunchDelivered); q.GiveGear(HikeGear.Climb); },
+                            Toast = "GOT THE CLIMBING CLAWS",
                         };
                     return new HikeTalk { Lines = new[] { "I'm digging a new tunnel. Hungry work.", "Nettle usually sends something down around now." }, Apply = Meet, HasNews = !met };
 
@@ -383,16 +414,19 @@ namespace ECS_Base.Mechanics.Hike.Data
                     if (p.Has(HikeFlags.LetterCarried) && !p.Has(HikeFlags.LetterDelivered))
                     {
                         lines.Add("A letter from Wren? That's kind. Tell her I'm well.");
-                        extra += q => q.Set(HikeFlags.LetterDelivered);
+                        lines.Add("You climbed all this way for an old goat. Take my stone boots, I'm done with them.");
+                        lines.Add("In the air, hold {Down} and press {Jump} to slam down. Cracked floors break under them.");
+                        extra += q => { q.Set(HikeFlags.LetterDelivered); q.GiveGear(HikeGear.Pound); };
+                        talk.Toast = "GOT THE STONE BOOTS";
                         talk.HasNews = true;
                     }
                     if (p.Has(HikeFlags.BellDelivered)) lines.Add("Listen. You can hear the bell from the whole island when the wind is right.");
                     else if (p.Has(HikeFlags.BellCarried))
                     {
                         lines.Add("My bell! Let me hang it back up.");
-                        lines.Add("Here, a sunseed. I kept it for whoever brought the bell home.");
-                        extra += q => { q.Set(HikeFlags.BellDelivered); q.Seeds++; };
-                        talk.Toast = "GOT A SUNSEED";
+                        lines.Add($"Here, {BellCoins} coins. I kept them for whoever brought the bell home.");
+                        extra += q => { q.Set(HikeFlags.BellDelivered); q.Coins += BellCoins; };
+                        talk.Toast ??= $"GOT {BellCoins} COINS";
                         talk.HasNews = true;
                     }
                     else if (p.Has(HikeFlags.BellAsked)) lines.Add("The bell landed on the snow col, east of the summit. Look between the summit and Gale Ridge.");
@@ -442,9 +476,9 @@ namespace ECS_Base.Mechanics.Hike.Data
                         return new HikeTalk
                         {
                             HasNews = true,
-                            Lines = new[] { $"{found} cairns? You really went everywhere.", "Here, a sunseed. You've earned the extra stamina." },
-                            Apply = q => { Meet(q); q.Set(HikeFlags.CairnsDone); q.Seeds++; },
-                            Toast = "GOT A SUNSEED",
+                            Lines = new[] { $"{found} cairns? You really went everywhere.", $"Here, {CairnsDoneCoins} coins from the trail fund." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.CairnsDone); q.Coins += CairnsDoneCoins; },
+                            Toast = $"GOT {CairnsDoneCoins} COINS",
                         };
                     if (met) return Lines($"You've topped {found} of {CairnsNeeded}. Cairns are at the ends of the hardest routes: brambles, steep faces, steam.");
                     return new HikeTalk
@@ -468,9 +502,9 @@ namespace ECS_Base.Mechanics.Hike.Data
                         return new HikeTalk
                         {
                             HasNews = true,
-                            Lines = new[] { $"You sat at {found} lookouts? Then you've seen what I see.", "Take this sunseed. I found it under my easel." },
-                            Apply = q => { Meet(q); q.Set(HikeFlags.LookoutsDone); q.Seeds++; },
-                            Toast = "GOT A SUNSEED",
+                            Lines = new[] { $"You sat at {found} lookouts? Then you've seen what I see.", "Take this painting of the island. And these coins, I sold a few." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.LookoutsDone); q.Coins += LookoutsDoneCoins; },
+                            Toast = $"GOT ASTER'S PAINTING AND {LookoutsDoneCoins} COINS",
                         };
                     if (met) return Lines($"You've sat at {found} of {LookoutsNeeded} lookouts. Press {{Talk}} at a bench to sit and take in the view.");
                     return new HikeTalk
@@ -546,9 +580,9 @@ namespace ECS_Base.Mechanics.Hike.Data
                         return new HikeTalk
                         {
                             HasNews = true,
-                            Lines = new[] { "All four lanterns are lit. I can see the whole deep from here.", "Take this sunseed. It grew in the lantern light." },
-                            Apply = q => { Meet(q); q.Set(HikeFlags.LanternsDone); q.Seeds++; },
-                            Toast = "GOT A SUNSEED",
+                            Lines = new[] { "All four lanterns are lit. I can see the whole deep from here.", $"Take these {LanternsDoneCoins} coins. People drop them in the dark." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.LanternsDone); q.Coins += LanternsDoneCoins; },
+                            Toast = $"GOT {LanternsDoneCoins} COINS",
                         };
                     if (met) return Lines($"You've lit {found} of {LanternsNeeded}. Walk up to a lantern to light it.");
                     return new HikeTalk
@@ -563,6 +597,48 @@ namespace ECS_Base.Mechanics.Hike.Data
                         Apply = Meet,
                     };
                 }
+
+                case 17: // VESPER, stargazer (night only): moonpetals
+                {
+                    int found = Found(p, 'Z');
+                    if (p.Has(HikeFlags.MoonpetalsDone)) return Lines("Clear skies tonight. The moonpetals open again every night.");
+                    if (found >= MoonpetalsNeeded)
+                        return new HikeTalk
+                        {
+                            HasNews = true,
+                            Lines = new[] { "Moonpetals! They only open after dark, you know.", $"Here's {MoonpetalCoins} coins, and my star chart: it shows where the night things are." },
+                            Apply = q => { Meet(q); q.Set(HikeFlags.MoonpetalsDone); q.Coins += MoonpetalCoins; },
+                            Toast = $"GOT VESPER'S STAR CHART AND {MoonpetalCoins} COINS",
+                        };
+                    if (met) return Lines($"You've found {found} of {MoonpetalsNeeded} moonpetals. They glow, you can't miss them at night.");
+                    return new HikeTalk
+                    {
+                        HasNews = true,
+                        Lines = new[]
+                        {
+                            "Shh. Look up. I'm Vesper. I only come out when the stars do.",
+                            $"Moonpetals open at night all over the island. They glow blue. Bring me {MoonpetalsNeeded}?",
+                            "Wisps drift about after dark too. They're harmless. Rest at a campfire to wait for night.",
+                        },
+                        Apply = Meet,
+                    };
+                }
+
+                case 18: // QUILL, mapmaker on the high terrace: maps shop
+                    return new HikeTalk
+                    {
+                        HasNews = !met,
+                        Lines = met ? new[] { "Need a better map?" } : new[] { "Oh, a hiker. I'm Quill. I draw maps of the island.", "My maps mark things yours doesn't. Have a look." },
+                        Apply = Meet, Then = HikeTalkAction.OpenShop, Shop = HikeShopKind.Maps,
+                    };
+
+                case 19: // BRIM, hatter in the driftwood cove: hats
+                    return new HikeTalk
+                    {
+                        HasNews = !met,
+                        Lines = met ? new[] { "Something for your head?" } : new[] { "A customer! I'm Brim. I make hats out of whatever washes up.", "Try one on." },
+                        Apply = Meet, Then = HikeTalkAction.OpenShop, Shop = HikeShopKind.Hats,
+                    };
             }
             return Lines("...");
         }

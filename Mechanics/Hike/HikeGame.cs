@@ -12,7 +12,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.Hike
 {
-    public enum HikeMode : byte { Title, Play, Dialogue, Shop, Fishing, Map, Pause, Settings, Controls, Ending, Credits }
+    public enum HikeMode : byte { Title, Play, Dialogue, Shop, Fishing, Map, Pause, Settings, Controls, Ending, Credits, Campfire, Journal }
 
     /// <summary>What the config should do with the world (it owns Game1.RequestRestart / Exit).</summary>
     public enum HikeRequest : byte { None, NewGame, Continue, ToTitle, Quit }
@@ -43,7 +43,7 @@ namespace ECS_Base.Mechanics.Hike
     /// The running game for one world (held by <see cref="HikeGameComponent"/>): terrain, save, settings, controls,
     /// current mode and menu state, dialogue, minigames, camera, feedback. Systems read and write it; nothing static.
     /// </summary>
-    public sealed class HikeGame
+    public sealed partial class HikeGame
     {
         public HikeTerrain Terrain { get; }
         public HikeProgress Progress { get; set; }
@@ -98,11 +98,7 @@ namespace ECS_Base.Mechanics.Hike
 
         // Minigames.
         public readonly RaceClock Race = new RaceClock();
-        public readonly TimingNeedle Needle = new TimingNeedle();
-        public int FishPhase; // 0 waiting for a bite, 1 needle, 2 result
-        public float FishTimer;
-        public string FishResult;
-        public int FishThisSession;
+        // Fishing state: HikeGame.Fishing.cs.
 
         // Feedback.
         public readonly List<HikeParticle> Particles = new List<HikeParticle>();

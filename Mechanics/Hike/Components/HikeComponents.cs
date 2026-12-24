@@ -23,7 +23,7 @@ namespace ECS_Base.Mechanics.Hike.Components
         public Microsoft.Xna.Framework.Point FreezeAt;
     }
 
-    public enum HikeCritterKind : byte { Beetle, Hopper, Moth, Crab }
+    public enum HikeCritterKind : byte { Beetle, Hopper, Moth, Crab, Swift, PillBug, WallSnail, Bat, Jelly, Wisp }
 
     public struct HikeCritterComponent
     {
@@ -40,6 +40,8 @@ namespace ECS_Base.Mechanics.Hike.Components
         public int Facing;
         /// <summary>Kip during a race: drawn along the race path instead of at home.</summary>
         public bool Racing;
+        /// <summary>Round 4: not out right now (night-only NPCs by day); not drawn, can't be talked to.</summary>
+        public bool Hidden;
     }
 
     public struct HikePickupComponent

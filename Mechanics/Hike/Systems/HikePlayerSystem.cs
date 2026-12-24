@@ -77,7 +77,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
     /// brambles (back to safe ground), the bonk, pickups, campfires, talking, the race finish, the summit, region
     /// banners and map discovery.
     /// </summary>
-    public sealed class HikePlayerSystem
+    public sealed partial class HikePlayerSystem
     {
         public void Update(World world, float dt)
         {
@@ -165,6 +165,14 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 game.Burst(body.Center, new Color(170, 220, 255), 14, 120f, .5f, 400f);
                 StartRespawn(game, ref hero, body);
             }
+            else if (world.TryGetComponent<SideMoveStaminaComponent>(e, out var breath) && breath.OutOfBreath)
+            {
+                // Round 4: out of breath under water = you wash up on the last safe shore (no fail screen).
+                game.Toast("OUT OF BREATH. YOU WASH UP ON THE SHORE");
+                game.Sounds.Play(HikeSound.Splash);
+                game.Burst(body.Center, new Color(170, 220, 255), 14, 90f, .5f, -60f);
+                StartRespawn(game, ref hero, body);
+            }
             else if (state.Happened(SideMoveEvents.Hazard) || body.Pixel.Y > game.Terrain.Height + 40)
             {
                 game.Sounds.Play(HikeSound.Hurt);
@@ -189,6 +197,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
 
             Pickups(world, game, body);
             Touch(game, body);
+            Round4(world, game, e);
             Interact(world, game, body);
             RaceAndSummit(world, game, body);
             Explore(game, body);
@@ -340,7 +349,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
         }
 
         /// <summary>What [TALK] would do right now (for the prompt and the press).</summary>
-        public enum TargetKind { None, Npc, Campfire, Sign, Lookout }
+        public enum TargetKind { None, Npc, Campfire, Sign, Lookout, Fish }
 
         public static (TargetKind kind, int npc, HikeMarkerSpot spot, Vector2 at) FindTarget(World world, HikeGame game, Vector2 center)
         {
@@ -349,18 +358,18 @@ namespace ECS_Base.Mechanics.Hike.Systems
             foreach (var e in world.Query<HikeNpcComponent>())
             {
                 var npc = world.GetComponent<HikeNpcComponent>(e);
-                if (npc.Racing) continue;
+                if (npc.Racing || npc.Hidden) continue;
                 float d = Vector2.Distance(npc.Foot - new Vector2(0, 10), center);
                 if (d < HikeTuning.TalkRange && d < best) { best = d; result = (TargetKind.Npc, npc.Id, default, npc.Foot); }
             }
             foreach (var spot in game.Terrain.Markers)
             {
-                if (spot.Kind != HikeMarker.Bench && spot.Kind != HikeMarker.Sign && spot.Kind != HikeMarker.Lookout) continue;
+                if (spot.Kind != HikeMarker.Bench && spot.Kind != HikeMarker.Sign && spot.Kind != HikeMarker.Lookout && spot.Kind != HikeMarker.FishingSpot) continue;
                 float d = Vector2.Distance(spot.Foot - new Vector2(0, 10), center);
                 if (d < HikeTuning.CampfireRange && d < best)
                 {
                     best = d;
-                    var kind = spot.Kind switch { HikeMarker.Bench => TargetKind.Campfire, HikeMarker.Lookout => TargetKind.Lookout, _ => TargetKind.Sign };
+                    var kind = spot.Kind switch { HikeMarker.Bench => TargetKind.Campfire, HikeMarker.Lookout => TargetKind.Lookout, HikeMarker.FishingSpot => TargetKind.Fish, _ => TargetKind.Sign };
                     result = (kind, 0, spot, spot.Foot);
                 }
             }
@@ -386,12 +395,16 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     break;
                 case TargetKind.Campfire:
                     Rest(world, game, target.spot);
+                    HikeFlowSystem.OpenCampfire(game, target.spot);
                     break;
                 case TargetKind.Sign:
                     HikeFlowSystem.OpenSign(game, HikeContent.Sign(target.spot));
                     break;
                 case TargetKind.Lookout:
                     SitAtLookout(world, game, target.spot);
+                    break;
+                case TargetKind.Fish:
+                    TryFishAt(world, game, target.spot);
                     break;
             }
         }
@@ -436,14 +449,11 @@ namespace ECS_Base.Mechanics.Hike.Systems
             var stamina = world.GetComponent<StaminaComponent>(game.Player);
             stamina.CurrentStamina = stamina.TotalMaxStamina;
             world.AddComponent(game.Player, stamina);
-            // Resting in the evening or at night sleeps until morning (no fail state: night is just darker and calm).
-            bool slept = HikeTuning.RestSleeps(game.TimeOfDay);
-            if (slept) { game.SetTimeOfDay(HikeTuning.DayStart, true); game.Fade = 1f; }
+            // Round 4: resting never skips the night by itself; the campfire menu offers sleeping till morning or night.
             game.Save();
             game.Sounds.Play(HikeSound.Campfire);
             game.Burst(fire.Foot - new Vector2(0, 8), new Color(255, 170, 60), 18, 70f, .8f, -60f);
             game.Toast((first ? "NEW CAMPFIRE. " : "") + "SAVED AT " + HikeContent.CampfireName(fire));
-            if (slept) game.Toast("YOU SLEEP BY THE FIRE UNTIL MORNING");
             if (first && game.Progress.Campfires.Count == 2) game.Toast("OPEN THE MAP AT A CAMPFIRE TO TRAVEL");
         }
 
