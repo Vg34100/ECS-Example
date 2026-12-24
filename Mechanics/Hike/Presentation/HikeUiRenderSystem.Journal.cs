@@ -21,6 +21,8 @@ namespace ECS_Base.Mechanics.Hike.Presentation
     {
         private const float ListX = 56, ListY = 120, ListW = 430, ListRow = 34, PaneX = 512, PaneY = 120, PaneW = 712, PaneH = 532;
         private const int ListRows = 15;
+        /// <summary>Text on a selected (bright) row or tab.</summary>
+        private static readonly Color SelectedInk = new Color(44, 30, 14);
 
         private void Journal(World world, HikeGame game)
         {
@@ -38,7 +40,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 bool sel = i == (int)state.Tab;
                 float x = tabsX + i * tabW;
                 if (sel) _s.Rect(x + 6, 36, tabW - 12, 40, new Color(255, 196, 90, 40));
-                Write(HikeJournal.Tabs[i], x + tabW / 2f, 44, 1.25f, sel ? Accent : Dim, .5f);
+                Write(HikeJournal.Tabs[i], x + tabW / 2f, 44, 1.25f, sel ? SelectedInk : Dim, .5f, !sel);
                 if (sel) _s.Rect(x + 20, 76, tabW - 40, 3, Accent);
             }
             _s.Rect(56, 92, 1168, 1, PanelLine);
@@ -63,9 +65,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
                 bool sel = i == selected;
                 if (sel) _s.Rect(ListX - 4, y + 1, ListW + 8, ListRow - 3, new Color(255, 196, 90, 46));
-                var color = !r.Known ? new Color(110, 110, 116) : r.Done ? Dim : sel ? Accent : Text;
-                Write(r.Title, ListX + 12, y + 6, 1.1f, color);
-                if (!string.IsNullOrEmpty(r.Note)) Write(r.Note, ListX + ListW - 6, y + 7, 1f, r.Done ? Good : Dim, 1f);
+                var color = sel ? SelectedInk : !r.Known ? new Color(110, 110, 116) : r.Done ? Dim : Text;
+                Write(r.Title, ListX + 12, y + 6, 1.1f, color, 0f, !sel);
+                if (!string.IsNullOrEmpty(r.Note)) Write(r.Note, ListX + ListW - 6, y + 7, 1f, sel ? SelectedInk : r.Done ? Good : Dim, 1f, !sel);
             }
             if (first > 0) _s.Tri(new Vector2(ListX + ListW / 2f, ListY - 2), 14, 7, Dim);
             if (first + ListRows < rows.Count) _s.Tri(new Vector2(ListX + ListW / 2f, ListY + ListRows * ListRow + 2), 14, 7, Dim, MathF.PI);

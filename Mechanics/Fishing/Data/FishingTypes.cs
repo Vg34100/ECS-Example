@@ -63,11 +63,13 @@ namespace ECS_Base.Mechanics.Fishing.Data
         // Waiting.
         /// <summary>A strike with nothing biting pulls the lure this far toward you (and wakes up fish around it).</summary>
         public float TwitchDistance = 22f;
-        public float NoticeRadius = 80f;
+        public float NoticeRadius = 110f;
+        /// <summary>Fish keep within this far under the surface (so their shadows show).</summary>
+        public float MaxDepth = 80f;
         /// <summary>A twitch makes fish notice from this many times the radius.</summary>
         public float TwitchNoticeScale = 1.7f;
         /// <summary>Chance per second that a fish in range starts coming (so they don't all rush in).</summary>
-        public float NoticePerSecond = 1.2f;
+        public float NoticePerSecond = 2f;
         public float BiteDistance = 7f;
         public int MinNibbles = 1, MaxNibbles = 3;
         public float NibbleGapMin = .55f, NibbleGapMax = 1.1f;
@@ -78,7 +80,7 @@ namespace ECS_Base.Mechanics.Fishing.Data
         public float RespawnSeconds = 4f;
 
         // Fight.
-        public float ReelSpeed = 42f;
+        public float ReelSpeed = 55f;
         public float StartTension = .35f;
         public float TensionReel = .42f;
         public float TensionBurstReeling = 1.1f;

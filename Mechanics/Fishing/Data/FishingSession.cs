@@ -388,7 +388,7 @@ namespace ECS_Base.Mechanics.Fishing.Data
                     {
                         if (State != FishingState.Waiting) { StartFlee(f); break; }
                         var bait = Lure + new Vector2(0, 6f);
-                        MoveToward(f, bait, f.Species.Speed * .7f, dt);
+                        MoveToward(f, bait, f.Species.Speed * .9f, dt);
                         if (Vector2.Distance(f.Position, bait) <= Tuning.BiteDistance)
                         {
                             f.Mood = FishMood.Nibble;
@@ -464,7 +464,7 @@ namespace ECS_Base.Mechanics.Fishing.Data
             for (int i = 0; i < 24; i++)
             {
                 float x = MathHelper.Lerp(Water.Left + 4f, Water.Right - 4f, (float)_rng.NextDouble());
-                float y = MathHelper.Lerp(Water.Surface + 10f, Math.Max(Water.Surface + 10f, Water.Bottom - 4f), (float)_rng.NextDouble());
+                float y = MathHelper.Lerp(Water.Surface + 10f, Math.Max(Water.Surface + 10f, Math.Min(Water.Bottom - 4f, Water.Surface + Tuning.MaxDepth)), (float)_rng.NextDouble());
                 var p = new Vector2(x, y);
                 if (Water.IsWater(p)) return p;
             }

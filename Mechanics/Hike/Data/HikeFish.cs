@@ -105,7 +105,7 @@ namespace ECS_Base.Mechanics.Hike.Data
         }
 
         /// <summary>Shadow length in world px for a size in cm (bigger fish, bigger shadow).</summary>
-        public static float ShadowLength(float sizeCm) => Math.Clamp(6f + sizeCm * .22f, 7f, 28f);
+        public static float ShadowLength(float sizeCm) => Math.Clamp(10f + sizeCm * .34f, 12f, 42f);
     }
 
     /// <summary>

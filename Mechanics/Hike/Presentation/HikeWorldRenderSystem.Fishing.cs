@@ -51,18 +51,18 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         {
             var session = game.Mode == HikeMode.Fishing ? game.Fishing : null;
             if (session == null) return;
-            foreach (var fish in session.Fish) DrawShadow(fish, session, game.Time);
+            foreach (var fish in session.Fish) DrawShadow(fish, session, game.Time, 1f);
         }
 
-        private void DrawShadow(FishShadow fish, FishingSession session, float time)
+        private void DrawShadow(FishShadow fish, FishingSession session, float time, float strength)
         {
             float len = HikeFish.ShadowLength(fish.Size);
             float h = len * .36f;
-            float alpha = fish.Mood switch { FishMood.Flee => .35f, FishMood.Hooked => .75f, _ => .55f };
+            float alpha = strength * (fish.Mood switch { FishMood.Flee => .5f, FishMood.Hooked => .95f, _ => .8f });
             float wiggle = MathF.Sin(time * (fish.Mood == FishMood.Hooked ? 22f : 7f) + fish.Position.X * .1f);
             if (fish.Mood == FishMood.Hooked && session.Fight == FightPhase.Burst) wiggle *= 2f;
             var c = fish.Position + (fish.Mood == FishMood.Hooked && session.Fight != FightPhase.Calm ? new Vector2(wiggle * 1.5f, 0) : Vector2.Zero);
-            var color = new Color(8, 22, 40) * alpha;
+            var color = new Color(10, 28, 52) * alpha;
             int face = fish.Facing;
             _s.Ellipse(c, len * .5f + 2f, h * .5f + 1.5f, color * .35f);
             _s.Ellipse(c, len * .5f, h * .5f, color);
@@ -75,6 +75,8 @@ namespace ECS_Base.Mechanics.Hike.Presentation
         {
             var session = game.Mode == HikeMode.Fishing ? game.Fishing : null;
             if (session == null || !game.HasPlayer) return;
+            // A second, lighter shadow pass over the water tint so the fish read clearly as dark shapes under it.
+            foreach (var fish in session.Fish) DrawShadow(fish, session, game.Time, .55f);
             var body = game.PlayerBody;
             int face = body.Facing;
             var hands = body.Center + new Vector2(face * 5f, -2f);
@@ -125,7 +127,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             {
                 float k = i / 8f;
                 var p = Vector2.Lerp(tip, bobber, k) + new Vector2(0, MathF.Sin(k * MathF.PI) * sag);
-                _s.Line(prev, p, 1f, lineColor);
+                _s.Line(prev, p, 2f, lineColor);
                 prev = p;
             }
             if (session.State is FishingState.Lost or FishingState.Caught) return;

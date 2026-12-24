@@ -57,8 +57,12 @@ namespace ECS_Base.Mechanics.Hike.Systems
             {
                 // Fishing: frame Moss and the water in front (the lure once it's out).
                 var f = game.Fishing;
-                var water = f.LureOut ? f.Lure : f.ReelPoint + new Vector2(f.Facing * 90f, 0f);
-                target = Vector2.Lerp(game.PlayerBody.Center, water, .5f) + new Vector2(0f, -10f);
+                var hero = game.PlayerBody.Center;
+                var water = f.LureOut ? f.Lure : f.ReelPoint + new Vector2(f.Facing * 110f, 0f);
+                float top = hero.Y - 60f, bottom = f.Water.Surface + 80f;
+                float left = Math.Min(hero.X, water.X) - 80f, right = Math.Max(hero.X, water.X) + 80f;
+                zoom = Math.Clamp(Math.Min(640f / Math.Max(1f, bottom - top), 1200f / Math.Max(1f, right - left)), 1.25f, HikeTuning.Zoom);
+                target = new Vector2((left + right) * .5f, (top + bottom) * .5f);
                 follow = 3f;
             }
             else

@@ -51,7 +51,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             // Tension meter while a fish is on.
             if (f.State == FishingState.Hooked)
             {
-                float x = 440, y = 560, w = 400, h = 22;
+                float x = 440, y = 56, w = 400, h = 22;
                 Box(x - 16, y - 40, w + 32, 96);
                 Write("TENSION", x, y - 32, 1f, Text);
                 bool warn = f.Fight != FightPhase.Calm;
@@ -84,15 +84,15 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             {
                 float a = Math.Min(1f, (game.FishResultLength - game.FishResultTime) * 5f);
                 var fish = game.FishResultFish;
-                float bw = fish != null ? 560 : 460, bh = fish != null ? 150 : 90;
+                float bw = fish != null ? 660 : 460, bh = fish != null ? 160 : 90;
                 float bx = 640 - bw / 2f, by = 250;
                 Box(bx, by, bw, bh, new Color(24, 30, 40, (int)(230 * a)));
                 if (fish != null)
                 {
-                    FishIcon(new Vector2(bx + 80, by + 75), fish, 2.6f, true);
+                    FishIcon(new Vector2(bx + 80, by + 80), fish, 110f / (HikeFish.ShadowLength((fish.MinSize + fish.MaxSize) * .5f) * 1.35f), true);
                     Write(game.FishResultTitle, bx + 160, by + 22, 1.5f, Accent * a);
                     Write(game.FishResultLine, bx + 160, by + 60, 1.1f, Text * a);
-                    Write(fish.Text, bx + 160, by + 92, .9f, Dim * a);
+                    Paragraph(fish.Text, bx + 160, by + 94, bw - 180, .95f, Dim * a, 22);
                     if (game.FishResultNew)
                     {
                         _s.Rect(bx + bw - 86, by - 14, 74, 28, Accent * a);
