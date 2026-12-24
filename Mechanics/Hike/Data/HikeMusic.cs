@@ -33,6 +33,18 @@ namespace ECS_Base.Mechanics.Hike.Data
         /// <summary>Trail, Cave, Summit first (HikeConfig's showcase indexes them), then Coast, Heights, Night.</summary>
         public static IReadOnlyList<MusicTrack> All => _all ??= new[] { CreateTrail(), CreateCave(), CreateSummit(), CreateCoast(), CreateHeights(), CreateNight() };
 
+        /// <summary>Outdoor track for a region and time of day (0..1, night before .23 and after .8).</summary>
+        public static string ForRegion(string region, float timeOfDay)
+        {
+            if (timeOfDay < .23f || timeOfDay > .8f) return Night;
+            return region switch
+            {
+                "SHORE" or "EAST BEACH" or "STRAIT" or "DRIFTWOOD COVE" or "GULL CLIFFS" or "WINDY HEATH" or "LIGHTHOUSE" => Coast,
+                "HIGH TERRACE" or "LAKE" or "SNOW COL" or "GALE RIDGE" or "SUMMIT" => Heights,
+                _ => Trail,
+            };
+        }
+
         public static IReadOnlyList<MusicShowcaseRender> Showcase() => new[]
         {
             MusicShowcaseRender.Once("highpine-trail.wav", All[0], .45f),
