@@ -27,6 +27,24 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
         private Point _virtual;
         private readonly List<(Vector2 at, float radius, Color color)> _glows = new List<(Vector2, float, Color)>();
 
+        /// <summary>
+        /// GPU color pass (Content/PostProcessColor.fx, Windows builds), set by Game1 when it loads. Null = the CPU pass,
+        /// which reads the whole scene back from the GPU every frame (a sync stall; tests and Linux builds).
+        /// </summary>
+        public static Effect ColorEffect { get; set; }
+        /// <summary>--cpu-color: use the CPU color pass even when the shader is there (before/after comparisons).</summary>
+        public static bool ForceCpuColor { get; set; }
+
+        /// <summary>Dev counters read (and reset) by the display diagnostics: CPU readbacks and their cost, target rebuilds.</summary>
+        public static int StatReadbacks, StatGpuColorPasses, StatTargetRebuilds, StatUnbalanced;
+        public static double StatReadbackMs, StatReadbackMaxMs;
+
+        public static void ResetStats()
+        {
+            StatReadbacks = StatGpuColorPasses = StatTargetRebuilds = StatUnbalanced = 0;
+            StatReadbackMs = StatReadbackMaxMs = 0;
+        }
+
         public PostProcessProfile Profile { get; private set; } = PostProcessProfile.Off;
         public bool InScene { get; private set; }
 
@@ -62,6 +80,14 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
         /// </summary>
         public Matrix BeginScene(PostProcessProfile profile, Color clear, bool depth = false)
         {
+            if (InScene)
+            {
+                // The last frame never reached EndScene (a draw system threw): its target is still bound and saved.
+                StatUnbalanced++;
+                DisplayDiagnostics.Note("post-process: BeginScene without EndScene (a draw system failed mid-scene); restoring targets");
+                RestoreTargets();
+                InScene = false;
+            }
             Profile = profile ?? PostProcessProfile.Off;
             _virtual = RenderResolution.VirtualViewport(_device);
             // Whole output pixels per scene pixel (so every chunky pixel is the same size).
@@ -69,6 +95,8 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
             int w = Math.Max(1, (int)MathF.Ceiling(_virtual.X * SceneScale)), h = Math.Max(1, (int)MathF.Ceiling(_virtual.Y * SceneScale));
             if (_scene == null || _scene.Width != w || _scene.Height != h || _sceneDepth != depth)
             {
+                DisplayDiagnostics.Note($"post-process: scene target {(_scene == null ? "created" : "rebuilt")} {w}x{h}{(depth ? " +depth" : "")} (was {(_scene == null ? "none" : $"{_scene.Width}x{_scene.Height}")})");
+                if (_scene != null) StatTargetRebuilds++;
                 _scene?.Dispose();
                 _scene = new RenderTarget2D(_device, w, h, false, SurfaceFormat.Color, depth ? DepthFormat.Depth24 : DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
                 _sceneDepth = depth;
@@ -109,10 +137,13 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
                 _batch.End();
             }
 
-            // CPU color pass (dither, color levels, contrast, saturation) on the small frame.
+            // Color pass (dither, color levels, contrast, saturation) on the small frame: on the GPU when the shader is
+            // loaded (applied while scaling up), else on the CPU (reads the frame back: a GPU sync every frame).
             Texture2D source = _scene;
-            if (p.NeedsColorPass)
+            var colorEffect = p.NeedsColorPass && !ForceCpuColor && ColorEffect != null && !ColorEffect.IsDisposed ? ColorEffect : null;
+            if (p.NeedsColorPass && colorEffect == null)
             {
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
                 int n = _scene.Width * _scene.Height;
                 if (_pixels == null || _pixels.Length != n) _pixels = new Color[n];
                 _scene.GetData(_pixels);
@@ -124,16 +155,29 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
                 }
                 _graded.SetData(_pixels);
                 source = _graded;
+                double ms = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                StatReadbacks++;
+                StatReadbackMs += ms;
+                if (ms > StatReadbackMaxMs) StatReadbackMaxMs = ms;
             }
 
-            if (_savedTargets == null || _savedTargets.Length == 0) _device.SetRenderTarget(null);
-            else _device.SetRenderTargets(_savedTargets);
-            _device.Viewport = _savedViewport;
+            RestoreTargets();
 
             var full = new Rectangle(0, 0, _virtual.X, _virtual.Y);
             var white = WhitePixel.For(_device);
-            _batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, null, null, null, RenderResolution.Matrix);
-            _batch.Draw(source, full, p.Tint);
+            if (colorEffect != null)
+            {
+                int levels = p.ColorLevels > 1 ? Math.Min(p.ColorLevels, 256) : 0;
+                colorEffect.Parameters["SceneSize"]?.SetValue(new Vector2(_scene.Width, _scene.Height));
+                colorEffect.Parameters["Saturation"]?.SetValue(p.Saturation);
+                colorEffect.Parameters["Contrast"]?.SetValue(p.Contrast);
+                colorEffect.Parameters["LevelSteps"]?.SetValue(levels > 0 ? levels - 1f : 0f);
+                colorEffect.Parameters["Dither"]?.SetValue(levels > 0 ? p.Dither : 0f);
+                StatGpuColorPasses++;
+            }
+            _batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, null, null, colorEffect, RenderResolution.Matrix);
+            // The scene covers whole virtual pixels: draw it at its own size / scale so a ceil-rounded target is not squeezed.
+            _batch.Draw(source, Vector2.Zero, null, p.Tint, 0f, Vector2.Zero, 1f / SceneScale, SpriteEffects.None, 0f);
             _batch.End();
 
             if (p.Lift.R + p.Lift.G + p.Lift.B > 0)
@@ -162,6 +206,13 @@ namespace ECS_Base.Mechanics.Rendering.PostProcess
                 _batch.Draw(_vignette, full, new Color(vc.R, vc.G, vc.B, (byte)(255 * Math.Clamp(p.VignetteStrength, 0f, 1f))));
             }
             _batch.End();
+        }
+
+        private void RestoreTargets()
+        {
+            if (_savedTargets == null || _savedTargets.Length == 0) _device.SetRenderTarget(null);
+            else _device.SetRenderTargets(_savedTargets);
+            _device.Viewport = _savedViewport;
         }
 
         // ------------------------------------------------------------------ generated textures

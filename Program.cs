@@ -5,6 +5,8 @@ using System.IO;
 
 // Write debug info to a file we can actually see
 var debugPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "debug.txt");
+// Keep the last session's log (display trail of a glitchy session survives one relaunch).
+try { if (File.Exists(debugPath)) File.Copy(debugPath, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "debug-previous.txt"), true); } catch (IOException) { }
 File.WriteAllText(debugPath, $"Args count: {args.Length}\n");
 for (int i = 0; i < args.Length; i++)
 {
@@ -15,7 +17,11 @@ for (int i = 0; i < args.Length; i++)
 var configName = GameConfigFactory.ParseConfigFromArgs(args);
 ECS_Base.Mechanics.Core.DevMode.ApplyArgs(args);
 ECS_Base.Mechanics.Rendering.RenderResolution.ForceOff = System.Array.IndexOf(args, "--classic-render") >= 0;
-if (System.Array.IndexOf(args, "--borderless-window") >= 0) ECS_Base.Game1.FullscreenStyle = ECS_Base.Mechanics.Rendering.FullscreenStyle.BorderlessWindow;
+ECS_Base.Game1.FullscreenStyle = ECS_Base.Mechanics.Rendering.WindowDisplay.StyleFromArgs(args, out int borderlessOverscan);
+ECS_Base.Mechanics.Rendering.WindowDisplay.BorderlessOverscan = borderlessOverscan;
+ECS_Base.Game1.NoVsync = System.Array.IndexOf(args, "--no-vsync") >= 0;
+ECS_Base.Game1.ProbeFrames = System.Array.IndexOf(args, "--probe-frames") >= 0;
+ECS_Base.Mechanics.Rendering.PostProcess.PostProcessStack.ForceCpuColor = System.Array.IndexOf(args, "--cpu-color") >= 0;
 var config = GameConfigFactory.GetConfig(configName);
 // A prototype that is its own game gets its own save folder (before autoplay copies the saves into its sandbox).
 if (config is IGameIdentity identity) ECS_Base.Mechanics.SaveLoad.SaveLocation.UseAppFolder(identity.SaveFolder, identity.LegacySaveFiles);

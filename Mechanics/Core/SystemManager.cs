@@ -87,6 +87,9 @@ namespace ECS_Base.Mechanics.Core
             }
         }
 
+        /// <summary>Raised (system name, message) when a draw system throws; Game1 routes it to the dev display log.</summary>
+        public static event Action<string, string> DrawFailed;
+
         public void Draw(World world)
         {
             foreach (var (system, drawMethod) in _drawSystems)
@@ -103,6 +106,7 @@ namespace ECS_Base.Mechanics.Core
                     var message = $"Error drawing system {system.GetType().Name}: {actual.Message}";
                     System.Diagnostics.Debug.WriteLine(message);
                     Console.WriteLine(message);
+                    DrawFailed?.Invoke(system.GetType().Name, $"{actual.GetType().Name}: {actual.Message}");
                 }
                 timing?.Invoke(system, true, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             }

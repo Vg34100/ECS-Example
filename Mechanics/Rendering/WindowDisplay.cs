@@ -7,10 +7,16 @@ namespace ECS_Base.Mechanics.Rendering
     /// <summary>How "fullscreen" is made on DesktopGL.</summary>
     public enum FullscreenStyle
     {
-        /// <summary>SDL fullscreen-desktop (topmost popup the size of the monitor). The default.</summary>
+        /// <summary>SDL fullscreen-desktop (topmost popup the size of the monitor). The default until 2026-12-24; now --sdl-fullscreen.</summary>
         Desktop,
-        /// <summary>A plain borderless window placed over the monitor (no SDL fullscreen flag, not topmost). --borderless-window</summary>
-        BorderlessWindow
+        /// <summary>
+        /// A plain borderless window placed over the monitor (no SDL fullscreen flag, not topmost, no mode switch). The default
+        /// since 2026-12-24. With <see cref="WindowDisplay.BorderlessOverscan"/> it is a little taller than the monitor so the
+        /// compositor keeps presenting it like any window instead of handing the driver a direct (fullscreen) flip.
+        /// </summary>
+        BorderlessWindow,
+        /// <summary>Exclusive fullscreen with a hardware mode switch at the monitor's resolution. --exclusive-fullscreen</summary>
+        Exclusive
     }
 
     /// <summary>
@@ -20,6 +26,26 @@ namespace ECS_Base.Mechanics.Rendering
     /// </summary>
     public static class WindowDisplay
     {
+        /// <summary>
+        /// Extra rows below the monitor for <see cref="FullscreenStyle.BorderlessWindow"/> (0 = exactly the monitor:
+        /// --borderless-exact). A window that exactly covers the monitor is promoted by the compositor/driver to a direct
+        /// flip, the path the "diagonal half-black, fractured blocks" fullscreen glitch was seen on.
+        /// </summary>
+        public static int BorderlessOverscan { get; set; } = 1;
+
+        /// <summary>Reads the display launch flags (--sdl-fullscreen, --exclusive-fullscreen, --borderless-window, --borderless-exact).</summary>
+        public static FullscreenStyle StyleFromArgs(string[] args, out int overscan)
+        {
+            overscan = Array.IndexOf(args, "--borderless-exact") >= 0 ? 0 : 1;
+            if (Array.IndexOf(args, "--exclusive-fullscreen") >= 0) return FullscreenStyle.Exclusive;
+            if (Array.IndexOf(args, "--sdl-fullscreen") >= 0) return FullscreenStyle.Desktop;
+            return FullscreenStyle.BorderlessWindow;
+        }
+
+        /// <summary>The window rectangle for borderless fullscreen over <paramref name="monitor"/>.</summary>
+        public static Rectangle BorderlessWindowBounds(Rectangle monitor, int overscan) =>
+            new Rectangle(monitor.X, monitor.Y, monitor.Width, monitor.Height + Math.Max(0, overscan));
+
         /// <summary>
         /// True when the back buffer no longer matches the window's client area (e.g. fullscreen on a second monitor
         /// of another size, or a DPI / taskbar change while fullscreen). Drawing then goes to a back buffer of the wrong
