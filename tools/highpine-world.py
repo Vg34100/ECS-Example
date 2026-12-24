@@ -367,8 +367,8 @@ on(None, 171, 42, 'n')
 # The checks prove the summit needs every gear (missing any one = no summit).
 carve(170, 38, 176, 45)              # chimney chamber, now 8 tall: climb its west wall to the glide hall
 carve(153, 38, 169, 41)              # GLIDE hall
-carve(157, 42, 166, 43)
-fill(157, 44, 166, 44, '*')          # bramble pit, 10 wide
+carve(157, 42, 166, 45)
+fill(157, 46, 166, 46, '*')          # bramble pit, 10 wide and 4 deep: glide across (or glide far and claw up its far wall)
 put(174, 45, 'Y')
 put(154, 41, 'Y')
 carve(153, 32, 154, 37)              # climb up the west end
@@ -378,8 +378,9 @@ put(163, 33, 'Y')
 fill(166, 31, 176, 33, '~')          # flooded east end
 fill(170, 30, 170, 32, '#')          # rock curtain: dive under it at the bottom row
 carve(171, 23, 176, 30)              # the room above the far side
-fill(175, 29, 176, 29, '#')
-put(176, 28, 'Y')
+fill(171, 30, 173, 30, '#')          # a shelf at the waterline to climb out on
+put(171, 29, 'Y')
+fill(171, 23, 176, 23, '=')          # one-way boards up to the upper hall (climb the east wall past them)
 carve(162, 19, 176, 22)              # SLAM hall (upper), entered from the room below
 fill(162, 23, 164, 23, 'x')          # cracked floor at its west end
 carve(155, 24, 164, 27)              # the pocket under it
@@ -842,7 +843,7 @@ on(None, 142, 82, 'r')
 put(144, 98, 'm')
 # Summit: a lookout on the west shoulder (round 4: the balcony and dash niche of the old rung shaft are now the
 # summit gate's halls; its cache sits in the pocket under the slam floor).
-lookout('summit-west', 155, 10)
+lookout('summit-west', 159, 10)
 # Orchard and the east cliffs: a lookout over the strait to the far isle, a moth on the ladder, caches on ledges.
 lookout('east-cliffs', 241, 55)
 put(230, 60, 'm')
@@ -1247,7 +1248,7 @@ def hand_pass():
     put(166, 103, '#')                                  # deep spring shelf step
     put(266, 111, '#'); fill(270, 108, 272, 108, '=')   # east beach: a crate on the pier, a plank above
     fill(25, 110, 27, 110, '#'); fill(31, 109, 32, 109, '='); fill(35, 108, 36, 108, '=')   # shore: a sea stack on the slope, driftwood
-    put(45, 111, '#'); fill(50, 108, 51, 108, '='); put(59, 111, '#')   # village: door step, awning, low wall
+    put(45, 111, '#'); put(59, 111, '#')   # village: door step, low wall (no floating planks: houses stand on the first floor they find)
     fill(384, 108, 385, 110, '#'); fill(387, 107, 387, 110, '#'); fill(386, 101, 388, 101, '=')   # barrow cold pool
     fill(323, 147, 323, 152, '#'); fill(328, 149, 328, 152, '#'); fill(337, 147, 337, 152, '#'); put(325, 140, '#')   # tide pools
     fill(4, 151, 4, 156, '#'); fill(16, 153, 17, 156, '#')   # sunken grotto bed

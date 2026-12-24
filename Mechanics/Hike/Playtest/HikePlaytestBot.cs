@@ -78,6 +78,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             else if (name == "times") _beats = TimeBeats();
             else if (name == "shell") _beats = ShellBeats();
             else if (name == "creatures") _beats = CreatureBeats();
+            else if (name == "summit") _beats = SummitBeats();
             else if (name == "fish") _beats = FishBeats();
             else if (name == "journal") _beats = JournalBeats();
             else if (name == "free") _beats = new List<Beat> { new Beat { Name = "free", Seconds = 9999f, Drive = c => { } } };
