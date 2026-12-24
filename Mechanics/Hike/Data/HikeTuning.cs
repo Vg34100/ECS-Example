@@ -69,6 +69,9 @@ namespace ECS_Base.Mechanics.Hike.Data
         /// <summary>Resting at a campfire from this time of day (or before <see cref="SleepUntil"/>) sleeps till morning.</summary>
         public const float SleepFrom = .72f, SleepUntil = .22f;
         public static bool RestSleeps(float time01) => time01 >= SleepFrom || time01 < SleepUntil;
+        /// <summary>Night-only creatures are out from <see cref="NightFrom"/> until <see cref="NightUntil"/> (fading in and out at the edges).</summary>
+        public const float NightFrom = .78f, NightUntil = .22f;
+        public static bool IsNight(float time01) => time01 >= NightFrom || time01 < NightUntil;
 
         // Camera.
         public const float CameraFollow = 7f, CameraLookAhead = 40f, CameraLookUp = 30f;

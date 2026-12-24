@@ -223,6 +223,8 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 if (spot.Kind == HikeMarker.Summit && game.Progress.Has(HikeFlags.Summit))
                     _post.Glow(Vector2.Transform(spot.Foot - new Vector2(0, 20), toScreen), 160f, new Color(255, 170, 80) * .6f);
 
+            DrawRound4Props(world, game, toScreen);
+
             // NPCs (Kip runs the race course while racing).
             foreach (var e in world.Query<HikeNpcComponent>())
             {
@@ -248,6 +250,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 var c = world.GetComponent<HikeCritterComponent>(e);
                 if (c.Dead) continue;
                 var body = world.GetComponent<SideScrollerBodyComponent>(e);
+                if (HikeCritterRecipes.Of(c.Kind).UsesRules) { DrawRound4Critter(world, e, c, body, game, toScreen); continue; }
                 int dir = world.TryGetComponent<PatrolWalkerComponent>(e, out var w) ? w.Direction : body.Facing;
                 HikeActorPainter.Critter(_s, c, body, dir, game.Time);
             }

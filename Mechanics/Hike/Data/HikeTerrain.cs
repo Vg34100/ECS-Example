@@ -17,6 +17,8 @@ namespace ECS_Base.Mechanics.Hike.Data
         None, Spawn, Bench, Coin, Seed, Npc, Beetle, Hopper, Moth, Crab, Spool, Kite, Charm, RaceFinish, Summit, Sign, Bell, Bee,
         // Round 3.
         Cairn, Lookout, Cache, Fossil, Lens, Lantern, Landmark,
+        // Round 4 (creatures helper): enemies, then obstacles (chars in HikeLegend.Round4Marker).
+        Swift, PillBug, WallSnail, Bat, Jelly, Wisp, Icicle, CrumbleLedge, LogRoller, GustVent, PuffMushroom,
     }
 
     public readonly struct HikeMarkerSpot
@@ -42,7 +44,7 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// movement challenge), 'w' lookout bench, 'n' coin cache, 'f' fossil piece, 'p' lamp lens, 'l' deep lantern,
     /// 'z' landmark (named by region, <see cref="HikeContent.LandmarkName"/>), NPCs 12-16 'A' 'C' 'D' 'E' 'H'.
     /// </summary>
-    public static class HikeLegend
+    public static partial class HikeLegend
     {
         public static HikeTile TileOf(char c) => c switch
         {
@@ -53,10 +55,10 @@ namespace ECS_Base.Mechanics.Hike.Data
             'U' => HikeTile.GentleUpHigh,
             'v' => HikeTile.GentleDownHigh,
             'V' => HikeTile.GentleDownLow,
-            '=' => HikeTile.OneWay,
+            '=' or 'R' => HikeTile.OneWay,
             'x' => HikeTile.CrackFloor,
             'X' => HikeTile.CrackWall,
-            '~' or 'o' => HikeTile.Water,
+            '~' or 'o' or 'J' => HikeTile.Water,
             '^' => HikeTile.Updraft,
             '*' => HikeTile.Bramble,
             _ => HikeTile.Air,
@@ -88,7 +90,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             'F' => HikeMarker.RaceFinish,
             'T' => HikeMarker.Summit,
             'i' => HikeMarker.Sign,
-            _ => HikeMarker.None,
+            _ => Round4Marker(c),
         };
 
         /// <summary>NPC marker chars in id order (id 1 = '1').</summary>
@@ -118,7 +120,7 @@ namespace ECS_Base.Mechanics.Hike.Data
     /// water, updraft, hazard, unsafe). Breaking a cracked tile re-rasterizes its neighbourhood and marks the render
     /// chunk dirty. Outside the map: the sides and bottom are solid, the sky is open.
     /// </summary>
-    public sealed class HikeTerrain : IPixelCollisionLayer, ISideScrollerEnvironment
+    public sealed partial class HikeTerrain : IPixelCollisionLayer, ISideScrollerEnvironment
     {
         public const int TileSize = 32;
         public const int CornerRadius = 7;
