@@ -194,3 +194,47 @@ Stats/Invulnerability, Navigation, InputBindingMap, SafeSaveFile.
   a bouncing wisp); beaten creatures also leave their trait behind for 6 s; the TWO VALES combo room's wind blows west
   (toward the chest); the IMPRINT combo's stone hop stuns creatures around where it lands (no heavy plate). SHRINK's combo sends the seed through the crack by planting it inside the root chamber.
 - Not built: dungeon 4 (SWAP STAFF), BIND VINE in the MIRE TEMPLE, any power in the real vale.
+
+# Round 4 (2026-12-24): direction pitches
+
+## The user's notes (hand play)
+"Kinda short, dungeons are over too quickly, not enough juice, world is probably too small still ... I got to the 'end' in
+24 minutes. There wasn't even an end boss fight." "Really lacking any story, or side quests, or character, the dialogue boxes
+don't have flair." "It's the most generic so far ... I might need more random/creative rounds of this one." On the pitches:
+LAMPLIGHTER = the safety, FLOODGATES = no, CHANGELING and WALKING TOWN = "I want to see what that looks like first".
+
+## What changes and why
+This round is about direction, not more of the same. The existing progression stays as it is. Three pitches become playable
+or visible, each separate from the main game (prototype areas, never saved), reached by `--scenario pitch:<name>` or the
+PITCHES row on the title screen (DevMode only):
+1. **THE LAST LAMPLIGHTER** (the safety): a 15-25 minute slice. One faded region (the Hush: desaturated ground, fog where paths
+   were, erased words and names), its village with 3-4 named people, a side quest that returns a memory object, a small
+   lamp-house dungeon, a three-phase boss (the region's Hush guardian), and relighting the village lamp, which restores the
+   region in a wave that spreads out from the lamp.
+2. **CHANGELING** ("see it first"): three hero designs for a non-human changeling (code-built, idle + walk, personality) on a
+   lineup screen, plus a 3-5 minute vignette: a village that fears you, two creature shapes (HOP, SPARK, built on the IMPRINT
+   prototype) to solve one problem, a side-quest hook.
+3. **THE WALKING TOWN** ("see it first"): a scene showing the beast (houses, stalls, lanterns and ropes on its back) crossing
+   the vale with the camera pulling out to show scale, and a short vignette: walk the town on its back while it moves, it stops
+   at a new region, you climb down to scout and find the obstacle it can't pass.
+4. `docs/thornvale-pitches.md`: one page per pitch (story spine, world-scale mechanic, regions, dungeons, side quests, final
+   boss, reuse, length) and what the 24-minute game lacks next to a 6-10 hour adventure.
+5. Dialogue with flair for every THORNVALE conversation (main game too): portrait with expressions, name plate, typewriter with
+   skip, per-speaker voice blips, text effects (shake, wave, colored words, erased words).
+
+## Shared pieces reused
+WorldPhase `PhaseLayers` (faded vs restored tiles), IMPRINT (changeling shapes), the room/follow cameras, PixelSlideMover,
+combat/Stats/Invulnerability, the enemy recipes, SynthSfxBank (voice blips), UIFonts / RenderResolution.
+
+## New generic mechanics (no game references)
+- `Dialogue/Data/RichText`: inline markup ({shake}, {wave}, {c:name}, {erase}, {p}) parsed into glyphs with effects.
+- `Dialogue/Data/Typewriter`: reveal by characters per second, punctuation pauses, skip, blip cadence.
+- `Dialogue/Data/RichTextLayout`: word wrap of glyphs with any measure function (testable without a GPU).
+- `WorldPhase/Data/PhaseWave`: how far a restore wave has reached a cell (origin, speed, soft edge).
+
+## Round 4 status (2026-12-24)
+Done: all five items. LAMPLIGHTER plays start to finish (the bot runs it in about 4.5 minutes of game time: lantern,
+ribbon side quest, lamp house, THE HUSH WARDEN, relight, music box). CHANGELING lineup + HOLLIN vignette and WALKING TOWN
+scene + vignette run with their bots. Code: `Mechanics/TopDown/Pitches/` (rules, text, warden, picker),
+`Data/TdWorld.Pitches.cs` (maps), `Presentation/TdWorldRenderSystem.Pitches.cs`, `Presentation/TdPitchScreenRenderSystem.cs`.
+Tests `ThornvalePitchTests`. Open: which direction the user picks; the pitch maps are hand-written (no generator yet).

@@ -44,6 +44,10 @@ namespace ECS_Base.Mechanics.TopDown.Data
 
         public int MaxHealth => Hearts * 2;
 
+        /// <summary>Round 4: a pitch's throwaway adventure. Never written to disk (it must not replace the real save).</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool Transient { get; set; }
+
         public FlagSet FlagView() => new FlagSet { Flags = Flags };
         public KeyRing Keys() => new KeyRing { Small = SmallKeys, Great = GreatKeys };
 
@@ -104,7 +108,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
 
         public static void Save(TdSave save)
         {
-            if (save == null) return;
+            if (save == null || save.Transient) return;
             if (!_useFiles) { _memorySave = Clone(save); return; }
             try { SafeSaveFile.Write(SaveLocation.File(SaveFile), JsonSerializer.Serialize(save, Json)); }
             catch (Exception ex) { Console.WriteLine($"[thornvale] save failed: {ex.Message}"); }

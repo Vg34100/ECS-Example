@@ -26,6 +26,10 @@ namespace ECS_Base.Mechanics.TopDown.Data
         // World-scale power prototypes (round 3): TWO VALES rift stones, SHRINK burrows and root cracks, IMPRINT braziers.
         public const char Rift = '0', Burrow = 'j', Crack = 'n', Brazier = 'y', BrazierLit = 'z';
 
+        // Round 4 direction pitches: a lamp (lit with a real flame), Hush fog (only in the faded vale), the beast's rim and
+        // the drop beside it (THE WALKING TOWN), lantern posts.
+        public const char Lamp = 'L', LampLit = 'J', Fog = '-', Rim = 'U', Drop = '!', Post2 = 'l';
+
         // Entity letters
         public const char PlayerStart = '@', SmallKey = 'K', HeartPiece = 'h', Boss = 'Z';
 
@@ -39,7 +43,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
         {
             Wall or Tree or Water or Bush or BushStairs or Cracked or Brittle or Post or Locked or GreatDoor or Shutter or
             Switch or SwitchOn or Sign or HouseWall or Roof or Pedestal or Statue or Chest or ChestOpen or Npc or Ware or Ledge or
-            Totem or Crate or Boulder or Gate or Rift or Crack or Brazier or BrazierLit => true,
+            Totem or Crate or Boulder or Gate or Rift or Crack or Brazier or BrazierLit or Lamp or LampLit or Fog or Rim or Drop or Post2 => true,
             _ => false,
         };
 
@@ -47,7 +51,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
         public static bool BlocksWalker(char c) => BlocksPlayer(c) || c == Pit;
 
         /// <summary>Flyers cross water and pits, nothing else.</summary>
-        public static bool BlocksFlyer(char c) => BlocksPlayer(c) && c != Water;
+        public static bool BlocksFlyer(char c) => BlocksPlayer(c) && c != Water && c != Fog;
 
         /// <summary>The hook flies over floor, water and pits; anything else stops it.</summary>
         public static bool StopsHook(char c) => BlocksFlyer(c);

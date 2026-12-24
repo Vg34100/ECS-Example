@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.TopDown.Data
 {
-    public enum TdTheme { Vale, Cellar, Mire, Interior, Mill }
+    public enum TdTheme { Vale, Cellar, Mire, Interior, Mill, Lamp, Beast }
 
     /// <summary>A stairs / door target: area id and the global tile the player appears on.</summary>
     public sealed class TdWarp
@@ -148,6 +148,21 @@ namespace ECS_Base.Mechanics.TopDown.Data
             return area;
         }
 
+        /// <summary>
+        /// Round 4: gives each 20x10 chunk of an open map its rows in the other phase (TWO VALES layers, see
+        /// <see cref="Powers.TdPowerRules.OnAreaLoaded"/>), sliced from one block of rows the same size as the map.
+        /// </summary>
+        public static void SetOtherLayer(TdAreaDef area, string[] rows)
+        {
+            if (rows.Length != area.TilesH || rows[0].Length != area.TilesW) throw new ArgumentException($"other layer of {area.Id} must be {area.TilesW}x{area.TilesH}");
+            foreach (var room in area.Rooms.Values)
+            {
+                var alt = new string[TdTiles.RoomH];
+                for (int ly = 0; ly < TdTiles.RoomH; ly++) alt[ly] = rows[room.Cell.Y * TdTiles.RoomH + ly].Substring(room.Cell.X * TdTiles.RoomW, TdTiles.RoomW);
+                room.AltRows = alt;
+            }
+        }
+
         public string Id;
         public string Name;
         public TdTheme Theme;
@@ -210,7 +225,8 @@ namespace ECS_Base.Mechanics.TopDown.Data
         private static Dictionary<string, TdAreaDef> Build()
         {
             var list = new List<TdAreaDef> { BuildOverworld(), BuildCellar(), BuildMire(), BuildMillrace(), BuildShop(), BuildCliffCave(), BuildHermitCave(), BuildRuinsCave(), BuildWoodCave(), BuildMarshCellar(),
-                BuildSwapLab(), BuildHeftLab(), BuildBindLab(), BuildValesLab(), BuildShrinkLab(), BuildImprintLab() };
+                BuildSwapLab(), BuildHeftLab(), BuildBindLab(), BuildValesLab(), BuildShrinkLab(), BuildImprintLab(),
+                BuildLampVale(), BuildLampHouse(), BuildChangeVale(), BuildTownBack(), BuildTownScout() };
             var map = new Dictionary<string, TdAreaDef>();
             foreach (var a in list) map[a.Id] = a;
             return map;
