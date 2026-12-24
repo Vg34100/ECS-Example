@@ -98,10 +98,19 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             foreach (var e in world.Query<TreasureComponent>())
             {
                 var p = world.GetComponent<Rendering3D.Components.Transform3DComponent>(e).Position;
-                if (!_session.Progress.HasVisited(GardenMap.RegionAt(p).Area)) continue;
+                if (!_session.Progress.HasVisited(GardenMap.RegionAt(p).Area) && !world.HasComponent<MapMarkComponent>(e)) continue;
                 var def = GardenTreasures.Get(world.GetComponent<TreasureComponent>(e).TreasureId);
                 var m = Terrain3D.Presentation.TerrainMapImage.ToMap(field, new Vector2(p.X, p.Z), map);
                 Diamond(m, def.IsDialPiece ? 8 : 5, def.IsDialPiece ? Accent : new Color(220, 220, 230));
+            }
+            // Buried spots a leaf scout has marked.
+            foreach (var e in world.Query<BuriedComponent>())
+            {
+                if (!world.HasComponent<MapMarkComponent>(e)) continue;
+                var p = world.GetComponent<Rendering3D.Components.Transform3DComponent>(e).Position;
+                var m = Terrain3D.Presentation.TerrainMapImage.ToMap(field, new Vector2(p.X, p.Z), map);
+                Fill(new Rectangle((int)m.X - 5, (int)m.Y - 1, 10, 3), new Color(200, 150, 90));
+                Fill(new Rectangle((int)m.X - 1, (int)m.Y - 5, 3, 10), new Color(200, 150, 90));
             }
             // Nest.
             var nest = Terrain3D.Presentation.TerrainMapImage.ToMap(field, new Vector2(GardenRules.NestPosition.X, GardenRules.NestPosition.Z), map);
@@ -232,6 +241,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             DrawNestLabel(world, hintsOnly);
             DrawClock(world);
             DrawGoal();
+            DrawToday();
             DrawSquad(world);
             if (hintsOnly) DrawHints(world);
             DrawBanners();
@@ -270,6 +280,34 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             }
         }
 
+        /// <summary>TODAY: three goals under the clock, ticked when done.</summary>
+        private void DrawToday()
+        {
+            var goals = _session.TodayGoals;
+            if (goals == null || goals.Count == 0) return;
+            float scale = .64f;
+            int lineH = 22;
+            var r = new Rectangle(20, 86, 300, 30 + goals.Count * lineH);
+            Box(r, Panel * .85f);
+            Text("TODAY", r.X + 12, r.Y + 6, _session.TodayRewarded ? Accent : Ink, .7f);
+            for (int i = 0; i < goals.Count; i++)
+            {
+                bool done = goals[i].Done(_session.Progress, _session.Report);
+                int y = r.Y + 28 + i * lineH;
+                var box = new Rectangle(r.X + 12, y + 3, 12, 12);
+                Fill(box, done ? Accent : new Color(110, 104, 84));
+                if (!done) Fill(new Rectangle(box.X + 2, box.Y + 2, 8, 8), new Color(36, 40, 34));
+                Text(Fit(goals[i].Text, 262, scale), r.X + 32, y, done ? Dim : Ink, scale);
+            }
+        }
+
+        private string Fit(string text, int width, float scale)
+        {
+            if (Measure(text, scale).X <= width) return text;
+            while (text.Length > 4 && Measure(text + "...", scale).X > width) text = text.Substring(0, text.Length - 1);
+            return text.TrimEnd() + "...";
+        }
+
         private void DrawGoal()
         {
             var p = _session.Progress;
@@ -278,7 +316,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             Text("DIAL PIECES", r.X + 12, r.Y + 6, Ink, .8f);
             for (int i = 0; i < GardenTreasures.DialPieces; i++)
             {
-                var pip = new Rectangle(r.X + 12 + i * 30, r.Y + 34, 24, 16);
+                var pip = new Rectangle(r.X + 12 + i * 22, r.Y + 34, 18, 16);
                 bool have = i < p.DialPieces;
                 Fill(pip, have ? Accent : new Color(110, 104, 84));
                 if (!have) Fill(new Rectangle(pip.X + 2, pip.Y + 2, pip.Width - 4, pip.Height - 4), new Color(36, 40, 34));

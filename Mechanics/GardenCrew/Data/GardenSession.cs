@@ -60,6 +60,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public string CapturingAction;
         /// <summary>Seconds since the session began (title animation).</summary>
         public float Clock;
+        /// <summary>TODAY goals (picked at the start of the day by GardenGoalsSystem; not saved).</summary>
+        public List<Systems.GardenGoal> TodayGoals;
+        public int TodayGoalsDay = -1;
+        public bool TodayRewarded;
 
         public void Banner(string title, string body, Color color, float time = 4f)
         {

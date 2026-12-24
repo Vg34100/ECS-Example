@@ -80,6 +80,15 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         /// <summary>A glow spore lights the ground round itself (so it can be found, and carried, in the dark).</summary>
         public const float SporeLightRadius = 2.2f;
 
+        /// <summary>The sprinkler: seconds on / off, how hard it throws light helpers, weight that holds its valve down.</summary>
+        /// <summary>How dark unlit dark ground is drawn (round 3 was .9: the shed read as a flat navy sheet).</summary>
+        public const float DarkVeilAlpha = .66f;
+
+        /// <summary>Carrier cocoons for finishing all three of today's goals.</summary>
+        public const int GoalReward = 4;
+
+        public const float SprinklerOn = 3.5f, SprinklerOff = 3f, SprinklerKnock = 6f, ValveWeight = 6f;
+
         /// <summary>Cocoons a delivered loot value hatches (value 1 = 1 cocoon).</summary>
         public static int CocoonsFor(int value) => value;
     }

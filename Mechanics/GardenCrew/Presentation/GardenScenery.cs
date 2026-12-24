@@ -146,8 +146,15 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                     case SceneryLook.Boundary:
                         Fence(b, p, s.Size, field, 3.6f);
                         break;
+                    case SceneryLook.Stem:
+                        StemRow(b, p, s.Size, field, rng);
+                        break;
+                    case SceneryLook.Trunk:
+                        Tree(b, p, s.Size, rng);
+                        break;
                 }
             }
+            Roots(b, field);
             Decorate(b, field, rng);
             return b;
         }
@@ -175,6 +182,74 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                     b.Ellipsoid(new Vector3(x, y, z), new Vector3(r * 1.05f, r * (row == 0 ? .8f : .7f), r), 7, 4,
                         rng.Next(2) == 0 ? GardenAtlas.Rock : GardenAtlas.RockWarm, Color.White, rng, .18f, (float)rng.NextDouble() * 6f, -.4f);
                 }
+        }
+
+        /// <summary>A row of giant flower stems along the long axis of the footprint (flower bed walls).</summary>
+        private static void StemRow(LowPolyBuilder b, Vector3 p, Vector3 size, TerrainHeightField field, Random rng)
+        {
+            bool alongX = size.X > size.Z;
+            float len = alongX ? size.X : size.Z;
+            int n = Math.Max(1, (int)MathF.Round(len / 1.1f));
+            AtlasRect[] petals = { GardenAtlas.PetalPink, GardenAtlas.Petal, GardenAtlas.PetalPink, GardenAtlas.White };
+            for (int i = 0; i < n; i++)
+            {
+                float t = -len / 2f + (i + .5f) * len / n;
+                float x = alongX ? p.X + t : p.X + ((float)rng.NextDouble() - .5f) * .3f;
+                float z = alongX ? p.Z + ((float)rng.NextDouble() - .5f) * .3f : p.Z + t;
+                float g = field?.HeightAt(x, z) ?? p.Y;
+                float h = size.Y * (.7f + (float)rng.NextDouble() * .5f);
+                var foot = new Vector3(x, g - .2f, z);
+                var lean = new Vector3(((float)rng.NextDouble() - .5f) * .8f, h, ((float)rng.NextDouble() - .5f) * .8f);
+                b.Prism(foot, foot + lean, .16f, .1f, 6, GardenAtlas.Stem, Color.White);
+                for (int k = 0; k < 3; k++)
+                    b.Leaf(foot + lean * (.15f + k * .22f), (float)rng.NextDouble() * 6.3f, 1.1f, .45f, GardenAtlas.Leaf, Color.White, .5f, 1.2f, 3, .3f);
+                var head = foot + lean;
+                var tile = petals[rng.Next(petals.Length)];
+                int count = 6 + rng.Next(3);
+                for (int k = 0; k < count; k++) b.Leaf(head, k * MathHelper.TwoPi / count, .75f, .45f, tile, Color.White, .15f, .35f, 2, .2f);
+                b.Ellipsoid(head + new Vector3(0f, .06f, 0f), new Vector3(.26f, .14f, .26f), 7, 3, GardenAtlas.FlowerCenter, Color.White);
+            }
+        }
+
+        /// <summary>The old tree: a fat bark trunk with buttress roots and a wide crown.</summary>
+        private static void Tree(LowPolyBuilder b, Vector3 p, Vector3 size, Random rng)
+        {
+            float r = size.X * .5f;
+            b.Prism(p - new Vector3(0f, .5f, 0f), p + new Vector3(0f, size.Y, 0f), r, r * .7f, 10, GardenAtlas.Bark, Color.White, false);
+            for (int k = 0; k < 6; k++)
+            {
+                float a = k * MathHelper.TwoPi / 6f + .3f;
+                var dir = new Vector3(MathF.Cos(a), 0f, MathF.Sin(a));
+                b.Prism(p + dir * r * .6f + new Vector3(0f, 1.6f, 0f), p + dir * (r + 2.2f) - new Vector3(0f, .3f, 0f), .7f, .25f, 6, GardenAtlas.Bark, Color.White);
+            }
+            var top = p + new Vector3(0f, size.Y, 0f);
+            for (int k = 0; k < 7; k++)
+            {
+                float a = k * 2.39996f;
+                var c = top + new Vector3(MathF.Cos(a) * 3.2f * (k % 2 + .5f), 1.5f + (k % 3) * .9f, MathF.Sin(a) * 3.2f * (k % 2 + .5f));
+                b.Ellipsoid(c, new Vector3(4f, 2.6f, 4f), 8, 5, GardenAtlas.TreeCrown, Color.White, rng, .15f, a, -.3f);
+            }
+        }
+
+        /// <summary>Roots from the old tree down to the ditch, arching over it beside the root deck.</summary>
+        private static void Roots(LowPolyBuilder b, TerrainHeightField field)
+        {
+            if (field == null) return;
+            var deck = field.Deck(GardenMap.RootsDeck);
+            if (deck == null) return;
+            for (int k = -1; k <= 1; k += 2)
+            {
+                float x = (deck.Min.X + deck.Max.X) / 2f + k * 1.6f;
+                Vector3 prev = default;
+                for (int i = 0; i <= 8; i++)
+                {
+                    float z = MathHelper.Lerp(deck.Min.Y - 1.5f, deck.Max.Y + 1.5f, i / 8f);
+                    float y = MathF.Max(field.HeightAt(x, z), deck.Height - .15f + MathF.Sin(i / 8f * MathF.PI) * .25f);
+                    var pt = new Vector3(x + MathF.Sin(i * 1.3f) * .2f, y, z);
+                    if (i > 0) b.Prism(prev, pt, .3f, .26f, 6, GardenAtlas.Bark, Color.White);
+                    prev = pt;
+                }
+            }
         }
 
         private static void Pot(LowPolyBuilder b, Vector3 p, Vector3 size, Random rng)

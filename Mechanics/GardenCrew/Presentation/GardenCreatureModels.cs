@@ -52,6 +52,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             LootShape.Twig => Twig,
             LootShape.Pollen => GardenHelperModels.Pollen,
             LootShape.Spore => GardenHelperModels.Spore,
+            LootShape.Nozzle => GardenHelperModels.Nozzle,
             _ => null, // carcass: the creature's own model, upside down
         };
 

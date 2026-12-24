@@ -77,13 +77,16 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadWorkSiteSystem(suspended));
             systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadAttackSystem(suspended));
             systemManager.AddSystem(new ECS_Base.Mechanics.Squad.Systems.SquadRangedSystem(suspended));
+            systemManager.AddSystem(new ECS_Base.Mechanics.Hazard3D.Systems.TimedCycleSystem(suspended));
             var combat = new GardenCombatSystem(_session);
             systemManager.AddSystem(new CreatureBrainSystem(combat, suspended));
             systemManager.AddSystem(new InvulnerabilitySystem());
             systemManager.AddSystem(new GroundNavigationSystem(GardenRules.BoundsMin, GardenRules.BoundsMax, suspended));
             systemManager.AddSystem(combat);
             systemManager.AddSystem(new GardenWorldSystem(_session));
-            systemManager.AddSystem(new GardenNestSystem(_session));
+            var nestSystem = new GardenNestSystem(_session);
+            systemManager.AddSystem(nestSystem);
+            systemManager.AddSystem(new GardenGoalsSystem(_session, nestSystem));
             systemManager.AddSystem(new DayClockSystem(suspended));
             systemManager.AddSystem(new GardenDaySystem(_session));
             systemManager.AddSystem(new TutorialSequenceSystem(tutorialSteps, suspended, null, (w, skipped) =>

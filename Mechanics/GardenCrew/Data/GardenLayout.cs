@@ -22,7 +22,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
     /// loot, treasures, creatures, wild helpers and the keeper's squad. Positions are meters (X east, Z south, camp at the
     /// origin); everything is placed on the terrain.
     /// </summary>
-    public static class GardenLayout
+    public static partial class GardenLayout
     {
         public static readonly Color GrassColor = new Color(96, 158, 84);
         public static readonly Color HedgeColor = new Color(58, 112, 64);
@@ -51,7 +51,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public static Built Build(World world, GardenProgress progress, float dayLength)
         {
             var b = new Built();
-            b.Terrain = GardenMap.BuildTerrain(progress.Has(GardenFlag.BridgeBuilt));
+            b.Terrain = GardenMap.BuildTerrain(progress);
             TerrainGround.Attach(world, b.Terrain);
             _terrain = b.Terrain;
             try
@@ -77,6 +77,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                 BuildSouth(world, b, progress);
                 BuildRockery(world, progress, b);
                 BuildShed(world, progress, b);
+                BuildLandmarks(world, progress, b);
                 BuildBoundary(world);
             }
             finally { _terrain = null; }

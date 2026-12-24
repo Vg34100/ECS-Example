@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.GardenCrew.Data
 {
-    public enum GardenArea { Camp, Lawn, Rockery, Shed, Ditch, Hill, Pond }
+    public enum GardenArea { Camp, Lawn, Rockery, Shed, Ditch, Hill, Pond, FlowerBed, UnderDeck, Compost, OldTree }
 
     public enum TreasureShape { Dial, Thimble, Marble, Button, Spool, Coin }
 
@@ -23,10 +23,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         public bool FromBoss;
     }
 
-    /// <summary>The treasures and the four dial pieces (the win goal).</summary>
+    /// <summary>The treasures and the six dial pieces (the win goal).</summary>
     public static class GardenTreasures
     {
-        public const int DialPieces = 4;
+        public const int DialPieces = 6;
 
         public static readonly IReadOnlyList<TreasureDef> All = new[]
         {
@@ -39,6 +39,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
             new TreasureDef { Id = 6, Name = "DIAL PIECE III", IsDialPiece = true, Weight = 8, MaxCarriers = 16, Area = GardenArea.Shed, Position = new Vector3(-31f, 0f, -66f), Shape = TreasureShape.Dial, Color = new Color(250, 214, 88) },
             new TreasureDef { Id = 7, Name = "OLD COIN", Weight = 2, MaxCarriers = 6, Area = GardenArea.Shed, Position = new Vector3(10f, 0f, -48f), Shape = TreasureShape.Coin, Color = new Color(206, 176, 96) },
             new TreasureDef { Id = 8, Name = "DIAL PIECE IV", IsDialPiece = true, Weight = 10, MaxCarriers = 20, Area = GardenArea.Shed, Position = new Vector3(8f, 0f, -66f), Shape = TreasureShape.Dial, Color = new Color(250, 214, 88), FromBoss = true },
+            // Round 4 (2026-12-24): the bigger garden.
+            new TreasureDef { Id = 9, Name = "BOTTLE CAP", Weight = 2, MaxCarriers = 6, Area = GardenArea.Compost, Position = new Vector3(-56f, 0f, -50f), Shape = TreasureShape.Coin, Color = new Color(206, 70, 58) },
+            new TreasureDef { Id = 10, Name = "DIAL PIECE V", IsDialPiece = true, Weight = 12, MaxCarriers = 24, Area = GardenArea.UnderDeck, Position = new Vector3(-62f, 0f, -30f), Shape = TreasureShape.Dial, Color = new Color(250, 214, 88) },
+            new TreasureDef { Id = 11, Name = "DIAL PIECE VI", IsDialPiece = true, Weight = 8, MaxCarriers = 16, Area = GardenArea.Pond, Position = new Vector3(44f, 0f, 57.2f), Shape = TreasureShape.Dial, Color = new Color(250, 214, 88) },
+            new TreasureDef { Id = 12, Name = "BLUE BEAD", Weight = 1, MaxCarriers = 4, Area = GardenArea.OldTree, Position = new Vector3(-63f, 0f, 43f), Shape = TreasureShape.Marble, Color = new Color(60, 90, 220) },
         };
 
         public static int TreasureCount

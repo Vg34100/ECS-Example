@@ -36,7 +36,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Components
         public CocoonComponent(HelperKind kind, bool wild) { Kind = kind; Age = 0f; Wild = wild; }
     }
 
-    public enum LootShape { Seed, Berry, Acorn, Carcass, Twig, Pollen, Spore }
+    public enum LootShape { Seed, Berry, Acorn, Carcass, Twig, Pollen, Spore, Nozzle }
 
     /// <summary>Food loot: hatches <see cref="Value"/> cocoons at the nest.</summary>
     public struct LootComponent
@@ -76,6 +76,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Components
         PollenTaught = 25,
         /// <summary>Lab scenario only (never in the garden).</summary>
         LabWall = 40, LabPuddle = 41, LabBuried = 42,
+        // Round 4 landmarks.
+        FallenStemBroken = 26, LatticeBroken = 27, RootKnotBroken = 28, HoseBuilt = 29,
+        Lantern5 = 30, Lantern6 = 31, Lantern7 = 32,
+        SeenFlowerBed = 33, SeenUnderDeck = 34, SeenCompost = 35, SeenOldTree = 36,
     }
 
     /// <summary>A cracked wall (shared Break site + ground blocker). <see cref="Flag"/> remembers it broken.</summary>
@@ -129,7 +133,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Components
         public Color Color;
     }
 
-    public enum SceneryLook { Hedge, Fence, Rock, Water, Pot, Path, Patch, Shed, Crate, Boundary }
+    public enum SceneryLook { Hedge, Fence, Rock, Water, Pot, Path, Patch, Shed, Crate, Boundary, Stem, Lattice, Trunk, Post }
 
     /// <summary>A creature of GARDEN CREW (look + drop). Behavior comes from shared Creatures3D components.</summary>
     public struct GardenCreatureComponent
@@ -169,6 +173,15 @@ namespace ECS_Base.Mechanics.GardenCrew.Components
         public GardenFlag Flag;
         public string Banner;
         public string Body;
+    }
+
+    /// <summary>The garden sprinkler: sprays on a timer (shared <c>Hazard3D</c> cycle), knocks light helpers away; a valve plate turns it off.</summary>
+    public struct SprinklerComponent
+    {
+        public float Radius;
+        /// <summary>Press site that shuts the water off while held (-1 = none).</summary>
+        public int ValveId;
+        public float Spin;
     }
 
     /// <summary>A named area: entering it shows its title once.</summary>

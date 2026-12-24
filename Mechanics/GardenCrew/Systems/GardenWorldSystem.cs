@@ -6,6 +6,7 @@ using ECS_Base.Mechanics.Creatures3D.Components;
 using ECS_Base.Mechanics.GardenCrew.Components;
 using ECS_Base.Mechanics.GardenCrew.Data;
 using ECS_Base.Mechanics.GardenCrew.Presentation;
+using ECS_Base.Mechanics.Hazard3D.Components;
 using ECS_Base.Mechanics.Navigation.Components;
 using ECS_Base.Mechanics.Particles.Systems;
 using ECS_Base.Mechanics.Rendering3D.Components;
@@ -36,11 +37,54 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
             UpdateBridge(world);
             UpdateLanterns(world, deltaTime);
             UpdateDarkness(world);
+            UpdateSprinklers(world);
             UpdatePuddles(world);
             UpdateBuried(world);
             UpdateScoutMarks(world);
             UpdateSightings(world);
             UpdateFairyLoot(world);
+        }
+
+        /// <summary>
+        /// The sprinkler: while its valve is held it stays off; otherwise it sprays on its cycle and knocks every helper
+        /// that isn't heavy out of its circle (carried loot drops). Golems stand in the spray.
+        /// </summary>
+        private void UpdateSprinklers(World world)
+        {
+            foreach (var e in world.Query<SprinklerComponent>().ToList())
+            {
+                var s = world.GetComponent<SprinklerComponent>(e);
+                var cycle = world.GetComponent<TimedCycleComponent>(e);
+                bool held = world.TryGetEntity(s.ValveId, out var valve) && world.TryGetComponent<WorkSiteComponent>(valve, out var vs) && vs.Held;
+                if (cycle.Held != held)
+                {
+                    cycle.Held = held;
+                    world.AddComponent(e, cycle);
+                    if (held && _session.FirstTime("valve")) _session.Banner("WATER OFF", "Keep the valve held down and the sprinkler stays off.", new Color(170, 210, 255));
+                }
+                if (!cycle.Active) continue;
+                var c = world.GetComponent<Transform3DComponent>(e).Position;
+                foreach (var m in world.Query<SquadMemberComponent>().ToList())
+                {
+                    var mm = world.GetComponent<SquadMemberComponent>(m);
+                    if (mm.State == SquadState.Knocked || mm.State == SquadState.Thrown) continue;
+                    var a = world.GetComponent<SquadAbilitiesComponent>(m);
+                    if (a.Can(SquadAbility.Heavy)) continue;
+                    var mp = world.GetComponent<Transform3DComponent>(m).Position;
+                    float d = SquadRules.DistanceXZ(mp, c);
+                    if (d > s.Radius) continue;
+                    var outward = new Vector3(mp.X - c.X, 0f, mp.Z - c.Z);
+                    if (outward.LengthSquared() < 1e-4f) outward = Vector3.UnitX; else outward.Normalize();
+                    mm.State = SquadState.Knocked;
+                    mm.Job = SquadJob.None;
+                    mm.TargetId = -1;
+                    mm.Arrived = false;
+                    mm.StateTime = 0f;
+                    mm.Velocity = outward * GardenRules.SprinklerKnock + new Vector3(0f, 4.5f, 0f);
+                    world.AddComponent(m, mm);
+                    if (_session.FirstTime("sprinkler")) _session.Banner("THE SPRINKLER", "The spray knocks light helpers away. Rock golems stand firm. Find the valve.", new Color(170, 210, 255), 6f);
+                }
+            }
         }
 
         private void UpdatePuddles(World world)

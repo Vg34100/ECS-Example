@@ -16,7 +16,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
     public static class GardenHelperModels
     {
         public const string Red = "red_helper", Cotton = "cotton_helper", Scout = "leaf_scout";
-        public const string Pollen = "pollen", Spore = "spore";
+        public const string Pollen = "pollen", Spore = "spore", Nozzle = "nozzle";
 
         public static readonly string[] Helpers = { Red, Cotton, Scout };
 
@@ -36,6 +36,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             add(Scout, BuildScout);
             add(Pollen, BuildPollen);
             add(Spore, BuildSpore);
+            add(Nozzle, BuildNozzle);
         }
 
         private static void Legs(GardenCreatureModels.Model m, float spread, float hipY, float bootLen, Microsoft.Xna.Framework.Vector3? offset = null)
@@ -166,6 +167,17 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 var at = new Vector3(MathF.Cos(a) * .17f, y, MathF.Sin(a) * .17f);
                 b.Ellipsoid(at, new Vector3(.07f + (float)rng.NextDouble() * .03f), 5, 3, GardenAtlas.Pollen, Color.White);
             }
+        }
+
+        /// <summary>The hose nozzle: a brass spray gun with a stub of green hose (carried to the hook by the pond).</summary>
+        private static void BuildNozzle(GardenCreatureModels.Model m)
+        {
+            var b = m.Part("nozzle");
+            b.Prism(new Vector3(0f, 0f, -.55f), new Vector3(0f, 0f, .1f), .12f, .2f, 8, GardenAtlas.Gold, Color.White, true, GardenAtlas.Gold);
+            b.Prism(new Vector3(0f, 0f, .1f), new Vector3(0f, 0f, .35f), .24f, .24f, 8, GardenAtlas.Gold, Color.White, true, GardenAtlas.Gold);
+            b.Prism(new Vector3(0f, 0f, .35f), new Vector3(.15f, 0f, .9f), .16f, .16f, 8, GardenAtlas.Hose, Color.White, true, GardenAtlas.Hose);
+            b.Prism(new Vector3(.15f, 0f, .9f), new Vector3(-.2f, 0f, 1.3f), .16f, .16f, 8, GardenAtlas.Hose, Color.White, true, GardenAtlas.Hose);
+            b.Prism(new Vector3(0f, -.05f, .15f), new Vector3(0f, -.35f, .25f), .06f, .05f, 5, GardenAtlas.RedCloth, Color.White);
         }
 
         private static void BuildSpore(GardenCreatureModels.Model m)
