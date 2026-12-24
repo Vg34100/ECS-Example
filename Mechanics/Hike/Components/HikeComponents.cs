@@ -23,7 +23,7 @@ namespace ECS_Base.Mechanics.Hike.Components
         public Microsoft.Xna.Framework.Point FreezeAt;
     }
 
-    public enum HikeCritterKind : byte { Beetle, Hopper, Moth, Crab }
+    public enum HikeCritterKind : byte { Beetle, Hopper, Moth, Crab, Swift, PillBug, WallSnail, Bat, Jelly, Wisp }
 
     public struct HikeCritterComponent
     {

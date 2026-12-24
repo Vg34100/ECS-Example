@@ -501,14 +501,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             Flag(s, f + new Vector2(0, -10f), new Color(214, 58, 48), time, 34f);
         }
 
-        /// <summary>A little building behind an NPC (programmer-art set dressing).</summary>
-        public static void Hut(HikeShapes s, Vector2 f, int width, int height, Color wall, Color roof)
-        {
-            s.Rect(f.X - width / 2f, f.Y - height, width, height, wall);
-            s.Tri(new Vector2(f.X, f.Y - height), width + 10f, height * .7f, roof);
-            s.Rect(f.X - 4f, f.Y - 12f, 8f, 12f, HikeShapes.Darken(wall, .45f));
-            s.Rect(f.X + width / 2f - 10f, f.Y - height + 6f, 6f, 6f, new Color(250, 230, 160));
-        }
+        /// <summary>A little building (round 4: drawn by <see cref="HikeHousePainter"/>; kept for old callers).</summary>
+        public static void Hut(HikeShapes s, Vector2 f, int width, int height, Color wall, Color roof) =>
+            HikeHousePainter.House(s, f, new HikeHouseStyle { Width = width, Height = height, Wall = wall, Trim = HikeShapes.Darken(wall, .4f), Roof = roof, RoofKind = HikeRoof.Gable, Shingles = true, Windows = 1 }, 0f, 0f);
 
         public static void Tree(HikeShapes s, Vector2 f, int kind, float size, Color leaves, float time)
         {

@@ -21,7 +21,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
     /// menus. Each beat sets itself up (warp + gear) so a run never depends on the bot's platforming.
     /// Logs "[hike-beat] name" to stdout.
     /// </summary>
-    public sealed class HikePlaytestBot : IPlaytestBot
+    public sealed partial class HikePlaytestBot : IPlaytestBot
     {
         private sealed class Beat
         {
@@ -77,6 +77,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             else if (name == "stills") _beats = StillBeats();
             else if (name == "times") _beats = TimeBeats();
             else if (name == "shell") _beats = ShellBeats();
+            else if (name == "creatures") _beats = CreatureBeats();
             else if (name == "free") _beats = new List<Beat> { new Beat { Name = "free", Seconds = 9999f, Drive = c => { } } };
             else _beats = all;
             // A single beat (or a scenario) starts in play: skip the title.

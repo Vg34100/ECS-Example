@@ -50,7 +50,15 @@ namespace ECS_Base.Mechanics.Hike.Systems
                         body.Velocity = Vector2.Zero;
                         body.Remainder = Vector2.Zero;
                         world.AddComponent(e, new SideScrollerIntentComponent());
+                        ResetRound4(world, e, ref body);
                     }
+                    world.AddComponent(e, critter);
+                    world.AddComponent(e, body);
+                    continue;
+                }
+
+                if (!Round4Tick(world, game, e, ref critter, ref body, dt))
+                {
                     world.AddComponent(e, critter);
                     world.AddComponent(e, body);
                     continue;
@@ -90,6 +98,11 @@ namespace ECS_Base.Mechanics.Hike.Systems
         private static void Contact(World world, HikeGame game, Entity entity, ref HikeCritterComponent critter, ref SideScrollerBodyComponent body,
             ref SideScrollerBodyComponent hero, ref HikePlayerComponent heroState)
         {
+            if (HikeCritterRecipes.Of(critter.Kind).UsesRules)
+            {
+                ContactByRecipe(world, game, entity, ref critter, ref body, ref hero, ref heroState);
+                return;
+            }
             var bounds = body.Bounds;
             var heroBounds = hero.Bounds;
 
@@ -144,6 +157,8 @@ namespace ECS_Base.Mechanics.Hike.Systems
             if (world.HasComponent<SideScrollerIntentComponent>(entity)) world.RemoveComponent<SideScrollerIntentComponent>(entity);
             critter.RespawnTimer = HikeTuning.CritterRespawn;
             game.Progress.Critters++;
+            var logKey = HikeCritterBook.LogKey(critter.Kind);
+            game.Progress.CritterLog[logKey] = (game.Progress.CritterLog.TryGetValue(logKey, out int seen) ? seen : 0) + 1;
             game.Bonks++;
             var c = body.Center;
             game.Sounds.Play(HikeSound.Bonk);

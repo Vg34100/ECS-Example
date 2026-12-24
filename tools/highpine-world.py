@@ -763,10 +763,10 @@ ladder(304, 305, 116, 127)
 # =====================================================================================================================
 # ROUND 4 (lead): shopkeepers, the night visitor and moonpetals, the barred gate (shortcut sold as a key)
 # =====================================================================================================================
-on('quill', 136, 40, '0')            # mapmaker on the high terrace
+on('quill', 129, 50, '0')            # mapmaker on the high terrace, by its campfire
 on('brim', 302, 100, '&')            # hatter in the driftwood cove
 on('vesper', 243, 55, 'M')           # stargazer by the east-cliffs lookout (night only)
-for (mx, my) in ((95, 80), (226, 30), (358, 40), (316, 100), (139, 40)):
+for (mx, my) in ((95, 80), (226, 30), (358, 40), (316, 100), (75, 70)):
     on(None, mx, my, 'Z')            # moonpetals (night only, Vesper's errand; never needed to finish)
 # The barred gate: a short tunnel from the canyon floor into the deep spring (the key is sold in the village).
 carve(124, 103, 127, 104)
@@ -940,12 +940,133 @@ put(170, 128, 'm'); on(None, 202, 125, 'k'); on(None, 246, 125, 'h')
 
 
 # =====================================================================================================================
+# ==== ROUND 4: ENEMIES AND OBSTACLES (creatures helper) ====
+# A first set of each new kind (the lead adds more and updates the screen check). Markers stand on reachable tiles;
+# the game hangs ceiling kinds ('I' icicle, 't' cave bat) from the ceiling above their marker, sticks 's' wall snails and
+# 'W' gust vents to the nearest wall beside them, and drifts 'J' jellies inside their water. 'R' crumbling ledges are
+# one-way rungs for the solver (like '='). 'P' puff mushrooms and 'N' wisps are plain air for the solver.
+# Spot pickers are deterministic: they scan a box, keep spots at least `gap` tiles apart, and take up to `n` of them.
+# =====================================================================================================================
+
+def r4_free(x, y):
+    return get(x, y) == '.'
+
+
+def r4_stand(x, y):
+    """Open tile with a real floor under it (not water, not brambles)."""
+    return r4_free(x, y) and solid_or_floor(get(x, y + 1)) and get(x, y - 1) not in WATER
+
+
+def r4_ceiling(x, y, lo=3, hi=8):
+    """Rows from the standing tile up to the first solid tile above it, if it is lo..hi tiles up (else None)."""
+    for k in range(1, hi + 1):
+        c = get(x, y - k)
+        if c in SOLID or c in SLOPES:
+            return k if k >= lo else None
+        if c not in '.ckhmr':
+            return None
+    return None
+
+
+def r4_pick(cands, n, gap):
+    out = []
+    for (x, y) in cands:
+        if all(abs(x - a) >= gap or abs(y - b) >= gap for (a, b) in out):
+            out.append((x, y))
+        if len(out) >= n:
+            break
+    return out
+
+
+def r4_scan(x0, y0, x1, y1, test):
+    return [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if test(x, y)]
+
+
+def r4_place(c, x0, y0, x1, y1, test, n, gap=6):
+    spots_ = r4_pick(r4_scan(x0, y0, x1, y1, test), n, gap)
+    for (x, y) in spots_:
+        put(x, y, c)
+    return spots_
+
+
+def r4_under_ceiling(x, y):
+    return r4_stand(x, y) and r4_ceiling(x, y) is not None and get(x - 1, y) != '#' and get(x + 1, y) != '#'
+
+
+def r4_beside_wall(x, y):
+    """A standing tile with rock on exactly one side and two open tiles on the other (snails, vents)."""
+    left, right = get(x - 1, y) in SOLID, get(x + 1, y) in SOLID
+    if left == right or not r4_free(x, y):
+        return False
+    d = 1 if left else -1
+    return r4_stand(x, y) and r4_free(x + d, y) and r4_free(x + 2 * d, y)
+
+
+def r4_ground_run(x, y, run=3):
+    """A walkable flat run of `run` tiles each side (pill bugs, puff mushrooms)."""
+    return all(r4_stand(x + d, y) or get(x + d, y) in 'ckhmr' for d in range(-run, run + 1)) and r4_stand(x, y)
+
+
+def r4_deep_water(x, y):
+    return get(x, y) == '~' and get(x, y - 1) in WATER | {'.'} and get(x, y + 1) == '~' and get(x - 1, y) == '~' and get(x + 1, y) == '~'
+
+
+def r4_perch(x, y):
+    """A ledge with a drop beside it: open air for 4+ tiles down on one side (diving swifts)."""
+    if not r4_stand(x, y):
+        return False
+    for d in (-1, 1):
+        if all(get(x + d, y + k) == '.' for k in range(0, 5)):
+            return True
+    return False
+
+
+# Icicles: the ice cave, the icefall, the summit chimney's side rooms.
+r4_place('I', 150, 47, 182, 60, r4_under_ceiling, 3, gap=5)
+r4_place('I', 164, 56, 180, 96, r4_under_ceiling, 3, gap=8)
+# Diving swifts: the gull cliffs and the old watch.
+r4_place('d', 322, 50, 346, 112, r4_perch, 3, gap=10)
+r4_place('d', 96, 30, 113, 76, r4_perch, 2, gap=10)
+# Pill bugs: the meadow and orchard slopes.
+r4_place('q', 213, 28, 238, 46, lambda x, y: r4_ground_run(x, y, 1), 2, gap=8)
+r4_place('q', 226, 46, 247, 79, lambda x, y: r4_ground_run(x, y, 1), 2, gap=8)
+# Wall snails: the lower caves and the root cathedral.
+r4_place('s', 48, 114, 123, 130, r4_beside_wall, 3, gap=12)
+r4_place('s', 62, 126, 103, 180, r4_beside_wall, 3, gap=10)
+# Cave bats: the lower caves, the glowworm grotto, the barrow caves.
+r4_place('t', 48, 114, 123, 130, r4_under_ceiling, 2, gap=14)
+r4_place('t', 104, 132, 156, 157, r4_under_ceiling, 2, gap=12)
+r4_place('t', 340, 53, 396, 117, r4_under_ceiling, 2, gap=14)
+# Jellies: the tide caves, the sea cave, the still water.
+r4_place('J', 277, 118, 345, 165, r4_deep_water, 2, gap=10)
+r4_place('J', 0, 120, 47, 131, r4_deep_water, 1, gap=10)
+r4_place('J', 100, 158, 165, 184, r4_deep_water, 2, gap=12)
+# Wisps (night only): the forest and the meadow.
+r4_place('N', 64, 76, 100, 92, lambda x, y: r4_ground_run(x, y, 1), 2, gap=12)
+r4_place('N', 213, 28, 238, 46, r4_stand, 2, gap=10)
+# Crumbling ledges: rungs in two shafts (hive hollow shaft, barrow shaft) become 'R' (one-way for the solver).
+for (x0, x1, ys) in ((205, 207, (110, 111, 112)), (370, 371, (90, 91, 92))):
+    for y in ys:
+        for x in range(x0, x1 + 1):
+            if get(x, y) == '=':
+                put(x, y, 'R')
+# A log roller on Gale Ridge (logs roll west down the ridge toward the snow col).
+put(207, 27, 'O')
+# Gust vents: the wind caves and the windy heath.
+r4_place('W', 199, 28, 220, 67, r4_beside_wall, 2, gap=10)
+r4_place('W', 346, 34, 375, 60, r4_beside_wall, 1, gap=10)
+# Puff mushrooms: the forest and the hive hollow.
+r4_place('P', 64, 76, 100, 92, lambda x, y: r4_ground_run(x, y, 1), 2, gap=10)
+r4_place('P', 182, 58, 240, 124, lambda x, y: r4_ground_run(x, y, 1), 2, gap=12)
+
+
+# =====================================================================================================================
 # Slopes: every 1-tile step on an open surface becomes a 45 degree slope (taller steps stay walls: claws).
 # =====================================================================================================================
 
 def airy(c):
     """Open air, or a marker in open air."""
-    return c not in SOLID and c not in SLOPES and c not in WATER and c not in '=^*'
+    return c not in SOLID and c not in SLOPES and c not in WATER and c not in '=R^*'
 
 
 def add_slopes():
@@ -978,6 +1099,8 @@ PROTECT = [
     (348, 70, 369, 80),     # barrow steps course
     (108, 40, 115, 50),     # the watch spire climb (two climbs of 3 on 2 segments)
     (113, 44, 124, 106),    # updraft canyon (Kip's race)
+    (58, 78, 70, 113),      # the village face (the first claw climb; tests climb it)
+    (95, 124, 125, 132),    # west end of the old tunnel (the creature lineup footage)
 ]
 SHAPE_LOG = {'humps': 0, 'dips': 0, 'notches': 0, 'stalactites': 0, 'rocks': 0}
 MARKER_CHARS = 'SBceokhmrGKQFTiLyjwnfplzZgdqstJNIROWPM0&%Y'
@@ -1093,7 +1216,7 @@ def hand_pass():
     fill(222, 79, 226, 79, '#'); fill(227, 85, 230, 85, '#')
     carve(111, 81, 113, 82); put(112, 82, 'd')          # Kip's canyon: perches in the wall
     carve(111, 86, 113, 87); put(112, 87, 'q')
-    fill(136, 63, 137, 66, '#'); fill(133, 58, 133, 59, '#'); put(130, 57, '#')      # terrace pond rock, a step by the fire
+    fill(136, 63, 137, 66, '#'); fill(133, 58, 133, 59, '#'); put(125, 57, '#')      # terrace pond rock, a step by the fire
     fill(143, 63, 143, 66, '#'); put(150, 57, '#')      # lake pond rock, a step up to the shore
     put(166, 103, '#')                                  # deep spring shelf step
     put(266, 111, '#'); fill(270, 108, 272, 108, '=')   # east beach: a crate on the pier, a plank above
@@ -1105,9 +1228,13 @@ def hand_pass():
     fill(127, 176, 127, 179, '#'); fill(133, 177, 133, 179, '#')   # still water
     fill(143, 175, 144, 179, '#'); fill(150, 176, 150, 179, '#')
     fill(274, 174, 275, 175, '#'); put(273, 175, '#'); fill(267, 171, 269, 171, '=')   # warm vents room
+    put(86, 120, 'q')                                   # root hollow ladder ledge: a pill bug beside the beetle
+    fill(245, 162, 248, 162, '#'); put(246, 161, 'd')   # warm vents: perches for swifts over the vent hall
+    fill(251, 158, 253, 158, '#'); put(252, 157, 'd')
     fill(205, 152, 208, 152, '#'); fill(217, 147, 219, 147, '#'); put(206, 151, 's'); put(218, 146, 's')   # fossil hall ladder: ledges off it
 
 
+put(117, 130, 'k'); put(121, 130, 'q')   # old tunnel west end: a beetle and a pill bug
 region('UPDRAFT CANYON', 110, 80, 113, 88, first=True)
 region('VILLAGE', 64, 105, 66, 112, first=True)
 region('UPDRAFT CANYON', 109, 100, 109, 104, first=True)
@@ -1155,6 +1282,7 @@ def breath_tiles():
 def glide_seconds():
     return STAGE['segments'] * GLIDE_SECONDS_PER_SEGMENT
 NPC_CHARS = '123456789abACDEHM0&'   # NPC ids 1.. in this order (HikeLegend.NpcId)
+R4_MARKERS = 'dqstJNIROWP'       # round 4 enemies and obstacles (see the ROUND 4 block)
 
 
 def passable(c, gear):
@@ -1319,7 +1447,7 @@ def solve(start, gear, segments, edges=None, cost=None):
                         launches.append((vx, vy))
             launches.append((0, -JUMP))
             # drop through a one-way ledge
-            if get(x, y + 1) == '=':
+            if get(x, y + 1) in '=R':
                 for vx in (0, RUN, -RUN):
                     launches.append(('drop', vx))
             results = []
@@ -1671,8 +1799,8 @@ def quality_report(screens, tiles, got, stand, verbose=True):
 
 # Round 4 content pass: a judged screen with nothing to do gets an enemy pair or an obstacle that fits its region.
 # Markers only, on open tiles (nothing the solver walks on changes), placed away from other markers.
-CAVE_FOES = 'kst'
-COURSES_BOXES = [(68, 168, 100, 180), (124, 134, 156, 150), (202, 136, 233, 169), (225, 168, 243, 176), (364, 20, 377, 53), (348, 70, 369, 80)]
+CAVE_FOES = 'kqk'
+COURSES_BOXES = [(95, 124, 125, 132), (68, 168, 100, 180), (124, 134, 156, 150), (202, 136, 233, 169), (225, 168, 243, 176), (364, 20, 377, 53), (348, 70, 369, 80)]
 
 
 def in_course(x, y):
@@ -1707,7 +1835,8 @@ def content_pass(quality, tiles, stand):
                 names[region_of(x, y)] = names.get(region_of(x, y), 0) + 1
         theme = region_theme(max(names, key=names.get) if names else '?')
         floors = sorted((x, y) for (x, y) in stand if x0 <= x <= x1 and y0 <= y <= y1 and get(x, y) == '.'
-                        and solid_or_floor(get(x, y + 1)) and not near_marker(x, y, 2) and not in_course(x, y))
+                        and get(x, y + 1) in SOLID and get(x, y - 1) == '.'
+                        and not near_marker(x, y, 2) and not in_course(x, y))
         ceilings = sorted((x, y) for (x, y) in tset if x0 <= x <= x1 and y0 <= y <= y1 and get(x, y) == '.' and get(x, y - 1) in SOLID
                           and not near_marker(x, y, 2) and not in_course(x, y))
         ceilings += sorted((x, y - k) for (x, y) in stand if x0 <= x <= x1 and y0 <= y <= y1 for k in (2, 3)
@@ -1755,12 +1884,12 @@ def content_pass(quality, tiles, stand):
         if not ok:
             # crowded screens: stand next to what is already there (coins, critters) rather than leave it empty
             loose = sorted((x, y) for (x, y) in stand if x0 <= x <= x1 and y0 <= y <= y1 and get(x, y) == '.'
-                           and solid_or_floor(get(x, y + 1)) and not in_course(x, y) and get(x, y - 1) == '.')
+                           and get(x, y + 1) in SOLID and not in_course(x, y) and get(x, y - 1) == '.')
             have = sum(1 for (x, y) in tset if x0 <= x <= x1 and y0 <= y <= y1 and get(x, y) in ENEMY_CHARS)
             if have == 1:
                 ok = one('q', loose)
             if not ok:
-                ok = pair('kq', loose, 3) or one('P', loose)
+                ok = pair('kq', loose, 3) or one('P', loose) or pair('tt', ceilings, 3)
         if ok:
             added += len(placed)
             CONTENT_LOG[sc] = ''.join(get(x, y) for (x, y) in placed)
