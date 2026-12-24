@@ -145,3 +145,70 @@ one dive catch per jump (kept), secret exits hidden until found (kept), unify Pi
    recorded before the merge (16/16 identical). HIGHPINE code is untouched (its components keep their defaults).
 3. **Rough spots.** The footage bot now jumps on enemies it meets on its route (`PipRouteDriver` stomp hunt). Trailer
    captions go in a bar under the picture, never over the HUD.
+
+## Round 4 (2026-12-24): longer levels, real power-ups, an open map
+
+User review after the first hand play: loves the movement and Pip's animation; levels are too short (expected Rainbow
+Stars / Wonder length); wants Mote to chat in a speech box; wants an open world map you walk around on instead of a line;
+dislikes the basic tileset; the boss was confusing (timing ceiling stones); power-ups barely exist (ONE coat block in 1-1,
+four '?' blocks in eleven levels) and should not come from lucky blocks; more juice; badges earned from challenge levels,
+coins with other uses, more level types than A-to-B. Later (not now): a second world with a second partner, couch co-op.
+
+### 1. Power-ups (one at a time, each changes a move, each works with Mote)
+| Power-up | What it does | With Mote | Generic piece |
+|---|---|---|---|
+| THISTLE CAPE | hold jump in the air to float down slowly and drift far | a dive catch while floating gives the float back after the dive | shared `SideGlideComponent` (HIGHPINE's glide) |
+| BURR COAT | grab any wall and climb it, jump off it | throw Mote while hanging (aim away from the wall) | shared `SideClimbComponent` (HIGHPINE's claws), no stamina limit |
+| ACORN HELM | head-butt NUT BLOCKS from below to break them; a pound breaks them from above; takes two hits | Mote bounces off nut blocks (only the helm opens them) | game rule (tile) |
+| FIREFLY | Pip glows (big light in dark caves), lights lanterns by touch, GLOWCAP mushrooms turn solid | thrown Mote lights lanterns as before; the firefly lights the path back | shared `Lighting`; glowcaps are a second collision state |
+Every power-up takes one hit instead of a heart (the helm takes two). On a hit the power-up pops out of Pip and bounces;
+grab it again within 2.5 s or it fades (`Mechanics/Pickups`-style dropped item, game data in `PipPowers`).
+Delivery in the world, no lucky blocks: PEDESTALS (a power-up on a stand, take it), SEED PODS (hanging pods: hit one with
+Mote and the power-up drops out), and the Mossy Inn on the map (bring one power-up into the next level). The old '$'
+coat block is gone; '?' blocks stay as seed blocks only. Levels are built around them (a cape gorge, a burr climb, nut
+walls, glowcap bridges in the dark). The solver knows each power-up (its moves and what it opens) and proves every level.
+
+### 2. Longer levels
+Main levels about 2-2.5x longer (a second half after a midpoint flag): the first half keeps the round-2 teach/develop, the
+second half brings the level's power-up and a Wonder-style TWIST on the gimmick (1-1 meadow at dusk with the helm, 1-2
+clouds that sink, 1-3 gusts that flip direction, 1-4 nut walls and timed switches, 1-5 a canopy climb with the burr coat,
+1-6 glowcap bridges with the firefly, 1-7 a choose-your-power-up gauntlet). Three sunstones spread over the whole level.
+Generator still `tools/pipmote-levels.py`; the solver proves every sunstone, goal and exit.
+
+### 3. Open world map
+The map becomes a place you walk around on (free 8-direction walking on a tile map, not node hopping): meadow, clouds,
+ridge, grove, hollow, cave, den. Level entrances are spots on the ground: stand on one and press jump. Paths branch:
+most of the time two or more places are open. Bramble walls open when a level is cleared, a purple path appears after a
+secret exit, SEED BRIDGES are bought with seeds (shortcuts), and one hidden path is found by walking behind the waterfall.
+Node types besides A-to-B: CHALLENGE levels (short, hard, one move or power-up; reward = a badge that is not for sale),
+the MOSSY INN (rest: pick a power-up to start the next level with), Burr's shop (badges for seeds), the SEED CELLAR
+(bonus room: 30 s to grab seeds), BRAMBLE RUN (a gauntlet: no flags, one heart), a hidden secret level. Seeds also buy
+bridges and garden decorations for Wren's house. Save v3 migrates (old progress kept, map position reset to the home
+spot of the same node). Generic: `WorldMap/Data/WorldMapField` (walkable grid, gates by requirement, spots, an 8-way walker).
+
+### 4. Mote talks
+A speech bubble over Mote (and NPCs) that never stops play: short lines when a level starts, near a secret, after a
+power-up, after fainting, at a flag, on the map near places. Lines are data (`PipBarks`), each line has a key so a line is
+said once per save or once per level, with a cooldown so Mote does not chatter. Generic: `Dialogue/Data/BarkQueue`
+(timed, prioritized, once-keys, cooldown; no game types). Plain warm text.
+
+### 5. Tileset
+Code-drawn but much richer: outlined tiles, rounded top corners, grass lips hanging over the edge, inner shade under the
+grass, dirt with pebbles and roots in several variants, stone bricks with highlights, wooden one-ways with posts, puffier
+clouds; decoration placed by a hash on surfaces (flowers, mushrooms, tufts, fences, stones, roots) behind and in front
+of Pip; a third parallax layer (trees / clouds per theme); per-level palettes. Before/after stills.
+
+### 6. THORNBACK rework
+One rule for every attack, every phase: TELL (he roars, a "!" over him, red glow, 0.9 s or more) -> ATTACK (charge into
+the wall, leap with quake ridges, or seed volley then charge) -> OPENING (his horn is stuck, spikes fold down, he glows
+gold, a bouncing arrow over his back, 2 s) -> stomp (1) or pound (2). Mote on the wind-up gives an early opening. The
+ceiling stones are gone. Phase logic in a pure state table, tested.
+
+### 7. Juice (numbers in `PipJuice`)
+Squash and stretch on jump/land, dust, hit stop + shake on stomps and pounds, a sparkle and a rising-pitch chain on seeds
+picked up in a row, a sparkle trail behind a thrown Mote, enemy pop (ring + stars), a level-clear moment (slow-mo, burst,
+the gate flashes, the card bounces in).
+
+### 8. Prepared, no content
+`Input/Components/PlayerSlotComponent` on Pip; PIP input per slot (`PipContext.InputFor(slot)`), no shared statics;
+Mote is the partner in slot 0 of a partner table (`PipPartners`), with a reserved second partner slot for world 2.
