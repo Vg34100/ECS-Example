@@ -169,7 +169,8 @@ namespace ECS_Base.Mechanics.GameShell.Presentation
             if (view.Backdrop) c.Rect(0, 0, 1280, 720, view.OverTitle ? skin.BackdropTitle : skin.Backdrop);
 
             Panel(c, layout.Panel);
-            HeaderArt(c, layout, view.Title);
+            // No title (e.g. a title screen that draws its own logo): skip the header plate, else it shows as an empty bar.
+            if (!string.IsNullOrWhiteSpace(view.Title)) HeaderArt(c, layout, view.Title);
 
             float textH = c.Measure("Ag", skin.TextScale).Y;
             for (int i = 0; i < view.Rows.Count; i++)
