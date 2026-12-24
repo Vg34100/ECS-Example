@@ -60,8 +60,11 @@ namespace ECS_Base.Mechanics.Camera3D.Systems
                 lockDistance = to.Length();
                 if (lockDistance > .5f && rig.LockYawFollow > 0f)
                 {
+                    // Targets right beside the player don't spin the camera (they sweep across the view as they move);
+                    // the swing fades in over 2 m past LockYawMinDistance.
+                    float near = rig.LockYawMinDistance > 0f ? MathHelper.Clamp((lockDistance - rig.LockYawMinDistance) / 2f, 0f, 1f) : 1f;
                     float want = MathF.Atan2(-to.X, -to.Z);
-                    rig.YawTarget += MathHelper.WrapAngle(want - rig.YawTarget) * MathF.Min(1f, rig.LockYawFollow * dt);
+                    rig.YawTarget += MathHelper.WrapAngle(want - rig.YawTarget) * MathF.Min(1f, rig.LockYawFollow * near * dt);
                 }
             }
 

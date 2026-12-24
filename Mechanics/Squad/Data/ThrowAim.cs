@@ -32,12 +32,20 @@ namespace ECS_Base.Mechanics.Squad.Data
             int best = -1;
             if (rayDirection.LengthSquared() > 1e-6f)
             {
+                // Of the bodies the ray passes through, the one it passes closest to the middle of (relative to its
+                // size): pointing at a seed beyond a wide plate picks the seed, not the plate it grazes.
                 var dir = Vector3.Normalize(rayDirection);
-                float bestT = float.MaxValue;
+                float bestScore = float.MaxValue;
                 foreach (var c in candidates)
                 {
-                    float t = RaySphere(rayOrigin, dir, c.Center, c.Radius * bodyScale);
-                    if (t >= 0f && t < bestT) { bestT = t; best = c.Id; }
+                    float r = c.Radius * bodyScale;
+                    float t = RaySphere(rayOrigin, dir, c.Center, r);
+                    if (t < 0f) continue;
+                    var oc = c.Center - rayOrigin;
+                    float along = Vector3.Dot(oc, dir);
+                    float perp = (oc - dir * along).Length();
+                    float score = perp / MathF.Max(.05f, r);
+                    if (score < bestScore) { bestScore = score; best = c.Id; }
                 }
                 if (best >= 0) return best;
             }

@@ -46,8 +46,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Systems
                 var s = world.GetComponent<WorkSiteComponent>(e);
                 if (s.Type == WorkSiteType.Build || (s.Done && s.Type != WorkSiteType.Press)) continue;
                 if (!world.TryGetComponent<Transform3DComponent>(e, out var t) || !Near(t.Position) || !Fits(e)) continue;
-                float radius = s.Radius * .7f;
-                float up = .3f;
+                // Flat sites (plates, valves) are low and small to the ray; walls stand up (below).
+                float radius = s.Type == WorkSiteType.Press ? s.Radius * .5f : s.Radius * .7f;
+                float up = s.Type == WorkSiteType.Press ? .1f : .3f;
                 if (world.TryGetComponent<GroundBlockerComponent>(e, out var blocker) && blocker.Active)
                 {
                     radius = MathF.Max(radius, MathF.Max(blocker.Half.X, blocker.Half.Y));

@@ -161,6 +161,11 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
                                 case "nook": s.Flags.Add(GardenFlag.NookWallBroken); break;
                                 case "dialroom": s.Flags.Add(GardenFlag.DialRoomWallBroken); break;
                                 case "boss": s.Flags.Add(GardenFlag.BossDefeated); break;
+                                case "stem": s.Flags.Add(GardenFlag.FallenStemBroken); break;
+                                case "lattice": s.Flags.Add(GardenFlag.LatticeBroken); break;
+                                case "roots": s.Flags.Add(GardenFlag.RootKnotBroken); break;
+                                case "hose": s.Flags.Add(GardenFlag.HoseBuilt); break;
+                                case "decklanterns": s.Flags.Add(GardenFlag.Lantern5); s.Flags.Add(GardenFlag.Lantern6); s.Flags.Add(GardenFlag.Lantern7); break;
                                 case "lanterns":
                                     s.Flags.Add(GardenFlag.Lantern0); s.Flags.Add(GardenFlag.Lantern1); s.Flags.Add(GardenFlag.Lantern2);
                                     s.Flags.Add(GardenFlag.Lantern3); s.Flags.Add(GardenFlag.Lantern4);

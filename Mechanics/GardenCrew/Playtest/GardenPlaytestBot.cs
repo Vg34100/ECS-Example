@@ -11,6 +11,7 @@ using ECS_Base.Mechanics.Rendering3D.Components;
 using ECS_Base.Mechanics.Squad.Components;
 using ECS_Base.Mechanics.Squad.Data;
 using ECS_Base.Mechanics.Stats.Components;
+using ECS_Base.Mechanics.Terrain3D.Data;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -86,6 +87,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                     if (_confirmTimer <= 0f && FlowTime(world) > 4f) { input.Tap(Keys.Enter); _confirmTimer = 2f; }
                     return;
                 case GardenScreen.NestPanel:
+                    if (_mode == "nest") { NestPanelScript(input, time); return; }
                     if (_confirmTimer <= 0f) { input.Tap(Keys.Escape); _confirmTimer = 1f; }
                     return;
                 case GardenScreen.Paused:
@@ -147,6 +149,10 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
             }
             if (_mode == "camera") { CameraTour(world, time, input, kp); return; }
             if (_mode == "lab") { LabTour(world, time, input, kp, leader); return; }
+            if (_mode == "aim") { AimTour(world, time, input, kp, leader); return; }
+            if (_mode == "nest") { NestTour(world, time, input, kp); return; }
+            if (_mode == "fairy") { FairyTour(world, time, input, kp, leader, keeper.Id); return; }
+            if (_mode == "hose") { HoseTour(world, time, input, kp, leader); return; }
             if (_mode == "map")
             {
                 if (time > 2f && time < 2.2f && GardenFlow.Screen(world) == GardenScreen.Playing) input.Tap(Keys.M);
@@ -253,6 +259,117 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
             if (inStep > .4f && inStep < 1.6f && _throwTimer <= 0f) { input.Tap(Keys.Space); _throwTimer = .45f; }
         }
 
+        /// <summary>
+        /// The aim stage (lab:aim): lock on (T) and cycle through the four targets, throwing at each, the first one right
+        /// in front of the keeper; then the lock goes off and a free throw at the mite lands on its body.
+        /// </summary>
+        private void AimTour(World world, float time, BotInput input, Vector3 kp, SquadLeaderComponent leader)
+        {
+            float t = time - 1.5f;
+            // The pointer rests between the targets (the lock is what aims, not the mouse).
+            Aim(world, input, kp + SquadRules.Forward(GardenInputSystem.CameraYaw(world)) * 5f);
+            if (t < 0f) return;
+            float[] lockAt = { 0f, 3.6f, 7.2f, 10.8f, 14.4f };
+            for (int i = 0; i < lockAt.Length; i++)
+                if (t >= lockAt[i] && t < lockAt[i] + 1f / 60f + .001f) input.Tap(Keys.T);
+            int step = 0;
+            while (step + 1 < lockAt.Length && t >= lockAt[step + 1]) step++;
+            float inStep = t - lockAt[step];
+            if (step < 4 && inStep > .6f && inStep < 2.6f && _throwTimer <= 0f) { input.Tap(Keys.Space); _throwTimer = .4f; }
+            if (step == 4 && GardenLab.Jobs.Count > 0 && world.TryGetEntity(GardenLab.Jobs[0].TargetId, out var mite))
+            {
+                // Lock off: point straight at the mite's body; the aim assist still finds it.
+                Aim(world, input, world.GetComponent<Transform3DComponent>(mite).Position + new Vector3(0f, .3f, 0f));
+                if (inStep > .8f && inStep < 2.4f && _throwTimer <= 0f) { input.Tap(Keys.Space); _throwTimer = .4f; }
+            }
+            Log($"aim step {step} locked {leader.HasThrowTarget} #{leader.ThrowTargetId}");
+        }
+
+        /// <summary>The nest: walk up, open it, call helpers out, close, throw a few, reopen and send the whole squad in.</summary>
+        private void NestTour(World world, float time, BotInput input, Vector3 kp)
+        {
+            var nest = GardenRules.NestPosition;
+            Aim(world, input, nest);
+            if (!GardenNest.InReach(kp)) { Walk(world, input, kp, nest, GardenRules.NestReach * .6f); return; }
+            if ((time > 2.5f && time < 2.6f) || (time > 15f && time < 15.1f)) input.Tap(Keys.F);
+            if (time > 10f && time < 13f && _throwTimer <= 0f)
+            {
+                Aim(world, input, kp + SquadRules.Forward(GardenInputSystem.CameraYaw(world)) * 5f);
+                input.Tap(Keys.Space); _throwTimer = .35f;
+            }
+        }
+
+        /// <summary>Keys inside the nest panel (rows: carrier, golem, send squad in, close).</summary>
+        private void NestPanelScript(BotInput input, float time)
+        {
+            if (_menuTimer > 0f) return;
+            _menuTimer = .55f;
+            Keys[] first = { Keys.Right, Keys.Right, Keys.Enter, Keys.Down, Keys.Right, Keys.Enter, Keys.Down, Keys.Down, Keys.Enter };
+            Keys[] second = { Keys.Down, Keys.Down, Keys.Enter, Keys.Down, Keys.Enter };
+            var script = time < 14f ? first : second;
+            if (time >= 14f && _menuStep < first.Length + 100) { _menuStep = first.Length + 100; }
+            int i = time < 14f ? _menuStep : _menuStep - (first.Length + 100);
+            if (i < 0 || i >= script.Length) { input.Tap(Keys.Escape); return; }
+            input.Tap(script[i]);
+            _menuStep++;
+        }
+
+        /// <summary>Fairy loot: two carriers thrown at a glow spore leave it, then fairies lift it and the keeper walks home with them.</summary>
+        private void FairyTour(World world, float time, BotInput input, Vector3 kp, SquadLeaderComponent leader, int keeperId)
+        {
+            Entity spore = null; float best = float.MaxValue;
+            foreach (var e in world.Query<LootComponent>())
+            {
+                var shape = world.GetComponent<LootComponent>(e).Shape;
+                if (shape != LootShape.Spore && shape != LootShape.Pollen) continue;
+                if (world.GetComponent<CarryableComponent>(e).Carriers > 0 && time > 7f) continue;
+                float d = SquadRules.DistanceXZ(world.GetComponent<Transform3DComponent>(e).Position, kp);
+                if (d < best) { best = d; spore = e; }
+            }
+            int want = time < 4.5f ? (int)HelperKind.Carrier : (int)HelperKind.Fairy;
+            if (time < 14f && spore != null)
+            {
+                Aim(world, input, world.GetComponent<Transform3DComponent>(spore).Position);
+                if (leader.SelectedKind != want) { if (_swapTimer <= 0f) { input.Tap(Keys.R); _swapTimer = .3f; } return; }
+                if (time > 1.8f && _throwTimer <= 0f && (time < 3.5f || time > 5f)) { input.Tap(Keys.Space); _throwTimer = time < 4.5f ? .7f : .4f; }
+                return;
+            }
+            // Walk home a little behind the fairies.
+            Walk(world, input, kp, GardenRules.NestPosition, 3f);
+            Aim(world, input, GardenRules.NestPosition);
+        }
+
+        /// <summary>The sprinkler puzzle: golems onto the valve, then carriers take the nozzle to the hook; walk over the hose.</summary>
+        private void HoseTour(World world, float time, BotInput input, Vector3 kp, SquadLeaderComponent leader)
+        {
+            var valve = GardenMap.SprinklerValve;
+            var hose = TerrainGround.For(world)?.Deck(GardenMap.HoseDeck);
+            Entity nozzle = null;
+            foreach (var e in world.Query<LootComponent>())
+                if (world.GetComponent<LootComponent>(e).Shape == LootShape.Nozzle) nozzle = e;
+            if (time < 6f)
+            {
+                Aim(world, input, valve);
+                if (leader.SelectedKind != (int)HelperKind.Golem) { if (_swapTimer <= 0f) { input.Tap(Keys.R); _swapTimer = .3f; } return; }
+                if (time > 2f && _throwTimer <= 0f && time < 4.2f) { input.Tap(Keys.Space); _throwTimer = .5f; }
+                return;
+            }
+            if (nozzle != null && time < 16f && world.GetComponent<CarryableComponent>(nozzle).Carriers < 4)
+            {
+                var np = world.GetComponent<Transform3DComponent>(nozzle).Position;
+                Aim(world, input, np);
+                if (SquadRules.DistanceXZ(kp, np) > 6f) { Walk(world, input, kp, np, 5.5f); return; }
+                if (leader.SelectedKind != (int)HelperKind.Carrier) { if (_swapTimer <= 0f) { input.Tap(Keys.R); _swapTimer = .3f; } return; }
+                if (_throwTimer <= 0f) { input.Tap(Keys.Space); _throwTimer = .35f; }
+                return;
+            }
+            var goal = hose != null && hose.Enabled ? new Vector3(GardenMap.Island.X, 0f, GardenMap.Island.Y) : GardenMap.HoseHook + new Vector3(-2.5f, 0f, -1f);
+            if (hose != null && hose.Enabled && kp.X < GardenMap.HoseMin.X) goal = new Vector3(GardenMap.HoseMin.X - .5f, 0f, (GardenMap.HoseMin.Y + GardenMap.HoseMax.Y) / 2f);
+            if (hose != null && hose.Enabled && kp.X >= GardenMap.HoseMin.X - 1f) goal = new Vector3(GardenMap.Island.X, 0f, (GardenMap.HoseMin.Y + GardenMap.HoseMax.Y) / 2f);
+            Walk(world, input, kp, goal, 1f);
+            Aim(world, input, goal);
+        }
+
         /// <summary>Stand still and show the camera: turn, zoom stops, swing behind, lock on to the nearest creature.</summary>
         private void CameraTour(World world, float time, BotInput input, Vector3 kp)
         {
@@ -284,7 +401,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
                 input.MousePosition = Vector2.Clamp(screen, new Vector2(8f, 8f), new Vector2(1272f, 712f));
         }
 
-        private static bool Trace = false;
+        private static bool Trace = Environment.GetEnvironmentVariable("GARDEN_WALK_TRACE") != null;
 
         private static void Walk(World world, BotInput input, Vector3 from, Vector3 to, float stopAt)
         {

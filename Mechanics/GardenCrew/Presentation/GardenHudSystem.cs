@@ -186,7 +186,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                     Fill(new Rectangle(0, 0, 1280, 720), Color.Black * .55f);
                     DrawMenu(_session.ActiveMenu, 150);
                     break;
-                case GardenScreen.NestPanel: DrawPlay(world); DrawNestPanel(world); break;
+                case GardenScreen.NestPanel: DrawPlayUnderPanel(world); DrawNestPanel(world); break;
                 case GardenScreen.Map: DrawMap(world); break;
                 case GardenScreen.DaySummary: DrawSummary(world); break;
                 case GardenScreen.Win: DrawWin(world); break;
@@ -246,6 +246,14 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
             if (hintsOnly) DrawHints(world);
             DrawBanners();
             DrawTutorial(world);
+        }
+
+        /// <summary>The play HUD behind a panel: no banners or hints on top of it.</summary>
+        private void DrawPlayUnderPanel(World world)
+        {
+            DrawClock(world);
+            DrawGoal();
+            DrawSquad(world);
         }
 
         private void DrawClock(World world)
@@ -585,7 +593,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Presentation
                 ? (Input.InputDeviceTracker.IsGamepad ? "D-PAD RIGHT  CALL OUT 1      LEFT  SEND IN 1      A  CALL OUT 10      B  CLOSE"
                                                       : "RIGHT  CALL OUT 1      LEFT  SEND IN 1      ENTER  CALL OUT 10      ESC  CLOSE")
                 : $"{GardenControls.ConfirmLabel}  SELECT      {GardenControls.BackLabel}  CLOSE";
-            var hb = new Rectangle(640 - 380, r.Bottom + 10, 760, 34);
+            var hb = new Rectangle(r.X, r.Bottom + 10, r.Width, 34);
             Box(hb, Panel);
             TextCentered(hint, 640, hb.Y + 6, Ink, .66f);
         }

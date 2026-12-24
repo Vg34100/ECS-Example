@@ -53,6 +53,9 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
         /// <summary>Lock-on reach (meters from the keeper) and how far the view leans toward the locked creature.</summary>
         public const float LockOnRange = 14f;
         /// <summary>Aim assist: a throw snaps to a target whose body edge is this close to the cursor (mouse / pad stick).</summary>
+        /// <summary>Locked targets nearer than this don't swing the camera (round 4: a mite at your feet spun the view).</summary>
+        public const float LockNoSwingDistance = 4f;
+
         public const float AimAssistRadius = 1.3f, AimAssistRadiusPad = 2.2f;
         public const float CameraClearance = .9f;
 
@@ -66,6 +69,7 @@ namespace ECS_Base.Mechanics.GardenCrew.Data
             rig.GroundClearance = CameraClearance;
             rig.LockFraming = .45f;
             rig.LockYawFollow = 1.6f;
+            rig.LockYawMinDistance = LockNoSwingDistance;
             rig.LockZoomPerMeter = .3f;
             rig.AutoFollowRate = CameraFollowRate;
             rig.AutoFollowDelay = CameraFollowDelay;

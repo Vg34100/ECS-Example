@@ -27,6 +27,30 @@ namespace ECS_Base.Mechanics.GardenCrew.Playtest
 
         public static bool Lineup;
 
+        /// <summary>
+        /// The aim stage (scenario <c>lab:aim</c>): a mite right in front of the keeper (closer than a ground cursor could
+        /// reach behind it), a seed to the left, an acorn to the right, a snap bulb further on. The aim bot locks on and
+        /// cycles through them, throwing at each.
+        /// </summary>
+        public static void SpawnAim(World world, Entity keeper, float cameraYaw)
+        {
+            Jobs.Clear();
+            var kp = world.GetComponent<Transform3DComponent>(keeper).Position;
+            var fwd = SquadRules.Forward(cameraYaw);
+            var right = new Vector3(-fwd.Z, 0f, fwd.X);
+            foreach (var c in new List<Entity>(world.Query<CreatureComponent>()))
+                if (SquadRules.DistanceXZ(world.GetComponent<Transform3DComponent>(c).Position, kp) < 30f) world.RemoveEntity(c);
+            Vector3 At(float along, float depth) { var p = kp + fwd * depth + right * along; p.Y = TerrainGround.Height(world, p); return p; }
+            var mite = GardenCreatures.Spawn(world, CreatureKind.Mite, At(1.3f, 2f));
+            var seed = GardenLayout.SpawnLoot(world, At(-3.2f, 4f), LootShape.Seed, 1, 1f);
+            var acorn = GardenLayout.SpawnLoot(world, At(3.6f, 6f), LootShape.Acorn, 10, 4f);
+            var bulb = GardenCreatures.Spawn(world, CreatureKind.SnapBulb, At(-.5f, 9.5f));
+            Jobs.Add((HelperKind.Carrier, mite.Id));
+            Jobs.Add((HelperKind.Carrier, seed.Id));
+            Jobs.Add((HelperKind.Carrier, acorn.Id));
+            Jobs.Add((HelperKind.Carrier, bulb.Id));
+        }
+
         public static void Spawn(World world, GardenProgress progress, Entity keeper, float cameraYaw)
         {
             Jobs.Clear();

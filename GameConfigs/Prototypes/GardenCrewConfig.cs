@@ -161,6 +161,12 @@ namespace ECS_Base.GameConfigs.Prototypes
                             world.AddComponent(ce, clock);
                         }
                     if (sc.KeeperAt.HasValue && built.Keeper != null) MoveKeeperAndSquad(world, built.Keeper, sc.KeeperAt.Value);
+                    if (sc.Lab == "aim" && built.Keeper != null)
+                    {
+                        GardenLab.SpawnAim(world, built.Keeper, sc.CameraYaw ?? 0f);
+                        _session.Banners.Clear();
+                        _session.QuietBanners = new System.Collections.Generic.HashSet<string>();
+                    }
                     if ((sc.Lab == "helpers" || sc.Lab == "lineup") && built.Keeper != null)
                     {
                         GardenLab.Lineup = sc.Lab == "lineup";
