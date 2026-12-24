@@ -36,7 +36,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
     }
 
     /// <summary>Overlays that own input and stop gameplay.</summary>
-    public enum PipOverlay : byte { None, Pause, Settings, Controls, Results, Shop, Confirm, Credits }
+    public enum PipOverlay : byte { None, Pause, Settings, Controls, Results, Shop, Confirm, Credits, Inn }
 
     public enum PipLevelPhase : byte { Intro, Playing, Clearing, Done }
 
@@ -67,6 +67,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public int PowerUps;
         /// <summary>Bonus room: seconds left (0 = no timer).</summary>
         public float TimeLimit;
+        /// <summary>Badge index a trial paid on this clear, or -1.</summary>
+        public int BadgeEarned = -1;
 
         public int SunstonesNow => SunstonesThisRun | SunstonesBefore;
     }
@@ -83,6 +85,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         private readonly List<PipInput> _extraInputs = new List<PipInput>();
         /// <summary>Mote's (and the NPCs') speech bubble.</summary>
         public PipBarker Barks;
+        /// <summary>The world map system (set by it; null before the map screen exists).</summary>
+        public PipMapSystem Map;
         public IPipHost Host;
         public PipScreen Screen;
         public PipLevelState Level;
@@ -196,6 +200,11 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public PipPower Power;
         /// <summary>Map footage: start on this map spot (at:home).</summary>
         public string MapAt;
+        /// <summary>Footage: the map spot the bot walks to (<c>goto:id</c>).</summary>
+        public string MapTarget;
+        /// <summary>Footage: seeds bridge bought, decorations owned (<c>bridge</c>, <c>decor:N</c> mask).</summary>
+        public bool Bridge;
+        public int Decor;
         /// <summary>Levels marked cleared (cleared:1-1+1-2) and levels whose secret exit was used (secrets:1-2+1-4).</summary>
         public List<string> Cleared = new List<string>(), Secrets = new List<string>();
 
@@ -227,6 +236,9 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     case "quiet": s.Quiet = true; break;
                     case "power": s.Power = value switch { "cape" => PipPower.Cape, "burr" => PipPower.Burr, "helm" => PipPower.Helm, "firefly" => PipPower.Firefly, _ => PipPower.None }; break;
                     case "mapat": s.MapAt = value; s.Screen ??= "map"; s.SkipTitle = true; break;
+                    case "goto": s.MapTarget = value; break;
+                    case "bridge": s.Bridge = true; break;
+                    case "decor": int.TryParse(value, out s.Decor); break;
                 }
             }
             return s;

@@ -165,7 +165,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             world.AddComponent(hero, PipTuning.Pound);
             world.AddComponent(hero, new PositionComponent { Value = new Vector2(spawnPixel.X, spawnPixel.Y) });
             world.AddComponent(hero, new ColliderComponent(new Rectangle(0, 0, PipTuning.HeroWidth, PipTuning.HeroHeight), ColliderComponent.ColliderType.Dynamic));
-            int maxHealth = PipBadges.MaxHealth(ctx.Save.BadgesEquipped);
+            int maxHealth = def.Hearts > 0 ? def.Hearts : PipBadges.MaxHealth(ctx.Save.BadgesEquipped);
+            level.TimeLimit = def.TimeLimit;
             world.AddComponent(hero, new StatsComponent(maxHealth) { InvulnerableOverride = ctx.Scenario.Invincible });
             world.AddComponent(hero, new PipHeroComponent { PreviousBottom = spawnPixel.Y + PipTuning.HeroHeight });
             world.AddComponent(hero, new RespawnPointComponent(new Vector2(spawnPixel.X, spawnPixel.Y), startOrder));
@@ -191,7 +192,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             var mote = world.CreateEntity();
             world.AddComponent(mote, new PipPartnerComponent { Slot = 0, Partner = PipPartners.Mote.Id, OwnerSlot = 0 });
             var heroCenter = new Vector2(spawnPixel.X + PipTuning.HeroWidth / 2f, spawnPixel.Y + PipTuning.HeroHeight / 2f);
-            world.AddComponent(mote, new CompanionComponent(heroCenter + new Vector2(-12, -10), PipTuning.MoteRange, PipTuning.MoteThrowSpeed, PipTuning.MoteReturnSpeed, new Vector2(-12, -12)));
+            world.AddComponent(mote, new CompanionComponent(heroCenter + new Vector2(-12, -10), PipBadges.Resolve(ctx.Save.BadgesEquipped, PipBadges.Toss, PipTuning.MoteRange), PipTuning.MoteThrowSpeed, PipTuning.MoteReturnSpeed, new Vector2(-12, -12)));
             world.AddComponent(mote, new CompanionIntentComponent());
             world.AddComponent(mote, new PositionComponent { Value = heroCenter });
             world.AddComponent(mote, new LightSourceComponent(PipTuning.MoteLight, 1f, 0.5f));

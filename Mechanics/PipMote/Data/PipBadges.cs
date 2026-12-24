@@ -15,6 +15,8 @@ namespace ECS_Base.Mechanics.PipMote.Data
         /// <summary>Badge points it uses when worn.</summary>
         public int Points;
         public ModifierDefinition Effect;
+        /// <summary>Set for badges earned in a trial instead of bought (the trial's level id).</summary>
+        public string EarnedIn;
     }
 
     /// <summary>
@@ -24,6 +26,8 @@ namespace ECS_Base.Mechanics.PipMote.Data
     public static class PipBadges
     {
         public const string Jump = "jump", Run = "run", Glide = "glide", Health = "health", AirJumps = "airjumps";
+        public const string Sense = "sense", Keepsake = "keepsake", Toss = "toss", Magnet = "magnet";
+        public const int SunstoneSense = 5, KeepsakeBadge = 6, LongToss = 7, SeedMagnet = 8;
         public const int MaxPoints = 3;
 
         public static readonly PipBadge[] All =
@@ -38,7 +42,18 @@ namespace ECS_Base.Mechanics.PipMote.Data
                 Effect = new ModifierDefinition("hide", StatModifier.Add(Health, 1f)) },
             new PipBadge { Index = 4, Name = "DOUBLE HOP", Text = "Jump once more in the air.", Price = 180, Points = 2,
                 Effect = new ModifierDefinition("hop", StatModifier.Add(AirJumps, 1f)) },
+            // Round 4: earned in the four trials, not sold.
+            new PipBadge { Index = 5, Name = "SUNSTONE SENSE", Text = "Mote hums from far away when a sunstone is near.", Points = 1, EarnedIn = "C-1",
+                Effect = new ModifierDefinition("sense", StatModifier.Multiply(Sense, 2.5f)) },
+            new PipBadge { Index = 6, Name = "KEEPSAKE", Text = "Power-ups take one more hit before they drop.", Points = 1, EarnedIn = "C-2",
+                Effect = new ModifierDefinition("keepsake", StatModifier.Add(Keepsake, 1f)) },
+            new PipBadge { Index = 7, Name = "LONG TOSS", Text = "Mote flies farther.", Points = 1, EarnedIn = "C-3",
+                Effect = new ModifierDefinition("toss", StatModifier.Multiply(Toss, 1.4f)) },
+            new PipBadge { Index = 8, Name = "SEED MAGNET", Text = "Seeds nearby fly to you.", Points = 1, EarnedIn = "C-4",
+                Effect = new ModifierDefinition("magnet", StatModifier.Add(Magnet, 56f)) },
         };
+
+        public static bool Wears(int equippedMask, int index) => ModifierFlags.Has(equippedMask, index);
 
         private static readonly List<ModifierDefinition> Catalog = BuildCatalog();
         private static List<ModifierDefinition> BuildCatalog()

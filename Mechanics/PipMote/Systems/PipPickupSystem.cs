@@ -25,6 +25,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             var heroBox = haveHero ? body.Bounds : Rectangle.Empty;
             heroBox.Inflate(2, 2);
             var grid = level.Map.Grid();
+            float magnet = PipBadges.Resolve(_ctx.Save.BadgesEquipped, PipBadges.Magnet, 0f);
 
             foreach (var e in world.Query<PipPickupComponent>().ToList())
             {
@@ -44,6 +45,13 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 {
                     p.Expire -= deltaTime;
                     if (p.Expire <= 0f) { PipWorld.Burst(world, p.Position, new Color(230, 230, 230), 8, 50f, 0.4f, -20f); world.RemoveEntity(e); continue; }
+                }
+                // SEED MAGNET: loose seeds drift to Pip.
+                if (magnet > 0f && live && p.Kind == PipPickupKind.Seed && p.Velocity == Vector2.Zero)
+                {
+                    var to = heroBox.Center.ToVector2() - p.Position;
+                    float d = to.Length();
+                    if (d < magnet && d > 1f) p.Position += to / d * Math.Min(d, 220f * deltaTime);
                 }
                 world.AddComponent(e, p);
                 if (!live || p.Life > 0f) continue;

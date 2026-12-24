@@ -84,6 +84,14 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             var h = world.GetComponent<PipHeroComponent>(hero);
             if (_ctx.Suspended(world) || deltaTime <= 0f) return;
             level.Time += deltaTime;
+            // Bonus rooms: the clock runs out, the room ends (seeds kept).
+            if (level.TimeLimit > 0f && level.Time >= level.TimeLimit && level.Phase == PipLevelPhase.Playing)
+            {
+                level.Phase = PipLevelPhase.Clearing;
+                level.PhaseTime = 0f;
+                _ctx.Audio.Play(PipSound.Clear);
+                PipWorld.Popup(world, body.Center + new Vector2(0, -30), "TIME!", new Color(255, 214, 100));
+            }
             h.HurtFlash = Math.Max(0f, h.HurtFlash - deltaTime);
             h.ThrowAnim = Math.Max(0f, h.ThrowAnim - deltaTime);
             h.Squash = MathHelper.Lerp(h.Squash, 0f, 1f - MathF.Exp(-PipJuice.SquashRecover * deltaTime));
@@ -150,6 +158,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     level.PhaseTime = 0f;
                     _ctx.Audio.Play(PipSound.Clear);
                     PipWorld.Burst(world, new Vector2(goal.Tile.X * 16 + 8, goal.Tile.Y * 16 - 8), new Color(255, 230, 120), 24, 140f, 0.8f, 120f);
+                    PipWorld.Confetti(world, new Vector2(goal.Tile.X * 16 + 8, goal.Tile.Y * 16 - 40), PipJuice.ClearConfetti);
+                    HitStop.SlowMotion(world, PipJuice.ClearSlowMo, PipJuice.ClearSlowScale);
                 }
             }
         }

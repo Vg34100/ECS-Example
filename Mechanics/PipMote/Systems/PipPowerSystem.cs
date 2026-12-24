@@ -23,7 +23,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             var h = world.GetComponent<PipHeroComponent>(hero);
             bool changed = h.Power != power;
             h.Power = power;
-            h.PowerHits = PipPowers.Info(power).Hits;
+            h.PowerHits = PipPowers.Info(power).Hits + (int)PipBadges.Resolve(ctx.Save.BadgesEquipped, PipBadges.Keepsake, 0f);
             h.PowerFlash = power == PipPower.None ? 0f : PipJuice.PowerFlash;
             world.AddComponent(hero, h);
             ApplyComponents(world, hero, power);

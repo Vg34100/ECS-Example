@@ -3,6 +3,7 @@ using ECS_Base.Mechanics.Camera.Systems;
 using ECS_Base.Mechanics.Companion.Components;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.PipMote.Components;
+using ECS_Base.Mechanics.PipMote.Data;
 using ECS_Base.Mechanics.SideScroller.Components;
 using Microsoft.Xna.Framework;
 
@@ -54,6 +55,30 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     Position = at, Velocity = new Vector2(MathF.Cos(a) * s, MathF.Sin(a) * s - speed * 0.3f),
                     Life = life * Rand(world, 0.7f, 1.1f), MaxLife = life, Color = color, Size = size, Gravity = gravity,
                 });
+            }
+        }
+
+        /// <summary>An even ring of sparks flying outward (no gravity): the pop when an enemy goes down.</summary>
+        public static void Ring(World world, Vector2 at, Color color, int count, float speed)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = MathHelper.TwoPi * i / count;
+                var e = world.CreateEntity();
+                world.AddComponent(e, new PipParticleComponent { Position = at, Velocity = new Vector2(MathF.Cos(a), MathF.Sin(a)) * speed, Life = 0.25f, MaxLife = 0.25f, Color = color, Size = 2f, Gravity = 0f });
+            }
+        }
+
+        /// <summary>Confetti in the level's colors raining from above the goal.</summary>
+        public static void Confetti(World world, Vector2 at, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var c = PipJuice.ConfettiColors[i % PipJuice.ConfettiColors.Length];
+                float a = -MathHelper.PiOver2 + Rand(world, -1.1f, 1.1f);
+                float sp = Rand(world, 120f, 280f);
+                var e = world.CreateEntity();
+                world.AddComponent(e, new PipParticleComponent { Position = at, Velocity = new Vector2(MathF.Cos(a), MathF.Sin(a)) * sp, Life = 1.4f, MaxLife = 1.4f, Color = c, Size = 3f, Gravity = 220f });
             }
         }
 

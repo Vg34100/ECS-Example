@@ -27,6 +27,8 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
 
         public static readonly Band Far = new Band(0.2f, 470, 95f, 85f, 1);
         public static readonly Band Near = new Band(0.4f, 540, 70f, 55f, 4);
+        /// <summary>Round 4: a third band between the two (trees / spires drawn on it per theme).</summary>
+        public static readonly Band Mid = new Band(0.3f, 505, 80f, 70f, 7);
 
         public static void Strips(in Band band, float cameraX, List<ParallaxSkyline.Strip> into)
         {

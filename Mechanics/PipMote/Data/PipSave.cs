@@ -23,7 +23,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
     public sealed class PipSaveData
     {
         public int Version { get; set; } = CurrentVersion;
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         public bool Started { get; set; }
         public Dictionary<string, PipLevelRecord> Levels { get; set; } = new Dictionary<string, PipLevelRecord>();
         public int Seeds { get; set; }
@@ -40,6 +40,10 @@ namespace ECS_Base.Mechanics.PipMote.Data
         public Dictionary<string, string[]> Bindings { get; set; } = new Dictionary<string, string[]>();
         /// <summary>Power-up picked at the Mossy Inn for the next level (a <see cref="PipPower"/> value, 0 = none).</summary>
         public int InnPower { get; set; }
+        /// <summary>The seed bridge across the river (a shortcut) has been paid for.</summary>
+        public bool SeedBridge { get; set; }
+        /// <summary>Garden decorations bought for Wren's house (bit = <see cref="PipOverworld.Decor"/> index).</summary>
+        public int Decor { get; set; }
 
         public PipLevelRecord Record(string id)
         {
@@ -78,6 +82,9 @@ namespace ECS_Base.Mechanics.PipMote.Data
         public static void Migrate(PipSaveData data)
         {
             if (data.Version >= CurrentVersion) return;
+            // v2 -> v3 (round 4): the map became a walkable field and levels grew a second half. Level ids are unchanged,
+            // so records and the map spot carry over; new fields (seed bridge, decorations, inn power) default to none.
+            // A save standing on a spot that no longer exists goes home.
             if (data.Version <= 1 && data.Levels.TryGetValue("1-7", out var old) && old.Cleared)
             {
                 var boss = data.Record(PipMapData.Boss);
@@ -86,6 +93,7 @@ namespace ECS_Base.Mechanics.PipMote.Data
                 old.Sunstones = 0; // the old boss level had none
                 if (data.MapNode == "1-7") data.MapNode = PipMapData.Boss;
             }
+            if (!string.IsNullOrEmpty(data.MapNode) && PipOverworld.SpotIndex(data.MapNode) < 0) data.MapNode = PipMapData.Home;
             data.Version = CurrentVersion;
         }
 

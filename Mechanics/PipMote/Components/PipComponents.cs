@@ -157,18 +157,6 @@ namespace ECS_Base.Mechanics.PipMote.Components
         public bool Flipped;
     }
 
-    public enum PipStoneState : byte { Hanging, Shaking, Falling, Gone }
-
-    /// <summary>A loose stone in the boss arena ceiling: a ground pound shakes the nearest one down; it dazes Thornback.</summary>
-    public struct PipCeilingStoneComponent
-    {
-        public Point Tile;
-        public PipStoneState State;
-        public float Timer;
-        public Vector2 Position;
-        public float VelocityY;
-    }
-
     public enum PipBossState : byte { Idle, Intro, WindUp, Charge, Dazed, Leap, Land, Spit, Hurt, Defeated }
 
     /// <summary>A small particle (dust, sparks, leaves, seeds).</summary>

@@ -69,7 +69,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             foreach (var e in world.Query<PipPickupComponent>())
             {
                 var p = world.GetComponent<PipPickupComponent>(e);
-                if (p.Kind == PipPickupKind.Sunstone && !p.Found && Vector2.Distance(p.Position, c) < 96f) { barks.Say(PipBarks.NearSunstone); return; }
+                if (p.Kind == PipPickupKind.Sunstone && !p.Found && Vector2.Distance(p.Position, c) < PipBadges.Resolve(_ctx.Save.BadgesEquipped, PipBadges.Sense, 96f)) { barks.Say(PipBarks.NearSunstone); return; }
             }
             // Tiles near Pip (5 tiles across, 3 up and down).
             int cx = (int)(c.X / 16), cy = (int)(c.Y / 16);
