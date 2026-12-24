@@ -115,7 +115,9 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                         s.Rect(f.X - 30, f.Y - 8, 12, 8, new Color(110, 80, 60));
                         s.Circ(f + new Vector2(-24, -10), 3f, new Color(110, 110, 120));
                         break;
-                    case '4': s.Rect(f.X + 10, f.Y - 6, 8, 6, new Color(120, 90, 70)); break;
+                    case '4': Stall(s, f + new Vector2(30, 0), HikeStallKind.FishingGear, time, lamps); break;
+                    case '0': Stall(s, f, HikeStallKind.Maps, time, lamps); break;
+                    case '&': Stall(s, f, HikeStallKind.Hats, time, lamps); break;
                     case 'a':
                         // The bell post (empty until the bell is back).
                         s.Rect(f.X + 18, f.Y - 40, 3, 40, new Color(110, 80, 56)); s.Rect(f.X + 8, f.Y - 40, 22, 3, new Color(110, 80, 56));

@@ -76,7 +76,7 @@ namespace ECS_Base.Mechanics.Hike.Data
                         Owned = p => p.Has(HikeFlags.CompassBought), Give = p => p.Set(HikeFlags.CompassBought) },
                     new HikeWare { Id = "caches", Name = "CACHE MAP", Text = "Marks the hidden coin caches.", Price = HikeTuning.CacheMapPrice,
                         Owned = p => p.Has(CacheMapFlag), Give = p => p.Set(CacheMapFlag) },
-                    new HikeWare { Id = "trails", Name = "TRAIL MAP", Text = "Marks cairns and lookouts.", Price = HikeTuning.TrailMapPrice,
+                    new HikeWare { Id = "trails", Name = "TRAIL MAP", Text = "Marks cairns, lookouts and, at night, moonpetals.", Price = HikeTuning.TrailMapPrice,
                         Owned = p => p.Has(TrailMapFlag), Give = p => p.Set(TrailMapFlag) },
                     new HikeWare { Id = "fishchart", Name = "FISH CHART", Text = "Marks the fishing spots.", Price = HikeTuning.FishChartPrice,
                         Owned = p => p.Has(FishChartFlag), Give = p => p.Set(FishChartFlag) },

@@ -11,7 +11,7 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.Hike.Playtest
 {
     /// <summary>Footage and test helpers: warp, give gear/seeds/coins, skip the tutorial. Never used by normal play.</summary>
-    public static class HikeCheats
+    public static partial class HikeCheats
     {
         /// <summary>
         /// Named warp spots: every spot of <see cref="HikeWorldMap.Spots"/> (NPC names put you one tile beside them, in
@@ -174,6 +174,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     case "timescale": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.TimeScale); break;
                     case "lineup": s.Lineup = value == string.Empty ? "creatures" : value; s.SkipTitle = true; break;
                     case "zoom": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.Zoom); break;
+                    case "fishspot": case "journal": case "fishlog": case "journaldemo": s.ParseRound4Ui(key, value); break;
                 }
             }
             return s;
@@ -197,6 +198,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             if (TimeScale != 1f) game.DayLengthScale = TimeScale;
             if (Zoom > 0f) game.ZoomHold = Zoom;
             if (Lineup != null) HikeLineup.Build(world, game, Lineup);
+            ApplyRound4Ui(world, game);
         }
     }
 }

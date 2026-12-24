@@ -15,7 +15,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
 
         // ------------------------------------------------------------------ hero
 
-        public static void Hero(HikeShapes s, SideScrollerBodyComponent body, SideMoveStateComponent motor, HikePlayerComponent hero, HikeGear gear, float time)
+        public static void Hero(HikeShapes s, SideScrollerBodyComponent body, SideMoveStateComponent motor, HikePlayerComponent hero, HikeGear gear, float time, string hat = null)
         {
             if (hero.Invulnerable > 0f && (int)(time * 12f) % 2 == 0) return;
             var f = body.Feet();
@@ -70,6 +70,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 s.Circ(head + new Vector2(-2f, -4.4f), 1.6f, new Color(120, 200, 240));
                 s.Circ(head + new Vector2(2f, -4.4f), 1.6f, new Color(120, 200, 240));
             }
+            if (!string.IsNullOrEmpty(hat)) Hat(s, head, face, hat);
 
             // Scarf with a fluttering tail.
             var neck = origin + new Vector2(0f, -12.5f * sy);

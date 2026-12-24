@@ -349,7 +349,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
         }
 
         /// <summary>What [TALK] would do right now (for the prompt and the press).</summary>
-        public enum TargetKind { None, Npc, Campfire, Sign, Lookout }
+        public enum TargetKind { None, Npc, Campfire, Sign, Lookout, Fish }
 
         public static (TargetKind kind, int npc, HikeMarkerSpot spot, Vector2 at) FindTarget(World world, HikeGame game, Vector2 center)
         {
@@ -364,12 +364,12 @@ namespace ECS_Base.Mechanics.Hike.Systems
             }
             foreach (var spot in game.Terrain.Markers)
             {
-                if (spot.Kind != HikeMarker.Bench && spot.Kind != HikeMarker.Sign && spot.Kind != HikeMarker.Lookout) continue;
+                if (spot.Kind != HikeMarker.Bench && spot.Kind != HikeMarker.Sign && spot.Kind != HikeMarker.Lookout && spot.Kind != HikeMarker.FishingSpot) continue;
                 float d = Vector2.Distance(spot.Foot - new Vector2(0, 10), center);
                 if (d < HikeTuning.CampfireRange && d < best)
                 {
                     best = d;
-                    var kind = spot.Kind switch { HikeMarker.Bench => TargetKind.Campfire, HikeMarker.Lookout => TargetKind.Lookout, _ => TargetKind.Sign };
+                    var kind = spot.Kind switch { HikeMarker.Bench => TargetKind.Campfire, HikeMarker.Lookout => TargetKind.Lookout, HikeMarker.FishingSpot => TargetKind.Fish, _ => TargetKind.Sign };
                     result = (kind, 0, spot, spot.Foot);
                 }
             }
@@ -402,6 +402,9 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     break;
                 case TargetKind.Lookout:
                     SitAtLookout(world, game, target.spot);
+                    break;
+                case TargetKind.Fish:
+                    TryFishAt(world, game, target.spot);
                     break;
             }
         }

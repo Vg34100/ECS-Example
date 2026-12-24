@@ -6,7 +6,6 @@ using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Hike.Components;
 using ECS_Base.Mechanics.Hike.Data;
 using ECS_Base.Mechanics.Input;
-using ECS_Base.Mechanics.Minigames.Data;
 using ECS_Base.Mechanics.SideScroller.Components;
 using ECS_Base.Mechanics.SideScroller.Systems;
 using ECS_Base.Mechanics.Stats.Components;
@@ -42,7 +41,9 @@ namespace ECS_Base.Mechanics.Hike.Systems
                     game.Progress.PlayTime += dt;
                     if (game.Pressed(HikeControls.Pause)) { game.SetMode(HikeMode.Pause); game.Sounds.Play(HikeSound.Ui); }
                     else if (game.Pressed(HikeControls.Map)) OpenMap(game);
+                    else if (game.Pressed(HikeControls.Journal)) OpenJournal(game, HikeMode.Play);
                     break;
+                case HikeMode.Journal: Journal(game); break;
                 case HikeMode.Pause: Pause(game); break;
                 case HikeMode.Map: Map(world, game); break;
                 case HikeMode.Settings: Settings(game); break;
@@ -97,7 +98,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             }
         }
 
-        public static readonly string[] PauseItems = { "RESUME", "MAP", "RETURN TO CAMPFIRE", "SETTINGS", "QUIT TO TITLE" };
+        public static readonly string[] PauseItems = { "RESUME", "JOURNAL", "MAP", "RETURN TO CAMPFIRE", "SETTINGS", "QUIT TO TITLE" };
 
         private void Pause(HikeGame game)
         {
@@ -108,6 +109,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             switch (PauseItems[game.MenuIndex])
             {
                 case "RESUME": game.SetMode(HikeMode.Play); break;
+                case "JOURNAL": OpenJournal(game, HikeMode.Pause); break;
                 case "MAP": OpenMap(game); break;
                 case "RETURN TO CAMPFIRE": ReturnToCampfire(game.World, game); break;
                 case "SETTINGS": game.SettingsReturn = HikeMode.Pause; game.SetMode(HikeMode.Settings); break;
@@ -356,68 +358,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
             else game.Sounds.Play(HikeSound.Lose, .6f);
         }
 
-        // ------------------------------------------------------------------ fishing
-
-        public static void StartFishing(HikeGame game)
-        {
-            game.SetMode(HikeMode.Fishing);
-            game.FishPhase = 0;
-            game.FishTimer = 1.2f + (float)WorldRandom.Get(game.World).NextDouble() * 1.3f;
-            game.FishResult = null;
-        }
-
-        /// <summary>Zone width for the next fish: shrinks as you catch more.</summary>
-        public static float FishZone(int caught) => Math.Max(.1f, .26f - caught * .04f);
-
-        private void Fishing(World world, HikeGame game, float dt)
-        {
-            if (game.MenuBack) { game.SetMode(HikeMode.Play); game.Save(); return; }
-            bool press = game.Pressed(HikeControls.Jump) || game.Pressed(HikeControls.Talk) || game.PadPressed(Microsoft.Xna.Framework.Input.Buttons.A);
-            switch (game.FishPhase)
-            {
-                case 0: // waiting for a bite
-                    game.FishTimer -= dt;
-                    if (game.FishTimer <= 0f)
-                    {
-                        game.FishPhase = 1;
-                        var rng = WorldRandom.Get(world);
-                        game.Needle.Reset(.25f + (float)rng.NextDouble() * .5f, FishZone(game.Progress.FishCaught), 1.1f + game.Progress.FishCaught * .1f);
-                        game.Sounds.Play(HikeSound.Fish);
-                    }
-                    break;
-                case 1:
-                    game.Needle.Update(dt);
-                    if (!press) break;
-                    bool caught = game.Needle.InZone;
-                    game.FishPhase = 2;
-                    game.FishTimer = 1.6f;
-                    if (caught)
-                    {
-                        game.Progress.FishCaught++;
-                        game.FishThisSession++;
-                        bool paid = game.Progress.Has(HikeFlags.FishingDone);
-                        if (paid) game.Progress.Coins += HikeTuning.FishCoins;
-                        game.FishResult = paid ? $"CAUGHT ONE. +{HikeTuning.FishCoins} COINS" : $"CAUGHT ONE ({Math.Min(game.Progress.FishCaught, HikeTuning.FishNeeded)} OF {HikeTuning.FishNeeded})";
-                        game.Sounds.Play(HikeSound.Win);
-                    }
-                    else
-                    {
-                        game.FishResult = "IT GOT AWAY";
-                        game.Sounds.Play(HikeSound.Lose);
-                    }
-                    break;
-                case 2:
-                    game.FishTimer -= dt;
-                    if (game.FishTimer > 0f) break;
-                    if (!game.Progress.Has(HikeFlags.FishingDone) && game.Progress.FishCaught >= HikeTuning.FishNeeded)
-                    {
-                        game.Save();
-                        OpenTalk(world, game, 4); // Ferris hands over the goggles
-                    }
-                    else StartFishing(game);
-                    break;
-            }
-        }
+        // Fishing: HikeFlowSystem.Fishing.cs. Journal: HikeFlowSystem.Journal.cs.
 
         // ------------------------------------------------------------------ music
 

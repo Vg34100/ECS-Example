@@ -62,6 +62,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     if (game.Mode == HikeMode.Map) Map(world, game);
                     if (game.Mode == HikeMode.Settings) Settings(game);
                     if (game.Mode == HikeMode.Controls) Controls(game);
+                    if (game.Mode == HikeMode.Journal) Journal(world, game);
                     break;
             }
             if (game.Mode == HikeMode.Settings && game.SettingsReturn == HikeMode.Title) { }
@@ -180,6 +181,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                         HikePlayerSystem.TargetKind.Npc => "TALK",
                         HikePlayerSystem.TargetKind.Campfire => "REST",
                         HikePlayerSystem.TargetKind.Lookout => "SIT",
+                        HikePlayerSystem.TargetKind.Fish => "FISH",
                         _ => "READ",
                     };
                     float lift = target.kind == HikePlayerSystem.TargetKind.Npc ? (HikeContent.Npc(target.npc)?.Height ?? 20) + 14 : 30;
@@ -187,7 +189,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 }
             }
             // Menus that cover the screen hide everything anchored to the world (it showed through behind their titles).
-            bool covered = game.Mode is HikeMode.Shop or HikeMode.Map or HikeMode.Pause or HikeMode.Settings or HikeMode.Controls or HikeMode.Campfire;
+            bool covered = game.Mode is HikeMode.Shop or HikeMode.Map or HikeMode.Pause or HikeMode.Settings or HikeMode.Controls or HikeMode.Campfire or HikeMode.Journal;
 
             // Over NPCs: a name tag when you're near (so they read from a distance), "!" when they have something for you.
             foreach (var e in world.Query<HikeNpcComponent>())
@@ -442,28 +444,6 @@ namespace ECS_Base.Mechanics.Hike.Presentation
             Footer(game, Hint(game, "W S  CHOOSE    ENTER  BUY    ESC  LEAVE", "D-PAD  CHOOSE    A  BUY    B  LEAVE"));
         }
 
-        private void Fishing(HikeGame game)
-        {
-            Box(390, 470, 500, 150);
-            Write("FISHING", 410, 480, 1.4f, Accent);
-            Write($"CAUGHT {game.Progress.FishCaught}", 870, 482, 1.1f, Text, 1f);
-            float x = 420, y = 540, w = 440, h = 26;
-            if (game.FishPhase == 0)
-            {
-                string dots = new string('.', 1 + (int)(game.ModeTime * 2f) % 3);
-                Write("WAITING FOR A BITE" + dots, 640, 545, 1.3f, Text, .5f);
-            }
-            else
-            {
-                _s.Rect(x, y, w, h, new Color(50, 60, 76));
-                _s.Rect(x + game.Needle.ZoneStart * w, y, (game.Needle.ZoneEnd - game.Needle.ZoneStart) * w, h, new Color(90, 190, 110));
-                _s.Rect(x + game.Needle.Position * w - 2, y - 6, 4, h + 12, Text);
-                if (game.FishPhase == 1) Write("A BITE. PRESS " + game.Controls.Prompt(HikeControls.Jump) + " IN THE GREEN", 640, 576, 1.1f, Accent, .5f);
-                else Write(game.FishResult, 640, 576, 1.2f, game.FishResult == "IT GOT AWAY" ? new Color(230, 140, 120) : Good, .5f);
-            }
-            Footer(game, Hint(game, "ESC  STOP FISHING", "B  STOP FISHING"));
-        }
-
         // ------------------------------------------------------------------ map
 
         private void Map(World world, HikeGame game)
@@ -528,12 +508,21 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     case HikeMarker.Bell:
                         if (p.Has(HikeFlags.BellAsked) && !p.Has(HikeFlags.BellCarried) && !p.Has(HikeFlags.BellDelivered)) Pin(at, "BELL");
                         break;
+                    case HikeMarker.Cache:
+                        if (p.Has(HikeShops.CacheMapFlag) && !p.Collected.Contains(spot.Id)) _s.Rect(at.X - 3, at.Y - 3, 6, 6, new Color(240, 190, 70));
+                        break;
+                    case HikeMarker.FishingSpot:
+                        if (seen || p.Has(HikeShops.FishChartFlag)) _s.Circ(at, 3.5f, new Color(110, 190, 255));
+                        break;
+                    case HikeMarker.Moonpetal:
+                        if (game.IsNight && !p.Collected.Contains(spot.Id) && (seen || p.Has(HikeShops.TrailMapFlag))) _s.Circ(at, 3f, new Color(180, 205, 255));
+                        break;
                     case HikeMarker.Cairn:
-                        if (!seen) break;
+                        if (!seen && !p.Has(HikeShops.TrailMapFlag)) break;
                         _s.Tri(at + new Vector2(0, 4), 7f, 8f, p.Collected.Contains(spot.Id) ? new Color(250, 220, 120) : new Color(190, 186, 176));
                         break;
                     case HikeMarker.Lookout:
-                        if (!seen) break;
+                        if (!seen && !p.Has(HikeShops.TrailMapFlag)) break;
                         _s.Rect(at.X - 4, at.Y, 8, 2.5f, p.Collected.Contains(spot.Id) ? new Color(250, 220, 120) : new Color(190, 150, 110));
                         break;
                     case HikeMarker.Landmark:

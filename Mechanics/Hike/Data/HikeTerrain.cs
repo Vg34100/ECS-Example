@@ -25,6 +25,8 @@ namespace ECS_Base.Mechanics.Hike.Data
         Checkpoint,
         // Round 4 (creatures helper): enemies, then obstacles (chars in HikeLegend.Round4Marker).
         Swift, PillBug, WallSnail, Bat, Jelly, Wisp, Icicle, CrumbleLedge, LogRoller, GustVent, PuffMushroom,
+        // Round 4 (fishing helper).
+        FishingSpot,
     }
 
     public readonly struct HikeMarkerSpot
@@ -100,6 +102,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             'F' => HikeMarker.RaceFinish,
             'T' => HikeMarker.Summit,
             'i' => HikeMarker.Sign,
+            'g' => HikeMarker.FishingSpot,
             _ => Round4Marker(c),
         };
 
