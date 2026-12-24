@@ -268,7 +268,7 @@ namespace ECS_Base.Mechanics.Hike.Data
 
                 case 4: // FERRIS, fisher: fishing minigame, goggles after three fish
                     if (p.Has(HikeFlags.FishingDone))
-                        return new HikeTalk { Lines = new[] { "Fancy another round? I'll pay 5 coins a fish." }, Apply = Meet, Then = HikeTalkAction.StartFishing };
+                        return new HikeTalk { Lines = new[] { "Fancy another round? I'll buy whatever you catch. Big ones pay more." }, Apply = Meet, Then = HikeTalkAction.StartFishing };
                     if (p.FishCaught >= HikeTuning.FishNeeded)
                         return new HikeTalk
                         {
@@ -287,8 +287,15 @@ namespace ECS_Base.Mechanics.Hike.Data
                         HasNews = !met,
                         Lines = met
                             ? new[] { $"You've caught {p.FishCaught} of {HikeTuning.FishNeeded}. Ready for another cast?" }
-                            : new[] { "Fish are biting off the dock today. Catch three and I'll give you something useful.", "Press {Jump} when the needle is in the green." },
+                            : new[]
+                            {
+                                "Fish are biting off the dock today. Catch three and I'll give you something useful.",
+                                "Here, borrow a rod. Aim with {Up} and {Down}, hold {Jump} and let go to cast.",
+                                "When the float goes right under, press {Jump}. Hold it to reel, and ease off when the fish pulls.",
+                                "There are good spots all over the island. Look for the little posts by the water.",
+                            },
                         Apply = Meet,
+                        Toast = met ? null : "GOT A FISHING ROD",
                         Then = HikeTalkAction.StartFishing,
                     };
 

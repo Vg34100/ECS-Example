@@ -17,6 +17,8 @@ namespace ECS_Base.Mechanics.Hike.Data
         None, Spawn, Bench, Coin, Seed, Npc, Beetle, Hopper, Moth, Crab, Spool, Kite, Charm, RaceFinish, Summit, Sign, Bell, Bee,
         // Round 3.
         Cairn, Lookout, Cache, Fossil, Lens, Lantern, Landmark,
+        // Round 4.
+        FishingSpot,
     }
 
     public readonly struct HikeMarkerSpot
@@ -88,6 +90,7 @@ namespace ECS_Base.Mechanics.Hike.Data
             'F' => HikeMarker.RaceFinish,
             'T' => HikeMarker.Summit,
             'i' => HikeMarker.Sign,
+            'g' => HikeMarker.FishingSpot,
             _ => HikeMarker.None,
         };
 

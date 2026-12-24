@@ -53,6 +53,14 @@ namespace ECS_Base.Mechanics.Hike.Systems
                 zoom = HikeTuning.LookoutZoom;
                 follow = 1.2f;
             }
+            else if (game.Mode == HikeMode.Fishing && game.Fishing != null)
+            {
+                // Fishing: frame Moss and the water in front (the lure once it's out).
+                var f = game.Fishing;
+                var water = f.LureOut ? f.Lure : f.ReelPoint + new Vector2(f.Facing * 90f, 0f);
+                target = Vector2.Lerp(game.PlayerBody.Center, water, .5f) + new Vector2(0f, -10f);
+                follow = 3f;
+            }
             else
             {
                 var body = game.PlayerBody;

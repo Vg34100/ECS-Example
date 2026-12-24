@@ -898,6 +898,32 @@ put(152, floor_under(152, 125), 'z')                           # landmark: the o
 put(170, 128, 'm'); on(None, 202, 125, 'k'); on(None, 246, 125, 'h')
 
 
+# ==== ROUND 4: FISHING SPOTS (fishing helper) ====
+# 'g' = a fishing spot: an open tile on dry ground (or a dock) at the edge of open water, with water in front to cast
+# into. The game finds the water itself (HikeFlowSystem.FishingWaterFor); these just stand where it reads well.
+FISHING_SPOTS = [
+    ('fish-dock', 269, 111),     # Ferris's dock (east beach)
+    ('fish-jetty', 4, 116),      # the west jetty by the start
+    ('fish-lake', 140, 58),      # the pillar in the high terrace lake
+    ('fish-spring', 150, 103),   # the deep spring pool's east lip
+    ('fish-still', 157, 167),    # still water, by its campfire
+    ('fish-tide', 319, 138),     # the tide pool chamber
+    ('fish-cove', 297, 117),     # driftwood cove beach
+]
+
+
+def place_fishing_spots():
+    for name, x, y in FISHING_SPOTS:
+        assert get(x, y) == '.', f'fishing spot {name} not on open air: {get(x, y)!r}'
+        assert solid_or_floor(get(x, y + 1)), f'fishing spot {name} has no floor'
+        assert any(get(x + dx, y + dy) in WATER for dx in range(-10, 11) for dy in range(1, 10)), f'fishing spot {name} has no water'
+        put(x, y, 'g')
+        spots[name] = (x, y)
+
+
+place_fishing_spots()
+
+
 # =====================================================================================================================
 # Slopes: every 1-tile step on an open surface becomes a 45 degree slope (taller steps stay walls: claws).
 # =====================================================================================================================
@@ -1209,7 +1235,7 @@ def markers():
     for y in range(H):
         for x in range(W):
             c = g[y][x]
-            if c in 'SBceokhmrGKQFTiLyjwnfplz' or c in NPC_CHARS:
+            if c in 'SBceokhmrGKQFTiLyjwnfplzg' or c in NPC_CHARS:
                 out.append((c, x, y))
     return out
 

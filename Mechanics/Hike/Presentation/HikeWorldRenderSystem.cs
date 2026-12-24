@@ -219,6 +219,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                 if (pickup.Kind is HikeMarker.Seed or HikeMarker.Charm or HikeMarker.Bell)
                     _post.Glow(Vector2.Transform(pickup.Center, toScreen), 46f, pickup.Kind == HikeMarker.Charm ? new Color(120, 220, 255) * .5f : new Color(255, 210, 90) * .45f);
             }
+            DrawFishingProps(game);
             foreach (var spot in t.Markers)
                 if (spot.Kind == HikeMarker.Summit && game.Progress.Has(HikeFlags.Summit))
                     _post.Glow(Vector2.Transform(spot.Foot - new Vector2(0, 20), toScreen), 160f, new Color(255, 170, 80) * .6f);
@@ -262,6 +263,8 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                     HikeActorPainter.Hero(_s, body, motor, hero, game.Progress.Abilities, game.Time);
             }
 
+            DrawFishingUnder(game);
+
             // Water over everything it covers.
             for (int ty = ty0; ty <= ty1; ty++)
                 for (int tx = tx0; tx <= tx1; tx++)
@@ -280,6 +283,8 @@ namespace ECS_Base.Mechanics.Hike.Presentation
                         }
                     }
                 }
+
+            DrawFishingOver(world, game);
 
             // Particles.
             foreach (var p in game.Particles)

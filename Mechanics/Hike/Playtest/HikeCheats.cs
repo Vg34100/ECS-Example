@@ -11,7 +11,7 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.Hike.Playtest
 {
     /// <summary>Footage and test helpers: warp, give gear/seeds/coins, skip the tutorial. Never used by normal play.</summary>
-    public static class HikeCheats
+    public static partial class HikeCheats
     {
         /// <summary>
         /// Named warp spots: every spot of <see cref="HikeWorldMap.Spots"/> (NPC names put you one tile beside them, in
@@ -132,7 +132,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
     /// --scenario keys (joined with '/'): skip:title, warp:&lt;spot&gt;, gear:all|climb+glide+swim+pound+dash, seeds:N,
     /// coins:N, tutorial:off, errands:done, fresh. Spots: see <see cref="HikeCheats.Spot"/>.
     /// </summary>
-    public sealed class HikeScenario
+    public sealed partial class HikeScenario
     {
         public bool SkipTitle;
         public string Warp;
@@ -173,6 +173,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
                     case "timefreeze": s.TimeFreeze = true; break;
                     case "timescale": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.TimeScale); break;
                     case "zoom": float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out s.Zoom); break;
+                    case "fishspot": case "journal": case "fishlog": case "journaldemo": s.ParseRound4Ui(key, value); break;
                 }
             }
             return s;
@@ -195,6 +196,7 @@ namespace ECS_Base.Mechanics.Hike.Playtest
             if (TimeFreeze) game.FreezeTimeOfDay(true);
             if (TimeScale != 1f) game.DayLengthScale = TimeScale;
             if (Zoom > 0f) game.ZoomHold = Zoom;
+            ApplyRound4Ui(world, game);
         }
     }
 }
