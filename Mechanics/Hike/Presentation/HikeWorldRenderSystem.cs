@@ -18,7 +18,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
     /// grid, re-baked when a cracked tile breaks), trees and huts, props, pickups, NPCs, critters, the hero, water and
     /// particles. Flat colors per region; outlines from the grid.
     /// </summary>
-    public sealed class HikeWorldRenderSystem : IDisposable
+    public sealed partial class HikeWorldRenderSystem : IDisposable
     {
         private readonly GraphicsDevice _device;
         private readonly SpriteBatch _batch;

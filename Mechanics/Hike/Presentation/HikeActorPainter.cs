@@ -8,7 +8,7 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.Hike.Presentation
 {
     /// <summary>Programmer-art actors and props, drawn from flat shapes at their feet position (world pixels).</summary>
-    public static class HikeActorPainter
+    public static partial class HikeActorPainter
     {
         public static readonly Color Fur = new Color(156, 108, 64), FurDark = new Color(112, 76, 46), Belly = new Color(230, 200, 152);
         public static readonly Color Scarf = new Color(214, 58, 48), Cape = new Color(92, 172, 86), Ink = new Color(36, 28, 30);

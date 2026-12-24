@@ -37,6 +37,10 @@ namespace ECS_Base.Mechanics.Hike.Data
         /// <summary>Time of day when saved (0..1, 0 = not saved yet: start in the morning) and days passed.</summary>
         public float TimeOfDay { get; set; }
         public int Days { get; set; }
+        /// <summary>Round 4 journal: fish caught by fish id (count).</summary>
+        public Dictionary<string, int> FishLog { get; set; } = new Dictionary<string, int>();
+        /// <summary>Round 4 journal: critters knocked out by kind name (count).</summary>
+        public Dictionary<string, int> CritterLog { get; set; } = new Dictionary<string, int>();
 
         public HikeGear Abilities => (HikeGear)Gear;
         public bool HasGear(HikeGear a) => (Gear & (int)a) == (int)a;
@@ -56,6 +60,8 @@ namespace ECS_Base.Mechanics.Hike.Data
             p.Campfires ??= new HashSet<string>();
             p.LastCampfire ??= string.Empty;
             p.Discovery ??= string.Empty;
+            p.FishLog ??= new Dictionary<string, int>();
+            p.CritterLog ??= new Dictionary<string, int>();
             if (p.Version < 2)
             {
                 // Round 2 rebuilt the island: everything stored by map position points at the old map. Keep gear,

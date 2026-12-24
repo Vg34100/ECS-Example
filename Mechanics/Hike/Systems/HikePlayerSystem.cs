@@ -77,7 +77,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
     /// brambles (back to safe ground), the bonk, pickups, campfires, talking, the race finish, the summit, region
     /// banners and map discovery.
     /// </summary>
-    public sealed class HikePlayerSystem
+    public sealed partial class HikePlayerSystem
     {
         public void Update(World world, float dt)
         {

@@ -12,7 +12,7 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.Hike.Systems
 {
     /// <summary>Builds a Highpine world from the terrain markers and a save: NPCs, critters, pickups, campfires, the hero.</summary>
-    public static class HikeWorldBuilder
+    public static partial class HikeWorldBuilder
     {
         public static void Populate(World world, HikeGame game)
         {

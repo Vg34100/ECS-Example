@@ -43,7 +43,7 @@ namespace ECS_Base.Mechanics.Hike
     /// The running game for one world (held by <see cref="HikeGameComponent"/>): terrain, save, settings, controls,
     /// current mode and menu state, dialogue, minigames, camera, feedback. Systems read and write it; nothing static.
     /// </summary>
-    public sealed class HikeGame
+    public sealed partial class HikeGame
     {
         public HikeTerrain Terrain { get; }
         public HikeProgress Progress { get; set; }

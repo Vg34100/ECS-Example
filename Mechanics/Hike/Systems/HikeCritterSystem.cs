@@ -15,7 +15,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
     /// above. A bonk or a stomp knocks one out (it drops coins and comes back later, out of sight); touching one
     /// knocks you back. No health, no death.
     /// </summary>
-    public sealed class HikeCritterSystem
+    public sealed partial class HikeCritterSystem
     {
         public void Update(World world, float dt)
         {

@@ -24,7 +24,7 @@ namespace ECS_Base.Mechanics.Hike.Presentation
     /// dialogue box, and the title / pause / map / settings / controls / shop / fishing / ending / credits screens.
     /// Prompts follow the last-used device.
     /// </summary>
-    public sealed class HikeUiRenderSystem : IDisposable
+    public sealed partial class HikeUiRenderSystem : IDisposable
     {
         private readonly SpriteBatch _batch;
         private readonly HikeShapes _s;

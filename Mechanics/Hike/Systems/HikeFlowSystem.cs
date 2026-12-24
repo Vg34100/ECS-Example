@@ -19,7 +19,7 @@ namespace ECS_Base.Mechanics.Hike.Systems
     /// fishing, ending and credits. Takes the frame's input snapshot first. Realtime and always updating, so menus
     /// keep working during hit stops.
     /// </summary>
-    public sealed class HikeFlowSystem : IRealtimeSystem, IAlwaysUpdateSystem
+    public sealed partial class HikeFlowSystem : IRealtimeSystem, IAlwaysUpdateSystem
     {
         public Action<bool> SetFullscreen;
         public Func<bool> IsFullscreen;
