@@ -97,9 +97,9 @@ namespace ECS_Base.Mechanics.Audio.Music
         {
             var notes = new List<MusicNote>();
             int step = startStep;
-            foreach (var raw in text.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries))
+            // '|' is a bar marker: a separator anywhere (joined strings like "G5:8 |" + "E5:4" used to crash).
+            foreach (var raw in text.Split(new[] { ' ', '\t', '\n', '\r', '|' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                if (raw == "|") continue;
                 string token = raw;
                 bool accent = token.EndsWith("!");
                 if (accent) token = token.TrimEnd('!');
