@@ -43,7 +43,7 @@ namespace ECS_Base.Mechanics.Audio.Music
     /// Notes (and delay repeats) that ring past the loop end wrap onto its start, so the loop is periodic by
     /// construction and has no seam. Deterministic: noise and oscillator phases are seeded from layer/note indexes.
     /// </summary>
-    public static class MusicRenderer
+    public static partial class MusicRenderer
     {
         private const int SampleRate = MusicTrack.SampleRate;
 
@@ -55,9 +55,13 @@ namespace ECS_Base.Mechanics.Audio.Music
             var left = new float[stemCount][];
             var right = new float[stemCount][];
             var send = new float[stemCount][];
+            var reverbSend = new float[stemCount][];
             for (int s = 0; s < stemCount; s++) { left[s] = new float[loop]; right[s] = new float[loop]; }
             for (int s = 0; s < stemCount; s++)
                 if (track.Layers.Exists(l => l.DelaySend > 0f && Math.Clamp(l.Stem, 0, stemCount - 1) == s)) send[s] = new float[loop];
+            if (track.ReverbMix > 0f)
+                for (int s = 0; s < stemCount; s++)
+                    if (track.Layers.Exists(l => l.ReverbSend > 0f && Math.Clamp(l.Stem, 0, stemCount - 1) == s)) reverbSend[s] = new float[loop];
 
             double framesPerStep = track.FramesPerStep;
             float[] pumpShape = null;
@@ -74,13 +78,14 @@ namespace ECS_Base.Mechanics.Audio.Music
                     int gate = Math.Max(1, (int)Math.Round(note.Length * framesPerStep));
                     uint seed = Hash((uint)(li * 7919 + 17), (uint)ni);
                     var voice = new VoiceTarget(left[stem], right[stem], send[stem], start, loop, layer.Pan, layer.DelaySend,
-                        layer.Pump > 0f ? pumpShape : null, layer.Pump);
+                        layer.Pump > 0f ? pumpShape : null, layer.Pump, reverbSend[stem], layer.ReverbSend);
                     if (layer.Drum.HasValue) RenderDrum(layer.Drum.Value, note, layer.Gain, seed, voice);
                     else if (layer.Patch != null) RenderSynth(layer.Patch, note, gate, layer.Gain, seed, voice);
                 }
             }
 
             for (int s = 0; s < stemCount; s++) if (send[s] != null) ApplyDelay(track, left[s], right[s], send[s]);
+            for (int s = 0; s < stemCount; s++) if (reverbSend[s] != null) ApplyReverb(track, left[s], right[s], reverbSend[s]);
 
             // Normalize the full mix (every stem at full gain) to the target peak.
             float peak = 0f;
@@ -165,10 +170,14 @@ namespace ECS_Base.Mechanics.Audio.Music
             private readonly int _start, _loop;
             private readonly float _gl, _gr, _sendAmount, _pumpDepth;
             private readonly float[] _pump;
+            private readonly float[] _reverb;
+            private readonly float _reverbAmount;
 
-            public VoiceTarget(float[] l, float[] r, float[] send, int start, int loop, float pan, float sendAmount, float[] pump, float pumpDepth)
+            public VoiceTarget(float[] l, float[] r, float[] send, int start, int loop, float pan, float sendAmount, float[] pump, float pumpDepth,
+                float[] reverb = null, float reverbAmount = 0f)
             {
                 _l = l; _r = r; _send = send; _start = start; _loop = loop; _sendAmount = sendAmount;
+                _reverb = reverb; _reverbAmount = reverb != null ? reverbAmount : 0f;
                 _pump = pump; _pumpDepth = Math.Clamp(pumpDepth, 0f, 1f);
                 float angle = (Math.Clamp(pan, -1f, 1f) + 1f) * MathF.PI / 4f;
                 // Constant power, scaled so centre is unity.
@@ -187,6 +196,7 @@ namespace ECS_Base.Mechanics.Audio.Music
                 _l[i] += l * _gl;
                 _r[i] += r * _gr;
                 if (_sendAmount > 0f) _send[i] += (l + r) * .5f * _sendAmount;
+                if (_reverbAmount > 0f) _reverb[i] += (l + r) * .5f * _reverbAmount;
             }
         }
 
@@ -245,6 +255,7 @@ namespace ECS_Base.Mechanics.Audio.Music
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
         private static void RenderSynth(SynthPatch p, MusicNote note, int gateFrames, float layerGain, uint seed, VoiceTarget target)
         {
+            if (p.IsExtended) { RenderExtended(p, note, gateFrames, layerGain, seed, target); return; }
             int release = Math.Max(16, (int)(p.Release * SampleRate));
             int total = Math.Min(target.MaxFrames, gateFrames + release);
             int voices = Math.Clamp(p.Voices, 1, 7);
@@ -370,6 +381,7 @@ namespace ECS_Base.Mechanics.Audio.Music
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
         private static void RenderDrum(DrumSound kind, MusicNote note, float layerGain, uint seed, VoiceTarget target)
         {
+            if (kind >= DrumSound.Shaker) { RenderSoftDrum(kind, note, layerGain, seed, target); return; }
             float seconds = kind switch
             {
                 DrumSound.Kick => .5f, DrumSound.Snare => .32f, DrumSound.Clap => .3f, DrumSound.ClosedHat => .09f,

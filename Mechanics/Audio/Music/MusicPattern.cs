@@ -209,5 +209,151 @@ namespace ECS_Base.Mechanics.Audio.Music
         }
 
         public static string[] Concat(params string[][] parts) => parts.SelectMany(p => p).ToArray();
+
+        // ------------------------------------------------------------------ phrase helpers (2026-12-24)
+
+        /// <summary>Every note moved by <paramref name="semitones"/>.</summary>
+        public static List<MusicNote> Transpose(IEnumerable<MusicNote> notes, int semitones) =>
+            notes.Select(n => new MusicNote(n.Step, n.Length, n.Pitch + semitones, n.Velocity)).ToList();
+
+        /// <summary>Every note moved by whole octaves.</summary>
+        public static List<MusicNote> Octave(IEnumerable<MusicNote> notes, int octaves) => Transpose(notes, 12 * octaves);
+
+        /// <summary>Every note moved later by <paramref name="steps"/> (earlier when negative).</summary>
+        public static List<MusicNote> Shift(IEnumerable<MusicNote> notes, int steps) => notes.Select(n => n.Shift(steps)).ToList();
+
+        /// <summary>Time-stretches a phrase by a whole factor (2 = half speed: steps and lengths doubled).</summary>
+        public static List<MusicNote> Stretch(IEnumerable<MusicNote> notes, int factor) =>
+            notes.Select(n => new MusicNote(n.Step * factor, n.Length * factor, n.Pitch, n.Velocity)).ToList();
+
+        /// <summary>Every velocity multiplied by <paramref name="scale"/> (clamped to 0..1).</summary>
+        public static List<MusicNote> Velocity(IEnumerable<MusicNote> notes, float scale) =>
+            notes.Select(n => new MusicNote(n.Step, n.Length, n.Pitch, Math.Clamp(n.Velocity * scale, 0f, 1f))).ToList();
+
+        /// <summary>The notes starting in [<paramref name="fromStep"/>, <paramref name="toStep"/>), moved so the slice starts at step 0.</summary>
+        public static List<MusicNote> Slice(IEnumerable<MusicNote> notes, int fromStep, int toStep) =>
+            notes.Where(n => n.Step >= fromStep && n.Step < toStep).Select(n => n.Shift(-fromStep)).ToList();
+
+        /// <summary>
+        /// Moves each note by <paramref name="degrees"/> steps of a scale (a sequence that stays in key). Notes outside the
+        /// scale snap down to the nearest scale tone first. <paramref name="scaleRoot"/> is a note name without octave.
+        /// </summary>
+        public static List<MusicNote> TransposeInScale(IEnumerable<MusicNote> notes, int degrees, string scaleRoot, int[] scale) =>
+            notes.Select(n => new MusicNote(n.Step, n.Length, ScaleShift(n.Pitch, degrees, scaleRoot, scale), n.Velocity)).ToList();
+
+        /// <summary>The pitch <paramref name="degrees"/> scale steps above (below when negative) <paramref name="pitch"/>.</summary>
+        public static int ScaleShift(int pitch, int degrees, string scaleRoot, int[] scale)
+        {
+            int root = ((Note(scaleRoot + "4") % 12) + 12) % 12;
+            int rel = pitch - root;
+            int octave = (int)Math.Floor(rel / 12.0);
+            int pc = rel - octave * 12;
+            int degree = 0;
+            for (int i = 0; i < scale.Length; i++) if (scale[i] <= pc) degree = i;
+            int target = degree + degrees;
+            int targetOctave = octave + (int)Math.Floor(target / (double)scale.Length);
+            int targetDegree = ((target % scale.Length) + scale.Length) % scale.Length;
+            return root + targetOctave * 12 + scale[targetDegree];
+        }
+
+        /// <summary>
+        /// Small, deterministic life: velocities jitter by up to +-<paramref name="amount"/>, downbeats lean a little
+        /// stronger, offbeats a little softer. Same seed = same result.
+        /// </summary>
+        public static List<MusicNote> Humanize(IEnumerable<MusicNote> notes, float amount = .08f, int seed = 1, int stepsPerBeat = 4)
+        {
+            var result = new List<MusicNote>();
+            int i = 0;
+            foreach (var n in notes)
+            {
+                float jitter = (Unit(seed, i++) * 2f - 1f) * amount;
+                float lean = n.Step % (stepsPerBeat * 4) == 0 ? amount * .6f : n.Step % stepsPerBeat == 0 ? amount * .25f : -amount * .3f;
+                result.Add(new MusicNote(n.Step, n.Length, n.Pitch, Math.Clamp(n.Velocity + jitter + lean, .05f, 1f)));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// A variation of a phrase: with probability <paramref name="chance"/> per note, it moves to a neighboring scale
+        /// tone (up or down one degree). The first and last note stay put so the phrase still starts and lands the same.
+        /// </summary>
+        public static List<MusicNote> Vary(IEnumerable<MusicNote> notes, string scaleRoot, int[] scale, float chance = .25f, int seed = 7)
+        {
+            var list = notes.ToList();
+            var result = new List<MusicNote>(list.Count);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var n = list[i];
+                if (i == 0 || i == list.Count - 1 || Unit(seed, i * 3) >= chance) { result.Add(n); continue; }
+                int dir = Unit(seed, i * 3 + 1) < .5f ? -1 : 1;
+                result.Add(new MusicNote(n.Step, n.Length, ScaleShift(n.Pitch, dir, scaleRoot, scale), n.Velocity));
+            }
+            return result;
+        }
+
+        /// <summary>A copy of the phrase <paramref name="delaySteps"/> later, softer and optionally transposed (a canon / answer).</summary>
+        public static List<MusicNote> Echo(IEnumerable<MusicNote> notes, int delaySteps, float velocityScale = .6f, int semitones = 0) =>
+            notes.Select(n => new MusicNote(n.Step + delaySteps, n.Length, n.Pitch + semitones, Math.Clamp(n.Velocity * velocityScale, 0f, 1f))).ToList();
+
+        /// <summary>
+        /// A drum roll that swells: one hit every <paramref name="every"/> steps from <paramref name="startStep"/> for
+        /// <paramref name="steps"/> steps, velocity ramping from <paramref name="from"/> to <paramref name="to"/>.
+        /// </summary>
+        public static List<MusicNote> Roll(int startStep, int steps, int every = 1, float from = .3f, float to = 1f, int pitch = 60)
+        {
+            var notes = new List<MusicNote>();
+            int count = Math.Max(1, (steps + every - 1) / every);
+            for (int k = 0; k < count; k++)
+            {
+                float t = count == 1 ? 1f : k / (float)(count - 1);
+                notes.Add(new MusicNote(startStep + k * every, every, pitch, from + (to - from) * t));
+            }
+            return notes;
+        }
+
+        /// <summary>A tom (or any pitched drum) run: one hit per entry of <paramref name="pitches"/>, every <paramref name="every"/> steps, getting louder.</summary>
+        public static List<MusicNote> Fill(int startStep, int every, params int[] pitches)
+        {
+            var notes = new List<MusicNote>();
+            for (int k = 0; k < pitches.Length; k++)
+                notes.Add(new MusicNote(startStep + k * every, every, pitches[k], .6f + .4f * (pitches.Length == 1 ? 1f : k / (float)(pitches.Length - 1))));
+            return notes;
+        }
+
+        /// <summary>A chord as one note per tone, each tone starting <paramref name="spreadSteps"/> after the last (a strum or a rolled harp chord).</summary>
+        public static List<MusicNote> Strum(string chord, int step, int length, int octave = 4, int spreadSteps = 1, float velocity = .7f, bool down = false)
+        {
+            var tones = Chord(chord, octave);
+            if (down) Array.Reverse(tones);
+            return tones.Select((p, k) => new MusicNote(step + k * spreadSteps, Math.Max(1, length - k * spreadSteps), p, velocity)).ToList();
+        }
+
+        /// <summary>
+        /// Chord stabs following the progression: every 'x' / 'X' / 'o' of the one-bar <paramref name="barPattern"/> plays the
+        /// whole chord of that bar for <paramref name="length"/> steps ('X' accent, 'o' soft).
+        /// </summary>
+        public static List<MusicNote> Comp(IReadOnlyList<string> chordPerBar, int stepsPerBar, string barPattern, int octave = 4, int length = 2, float velocity = .6f)
+        {
+            var hits = Steps(barPattern);
+            var notes = new List<MusicNote>();
+            for (int bar = 0; bar < chordPerBar.Count; bar++)
+            {
+                var tones = Chord(chordPerBar[bar], octave);
+                foreach (var hit in hits)
+                {
+                    if (hit.Step >= stepsPerBar) continue;
+                    float v = Math.Clamp(velocity * hit.Velocity / .8f, 0f, 1f);
+                    foreach (int pitch in tones) notes.Add(new MusicNote(bar * stepsPerBar + hit.Step, length, pitch, v));
+                }
+            }
+            return notes;
+        }
+
+        private static float Unit(int seed, int i)
+        {
+            uint h = (uint)seed * 0x9E3779B1u ^ ((uint)i + 0x7F4A7C15u);
+            h ^= h >> 16; h *= 0x85EBCA6Bu; h ^= h >> 13; h *= 0xC2B2AE35u; h ^= h >> 16;
+            return (h & 0xFFFFFF) / (float)0x1000000;
+        }
     }
 }

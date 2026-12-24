@@ -36,7 +36,8 @@ System.Console.WriteLine($"Starting with configuration: {config.Name}");
 int renderMusicArg = System.Array.IndexOf(args, "--render-music");
 if (renderMusicArg >= 0)
 {
-    if (config is not ECS_Base.Mechanics.Audio.Music.IMusicShowcase showcase)
+    var showcase = ECS_Base.GameConfigs.MusicShowcases.For(config.Name) ?? config as ECS_Base.Mechanics.Audio.Music.IMusicShowcase;
+    if (showcase == null)
     {
         System.Console.Error.WriteLine($"{config.Name} has no music to render.");
         return 1;
