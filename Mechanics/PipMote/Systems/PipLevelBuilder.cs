@@ -94,8 +94,22 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     case PipSpawn.Spitter: PipEnemies.Spawn(world, PipEnemyKind.Spitter, s.Tile, s.Index); break;
                     case PipSpawn.Roller: PipEnemies.Spawn(world, PipEnemyKind.Roller, s.Tile, s.Index); break;
                     case PipSpawn.Boss: PipBoss.Spawn(world, level, s.Tile); break;
-                    case PipSpawn.CeilingStone: PipBoss.SpawnStone(world, s.Tile); break;
+                    case PipSpawn.CeilingStone: break; // round 4: the ceiling stones are gone (THORNBACK rework)
+                    case PipSpawn.Pedestal:
+                        {
+                            var e = world.CreateEntity();
+                            world.AddComponent(e, new PipPedestalComponent { Tile = s.Tile, Power = (PipPower)s.Index });
+                            level.PowerUps++;
+                            break;
+                        }
                 }
+            }
+
+            foreach (var (tile, power) in layout.Pods)
+            {
+                var e = world.CreateEntity();
+                world.AddComponent(e, new PipPodComponent { Tile = tile, Power = power });
+                level.PowerUps++;
             }
 
             // Lantern tiles become entities (they light up when Mote touches them).
@@ -151,11 +165,20 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             world.AddComponent(hero, PipTuning.Pound);
             world.AddComponent(hero, new PositionComponent { Value = new Vector2(spawnPixel.X, spawnPixel.Y) });
             world.AddComponent(hero, new ColliderComponent(new Rectangle(0, 0, PipTuning.HeroWidth, PipTuning.HeroHeight), ColliderComponent.ColliderType.Dynamic));
-            int maxHealth = PipBadges.MaxHealth(ctx.Save.BadgesEquipped);
+            int maxHealth = def.Hearts > 0 ? def.Hearts : PipBadges.MaxHealth(ctx.Save.BadgesEquipped);
+            level.TimeLimit = def.TimeLimit;
             world.AddComponent(hero, new StatsComponent(maxHealth) { InvulnerableOverride = ctx.Scenario.Invincible });
             world.AddComponent(hero, new PipHeroComponent { PreviousBottom = spawnPixel.Y + PipTuning.HeroHeight });
             world.AddComponent(hero, new RespawnPointComponent(new Vector2(spawnPixel.X, spawnPixel.Y), startOrder));
             world.AddComponent(hero, new LightSourceComponent(PipTuning.HeroLight, 0.85f, 0.4f));
+            world.AddComponent(hero, new ECS_Base.Mechanics.Input.Components.PlayerSlotComponent(0));
+            // Start power-up: footage key, or the one picked at the Mossy Inn (used up by entering a level).
+            var startPower = ctx.Scenario.Power != PipPower.None ? ctx.Scenario.Power : (PipPower)ctx.Save.InnPower;
+            if (!def.Boss && startPower != PipPower.None)
+            {
+                PipPowerRules.Give(world, ctx, hero, startPower, quiet: true);
+                ctx.Save.InnPower = 0;
+            }
             level.Flag = startOrder;
             if (startOrder > 0)
                 foreach (var fe in world.Query<PipFlagComponent>().ToList())
@@ -167,8 +190,9 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 }
 
             var mote = world.CreateEntity();
+            world.AddComponent(mote, new PipPartnerComponent { Slot = 0, Partner = PipPartners.Mote.Id, OwnerSlot = 0 });
             var heroCenter = new Vector2(spawnPixel.X + PipTuning.HeroWidth / 2f, spawnPixel.Y + PipTuning.HeroHeight / 2f);
-            world.AddComponent(mote, new CompanionComponent(heroCenter + new Vector2(-12, -10), PipTuning.MoteRange, PipTuning.MoteThrowSpeed, PipTuning.MoteReturnSpeed, new Vector2(-12, -12)));
+            world.AddComponent(mote, new CompanionComponent(heroCenter + new Vector2(-12, -10), PipBadges.Resolve(ctx.Save.BadgesEquipped, PipBadges.Toss, PipTuning.MoteRange), PipTuning.MoteThrowSpeed, PipTuning.MoteReturnSpeed, new Vector2(-12, -12)));
             world.AddComponent(mote, new CompanionIntentComponent());
             world.AddComponent(mote, new PositionComponent { Value = heroCenter });
             world.AddComponent(mote, new LightSourceComponent(PipTuning.MoteLight, 1f, 0.5f));

@@ -9,7 +9,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
     /// <summary>Hitting blocks (head bump from below or a thrown Mote): prize blocks, switches, cracked blocks.</summary>
     public static class PipBlocks
     {
-        public static bool Bump(World world, PipContext ctx, Point tile, bool fromMote, bool fromPound = false)
+        public static bool Bump(World world, PipContext ctx, Point tile, bool fromMote, bool fromPound = false, bool helm = false)
         {
             var level = ctx.Level;
             if (level == null) return false;
@@ -43,6 +43,18 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     }
                 case PipTile.Switch:
                     Toggle(world, ctx);
+                    return true;
+                case PipTile.Pod:
+                    if (!fromMote) return false;
+                    return PipPowerRules.OpenPod(world, ctx, tile);
+                case PipTile.Nut:
+                    if (!helm || fromMote) return false;
+                    level.Layout.Set(tile.X, tile.Y, PipTile.Empty);
+                    level.Map.Set(tile.X, tile.Y, TileCollision.Empty);
+                    ctx.Audio.Play(PipSound.Break);
+                    PipWorld.Burst(world, center, new Color(190, 130, 70), 16, 140f, 0.6f, 500f, 3f);
+                    PipWorld.Shake(world, 0.18f);
+                    HitStop.Trigger(world, 0.04f, 0.1f);
                     return true;
                 case PipTile.Soil:
                     if (!fromPound) return false;

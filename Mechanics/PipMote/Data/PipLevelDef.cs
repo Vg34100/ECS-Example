@@ -4,7 +4,10 @@ using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.PipMote.Data
 {
-    public enum PipTheme : byte { Meadow, Sky, Ridge, Grove, Hollow, Cave, Den }
+    public enum PipTheme : byte { Meadow, Sky, Ridge, Grove, Hollow, Cave, Den, Dusk, Falls }
+
+    /// <summary>What kind of map stop a level is (main A-to-B, secret, boss, challenge trial, bonus room, gauntlet).</summary>
+    public enum PipLevelKind : byte { Main, Secret, Boss, Challenge, Bonus, Gauntlet }
 
     /// <summary>A platform moving between two tile positions (top-left), size in tiles.</summary>
     public sealed class PipMoverDef
@@ -63,6 +66,15 @@ namespace ECS_Base.Mechanics.PipMote.Data
         public PipLine[] Intro = Array.Empty<PipLine>();
         public bool Dark;
         public bool Boss;
+        public PipLevelKind Kind;
+        /// <summary>Bonus room: seconds on the clock (0 = no timer).</summary>
+        public float TimeLimit;
+        /// <summary>Gauntlet: hearts for the whole run (0 = normal).</summary>
+        public int Hearts;
+        /// <summary>Challenge trial: the badge it awards (index in <see cref="PipBadges.All"/>, -1 = none).</summary>
+        public int RewardBadge = -1;
+        /// <summary>Sunstones hidden in the level (3 in main, secret and gauntlet levels, none in trials and the bonus room).</summary>
+        public int SunstoneCount => Kind is PipLevelKind.Main or PipLevelKind.Secret or PipLevelKind.Gauntlet ? 3 : 0;
         public string Music = PipMusic.Level;
         /// <summary>Par time in seconds (results screen).</summary>
         public float Par = 120f;

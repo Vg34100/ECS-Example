@@ -60,6 +60,8 @@ namespace ECS_Base.Mechanics.PipMote.Data
             public int Frames;
             public int[] Stones;
             public bool Goal, Secret;
+            /// <summary>Tiles this move breaks on the way (an ACORN HELM head-butt or pound on nut blocks).</summary>
+            public Point[] Breaks;
         }
 
         public struct Action
@@ -106,7 +108,11 @@ namespace ECS_Base.Mechanics.PipMote.Data
         {
             public PipLevelDef Def;
             public PipLayout Layout;
-            public TileCollisionMap[] Maps = new TileCollisionMap[2]; // [0] red solid, [1] blue solid
+            /// <summary>[switch bit + 2 * glow]: 0 red solid, 1 blue solid, 2/3 the same with glowcaps solid (FIREFLY).</summary>
+            public TileCollisionMap[] Maps = new TileCollisionMap[4];
+            /// <summary>Power-ups lying around: pedestals from the start, pod drops after the pass that opened the pod.</summary>
+            public List<(Rectangle Box, PipPower Power)> Items = new List<(Rectangle, PipPower)>();
+            public TileCollisionMap MapFor(int state) => Maps[(state & 1) + (PowerOf(state) == PipPower.Firefly ? 2 : 0)];
             public List<(int Index, Rectangle Box)> Stones = new List<(int, Rectangle)>();
             public List<(bool Secret, Rectangle Area)> Gates = new List<(bool, Rectangle)>();
             public List<Rectangle> Updrafts = new List<Rectangle>();
@@ -115,6 +121,11 @@ namespace ECS_Base.Mechanics.PipMote.Data
             public HashSet<Point> MoverTiles = new HashSet<Point>();
             public bool HasBoss;
         }
+
+        /// <summary>Node state: bit 0 = switch (0 red solid), bits 1.. = the power-up worn.</summary>
+        public static int StateOf(bool redSolid, PipPower power) => (redSolid ? 0 : 1) | ((int)power << 1);
+        public static PipPower PowerOf(int state) => (PipPower)(state >> 1);
+        public static int WithSwitchFlipped(int state) => state ^ 1;
 
         /// <summary>Solves one level with the given moves.</summary>
         public static PipSolveResult Solve(PipLevelDef def, PipMoveSet moves, bool record = false)
@@ -125,11 +136,15 @@ namespace ECS_Base.Mechanics.PipMote.Data
             var graph = record ? new PipRouteGraph() : null;
             var edgeBag = record ? new ConcurrentBag<PipRouteGraph.Edge>() : null;
             if (record) { foreach (var p in lv.MoverTiles) graph.MoverTiles.Add(p); }
-            var macros = Macros(moves);
+            var macroCache = new ConcurrentDictionary<PipPower, List<PipMacro>>();
+            List<PipMacro> MacrosFor(int state) => macroCache.GetOrAdd(PowerOf(state), pw => Macros(moves, pw));
             var start = lv.Layout.Spawns.First(s => s.Kind == PipSpawn.Start).Tile;
             var broken = new HashSet<Point>();
             var collected = new ConcurrentDictionary<int, bool>();
             bool goal = false, secret = false;
+            // Cross-pass cache: a move whose swept area misses every tile broken since (and every new power-up) plays out the same.
+            var runCache = new ConcurrentDictionary<(int, int, int, int), CachedRun>();
+            var changed = new List<Rectangle>();
             for (int pass = 0; pass < 12; pass++)
             {
                 result.Passes = pass + 1;
@@ -147,12 +162,12 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     foreach (var node in frontier)
                     {
                         var (tx, ty, st) = node;
-                        var map = lv.Maps[st];
+                        var map = lv.MapFor(st);
                         var pixel = RespawnFor(tx, ty);
                         int passNow = pass;
                         Throws(lv, map, pixel, st, collected, breakable, out bool toggles, !record ? null : (d, stone, crack, toggle) =>
                             graph.Actions.Add(new PipRouteGraph.Action { Node = node, Pass = passNow, Dir = d, Stone = stone, Breaks = crack ?? default, HasBreak = crack.HasValue, Toggle = toggle }));
-                        if (toggles) Reach((tx, ty, 1 - st));
+                        if (toggles) Reach((tx, ty, WithSwitchFlipped(st)));
                         if ((moves & PipMoveSet.Pound) != 0)
                             for (int x = (pixel.X + 1) / TS; x <= (pixel.X + Box.Width - 2) / TS; x++)
                                 if (lv.Layout.At(x, ty + 1) == PipTile.Soil)
@@ -162,25 +177,43 @@ namespace ECS_Base.Mechanics.PipMote.Data
                                 }
                         room[node] = (Standable(map, tx - 1, ty), Standable(map, tx + 1, ty));
                     }
-                    var work = new List<((int, int, int) Node, PipMacro M)>();
+                    var work = new List<((int, int, int) Node, PipMacro M, int Index)>();
                     foreach (var node in frontier)
                     {
                         var (roomLeft, roomRight) = room[node];
-                        foreach (var m in macros)
-                            if (!m.RunStart || (m.Dir > 0 ? roomLeft : roomRight)) work.Add((node, m));
+                        var list = MacrosFor(node.Item3);
+                        for (int i = 0; i < list.Count; i++)
+                            if (!list[i].RunStart || (list[i].Dir > 0 ? roomLeft : roomRight)) work.Add((node, list[i], i));
                     }
                     int passIndex = pass;
+                    var changedNow = changed;
                     Parallel.ForEach(work, item =>
                     {
                         var (tx, ty, st) = item.Node;
-                        bool ok = Run(lv, item.M, RespawnFor(tx, ty), st, out var land, out int landState, collected, ref goalFlag, ref secretFlag,
-                            out var edgeStones, out bool edgeGoal, out bool edgeSecret, out int frames);
+                        var key = (tx, ty, st, item.Index);
+                        bool ok; Point land; int landState, frames; List<int> edgeStones; bool edgeGoal, edgeSecret; List<Point> edgeBreaks;
+                        if (runCache.TryGetValue(key, out var c) && c.Pass == passIndex - 1 && !changedNow.Any(r => r.Intersects(c.Swept)))
+                        {
+                            c.Pass = passIndex;
+                            ok = c.Ok; land = c.Land; landState = c.LandState; frames = c.Frames; edgeStones = c.Stones; edgeGoal = c.Goal; edgeSecret = c.Secret; edgeBreaks = c.Breaks;
+                            if (edgeStones != null) foreach (int k in edgeStones) collected[k] = true;
+                            if (edgeGoal) System.Threading.Interlocked.Exchange(ref goalFlag, 1);
+                            if (edgeSecret) System.Threading.Interlocked.Exchange(ref secretFlag, 1);
+                            if (edgeBreaks != null) foreach (var b in edgeBreaks) breakable[b] = true;
+                        }
+                        else
+                        {
+                            ok = Run(lv, item.M, RespawnFor(tx, ty), st, out land, out landState, collected, ref goalFlag, ref secretFlag,
+                                out edgeStones, out edgeGoal, out edgeSecret, out frames, breakable, out edgeBreaks, out var swept);
+                            runCache[key] = new CachedRun { Ok = ok, Land = land, LandState = landState, Frames = frames, Stones = edgeStones, Goal = edgeGoal, Secret = edgeSecret, Breaks = edgeBreaks, Swept = swept, Pass = passIndex };
+                        }
                         if (ok) Reach((land.X, land.Y, landState));
                         if (record && (ok || edgeGoal || edgeSecret))
                             edgeBag.Add(new PipRouteGraph.Edge
                             {
                                 From = item.Node, To = (land.X, land.Y, landState), Lands = ok, Macro = item.M, Pass = passIndex, Frames = frames,
                                 Stones = edgeStones?.Distinct().ToArray() ?? Array.Empty<int>(), Goal = edgeGoal, Secret = edgeSecret,
+                                Breaks = edgeBreaks?.Distinct().ToArray() ?? Array.Empty<Point>(),
                             });
                     });
                     frontier = next.ToList();
@@ -193,7 +226,10 @@ namespace ECS_Base.Mechanics.PipMote.Data
                 var fresh = breakable.Keys.Where(p => !broken.Contains(p)).ToList();
                 if (fresh.Count == 0) break;
                 var before = new HashSet<Point>(broken);
+                int itemsBefore = lv.Items.Count;
                 foreach (var p in fresh) Break(lv, p, broken);
+                changed = broken.Where(p => !before.Contains(p)).Select(p => new Rectangle(p.X * TS - TS, p.Y * TS - TS, TS * 3, TS * 3))
+                    .Concat(lv.Items.Skip(itemsBefore).Select(i => { var r = i.Box; r.Inflate(4, 4); return r; })).ToList();
                 if (record) graph.Waves.Add(broken.Where(p => !before.Contains(p)).ToList());
             }
             foreach (var k in collected.Keys) result.Sunstones.Add(k);
@@ -210,11 +246,23 @@ namespace ECS_Base.Mechanics.PipMote.Data
             return result;
         }
 
+        private sealed class CachedRun
+        {
+            public bool Ok, Goal, Secret;
+            public Point Land;
+            public int LandState, Frames, Pass;
+            public List<int> Stones;
+            public List<Point> Breaks;
+            public Rectangle Swept;
+        }
+
         private static Level Load(PipLevelDef def)
         {
             var lv = new Level { Def = def, Layout = PipLegend.Parse(def.Rows) };
             lv.Maps[0] = PipLegend.BuildCollision(lv.Layout, true);
             lv.Maps[1] = PipLegend.BuildCollision(lv.Layout, false);
+            lv.Maps[2] = PipLegend.BuildCollision(lv.Layout, true, glow: true);
+            lv.Maps[3] = PipLegend.BuildCollision(lv.Layout, false, glow: true);
             // Moving platforms: one-way stepping stones along the path (riding one is always possible).
             foreach (var mv in def.Movers)
             {
@@ -248,10 +296,14 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     case PipSpawn.Goal: lv.Gates.Add((false, new Rectangle(s.Tile.X * TS + 2, (s.Tile.Y - 2) * TS, 12, 48))); break;
                     case PipSpawn.SecretGoal: lv.Gates.Add((true, new Rectangle(s.Tile.X * TS + 2, (s.Tile.Y - 2) * TS, 12, 48))); break;
                     case PipSpawn.Boss: lv.HasBoss = true; break;
+                    case PipSpawn.Pedestal: lv.Items.Add((ItemBox(s.Tile), (PipPower)s.Index)); break;
                 }
             }
             return lv;
         }
+
+        /// <summary>Where a power-up item can be touched (pedestal top or a dropped item resting on the tile).</summary>
+        private static Rectangle ItemBox(Point tile) => new Rectangle(tile.X * TS + 1, tile.Y * TS - 6, 14, 18);
 
         private static Point RespawnFor(int tx, int ty) => new Point(tx * TS + (TS - PipTuning.HeroWidth) / 2, (ty + 1) * TS - PipTuning.HeroHeight);
 
@@ -267,6 +319,20 @@ namespace ECS_Base.Mechanics.PipMote.Data
         private static void Break(Level lv, Point start, HashSet<Point> broken)
         {
             var kind = lv.Layout.At(start.X, start.Y);
+            if (kind == PipTile.Nut || kind == PipTile.Pod)
+            {
+                lv.Layout.Set(start.X, start.Y, PipTile.Empty);
+                foreach (var map in lv.Maps) map.Set(start.X, start.Y, TileCollision.Empty);
+                broken.Add(start);
+                if (kind == PipTile.Pod && lv.Layout.Pods.TryGetValue(start, out var power))
+                {
+                    // The power-up drops straight down to the first floor under the pod.
+                    int y = start.Y + 1;
+                    while (y < lv.Layout.Height && lv.Maps[0].Get(start.X, y) == TileCollision.Empty) y++;
+                    lv.Items.Add((ItemBox(new Point(start.X, y - 1)), power));
+                }
+                return;
+            }
             if (kind != PipTile.Cracked && kind != PipTile.Soil) return;
             var stack = new Stack<Point>();
             stack.Push(start);
@@ -304,18 +370,39 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     if (!walls.IsSolid((int)MathF.Floor(next.X), (int)MathF.Floor(next.Y))) { pos = next; travelled += step; continue; }
                     var tile = PipMoves.HitTile(pos, dir, (x, y) => walls.IsSolid(x, y));
                     var t = lv.Layout.At(tile.X, tile.Y);
-                    if (t == PipTile.Cracked) { breakable[tile] = true; note?.Invoke(d, -1, tile, false); }
+                    if (t == PipTile.Cracked || t == PipTile.Pod) { breakable[tile] = true; note?.Invoke(d, -1, tile, false); }
                     else if (t == PipTile.Switch) { toggles = true; note?.Invoke(d, -1, null, true); }
                     break;
                 }
             }
         }
 
-        private static List<PipMacro> Macros(PipMoveSet set)
+        private static List<PipMacro> Macros(PipMoveSet set, PipPower power = PipPower.None)
         {
             var list = new List<PipMacro>();
             foreach (int dir in new[] { 1, -1 })
             {
+                if (power == PipPower.Cape)
+                    foreach (bool run in new[] { false, true })
+                    {
+                        foreach (int mode in new[] { 0, 1, 2, 3 })
+                        {
+                            if (mode == 3 && (dir < 0 || run)) continue;
+                            list.Add(new PipMacro(PipMacroKind.Jump, dir, run, 400, mode));
+                        }
+                        // Walk-off floats: hold the glide all the way, or let go after A frames.
+                        if (!run) foreach (int at in new[] { 0, 50, 95 }) list.Add(new PipMacro(PipMacroKind.Jump, dir, false, 400, 4, a: at));
+                    }
+                if (power == PipPower.Burr)
+                {
+                    list.Add(new PipMacro(PipMacroKind.Climb, dir, false, mode: 0));
+                    foreach (int at in new[] { 8, 30, 60 })
+                    {
+                        list.Add(new PipMacro(PipMacroKind.Climb, dir, false, mode: 1, a: at));
+                        list.Add(new PipMacro(PipMacroKind.Climb, dir, false, mode: 2, a: at));
+                    }
+                    list.Add(new PipMacro(PipMacroKind.Climb, dir, true, mode: 0));
+                }
                 list.Add(new PipMacro(PipMacroKind.Walk, dir, false));
                 list.Add(new PipMacro(PipMacroKind.Drop, dir, false, mode: 0));
                 list.Add(new PipMacro(PipMacroKind.Drop, dir, false, mode: 1));
@@ -359,22 +446,26 @@ namespace ECS_Base.Mechanics.PipMote.Data
 
         /// <summary>Plays one macro from a standing spot. True with the landing tile if it ends standing somewhere.</summary>
         private static bool Run(Level lv, in PipMacro m, Point start, int state, out Point land, out int landState,
-            ConcurrentDictionary<int, bool> collected, ref int goal, ref int secret, out List<int> edgeStones, out bool edgeGoal, out bool edgeSecret, out int frames)
+            ConcurrentDictionary<int, bool> collected, ref int goal, ref int secret, out List<int> edgeStones, out bool edgeGoal, out bool edgeSecret, out int frames,
+            ConcurrentDictionary<Point, bool> breakable, out List<Point> edgeBreaks, out Rectangle swept)
         {
             frames = 0;
+            swept = new Rectangle(start.X - TS, start.Y - TS, TS * 2, TS * 2);
+            edgeBreaks = null;
             land = default;
             landState = state;
             edgeStones = null;
             edgeGoal = edgeSecret = false;
             var t = PipTuning.Hero;
-            var set = PipTuning.MoveSet;
+            var power = PowerOf(state);
+            var set = PipPowers.MoveSet(power);
             var body = new SideScrollerBodyComponent(start, Box) { Grounded = true, WasGrounded = true, Facing = m.Dir };
             if (m.RunStart) body.Velocity.X = m.Dir * t.RunSpeed;
             var moves = new SideMoveIntentComponent();
             var moveState = new SideMoveStateComponent();
             var stamina = new StaminaComponent(1, float.MaxValue / 4f, 0f);
             var mote = new CompanionComponent(body.Center, PipTuning.MoteRange, PipTuning.MoteThrowSpeed, PipTuning.MoteReturnSpeed, new Vector2(-12, -12));
-            var map = lv.Maps[state];
+            var map = lv.MapFor(state);
             var runner = new PipMacroRunner(m, body);
             var hitStones = new List<int>();
             bool hitGoal = false, hitSecret = false;
@@ -406,20 +497,37 @@ namespace ECS_Base.Mechanics.PipMote.Data
                     foreach (int tx in new[] { (int)(body.Center.X / TS), body.Pixel.X / TS, (body.Pixel.X + Box.Width - 1) / TS })
                     {
                         var tile = lv.Layout.At(tx, y);
-                        if (tile == PipTile.Switch) { landState = 1 - landState; map = lv.Maps[landState]; break; }
-                        if (tile == PipTile.Prize || tile == PipTile.PrizeCoat) break;
+                        if (tile == PipTile.Switch) { landState = WithSwitchFlipped(landState); map = lv.MapFor(landState); break; }
+                        if (tile == PipTile.Nut && power == PipPower.Helm) { var nt = new Point(tx, y); breakable[nt] = true; (edgeBreaks ??= new List<Point>()).Add(nt); break; }
+                        if (tile == PipTile.Prize || tile == PipTile.PrizeCoat || tile == PipTile.Pod || tile == PipTile.Nut) break;
                     }
                 }
                 // Pound onto a switch flips it too.
                 if (moveState.Happened(SideMoveEvents.SlamLand))
                     for (int x = (body.Pixel.X + 1) / TS; x <= (body.Pixel.X + Box.Width - 2) / TS; x++)
-                        if (lv.Layout.At(x, body.Bottom / TS) == PipTile.Switch) { landState = 1 - landState; map = lv.Maps[landState]; break; }
+                    {
+                        var below = lv.Layout.At(x, body.Bottom / TS);
+                        if (below == PipTile.Nut && power == PipPower.Helm) { var nt = new Point(x, body.Bottom / TS); breakable[nt] = true; (edgeBreaks ??= new List<Point>()).Add(nt); }
+                        if (below == PipTile.Switch) { landState = WithSwitchFlipped(landState); map = lv.MapFor(landState); break; }
+                    }
 
                 var bounds = body.Bounds;
+                swept = Rectangle.Union(swept, bounds);
+                if (m.Kind == PipMacroKind.Catch) swept = Rectangle.Union(swept, new Rectangle((int)mote.Position.X - 4, (int)mote.Position.Y - 4, 8, 8));
                 if (TouchesHazard(lv.Layout, bounds) || body.Pixel.Y > map.PixelHeight + 8) return false;
                 var pick = bounds;
                 pick.Inflate(2, 2);
                 foreach (var (index, box) in lv.Stones) if (box.Intersects(pick)) hitStones.Add(index);
+                // Touching a power-up puts it on (the rest of the move uses its moves).
+                for (int i = 0; i < lv.Items.Count; i++)
+                {
+                    var (ibox, ipower) = lv.Items[i];
+                    if (ipower == power || !ibox.Intersects(pick)) continue;
+                    power = ipower;
+                    landState = (landState & 1) | ((int)power << 1);
+                    set = PipPowers.MoveSet(power);
+                    map = lv.MapFor(landState);
+                }
                 foreach (var (sec, area) in lv.Gates) if (bounds.Intersects(area)) { if (sec) hitSecret = true; else hitGoal = true; }
                 // The gate ends the level at once in the game.
                 if (hitGoal || hitSecret) { finished = true; break; }

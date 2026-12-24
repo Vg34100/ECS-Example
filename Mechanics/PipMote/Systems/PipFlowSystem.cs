@@ -122,6 +122,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                         level.Phase = PipLevelPhase.Playing;
                         level.PhaseTime = 0f;
                         if (level.Def.Intro.Length > 0 && !ctx.Scenario.SkipIntro) ctx.SayOnce("intro-" + level.Def.Id, level.Def.Intro);
+                        ctx.Barks?.LevelStart(level.Def.Id);
                         input.Swallow();
                     }
                     break;
@@ -168,6 +169,16 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             if (record.BestTime <= 0f || level.Time < record.BestTime) record.BestTime = level.Time;
             ctx.Save.Seeds += level.Seeds;
             ctx.Save.MapNode = level.Def.Id;
+            // Trials pay a badge the first time.
+            level.BadgeEarned = -1;
+            int badge = level.Def.RewardBadge;
+            if (badge >= 0 && badge < PipBadges.All.Length && (ctx.Save.BadgesOwned & (1 << badge)) == 0)
+            {
+                ctx.Save.BadgesOwned |= 1 << badge;
+                if (PipBadges.CanWear(ctx.Save.BadgesEquipped, badge)) ctx.Save.BadgesEquipped |= 1 << badge;
+                level.BadgeEarned = badge;
+                Console.WriteLine($"[pip] badge earned {PipBadges.All[badge].Name} in {level.Def.Id}");
+            }
             ctx.Persist();
             Console.WriteLine($"[pip] cleared {level.Def.Id} in {level.Time:0.0}s seeds {level.Seeds} sunstones {PipPickupSystem.CountBits(record.Sunstones)}/3 deaths {level.Deaths}{(first ? " (first clear)" : "")}{(level.SecretExit ? " via the SECRET exit" : "")}{(newSecret ? " (new path)" : "")}");
         }

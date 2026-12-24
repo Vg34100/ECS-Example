@@ -48,6 +48,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             foreach (var id in _scenario.Secrets) { _save.Record(id).Cleared = true; _save.Record(id).SecretExit = true; }
             if (_scenario.Badges >= 0) { _save.BadgesOwned = _scenario.Badges; _save.BadgesEquipped = _scenario.Badges; }
             _save.SeenDialogue.Add("map-intro");
+            _save.SeedBridge = _scenario.Bridge;
+            _save.Decor = _scenario.Decor;
             if (_scenario.Level != null) Go(new PipRequest(PipScreen.Level, _scenario.Level, _scenario.Flag));
             else if (_scenario.Screen == "map") Go(new PipRequest(PipScreen.Map));
             else if (_scenario.Screen == "ending") Go(new PipRequest(PipScreen.Ending));
@@ -118,6 +120,7 @@ namespace ECS_Base.GameConfigs.Prototypes
                 systems.AddSystem(new PipHeroSystem(ctx));
                 systems.AddSystem(new PipEnemySystem(ctx));
                 systems.AddSystem(new PipPickupSystem(ctx));
+                systems.AddSystem(new PipPowerSystem(ctx));
                 systems.AddSystem(new CheckpointSystem((w, t, c) => PipPickupSystem.FlagReached(w, ctx, t, c), Suspended));
                 systems.AddSystem(new InvulnerabilitySystem());
                 if (level.Id == "1-1" && !_save.TutorialDone && !_autoplay || (_autoplay && level.Id == "1-1"))
@@ -139,6 +142,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             }
             else if (screen == PipScreen.Ending) System.Console.WriteLine("[pip] ending");
             if (screen != PipScreen.Level) systems.AddSystem(new PipFxSystem(ctx));
+            systems.AddSystem(new PipBarkSystem(ctx));
             game.ScreenOverlaySystems.Add(new PipScreenRenderer(ctx, game.GraphicsDevice, font, () => map));
         }
     }

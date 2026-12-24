@@ -14,15 +14,14 @@ using Microsoft.Xna.Framework;
 namespace ECS_Base.Mechanics.PipMote.Systems
 {
     /// <summary>
-    /// THORNBACK, chapter 1 boss, in his own arena (map node 1-B). Spiked shell: only a stomp while he is dazed hurts him,
-    /// and a ground pound hits twice as hard. Numbers in <see cref="PipBossTuning"/>.
+    /// THORNBACK, chapter 1 boss, in his own arena (map spot 1-B). Round 4 rework: every attack is TELL (red flash, "!",
+    /// at least <see cref="PipBossTuning.MinTell"/>) -> ATTACK -> OPENING (<see cref="PipBossState.Dazed"/>: spikes fold, he
+    /// glows gold). Only a stomp in an opening hurts him; a ground pound hits twice as hard. Numbers in <see cref="PipBossTuning"/>.
     /// <list type="bullet">
-    /// <item>Phase 1 CHARGE: wind-up (red flash), charge into a wall: dazed. Mote during the wind-up dazes him at once.</item>
-    /// <item>Phase 2 QUAKE: adds a crouch-and-leap at Pip; the landing sends two ridges each way along the floor (jump
-    /// twice, or dive / pound-jump over both) and leaves his horn stuck (dazed). Mote hitting him mid-leap flips him over:
-    /// a longer daze.</item>
-    /// <item>Phase 3 FURY: charges bounce off the walls (no daze), seed volleys between attacks. Pound the floor under a
-    /// loose ceiling stone to drop it on him (dazed), or Mote the wind-up.</item>
+    /// <item>Phase 1 CHARGE: wind-up, charge into a wall, horn stuck. Mote during the wind-up opens him at once.</item>
+    /// <item>Phase 2 adds LEAP: crouch, leap at Pip; the landing sends two ridges each way (jump twice, or dive / pound-jump
+    /// over both) and leaves the horn stuck. Mote mid-leap flips him: a longer opening.</item>
+    /// <item>Phase 3 FURY: charges bounce off the walls before the last one sticks; seed volleys end with him out of breath.</item>
     /// </list>
     /// </summary>
     public sealed class PipBoss
@@ -31,15 +30,22 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         public PipBoss(PipContext ctx)
         {
             _ctx = ctx;
-            ctx.OnPound += ShakeStone;
         }
 
-        public static Entity SpawnStone(World world, Point tile)
-        {
-            var e = world.CreateEntity();
-            world.AddComponent(e, new PipCeilingStoneComponent { Tile = tile, Position = new Vector2(tile.X * 16 + 8, tile.Y * 16 + 8) });
-            return e;
-        }
+        /// <summary>True while the boss shows a tell (wind-up, leap crouch, spit wind-up).</summary>
+        public static bool IsTell(in PipBossComponent boss, in SideScrollerBodyComponent body) =>
+            boss.State == PipBossState.WindUp ||
+            (boss.State == PipBossState.Leap && body.Grounded && boss.Timer > PipBossTuning.LeapTime) ||
+            (boss.State == PipBossState.Spit && boss.ShotsLeft == PipBossTuning.Volleys);
+
+        /// <summary>True while a stomp can hurt him (the opening).</summary>
+        public static bool IsOpen(in PipBossComponent boss) => boss.State == PipBossState.Dazed;
+
+        /// <summary>Wind-up length for a phase (never below the minimum tell).</summary>
+        public static float WindUpFor(int phase) => System.Math.Max(PipBossTuning.WindUpMin, PipBossTuning.WindUp - (phase - 1) * PipBossTuning.WindUpStep);
+
+        /// <summary>How long the horn stays stuck after a charge hits the wall.</summary>
+        public static float WallDazeFor(int phase) => PipBossTuning.WallDaze - (phase - 1) * PipBossTuning.WallDazeStep;
 
         public static int PhaseFor(int health) => health > PipBossTuning.Phase2At ? 1 : health > PipBossTuning.Phase3At ? 2 : 3;
 
@@ -70,7 +76,6 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             var level = _ctx.Level;
             if (level == null) return;
             UpdateShockwaves(world, deltaTime);
-            UpdateStones(world, deltaTime);
             if (!TryBoss(world, out var e, out var boss)) return;
             var enemy = world.GetComponent<PipEnemyComponent>(e);
             var body = world.GetComponent<SideScrollerBodyComponent>(e);
@@ -171,7 +176,13 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                         }
                         _ctx.Audio.Play(PipSound.Shot);
                     }
-                    else if (boss.ShotsLeft <= 0 && boss.Timer <= 0f) Next(ref boss, body, heroX);
+                    else if (boss.ShotsLeft <= 0 && boss.Timer <= 0f)
+                    {
+                        // Out of breath: the opening after a volley.
+                        boss.State = PipBossState.Dazed;
+                        boss.Timer = PipBossTuning.SpitDaze;
+                        PipWorld.Popup(world, body.Center - new Vector2(0, 28), "OUT OF BREATH", new Color(255, 230, 140));
+                    }
                     break;
                 case PipBossState.Hurt:
                     body.Velocity.X = 0f;
@@ -226,16 +237,13 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                     boss.Direction = -boss.Direction;
                     body.Pixel.X += boss.Direction * 3;
                 }
-                else if (boss.Phase >= 3)
-                {
-                    body.Velocity.X = 0f;
-                    Next(ref boss, body, heroX);
-                }
                 else
                 {
+                    // The horn sticks in the wall: the opening.
                     boss.State = PipBossState.Dazed;
-                    boss.Timer = PipBossTuning.WallDaze - (boss.Phase - 1) * PipBossTuning.WallDazeStep;
+                    boss.Timer = WallDazeFor(boss.Phase);
                     body.Velocity = new Vector2(-boss.Direction * 90f, -150f);
+                    PipWorld.Popup(world, body.Center - new Vector2(0, 28), "STUCK!", new Color(255, 230, 140));
                 }
             }
             world.AddComponent(e, body);
@@ -296,7 +304,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
         {
             boss.Direction = heroX < body.Center.X ? -1 : 1;
             int roll = (int)(_ctx.Level.Time * 7f) % 3;
-            if (boss.Phase >= 3 && roll == 0) { boss.State = PipBossState.Spit; boss.ShotsLeft = PipBossTuning.Volleys; boss.Timer = 0.6f; return; }
+            if (boss.Phase >= 3 && roll == 0) { boss.State = PipBossState.Spit; boss.ShotsLeft = PipBossTuning.Volleys; boss.Timer = PipBossTuning.SpitTell; return; }
             if (boss.Phase >= 2 && roll != 2)
             {
                 boss.State = PipBossState.Leap;
@@ -306,7 +314,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 return;
             }
             boss.State = PipBossState.WindUp;
-            boss.Timer = Math.Max(PipBossTuning.WindUpMin, PipBossTuning.WindUp - (boss.Phase - 1) * PipBossTuning.WindUpStep);
+            boss.Timer = WindUpFor(boss.Phase);
             boss.ChargesLeft = boss.Phase >= 3 ? PipBossTuning.Phase3Charges : 0;
         }
 
@@ -330,88 +338,6 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 world.AddComponent(e, boss);
                 PipWorld.Burst(world, body.Center, new Color(255, 250, 160), 12, 100f, 0.5f, 0f);
             }
-        }
-
-        /// <summary>A falling ceiling stone landed on Thornback.</summary>
-        public static void StoneHit(World world, PipContext ctx, Entity e)
-        {
-            var boss = world.GetComponent<PipBossComponent>(e);
-            if (boss.State is PipBossState.Dazed or PipBossState.Hurt or PipBossState.Defeated or PipBossState.Idle or PipBossState.Intro) return;
-            var body = world.GetComponent<SideScrollerBodyComponent>(e);
-            boss.State = PipBossState.Dazed;
-            boss.Timer = PipBossTuning.StoneDaze;
-            world.AddComponent(e, boss);
-            ctx.Audio.Play(PipSound.BossHit, 0.8f);
-            PipWorld.Shake(world, 0.5f);
-            PipWorld.Popup(world, body.Center - new Vector2(0, 28), "DAZED", new Color(255, 250, 160));
-        }
-
-        /// <summary>Pound landing: the nearest hanging ceiling stone above Pip starts to shake loose.</summary>
-        private void ShakeStone(World world, SideScrollerBodyComponent heroBody)
-        {
-            Entity best = null;
-            float bestDx = PipBossTuning.StoneReach;
-            foreach (var e in world.Query<PipCeilingStoneComponent>())
-            {
-                var s = world.GetComponent<PipCeilingStoneComponent>(e);
-                if (s.State != PipStoneState.Hanging) continue;
-                float dx = Math.Abs(s.Position.X - heroBody.Center.X);
-                if (dx <= bestDx) { bestDx = dx; best = e; }
-            }
-            if (best == null) return;
-            var stone = world.GetComponent<PipCeilingStoneComponent>(best);
-            stone.State = PipStoneState.Shaking;
-            stone.Timer = PipBossTuning.StoneShake;
-            world.AddComponent(best, stone);
-            _ctx.Audio.Play(PipSound.Rumble, 0.7f);
-        }
-
-        private void UpdateStones(World world, float dt)
-        {
-            if (_ctx.Suspended(world) || dt <= 0f) return;
-            var grid = _ctx.Level.Map.Grid();
-            bool haveHero = PipWorld.TryHero(world, out var hero, out var heroBody);
-            bool haveBoss = TryBoss(world, out var bossEntity, out _);
-            var bossBody = haveBoss ? world.GetComponent<SideScrollerBodyComponent>(bossEntity) : default;
-            foreach (var e in world.Query<PipCeilingStoneComponent>().ToList())
-            {
-                var s = world.GetComponent<PipCeilingStoneComponent>(e);
-                var home = new Vector2(s.Tile.X * 16 + 8, s.Tile.Y * 16 + 8);
-                switch (s.State)
-                {
-                    case PipStoneState.Shaking:
-                        s.Timer -= dt;
-                        s.Position = home + new Vector2(MathF.Sin(s.Timer * 70f) * 1.5f, 0f);
-                        if (s.Timer <= 0f) { s.State = PipStoneState.Falling; s.VelocityY = 0f; s.Position = home; }
-                        break;
-                    case PipStoneState.Falling:
-                        {
-                            s.VelocityY += PipBossTuning.StoneGravity * dt;
-                            s.Position.Y += s.VelocityY * dt;
-                            var r = new Rectangle((int)s.Position.X - 7, (int)s.Position.Y - 7, 14, 14);
-                            if (haveBoss && r.Intersects(bossBody.Bounds)) { StoneHit(world, _ctx, bossEntity); Shatter(world, ref s); }
-                            else if (haveHero && r.Intersects(heroBody.Bounds)) { PipHeroSystem.Hurt(world, _ctx, hero, s.Position.X); Shatter(world, ref s); }
-                            else if (s.Position.Y > home.Y + 12 && grid.IsSolid((int)s.Position.X, (int)s.Position.Y + 8)) Shatter(world, ref s);
-                            break;
-                        }
-                    case PipStoneState.Gone:
-                        s.Timer -= dt;
-                        if (s.Timer <= 0f) { s.State = PipStoneState.Hanging; s.Position = home; }
-                        break;
-                    default:
-                        s.Position = home;
-                        break;
-                }
-                world.AddComponent(e, s);
-            }
-        }
-
-        private void Shatter(World world, ref PipCeilingStoneComponent s)
-        {
-            PipWorld.Burst(world, s.Position, new Color(150, 120, 100), 12, 130f, 0.5f, 500f, 3f);
-            _ctx.Audio.Play(PipSound.Break, 0.8f);
-            s.State = PipStoneState.Gone;
-            s.Timer = PipBossTuning.StoneRegrow;
         }
 
         private void UpdateShockwaves(World world, float dt)

@@ -109,17 +109,73 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 var b = badge;
                 bool owned = ModifierFlags.Has(ctx.Save.BadgesOwned, b.Index);
                 bool worn = ModifierFlags.Has(ctx.Save.BadgesEquipped, b.Index);
-                string value = !owned ? $"{b.Price} SEEDS" : worn ? "WORN" : "OWNED";
+                string value = !owned ? (b.EarnedIn != null ? "WIN IN " + PipOverworld.SpotName(b.EarnedIn) : $"{b.Price} SEEDS") : worn ? "WORN" : "OWNED";
                 list.Add(new PipMenuItem(b.Name, () => ShopPick(ctx, b), value) { Detail = $"{b.Text}  Uses {b.Points} badge point{(b.Points > 1 ? "s" : "")}." });
+            }
+            for (int i = 0; i < PipOverworld.Decor.Length; i++)
+            {
+                int index = i;
+                var (name, text, price) = PipOverworld.Decor[i];
+                bool have = (ctx.Save.Decor & (1 << i)) != 0;
+                list.Add(new PipMenuItem(name, () => BuyDecor(ctx, index), have ? "IN THE GARDEN" : $"{price} SEEDS") { Detail = text + "  For Wren's garden, on the map." });
             }
             list.Add(new PipMenuItem("LEAVE", () => Close(ctx)));
             return list;
+        }
+
+        public static void BuyDecor(PipContext ctx, int index)
+        {
+            var save = ctx.Save;
+            var (name, _, price) = PipOverworld.Decor[index];
+            if ((save.Decor & (1 << index)) != 0) { ctx.Audio.Play(PipSound.MenuBack); return; }
+            if (save.Seeds < price) { ctx.Audio.Play(PipSound.MenuBack); ctx.ShowToast("NOT ENOUGH SEEDS"); return; }
+            save.Seeds -= price;
+            save.Decor |= 1 << index;
+            ctx.Audio.Play(PipSound.Buy);
+            ctx.ShowToast($"BOUGHT THE {name}");
+            Console.WriteLine($"[pip] bought decoration {name}");
+            ctx.Persist();
+        }
+
+        /// <summary>The Mossy Inn: pack a power-up to wear at the start of the next level.</summary>
+        public static List<PipMenuItem> Inn(PipContext ctx)
+        {
+            var list = new List<PipMenuItem>();
+            foreach (var power in new[] { PipPower.Cape, PipPower.Burr, PipPower.Helm, PipPower.Firefly })
+            {
+                var p = power;
+                var info = PipPowers.Info(p);
+                bool packed = ctx.Save.InnPower == (int)p;
+                list.Add(new PipMenuItem(info.Name, () => PackPower(ctx, p), packed ? "PACKED" : $"{PipOverworld.InnPrice} SEEDS")
+                    { Detail = info.Text + "  You start your next level wearing it." });
+            }
+            list.Add(new PipMenuItem("LEAVE", () => Close(ctx)));
+            return list;
+        }
+
+        public static void PackPower(PipContext ctx, PipPower p)
+        {
+            var save = ctx.Save;
+            if (save.InnPower == (int)p) { ctx.Audio.Play(PipSound.MenuBack); return; }
+            if (save.Seeds < PipOverworld.InnPrice) { ctx.Audio.Play(PipSound.MenuBack); ctx.ShowToast("NOT ENOUGH SEEDS"); return; }
+            save.Seeds -= PipOverworld.InnPrice;
+            save.InnPower = (int)p;
+            ctx.Audio.Play(PipSound.Buy);
+            ctx.ShowToast($"{PipPowers.Info(p).Name} PACKED FOR THE NEXT LEVEL");
+            Console.WriteLine($"[pip] inn packed {p}");
+            ctx.Persist();
         }
 
         /// <summary>Buy a badge you do not own (if you can afford it), otherwise wear / take off.</summary>
         public static void ShopPick(PipContext ctx, PipBadge b)
         {
             var save = ctx.Save;
+            if (!ModifierFlags.Has(save.BadgesOwned, b.Index) && b.EarnedIn != null)
+            {
+                ctx.Audio.Play(PipSound.MenuBack);
+                ctx.ShowToast("WIN IT IN THE " + PipOverworld.SpotName(b.EarnedIn));
+                return;
+            }
             if (!ModifierFlags.Has(save.BadgesOwned, b.Index))
             {
                 int owned = save.BadgesOwned, seeds = save.Seeds;
@@ -148,6 +204,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             PipOverlay.Settings => Settings(ctx),
             PipOverlay.Controls => Controls(ctx),
             PipOverlay.Shop => Shop(ctx),
+            PipOverlay.Inn => Inn(ctx),
             PipOverlay.Confirm => Confirm(ctx),
             _ => new List<PipMenuItem>(),
         };

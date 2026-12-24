@@ -24,7 +24,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
     /// text, the tutorial panel, dialogue, the level intro card, menus (pause, settings, controls, shop, confirm),
     /// results, and the title / world map / ending screens. Key labels follow the last used device.
     /// </summary>
-    public sealed class PipScreenRenderer : IDisposable
+    public sealed partial class PipScreenRenderer : IDisposable
     {
         private readonly PipContext _ctx;
         private readonly SpriteBatch _batch;
@@ -131,7 +131,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             {
                 var stats = world.GetComponent<StatsComponent>(hero);
                 var h = world.GetComponent<PipHeroComponent>(hero);
-                _d.Panel(new Rectangle(16, 14, 46 + (int)stats.MaxHealth * 38 + (h.Coat ? 40 : 0), 50), new Color(30, 24, 36, 180), new Color(0, 0, 0, 0));
+                _d.Panel(new Rectangle(16, 14, 46 + (int)stats.MaxHealth * 38 + (h.Coat ? 44 : 0), 50), new Color(30, 24, 36, 180), new Color(0, 0, 0, 0));
                 for (int i = 0; i < (int)stats.MaxHealth; i++)
                 {
                     var at = new Vector2(28 + i * 38, 24);
@@ -141,8 +141,8 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 if (h.Coat)
                 {
                     float cx = 28 + stats.MaxHealth * 38;
-                    _d.Rect(cx, 28, 26, 20, PipPalette.Coat);
-                    for (int k = 0; k < 3; k++) _d.Triangle(cx + k * 9, 20, 8, 8, Color.Lerp(PipPalette.Coat, Color.White, 0.4f));
+                    PipPowerIcon(h.Power, new Vector2(cx + 14, 39), 1f + h.PowerFlash);
+                    for (int k = 0; k < h.PowerHits; k++) _d.Rect(cx + 2 + k * 8, 58, 6, 4, PipPalette.Accent);
                 }
             }
 
@@ -220,7 +220,49 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             if (PipWorld.TryHero(world, out var h3, out _) && world.GetComponent<PipHeroComponent>(h3).Dead)
                 _d.TextCentered("BACK TO THE FLAG", new Vector2(640, 320), PipPalette.TextMain, 2f);
 
+            if (PipWorld.TryMote(world, out var moteEntity, out var moteNow))
+            {
+                var mp = CameraSystem.WorldToScreen(world, moteNow.Position);
+                DrawBarkBubble(mp + new Vector2(0, -14));
+            }
+            if (level.Def.TimeLimit > 0f && level.Phase == PipLevelPhase.Playing)
+            {
+                float left = Math.Max(0f, level.Def.TimeLimit - level.Time);
+                _d.TextCentered($"{left:0.0}", new Vector2(640, 70), left < 5f ? new Color(255, 120, 100) : PipPalette.TextMain, 2f);
+            }
+
             if (_ctx.Overlay == PipOverlay.Results) DrawResults();
+        }
+
+        /// <summary>The worn power-up as a small icon (HUD).</summary>
+        private void PipPowerIcon(PipPower p, Vector2 c, float scale)
+        {
+            var info = PipPowers.Info(p);
+            float s = 12f * scale;
+            switch (p)
+            {
+                case PipPower.Cape:
+                    _d.Triangle(c.X - s, c.Y - s * 0.6f, s * 2, s * 1.6f, info.Main, down: true);
+                    _d.Rect(c.X - s * 0.2f, c.Y - s, s * 0.4f, s * 0.5f, info.Accent);
+                    break;
+                case PipPower.Burr:
+                    _d.Dot(c, s, info.Main);
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float a = k * MathF.PI / 4f;
+                        _d.Line(c, c + new Vector2(MathF.Cos(a), MathF.Sin(a)) * s * 1.35f, info.Accent, 2f);
+                    }
+                    break;
+                case PipPower.Helm:
+                    _d.Dot(c + new Vector2(0, s * 0.2f), s, info.Main);
+                    _d.Rect(c.X - s, c.Y - s * 0.4f, s * 2, s * 0.5f, info.Accent);
+                    _d.Rect(c.X - s * 0.15f, c.Y - s * 1.2f, s * 0.3f, s * 0.5f, info.Accent);
+                    break;
+                case PipPower.Firefly:
+                    _d.Dot(c, s * 1.4f, info.Accent * 0.4f);
+                    _d.Dot(c, s * 0.6f, info.Main);
+                    break;
+            }
         }
 
         private void DrawHeart(Vector2 at, float s, Color c)
@@ -313,20 +355,26 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 PipOverlay.Pause => "PAUSED",
                 PipOverlay.Settings => "SETTINGS",
                 PipOverlay.Controls => _ctx.Rebinding ? "PRESS A KEY" : "CONTROLS",
-                PipOverlay.Shop => "BURR'S BADGES",
+                PipOverlay.Shop => "BURR'S SHOP",
+                PipOverlay.Inn => "THE MOSSY INN",
                 PipOverlay.Confirm => "START A NEW GAME?",
                 _ => "",
             };
             var items = PipMenus.For(_ctx, ov);
-            bool wide = ov == PipOverlay.Shop || ov == PipOverlay.Controls;
-            int w = wide ? 760 : 520;
-            int rowH = 46;
-            int extra = ov == PipOverlay.Shop ? 100 : ov == PipOverlay.Confirm ? 50 : 0;
+            bool wide = ov == PipOverlay.Shop || ov == PipOverlay.Controls || ov == PipOverlay.Inn;
+            int w = wide ? 780 : 520;
+            int rowH = ov == PipOverlay.Shop ? 40 : 46;
+            int extra = ov == PipOverlay.Shop || ov == PipOverlay.Inn ? 100 : ov == PipOverlay.Confirm ? 50 : 0;
             int h = 110 + items.Count * rowH + extra;
             var r = new Rectangle(640 - w / 2, 360 - h / 2, w, h);
             _d.Panel(r, PipPalette.PanelFill, PipPalette.PanelBorder);
             _d.TextCentered(title, new Vector2(640, r.Y + 40), PipPalette.Accent, 2f);
             float y = r.Y + 84;
+            if (ov == PipOverlay.Inn)
+            {
+                _d.Text($"SEEDS {_ctx.Save.Seeds}", new Vector2(r.X + 30, y), PipPalette.Seed, 1.2f);
+                y += 40;
+            }
             if (ov == PipOverlay.Shop)
             {
                 int used = PipBadges.PointsUsed(_ctx.Save.BadgesEquipped);
@@ -339,16 +387,16 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 var item = items[i];
                 bool sel = i == _ctx.SubIndex;
                 var row = new Rectangle(r.X + 20, (int)y, r.Width - 40, rowH - 6);
-                if (sel) _d.Panel(row, new Color(250, 230, 170, 60), PipPalette.Accent);
+                if (sel) _d.Panel(row, new Color(250, 230, 170) * (60f / 255f), PipPalette.Accent); // premultiplied: a faint gold tint, not a white bar
                 var col = sel ? PipPalette.TextMain : PipPalette.TextDim;
                 if (ov == PipOverlay.Shop && i < PipBadges.All.Length)
                 {
                     var badge = PipBadges.All[i];
                     bool worn = ModifierFlags.Has(_ctx.Save.BadgesEquipped, badge.Index);
-                    _d.Rect(row.X + 12, row.Y + 7, 22, 22, worn ? PipPalette.Accent : new Color(120, 110, 130));
-                    _d.Outline(row.X + 12, row.Y + 7, 22, 22, PipPalette.Ink, 2);
-                    for (int p = 0; p < badge.Points; p++) _d.Rect(row.X + 12 + p * 9, row.Y + 33, 5, 4, PipPalette.Accent);
-                    _d.Text(item.Label, new Vector2(row.X + 44, row.Y + 4), col, 1.3f);
+                    _d.Rect(row.X + 12, row.Y + 5, 20, 20, worn ? PipPalette.Accent : badge.EarnedIn != null ? new Color(90, 150, 230) : new Color(120, 110, 130));
+                    _d.Outline(row.X + 12, row.Y + 5, 20, 20, PipPalette.Ink, 2);
+                    for (int p = 0; p < badge.Points; p++) _d.Rect(row.X + 12 + p * 9, row.Y + 28, 5, 4, PipPalette.Accent);
+                    _d.Text(item.Label, new Vector2(row.X + 44, row.Y + 4), col, 1.2f);
                 }
                 else _d.Text(item.Label, new Vector2(row.X + 16, row.Y + 7), col, 1.3f);
                 if (!string.IsNullOrEmpty(item.Value))
@@ -396,7 +444,7 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
         {
             var level = _ctx.Level;
             _d.Rect(0, 0, 1280, 720, new Color(10, 8, 16) * 0.6f);
-            var r = new Rectangle(380, 150, 520, 400);
+            var r = new Rectangle(380, 140, 520, 430);
             _d.Panel(r, PipPalette.PanelFill, PipPalette.PanelBorder);
             _d.TextCentered(level.Def.Boss ? "CHAPTER CLEAR" : "LEVEL CLEAR", new Vector2(640, r.Y + 46), PipPalette.Accent, 2.2f);
             _d.TextCentered(level.Def.Name, new Vector2(640, r.Y + 96), PipPalette.TextMain, 1.4f);
@@ -413,8 +461,9 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
             Row("BEST", FormatTime(rec.BestTime), PipPalette.TextMain);
             Row("SEEDS", $"+{level.Seeds}", PipPalette.Seed);
             Row("FAINTS", level.Deaths.ToString(), PipPalette.TextMain);
-            _d.Text("SUNSTONES", new Vector2(r.X + 60, y + 6), PipPalette.TextDim, 1.3f);
-            for (int i = 0; i < 3; i++)
+            if (level.BadgeEarned >= 0) Row("BADGE WON", PipBadges.All[level.BadgeEarned].Name, new Color(120, 180, 250));
+            if (level.Def.SunstoneCount > 0) _d.Text("SUNSTONES", new Vector2(r.X + 60, y + 6), PipPalette.TextDim, 1.3f);
+            for (int i = 0; i < level.Def.SunstoneCount; i++)
             {
                 bool have = (rec.Sunstones & (1 << i)) != 0;
                 bool isNew = (level.SunstonesThisRun & (1 << i)) != 0 && (level.SunstonesBefore & (1 << i)) == 0;
@@ -465,149 +514,13 @@ namespace ECS_Base.Mechanics.PipMote.Presentation
                 {
                     bool sel = i == _ctx.MenuIndex;
                     var row = new Rectangle(r.X + 16, r.Y + 20 + i * 46, r.Width - 32, 40);
-                    if (sel) _d.Panel(row, new Color(250, 230, 170, 60), PipPalette.Accent);
+                    if (sel) _d.Panel(row, new Color(250, 230, 170) * (60f / 255f), PipPalette.Accent); // premultiplied: a faint gold tint, not a white bar
                     _d.TextCentered(items[i].Label, row.Center.ToVector2(), sel ? PipPalette.TextMain : PipPalette.TextDim, 1.4f);
                 }
                 Hints(ConfirmKey, "SELECT");
             }
             if (ECS_Base.Mechanics.SaveLoad.SafeSaveFile.Notices.Count > 0)
                 _d.TextCentered("Your save file was damaged; the backup was loaded.", new Vector2(640, 650), new Color(255, 200, 160), 1f);
-        }
-
-        private void DrawMap()
-        {
-            var map = _map?.Invoke();
-            var pal = PipPalette.For(PipTheme.Meadow);
-            _d.Rect(0, 0, 1280, 720, new Color(120, 180, 110));
-            float t = _ctx.Clock;
-            // water + regions
-            _d.Rect(0, 600, 1280, 120, new Color(90, 150, 210));
-            for (int k = 0; k < 10; k++) _d.Rect((k * 150 + t * 20) % 1300 - 20, 640 + (k % 3) * 20, 40, 3, new Color(200, 230, 250));
-            _d.Rect(820, 120, 460, 300, new Color(150, 120, 90)); // ridge / hollow
-            _d.Rect(980, 400, 300, 200, new Color(80, 60, 70));   // cave + den
-            _d.Rect(380, 230, 300, 120, new Color(200, 225, 250)); // clouds
-            if (map == null) return;
-            var g = map.Graph;
-            foreach (var (a, b) in g.Paths)
-            {
-                bool open = g.IsOpen(a, map.IsCleared) && g.IsOpen(b, map.IsCleared);
-                // A secret level and its paths stay hidden until its secret exit is found.
-                if (!open && (PipMapData.IsSecretLevel(g.Nodes[a].Id) || PipMapData.IsSecretLevel(g.Nodes[b].Id))) continue;
-                bool secretPath = PipMapData.IsSecretLevel(g.Nodes[a].Id) || PipMapData.IsSecretLevel(g.Nodes[b].Id);
-                var pa = g.Nodes[a].Position; var pb = g.Nodes[b].Position;
-                int dots = (int)(Vector2.Distance(pa, pb) / 18f);
-                for (int i = 1; i < dots; i++)
-                {
-                    var p = Vector2.Lerp(pa, pb, i / (float)dots);
-                    _d.Rect(p.X - 4, p.Y - 4, 8, 8, !open ? new Color(90, 110, 80) : secretPath ? new Color(200, 150, 240) : new Color(250, 240, 200));
-                }
-            }
-            for (int i = 0; i < g.Nodes.Count; i++)
-            {
-                var n = g.Nodes[i];
-                bool open = g.IsOpen(i, map.IsCleared);
-                bool cleared = _ctx.Save.IsCleared(n.Id);
-                var p = n.Position;
-                if (n.Id == PipMapData.Home)
-                {
-                    _d.Rect(p.X - 22, p.Y - 14, 44, 30, new Color(200, 160, 110));
-                    _d.Triangle(p.X - 28, p.Y - 38, 56, 24, new Color(170, 70, 60));
-                    _d.Rect(p.X - 6, p.Y, 12, 16, new Color(90, 60, 40));
-                }
-                else if (n.Id == PipMapData.Shop)
-                {
-                    _d.Rect(p.X - 22, p.Y - 16, 44, 32, open ? new Color(230, 190, 90) : new Color(110, 110, 100));
-                    _d.Rect(p.X - 26, p.Y - 22, 52, 8, new Color(200, 80, 80));
-                }
-                else if (PipMapData.IsSecretLevel(n.Id) && !open)
-                {
-                    continue;
-                }
-                else
-                {
-                    bool secret = PipMapData.IsSecretLevel(n.Id);
-                    var c = !open ? new Color(90, 100, 90) : cleared ? new Color(250, 210, 90) : secret ? new Color(180, 120, 230) : new Color(240, 100, 90);
-                    var def = PipLevels.Get(n.Id);
-                    bool boss = def != null && def.Boss;
-                    int half = boss ? 24 : 18;
-                    _d.Rect(p.X - half, p.Y - half, half * 2, half * 2, PipPalette.Ink);
-                    _d.Rect(p.X - half + 3, p.Y - half + 3, half * 2 - 6, half * 2 - 6, c);
-                    if (secret)
-                    {
-                        // star cross
-                        _d.Rect(p.X - 2, p.Y - 10, 4, 20, PipPalette.Ink);
-                        _d.Rect(p.X - 10, p.Y - 2, 20, 4, PipPalette.Ink);
-                    }
-                    if (boss)
-                    {
-                        // spiked shell
-                        _d.Rect(p.X - 14, p.Y - 2, 28, 12, PipPalette.Ink);
-                        for (int k = 0; k < 4; k++) _d.Triangle(p.X - 14 + k * 7, p.Y - 10, 7, 8, PipPalette.Ink);
-                    }
-                    // Levels with a secret exit show a purple pip once it is found (and a hollow one before).
-                    foreach (var (sec, from) in PipMapData.SecretExits)
-                        if (from == n.Id && open)
-                        {
-                            bool found = _ctx.Save.Levels.TryGetValue(n.Id, out var srec) && srec.SecretExit;
-                            _d.Rect(p.X + 14, p.Y - 26, 12, 12, PipPalette.Ink);
-                            _d.Rect(p.X + 16, p.Y - 24, 8, 8, found ? new Color(200, 150, 240) : new Color(60, 50, 70));
-                        }
-                    if (open && !boss)
-                    {
-                        int stones = def != null ? PipPickupSystem.CountBits(_ctx.Save.Levels.TryGetValue(n.Id, out var rr) ? rr.Sunstones : 0) : 0;
-                        for (int s = 0; s < 3; s++) _d.Rect(p.X - 16 + s * 12, p.Y + 22, 8, 8, s < stones ? PipPalette.Sunstone : new Color(60, 70, 60));
-                    }
-                }
-            }
-            // Pip on the map
-            var cp = map.Cursor.Position;
-            float hop = map.Cursor.Moving ? MathF.Abs(MathF.Sin(t * 14f)) * 6f : MathF.Abs(MathF.Sin(t * 3f)) * 2f;
-            _d.Rect(cp.X - 10, cp.Y - 34 - hop, 20, 22, PipPalette.Hero);
-            _d.Rect(cp.X - 9, cp.Y - 40 - hop, 6, 6, PipPalette.HeroEar);
-            _d.Rect(cp.X + 3, cp.Y - 40 - hop, 6, 6, PipPalette.HeroEar);
-            _d.Rect(cp.X + 3, cp.Y - 29 - hop, 3, 4, PipPalette.Ink);
-            _d.Dot(new Vector2(cp.X - 18, cp.Y - 44 + MathF.Sin(t * 4f) * 3f), 12f, PipPalette.MoteGlow * 0.5f);
-            _batch.Draw(_d.Pixel, new Vector2(cp.X - 18, cp.Y - 44 + MathF.Sin(t * 4f) * 3f), null, PipPalette.Mote, MathF.PI / 4f, new Vector2(0.5f), 7f, SpriteEffects.None, 0f);
-
-            // Info panel
-            var id = map.CurrentId;
-            var lvl = PipLevels.Get(id);
-            var r = new Rectangle(30, 24, 460, 130);
-            string best = "";
-            if (lvl != null)
-            {
-                var rec = _ctx.Save.Levels.TryGetValue(id, out var rr) ? rr : null;
-                best = rec != null && rec.Cleared ? (lvl.Boss ? $"BEST {FormatTime(rec.BestTime)}" : $"BEST {FormatTime(rec.BestTime)}   SUNSTONES {PipPickupSystem.CountBits(rec.Sunstones)}/3") : "NOT CLEARED YET";
-                foreach (var (sec, from) in PipMapData.SecretExits)
-                    if (from == id && rec != null && rec.Cleared) best += rec.SecretExit ? "   SECRET EXIT FOUND" : "   SECRET EXIT ?";
-                // The panel grows to fit the longest line (round 2's fixed width let long descriptions spill out).
-                float widest = Math.Max(_d.Measure(lvl.Gimmick, 1.05f).X, Math.Max(_d.Measure(best, 1.05f).X, _d.Measure($"{lvl.Id}  {lvl.Name}", 1.5f).X));
-                r.Width = Math.Max(r.Width, (int)MathF.Ceiling(widest) + 40);
-            }
-            _d.Panel(r, PipPalette.PanelFill, PipPalette.PanelBorder);
-            _d.Text("MOSSY VALE", new Vector2(r.X + 20, r.Y + 12), PipPalette.TextDim, 1f);
-            if (lvl != null)
-            {
-                _d.Text($"{lvl.Id}  {lvl.Name}", new Vector2(r.X + 20, r.Y + 36), PipPalette.Accent, 1.5f);
-                _d.Text(lvl.Gimmick, new Vector2(r.X + 20, r.Y + 72), PipPalette.TextMain, 1.05f);
-                _d.Text(best, new Vector2(r.X + 20, r.Y + 98), PipPalette.TextDim, 1.05f);
-            }
-            else if (id == PipMapData.Shop)
-            {
-                _d.Text("BURR'S BADGES", new Vector2(r.X + 20, r.Y + 36), PipPalette.Accent, 1.5f);
-                _d.Text("Badges that change your moves.", new Vector2(r.X + 20, r.Y + 72), PipPalette.TextMain, 1.05f);
-            }
-            else
-            {
-                _d.Text("ELDER WREN'S HOUSE", new Vector2(r.X + 20, r.Y + 36), PipPalette.Accent, 1.5f);
-                _d.Text("Talk to Wren for a hint.", new Vector2(r.X + 20, r.Y + 72), PipPalette.TextMain, 1.05f);
-            }
-            // Totals
-            var tr = new Rectangle(1040, 24, 210, 80);
-            _d.Panel(tr, PipPalette.PanelFill, PipPalette.PanelBorder);
-            _d.Text($"SEEDS {_ctx.Save.Seeds}", new Vector2(tr.X + 18, tr.Y + 12), PipPalette.Seed, 1.2f);
-            _d.Text($"SUNSTONES {_ctx.Save.TotalSunstones()}/{PipLevels.TotalSunstones}", new Vector2(tr.X + 18, tr.Y + 44), PipPalette.Sunstone, 1.2f);
-            if (_ctx.Overlay == PipOverlay.None && !_ctx.DialogueOpen) Hints(InputDeviceTracker.IsGamepad ? "STICK" : "ARROWS", "WALK", Key(PipControls.Jump), "GO", InputDeviceTracker.IsGamepad ? "START" : Key(PipControls.Pause), "MENU");
         }
 
         private void DrawEnding()

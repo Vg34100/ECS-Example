@@ -98,8 +98,8 @@ namespace ECS_Base.Mechanics.PipMote.Systems
             _ctx.Level.Seeds += 5;
             _ctx.StatStomps++;
             _ctx.Audio.Play(PipSound.Stomp);
-            HitStop.Trigger(world, PipTuning.HitStopStomp, 0.05f);
-            PipWorld.Shake(world, 0.12f);
+            HitStop.Trigger(world, PipJuice.StompHitStop, 0.05f);
+            PipWorld.Shake(world, PipJuice.StompShake);
         }
 
         /// <summary>Removes an enemy and leaves a tumbling (or squashed) copy behind.</summary>
@@ -115,6 +115,7 @@ namespace ECS_Base.Mechanics.PipMote.Systems
                 Squashed = squashed,
             });
             PipWorld.Burst(world, body.Center, PipEnemies.Info(enemy.Kind).Body, 10, 110f);
+            PipWorld.Ring(world, body.Center, Color.White, (int)PipJuice.EnemyPopRing, PipJuice.EnemyPopSpeed);
             world.RemoveEntity(e);
         }
 
