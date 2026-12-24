@@ -32,8 +32,11 @@ namespace ECS_Base.GameConfigs.Prototypes
     /// throws them at loot, walls, plates and creatures, and gets everyone home before dusk. Every day is its own world
     /// (rebuilt from the save); the session object carries the save, settings and banners across rebuilds.
     /// </summary>
-    public class GardenCrewConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable
+    public class GardenCrewConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, ECS_Base.Mechanics.MapExport.Data.IMapExportable
     {
+        /// <summary>Headless whole-garden map (<c>--export-map &lt;dir&gt;</c>).</summary>
+        public string[] ExportMap(string directory) => ECS_Base.Mechanics.GardenCrew.Presentation.GardenMapExport.Export(directory);
+
         private readonly GardenSession _session = new GardenSession();
         private Game1 _game;
         private bool _booted;
