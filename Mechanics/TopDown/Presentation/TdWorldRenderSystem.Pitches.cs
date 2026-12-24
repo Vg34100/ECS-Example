@@ -173,6 +173,9 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
                 case TdTiles.Rim:
                     DrawRim(session, x, y, tx, ty);
                     return true;
+                case TdTiles.Pit when area == TdWorld.TownScout:
+                    DrawChasm(session, x, y, tx, ty);
+                    return true;
                 case TdTiles.Drop:
                     if (area == TdWorld.TownScout) DrawUnderside(x, y, tx, ty);
                     else DrawGroundBelow(session, x, y, tx, ty);
@@ -250,6 +253,26 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             _p.Rect(x, y, 16, 16, new Color(20, 24, 40) * 0.25f); // haze: it is far below
         }
 
+        /// <summary>THE SPLIT: a cliff face on the near side, mist in the depths, the far wall in shadow.</summary>
+        private void DrawChasm(TdSession session, float x, float y, int tx, int ty)
+        {
+            bool nearEdge = session.Tile(tx, ty - 1) != TdTiles.Pit, farEdge = session.Tile(tx, ty + 1) != TdTiles.Pit;
+            _p.Rect(x, y, 16, 16, new Color(14, 14, 24));
+            if (nearEdge)
+            {
+                // the near cliff face, banded rock falling away
+                _p.Rect(x, y, 16, 10, new Color(104, 86, 66));
+                _p.Rect(x, y + 3, 16, 2, new Color(84, 68, 52));
+                _p.Rect(x, y + 7, 16, 3, new Color(66, 54, 44));
+                if (TdPaint.Hash(tx, ty, 3) > 0.6f) _p.Rect(x + (int)(TdPaint.Hash(tx, ty, 4) * 12), y + 10, 3, 3, new Color(66, 54, 44));
+            }
+            if (farEdge) { _p.Rect(x, y + 11, 16, 5, new Color(40, 36, 40)); _p.Rect(x, y + 15, 16, 1, new Color(70, 62, 60)); }
+            // drifting mist in the depths
+            float drift = (_time * 6f + tx * 16f) % 64f;
+            float a = 0.12f + 0.1f * MathF.Sin(_time * 0.7f + tx * 0.9f + ty);
+            if (!nearEdge) _p.Ellipse(new Vector2(x + drift / 4f, y + 8), 12f, 4f, new Color(190, 196, 214) * a);
+        }
+
         /// <summary>At the first stop: the beast's belly overhead (fur, ribs of shadow).</summary>
         private void DrawUnderside(float x, float y, int tx, int ty)
         {
@@ -277,7 +300,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
         /// <summary>In the faded MERRYWICK creatures are Hush-made: grey, a little see-through.</summary>
         private Color HushTint(TdSession session, Entity e, Color c)
         {
-            if (session.Area?.Id != TdWorld.LampVale || session.Has(TdPitchRules.Restored)) return c;
+            if (session.Area?.Id is not (TdWorld.LampVale or TdWorld.LampHouse) || session.Has(TdPitchRules.Restored)) return c;
             return Desaturate(c, 0.85f) * 0.85f;
         }
 

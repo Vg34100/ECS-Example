@@ -116,6 +116,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             });
         }
 
+        private float _clock;
         private int _readPage = -1;
         private TdDialogue _readDialogue;
         private float _pageDoneAt = -1f, _lineupTime;
@@ -126,6 +127,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
         public void Step(World world, float time, float deltaTime, BotInput input)
         {
             input.ReleaseAll();
+            _clock = time;
             var session = TdQuery.Session(world);
             if (session == null) return;
             var player = TdQuery.Player(world);
@@ -189,7 +191,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
 
         private void NextStep()
         {
-            Console.WriteLine($"[thornvale-bot] done {CurrentStep} after {_stepTime:0.0}s");
+            Console.WriteLine($"[thornvale-bot] done {CurrentStep} after {_stepTime:0.0}s at t={_clock:0.0}");
             _step++;
             _stepTime = 0f;
             _stuckTimer = 0f;
@@ -754,7 +756,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             "to@19@13", "face@N", "talk", "wait@0.3",
             "to@23@6", "face@E", "pow@1.0", "face@E", "pow@1.0", "wait@0.3",
             "take@SPARK@10", "to@29@5", "face@N", "pow@1.0", "waitflag@cg:beacon@8", "wait@1.5",
-            "to@22@8", "to@19@13", "face@N", "talk", "wait@0.3",
+            "to@22@9", "to@19@13", "face@N", "talk", "wait@0.3",
             "take@HOP@25", "to@34@14", "to@34@15", "face@E", "talk", "wait@4",
         };
 
@@ -763,9 +765,9 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             "wait@1", "to@33@9", "face@E", "talk", "wait@0.5",
             "to@19@10", "face@W", "talk", "wait@0.5",
             "to@23@13", "face@S", "talk", "wait@0.5",
-            "to@8@11", "to@12@15", "waitflag@wt:stopped@40", "wait@1.5",
+            "to@8@11", "to@7@13", "waitflag@wt:stopped@40", "wait@1.5",
             "to@20@17", "stairs", "wait@1.5",
-            "to@24@8", "face@S", "talk", "wait@0.5", "to@21@12", "wait@4",
+            "to@25@12", "face@N", "talk", "wait@0.5", "to@20@12", "wait@1", "to@30@12", "wait@3",
         };
 
         public static string[] PitchPlan(Pitches.TdPitch pitch, string stage) => (pitch, stage ?? "") switch
@@ -777,7 +779,7 @@ namespace ECS_Base.Mechanics.TopDown.Playtest
             (Pitches.TdPitch.Changeling, "lineup") => new[] { "wait@60" },
             (Pitches.TdPitch.Changeling, _) => ChangelingPlan,
             (Pitches.TdPitch.WalkingTown, "scene") => new[] { "wait@60" },
-            (Pitches.TdPitch.WalkingTown, "scout") => new[] { "wait@1", "to@24@8", "face@S", "talk", "wait@0.5", "to@21@12", "wait@4" },
+            (Pitches.TdPitch.WalkingTown, "scout") => new[] { "wait@1", "to@25@12", "face@N", "talk", "wait@0.5", "to@20@12", "wait@1", "to@30@12", "wait@3" },
             (Pitches.TdPitch.WalkingTown, _) => TownPlan,
             _ => Tour,
         };

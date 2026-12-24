@@ -126,6 +126,7 @@ namespace ECS_Base.Mechanics.TopDown.Pitches
         public static bool Talk(World world, TdSession s, string id)
         {
             string trait = Trait(world);
+            bool hook = id == TdWorld.MotherId && trait == TdPowerInfo.Hop && !s.Has(TdPitchRules.HookHeard);
             TdLine[] lines = id switch
             {
                 TdWorld.GranId => TdPitchText.Gran(s, trait),
@@ -135,7 +136,6 @@ namespace ECS_Base.Mechanics.TopDown.Pitches
                 _ => null,
             };
             if (lines == null) return false;
-            bool hook = id == TdWorld.MotherId && trait == TdPowerInfo.Hop && !s.Has(TdPitchRules.HookHeard);
             s.Converse(lines, hook ? () =>
             {
                 s.ShowBanner("SIDE QUEST: THE LOST SPROUT", "Only you can hear the creatures. End of the CHANGELING vignette.", 5f);

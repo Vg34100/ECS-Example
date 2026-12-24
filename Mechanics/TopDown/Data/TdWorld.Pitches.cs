@@ -34,7 +34,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             map.Chests[new Point(27, 4)] = "memory:musicbox";
             map.Chests[new Point(6, 13)] = "memory:ribbon";
             map.Chests[new Point(52, 20)] = "piece";
-            map.Signs[new Point(49, 7)] = "THE LAMP HOUSE. Keep the {erase}first flame{/} burning.";
+            map.Signs[new Point(49, 8)] = "THE LAMP HOUSE. Keep the {erase}first flame{/} burning.";
             map.Signs[new Point(28, 17)] = "{erase}MERRYWICK{/}. The lamp that never goes out.";
             map.Warps[new Point(51, 6)] = new TdWarp(LampHouse, new Point(9, 28));
             var area = TdAreaDef.FromOpenMap(LampVale, "MERRYWICK", TdTheme.Vale, TdMusicTracks.Vale, map);
@@ -141,7 +141,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
         {
             var map = new TdOpenMap { Rows = ScoutRows };
             map.Regions.Add(new TdRegion("THE SPLIT", new Rectangle(0, 0, 40, 20), new Color(150, 160, 100)));
-            map.Npcs[new Point(24, 9)] = VeyId;
+            map.Npcs[new Point(25, 11)] = VeyId;
             map.Signs[new Point(20, 11)] = "OLD LAND BRIDGE. Went down in the spring flood.";
             map.Warps[ScoutLadder] = new TdWarp(TownBack, new Point(20, 17));
             var area = TdAreaDef.FromOpenMap(TownScout, "THE SPLIT", TdTheme.Vale, TdMusicTracks.Vale, map);
@@ -159,7 +159,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             "TT....,......,.T......F...............T........#########..TT",
             "TT.....,.......T....F.............F...T........####>####..TT",
             "TT.....,.......T......................T.....::::::::......TT",
-            "TT.,.,,........TTTTTT:::TTTTRRRRRTTTTTT...,.:............,TT",
+            "TT.,.,,........TTTTTT:::TTTTRRRRRTTTTTT...,.:....s.......,TT",
             "TT....,..,.,..........:.....RRRRR...RRRRRR..:......,....T.TT",
             "TT....T......RRRRRR...:.....HHHHH...RRRRRR..:.............TT",
             "TT...T.T.....RRRRRR...:..,..HHHHH...HHHHHH..:...T..,......TT",
@@ -192,7 +192,7 @@ namespace ECS_Base.Mechanics.TopDown.Data
             "TT------.....,.T......................T........#########..TT",
             "TT.....,..----.T......................T........####>####..TT",
             "TT.....,..----.T......................T.....::::::::......TT",
-            "TT.,.,,f.......TTTTTT---TTTT-----TTTTTT...,.:............,TT",
+            "TT.,.,,f.......TTTTTT---TTTT-----TTTTTT...,.:....s.......,TT",
             "TT....,..,.,..........:.....RRRRR...RRRRRR..:--....,....T.TT",
             "TT....T......RRRRRR...:.....HHHHH...RRRRRR..:-f...........TT",
             "TT...T.T.....RRRRRR...:..,..HHHHH...HHHHHH..:...T..,......TT",
@@ -272,9 +272,9 @@ namespace ECS_Base.Mechanics.TopDown.Data
             "T...................>..................T",
             "T........,..,...,,..@.............,...,T",
             "T...T.......,,...,....,.........T..,...T",
-            "T...,,.....,..,...,..,..N,...,.........T",
+            "T...,,.....,..,...,..,...,...,.........T",
             "T,....,.T............,........,,.......T",
-            "T.T........,........s,,.,...........T..T",
+            "T.T........,........s,,.,N..........T..T",
             "T.......,.......##..,..##..,...........T",
             "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
             "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",

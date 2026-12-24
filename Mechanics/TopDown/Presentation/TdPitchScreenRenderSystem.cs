@@ -135,28 +135,28 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             {
                 var d = all[i];
                 bool on = d == s.Pitch.Design;
-                float cx = 240 + i * 400, cy = 330;
-                if (on) { _p.Ellipse(new Vector2(cx, cy + 96), 120, 22, TdChangelingArt.Accent(d) * 0.35f); }
-                _p.Ellipse(new Vector2(cx, cy + 92), 70, 14, new Color(0, 0, 0, 70));
+                float cx = 240 + i * 400, cy = 318;
+                if (on) { _p.Ellipse(new Vector2(cx, cy + 104), 130, 24, TdChangelingArt.Accent(d) * 0.35f); }
+                _p.Ellipse(new Vector2(cx, cy + 100), 80, 15, new Color(0, 0, 0, 70));
                 // idle, big, facing down; every few seconds it turns and walks in place
                 float phase = (t + i * 1.3f) % 6f;
                 Vector2 facing = phase < 3f ? Vector2.UnitY : phase < 4.5f ? Vector2.UnitX : -Vector2.UnitX;
                 float walk = phase < 3f ? 0f : t * 1.0f + 0.01f;
                 string expr = phase is > 2.2f and < 3f ? "happy" : null;
-                TdChangelingArt.Draw(_p, d, new Vector2(cx, cy), facing, walk, t, 7f, false, expr);
-                Centered(TdChangelingArt.Name(d), cx, cy + 118, on ? Gold : Paper, 1.4f);
-                Centered(TdChangelingArt.Kind(d), cx, cy + 162, new Color(200, 210, 230), 0.8f);
-                float ly = cy + 194;
-                foreach (var line in Wrap(TdChangelingArt.Personality(d), 330, 0.68f)) { Centered(line, cx, ly, Dim, 0.68f); ly += 24; }
+                TdChangelingArt.Draw(_p, d, new Vector2(cx, cy), facing, walk, t, 9.5f, false, expr);
+                Centered(TdChangelingArt.Name(d), cx, cy + 128, on ? Gold : Paper, 1.4f);
+                Centered(TdChangelingArt.Kind(d), cx, cy + 172, new Color(200, 210, 230), 0.85f);
+                float ly = cy + 204;
+                foreach (var line in Wrap(TdChangelingArt.Personality(d), 340, 0.8f)) { Centered(line, cx, ly, new Color(226, 218, 204), 0.8f); ly += 27; }
                 // its borrowed shapes, small, at the side: the same creature with its mark (eyes, colors)
-                float sx = cx - 60;
+                float sx = cx - 84;
                 foreach (var trait in new[] { Powers.TdPowerInfo.Hop, Powers.TdPowerInfo.Spark, Powers.TdPowerInfo.Shell })
                 {
-                    TdChangelingArt.DrawShape(_p, d, trait, new Vector2(sx, cy - 150), Vector2.UnitY, t + 0.01f, t, 2.4f);
-                    sx += 60;
+                    TdChangelingArt.DrawShape(_p, d, trait, new Vector2(sx, cy - 150), Vector2.UnitY, t + 0.01f, t, 3.4f);
+                    sx += 84;
                 }
             }
-            Centered("BORROWED SHAPES: MOSSLING, WISP, SHELLBACK (same creature, the hero's eyes and colors)", W / 2f, 128, new Color(210, 200, 180), 0.7f);
+            Centered("Above each: its borrowed shapes (mossling, wisp, shellback) keep the hero's eyes and colors.", W / 2f, 124, new Color(226, 218, 204), 0.78f);
             if (s.Pitch.Stage != "lineup")
                 Centered($"{TdPrompts.LeftRight()}  CHOOSE     {TdPrompts.Confirm()}  START", W / 2f, H - 44, Gold, 0.9f);
         }
@@ -211,7 +211,7 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             // a tiny traveler on the road for scale
             float wx = 300 - (travel * 1f) % 1500 + 1300;
             _p.Rect(wx, 548, 4, 10, new Color(60, 170, 150)); _p.Rect(wx, 543, 4, 4, new Color(240, 200, 160));
-            DrawBeastSide(new Vector2(560, 300), t, 1f);
+            DrawBeastSide(new Vector2(560, 250), t, 1f);
             Centered("THE WALKING TOWN", W / 2f, 40, Gold, 1.6f);
         }
 
@@ -239,16 +239,17 @@ namespace ECS_Base.Mechanics.TopDown.Presentation
             {
                 float sw = MathF.Sin((stride + ph) * MathF.Tau);
                 var hip = body + new Vector2(lx, 90);
-                var knee = hip + new Vector2(sw * 26f, 70);
+                var knee = hip + new Vector2(sw * 30f, 95);
                 var foot = new Vector2(knee.X + sw * 10f, 520 + MathF.Max(0, -MathF.Cos((stride + ph) * MathF.Tau)) * -14f);
                 var c = far ? dark : hide;
                 _p.Line(hip, knee, c, 46f);
                 _p.Line(knee, foot, c, 40f);
                 _p.Ellipse(foot + new Vector2(0, 4), 30, 10, TdPaint.Shade(c, 0.85f));
             }
-            _p.Ellipse(body + new Vector2(0, 40), 300, 120, hide);
-            _p.Ellipse(body + new Vector2(0, 80), 280, 70, dark);
-            for (int i = 0; i < 30; i++) _p.Rect(body.X - 280 + i * 19, body.Y + 120 + (i % 3) * 6, 6, 22, dark); // shaggy fringe
+            _p.Ellipse(body + new Vector2(0, 40), 300, 105, hide);
+            _p.Ellipse(body + new Vector2(0, 75), 280, 60, dark);
+            _p.Ellipse(body + new Vector2(-40, 10), 230, 50, TdPaint.Shade(hide, 1.12f));
+            for (int i = 0; i < 30; i++) _p.Rect(body.X - 280 + i * 19, body.Y + 108 + (i % 3) * 6, 6, 22, dark); // shaggy fringe
             // head and horns at the front (right), tail at the back
             var head = body + new Vector2(320, 70 + MathF.Sin(stride * MathF.Tau + 1f) * 6f);
             _p.Ellipse(head, 70, 56, hide);

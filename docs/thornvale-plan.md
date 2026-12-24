@@ -231,3 +231,10 @@ combat/Stats/Invulnerability, the enemy recipes, SynthSfxBank (voice blips), UIF
 - `Dialogue/Data/Typewriter`: reveal by characters per second, punctuation pauses, skip, blip cadence.
 - `Dialogue/Data/RichTextLayout`: word wrap of glyphs with any measure function (testable without a GPU).
 - `WorldPhase/Data/PhaseWave`: how far a restore wave has reached a cell (origin, speed, soft edge).
+
+## Round 4 status (2026-12-24)
+Done: all five items. LAMPLIGHTER plays start to finish (the bot runs it in about 4.5 minutes of game time: lantern,
+ribbon side quest, lamp house, THE HUSH WARDEN, relight, music box). CHANGELING lineup + HOLLIN vignette and WALKING TOWN
+scene + vignette run with their bots. Code: `Mechanics/TopDown/Pitches/` (rules, text, warden, picker),
+`Data/TdWorld.Pitches.cs` (maps), `Presentation/TdWorldRenderSystem.Pitches.cs`, `Presentation/TdPitchScreenRenderSystem.cs`.
+Tests `ThornvalePitchTests`. Open: which direction the user picks; the pitch maps are hand-written (no generator yet).
