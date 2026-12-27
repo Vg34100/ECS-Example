@@ -48,8 +48,8 @@ the true-ending route.
 | 32 | MINT colors |
 | 40 | TRUE ENDING route |
 | 50 | ROSE colors |
-| 75 | CHROME colors |
-| 100 | GOLD colors |
+| 70 | CHROME colors |
+| 90 | GOLD colors (all 45 + 45 medals of the 15 main missions; the route missions add more) |
 
 ## New ship: HALO (`ArenaShip.Halo`, appended)
 COVER: a hit on HALO breaks its oldest REWRITE ally instead (the ally shatters, HALO takes nothing and gets a short

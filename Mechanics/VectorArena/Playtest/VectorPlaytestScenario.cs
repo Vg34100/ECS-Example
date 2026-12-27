@@ -86,6 +86,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _applied;
         private readonly List<(ArenaMetaUpgrade module, int rank)> _meta = new List<(ArenaMetaUpgrade, int)>();
         private ArenaShip? _ship;
+        /// <summary>Round 2 medals (footage): seed this many Story medals; EXPERT MODE on (campaign finished); a hull color.</summary>
+        private int _medalSeed = -1;
+        private bool _expertOn;
+        private string _hullColor;
         private int _allies;
         private ArenaEnemyRole _allyRole = ArenaEnemyRole.Tank;
         private float _nextAlly;
@@ -178,6 +182,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         break;
                     }
                     case "ship": if (TryEnum(value, out ArenaShip ship)) scenario._ship = ship; else scenario._problems.Add($"unknown ship {value}"); break;
+                    case "medals": scenario._medalSeed = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "expert": scenario._expertOn = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase); break;
+                    case "color": scenario._hullColor = value.ToLowerInvariant(); break;
                     case "challenges":
                         if (string.Equals(value, "fresh", StringComparison.OrdinalIgnoreCase)) scenario._freshChallenges = true;
                         else scenario._problems.Add($"unknown challenges option {value}");
@@ -217,6 +224,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         {
             if (_earlyApplied) yield break;
             _earlyApplied = true;
+            if ((_medalSeed >= 0 || _expertOn || _hullColor != null) && StoryMedalProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
+                foreach (var line in StoryMedalFootage.Apply(_medalSeed, _expertOn, _hullColor, _ship)) yield return line;
             if (_freshChallenges && ArenaChallengeProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
             {
                 ArenaChallengeProgress.ResetToFresh();

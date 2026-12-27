@@ -202,6 +202,22 @@ namespace ECS_Base.Mechanics.UI.Components
         public string ResultCardCode;
         /// <summary>Run-complete layout: the label over <see cref="Banner"/> (null = "UNLOCKED").</summary>
         public string BannerLabel;
+        /// <summary>
+        /// Results layout (debrief), optional: a medal strip under the bonuses. One entry per medal: its label, a state
+        /// (0 missed, 1 earned on an earlier run, 2 earned now), a reveal 0..1 (pops in; null = all shown) and a rule line.
+        /// Empty labels: no strip. <see cref="ResultScoreValue"/> is drawn as a stat row above it when set.
+        /// </summary>
+        public string[] ResultMedalLabels;
+        public int[] ResultMedalStates;
+        public float[] ResultMedalReveal;
+        public string[] ResultMedalRules;
+        public UIPreviewShape[] ResultMedalShapes;
+        public string ResultMedalTitle;
+        public string ResultMedalNote;
+        public string ResultScoreLabel;
+        public string ResultScoreValue;
+        public string ResultScoreNote;
+        public Color ResultMedalAccent;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -241,6 +257,17 @@ namespace ECS_Base.Mechanics.UI.Components
             LoadoutModules = System.Array.Empty<UIModuleChip>();
             HideTablePips = false;
             ResultCardLabels = System.Array.Empty<string>();
+            ResultMedalLabels = System.Array.Empty<string>();
+            ResultMedalStates = System.Array.Empty<int>();
+            ResultMedalReveal = null;
+            ResultMedalRules = System.Array.Empty<string>();
+            ResultMedalShapes = System.Array.Empty<UIPreviewShape>();
+            ResultMedalTitle = null;
+            ResultMedalNote = null;
+            ResultScoreLabel = null;
+            ResultScoreValue = null;
+            ResultScoreNote = null;
+            ResultMedalAccent = default;
             ResultCardValues = System.Array.Empty<string>();
             ResultCardCode = null;
             BannerLabel = null;
