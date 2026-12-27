@@ -125,7 +125,31 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 GridSteps = 2, ToleranceSeconds = .025f, MaxVoices = 1, MinIntervalSeconds = .2f, MaxDelayGrids = 0, Pan = -.1f,
                 Patch = new SynthPatch { Wave = SynthWave.Sine, Attack = .002f, Decay = .05f, Sustain = 0f, Release = .04f, Cutoff = 3000f }
             },
+            // Appended 2026-12-27 (never reorder: the first two are pinned by MusicEnginePinTests).
+            new MusicOneShot
+            {
+                // Kill streak: a glassy FM pluck that climbs one scale degree per kill (see StreakRules).
+                Name = KillStreak, Gain = .19f, Octave = 4, LowestPitch = 55, HighestPitch = 100, NoteSeconds = .05f,
+                GridSteps = 1, ToleranceSeconds = .025f, MaxVoices = 3, MinIntervalSeconds = .085f, MaxDelayGrids = 2, Pan = .05f,
+                Patch = new SynthPatch
+                {
+                    Model = SynthModel.Fm, FmRatio = 2f, FmIndex = 1.8f, FmIndexDecay = .05f, FmIndexSustain = .2f, ExpDecay = true,
+                    Voices = 1, Attack = .002f, Decay = .28f, Sustain = 0f, Release = .2f, Cutoff = 6000f
+                }
+            },
         };
+
+        // ------------------------------------------------------------------ kill streak (2026-12-27)
+
+        public const string KillStreak = "kill-streak";
+        /// <summary>Kill streak: a gap over 2 s starts from the bottom, climbs 12 scale degrees (just under two octaves), accent every 10th kill.</summary>
+        public static readonly MusicStreak.Rules StreakRules = new MusicStreak.Rules(2f, 12, 10);
+        /// <summary>Velocity of a normal / accented streak note.</summary>
+        public const float StreakVelocity = .8f, StreakAccentVelocity = 1f;
+
+        /// <summary>The quantized request for a streak note (scale degree of the playing track; accents an octave up).</summary>
+        public static MusicOneShotRequest StreakRequest(MusicStreak.Note note) =>
+            new MusicOneShotRequest(KillStreak, note.Accent ? note.Degree + 7 : note.Degree, note.Accent ? StreakAccentVelocity : StreakVelocity, MusicPitchMode.ScaleDegree);
 
         // ------------------------------------------------------------------ showcase
 

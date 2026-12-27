@@ -453,7 +453,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             StoryRadio.Say(world, debrief);
             story.DebriefRemaining = Math.Max(1.2f, debrief.Sum(l => l.Duration) + .4f);
             story.TitleCardRemaining = 0f;
-            VectorAudioService.PlayUpgrade();
+            if (!VectorAudioService.PlayJingle(JingleKind.MissionComplete)) VectorAudioService.PlayUpgrade(); // round 1: the mission fanfare
         }
 
         /// <summary>Ends the post-mission radio and shows the debrief screen.</summary>
