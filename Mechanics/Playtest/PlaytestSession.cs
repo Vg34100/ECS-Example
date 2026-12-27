@@ -53,6 +53,7 @@ namespace ECS_Base.Mechanics.Playtest
                     File.Copy(file, Path.Combine(saves, Path.GetFileName(file)));
             SaveLocation.Root = saves;
             ECS_Base.Mechanics.Audio.AudioOutput.Silent = true; // no sound at all, not just volume 0
+            ECS_Base.Mechanics.Input.Rumble.RumbleOutput.Blocked = true; // and never vibrate a real controller
             Environment.SetEnvironmentVariable("SDL_WINDOW_NO_ACTIVATION_WHEN_SHOWN", "1");
         }
 
