@@ -33,7 +33,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     public class ArenaRunSystem
     {
-        private readonly Random _random = new(42042);
         private readonly Rectangle _arena;
 
         public ArenaRunSystem(Rectangle arena)
@@ -88,8 +87,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     run.SpawnTimer -= deltaTime;
                     if (run.SpawnTimer <= 0f)
                     {
-                        // DAILY: roles come from the day's seeded wave stream.
-                        double roll = (ArenaModeRun.WaveRandom(world) ?? _random).NextDouble();
+                        // DAILY: roles come from the day's seeded wave stream; every other run rolls on the world's own random (fresh each run).
+                        double roll = (ArenaModeRun.WaveRandom(world) ?? WorldRandom.Get(world)).NextDouble();
                         ScheduleEnemySpawn(world, _arena, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)roll), FindPlayerPosition(world));
                         run.SpawnRemaining--;
                         run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f) * ladder.Resolve(tier, ArenaVoltageStats.SpawnInterval, 1f) * mode.SpawnInterval;
