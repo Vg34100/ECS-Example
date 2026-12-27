@@ -44,17 +44,17 @@ jingles, effects that stay in key (Rez/Tetris Effect/Peggle), one quiet consiste
 1. **Music: 9 new procedural tracks** (same synthwave/vector synth, each with its own key, tempo and groove):
    - Story act themes: ACT I, ACT II, ACT III (missions play their act's theme instead of GRID RUN).
    - Arcade rotation by wave band: waves 1-4 GRID RUN (unchanged), then a new track after every boss
-     (6-9, 11-14, 16-19), looping. Every Arcade and act track has VECTOR's 7 reactive layers (same presence keys),
+     (NEON 6-9, OVERCLOCK 11-14, REDLINE 16-19; the boss waves play the boss theme), looping. Every Arcade and act track has VECTOR's 7 reactive layers (same presence keys),
      so REACTIVE MUSIC keeps working everywhere it did.
    - Boss families: OVERSEER (existing) for the eye and the king; new themes for worm+insect, brain (False Mind,
      ECHO), and THE CHORUS (final boss).
    - The 3 existing tracks stay bit-identical (MusicEnginePinTests).
    - Memory: the new tracks render lazily on worker threads (generic: `ProceduralMusicPlayer.AddLazy/Prefetch`, at
-     most 2 resident, least recently used evicted). The music system prefetches what comes next (act theme at the
+     most 3 resident: playing, fading out, next; least recently used evicted; about 80 MB each for a 10-stem track). The music system prefetches what comes next (act theme at the
      briefing, next band/boss a wave ahead) and plays the old fallback track until a render lands, so there is never
      silence.
 2. **Jingles** (generic `Music/MusicJingle*`): short phrases written as data relative to a tonic, rendered in the key of
-   what is playing (background render per key, pitch-shifted fallback), music ducked under them. Kinds: wave clear,
+   what is playing (background render per key, pitch-shifted fallback), music ducked under them, on the music volume (x0.85). Kinds: wave clear,
    level up, boss intro, boss defeated, run over, new best, mission complete, mission failed, unlock, act complete.
    Hook for vr1-store: `VectorAudioService.PlayJingle(JingleKind.Unlock)`. Most are detected by `ArenaJingleSystem`
    from game state (no edits in other systems).
@@ -72,3 +72,10 @@ jingles, effects that stay in key (Rez/Tetris Effect/Peggle), one quiet consiste
 - `Music/MusicStreak`.
 - `UiSounds/UiSound`, `UiSounds/UiSoundBus`, `UiSounds/UiSoundSet`.
 - `--render-music` showcase additions for jingles, UI sounds and the streak demo.
+
+## Status (2026-12-27)
+Built as planned. Mission complete and challenge unlock call `PlayJingle` directly (falling back to the old upgrade
+sound when no jingles are registered: tests, autoplay). Menu call sites (home, loadout, printer, firmware, modules,
+VOLTAGE, modes, ships, Story select, Codex, Settings, pause, level-up cards) go through
+`VectorAudioService.PlayUiSound`; `ArenaUiSoundSystem` (just before `ArenaViewSyncSystem`) plays one per frame.
+Tests: `AudioRound1Tests`.
