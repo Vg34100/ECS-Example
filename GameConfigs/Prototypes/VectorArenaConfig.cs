@@ -70,6 +70,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             ECS_Base.Mechanics.VectorArena.Data.ArenaArcadeProgress.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Data.ArenaShipProgress.UseGameSave(); // vector_ships.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaChallengeProgress.UseGameSave(); // vector_challenges.json
+            ECS_Base.Mechanics.VectorArena.Data.ArenaAchievementProgress.UseGameSave(); // vector_achievements.json
+            ECS_Base.Mechanics.VectorArena.Data.ArenaLeaderboards.UseGameSave(); // vector_leaderboards.json
             if (!_codexSavedOnExit) { _codexSavedOnExit = true; game.Exiting += (_, _) => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.SaveIfDirty(); }
             var cameraSystem = new CameraSystem(new Vector2(
                 Game1.VirtualWidth, Game1.VirtualHeight)); // the back buffer can be any size (fullscreen, resized)
@@ -208,6 +210,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaBossSystem(arena));
             systemManager.AddSystem(new ArenaChallengeSystem()); // Arcade challenges: after the boss system (boss defeated = it was up and is gone)
             systemManager.AddSystem(new ArenaModeSystem()); // Arcade modes: BLITZ clock, BOSS RUSH banking / level-ups (after bosses and challenges)
+            systemManager.AddSystem(new ArenaAchievementSystem()); // achievements: counters, checks against the saves, toasts (after modes)
             systemManager.AddSystem(new ArenaHealthDropSystem()); // HEALTH DROPS prototype (off by default): boss drop, capsules (after bosses)
             systemManager.AddSystem(new ScaleWithHealthSystem());
             systemManager.AddSystem(new ArenaBossActionRequestSystem());

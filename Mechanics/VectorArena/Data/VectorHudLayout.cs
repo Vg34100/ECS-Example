@@ -42,6 +42,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static readonly Rectangle HardLoopBanner = new Rectangle(420, 168, 440, 108);
         /// <summary>Arcade: the "CHALLENGE COMPLETE" toast (a title card without icons), under the boss header.</summary>
         public static readonly Rectangle ChallengeToast = new Rectangle(440, 112, 400, 104);
+        /// <summary>Achievement toast: under the challenge toast's spot, so both can show at once.</summary>
+        public static readonly Rectangle AchievementToast = new Rectangle(440, 224, 400, 104);
 
         // ---------------- Health (top-left) ----------------
         // Everything top-left (health, HULL CRITICAL, sandbox chips, objective panel) stays left of TopLeftColumnRight.
