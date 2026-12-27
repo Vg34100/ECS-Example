@@ -111,6 +111,22 @@ namespace ECS_Base.Mechanics.Audio.Music
             if (_requested == track.Name && !IsDeckActive(track.Name)) StartDeck(track, _requestedFade);
         }
 
+        /// <summary>
+        /// Forgets a rendered track to free its memory (added 2026-12-27 for lazily rendered tracks). Refused (false) while
+        /// any deck still plays it or it is the requested track.
+        /// </summary>
+        public bool Unregister(string name)
+        {
+            if (name == null || name == _requested || IsDeckActive(name)) return false;
+            return _tracks.Remove(name);
+        }
+
+        /// <summary>True while a deck plays (or fades) the named track.</summary>
+        public bool IsOnDeck(string name) => name != null && IsDeckActive(name);
+
+        /// <summary>Names of the registered (rendered) tracks.</summary>
+        public IEnumerable<string> TrackNames => _tracks.Keys;
+
         public void RegisterOneShot(RenderedOneShot oneShot)
         {
             int existing = OneShotIndex(oneShot.Name);
