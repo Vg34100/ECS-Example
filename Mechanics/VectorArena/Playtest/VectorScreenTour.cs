@@ -22,13 +22,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         /// <summary>Front-end screens, in tour order.</summary>
         public static readonly string[] FrontEnd =
         {
+            "home", "achievements", "leaderboards",
             "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
             "loadout", "modes", "runsetup", "voltage", "shop", "inventory", "ships", "challenges", "weapons", "abilities", // Arcade: before the Story screens (they leave a Story run open)
             "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed", "storyloadout",
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
-        public static readonly string[] InPlay = { "timeup", "rushclear", "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-weapons", "sandbox-abilities", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena", "sandbox-features" };
+        public static readonly string[] InPlay = { "dailycard", "toast", "timeup", "rushclear", "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-weapons", "sandbox-abilities", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena", "sandbox-features" };
 
         /// <summary>The sandbox menu page each sandbox key opens.</summary>
         public static int SandboxPage(string key) => key switch
@@ -82,6 +83,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "shop" => 5,
             "ships" => ArenaMetaSystem.ShipScreen,
             "challenges" => ArenaMetaSystem.ChallengeScreen,
+            "home" => 0,
+            "achievements" => ArenaMetaSystem.AchievementsScreen,
+            "leaderboards" => ArenaMetaSystem.LeaderboardsScreen,
             "weapons" => 2,
             "abilities" => 3,
             _ => -1,
@@ -94,6 +98,21 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             switch (key)
             {
                 case "pause": ArenaPauseSystem.SetPaused(world, true); return true;
+                case "toast":
+                    // Footage: an achievement toast over live play (a real one: the first not yet earned is shown as earned).
+                    ArenaAchievementSystem.ShowToastForFootage(world);
+                    return true;
+                case "dailycard":
+                    // A ranked DAILY that just ended: score and wave set, then a real death (results show the DAILY card).
+                    ArenaArcadeProgress.Data.Daily.RankedDay = 0;
+                    ArenaModeRun.Begin(world, ArenaMode.Daily);
+                    foreach (var run in world.Query<ArenaRunComponent>().ToList())
+                    {
+                        var state = world.GetComponent<ArenaRunComponent>(run);
+                        state.Score = Math.Max(state.Score, 48210); state.Wave = Math.Max(state.Wave, 14); state.Kills = Math.Max(state.Kills, 212); state.ElapsedTime = Math.Max(state.ElapsedTime, 412f);
+                        world.AddComponent(run, state);
+                    }
+                    goto case "gameover";
                 case "rushclear":
                     // Footage of the BOSS RUSH results (with --scenario mode:boss-rush): five bosses banked at plausible times, cleared.
                     foreach (var run in world.Query<ArenaRunComponent, ArenaModeRunComponent>().ToList())
@@ -171,6 +190,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private static void OpenFrontEnd(World world, string key)
         {
             int screen = FrontEndScreen(key);
+            if (screen == 0 || ArenaMetaSystem.IsRecordsScreen(screen)) { OpenRecords(world, screen); return; }
             bool arcade = key != "storyloadout" && (screen == 1 || screen == 2 || screen == 3 || screen == 4 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen || screen == ArenaMetaSystem.ShipScreen || screen == ArenaMetaSystem.ChallengeScreen);
             bool story = (screen >= 13 && !arcade) || key == "storyloadout";
             if (arcade) { OpenArcadeEconomy(world, screen, key); return; }
@@ -193,6 +213,53 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             if (screen == ArenaMetaSystem.CodexPageScreen) ArenaMetaSystem.CodexPage = CodexPageIndex(key.Substring(6));
             if (screen == 16) ArenaMetaSystem.PrinterTab = key == "printer-abilities" ? 1 : key == "printer-attachments" ? 2 : 0;
+        }
+
+        /// <summary>
+        /// Home and the RECORDS screens, with plausible progress (sandboxed save): the Arcade economy above, a handful of
+        /// achievements earned today, and a few runs on the ARCADE boards.
+        /// </summary>
+        private static void OpenRecords(World world, int screen)
+        {
+            if (screen != 0) PrepareRecords();
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
+                meta.HomeOpen = true;
+                meta.FrontEndScreen = 0; meta.MenuHistoryCount = 0;
+                if (screen != 0) ArenaMetaSystem.PushMenuScreen(ref meta, ArenaMetaSystem.AchievementsScreen);
+                if (screen == ArenaMetaSystem.LeaderboardsScreen) ArenaMetaSystem.PushMenuScreen(ref meta, screen);
+                meta.MenuSelection = screen == 0 ? ArenaMetaSystem.HomeRecordsEntry : 0;
+                world.AddComponent(entity, meta);
+            }
+            ArenaMetaSystem.LeaderboardPage = 0;
+        }
+
+        private static void PrepareRecords()
+        {
+            if (ArenaAchievementProgress.Store is not ECS_Base.Mechanics.SaveLoad.FileTextSaveStore) return;
+            PrepareArcadeEconomy();
+            var achievements = ArenaAchievementProgress.Data;
+            achievements.CaughtUp = true; // dated today, no toasts here
+            ArenaAchievementProgress.Evaluate(achievements, ArenaAchievementProgress.GatherFacts(), ECS_Base.Mechanics.RunModes.Data.DateSeed.Today());
+            ArenaAchievementProgress.Persist();
+            var boards = ArenaLeaderboards.Data;
+            if (boards.Top(ArenaLeaderboards.ArcadeKey(0)).Count < 5)
+            {
+                (int score, int wave, string ship, int seconds, int daysAgo)[] runs =
+                {
+                    (48210, 17, "PRISM", 702, 0), (41150, 15, "NEEDLE", 655, 1), (33980, 13, "VECTOR", 540, 3),
+                    (27410, 11, "ECHO", 471, 3), (19005, 9, "VECTOR", 360, 6), (12440, 7, "VECTOR", 251, 9),
+                };
+                var today = DateTime.Now.Date;
+                foreach (var r in runs)
+                    ArenaLeaderboards.Submit(boards, ArenaMode.Arcade, 0, new ECS_Base.Mechanics.Leaderboards.Data.LeaderboardEntry
+                    {
+                        Score = r.score, Wave = r.wave, Tag = r.ship, Seconds = r.seconds,
+                        Date = ECS_Base.Mechanics.RunModes.Data.DateSeed.DayOf(today.AddDays(-r.daysAgo)),
+                    });
+                ArenaLeaderboards.Persist();
+            }
         }
 
         /// <summary>

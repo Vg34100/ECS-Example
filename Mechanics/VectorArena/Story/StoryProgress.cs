@@ -116,7 +116,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public static StoryMissionRecord Find(VectorStorySaveData save, string id) => save?.Missions?.FirstOrDefault(r => r.Id == id);
 
         public static bool IsUnlocked(VectorStorySaveData save, StoryCampaign campaign, int index) =>
-            campaign.IsValidIndex(index) && index <= save.FurthestMission;
+            campaign.IsValidIndex(index) && index <= save.FurthestMission && VectorDemo.AllowsAct(campaign[index].Act); // the demo plays Act I only
 
         public static bool IsCompleted(VectorStorySaveData save, StoryCampaign campaign, int index) =>
             campaign.IsValidIndex(index) && (Find(save, campaign[index].Id)?.Completed ?? false);
@@ -269,6 +269,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 Title = act?.CompleteTitle ?? $"ACT {StoryCampaign.Roman(mission.Act)} COMPLETE",
                 Body = act?.CompleteLine ?? string.Empty
             });
+            if (!VectorDemo.AllowsAct(mission.Act + 1))
+            {
+                // Demo: the last act it has ends on its own card, then home.
+                flow.Cards.Add(new StoryCard { Kind = StoryCardKind.ToBeContinued, Title = VectorDemo.EndTitle, Body = VectorDemo.StoryEndLine });
+                flow.Next = StoryNext.Home;
+                return flow;
+            }
             if (act != null && act.IsFinal)
             {
                 flow.Cards.Add(new StoryCard { Kind = StoryCardKind.Ending, Title = campaign.EndingTitle, Body = campaign.EndingLine });

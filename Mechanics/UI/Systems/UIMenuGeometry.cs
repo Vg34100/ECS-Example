@@ -202,6 +202,8 @@ namespace ECS_Base.Mechanics.UI.Systems
         /// <summary>Home screen entries 0..4 (same size each; the selection is a panel, not a bigger font).</summary>
         public static Rectangle HomeEntry(Rectangle bounds, int index) => new Rectangle(bounds.Center.X - 220, bounds.Y + 232 + index * 58, 440, 48);
         public static Rectangle HomeSandbox(Rectangle bounds) => new Rectangle(bounds.Right - 185, bounds.Bottom - 80, 150, 55);
+        /// <summary>Home: the second corner button (bottom left, mirroring <see cref="HomeSandbox"/>), e.g. RECORDS.</summary>
+        public static Rectangle HomeRecords(Rectangle bounds) => new Rectangle(bounds.X + 35, bounds.Bottom - 80, 150, 55);
 
         /// <summary>Loadout: the hero card above the slots (the ship), where the player preview used to sit.</summary>
         public static Rectangle LoadoutHero(Rectangle bounds) => new Rectangle(bounds.Center.X - 190, bounds.Y + 122, 380, 128);

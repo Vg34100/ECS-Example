@@ -201,7 +201,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.EntryMaxRanks = indices.Select(i => StoryProgress.IsUnlocked(save, campaign, i) ? StoryProgress.AllBonuses.Length : 0).ToArray();
                 menu.Details = indices.Select(i => StoryProgress.IsUnlocked(save, campaign, i)
                     ? campaign[i].BriefingFor(StoryProgress.GetRoute(save, campaign, i))
-                    : "Clear the previous mission to unlock.").ToArray();
+                    : VectorDemo.AllowsAct(campaign[i].Act) ? "Clear the previous mission to unlock." : VectorDemo.LockedLine).ToArray();
             }
             int cleared = StoryProgress.CompletedCount(save, campaign, _missionPageAct);
             menu.Footnote = indices.Length > 0 ? $"{cleared} / {indices.Length} CLEARED" : string.Empty;

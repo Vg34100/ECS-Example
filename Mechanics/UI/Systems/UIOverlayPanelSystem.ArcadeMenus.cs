@@ -252,6 +252,27 @@ namespace ECS_Base.Mechanics.UI.Systems
             Color color = menu.SidePreviewColors != null && menu.SidePreviewColors.Length > 0 ? menu.SidePreviewColors[0] : new Color(235, 90, 105);
             DrawPreviewShape(spriteBatch, center, shape, color, size);
         }
+        /// <summary>
+        /// A result card in the dossier's left panel (a daily run): label/value rows and a share code in a box, between the
+        /// mode line and the wave track (y 130..400 of the panel).
+        /// </summary>
+        private void DrawResultCard(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, Rectangle left)
+        {
+            int rows = Math.Min(menu.ResultCardLabels.Length, 6);
+            for (int i = 0; i < rows; i++)
+            {
+                int y = left.Y + 128 + i * 34;
+                spriteBatch.Draw(_pixel, new Rectangle(left.X + 32, y + 30, left.Width - 64, 1), new Color(62, 54, 72));
+                DrawText(spriteBatch, font, menu.ResultCardLabels[i], new Vector2(left.X + 32, y + 6), SettingsMuted, .7f);
+                DrawFittedText(spriteBatch, font, At(menu.ResultCardValues, i), new Vector2(left.Right - 32, y + 2), left.Width / 2, Color.White, .9f, TextAlignment.Right);
+            }
+            if (string.IsNullOrEmpty(menu.ResultCardCode)) return;
+            var box = new Rectangle(left.X + 32, left.Y + 128 + rows * 34 + 14, left.Width - 64, 64);
+            DrawPanel(spriteBatch, box, new Color(30, 26, 18, 240), new Color(255, 214, 114));
+            DrawText(spriteBatch, font, "SHARE CODE", new Vector2(box.X + 14, box.Y + 7), new Color(255, 214, 114) * .85f, .6f);
+            DrawFittedText(spriteBatch, font, menu.ResultCardCode, new Vector2(box.Center.X, box.Y + 26), box.Width - 28, Color.White, 1.05f, TextAlignment.Center);
+        }
+
         /// <summary>Results: a dossier. Left, what ended the run; right, the score, a stat list and rewards; buttons side by side.</summary>
         private void DrawResultsCard(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
@@ -260,9 +281,13 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawPanel(spriteBatch, left, new Color(20, 16, 26, 246), new Color(110, 70, 82));
             DrawText(spriteBatch, font, menu.Title, new Vector2(left.X + 30, left.Y + 26), new Color(238, 91, 81), 2.0f);
             DrawText(spriteBatch, font, string.IsNullOrEmpty(menu.Footnote) ? "ENDLESS ARCADE" : menu.Footnote, new Vector2(left.X + 32, left.Y + 84), new Color(156, 192, 212), .7f);
-            DrawText(spriteBatch, font, menu.SideDetails, new Vector2(left.Center.X, left.Y + 150), SettingsMuted, .7f, TextAlignment.Center);
-            DrawDefeat(spriteBatch, font, menu, new Vector2(left.Center.X, left.Y + 262), 4.2f);
-            DrawText(spriteBatch, font, menu.SideTitle, new Vector2(left.Center.X, left.Y + 360), Color.White, 1.3f, TextAlignment.Center);
+            if (menu.ResultCardLabels != null && menu.ResultCardLabels.Length > 0) DrawResultCard(spriteBatch, font, menu, left);
+            else
+            {
+                DrawText(spriteBatch, font, menu.SideDetails, new Vector2(left.Center.X, left.Y + 150), SettingsMuted, .7f, TextAlignment.Center);
+                DrawDefeat(spriteBatch, font, menu, new Vector2(left.Center.X, left.Y + 262), 4.2f);
+                DrawText(spriteBatch, font, menu.SideTitle, new Vector2(left.Center.X, left.Y + 360), Color.White, 1.3f, TextAlignment.Center);
+            }
             // The wave reached, as a short track (pips to the next boss wave every 5).
             DrawText(spriteBatch, font, At(menu.Details, 1), new Vector2(left.X + 32, left.Bottom - 110), SettingsMuted, .6f);
             DrawText(spriteBatch, font, At(menu.Entries, 1), new Vector2(left.Right - 32, left.Bottom - 114), Color.White, 1.0f, TextAlignment.Right);
@@ -291,7 +316,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             }
             DrawText(spriteBatch, font, "REWARDS", new Vector2(right.X, right.Y + 310), SettingsMuted, .7f);
             DrawRewardChip(spriteBatch, font, new Rectangle(right.X, right.Y + 336, right.Width, 62), At(menu.Details, 5), At(menu.Entries, 5), ArcadeGold);
-            if (!string.IsNullOrEmpty(menu.Banner)) DrawRewardChip(spriteBatch, font, new Rectangle(right.X, right.Y + 410, right.Width, 62), "UNLOCKED", menu.Banner, new Color(255, 204, 92));
+            if (!string.IsNullOrEmpty(menu.Banner)) DrawRewardChip(spriteBatch, font, new Rectangle(right.X, right.Y + 410, right.Width, 62), menu.BannerLabel ?? "UNLOCKED", menu.Banner, new Color(255, 204, 92));
             DrawResultButtons(spriteBatch, font, menu, 1.15f);
         }
 

@@ -152,7 +152,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var menu = world.GetComponent<UISelectionMenuComponent>(entity);
                 ArenaMetaProgressionComponent meta = default;
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
-                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 6) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen || meta.FrontEndScreen == VoltageScreen || meta.FrontEndScreen == ShipScreen || meta.FrontEndScreen == ChallengeScreen);
+                menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 6) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen || meta.FrontEndScreen == VoltageScreen || meta.FrontEndScreen == ShipScreen || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen));
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.GridColumns = 0;
@@ -166,6 +166,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseLadderLayout = false;
                 menu.UseUpgradeTableLayout = false;
                 menu.ShopEquipMode = false;
+                menu.HideTablePips = false;
                 menu.EntryCurrentRanks = Array.Empty<int>();
                 menu.EntryMaxRanks = Array.Empty<int>();
                 menu.EntryOfferedRanks = Array.Empty<int>();
@@ -200,6 +201,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else if (meta.FrontEndScreen == ChallengeScreen)
                 {
                     FillChallengeMenu(ref menu);
+                }
+                else if (meta.FrontEndScreen == AchievementsScreen)
+                {
+                    FillAchievementMenu(ref menu);
+                }
+                else if (meta.FrontEndScreen == LeaderboardsScreen)
+                {
+                    FillLeaderboardMenu(ref menu);
                 }
                 else if (meta.FrontEndScreen == 3)
                 {
@@ -442,8 +451,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 menu.Visible = meta.HomeOpen && meta.FrontEndScreen == 0;
                 menu.Title = "VECTOR";
-                menu.Entries = new[] { "ARCADE MODE", "STORY MODE", "CODEX", "SETTINGS", "EXIT", "SANDBOX" };
-                menu.Details = new[] { "Build a loadout and begin an endless run.", StorySummary(), "Discover enemies, weapons, abilities, and upgrades.", "", "", "Open the card-grid sandbox to spawn and test every enemy or boss." };
+                menu.Entries = new[] { "ARCADE MODE", "STORY MODE", "CODEX", "SETTINGS", "EXIT", "SANDBOX", "RECORDS" };
+                menu.Details = new[] { "Build a loadout and begin an endless run.", StorySummary(), "Discover enemies, weapons, abilities, and upgrades.", "", "", "Open the card-grid sandbox to spawn and test every enemy or boss.", RecordsSummary() };
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
                 menu.UseHomeLayout = true;
@@ -498,6 +507,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 string tierLine = unlockedNow > 0 ? $"{ArenaVoltage.TierName(unlockedNow)} UNLOCKED" : null;
                 string challengeLine = ChallengeBanner(ArenaChallengeSystem.CompletedThisRun(world));
                 menu.Banner = tierLine != null && challengeLine != null ? $"{tierLine}  \u00B7  {challengeLine}" : tierLine ?? challengeLine;
+                menu.BannerLabel = null;
+                if (DemoArcadeEnd(world)) { menu.Banner = VectorDemo.ArcadeEndLine; menu.BannerLabel = VectorDemo.EndTitle; }
                 menu.Entries = new[] { run.Score.ToString("N0"), $"WAVE {run.Wave:00}", $"{run.Kills} KILLS", $"{run.ElapsedTime / 60f:00}:{run.ElapsedTime % 60f:00}", $"PEAK x{GetPeakStyle(world)}", $"+{meta.LastRunReward} CORE", "NEW RUN", "MAIN MENU" };
                 menu.Entries[1] = progressStat.value;
                 int endTier = ArenaVoltageRun.ActiveTier(world);
@@ -523,6 +534,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     menu.SidePreviewColors = new[] { defeat.Color };
                 }
                 else { menu.SideTitle = "HOSTILE FIRE"; menu.SideDetails = "DEFEATED BY"; menu.SidePreviewShapes = new[] { UIPreviewShape.Circle }; menu.SidePreviewColors = new[] { new Color(235, 90, 105) }; }
+                var card = DailyResultCard(world, run);
+                menu.ResultCardLabels = card.labels;
+                menu.ResultCardValues = card.values;
+                menu.ResultCardCode = card.code;
+                string boardLine = LeaderboardLine(world);
+                if (boardLine != null && !menu.Details[0].StartsWith("NEW")) menu.Details[0] = $"{menu.Details[0]}  \u00B7  {boardLine}";
                 menu.EntryPreviewShapes = Array.Empty<UIPreviewShape>();
                 menu.EntryPreviewColors = Array.Empty<Color>();
                 menu.SelectedIndex = 2;

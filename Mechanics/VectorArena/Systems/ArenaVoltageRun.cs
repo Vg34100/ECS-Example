@@ -50,7 +50,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public static int SelectedTier()
         {
             var record = ArenaArcadeProgress.Data.Voltage;
-            return Math.Clamp(record.SelectedTier, 0, record.UnlockedTier);
+            return Math.Clamp(record.SelectedTier, 0, VectorDemo.CapTier(record.UnlockedTier)); // the demo stops at VOLTAGE 3
         }
 
         /// <summary>The tier the current run plays at (0 in Story, in the sandbox, or before the run has a tier).</summary>
@@ -113,6 +113,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 tier.Cleared = true;
                 var record = ArenaArcadeProgress.Data.Voltage;
                 int unlocked = record.UnlockedTier;
+                if (!VectorDemo.AllowsTier(tier.Tier + 1)) { world.AddComponent(entity, tier); Console.WriteLine("[demo] last demo tier cleared"); return true; }
                 if (ArenaVoltage.Ladder.TryUnlockNext(ref unlocked, tier.Tier))
                 {
                     record.UnlockedTier = unlocked;
