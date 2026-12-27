@@ -8,6 +8,7 @@ using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
 {
@@ -167,7 +168,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             else if (command.Left || command.Right)
             {
                 if (row == SetControls) return;
-                VectorAudioService.PlayUi();
+                VectorAudioService.PlayUiSound(UiSound.Toggle, command.Right ? 1f : 0f);
                 ChangeSetting(world, ref meta, row, command.Right ? 1 : -1, wrap: false);
             }
         }
@@ -201,13 +202,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 _captureSlot = -1;
                 _controlsStatus = "REBIND CANCELLED";
-                VectorAudioService.PlayUi();
+                VectorAudioService.PlayUiSound(UiSound.Back);
                 return true;
             }
             if (press == InputBinding.FromKey(Keys.F11))
             {
                 _controlsStatus = "F11 IS RESERVED FOR FULLSCREEN. PRESS ANOTHER KEY";
-                VectorAudioService.PlayWarning();
+                VectorAudioService.PlayUiSound(UiSound.Error);
                 return true;
             }
             var map = VectorControls.Map;
@@ -222,7 +223,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             _captureSlot = -1;
             // The click that picked a mouse button would otherwise "confirm" the slot again on release.
             if (now.Mouse.LeftButton == ButtonState.Pressed) _ignoreNextLeftRelease = true;
-            VectorAudioService.PlayConfirm();
+            VectorAudioService.PlayUiSound(UiSound.Confirm);
             VectorSaveService.SaveSettings();
             return true;
         }
@@ -252,7 +253,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 string action = map.Actions[selected / InputBindingMap.SlotsPerAction];
                 map.Clear(action, selected % InputBindingMap.SlotsPerAction);
                 _controlsStatus = $"{VectorControls.Label(action)}: SLOT CLEARED";
-                VectorAudioService.PlayUi();
+                VectorAudioService.PlayUiSound(UiSound.Back);
                 VectorSaveService.SaveSettings();
             }
         }

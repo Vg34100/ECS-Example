@@ -124,6 +124,59 @@ namespace ECS_Base.Mechanics.Audio
         /// <summary>A sound made elsewhere (feature prototypes, <see cref="VectorFeatureSounds"/>) at the SFX volume x <paramref name="volume"/>.</summary>
         public static void PlayEffect(SoundEffect sfx, float volume, float pitch = 0f) => Play(sfx, EffectiveSfxVolume * volume, pitch, 0f);
 
+        // ------------------------------------------------------------------ round 1 (2026-12-27): jingles and UI sounds
+
+        private static JinglePlayer _jingles;
+        private static UiSounds.UiSoundSet _uiSounds;
+
+        /// <summary>Seconds on a monotonic clock (jingle timing).</summary>
+        public static double Now => Environment.TickCount64 / 1000.0;
+
+        /// <summary>Jingle volume: Master x Music (jingles are music; they sit a little over the music bus).</summary>
+        public static float EffectiveJingleVolume => Muted ? 0f : Math.Clamp(MasterVolume * MusicVolume * .85f, 0f, 1f);
+
+        /// <summary>UI sound volume: Master x SFX.</summary>
+        public static float EffectiveUiVolume => EffectiveSfxVolume;
+
+        /// <summary>The game's jingle set (VECTOR registers it at startup). Null = jingles are silent no-ops.</summary>
+        public static JinglePlayer Jingles => _jingles;
+
+        public static void UseJingles(JinglePlayer jingles)
+        {
+            _jingles = jingles;
+            if (jingles != null) jingles.Volume = () => EffectiveJingleVolume;
+        }
+
+        /// <summary>The game's UI sound family (VECTOR registers it at startup).</summary>
+        public static UiSounds.UiSoundSet UiSoundFamily => _uiSounds;
+
+        public static void UseUiSounds(UiSounds.UiSoundSet set)
+        {
+            _uiSounds = set;
+            if (set != null) set.Volume = () => EffectiveUiVolume;
+        }
+
+        /// <summary>
+        /// Plays a jingle in the key of the music (wave clear, level up, unlock...). Safe to call from anywhere, any time;
+        /// a higher-priority jingle that is still playing wins. Hook for achievements: <c>PlayJingle(JingleKind.Unlock)</c>.
+        /// </summary>
+        public static bool PlayJingle(JingleKind kind) => _jingles != null && _jingles.Play(kind.ToString(), Now);
+
+        /// <summary>The music's key changed (the music system calls this every frame; cheap when unchanged).</summary>
+        public static void SetJingleKey(Music.MusicKey key) => _jingles?.SetKey(key);
+
+        /// <summary>Music gain multiplier while a jingle plays (1 otherwise).</summary>
+        public static float JingleMusicDuck() => _jingles?.MusicDuck(Now) ?? 1f;
+
+        /// <summary>Asks for a menu sound this frame (the frame's most important one plays; see <see cref="UiSounds.UiSoundBus"/>).</summary>
+        public static void PlayUiSound(UiSounds.UiSound sound, float value = -1f) => UiSounds.UiSoundBus.Ask(sound, value);
+
+        /// <summary>Plays the frame's UI sound (once per frame, from the game's UI sound system).</summary>
+        public static void FlushUiSounds()
+        {
+            if (UiSounds.UiSoundBus.Flush(Now, out var chosen)) _uiSounds?.Play(chosen);
+        }
+
         private static void Play(SoundEffect sfx, float volume, float pitch, float pan)
         {
             if (!_initialized) Initialize();
