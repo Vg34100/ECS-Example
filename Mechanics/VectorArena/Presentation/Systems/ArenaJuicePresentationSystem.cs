@@ -182,7 +182,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             _batch = _spriteBatch;
             _spriteBatch.Begin(transformMatrix: RenderResolution.Matrix, samplerState: SamplerState.LinearClamp);
             var view = RenderResolution.VirtualViewport(_graphicsDevice);
-            var panel = new Rectangle(24, view.Y - 132, 300, 96);
+            var panel = new Rectangle(24, view.Y / 2 - 48, 300, 96); // left edge, mid height: clear of the HUD cards
             _spriteBatch.Draw(_pixel, panel, new Color(12, 10, 20) * .85f);
             Outline(panel, new Color(80, 92, 120));
             var font = Font();

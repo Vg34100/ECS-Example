@@ -61,7 +61,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static void Log(World world, string text)
         {
             float clock = TryGet(world, out _, out var state) ? state.Clock : 0f;
-            Console.WriteLine($"[juice] t={clock:0.00} {text}");
+            Console.WriteLine($"[juice] t={clock:0.00} video={ArenaJuiceRealtimeSystem.Frames / 60f:0.00} {text}");
         }
 
         private static bool Reduced(World world) => ArenaImpactFeedback.ReducedFlashing(world);

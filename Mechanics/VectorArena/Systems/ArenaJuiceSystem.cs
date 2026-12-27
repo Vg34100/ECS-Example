@@ -126,11 +126,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return recipe.Phases.Select(p => p.ExitBelowHealth).Where(g => g > 0f && g < 1f).Distinct().Count(g => fraction < g);
         }
 
+        private float _screenSum, _screenPeak, _nearSum;
+        private int _samples;
+
         private void LogClutter(World world, ArenaJuiceStateComponent state, float deltaTime)
         {
+            float frameScreen = ArenaClutterMeter.MeasureScreen(world);
+            _screenSum += frameScreen; _nearSum += state.NearClutter; _samples++;
+            _screenPeak = MathF.Max(_screenPeak, frameScreen);
             _logTimer += deltaTime;
             if (_logTimer < 1f) return;
             _logTimer = 0f;
+            Console.WriteLine($"[juice-clutter] frames={_samples} screen-avg={_screenSum / Math.Max(1, _samples) * 100f:0.00}% screen-peak={_screenPeak * 100f:0.0}% near-avg={_nearSum / Math.Max(1, _samples) * 100f:0.00}% near-peak={state.PeakNearClutter * 100f:0.0}%");
             int sparks = world.Query<ArenaSparkComponent>().Count();
             int others = world.Query<ArenaShardComponent>().Count() + world.Query<ArenaDeathFragmentComponent>().Count() + world.Query<ArenaDeathRingComponent>().Count();
             int enemies = world.Query<ArenaEnemyComponent>().Count();
@@ -145,8 +152,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// </summary>
     public class ArenaJuiceRealtimeSystem : IRealtimeSystem
     {
+        /// <summary>Real-time updates since the process started (stdout timestamps: under autoplay, frames / 60 = video seconds).</summary>
+        public static int Frames;
+
         public void Update(World world, float deltaTime)
         {
+            Frames++;
             if (!ArenaJuice.TryGet(world, out var holder, out var state)) return;
             state.Clock += deltaTime;
             if (state.DeathBeatLeft > 0f)

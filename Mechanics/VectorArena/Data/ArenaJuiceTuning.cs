@@ -15,8 +15,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static float BurstScale(float sizePixels, float maxHealth)
         {
             float bySize = Math.Max(0f, sizePixels) / 24f;
-            float byHealth = MathF.Sqrt(Math.Max(0f, maxHealth) / 3f);
-            return Math.Clamp(bySize * .6f + byHealth * .4f, BurstMin, BurstMax);
+            float byHealth = Math.Min(2f, MathF.Sqrt(Math.Max(0f, maxHealth) / 3f));
+            return Math.Clamp(bySize * (.75f + .25f * byHealth), BurstMin, BurstMax);
         }
         public const float BurstMin = .6f, BurstMax = 2.2f;
         /// <summary>Kills at or above this scale count as big (impact frame, kill rumble).</summary>
@@ -25,9 +25,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         // ---- Sparks (thin lines with drag, drawn under shots and ships) ----
         /// <summary>Sparks per kill: grows with the square of the burst scale (small pop ~5, Tank ~16).</summary>
         public static int SparkCount(float scale) => Math.Clamp((int)MathF.Round(SparksAtScaleOne * scale * scale), 3, MaxSparksPerKill);
-        public const float SparksAtScaleOne = 6f;
-        public const int MaxSparksPerKill = 22;
-        public const float SparkSpeedMin = 150f, SparkSpeedMax = 330f, SparkDrag = 4.2f, SparkLife = .42f, SparkLifeJitter = .16f;
+        public const float SparksAtScaleOne = 8f;
+        public const int MaxSparksPerKill = 28;
+        public const float SparkSpeedMin = 150f, SparkSpeedMax = 330f, SparkDrag = 3.6f, SparkLife = .6f, SparkLifeJitter = .2f;
         /// <summary>A spark's line is its speed x this (seconds of travel), clamped.</summary>
         public const float SparkStretch = .035f, SparkMinLength = 3f, SparkMaxLength = 14f, SparkWidth = 1.6f;
         /// <summary>Hard cap of live sparks in the world (oldest are retired first).</summary>
