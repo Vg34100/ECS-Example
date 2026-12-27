@@ -57,6 +57,9 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
         /// <param name="store">Where runs go (tests pass their own); null = <see cref="ArenaTelemetry.Store"/>.</param>
         public ArenaTelemetrySystem(IRunLogStore store = null) { _storeOverride = store; }
 
+        /// <summary>Extra fields for run_start (the simulator writes its bot settings here).</summary>
+        public Action<RunLog> StartExtras { get; set; }
+
         /// <summary>The run being written (null between runs).</summary>
         internal RunLog Active => _phase == Phase.Live ? _log : null;
 
@@ -106,6 +109,12 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
             Add(_killsByRole, role, 1);
             Add(_killsBySource, by, 1);
             Add(_runKillsBySource, by, 1);
+        }
+
+        /// <summary>Ends the live run now with <paramref name="result"/> (the simulator's wave/time caps).</summary>
+        public void EndRun(World world, string result)
+        {
+            if (_phase == Phase.Live) Finish(world, result);
         }
 
         public void Dispose()
@@ -202,6 +211,7 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
             }
             e.EndArr();
             WriteSettings(e, ArenaTelemetry.Settings?.Invoke());
+            StartExtras?.Invoke(e);
             e.End();
             _log.Flush();
         }

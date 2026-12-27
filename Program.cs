@@ -3,6 +3,9 @@ using ECS_Base.GameConfigs;
 using System;
 using System.IO;
 
+// Headless tools (--simulate, --balance-export) exit before the window, the debug log or anything else starts.
+if (ECS_Base.GameConfigs.HeadlessTools.TryRun(args, out int headlessExit)) return headlessExit;
+
 // Write debug info to a file we can actually see
 var debugPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "debug.txt");
 // Keep the last session's log (display trail of a glitchy session survives one relaunch).
