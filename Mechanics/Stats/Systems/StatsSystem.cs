@@ -13,6 +13,9 @@ namespace ECS_Base.Mechanics.Stats.Systems
     /// <summary>
     /// System that manages stats and applies modifiers
     /// </summary>
+    /// <summary>One damage event as <see cref="StatsSystem.ApplyDamage"/> applied it.</summary>
+    public delegate void DamageObserver(World world, Entity target, float amount, float healthAfter, Entity source);
+
     public class StatsSystem
     {
         private readonly EventSystem _eventSystem;
@@ -77,6 +80,9 @@ namespace ECS_Base.Mechanics.Stats.Systems
             }
         }
 
+        /// <summary>Called for every hit that took health (target, damage dealt, health left, source or null). Telemetry listens here.</summary>
+        public DamageObserver Damaged { get; set; }
+
         /// <summary>
         /// Apply damage to an entity with stats
         /// </summary>
@@ -92,6 +98,7 @@ namespace ECS_Base.Mechanics.Stats.Systems
 
             if (actualDamage > 0)
             {
+                Damaged?.Invoke(world, target, actualDamage, stats.Health, source);
                 RemoveArmorOnHit(world, target);
                 ApplyInvulnerability(world, target);
                 ApplyDamageFlash(world, target);

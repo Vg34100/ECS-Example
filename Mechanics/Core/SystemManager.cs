@@ -11,6 +11,8 @@ namespace ECS_Base.Mechanics.Core
     {
         private List<object> _systems = new List<object>();
         private List<(object system, MethodInfo updateMethod)> _updateSystems = new List<(object, MethodInfo)>();
+        /// <summary>Per update entry: a direct delegate (no reflection per call) when the signature allows it, else null.</summary>
+        private readonly List<Action<World, float>> _updateCalls = new List<Action<World, float>>();
         private List<(object system, MethodInfo drawMethod)> _drawSystems = new List<(object, MethodInfo)>();
 
         // Startup profiling: time since the previous AddSystem (mostly this system's constructor). Slow ones are logged.
@@ -30,6 +32,7 @@ namespace ECS_Base.Mechanics.Core
             if (updateMethod != null)
             {
                 _updateSystems.Add((system, updateMethod));
+                _updateCalls.Add(BindUpdate(system, updateMethod));
             }
 
             // Check for Draw method using reflection
@@ -55,30 +58,31 @@ namespace ECS_Base.Mechanics.Core
             // Hit stop freezes game time; IRealtimeSystem systems still get the real delta.
             float gameDelta = HitStop.Advance(world, deltaTime);
 
-            foreach (var (system, updateMethod) in _updateSystems)
+            for (int i = 0; i < _updateSystems.Count; i++)
             {
+                var (system, updateMethod) = _updateSystems[i];
                 if (isEditing && !(system is IEditorSystem) && !(system is IAlwaysUpdateSystem))
                     continue;
 
-                var parameters = updateMethod.GetParameters();
                 var timing = Timing;
                 long started = timing != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+                var call = _updateCalls[i];
 
                 try
                 {
-                    // Handle different Update method signatures automatically
-                    if (parameters.Length == 1)
+                    if (call != null) { call(world, system is IRealtimeSystem ? deltaTime : gameDelta); }
+                    else if (updateMethod.GetParameters() is var parameters && parameters.Length == 1)
                     {
                         updateMethod.Invoke(system, new object[] { world });
                     }
-                    else if (parameters.Length == 2)
+                    else if (updateMethod.GetParameters().Length == 2)
                     {
                         updateMethod.Invoke(system, new object[] { world, system is IRealtimeSystem ? deltaTime : gameDelta });
                     }
                 }
                 catch (Exception ex)
                 {
-                    var actual = ex.InnerException ?? ex;
+                    var actual = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
                     var message = $"Error updating system {system.GetType().Name}: {actual.Message}";
                     System.Diagnostics.Debug.WriteLine(message);
                     Console.WriteLine(message);
@@ -122,13 +126,37 @@ namespace ECS_Base.Mechanics.Core
             return _systems.OfType<T>().Any();
         }
 
+        /// <summary>
+        /// A direct delegate for Update(World) / Update(World, float) (instance or static), so the per-frame call skips
+        /// reflection. Null for any other signature: the old reflective path handles (and reports) those.
+        /// </summary>
+        private static Action<World, float> BindUpdate(object system, MethodInfo method)
+        {
+            var parameters = method.GetParameters();
+            if (method.ReturnType != typeof(void) || parameters.Length == 0 || parameters[0].ParameterType != typeof(World)) return null;
+            object target = method.IsStatic ? null : system;
+            try
+            {
+                if (parameters.Length == 1)
+                {
+                    var one = (Action<World>)Delegate.CreateDelegate(typeof(Action<World>), target, method);
+                    return (world, _) => one(world);
+                }
+                if (parameters.Length == 2 && parameters[1].ParameterType == typeof(float))
+                    return (Action<World, float>)Delegate.CreateDelegate(typeof(Action<World, float>), target, method);
+            }
+            catch (ArgumentException) { }
+            return null;
+        }
+
         public void RemoveSystem<T>() where T : class
         {
             var systemToRemove = _systems.OfType<T>().FirstOrDefault();
             if (systemToRemove != null)
             {
                 _systems.Remove(systemToRemove);
-                _updateSystems.RemoveAll(x => x.system == systemToRemove);
+                for (int i = _updateSystems.Count - 1; i >= 0; i--)
+                    if (_updateSystems[i].system == systemToRemove) { _updateSystems.RemoveAt(i); _updateCalls.RemoveAt(i); }
                 _drawSystems.RemoveAll(x => x.system == systemToRemove);
             }
         }
@@ -145,6 +173,7 @@ namespace ECS_Base.Mechanics.Core
             }
             _systems.Clear();
             _updateSystems.Clear();
+            _updateCalls.Clear();
             _drawSystems.Clear();
         }
 

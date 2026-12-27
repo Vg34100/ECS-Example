@@ -308,9 +308,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaUpgradeKind.Execution, ArenaUpgradeKind.Momentum, ArenaUpgradeKind.LastShot, ArenaUpgradeKind.CloseQuarters,
                 ArenaUpgradeKind.Crossfire, ArenaUpgradeKind.Aftershock, ArenaUpgradeKind.DashShot, ArenaUpgradeKind.PerfectReload
             };
-            if (world.TryGetComponent<ArenaLoadoutComponent>(player, out var loadout) &&
-                (loadout.Primary == ArenaLoadoutWeapon.RayGun || loadout.Secondary == ArenaLoadoutWeapon.RayGun))
-                available.Add(ArenaUpgradeKind.RayCapacitor);
+            if (world.TryGetComponent<ArenaLoadoutComponent>(player, out var loadout))
+            {
+                if (loadout.Primary == ArenaLoadoutWeapon.RayGun || loadout.Secondary == ArenaLoadoutWeapon.RayGun)
+                    available.Add(ArenaUpgradeKind.RayCapacitor);
+                // Never offer a card that changes nothing for this loadout (balance pass 2026-12-27).
+                available = available.Where(upgrade => ArenaUpgradeRelevance.DoesSomething(upgrade, loadout)).ToList();
+            }
             if (world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var ranks) && ranks.Ranks != null)
                 available = available.Where(upgrade => (int)upgrade >= ranks.Ranks.Length || ranks.Ranks[(int)upgrade] < UpgradeMaxRank(upgrade)).ToList();
             if (world.TryGetComponent<ECS_Base.Mechanics.Progression.Components.OfferTokensComponent>(player, out var tokens))

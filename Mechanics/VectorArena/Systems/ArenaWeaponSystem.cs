@@ -168,6 +168,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(burst, new PositionComponent(center.X, center.Y));
                         world.AddComponent(burst, new AreaEffectVisualComponent());
                         world.AddComponent(burst, new AreaDamageComponent(ArenaAbilityTuning.DashBurstRadius, ArenaAbilityTuning.DashBurstDamage, Faction.Enemy, 0f, .18f));
+                        ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, burst, "DashBurst");
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.PhaseDash && world.TryGetComponent<ArenaDashComponent>(entity, out var phaseDash))
                     {
@@ -208,7 +209,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         for (int missile = -ArenaAbilityTuning.MissileSide; missile <= ArenaAbilityTuning.MissileSide; missile++)
                         {
                             var shot = ArenaWorld.SpawnProjectile(world, center, Rotate(aim.Direction, missile * .075f), true, new Color(255, 150, 105), 6f, 365f, 2, 3.6f);
-                            if (shot != null) world.AddComponent(shot, new ChainOnHitComponent(1, 86f, .45f, Faction.Enemy));
+                            if (shot != null) { world.AddComponent(shot, new ChainOnHitComponent(1, 86f, .45f, Faction.Enemy)); ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, shot, "MissileBarrage"); }
                         }
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Drone)
@@ -235,10 +236,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
+        /// <summary>Share of ProjectileDamage that Pulse / Mine Layer blasts and Ray Gun / Lance beams add (shots use ProjectileDamageShare).</summary>
+        internal const float AreaDamageShare = .35f, RayDamageShare = .45f;
+        /// <summary>Pulse blast radius, Mine Layer blast radius, Ray Gun / Lance reach and width.</summary>
+        internal const float PulseRadius = 104f, MineRadius = 58f, RayRange = 355f, LanceRange = 620f, RayThickness = 24f, LanceThickness = 8f;
+
         /// <summary>Upgrade/firmware damage (ArenaWeaponComponent.ProjectileDamage) adds this fraction to every shot.</summary>
         internal const float ProjectileDamageShare = .20f;
         /// <summary>Each fire-rate level takes this off the weapon's cooldown, down to <see cref="MinFireCooldown"/>.</summary>
         internal const float FireRateStep = .025f, MinFireCooldown = .075f;
+        /// <summary>
+        /// Slow weapons take this share of their own cooldown off per fire-rate level instead, when it is more than
+        /// <see cref="FireRateStep"/> (balance pass 2026-12-27: the flat step was worth 2-4% DPS on LANCE, PULSE, RAY GUN...).
+        /// Weapons at 0.42 s or faster (SINGLE SHOT, ARC GUN...) keep the flat step, so their numbers are unchanged.
+        /// </summary>
+        internal const float FireRateShare = .06f;
+
+        /// <summary>Seconds one fire-rate level takes off this weapon's cooldown.</summary>
+        internal static float FireRateStepFor(ArenaWeaponDefinition definition) => Math.Max(FireRateStep, definition.Cooldown * FireRateShare);
         /// <summary>The player's starting ProjectileDamage (Arcade); Story adds firmware on top.</summary>
         internal const float BaseProjectileDamage = 2f;
 
@@ -246,7 +261,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static float ShotDamage(ArenaWeaponDefinition definition, float projectileDamage) => definition.Damage + projectileDamage * ProjectileDamageShare;
 
         /// <summary>Seconds between trigger pulls at <paramref name="fireRateLevel"/>.</summary>
-        internal static float FireCooldown(ArenaWeaponDefinition definition, int fireRateLevel) => Math.Max(MinFireCooldown, definition.Cooldown - fireRateLevel * FireRateStep);
+        internal static float FireCooldown(ArenaWeaponDefinition definition, int fireRateLevel) => Math.Max(MinFireCooldown, definition.Cooldown - fireRateLevel * FireRateStepFor(definition));
 
         private static Vector2 Rotate(Vector2 vector, float angle)
         {
@@ -268,6 +283,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(bomb, new PositionComponent(center.X + offset.X, center.Y + offset.Y));
                 world.AddComponent(bomb, new AreaEffectVisualComponent());
                 world.AddComponent(bomb, new AreaDamageComponent(ArenaAbilityTuning.BombRadius + radiusBonus * .52f, i == 0 ? ArenaAbilityTuning.BombCoreDamage : ArenaAbilityTuning.BombOuterDamage, Faction.Enemy, i * .05f, .32f));
+                ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, bomb, "Bomb");
             }
             VectorAudioService.PlayExplosion();
         }
@@ -293,26 +309,29 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var pulse = world.CreateEntity();
                 world.AddComponent(pulse, new PositionComponent(center.X, center.Y));
                 world.AddComponent(pulse, new AreaEffectVisualComponent());
-                world.AddComponent(pulse, new AreaDamageComponent(104f + upgrades.AreaRadiusBonus, (definition.Damage + upgrades.ProjectileDamage * .35f) * bonus, Faction.Enemy, 0f, .42f));
+                world.AddComponent(pulse, new AreaDamageComponent(PulseRadius + upgrades.AreaRadiusBonus, (definition.Damage + upgrades.ProjectileDamage * AreaDamageShare) * bonus, Faction.Enemy, 0f, .42f));
                 world.AddComponent(pulse, new ArenaPrismBlastComponent()); // PRISM: allies inside fan it out (no-op without lenses)
+                ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, pulse, weapon.ToString()); // run log: kills by weapon
             }
             else if (weapon == ArenaLoadoutWeapon.MineLayer)
             {
                 var mine = world.CreateEntity();
                 world.AddComponent(mine, new PositionComponent(center.X + direction.X * 38f, center.Y + direction.Y * 38f));
-                world.AddComponent(mine, new TimedProximityChargeComponent(.45f, 4f, 58f + upgrades.AreaRadiusBonus * .35f, (definition.Damage + upgrades.ProjectileDamage * .35f) * bonus, Faction.Enemy));
+                world.AddComponent(mine, new TimedProximityChargeComponent(.45f, 4f, MineRadius + upgrades.AreaRadiusBonus * .35f, (definition.Damage + upgrades.ProjectileDamage * AreaDamageShare) * bonus, Faction.Enemy));
                 world.AddComponent(mine, new ArenaVisualComponent(new Vector2(18, 18), definition.Color, Color.Black, 2f, ArenaGlyphType.Octagon));
                 world.AddComponent(mine, new ArenaPrismBlastComponent()); // kept when it detonates (the blast lands on the mine)
+                ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, mine, weapon.ToString());
             }
             else if (definition.IsRay)
             {
                 var ray = world.CreateEntity();
                 world.AddComponent(ray, new PositionComponent(center.X, center.Y));
-                float range = weapon == ArenaLoadoutWeapon.Lance ? 620f : 355f;
-                float thickness = weapon == ArenaLoadoutWeapon.Lance ? 8f : 24f;
-                float rayDamage = (definition.Damage + upgrades.ProjectileDamage * .45f) * bonus;
+                float range = weapon == ArenaLoadoutWeapon.Lance ? LanceRange : RayRange;
+                float thickness = weapon == ArenaLoadoutWeapon.Lance ? LanceThickness : RayThickness;
+                float rayDamage = (definition.Damage + upgrades.ProjectileDamage * RayDamageShare) * bonus;
                 world.AddComponent(ray, new ArenaRayComponent(direction, range, rayDamage, definition.Lifetime));
                 world.AddComponent(ray, new LineDamageComponent(direction, range, thickness, rayDamage, Faction.Enemy));
+                ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, ray, weapon.ToString());
             }
             else
             {
@@ -324,6 +343,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Vector2 shotDirection = Rotate(direction, (i - middle) * spread);
                     var spawned = ArenaWorld.SpawnProjectile(world, center, shotDirection, true, definition.Color, ShotDamage(definition, upgrades.ProjectileDamage) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
                     if (spawned == null) continue;
+                    ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, spawned, weapon.ToString());
                     ArenaShotUpgrades.ApplyToProjectile(world, owner, spawned, weapon, discharge.Empowered);
                     if (weapon == ArenaLoadoutWeapon.Ricochet)
                     {
@@ -345,6 +365,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     // Crossfire: one plain-trajectory round straight back, carrying the same modifiers.
                     var back = ArenaWorld.SpawnProjectile(world, center, -direction, true, definition.Color, ShotDamage(definition, upgrades.ProjectileDamage) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
                     ArenaShotUpgrades.ApplyToProjectile(world, owner, back, weapon, discharge.Empowered);
+                    ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, back, weapon.ToString());
                 }
             }
             if (world.TryGetComponent<ArenaVisualComponent>(owner, out var visual)) { visual.RecoilTimer = .10f; world.AddComponent(owner, visual); }

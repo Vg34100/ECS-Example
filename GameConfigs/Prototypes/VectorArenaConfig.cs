@@ -79,12 +79,17 @@ namespace ECS_Base.GameConfigs.Prototypes
             ECS_Base.Mechanics.VectorArena.Data.ArenaChallengeProgress.UseGameSave(); // vector_challenges.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaAchievementProgress.UseGameSave(); // vector_achievements.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaLeaderboards.UseGameSave(); // vector_leaderboards.json
+            // Run log (local only): one JSON-lines file per run in runs\ (tools/vector-runs.py reads them).
+            ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.UseGameSave();
+            ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Settings = () => VectorSaveService.Settings;
             if (!_codexSavedOnExit) { _codexSavedOnExit = true; game.Exiting += (_, _) => ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.SaveIfDirty(); }
             var cameraSystem = new CameraSystem(new Vector2(
                 Game1.VirtualWidth, Game1.VirtualHeight)); // the back buffer can be any size (fullscreen, resized)
             game.CameraSystem = cameraSystem;
 
             var statsSystem = new StatsSystem();
+            var telemetry = new ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetrySystem();
+            statsSystem.Damaged = telemetry.OnDamaged; // run log hears every hit
             // Display: resizable window, F11 / Alt+Enter fullscreen (persisted), Settings > Display.
             game.EnableDisplayOptions();
             game.FullscreenToggled = fullscreen => { VectorSaveService.Settings.Fullscreen = fullscreen; VectorSaveService.SaveSettings(); };
@@ -260,6 +265,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaHudSystem());
             systemManager.AddSystem(new ArenaDebugSystem());
             systemManager.AddSystem(new ArenaRestartSystem(game));
+            systemManager.AddSystem(telemetry); // run log: after every gameplay system, before the view sync
             systemManager.AddSystem(new ArenaUiSoundSystem()); // round 1: the frame's menu sound (before the view sync, which stays last)
             // Last: menus opened by later systems this frame (game over, Story FAILED, level-up) are synced before Draw (no dark frame).
             systemManager.AddSystem(new ArenaViewSyncSystem(metaSystem, progressionSystem));
