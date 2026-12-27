@@ -57,7 +57,12 @@ namespace ECS_Base.GameConfigs.Prototypes
         public System.Collections.Generic.IReadOnlyList<MusicShowcaseRender> MusicShowcase => VectorMusicTracks.Showcase();
         public System.Collections.Generic.IReadOnlyList<MusicOneShot> MusicOneShots => VectorReactiveMusic.OneShots;
 
-        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => new ECS_Base.Mechanics.VectorArena.Playtest.VectorPlaytestBot(name, scenario);
+        public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => (name ?? "").ToLowerInvariant() switch
+        {
+            "pad-tour" => new ECS_Base.Mechanics.VectorArena.Playtest.VectorPadTour(), // controller-only menu walk (Steam Deck readiness)
+            "screens-audit" => new ECS_Base.Mechanics.VectorArena.Playtest.VectorAuditBot(scenario), // screens-all + text readability audit
+            _ => new ECS_Base.Mechanics.VectorArena.Playtest.VectorPlaytestBot(name, scenario),
+        };
 
         public void Initialize(Game1 game, World world, SystemManager systemManager)
         {

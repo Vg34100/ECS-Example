@@ -157,6 +157,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return queue;
         }
 
+        /// <summary>Footage only (screen key "toast"): unlocks the first achievement not yet earned and shows its toast.</summary>
+        internal static void ShowToastForFootage(World world)
+        {
+            var data = ArenaAchievementProgress.Data;
+            var next = ArenaAchievements.ScreenOrder().FirstOrDefault(a => !data.IsUnlocked(a.Id) && !a.Secret) ?? ArenaAchievements.Book.All[0];
+            if (!data.IsUnlocked(next.Id)) data.Unlocked.Add(new AchievementUnlock { Id = next.Id, Date = DateSeed.Today() });
+            Toast(world).Pending.Enqueue(next.Id);
+            UnlockSound?.Invoke();
+            Console.WriteLine($"[achievement] footage toast {next.Id}");
+        }
+
         /// <summary>The achievement toasts waiting or showing in this world (tests, footage).</summary>
         public static string[] PendingToasts(World world)
         {

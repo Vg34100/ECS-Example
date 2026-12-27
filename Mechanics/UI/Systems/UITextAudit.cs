@@ -11,13 +11,17 @@ namespace ECS_Base.Mechanics.UI.Systems
     /// Readability audit (Steam Deck readiness): while <see cref="Enabled"/>, every string drawn through
     /// <see cref="UIFonts.DrawString"/> is recorded with its box in the 1280x720 layout and the height of a capital letter
     /// in output pixels. <see cref="Analyze"/> finds text that leaves the frame, text that overlaps other text, and text
-    /// under the size rule. The rule (<see cref="MinCapHeightPixels"/>): a capital letter at least 9 output pixels tall at
-    /// 1280x800, Valve's "smallest character 9 px at 1280x800" read as cap height. Boxes assume UI SCALE 1.0 (menus drawn
+    /// under the size rule. The rule: Valve's Steam Deck guidance, a font size of at least 9 pixels at 1280x800, checked as
+    /// a capital letter at least <see cref="MinCapHeightPixels"/> (9 x 0.72, the cap height of a 9 px sans font) output
+    /// pixels tall. A stricter comfort target, a 9 px CAPITAL (<see cref="ComfortCapHeightPixels"/>), is reported as well
+    /// (<see cref="Report.BelowComfort"/>) but is not a failure. Boxes assume UI SCALE 1.0 (menus drawn
     /// with a UI scale are positioned by a batch matrix the audit cannot see). Off by default (autoplay audit bots only).
     /// </summary>
     public static class UITextAudit
     {
-        public const float MinCapHeightPixels = 9f;
+        public const float MinFontPixels = 9f, CapPerEm = .72f;
+        public const float MinCapHeightPixels = MinFontPixels * CapPerEm; // 6.48
+        public const float ComfortCapHeightPixels = 9f;
         public const int LayoutWidth = 1280, LayoutHeight = 720;
 
         /// <summary>A box in layout pixels (MonoGame 3.8.1 has no RectangleF).</summary>
@@ -50,6 +54,8 @@ namespace ECS_Base.Mechanics.UI.Systems
             public readonly List<(string a, string b)> Overlaps = new();
             public readonly List<string> OffFrame = new();
             public readonly List<string> TooSmall = new();
+            /// <summary>Strings that pass the rule but have a capital under <see cref="ComfortCapHeightPixels"/>.</summary>
+            public readonly List<string> BelowComfort = new();
             public float SmallestCap = float.MaxValue;
             public int Count;
         }
@@ -106,7 +112,9 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         /// <summary>
         /// Checks one frame. Off frame: the box leaves the layout by more than 1 px. Overlap: two different strings share at
-        /// least 25% of the smaller box (text drawn twice for a glow or shadow is the same string and is ignored).
+        /// least 25% of the smaller box, measured on the letters (each box loses 18% top and bottom: MeasureString's line box
+        /// includes the leading, so tightly stacked lines would always "touch"); text drawn twice for a glow or shadow is the
+        /// same string and is ignored.
         /// Too small: under <see cref="MinCapHeightPixels"/>.
         /// </summary>
         public static Report Analyze(IReadOnlyList<Item> items, int layoutWidth = LayoutWidth, int layoutHeight = LayoutHeight)
@@ -119,19 +127,24 @@ namespace ECS_Base.Mechanics.UI.Systems
                 report.SmallestCap = Math.Min(report.SmallestCap, item.CapPixels);
                 if (b.X < -1f || b.Y < -1f || b.Right > layoutWidth + 1f || b.Bottom > layoutHeight + 1f) Add(report.OffFrame, item.Text);
                 if (item.CapPixels < MinCapHeightPixels - .001f) Add(report.TooSmall, item.Text);
+                else if (item.CapPixels < ComfortCapHeightPixels - .001f) Add(report.BelowComfort, item.Text);
+                var body = Letters(b);
                 for (int j = i + 1; j < items.Count; j++)
                 {
                     var other = items[j];
                     if (other.Text == item.Text) continue;
-                    float smaller = Math.Min(b.Area, other.Bounds.Area);
+                    var otherBody = Letters(other.Bounds);
+                    float smaller = Math.Min(body.Area, otherBody.Area);
                     if (smaller <= 0f) continue;
-                    if (b.Overlap(other.Bounds) >= smaller * .25f && !report.Overlaps.Contains((item.Text, other.Text)) && !report.Overlaps.Contains((other.Text, item.Text)))
+                    if (body.Overlap(otherBody) >= smaller * .25f && !report.Overlaps.Contains((item.Text, other.Text)) && !report.Overlaps.Contains((other.Text, item.Text)))
                         report.Overlaps.Add((item.Text, other.Text));
                 }
             }
             if (report.SmallestCap == float.MaxValue) report.SmallestCap = 0f;
             return report;
         }
+
+        private static Box Letters(Box b) => new Box(b.X, b.Y + b.Height * .18f, b.Width, b.Height * .64f);
 
         private static void Add(List<string> list, string text) { if (!list.Contains(text)) list.Add(text); }
     }
