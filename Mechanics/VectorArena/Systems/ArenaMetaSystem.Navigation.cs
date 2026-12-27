@@ -115,6 +115,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (screen == 0)
             {
                 for (int i = 0; i < 5; i++) if (UIMenuGeometry.HomeEntry(Screen, i).Contains(point)) return i;
+                if (UIMenuGeometry.HomeRecords(Screen).Contains(point)) return HomeRecordsEntry;
                 return UIMenuGeometry.HomeSandbox(Screen).Contains(point) ? 5 : -1;
             }
             if (screen == 1 && !isStory) return UIArcadeMenuGeometry.FindLoadout(Screen, _runSetupOpen, point, _loadoutModuleCount);
@@ -171,6 +172,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 return FindSettingsPointer(screen, point);
             if (screen == ChallengeScreen)
                 return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, ChallengeCount, point);
+            if (screen == AchievementsScreen)
+                return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, AchievementCount, point);
+            if (screen == LeaderboardsScreen)
+                return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, LeaderboardRowCount, point);
             if (IsGridScreen(screen))
                 return FindGridPointer(point, MenuItemCount(screen), GridColumns(screen));
             return -1;
@@ -182,7 +187,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         private static bool IsGridScreen(int screen) => screen == 2 || screen == 3 || screen == ShipScreen;
         private static int GridColumns(int screen) => screen == 2 || screen == 3 || screen == ShipScreen ? 3 : 1;
-        private static int MenuItemCount(int screen) => screen == 0 ? 6 : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? PrinterCount() : screen == ShipScreen ? ArenaShips.Count : IsCodexScreen(screen) ? CodexItemCount(screen) : screen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == SettingsScreen ? SettingsEntryCount : ArenaMetaModules.Count;
+        private static int MenuItemCount(int screen) => screen == 0 ? HomeEntryCount : screen == 1 ? 10 : screen == 13 ? 2 : screen == 14 ? 1 : screen == 15 ? 3 : screen == 16 ? PrinterCount() : screen == ShipScreen ? ArenaShips.Count : IsCodexScreen(screen) ? CodexItemCount(screen) : screen == 2 ? Enum.GetValues(typeof(ArenaLoadoutWeapon)).Length : screen == 3 ? Enum.GetValues(typeof(ArenaLoadoutAbility)).Length : screen == SettingsScreen ? SettingsEntryCount : ArenaMetaModules.Count;
 
 
         private static int FindGridPointer(Point point, int count, int columns) => UIMenuGeometry.FindGridCard(Screen, count, columns, point);

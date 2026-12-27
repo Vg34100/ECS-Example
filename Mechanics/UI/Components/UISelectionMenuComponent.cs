@@ -191,6 +191,17 @@ namespace ECS_Base.Mechanics.UI.Components
         /// parts; the focused one's name and line show in the detail box.
         /// </summary>
         public UIModuleChip[] LoadoutModules;
+        /// <summary>Upgrade-table layout: no rank pips (rows that are not progress, e.g. a leaderboard).</summary>
+        public bool HideTablePips;
+        /// <summary>
+        /// Run-complete layout, optional: a result card drawn instead of the "defeated by" picture (e.g. a daily run's
+        /// date, seed, score...): label/value rows and a share code line. Empty labels: none.
+        /// </summary>
+        public string[] ResultCardLabels;
+        public string[] ResultCardValues;
+        public string ResultCardCode;
+        /// <summary>Run-complete layout: the label over <see cref="Banner"/> (null = "UNLOCKED").</summary>
+        public string BannerLabel;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -228,6 +239,11 @@ namespace ECS_Base.Mechanics.UI.Components
             CardActions = System.Array.Empty<UICardAction>();
             HoveredCardAction = -1;
             LoadoutModules = System.Array.Empty<UIModuleChip>();
+            HideTablePips = false;
+            ResultCardLabels = System.Array.Empty<string>();
+            ResultCardValues = System.Array.Empty<string>();
+            ResultCardCode = null;
+            BannerLabel = null;
             ScrollOffset = 0;
             PrinterTab = 0;
             StorySP = 0;

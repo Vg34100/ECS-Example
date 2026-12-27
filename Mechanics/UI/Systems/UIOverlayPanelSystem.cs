@@ -938,6 +938,11 @@ namespace ECS_Base.Mechanics.UI.Systems
                     if (owned) DrawEvolvedTag(spriteBatch, font, new Point(barX + 66, row.Center.Y), menu.EvolvedAccent, 16);
                     else DrawEvolvedTag(spriteBatch, font, new Point(barX + 66, row.Center.Y), menu.EvolvedAccent * .35f, 16);
                 }
+                else if (menu.HideTablePips)
+                {
+                    // No progress on these rows (a leaderboard): only the pill, centred.
+                    if (!string.IsNullOrEmpty(tableBadge)) DrawBadge(spriteBatch, font, new Vector2(barX + 66, row.Center.Y - 10), tableBadge, TextAlignment.Center);
+                }
                 else if (!string.IsNullOrEmpty(tableBadge))
                 {
                     // Status pill on top, the pips under it (a lock beside a LOCKED pill).
@@ -1165,9 +1170,19 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (selected) DrawPanel(spriteBatch, sandbox, new Color(30, 40, 62, 210), new Color(82, 108, 146));
                 DrawText(spriteBatch, font, menu.Entries[5], new Vector2(sandbox.Center.X, sandbox.Center.Y - (font?.LineSpacing ?? 16) * .85f / 2f), selected ? Color.White : new Color(140, 156, 180), .85f, TextAlignment.Center);
             }
+            if (menu.Entries.Length > 6)
+            {
+                // A second corner button, bottom left (RECORDS); its line shows under the list like the main entries.
+                bool selected = menu.SelectedIndex == 6;
+                var corner = UIMenuGeometry.HomeRecords(menu.Bounds);
+                if (selected) DrawPanel(spriteBatch, corner, new Color(30, 40, 62, 210), new Color(82, 108, 146));
+                DrawText(spriteBatch, font, menu.Entries[6], new Vector2(corner.Center.X, corner.Center.Y - (font?.LineSpacing ?? 16) * .85f / 2f), selected ? Color.White : new Color(140, 156, 180), .85f, TextAlignment.Center);
+                if (selected && menu.Details != null && menu.Details.Length > 6)
+                    DrawText(spriteBatch, font, menu.Details[6], new Vector2(menu.Bounds.Center.X, UIMenuGeometry.HomeEntry(menu.Bounds, 4).Bottom + 22), SettingsMuted, .8f, TextAlignment.Center);
+            }
             DrawHintRow(spriteBatch, font, new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Confirm("OPEN") }, new Vector2(menu.Bounds.Center.X, menu.Bounds.Bottom - 44), TextAlignment.Center);
             if (!string.IsNullOrEmpty(menu.Footnote))
-                DrawWrappedText(spriteBatch, font, menu.Footnote, new Rectangle(menu.Bounds.X + 46, menu.Bounds.Bottom - 92, menu.Bounds.Width / 2, 70), new Color(255, 196, 110), .68f);
+                DrawWrappedText(spriteBatch, font, menu.Footnote, new Rectangle(menu.Bounds.X + 46, menu.Bounds.Bottom - (menu.Entries.Length > 6 ? 158 : 92), menu.Bounds.Width / 2 - 120, 70), new Color(255, 196, 110), .68f);
         }
 
         private void DrawLoadoutCard(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, int index, Rectangle card, float titleScale, float detailScale)

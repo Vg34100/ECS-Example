@@ -81,6 +81,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     VectorCodex.Prepare(meta, StoryProgress.Save);
                     ArenaShipProgress.Prepare(StoryProgress.Save, StoryProgress.Campaign); // ships for missions cleared before ships existed
                     ArenaChallengeProgress.Prepare(meta); // Arcade challenges (vector_challenges.json): an old save keeps every weapon/ability
+                    ArenaLeaderboards.Prepare(meta.BestScore); // local leaderboards (vector_leaderboards.json): old bests copied in once
+                    ArenaAchievementProgress.Prepare(); // achievements (vector_achievements.json): what older saves prove, unlocked silently
                 }
                 if (meta.FrontEndScreen != 1 && meta.FrontEndScreen != VoltageScreen) _runSetupOpen = false;
                 if (meta.HomeOpen && meta.FrontEndScreen == 1 && !isStory) meta.MenuSelection = FollowLoadoutSelection(meta.MenuSelection);
@@ -107,10 +109,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             meta.MenuSelection = Math.Clamp(meta.MenuSelection + (wheelDelta < 0 ? 3 : -3), 0, Math.Max(0, PrinterCount() - 1));
                     }
 
-                    int itemCount = meta.FrontEndScreen == 0 ? 6 :
+                    int itemCount = meta.FrontEndScreen == 0 ? HomeEntryCount :
                         meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutModeEntry + 1) :
                         meta.FrontEndScreen == ShipScreen ? ArenaShips.Count :
                         meta.FrontEndScreen == ChallengeScreen ? ChallengeCount :
+                        meta.FrontEndScreen == AchievementsScreen ? AchievementCount :
+                        meta.FrontEndScreen == LeaderboardsScreen ? LeaderboardRowCount :
                         meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :
@@ -129,7 +133,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     cursor.Count = itemCount;
                     int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory, itemCount);
                     // The Codex scrolls: hovering selects only when the pointer moves (a resting cursor must not fight the keys).
-                    bool hoverOnMove = IsCodexScreen(meta.FrontEndScreen) || meta.FrontEndScreen == ChallengeScreen;
+                    bool hoverOnMove = IsCodexScreen(meta.FrontEndScreen) || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen);
                     int hoverSelection = hoverOnMove && !mouseClick && mouse.Position == _previousMouse.Position ? -1 : pointerSelection;
                     if (hoverSelection >= 0 && hoverSelection != 999 && hoverSelection < 100)
                     {
@@ -150,7 +154,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) :
                             meta.FrontEndScreen == 15 ? Math.Clamp(command.Down ? meta.MenuSelection + 1 : command.Up ? meta.MenuSelection - 1 : meta.MenuSelection, 0, 2) :
                             meta.FrontEndScreen == 16 ? UIGridNavigation.Move(meta.MenuSelection, itemCount, 3, command) :
-                            meta.FrontEndScreen == SettingsScreen || meta.FrontEndScreen == ChallengeScreen ? NavigateList(meta.MenuSelection, itemCount, command) :
+                            meta.FrontEndScreen == SettingsScreen || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen) ? NavigateList(meta.MenuSelection, itemCount, command) :
                             meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen ? NavigateMissionSelect(meta.MenuSelection, itemCount, command) :
                             meta.FrontEndScreen == 11 ? NavigateList(meta.MenuSelection, itemCount, new UISelectionCommandComponent { Up = command.Left || command.Up, Down = command.Right || command.Down }) :
                             meta.FrontEndScreen == ControlsScreen ? UIGridNavigation.Move(meta.MenuSelection, itemCount, InputBindingMap.SlotsPerAction, command) :
@@ -182,6 +186,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         else if (meta.FrontEndScreen == 13) { ArenaStorySystem.LeaveMission(world); GoToMissionSelect(world, ref meta); }
                         else if (meta.FrontEndScreen == 1 && CloseRunSetup(ref meta, isStory)) { }
                         else if (meta.FrontEndScreen == ChallengeScreen) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == 1) meta.MenuSelection = LoadoutChallengesEntry; }
+                        else if (IsRecordsScreen(meta.FrontEndScreen)) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == 0) meta.MenuSelection = HomeRecordsEntry; }
                         else PopMenuScreen(ref meta);
                     }
                     else if (meta.FrontEndScreen == 0)
@@ -193,6 +198,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         else if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 7);
                         else if (confirm && meta.MenuSelection == 3) PushMenuScreen(ref meta, 6);
                         else if (confirm && meta.MenuSelection == 4) { VectorCodex.SaveIfDirty(); _requestExit?.Invoke(); }
+                        else if (confirm && meta.MenuSelection == HomeRecordsEntry) PushMenuScreen(ref meta, AchievementsScreen);
                         else if (confirm && meta.MenuSelection == 5)
                         {
                             meta.HomeOpen = false;
@@ -282,6 +288,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         else if (meta.FrontEndScreen == ShipScreen)
                         {
                             UpdateShipScreen(ref meta, confirm, isStory);
+                        }
+                        else if (IsRecordsScreen(meta.FrontEndScreen))
+                        {
+                            UpdateRecordsScreen(ref meta, command);
                         }
                         else if (meta.FrontEndScreen == SettingsScreen)
                         {
@@ -412,10 +422,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                     }
                     cursor.Index = meta.MenuSelection;
-                    cursor.Count = meta.FrontEndScreen == 0 ? 6 :
+                    cursor.Count = meta.FrontEndScreen == 0 ? HomeEntryCount :
                         meta.FrontEndScreen == 1 ? (isStory ? StoryLoadoutEntryCount : LoadoutModeEntry + 1) :
                         meta.FrontEndScreen == ShipScreen ? ArenaShips.Count :
                         meta.FrontEndScreen == ChallengeScreen ? ChallengeCount :
+                        meta.FrontEndScreen == AchievementsScreen ? AchievementCount :
+                        meta.FrontEndScreen == LeaderboardsScreen ? LeaderboardRowCount :
                         meta.FrontEndScreen == VoltageScreen ? VoltageEntryCount :
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :
@@ -457,6 +469,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 Save(meta);
                 ArenaArcadeProgress.Persist();
+                RecordLeaderboard(world);
             }
         }
 
