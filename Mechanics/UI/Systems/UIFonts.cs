@@ -74,6 +74,7 @@ namespace ECS_Base.Mechanics.UI.Systems
 
         public static void DrawString(SpriteBatch spriteBatch, SpriteFont font, string text, Vector2 position, Color color, float scale)
         {
+            if (UITextAudit.Enabled && color.A > 8) UITextAudit.Record(font, text, position, scale);
             var face = PixelFace;
             if (face != null)
             {
