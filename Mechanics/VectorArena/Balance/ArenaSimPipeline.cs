@@ -57,6 +57,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             "CameraSystem", "ArenaJingleSystem", "ArenaUiSoundSystem", "ArenaTutorialSystem", // reads and writes the real settings file; simulated pilots never need the tutorial
             "ArenaJuiceSystem", "ArenaJuiceRealtimeSystem", "RumbleSystem", "ArenaJuicePresentationSystem", // feel only (slow motion, impact frames, rumble)
             "ArenaAchievementSystem", // saves progress and shows toasts; no effect on play
+            "StoryMedalSystem", // Story medals: saves, debrief reveal; no effect on play
         };
 
         /// <summary>Adds the gameplay systems to <paramref name="systems"/> and returns their types in order.</summary>
@@ -67,6 +68,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             var arena = new Rectangle(0, 0, 960, 540);
             var statsSystem = new StatsSystem();
             if (telemetry != null) statsSystem.Damaged = telemetry.OnDamaged;
+            statsSystem.Intercept = ArenaHalo.Intercept; // HALO: an ally takes the hit
 
             Add(new ArenaPauseSystem());
             Add(new UINavigationSystem());
@@ -175,6 +177,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new HazardGridSystem(statsSystem, ArenaEnemyAi.IsSuspended, (w, player, direction) => { }));
             Add(new CheckpointSystem(ArenaStorySystem.OnCheckpointReached, ArenaEnemyAi.IsSuspended));
             Add(new ArenaStorySystem());
+            Add(new StoryExpertSystem());
             Add(new ArenaFeedbackSystem()); // expires muzzle flashes / telegraph markers (would pile up otherwise)
             if (telemetry != null) Add(telemetry);
             Add(new UiSoundDrain()); // stands in for ArenaUiSoundSystem: drops the frame's menu sound requests (thread-static queue)

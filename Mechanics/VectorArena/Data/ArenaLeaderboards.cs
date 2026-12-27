@@ -163,11 +163,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static string ShareCode(int day, int score, int wave, ArenaShip ship) =>
             RunShareCode.Encode(day, score, wave, ShipTag(ship), ShareSalt);
 
-        /// <summary>Three letters for a ship in a share code (VEC, NDL, ECH, ANC, TTH, PRS).</summary>
+        /// <summary>Three letters for a ship in a share code (VEC, NDL, ECH, ANC, TTH, PRS, HLO).</summary>
         public static string ShipTag(ArenaShip ship) => ship switch
         {
             ArenaShip.Vector => "VEC", ArenaShip.Needle => "NDL", ArenaShip.Echo => "ECH",
-            ArenaShip.Anchor => "ANC", ArenaShip.Tether => "TTH", ArenaShip.Prism => "PRS", _ => "X",
+            ArenaShip.Anchor => "ANC", ArenaShip.Tether => "TTH", ArenaShip.Prism => "PRS", ArenaShip.Halo => "HLO", _ => "X",
         };
 
         /// <summary>The seed shown on the card: the day's world seed, as 6 hex digits (the same for everyone that day).</summary>

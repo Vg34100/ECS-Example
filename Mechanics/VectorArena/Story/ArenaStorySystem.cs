@@ -354,6 +354,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 var sectorCamEntity = world.Query<SectorCameraComponent>().FirstOrDefault() ?? world.CreateEntity();
                 world.AddComponent(sectorCamEntity, new SectorCameraComponent(CameraFramingMode.PlayerFollow, mission.Sector));
                 mission.Script.Start(world, ref story, mission);
+                StoryExpert.OnMissionBegin(world, mission, story.Mission); // round 2: medal tracking + EXPERT MODE remix
                 foreach (var campaignEntity in world.Query<CampaignRunComponent>().ToList())
                 {
                     var campaign = world.GetComponent<CampaignRunComponent>(campaignEntity);

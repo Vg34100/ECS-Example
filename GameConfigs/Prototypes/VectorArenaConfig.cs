@@ -76,6 +76,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Data.ArenaArcadeProgress.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Data.ArenaShipProgress.UseGameSave(); // vector_ships.json
+            ECS_Base.Mechanics.VectorArena.Data.StoryMedalProgress.UseGameSave(); // vector_medals.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaChallengeProgress.UseGameSave(); // vector_challenges.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaAchievementProgress.UseGameSave(); // vector_achievements.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaLeaderboards.UseGameSave(); // vector_leaderboards.json
@@ -90,6 +91,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             var statsSystem = new StatsSystem();
             var telemetry = new ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetrySystem();
             statsSystem.Damaged = telemetry.OnDamaged; // run log hears every hit
+            statsSystem.Intercept = ECS_Base.Mechanics.VectorArena.Systems.ArenaHalo.Intercept; // HALO: an ally takes the hit
             // Display: resizable window, F11 / Alt+Enter fullscreen (persisted), Settings > Display.
             game.EnableDisplayOptions();
             game.FullscreenToggled = fullscreen => { VectorSaveService.Settings.Fullscreen = fullscreen; VectorSaveService.SaveSettings(); };
@@ -232,6 +234,8 @@ namespace ECS_Base.GameConfigs.Prototypes
                 (w, player, direction) => { VectorAudioService.PlayHit(); ArenaImpactFeedback.PlayerHurt(w, player, direction); }));
             systemManager.AddSystem(new CheckpointSystem(ArenaStorySystem.OnCheckpointReached, ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ArenaStorySystem());
+            systemManager.AddSystem(new StoryExpertSystem()); // round 2: EXPERT MODE remix of new hostiles and Story bosses
+            systemManager.AddSystem(new StoryMedalSystem()); // round 2: medal tracking, settle on clear, debrief reveal
             systemManager.AddSystem(new ArenaFeedbackSystem());
             // Round-1 juice: kill sparks, rumble events, clutter meter (game time); boss wreck, death beat, impact frames (real time).
             systemManager.AddSystem(new ArenaJuiceSystem());

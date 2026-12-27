@@ -15,7 +15,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// the Arcade too, and every ship but VECTOR also has an Arcade challenge (ArenaChallenges).
     /// Save keys are the enum names: never rename one that shipped.
     /// </summary>
-    public enum ArenaShip { Vector, Needle, Echo, Anchor, Tether, Prism }
+    public enum ArenaShip { Vector, Needle, Echo, Anchor, Tether, Prism, Halo }
 
     /// <summary>One ship: name, its rule in a line, how to unlock it, its colour and its silhouette.</summary>
     public sealed class ArenaShipDefinition
@@ -39,6 +39,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// area kept (rounder or broader hulls take less). VECTOR itself keeps its original screen-axis rectangle stretch.
         /// </summary>
         public float StretchAmount { get; init; } = 1f;
+        /// <summary>Unlocked by the Story medal track only (no Arcade challenge, no Story beat).</summary>
+        public bool MedalUnlock { get; init; }
     }
 
     /// <summary>Every number a ship rule uses.</summary>
@@ -78,6 +80,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public const int PrismChallengeAllies = 3;
         /// <summary>The lens's multiplier on the shot that crosses it.</summary>
         public static float PrismLensMultiplier => PrismSplitDamage / PrismDirectDamage;
+        /// <summary>HALO (COVER, round 2 medal reward): channels take this many times as long (REWRITE costs more).</summary>
+        public const float HaloChannelMultiplier = 1.25f;
+        /// <summary>HALO: after an ally takes a hit for it, HALO cannot be hit for this long (one bullet spray breaks one ally, not all).</summary>
+        public const float HaloCoverSeconds = .6f;
+        /// <summary>HALO: an ally only covers from within this distance of the ship (px, centre to centre); 0 = anywhere.</summary>
+        public const float HaloCoverRange = 0f;
         /// <summary>The in-play silhouette's box (the ship's collider is 28 px).</summary>
         public const float DrawSize = 32f;
         /// <summary>
@@ -139,7 +147,30 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 // A cut gem, point up: a wide girdle over a short base (was 1.32 wide by 1.88 tall: looked pulled upward).
                 Outline = new[] { new Vector2(0f, -.92f), new Vector2(.94f, -.08f), new Vector2(.56f, .78f), new Vector2(-.56f, .78f), new Vector2(-.94f, -.08f) },
             },
+            new ArenaShipDefinition
+            {
+                Ship = ArenaShip.Halo, Name = "HALO", Rule = "COVER: a hit breaks your oldest ally instead. Channels take longer.",
+                UnlockHint = "EARN 16 STORY MEDALS", Accent = new Color(255, 150, 190), MedalUnlock = true,
+                StretchAmount = .55f,
+                // A thick crescent bowed toward the nose (the ring it keeps its allies in).
+                Outline = Crescent(),
+            },
         };
+
+        /// <summary>HALO's silhouette: an arc 1.0 out and .5 in around a point low in the box, 210 degrees wide.</summary>
+        private static Vector2[] Crescent()
+        {
+            const int steps = 10;
+            var center = new Vector2(0f, .34f);
+            var points = new Vector2[steps * 2 + 2];
+            for (int i = 0; i <= steps; i++)
+            {
+                float a = MathHelper.ToRadians(165f + 210f * i / steps); // 165..375 degrees: over the top
+                points[i] = center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * .98f;
+                points[steps * 2 + 1 - i] = center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * .5f;
+            }
+            return points;
+        }
 
         public static int Count => All.Length;
 
@@ -170,6 +201,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static void Apply(World world, Entity player, ArenaShip ship)
         {
             world.AddComponent(player, new ArenaShipComponent(ship));
+            if (world.TryGetComponent<ArenaVisualComponent>(player, out var visual)) { visual.FillColor = ArenaShipColors.Hull(ship); world.AddComponent(player, visual); } // medal colors
             if (!world.TryGetComponent<StatsComponent>(player, out var stats)) return;
             float delta = HealthDelta(ship);
             if (delta == 0f) return;
