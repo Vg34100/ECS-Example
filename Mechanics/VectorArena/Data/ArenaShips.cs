@@ -157,7 +157,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             },
         };
 
-        /// <summary>HALO's silhouette: an arc 1.0 out and .5 in around a point low in the box, 210 degrees wide.</summary>
+        /// <summary>HALO's silhouette: an arc 1.0 out and .5 in around a point low in the box, 250 degrees wide.</summary>
         private static Vector2[] Crescent()
         {
             const int steps = 10;
@@ -165,7 +165,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             var points = new Vector2[steps * 2 + 2];
             for (int i = 0; i <= steps; i++)
             {
-                float a = MathHelper.ToRadians(165f + 210f * i / steps); // 165..375 degrees: over the top
+                float a = MathHelper.ToRadians(145f + 250f * i / steps); // 145..395 degrees: over the top
                 points[i] = center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * .98f;
                 points[steps * 2 + 1 - i] = center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * .5f;
             }

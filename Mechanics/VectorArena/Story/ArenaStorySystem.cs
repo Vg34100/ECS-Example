@@ -705,7 +705,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 card.Visible = running && current.TitleCardRemaining > 0f;
                 if (card.Visible)
                 {
-                    card.Kicker = $"MISSION {StoryCampaign.Number(current.Mission)}";
+                    card.Kicker = $"MISSION {StoryCampaign.Number(current.Mission)}" + (StoryExpert.IsActive(world) ? "   EXPERT" : ""); // round 2
                     card.Title = mission.Name;
                     card.Subtitle = mission.ObjectiveFor(current.Route);
                     card.Alpha = MathHelper.Clamp(current.TitleCardRemaining / .4f, 0f, 1f);
@@ -725,6 +725,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 {
                     var objective = mission.Script.Objective(world, current);
                     ApplyObjective(ref panel, objective, lives, mission.Lives);
+                    if (StoryExpert.IsActive(world)) panel.Header = "EXPERT OBJECTIVE"; // round 2
                     panel.Bounds.Y = VectorHudLayout.ObjectivePanelY(ArenaWorld.PlayerMaxHealth(world), bossUp);
                 }
                 world.AddComponent(panelEntity, panel);
