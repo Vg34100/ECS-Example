@@ -152,6 +152,29 @@ namespace ECS_Base.Mechanics.UI.Components
         public string[] SettingValueLabels;
         public bool[] SettingDisabled;
         public string[] SettingSections;
+        /// <summary>
+        /// Optional settings categories (e.g. DISPLAY, AUDIO): when set, the settings layout draws a category column on the
+        /// left and only the focused row's category on the right (UIMenuGeometry.SettingsTab*). <see cref="SettingCategoryOf"/>
+        /// gives each row's category; <see cref="SettingCategoryDetails"/> a short dim line under each category name.
+        /// Sections inside a category draw as sub-headings. Empty: the single-list layout.
+        /// </summary>
+        public string[] SettingCategories;
+        public string[] SettingCategoryDetails;
+        public int[] SettingCategoryOf;
+        /// <summary>Choice rows, optional: number of options and the current one (drawn as one pip per option). 0 = no pips.</summary>
+        public int[] SettingChoiceCounts;
+        public int[] SettingChoiceIndices;
+        /// <summary>Optional live preview per row (drawn in the description panel while the row is focused) and its strength 0..1.</summary>
+        public UISettingPreview[] SettingPreviews;
+        public float[] SettingPreviewStrengths;
+        /// <summary>The row whose value changed last and seconds since (the preview plays its pulse for a moment after a change).</summary>
+        public int SettingPreviewRow;
+        public float SettingPreviewAge;
+        /// <summary>An extra highlighted line in the description panel (e.g. "No gamepad connected"). Empty: none.</summary>
+        public string SettingNote;
+        /// <summary>Records screens (achievements list / leaderboard): drawn from <see cref="Records"/> plus the entry arrays.</summary>
+        public bool UseRecordsLayout;
+        public UIRecordsView Records;
         /// <summary>Small dim label drawn above <see cref="Title"/> by layouts that support it (e.g. "CODEX" over "ENEMIES").</summary>
         public string Kicker;
         /// <summary>Optional per-entry status badge ("OWNED", "EQUIPPED", "LOCKED"), drawn as a small pill, never inside the name.</summary>
@@ -266,6 +289,18 @@ namespace ECS_Base.Mechanics.UI.Components
             SettingValueLabels = System.Array.Empty<string>();
             SettingDisabled = System.Array.Empty<bool>();
             SettingSections = System.Array.Empty<string>();
+            SettingCategories = System.Array.Empty<string>();
+            SettingCategoryDetails = System.Array.Empty<string>();
+            SettingCategoryOf = System.Array.Empty<int>();
+            SettingChoiceCounts = System.Array.Empty<int>();
+            SettingChoiceIndices = System.Array.Empty<int>();
+            SettingPreviews = System.Array.Empty<UISettingPreview>();
+            SettingPreviewStrengths = System.Array.Empty<float>();
+            SettingPreviewRow = -1;
+            SettingPreviewAge = 99f;
+            SettingNote = string.Empty;
+            UseRecordsLayout = false;
+            Records = default;
             Kicker = string.Empty;
             EntryBadges = System.Array.Empty<string>();
             EntryKickers = System.Array.Empty<string>();

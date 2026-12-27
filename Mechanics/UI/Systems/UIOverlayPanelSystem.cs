@@ -627,6 +627,11 @@ namespace ECS_Base.Mechanics.UI.Systems
                     DrawBindingsLayout(spriteBatch, font, menu);
                     continue;
                 }
+                if (menu.UseRecordsLayout)
+                {
+                    DrawRecordsLayout(spriteBatch, font, menu);
+                    continue;
+                }
                 if (menu.UseSettingsLayout)
                 {
                     DrawSettingsLayout(spriteBatch, font, menu);
@@ -795,6 +800,7 @@ namespace ECS_Base.Mechanics.UI.Systems
         /// <summary>Settings panel: section headings, rows with sliders / toggles / choices, a description box and key hints.</summary>
         private void DrawSettingsLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
+            if (menu.SettingCategories != null && menu.SettingCategories.Length > 0) { DrawCategorizedSettings(spriteBatch, font, menu); return; }
             spriteBatch.Draw(_pixel, menu.Bounds, new Color(14, 12, 23, 246));
             DrawText(spriteBatch, font, menu.Title, new Vector2(menu.Bounds.Center.X, menu.Bounds.Y + 30), new Color(225, 238, 255), 1.5f, TextAlignment.Center);
             int count = menu.Entries?.Length ?? 0;

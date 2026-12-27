@@ -7,7 +7,7 @@ namespace ECS_Base.Mechanics.UI.Systems
     /// Layout rectangles shared by <see cref="UIOverlayPanelSystem"/> (drawing) and game code (pointer hit-tests),
     /// in menu layout pixels (map the pointer with <see cref="UIScaling.MenuPointer(Point)"/> first).
     /// </summary>
-    public static class UIMenuGeometry
+    public static partial class UIMenuGeometry
     {
         // HUD objective panel (UIObjectivePanelComponent): header row, wrapped title, then fixed-height progress lines.
         public const int ObjectiveItemHeight = 24;
