@@ -198,7 +198,7 @@ def svg_death_waves(report, path, title="Simulated runs: wave reached, by pilot 
         color = COLORS.get(skill, "#555")
         d = " ".join(f"{'M' if i == 0 else 'L'}{L + pw * w / max_wave:.1f},{T + ph - ph * v:.1f}" for i, (w, v) in enumerate(pts))
         out.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="5"/>')
-        lx, ly = L + pw - 360, T + 40 + idx * 40
+        lx, ly = L + pw - 560, T + 40 + idx * 40
         out.append(f'<rect x="{lx}" y="{ly - 16}" width="28" height="8" fill="{color}"/>')
         out.append(f'<text x="{lx + 40}" y="{ly - 6}" font-size="22" fill="#1d2433">{skill}: median wave {s["medianWave"]} ({total} runs)</text>')
     out.append("</svg>")

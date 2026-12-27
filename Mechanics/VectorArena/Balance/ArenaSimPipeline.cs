@@ -39,6 +39,12 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
     /// restart). Used by the headless simulator and its tests. A test compares this list with the config so a new gameplay
     /// system can't be silently left out.
     /// </summary>
+    /// <summary>Drops queued menu sound requests each step (the sim has no audio; leftovers would leak into the next world on this thread).</summary>
+    internal sealed class UiSoundDrain
+    {
+        public void Update(World world) => ECS_Base.Mechanics.Audio.UiSounds.UiSoundBus.Clear();
+    }
+
     public static class ArenaSimPipeline
     {
         /// <summary>Config systems the simulator leaves out on purpose (they draw, play sound, steer the camera, run menus or save).</summary>
@@ -169,6 +175,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ArenaStorySystem());
             Add(new ArenaFeedbackSystem()); // expires muzzle flashes / telegraph markers (would pile up otherwise)
             if (telemetry != null) Add(telemetry);
+            Add(new UiSoundDrain()); // stands in for ArenaUiSoundSystem: drops the frame's menu sound requests (thread-static queue)
             return added;
         }
 

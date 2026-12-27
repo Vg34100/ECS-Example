@@ -172,6 +172,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             }
             finally
             {
+                ECS_Base.Mechanics.Audio.UiSounds.UiSoundBus.Clear();
                 InputDevices.Override = previousInput;
                 Audio.AudioOutput.Silent = previousSilent;
                 if (quiet) Console.SetOut(previousOut);
