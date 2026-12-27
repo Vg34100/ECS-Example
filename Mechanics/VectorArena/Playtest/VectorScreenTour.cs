@@ -23,6 +23,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         public static readonly string[] FrontEnd =
         {
             "home", "achievements", "leaderboards",
+            "settings", "settings-audio", "settings-controls", "settings-accessibility", // round 2: one key per category
             "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
             "loadout", "modes", "runsetup", "voltage", "shop", "inventory", "ships", "challenges", "weapons", "abilities", // Arcade: before the Story screens (they leave a Story run open)
             "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed", "storyloadout",
@@ -125,6 +126,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "home" => 0,
             "achievements" => ArenaMetaSystem.AchievementsScreen,
             "leaderboards" => ArenaMetaSystem.LeaderboardsScreen,
+            "settings" or "settings-audio" or "settings-controls" or "settings-accessibility" => ArenaMetaSystem.SettingsScreen,
             "weapons" => 2,
             "abilities" => 3,
             _ => -1,
@@ -230,6 +232,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         {
             int screen = FrontEndScreen(key);
             if (screen == 0 || ArenaMetaSystem.IsRecordsScreen(screen)) { OpenRecords(world, screen); return; }
+            if (screen == ArenaMetaSystem.SettingsScreen)
+            {
+                int category = key switch { "settings-audio" => ArenaMetaSystem.CategoryAudio, "settings-controls" => ArenaMetaSystem.CategoryControls, "settings-accessibility" => ArenaMetaSystem.CategoryAccessibility, _ => ArenaMetaSystem.CategoryDisplay };
+                OpenSettings(world, ECS_Base.Mechanics.UI.Systems.UISettingsNavigation.FirstRow(ArenaMetaSystem.SettingsCategoryOf, ArenaMetaSystem.SettingsEntryCount, category));
+                return;
+            }
             bool arcade = key != "storyloadout" && (screen == 1 || screen == 2 || screen == 3 || screen == 4 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen || screen == ArenaMetaSystem.ShipScreen || screen == ArenaMetaSystem.ChallengeScreen);
             bool story = (screen >= 13 && !arcade) || key == "storyloadout";
             if (arcade) { OpenArcadeEconomy(world, screen, key); return; }
