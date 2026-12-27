@@ -18,10 +18,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         // Settings rows (screen 6), in screen order. Sections start at the rows named in SettingsSections.
         public const int SetDisplay = 0, SetUiScale = 1, SetFilters = 2, SetCurvature = 3, SetChromatic = 4, SetVignette = 5,
-            SetReducedFlashing = 6, SetMaster = 7, SetSfx = 8, SetMusic = 9, SetReactiveMusic = 10, SetMute = 11, SetConfineMouse = 12, SetControls = 13, SetReplayTutorial = 14;
-        public const int SettingsEntryCount = 15;
+            SetReducedFlashing = 6, SetScreenShake = 7, SetRumble = 8,
+            SetMaster = 9, SetSfx = 10, SetMusic = 11, SetReactiveMusic = 12, SetMute = 13, SetConfineMouse = 14, SetControls = 15, SetReplayTutorial = 16;
+        public const int SettingsEntryCount = 17;
         public static readonly string[] SettingsSections =
-            { "DISPLAY", null, "CRT FILTER", null, null, null, "ACCESSIBILITY", "AUDIO", null, null, null, null, "INPUT", null, null };
+            { "DISPLAY", null, "CRT FILTER", null, null, null, "ACCESSIBILITY", null, null, "AUDIO", null, null, null, null, "INPUT", null, null };
         public static readonly Rectangle SettingsBounds = new Rectangle(0, 0, 1280, 720);
 
         // CRT slider ranges: the shader parameter at 100%. 10 steps each.
@@ -65,8 +66,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case SetChromatic: settings.ChromaticOffset = StepTenth(settings.ChromaticOffset, ChromaticMax, direction, wrap); break;
                 case SetVignette: settings.VignetteStrength = StepTenth(settings.VignetteStrength, VignetteMax, direction, wrap); break;
                 case SetReducedFlashing:
+                    // Before SCREEN SHAKE existed, Reduced Flashing also calmed the camera: pin the shake level the player
+                    // had, so turning flashes back to NORMAL doesn't change their shake behind their back.
+                    settings.ScreenShake ??= (int)ArenaFeelSettings.Shake(settings);
                     meta.ReducedFlashing = !meta.ReducedFlashing;
                     settings.ReducedFlashing = meta.ReducedFlashing;
+                    break;
+                case SetScreenShake:
+                    settings.ScreenShake = ArenaFeelSettings.Step((int)ArenaFeelSettings.Shake(settings), direction, wrap);
+                    break;
+                case SetRumble:
+                    settings.Rumble = ArenaFeelSettings.Step((int)ArenaFeelSettings.RumbleLevel(settings), direction, wrap);
+                    if (settings.Rumble > 0) ArenaRumbleEvents.Preview(world);
                     break;
                 case SetUiScale:
                     meta.UiScale = wrap ? (direction >= 0 ? UIScaling.Next(meta.UiScale) : UIScaling.Previous(meta.UiScale))
@@ -267,7 +278,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 "DISPLAY MODE", "UI SCALE",
                 "POST PROCESS", "CRT CURVATURE", "CHROMATIC FRINGE", "VIGNETTE",
-                "REDUCED FLASHING",
+                "FLASHES", "SCREEN SHAKE", "RUMBLE",
                 "MASTER VOLUME", "SFX VOLUME", "MUSIC VOLUME", "REACTIVE MUSIC", "MUTE AUDIO",
                 "CONFINE MOUSE", "CONTROLS", "REPLAY TUTORIAL"
             };
@@ -275,7 +286,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 UISettingKind.Choice, UISettingKind.Choice,
                 UISettingKind.Toggle, UISettingKind.Slider, UISettingKind.Slider, UISettingKind.Slider,
-                UISettingKind.Toggle,
+                UISettingKind.Choice, UISettingKind.Choice, UISettingKind.Choice,
                 UISettingKind.Slider, UISettingKind.Slider, UISettingKind.Slider, UISettingKind.Toggle, UISettingKind.Toggle,
                 UISettingKind.Toggle, UISettingKind.Link, UISettingKind.Link
             };
@@ -283,7 +294,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 settings.Fullscreen ? 1f : 0f, 0f,
                 filters ? 1f : 0f, SliderStep(SetCurvature) / 10f, SliderStep(SetChromatic) / 10f, SliderStep(SetVignette) / 10f,
-                meta.ReducedFlashing ? 1f : 0f,
+                meta.ReducedFlashing ? 1f : 0f, (int)ArenaFeelSettings.Shake(settings) / 2f, (int)ArenaFeelSettings.RumbleLevel(settings) / 2f,
                 SliderStep(SetMaster) / 10f, SliderStep(SetSfx) / 10f, SliderStep(SetMusic) / 10f, settings.ReactiveMusic ? 1f : 0f, settings.Muted ? 1f : 0f,
                 settings.ConfineMouse ? 1f : 0f, 0f, 0f
             };
@@ -291,7 +302,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 settings.Fullscreen ? "FULLSCREEN" : "WINDOWED", $"{UIScaling.Clamp(meta.UiScale):0.0}x",
                 OnOff(filters), Percent(settings.CrtCurvature, CurvatureMax), Percent(settings.ChromaticOffset, ChromaticMax), Percent(settings.VignetteStrength, VignetteMax),
-                OnOff(meta.ReducedFlashing),
+                meta.ReducedFlashing ? "REDUCED" : "NORMAL", ArenaFeelSettings.ShakeLabel(ArenaFeelSettings.Shake(settings)), ArenaFeelSettings.RumbleLabel(ArenaFeelSettings.RumbleLevel(settings)),
                 settings.Muted ? "MUTED" : $"{(int)Math.Round(settings.MasterVolume * 100)}%", $"{(int)Math.Round(settings.SfxVolume * 100)}%", $"{(int)Math.Round(settings.MusicVolume * 100)}%", OnOff(settings.ReactiveMusic), OnOff(settings.Muted),
                 OnOff(settings.ConfineMouse), "REBIND  >", ArenaTutorial.ReplayRequested ? "NEXT ARCADE RUN" : "PLAY AGAIN  >"
             };
@@ -299,7 +310,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 false, false,
                 false, !filters, !filters, !filters,
-                false,
+                false, false, false,
                 settings.Muted, settings.Muted, settings.Muted, settings.Muted, false,
                 false, false, false
             };
@@ -311,7 +322,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 filters ? "How much the screen bulges toward the corners." : "How much the screen bulges toward the corners. Turn POST PROCESS on to see it.",
                 filters ? "Red/blue colour fringe toward the screen edges." : "Red/blue colour fringe toward the screen edges. Turn POST PROCESS on to see it.",
                 filters ? "Darkening toward the screen corners." : "Darkening toward the screen corners. Turn POST PROCESS on to see it.",
-                "Tones down hit flashes, i-frame blinking, kill bursts, muzzle flashes and camera shake.",
+                "REDUCED tones down hit flashes, i-frame blinking, kill bursts, muzzle flashes and impact frames, and steadies flickering warnings.",
+                "How much the camera shakes on hits, kills and boss attacks. OFF keeps the camera still.",
+                "Controller vibration on hits, dashes, abilities, big kills, bosses and REWRITE. LOW is gentler. Only a connected gamepad vibrates.",
                 "Overall volume.",
                 "Volume of weapons, impacts and menu sounds.",
                 "Volume of the synth soundtrack (menu, arcade and boss themes). It always sits under the effects.",

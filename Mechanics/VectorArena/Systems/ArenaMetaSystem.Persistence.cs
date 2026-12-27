@@ -50,6 +50,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(entity, filter);
             }
             UIScaling.Scale = meta.UiScale;
+            // SCREEN SHAKE: every shake in this world (impacts, boss attacks, Story) goes through the camera's scale.
+            ECS_Base.Mechanics.Camera.Systems.CameraShakeSystem.SetScale(world, ArenaFeelSettings.ShakeScale(ArenaFeelSettings.Shake(settings)));
         }
 
         internal static void ApplyToPlayer(World world, ArenaMetaProgressionComponent meta)

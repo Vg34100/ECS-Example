@@ -804,10 +804,10 @@ namespace ECS_Base.Mechanics.UI.Systems
                 if (sections != null && i < sections.Length && !string.IsNullOrEmpty(sections[i]))
                 {
                     var strip = UIMenuGeometry.SettingsSection(menu.Bounds, sections, i);
-                    DrawText(spriteBatch, font, sections[i], new Vector2(strip.X + 2, strip.Y + 5), SettingsMuted, .72f);
+                    DrawText(spriteBatch, font, sections[i], new Vector2(strip.X + 2, strip.Y + (strip.Height - 14) / 2), SettingsMuted, .72f);
                     float textWidth = UIFonts.Measure(font, sections[i], .75f).X;
                     int lineX = strip.X + (int)textWidth + 14;
-                    spriteBatch.Draw(_pixel, new Rectangle(lineX, strip.Y + 12, strip.Right - lineX, 1), new Color(58, 68, 88));
+                    spriteBatch.Draw(_pixel, new Rectangle(lineX, strip.Y + strip.Height / 2, strip.Right - lineX, 1), new Color(58, 68, 88));
                 }
 
                 var row = UIMenuGeometry.SettingsRow(menu.Bounds, sections, i);

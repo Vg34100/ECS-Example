@@ -24,6 +24,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             world.AddComponent(player, new ArenaHurtFeedbackComponent(direction));
             HitStop.Trigger(world, HurtStop);
             Shake(world, HurtTrauma);
+            ECS_Base.Mechanics.Input.Rumble.Rumble.Request(world, ECS_Base.Mechanics.VectorArena.Data.ArenaJuiceTuning.HitTaken);
             VectorAudioService.PlayThunk();
         }
 
@@ -57,11 +58,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Shake(world, KillTrauma);
         }
 
-        /// <summary>Reduced Flashing also calms the camera: shakes land at a third of their strength.</summary>
-        public const float ReducedShakeScale = .35f;
-
-        public static void Shake(World world, float trauma) =>
-            CameraShakeSystem.TriggerShake(world, ReducedFlashing(world) ? trauma * ReducedShakeScale : trauma);
+        /// <summary>Camera shake. Its strength follows Settings > SCREEN SHAKE through the camera's own scale
+        /// (CameraShakeScaleComponent, set in ArenaMetaSystem.ApplySettings); FLASHES no longer touches it.</summary>
+        public static void Shake(World world, float trauma) => CameraShakeSystem.TriggerShake(world, trauma);
 
         public static bool ReducedFlashing(World world)
         {
