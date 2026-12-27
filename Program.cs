@@ -16,6 +16,8 @@ for (int i = 0; i < args.Length; i++)
 // Parse command line arguments to determine which configuration to use
 var configName = GameConfigFactory.ParseConfigFromArgs(args);
 ECS_Base.Mechanics.Core.DevMode.ApplyArgs(args);
+ECS_Base.Mechanics.Release.Data.DemoMode.ApplyArgs(args, AppDomain.CurrentDomain.BaseDirectory); // --demo or demo.txt beside the exe
+if (ECS_Base.Mechanics.Release.Data.DemoMode.Enabled) File.AppendAllText(debugPath, "Demo mode: on\n");
 ECS_Base.Mechanics.Rendering.RenderResolution.ForceOff = System.Array.IndexOf(args, "--classic-render") >= 0;
 ECS_Base.Game1.FullscreenStyle = ECS_Base.Mechanics.Rendering.WindowDisplay.StyleFromArgs(args, out int borderlessOverscan);
 ECS_Base.Mechanics.Rendering.WindowDisplay.BorderlessOverscan = borderlessOverscan;

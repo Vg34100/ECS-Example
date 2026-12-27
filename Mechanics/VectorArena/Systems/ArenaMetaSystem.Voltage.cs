@@ -43,7 +43,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static bool StepVoltage(int direction)
         {
             var record = ArenaArcadeProgress.Data.Voltage;
-            int next = ArenaVoltage.Ladder.Step(record.SelectedTier, direction, record.UnlockedTier);
+            int next = ArenaVoltage.Ladder.Step(record.SelectedTier, direction, VectorDemo.CapTier(record.UnlockedTier));
             if (!record.Select(next)) { VectorAudioService.PlayWarning(); return false; }
             VectorAudioService.PlayUi();
             ArenaArcadeProgress.Persist();
@@ -57,7 +57,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (meta.MenuSelection == 999 || pointerSelection == 999) { PopMenuScreen(ref meta); meta.MenuSelection = LoadoutVoltageEntry; return; }
             var record = ArenaArcadeProgress.Data.Voltage;
             int tier = Math.Clamp(meta.MenuSelection, 0, ArenaVoltage.MaxTier);
-            if (!DifficultyLadder.IsUnlocked(record.UnlockedTier, tier)) { VectorAudioService.PlayWarning(); return; }
+            if (!DifficultyLadder.IsUnlocked(VectorDemo.CapTier(record.UnlockedTier), tier)) { VectorAudioService.PlayWarning(); return; }
             if (record.Select(tier)) ArenaArcadeProgress.Persist();
             PopMenuScreen(ref meta);
             meta.MenuSelection = LoadoutVoltageEntry;
@@ -109,11 +109,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.Details = Enumerable.Range(0, VoltageEntryCount).Select(t => t == 0 ? "The Arcade as it is. No modifiers." : ArenaVoltage.Ladder.Tier(t).Text).ToArray();
             menu.EntryKickers = Enumerable.Range(0, VoltageEntryCount).Select(t => t.ToString()).ToArray();
             menu.EntryBadges = Enumerable.Range(0, VoltageEntryCount)
-                .Select(t => !DifficultyLadder.IsUnlocked(record.UnlockedTier, t) ? "LOCKED" : t == selected ? "SELECTED" : t > 0 && t <= selected ? "ACTIVE" : string.Empty).ToArray();
+                .Select(t => !VectorDemo.AllowsTier(t) ? "FULL GAME" : !DifficultyLadder.IsUnlocked(record.UnlockedTier, t) ? "LOCKED" : t == selected ? "SELECTED" : t > 0 && t <= selected ? "ACTIVE" : string.Empty).ToArray();
             bool locked = !DifficultyLadder.IsUnlocked(record.UnlockedTier, shown);
             menu.SideTitle = ArenaVoltage.TierName(shown);
             int best = record.Best(shown);
-            menu.SideDetails = (locked ? $"LOCKED. Beat the wave {ArenaVoltage.UnlockWave} boss at {ArenaVoltage.TierName(shown - 1)}." : shown == 0 ? "No modifiers." : $"{shown} modifier{(shown == 1 ? "" : "s")} active.")
+            menu.SideDetails = (!VectorDemo.AllowsTier(shown) ? VectorDemo.ArcadeEndLine : locked ? $"LOCKED. Beat the wave {ArenaVoltage.UnlockWave} boss at {ArenaVoltage.TierName(shown - 1)}." : shown == 0 ? "No modifiers." : $"{shown} modifier{(shown == 1 ? "" : "s")} active.")
                 + $"\n{VoltageMultipliers(shown)}" + (best > 0 ? $"\nBEST {best:N0}" : string.Empty);
             menu.Hints = new[] { UIKeyHints.Vertical("BROWSE"), UIKeyHints.Confirm("SELECT"), UIKeyHints.Back() };
         }
