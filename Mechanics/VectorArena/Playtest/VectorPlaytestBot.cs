@@ -60,6 +60,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private float _dashDemoNext = 1.5f;
         private int _dashDemoFrame = -1;
         private readonly bool _settingsTour;
+        /// <summary>Bots "records" / "records-sample" (round 2): ACHIEVEMENTS, then LEADERBOARDS boards, rows and tabs. -sample fills the boards with example runs first (in memory only).</summary>
+        private readonly bool _recordsTour, _recordsSample;
         private readonly bool _tutorial;
         private bool _tutorialQueued;
         private string _tutorialStep;
@@ -109,6 +111,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             int dash = lower.IndexOf("boss-", StringComparison.Ordinal);
             if (dash >= 0 && Enum.TryParse(lower.Substring(dash + 5), true, out ArenaBossKind kind)) _bossWarp = kind;
             _settingsTour = string.Equals(name, "settings", StringComparison.OrdinalIgnoreCase);
+            _recordsTour = lower == "records" || lower == "records-sample";
+            _recordsSample = lower == "records-sample";
             _tutorial = string.Equals(name, "tutorial", StringComparison.OrdinalIgnoreCase);
             _storySelect = lower == "story-select";
             _screensTour = lower == "screens";
@@ -206,31 +210,86 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
 
         private void SettingsTour(float time, BotInput input)
         {
-            // Home SETTINGS row, CONTROLS row, DASH primary slot, then Space (already FIRE's alternate: shows the swap).
-            var bounds = new Rectangle(0, 0, 1280, 720);
-            if (_tourStep == 0 && time > 1f) { ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 3)); _tourStep++; Console.WriteLine("[bot] open settings"); }
-            else if (_tourStep == 1 && time > 4f) { var row = UIMenuGeometry.SettingsRow(bounds, ArenaMetaSystem.SettingsSections, ArenaMetaSystem.SetControls).Center; ClickMenu(input, row.X, row.Y); _tourStep++; Console.WriteLine("[bot] open controls"); }
-            else if (_tourStep == 2 && time > 7f)
+            // Round 2 Settings: walk DISPLAY, jump categories with E, preview SCREEN SHAKE and RUMBLE, click a category and a
+            // pill, open CONTROLS and rebind DASH to Space (shows the swap), back, then UI SCALE down to 0.8x and up to 1.3x
+            // and start an arcade run to film the HUD. Keyboard steps park the mouse so a hovering cursor never picks a row.
+            var steps = new (float at, Action act)[]
             {
-                int dashRow = VectorControls.Map.Actions.ToList().IndexOf(VectorControls.Dash);
-                var slot = UIMenuGeometry.BindingSlot(bounds, dashRow, 0).Center;
-                ClickMenu(input, slot.X, slot.Y); _tourStep++; Console.WriteLine("[bot] rebind dash");
-            }
-            else if (_tourStep == 3 && time > 9.5f) { input.Tap(Keys.Space); _tourStep++; Console.WriteLine("[bot] press space"); }
-            // Back to Settings, UI SCALE down to 0.8x (menus shrink), then reopen Controls by clicking through the scale.
-            else if (_tourStep == 4 && time > 11f) { input.Tap(Keys.Escape); _tourStep++; }
-            else if (_tourStep == 5 && time > 12f) { var row = UIMenuGeometry.SettingsRow(bounds, ArenaMetaSystem.SettingsSections, ArenaMetaSystem.SetUiScale).Center; ClickMenu(input, row.X, row.Y); _tourStep++; }
-            else if (_tourStep == 6 && time > 12.5f) { input.MousePosition = new Vector2(5, 715); _tourStep++; }
-            else if (_tourStep >= 7 && _tourStep <= 9 && time > 12.5f + (_tourStep - 6) * .5f) { input.Tap(Keys.Left); _tourStep++; }
-            else if (_tourStep == 10 && time > 16f) { var row = UIMenuGeometry.SettingsRow(bounds, ArenaMetaSystem.SettingsSections, ArenaMetaSystem.SetControls).Center; ClickMenu(input, row.X, row.Y); _tourStep++; Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}, open controls"); }
-            // Then UI SCALE up to 1.3x and start an arcade run to film the HUD.
-            // Keyboard only here: a hovering cursor would pick a new row every time the menu rescales.
-            else if (_tourStep == 11 && time > 19f) { input.Tap(Keys.Escape); input.MousePosition = new Vector2(5, 715); _tourStep++; }
-            else if (_tourStep >= 12 && _tourStep <= 17 && time > 19.2f + (_tourStep - 11) * .25f) { if (_tourStep - 12 < ArenaMetaSystem.SetUiScale) input.Tap(Keys.Down); _tourStep++; }
-            else if (_tourStep >= 18 && _tourStep <= 22 && time > 21f + (_tourStep - 17) * .3f) { input.Tap(Keys.Right); _tourStep++; }
-            else if (_tourStep == 23 && time > 23f) { input.Tap(Keys.Escape); _tourStep++; Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}"); }
-            else if (_tourStep == 24 && time > 23.8f) { ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 0)); _tourStep++; }
-            else if (_tourStep == 25 && time > 25f) { ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)); _tourStep++; Console.WriteLine("[bot] launch"); }
+                (1f, () => { ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 3)); Console.WriteLine("[bot] open settings"); }),
+                (2.2f, () => { input.MousePosition = ParkedMouse; input.Tap(Keys.Down); }),
+                (2.8f, () => input.Tap(Keys.Down)),
+                (3.4f, () => input.Tap(Keys.Down)),
+                (4.2f, () => { input.Tap(Keys.E); Console.WriteLine("[bot] category audio"); }),
+                (4.9f, () => input.Tap(Keys.Down)),
+                (5.4f, () => input.Tap(Keys.Left)),
+                (5.9f, () => input.Tap(Keys.Right)),
+                (6.6f, () => input.Tap(Keys.E)),
+                (7.4f, () => { input.Tap(Keys.E); Console.WriteLine("[bot] category accessibility"); }),
+                (8.0f, () => input.Tap(Keys.Down)),
+                (8.6f, () => { input.Tap(Keys.Left); Console.WriteLine("[bot] shake low"); }),
+                (9.8f, () => input.Tap(Keys.Left)),
+                (11.0f, () => input.Tap(Keys.Right)),
+                (11.6f, () => input.Tap(Keys.Right)),
+                (12.6f, () => input.Tap(Keys.Down)),
+                (13.2f, () => { input.Tap(Keys.Left); Console.WriteLine("[bot] rumble low"); }),
+                (14.4f, () => input.Tap(Keys.Right)),
+                (15.4f, () => { ClickAt(input, UIMenuGeometry.SettingsCategory(Screen, ArenaMetaSystem.CategoryAudio)); Console.WriteLine("[bot] click audio"); }),
+                (16.2f, () => ClickAt(input, UIMenuGeometry.SettingsTabPill(ArenaMetaSystem.SettingsRowRect(ArenaMetaSystem.SetReactiveMusic), false))),
+                (17.0f, () => ClickAt(input, UIMenuGeometry.SettingsTabPill(ArenaMetaSystem.SettingsRowRect(ArenaMetaSystem.SetReactiveMusic), true))),
+                (17.8f, () => ClickAt(input, UIMenuGeometry.SettingsCategory(Screen, ArenaMetaSystem.CategoryControls))),
+                (18.6f, () => { ClickAt(input, ArenaMetaSystem.SettingsRowRect(ArenaMetaSystem.SetControls)); Console.WriteLine("[bot] open controls"); }),
+                (20.0f, () =>
+                {
+                    int dashRow = VectorControls.Map.Actions.ToList().IndexOf(VectorControls.Dash);
+                    ClickAt(input, UIMenuGeometry.BindingSlot(Screen, dashRow, 0)); Console.WriteLine("[bot] rebind dash");
+                }),
+                (21.5f, () => { input.Tap(Keys.Space); Console.WriteLine("[bot] press space"); }),
+                (23.0f, () => { input.Tap(Keys.Escape); input.MousePosition = ParkedMouse; }),
+                (23.8f, () => input.Tap(Keys.E)),
+                (24.2f, () => input.Tap(Keys.E)),
+                (24.6f, () => input.Tap(Keys.Down)),
+                (25.0f, () => input.Tap(Keys.Left)),
+                (25.5f, () => input.Tap(Keys.Left)),
+                (26.6f, () => { Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}"); for (int k = 0; k < 1; k++) input.Tap(Keys.Right); }),
+                (27.0f, () => input.Tap(Keys.Right)),
+                (27.4f, () => input.Tap(Keys.Right)),
+                (27.8f, () => input.Tap(Keys.Right)),
+                (28.2f, () => input.Tap(Keys.Right)),
+                (29.0f, () => { input.Tap(Keys.Escape); Console.WriteLine($"[bot] ui scale {UIScaling.Scale:0.0}"); }),
+                (29.8f, () => ClickAt(input, UIMenuGeometry.HomeEntry(Screen, 0))),
+                (31.0f, () => { ClickAt(input, UIMenuGeometry.LoadoutLaunch(Screen)); Console.WriteLine("[bot] launch"); }),
+            };
+            if (_tourStep < steps.Length && time > steps[_tourStep].at) { steps[_tourStep].act(); _tourStep++; }
+        }
+
+        private void RecordsTour(float time, BotInput input)
+        {
+            var steps = new (float at, Action act)[]
+            {
+                (.5f, () => { if (_recordsSample) VectorScreenTour.SeedSampleBoards(); }),
+                (1f, () => { ClickAt(input, UIMenuGeometry.HomeRecords(Screen)); Console.WriteLine("[bot] open records"); }),
+                (2.0f, () => { input.MousePosition = ParkedMouse; input.Tap(Keys.Down); }),
+                (2.4f, () => input.Tap(Keys.Down)),
+                (2.8f, () => input.Tap(Keys.Down)),
+                (3.2f, () => input.Tap(Keys.Down)),
+                (4.2f, () => { input.Tap(Keys.E); Console.WriteLine("[bot] leaderboards"); }),
+                (5.6f, () => input.Tap(Keys.Down)),
+                (6.1f, () => input.Tap(Keys.Down)),
+                (6.6f, () => input.Tap(Keys.Down)),
+                (7.1f, () => input.Tap(Keys.Down)),
+                (7.6f, () => input.Tap(Keys.Up)),
+                (8.1f, () => input.Tap(Keys.Up)),
+                (8.6f, () => input.Tap(Keys.Up)),
+                (9.1f, () => input.Tap(Keys.Up)),
+                (9.8f, () => { input.Tap(Keys.Right); Console.WriteLine("[bot] next board"); }),
+                (11.0f, () => input.Tap(Keys.Right)),
+                (12.2f, () => input.Tap(Keys.Left)),
+                (13.4f, () => input.Tap(Keys.Left)),
+                (14.6f, () => ClickAt(input, UIRecordsGeometry.BoardTab(Screen, 1))),
+                (16.0f, () => ClickAt(input, UIRecordsGeometry.BoardTab(Screen, 0))),
+                (17.4f, () => { input.MousePosition = ParkedMouse; input.Tap(Keys.Q); }),
+            };
+            if (_tourStep < steps.Length && time > steps[_tourStep].at) { steps[_tourStep].act(); _tourStep++; }
         }
 
         private static readonly Vector2 ParkedMouse = new Vector2(5, 715);
@@ -556,6 +615,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
 
             if (_settingsTour) { SettingsTour(time, input); return; }
+            if (_recordsTour) { RecordsTour(time, input); return; }
             if (_screensTour) { FrontEndTour(world, time, input); return; }
             if (_codexTour) { CodexTour(world, time, input); return; }
             if (_codexPlay && time >= CodexPlayStart) { CodexAfterPlay(world, time, input); return; }

@@ -134,7 +134,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     cursor.Count = itemCount;
                     int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory, itemCount);
                     // The Codex scrolls: hovering selects only when the pointer moves (a resting cursor must not fight the keys).
-                    bool hoverOnMove = IsCodexScreen(meta.FrontEndScreen) || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen);
+                    bool hoverOnMove = IsCodexScreen(meta.FrontEndScreen) || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen) || meta.FrontEndScreen == SettingsScreen;
                     int hoverSelection = hoverOnMove && !mouseClick && mouse.Position == _previousMouse.Position ? -1 : pointerSelection;
                     if (hoverSelection >= 0 && hoverSelection != 999 && hoverSelection < 100)
                     {
@@ -155,7 +155,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) :
                             meta.FrontEndScreen == 15 ? Math.Clamp(command.Down ? meta.MenuSelection + 1 : command.Up ? meta.MenuSelection - 1 : meta.MenuSelection, 0, 2) :
                             meta.FrontEndScreen == 16 ? UIGridNavigation.Move(meta.MenuSelection, itemCount, 3, command) :
-                            meta.FrontEndScreen == SettingsScreen || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen) ? NavigateList(meta.MenuSelection, itemCount, command) :
+                            meta.FrontEndScreen == SettingsScreen ? NavigateSettings(meta.MenuSelection, command) :
+                            meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen) ? NavigateList(meta.MenuSelection, itemCount, command) :
                             meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen ? NavigateMissionSelect(meta.MenuSelection, itemCount, command) :
                             meta.FrontEndScreen == 11 ? NavigateList(meta.MenuSelection, itemCount, new UISelectionCommandComponent { Up = command.Left || command.Up, Down = command.Right || command.Down }) :
                             meta.FrontEndScreen == ControlsScreen ? UIGridNavigation.Move(meta.MenuSelection, itemCount, InputBindingMap.SlotsPerAction, command) :
@@ -189,6 +190,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         else if (meta.FrontEndScreen == 1 && CloseRunSetup(ref meta, isStory)) { }
                         else if (meta.FrontEndScreen == ChallengeScreen) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == 1) meta.MenuSelection = LoadoutChallengesEntry; }
                         else if (IsRecordsScreen(meta.FrontEndScreen)) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == 0) meta.MenuSelection = HomeRecordsEntry; }
+                        else if (meta.FrontEndScreen == ControlsScreen) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == SettingsScreen) meta.MenuSelection = SetControls; }
                         else PopMenuScreen(ref meta);
                     }
                     else if (meta.FrontEndScreen == 0)
@@ -293,7 +295,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (IsRecordsScreen(meta.FrontEndScreen))
                         {
-                            UpdateRecordsScreen(ref meta, command);
+                            UpdateRecordsScreen(ref meta, command, mouseClick ? pointerSelection : -1);
                         }
                         else if (meta.FrontEndScreen == SettingsScreen)
                         {

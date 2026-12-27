@@ -26,6 +26,52 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             { "DISPLAY", null, "CRT FILTER", null, null, null, "ACCESSIBILITY", null, null, "AUDIO", null, null, null, null, "INPUT", null, null };
         public static readonly Rectangle SettingsBounds = new Rectangle(0, 0, 1280, 720);
 
+        // Categories (round 2, 2026-12-27): the left column of the Settings screen. Rows keep their ids; each row names its
+        // category. Walking order = category order (DISPLAY, AUDIO, CONTROLS, ACCESSIBILITY), rows in id order inside each.
+        public const int CategoryDisplay = 0, CategoryAudio = 1, CategoryControls = 2, CategoryAccessibility = 3;
+        public static readonly string[] SettingsCategories = { "DISPLAY", "AUDIO", "CONTROLS", "ACCESSIBILITY" };
+        public static readonly string[] SettingsCategoryDetails = { "Window, UI size, CRT filter", "Volume and music", "Mouse, keys, tutorial", "Flashes, shake, rumble" };
+        public static readonly int[] SettingsCategoryOf =
+        {
+            CategoryDisplay, CategoryDisplay, CategoryDisplay, CategoryDisplay, CategoryDisplay, CategoryDisplay,
+            CategoryAccessibility, CategoryAccessibility, CategoryAccessibility,
+            CategoryAudio, CategoryAudio, CategoryAudio, CategoryAudio, CategoryAudio,
+            CategoryControls, CategoryControls, CategoryControls
+        };
+
+        /// <summary>The row whose value changed last and the menu clock then (drives the SCREEN SHAKE / RUMBLE previews).</summary>
+        private static int _settingChangedRow = -1;
+        private static float _settingChangedAt;
+        private static float _settingsClock;
+
+        /// <summary>Up / Down walk every row (the category follows); LB / RB (Q / E) jump a category.</summary>
+        internal static int NavigateSettings(int selected, UISelectionCommandComponent command)
+        {
+            int categories = SettingsCategories.Length;
+            selected = Math.Clamp(selected, 0, SettingsEntryCount - 1);
+            if (command.PageNext || command.PagePrevious)
+            {
+                int jumped = UISettingsNavigation.JumpCategory(selected, command.PageNext ? 1 : -1, SettingsCategoryOf, SettingsEntryCount, categories);
+                if (jumped != selected) VectorAudioService.PlayUiSound(UiSound.Tab);
+                return jumped;
+            }
+            if (command.Up) return UISettingsNavigation.Move(selected, -1, SettingsCategoryOf, SettingsEntryCount, categories);
+            if (command.Down) return UISettingsNavigation.Move(selected, 1, SettingsCategoryOf, SettingsEntryCount, categories);
+            return selected;
+        }
+
+        /// <summary>Screen 6 pointer: a row of the open category, or 100 + a category button.</summary>
+        internal static int FindSettingsScreenPointer(int selected, Point point)
+        {
+            int category = UISettingsNavigation.CategoryOf(SettingsCategoryOf, Math.Clamp(selected, 0, SettingsEntryCount - 1));
+            int row = UIMenuGeometry.FindSettingsTabRow(SettingsBounds, SettingsCategoryOf, SettingsSections, SettingsEntryCount, category, point);
+            if (row >= 0) return row;
+            int tab = UIMenuGeometry.FindSettingsCategory(SettingsBounds, SettingsCategories.Length, point);
+            return tab >= 0 ? 100 + tab : -1;
+        }
+
+        internal static Rectangle SettingsRowRect(int row) => UIMenuGeometry.SettingsTabRow(SettingsBounds, SettingsCategoryOf, SettingsSections, row);
+
         // CRT slider ranges: the shader parameter at 100%. 10 steps each.
         public const float CurvatureMax = .03f, ChromaticMax = 2f, VignetteMax = .4f;
 
@@ -114,6 +160,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             VectorSaveService.SaveSettings();
             ApplySettings(world, meta);
             Save(meta);
+            _settingChangedRow = row;
+            _settingChangedAt = _settingsClock;
         }
 
         private static bool IsSlider(int row) => row == SetCurvature || row == SetChromatic || row == SetVignette || row == SetMaster || row == SetSfx || row == SetMusic;
@@ -135,10 +183,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return (int)MathF.Round(Math.Clamp(fraction, 0f, 1f) * 10f);
         }
 
-        /// <summary>Screen 6 input. Up/Down move, Left/Right adjust, Confirm cycles or opens Controls.
-        /// A click on a slider bar sets that value; a click on a choice arrow steps that way.</summary>
+        /// <summary>Screen 6 input. Up/Down move, Left/Right adjust, Confirm cycles or opens Controls. A click on a category
+        /// opens it; on a slider segment sets that value; on a choice arrow steps that way; on a pill half sets OFF / ON.</summary>
         private void UpdateSettingsScreen(World world, ref ArenaMetaProgressionComponent meta, UISelectionCommandComponent command, bool confirm, Point? click)
         {
+            if (click.HasValue)
+            {
+                int tab = UIMenuGeometry.FindSettingsCategory(SettingsBounds, SettingsCategories.Length, click.Value);
+                if (tab >= 0)
+                {
+                    int first = UISettingsNavigation.FirstRow(SettingsCategoryOf, SettingsEntryCount, tab);
+                    if (first >= 0 && UISettingsNavigation.CategoryOf(SettingsCategoryOf, meta.MenuSelection) != tab)
+                    {
+                        meta.MenuSelection = first;
+                        VectorAudioService.PlayUiSound(UiSound.Tab);
+                    }
+                    return;
+                }
+            }
             int row = Math.Clamp(meta.MenuSelection, 0, SettingsEntryCount - 1);
             if (confirm && row == SetControls)
             {
@@ -154,15 +216,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             if (confirm && click.HasValue)
             {
-                var line = UIMenuGeometry.SettingsRow(SettingsBounds, SettingsSections, row);
-                if (IsSlider(row) && UIMenuGeometry.SettingsControl(line).Contains(click.Value))
+                var line = SettingsRowRect(row);
+                if (IsSlider(row) && UIMenuGeometry.SettingsTabControl(line).Contains(click.Value))
                 {
-                    int target = UIMenuGeometry.SettingsSliderStep(UIMenuGeometry.SettingsSliderTrack(line), click.Value);
+                    int target = UIMenuGeometry.SettingsSliderStep(UIMenuGeometry.SettingsTabSliderTrack(line), click.Value);
                     int change = target - SliderStep(row);
                     if (change != 0) ChangeSetting(world, ref meta, row, change, wrap: false);
                     return;
                 }
-                if (UIMenuGeometry.SettingsArrow(line, -1).Contains(click.Value)) { ChangeSetting(world, ref meta, row, -1, wrap: true); return; }
+                if (IsToggle(row))
+                {
+                    bool onHalf = UIMenuGeometry.SettingsTabPill(line, true).Contains(click.Value);
+                    bool offHalf = UIMenuGeometry.SettingsTabPill(line, false).Contains(click.Value);
+                    if (onHalf || offHalf)
+                    {
+                        if (onHalf != ToggleValue(meta, row)) ChangeSetting(world, ref meta, row, 1, wrap: true);
+                        return;
+                    }
+                }
+                if (UIMenuGeometry.SettingsTabArrow(line, -1).Contains(click.Value)) { ChangeSetting(world, ref meta, row, -1, wrap: false); return; }
+                if (UIMenuGeometry.SettingsTabArrow(line, 1).Contains(click.Value)) { ChangeSetting(world, ref meta, row, 1, wrap: false); return; }
             }
             if (confirm) ChangeSetting(world, ref meta, row, 1, wrap: true);
             else if (command.Left || command.Right)
@@ -171,6 +244,21 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 VectorAudioService.PlayUiSound(UiSound.Toggle, command.Right ? 1f : 0f);
                 ChangeSetting(world, ref meta, row, command.Right ? 1 : -1, wrap: false);
             }
+        }
+
+        private static bool IsToggle(int row) => row == SetFilters || row == SetReactiveMusic || row == SetMute || row == SetConfineMouse;
+
+        private static bool ToggleValue(ArenaMetaProgressionComponent meta, int row)
+        {
+            var settings = VectorSaveService.Settings;
+            return row switch
+            {
+                SetFilters => meta.FiltersEnabled,
+                SetReactiveMusic => settings.ReactiveMusic,
+                SetMute => settings.Muted,
+                SetConfineMouse => settings.ConfineMouse,
+                _ => false
+            };
         }
 
         private static int NavigateList(int selected, int count, UISelectionCommandComponent command)
@@ -258,10 +346,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
         }
 
-        private static int FindSettingsPointer(int screen, Point point)
+        private static int FindSettingsPointer(int screen, int selected, Point point)
         {
             var bounds = new Rectangle(0, 0, 1280, 720);
-            if (screen == SettingsScreen) return UIMenuGeometry.FindSettingsRow(SettingsBounds, SettingsSections, SettingsEntryCount, point);
+            if (screen == SettingsScreen) return FindSettingsScreenPointer(selected, point);
             return UIMenuGeometry.FindBinding(bounds, VectorControls.Map.Actions.Count, InputBindingMap.SlotsPerAction, point);
         }
 
@@ -319,13 +407,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 "Borderless fullscreen at your desktop resolution. F11 or Alt+Enter also toggle it, and the window can be resized.",
                 "Size of the HUD, 0.8x to 1.3x. Below 1.0x the menus shrink too (useful with strong curvature or TV overscan).",
-                "VECTOR's CRT screen filter: curvature, colour fringe and vignette.",
-                filters ? "How much the screen bulges toward the corners." : "How much the screen bulges toward the corners. Turn POST PROCESS on to see it.",
-                filters ? "Red/blue colour fringe toward the screen edges." : "Red/blue colour fringe toward the screen edges. Turn POST PROCESS on to see it.",
-                filters ? "Darkening toward the screen corners." : "Darkening toward the screen corners. Turn POST PROCESS on to see it.",
+                "VECTOR's CRT screen filter: curvature, color fringe and vignette.",
+                "How much the screen bulges toward the corners.",
+                "Red/blue color fringe toward the screen edges.",
+                "Darkening toward the screen corners.",
                 "REDUCED tones down hit flashes, i-frame blinking, kill bursts, muzzle flashes and impact frames, and steadies flickering warnings.",
-                "How much the camera shakes on hits, kills and boss attacks. OFF keeps the camera still.",
-                "Controller vibration on hits, dashes, abilities, big kills, bosses and REWRITE. LOW is gentler. Only a connected gamepad vibrates.",
+                "How hard the camera shakes on hits, kills and boss attacks. OFF keeps it still.",
+                "How hard a connected gamepad vibrates on hits, dashes, big kills and bosses. OFF turns it off.",
                 "Overall volume.",
                 "Volume of weapons, impacts and menu sounds.",
                 "Volume of the synth soundtrack (menu, arcade and boss themes). It always sits under the effects.",
@@ -339,6 +427,49 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             };
             menu.GridColumns = 0;
             menu.StatusText = string.Empty;
+
+            // Round 2 layout: categories, choice pips, live previews for SCREEN SHAKE / RUMBLE.
+            _settingsClock += 1f / 60f;
+            menu.SettingCategories = SettingsCategories;
+            menu.SettingCategoryDetails = SettingsCategoryDetails;
+            menu.SettingCategoryOf = SettingsCategoryOf;
+            int uiScaleSteps = (int)MathF.Round((UIScaling.Max - UIScaling.Min) / UIScaling.Step) + 1;
+            int uiScaleIndex = (int)MathF.Round((UIScaling.Clamp(meta.UiScale) - UIScaling.Min) / UIScaling.Step);
+            var counts = new int[SettingsEntryCount];
+            var indices = new int[SettingsEntryCount];
+            counts[SetDisplay] = 2; indices[SetDisplay] = settings.Fullscreen ? 1 : 0;
+            counts[SetUiScale] = uiScaleSteps; indices[SetUiScale] = uiScaleIndex;
+            counts[SetReducedFlashing] = 2; indices[SetReducedFlashing] = meta.ReducedFlashing ? 1 : 0;
+            counts[SetScreenShake] = 3; indices[SetScreenShake] = (int)ArenaFeelSettings.Shake(settings);
+            counts[SetRumble] = 3; indices[SetRumble] = (int)ArenaFeelSettings.RumbleLevel(settings);
+            menu.SettingChoiceCounts = counts;
+            menu.SettingChoiceIndices = indices;
+            var previews = new UISettingPreview[SettingsEntryCount];
+            var strengths = new float[SettingsEntryCount];
+            previews[SetScreenShake] = UISettingPreview.Shake; strengths[SetScreenShake] = ArenaFeelSettings.ShakeScale(ArenaFeelSettings.Shake(settings));
+            previews[SetRumble] = UISettingPreview.Pulse; strengths[SetRumble] = ArenaFeelSettings.RumbleScale(ArenaFeelSettings.RumbleLevel(settings));
+            menu.SettingPreviews = previews;
+            menu.SettingPreviewStrengths = strengths;
+            menu.SettingPreviewRow = _settingChangedRow;
+            menu.SettingPreviewAge = _settingsClock - _settingChangedAt;
+            menu.AnimationTime = _settingsClock;
+            int focused = Math.Clamp(meta.MenuSelection, 0, SettingsEntryCount - 1);
+            menu.SettingNote = SettingNote(focused, filters, settings.Muted);
+            menu.Hints = new[]
+            {
+                UIKeyHints.Vertical("SELECT"), UIKeyHints.Horizontal("ADJUST"), UIKeyHints.Key("Q / E", "LB / RB", "CATEGORY"),
+                focused == SetControls || focused == SetReplayTutorial ? UIKeyHints.Confirm("OPEN") : UIKeyHints.Confirm("CHANGE"), UIKeyHints.Back()
+            };
+        }
+
+        /// <summary>The highlighted line under a row's description, or empty.</summary>
+        internal static string SettingNote(int row, bool filters, bool muted)
+        {
+            if (!filters && (row == SetCurvature || row == SetChromatic || row == SetVignette)) return "POST PROCESS is off: turn it on to see this.";
+            if (muted && (row == SetMaster || row == SetSfx || row == SetMusic || row == SetReactiveMusic)) return "MUTE AUDIO is on.";
+            if (row == SetRumble && !InputDevices.GamePad().IsConnected) return "No gamepad connected right now.";
+            if (row == SetScreenShake) return "Change it to see the shake here.";
+            return string.Empty;
         }
 
         /// <summary>Menu contents for screen 17.</summary>
