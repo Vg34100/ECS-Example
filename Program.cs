@@ -50,6 +50,7 @@ if (renderMusicArg >= 0)
     int filterArg = System.Array.IndexOf(args, "--render-filter");
     string filter = filterArg >= 0 && filterArg + 1 < args.Length ? args[filterArg + 1] : null;
     ECS_Base.Mechanics.Audio.Music.MusicShowcase.RenderAll(showcase, Path.GetFullPath(outDir), filter);
+    (config as ECS_Base.Mechanics.Audio.Music.IAudioExtrasShowcase)?.RenderAudioExtras(Path.GetFullPath(outDir), filter);
     return 0;
 }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.UI.Systems;
@@ -65,7 +66,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (next == index) return;
             _missionPageAct = acts[next];
             meta.MenuSelection = 0;
-            VectorAudioService.PlayUi();
+            VectorAudioService.PlayUiSound(UiSound.Tab);
         }
 
         private static void GoToMissionSelect(World world, ref ArenaMetaProgressionComponent meta)
@@ -86,7 +87,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int index = first < 0 ? -1 : first + meta.MenuSelection;
             if (first < 0 || !campaign.IsValidIndex(index) || campaign[index].Act != _missionPageAct || !ArenaStorySystem.SelectMission(world, index))
             {
-                VectorAudioService.PlayWarning();
+                VectorAudioService.PlayUiSound(UiSound.Locked);
                 return;
             }
             var flow = StoryProgress.BeforeBriefing(campaign, index);

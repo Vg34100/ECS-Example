@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.RunModes.Data;
 using ECS_Base.Mechanics.UI.Components;
@@ -31,13 +32,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             if (direction == 0) return;
             ArenaModeRun.Select(ArenaModeRun.Step(ArenaModeRun.SelectedMode(), direction));
-            VectorAudioService.PlayUi();
+            VectorAudioService.PlayUiSound(UiSound.Toggle, direction > 0 ? 1f : 0f);
         }
 
         /// <summary>BEGIN on the Arcade loadout: refused (warning) while the selected mode is locked.</summary>
         private static bool TryBeginArcadeRun(World world, ref ArenaMetaProgressionComponent meta)
         {
-            if (!ArenaModeRun.IsUnlocked(ArenaModeRun.SelectedMode())) { VectorAudioService.PlayWarning(); return false; }
+            if (!ArenaModeRun.IsUnlocked(ArenaModeRun.SelectedMode())) { VectorAudioService.PlayUiSound(UiSound.Locked); return false; }
             ArenaModeRun.BeginRun(world);
             ApplyToPlayer(world, meta);
             meta.HomeOpen = false;

@@ -171,7 +171,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Console.WriteLine($"[challenge] completed {challenge.Id}: {ArenaModes.RewardName(challenge.RewardId)} unlocked");
                 EnqueueToast(world, challenge.Id);
             }
-            VectorAudioService.PlayUpgrade();
+            if (!VectorAudioService.PlayJingle(JingleKind.Unlock)) VectorAudioService.PlayUpgrade(); // round 1: unlock jingle
             ArenaChallengeProgress.Persist();
         }
 

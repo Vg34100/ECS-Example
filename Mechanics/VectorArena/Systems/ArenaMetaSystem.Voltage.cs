@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 using ECS_Base.Mechanics.Difficulty.Data;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.UI.Systems;
@@ -44,8 +45,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var record = ArenaArcadeProgress.Data.Voltage;
             int next = ArenaVoltage.Ladder.Step(record.SelectedTier, direction, record.UnlockedTier);
-            if (!record.Select(next)) { VectorAudioService.PlayWarning(); return false; }
-            VectorAudioService.PlayUi();
+            if (!record.Select(next)) { VectorAudioService.PlayUiSound(UiSound.Locked); return false; }
+            VectorAudioService.PlayUiSound(UiSound.Toggle, direction > 0 ? 1f : 0f);
             ArenaArcadeProgress.Persist();
             return true;
         }
@@ -57,7 +58,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (meta.MenuSelection == 999 || pointerSelection == 999) { PopMenuScreen(ref meta); meta.MenuSelection = LoadoutVoltageEntry; return; }
             var record = ArenaArcadeProgress.Data.Voltage;
             int tier = Math.Clamp(meta.MenuSelection, 0, ArenaVoltage.MaxTier);
-            if (!DifficultyLadder.IsUnlocked(record.UnlockedTier, tier)) { VectorAudioService.PlayWarning(); return; }
+            if (!DifficultyLadder.IsUnlocked(record.UnlockedTier, tier)) { VectorAudioService.PlayUiSound(UiSound.Locked); return; }
             if (record.Select(tier)) ArenaArcadeProgress.Persist();
             PopMenuScreen(ref meta);
             meta.MenuSelection = LoadoutVoltageEntry;
@@ -69,11 +70,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (index < 0 || index >= ArenaMetaModules.Count) return;
             if (ArenaMetaModules.TryBuyNextRank(ref meta, ArenaArcadeProgress.Data.ModuleRanks, index))
             {
-                VectorAudioService.PlayUpgrade();
+                VectorAudioService.PlayUiSound(UiSound.Purchase);
                 Save(meta);
                 ArenaArcadeProgress.Persist();
             }
-            else VectorAudioService.PlayWarning();
+            else VectorAudioService.PlayUiSound(UiSound.Error);
         }
 
         /// <summary>"SCORE x1.45  ·  CORE x1.45" for a tier.</summary>

@@ -87,7 +87,99 @@ namespace ECS_Base.Mechanics.Audio.Music
 
         public bool HasTrack(string name) { lock (_sync) return _mixer.HasTrack(name); }
 
-        public void Play(string name, float fadeSeconds = -1f) { lock (_sync) _mixer.Play(name, fadeSeconds); }
+        public void Play(string name, float fadeSeconds = -1f)
+        {
+            lock (_sync)
+            {
+                if (name != null && name != _mixer.CurrentTrack) TouchLazy(name);
+                _mixer.Play(name, fadeSeconds);
+            }
+        }
+
+        // ------------------------------------------------------------------ lazy tracks (2026-12-27)
+
+        private readonly Dictionary<string, MusicTrack> _lazy = new Dictionary<string, MusicTrack>();
+        private readonly HashSet<string> _lazyRendering = new HashSet<string>();
+        private readonly Dictionary<string, long> _lazyUsed = new Dictionary<string, long>();
+        private long _lazyTick;
+
+        /// <summary>
+        /// Lazily rendered tracks kept in memory at once (the eager <see cref="LoadAsync"/> tracks never count and are
+        /// never evicted). The least recently asked-for one that no deck is playing goes first.
+        /// </summary>
+        public int MaxLazyResident { get; set; } = 3;
+
+        /// <summary>
+        /// Tracks rendered only when first played or prefetched (on a worker thread), and dropped again under
+        /// <see cref="MaxLazyResident"/>. Until a render lands, asking for the track behaves like any track that is
+        /// not ready yet; check <see cref="HasTrack"/> to keep a fallback playing meanwhile.
+        /// </summary>
+        public void AddLazy(IEnumerable<MusicTrack> tracks)
+        {
+            lock (_sync) foreach (var t in tracks) if (t != null) _lazy[t.Name] = t;
+        }
+
+        public bool IsLazy(string name) { lock (_sync) return name != null && _lazy.ContainsKey(name); }
+
+        /// <summary>True for a track that is rendered or can be rendered on demand.</summary>
+        public bool Knows(string name) { lock (_sync) return name != null && (_mixer.HasTrack(name) || _lazy.ContainsKey(name)); }
+
+        /// <summary>Starts rendering a lazy track now (no-op when ready, rendering, or not lazy).</summary>
+        public void Prefetch(string name) { lock (_sync) TouchLazy(name); }
+
+        /// <summary>Names of the lazy tracks in memory right now (diagnostics, tests).</summary>
+        public IReadOnlyList<string> ResidentLazy()
+        {
+            lock (_sync)
+            {
+                var list = new List<string>();
+                foreach (var name in _mixer.TrackNames) if (_lazy.ContainsKey(name)) list.Add(name);
+                return list;
+            }
+        }
+
+        public bool IsRendering(string name) { lock (_sync) return name != null && _lazyRendering.Contains(name); }
+
+        // Call under _sync.
+        private void TouchLazy(string name)
+        {
+            if (name == null || !_lazy.TryGetValue(name, out var track)) return;
+            _lazyUsed[name] = ++_lazyTick;
+            if (_mixer.HasTrack(name) || _lazyRendering.Contains(name) || _disposed) return;
+            _lazyRendering.Add(name);
+            Task.Run(() =>
+            {
+                RenderedTrack rendered = null;
+                try { rendered = MusicRenderer.Render(track); }
+                catch (Exception ex) { Console.WriteLine($"[music] lazy render of {name} failed: {ex.Message}"); }
+                lock (_sync)
+                {
+                    _lazyRendering.Remove(name);
+                    if (rendered == null || _disposed) return;
+                    _mixer.Register(rendered);
+                    EvictLazy(name);
+                }
+            });
+        }
+
+        // Call under _sync: keep at most MaxLazyResident lazy tracks, never the one just rendered or one on a deck.
+        private void EvictLazy(string keep)
+        {
+            while (true)
+            {
+                string oldest = null; long oldestTick = long.MaxValue; int resident = 0;
+                foreach (var name in new List<string>(_mixer.TrackNames))
+                {
+                    if (!_lazy.ContainsKey(name)) continue;
+                    resident++;
+                    if (name == keep || _mixer.IsOnDeck(name) || name == _mixer.CurrentTrack) continue;
+                    long tick = _lazyUsed.TryGetValue(name, out long t) ? t : 0;
+                    if (tick < oldestTick) { oldestTick = tick; oldest = name; }
+                }
+                if (resident <= Math.Max(1, MaxLazyResident) || oldest == null) return;
+                _mixer.Unregister(oldest);
+            }
+        }
 
         public void SetIntensity(float intensity) { lock (_sync) _mixer.Intensity = Math.Clamp(intensity, 0f, 1f); }
 

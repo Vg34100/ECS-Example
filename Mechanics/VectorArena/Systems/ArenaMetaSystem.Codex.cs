@@ -8,6 +8,7 @@ using ECS_Base.Mechanics.VectorArena.Codex;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 using Microsoft.Xna.Framework;
 
 namespace ECS_Base.Mechanics.VectorArena.Systems
@@ -61,7 +62,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int count = VectorCodexContent.Pages.Count;
             CodexPage = ((page % count) + count) % count;
             meta.MenuSelection = 0;
-            VectorAudioService.PlayUi();
+            VectorAudioService.PlayUiSound(UiSound.Tab);
         }
 
         /// <summary>Confirm, tabs, wheel and BACK on the Codex screens (navigation and plain ESC are handled by Update).</summary>

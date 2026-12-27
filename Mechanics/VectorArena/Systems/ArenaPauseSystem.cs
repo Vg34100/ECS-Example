@@ -25,6 +25,7 @@ using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
 using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Progression.Components;
 
@@ -74,7 +75,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     state.Paused = true;
                     state.Selection = 0;
-                    VectorAudioService.PlayUi();
+                    VectorAudioService.PlayUiSound(UiSound.Open);
                 }
             }
             else
@@ -82,7 +83,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (escPressed)
                 {
                     state.Paused = false;
-                    VectorAudioService.PlayUi();
+                    VectorAudioService.PlayUiSound(UiSound.Close);
                 }
                 else
                 {
@@ -93,15 +94,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 (keyboard.IsKeyDown(Keys.S) && _previousKeyboard.IsKeyUp(Keys.S)) ||
                                 (gamePad.DPad.Down == ButtonState.Pressed && _previousGamePad.DPad.Down == ButtonState.Released);
 
-                    if (up) { state.Selection = (state.Selection + 2) % 3; VectorAudioService.PlayUi(); }
-                    if (down) { state.Selection = (state.Selection + 1) % 3; VectorAudioService.PlayUi(); }
+                    if (up) { state.Selection = (state.Selection + 2) % 3; VectorAudioService.PlayUiSound(UiSound.Move); }
+                    if (down) { state.Selection = (state.Selection + 1) % 3; VectorAudioService.PlayUiSound(UiSound.Move); }
 
                     for (int i = 0; i < 3; i++)
                     {
                         var rect = UIMenuGeometry.PauseButton(new Rectangle(0, 0, 1280, 720), i);
                         if (rect.Contains(UIScaling.MenuPointer(mouse.Position)))
                         {
-                            if (state.Selection != i) state.Selection = i;
+                            if (state.Selection != i) { state.Selection = i; VectorAudioService.PlayUiSound(UiSound.Move); }
                             if (mouse.LeftButton == ButtonState.Released && _previousMouse.LeftButton == ButtonState.Pressed)
                             {
                                 ExecutePauseAction(world, i);
@@ -145,7 +146,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static void ExecutePauseAction(World world, int selection)
         {
             var state = StateOf(world);
-            VectorAudioService.PlayUi();
+            VectorAudioService.PlayUiSound(UiSound.Confirm);
             if (selection == 0)
             {
                 state.Paused = false;

@@ -48,7 +48,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             "ArenaCameraSystem", "CameraShakeSystem", "ArenaFeaturePresentationSystem", "ArenaVisualSystem", "ArenaHookPresentationSystem",
             "ArenaRewritePresentationSystem", "DarknessOverlaySystem", "ArenaBossPresentationSystem", "ArenaMenuScreenSystem",
             "ArenaHudSystem", "ArenaDebugSystem", "ArenaRestartSystem", "ArenaViewSyncSystem",
-            "CameraSystem", "ArenaTutorialSystem", // reads and writes the real settings file; simulated pilots never need the tutorial
+            "CameraSystem", "ArenaJingleSystem", "ArenaUiSoundSystem", "ArenaTutorialSystem", // reads and writes the real settings file; simulated pilots never need the tutorial
         };
 
         /// <summary>Adds the gameplay systems to <paramref name="systems"/> and returns their types in order.</summary>

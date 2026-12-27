@@ -25,6 +25,7 @@ using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Bosses;
 using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Progression.Components;
 
@@ -123,6 +124,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     mouse.LeftButton == ButtonState.Pressed && previousMouse.LeftButton == ButtonState.Released,
                     mouse.LeftButton == ButtonState.Released && previousMouse.LeftButton == ButtonState.Pressed);
                 if (clicked >= 0) cursor.Index = clicked;
+                if (cursor.Index != experience.SelectedIndex) VectorAudioService.PlayUiSound(UiSound.Move);
                 experience.SelectedIndex = cursor.Index;
                 if (accepting)
                 {
@@ -133,17 +135,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         if (ArenaOfferActions.TryUse(world, player, ref experience, action, ArenaModeRun.UpgradeRandom(world)))
                         {
-                            VectorAudioService.PlayUpgrade();
+                            VectorAudioService.PlayUiSound(UiSound.Purchase);
                             experience.InputLockout = ArenaOfferActions.LockoutAfterUse;
                             _cardTime = 0f;
                         }
-                        else VectorAudioService.PlayWarning();
+                        else VectorAudioService.PlayUiSound(UiSound.Error);
                     }
                 }
                 int choice = accepting && experience.InputLockout <= 0f && (command.Confirm || clicked >= 0) ? experience.SelectedIndex + 1 : 0;
                 if (choice != 0)
                 {
                     var card = Cards(world, experience)[Math.Clamp(choice - 1, 0, cards - 1)];
+                    VectorAudioService.PlayUiSound(UiSound.Equip);
                     if (card.Evolution.HasValue)
                     {
                         ArenaEvolutionRules.Grant(world, player, card.Evolution.Value);
