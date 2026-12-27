@@ -171,6 +171,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             PopMenuScreen(ref meta);
                             meta.HomeOpen = false;
                             ArenaPauseSystem.SetPaused(world, true);
+                            world.AddComponent(entity, meta); // write back before skipping the rest: without it the run stayed under the home screen
                             continue;
                         }
                         if (meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen)
