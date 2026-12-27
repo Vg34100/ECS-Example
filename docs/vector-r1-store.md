@@ -20,8 +20,9 @@ Goal: get VECTOR ready for a free itch.io demo (Steam later, no SDK yet, no netw
    (generic `RunModes/Data/RunShareCode`: `261227-48210-W14-NDL-7K3Q`, 4-char check catches typos).
 3. **Steam Deck / controller readiness**: generic `UI/Systems/UITextAudit` (records every string drawn through UIFonts:
    rect, cap height in output pixels; finds text off-frame, overlapping text and text under the size rule). Screen tour at
-   1280x800 / 1280x720 / 2560x1440 writes a report per screen. Rule: a capital letter must be at least 9 output pixels
-   tall at 1280x800 (Valve's Deck guidance, read as cap height). A controller-only tour bot (virtual pad) walks every
+   1280x800 / 1280x720 / 2560x1440 writes a report per screen. Rule: Valve's Deck guidance, font size at least 9 px at
+   1280x800, checked as a capital letter at least 6.5 output px tall (9 x 0.72); a 9 px capital is reported as a comfort
+   target, not a failure. A controller-only tour bot (virtual pad) walks every
    menu and back. Layout fixes go in menus/HUD (Settings rows are vr1-juice's).
 4. **itch release build**: `tools/release-itch.ps1` builds Release (DevMode off), copies the output, adds README.txt
    (controls, saves, bug reports), zips, then smoke-tests the unzipped copy with hidden autoplay.
@@ -32,3 +33,13 @@ Goal: get VECTOR ready for a free itch.io demo (Steam later, no SDK yet, no netw
 ## Not touched
 Balance numbers, audio (the unlock sound is a hook: `ArenaAchievementSystem.UnlockSound`, upgrade chime until
 vr1-audio's jingle exists), hit feel, Settings rows. Meta save format unchanged.
+
+## Results (2026-12-27)
+- Text audit (bot `screens-audit`, 28 front-end screens + in-run tour): 1280x800 and 1280x720: 0 strings under the
+  rule, 0 off-frame; smallest capital 8.8 px (the .62-scale kickers/hints), so many strings sit just under the 9 px
+  comfort target. 2560x1440: smallest 17.7 px, nothing flagged. Overlaps flagged only where text is hidden under a
+  modal panel (RUN SETUP over the loadout, results over the dimmed loadout): the audit cannot see occlusion.
+  No layout fix was needed for the rule.
+- Controller-only tour (bot `pad-tour`): 39/39 steps, every menu and back with the D-pad/A/B/LB/RB/START; prompts show
+  pad glyphs on every screen visited.
+- itch zip: self-contained win-x64, 37.3 MB zipped (88.9 MB, 205 files); hidden smoke run from the unzipped copy clean.

@@ -103,7 +103,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static Board[] Boards()
         {
             var boards = Enumerable.Range(0, ArenaVoltage.MaxTier + 1)
-                .Select(t => new Board(ArcadeKey(t), t == 0 ? "ARCADE" : $"ARCADE  ·  {ArenaVoltage.TierName(t)}", ArenaMode.Arcade, t)).ToList();
+                .Select(t => new Board(ArcadeKey(t), $"ARCADE  ·  {ArenaVoltage.TierName(t)}", ArenaMode.Arcade, t)).ToList();
             foreach (var mode in new[] { ArenaMode.Daily, ArenaMode.BossRush, ArenaMode.Blitz })
                 boards.Add(new Board(ModeKey(mode), ArenaModes.Get(mode).Name, mode, 0));
             return boards.ToArray();
