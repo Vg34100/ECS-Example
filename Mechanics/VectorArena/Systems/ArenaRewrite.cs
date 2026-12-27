@@ -168,7 +168,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     System.Console.WriteLine("[rewrite] boss finish: the channel landed");
                     Burst(world, target, expired: false);
                     if (story) StoryRewrite.NoteRewrite(world, freedCaptive: false);
-                    Landed(world);
+                    Landed(world, target);
                 }
                 return;
             }
@@ -177,7 +177,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 // An object: it switches sides for good (no slot, no wear) and its effect runs (ArenaObjectRewrites).
                 ObjectRewrite.Rewrite(world, player, target, Faction.Enemy, Faction.Player, ArenaObjectRewrites.Apply);
                 if (story) StoryRewrite.NoteRewrite(world, freedCaptive: false);
-                Landed(world);
+                Landed(world, target);
                 return;
             }
             bool captive = world.TryGetComponent<ArenaHeldShapeComponent>(target, out var held) && held.Caged;
@@ -202,12 +202,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var member in members) Convert(world, player, member, groupId, free: piece != null && member != members[0]);
             if (piece != null) { ArenaRewriteDivider.OnPieceRewritten(world, members); }
             if (story) StoryRewrite.NoteRewrite(world, captive);
-            Landed(world);
+            Landed(world, target);
         }
 
         /// <summary>The "rewritten" beat: a short chime, a tiny freeze, a nudge, and the style bonus.</summary>
-        private static void Landed(World world)
+        private static void Landed(World world, Entity target = null)
         {
+            ArenaJuice.RewriteLanded(world, target); // round-1 juice: thump + a short impact frame on the new ally
             // The target flashes white to cyan (ArenaRewriteSystem); a short chime, a tiny freeze.
             VectorAudioService.PlayRewrite();
             HitStop.Trigger(world, ArenaRewriteTuning.CompleteStop, ArenaRewriteTuning.CompleteStopGap);

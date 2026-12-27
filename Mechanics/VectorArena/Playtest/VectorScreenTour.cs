@@ -44,6 +44,26 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _ => ArenaDebugSystem.HubPage,
         };
 
+        /// <summary>Bot "screen-settings-access": Settings with FLASHES, SCREEN SHAKE and RUMBLE selected in turn (stills).</summary>
+        public const string AccessibilitySettings = "settings-access";
+
+        /// <summary>Opens Settings (screen 6) from the home screen with <paramref name="row"/> selected.</summary>
+        public static void OpenSettings(World world, int row)
+        {
+            foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
+            {
+                var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
+                if (!meta.HomeOpen || meta.FrontEndScreen != ArenaMetaSystem.SettingsScreen)
+                {
+                    meta.HomeOpen = true;
+                    meta.FrontEndScreen = 0; meta.MenuHistoryCount = 0;
+                    ArenaMetaSystem.PushMenuScreen(ref meta, ArenaMetaSystem.SettingsScreen);
+                }
+                meta.MenuSelection = row;
+                world.AddComponent(entity, meta);
+            }
+        }
+
         public static bool IsFrontEnd(string key) => Array.IndexOf(FrontEnd, key) >= 0;
         public static bool IsInPlay(string key) => Array.IndexOf(InPlay, key) >= 0;
 

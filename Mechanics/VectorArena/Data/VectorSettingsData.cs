@@ -31,6 +31,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         // Display / CRT
         public bool FiltersEnabled { get; set; } = true;
         public bool ReducedFlashing { get; set; } = false;
+        /// <summary>Settings > Accessibility > Screen Shake (<see cref="ArenaShakeLevel"/> as a number). Missing in older files:
+        /// LOW if Reduced Flashing was on (it used to cut shake to 35%), else NORMAL (<see cref="ArenaFeelSettings.Shake"/>).</summary>
+        public int? ScreenShake { get; set; }
+        /// <summary>Settings > Accessibility > Rumble (<see cref="ArenaRumbleLevel"/> as a number). Missing in older files = HIGH.</summary>
+        public int? Rumble { get; set; }
         public float UiScale { get; set; } = 1.0f;
         public float CrtCurvature { get; set; } = 0.012f;
         public float ChromaticOffset { get; set; } = 0.75f;

@@ -40,7 +40,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         {
             bool home = ArenaMetaSystem.IsHomeOpen(world);
             bool upgrade = ArenaProgressionSystem.IsUpgradeOpen(world);
-            bool gameOver = ArenaRunSystem.IsGameOver(world);
+            bool gameOver = ArenaJuice.GameOverScreen(world); // the backdrop waits out the death beat too
             if (!home && !upgrade && !gameOver) return;
             _demoTime += 1f / 60f;
             Color fill = home ? new Color(19, 14, 28, 194) : new Color(14, 12, 21, 242);

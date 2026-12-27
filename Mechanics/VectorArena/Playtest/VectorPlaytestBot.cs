@@ -380,6 +380,18 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         /// <summary>"screen-&lt;key&gt;": open one screen and hold it (in-run keys start an arcade run first). True while handled.</summary>
         private bool SingleScreen(World world, string state, float time, BotInput input)
         {
+            if (_screenKey == VectorScreenTour.AccessibilitySettings)
+            {
+                // Settings with the ACCESSIBILITY rows selected in turn (FLASHES, SCREEN SHAKE, RUMBLE), 2.5 s each.
+                input.ReleaseAll(); input.MousePosition = ParkedMouse;
+                if (time > .8f)
+                {
+                    int row = ArenaMetaSystem.SetReducedFlashing + Math.Min(2, (int)((time - .8f) / 2.5f));
+                    VectorScreenTour.OpenSettings(world, row);
+                    if (!_screenOpened) { _screenOpened = true; Log(world, time, "screen: settings accessibility"); }
+                }
+                return true;
+            }
             if (VectorScreenTour.IsFrontEnd(_screenKey))
             {
                 input.ReleaseAll(); input.MousePosition = ParkedMouse;

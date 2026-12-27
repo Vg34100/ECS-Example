@@ -354,12 +354,15 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Lifetime;
         public float InitialLifetime;
         public float Radius;
+        /// <summary>The arriving enemy's color (transparent = the neutral marker color).</summary>
+        public Color Color;
 
-        public ArenaSpawnTelegraphComponent(float lifetime = 0.32f, float radius = 22f)
+        public ArenaSpawnTelegraphComponent(float lifetime = 0.32f, float radius = 22f, Color color = default)
         {
             Lifetime = lifetime;
             InitialLifetime = lifetime;
             Radius = radius;
+            Color = color;
         }
     }
 

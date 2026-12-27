@@ -484,7 +484,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             ArenaMetaProgressionComponent meta = default;
             foreach (var entity in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(entity); break; }
-            return (meta.HomeOpen, meta.FrontEndScreen, meta.MenuSelection, ArenaRunSystem.IsGameOver(world), ArenaStorySystem.IsInStoryRun(world));
+            return (meta.HomeOpen, meta.FrontEndScreen, meta.MenuSelection, ArenaJuice.GameOverScreen(world), ArenaStorySystem.IsInStoryRun(world));
         }
 
         private (bool home, int screen, int selection, bool gameOver, bool story) _syncedViewState;

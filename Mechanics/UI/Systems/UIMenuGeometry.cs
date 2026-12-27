@@ -133,19 +133,32 @@ namespace ECS_Base.Mechanics.UI.Systems
         private static bool HasSection(string[] sections, int index) =>
             sections != null && index < sections.Length && !string.IsNullOrEmpty(sections[index]);
 
+        /// <summary>Panels with more rows than this (by their sections array) use the compact spacing so they still fit 720 px.</summary>
+        public const int SettingsCompactAfter = 15, SettingsCompactRowHeight = 26, SettingsCompactSectionHeight = 18;
+
+        private static bool IsCompact(string[] sections) => sections != null && sections.Length > SettingsCompactAfter;
+
+        /// <summary>Row pitch of a settings panel (compact for long panels).</summary>
+        public static int SettingsRowPitch(string[] sections) => IsCompact(sections) ? SettingsCompactRowHeight : SettingsRowHeight;
+
+        /// <summary>Section heading height of a settings panel (compact for long panels).</summary>
+        public static int SettingsSectionPitch(string[] sections) => IsCompact(sections) ? SettingsCompactSectionHeight : SettingsSectionHeight;
+
         public static Rectangle SettingsRow(Rectangle bounds, string[] sections, int index)
         {
             int headings = 0;
             for (int i = 0; i <= index; i++) if (HasSection(sections, i)) headings++;
-            return new Rectangle(bounds.Center.X - SettingsWidth / 2, bounds.Y + SettingsTop + index * SettingsRowHeight + headings * SettingsSectionHeight,
-                SettingsWidth, SettingsRowHeight - 5);
+            int pitch = SettingsRowPitch(sections);
+            return new Rectangle(bounds.Center.X - SettingsWidth / 2, bounds.Y + SettingsTop + index * pitch + headings * SettingsSectionPitch(sections),
+                SettingsWidth, pitch - 5);
         }
 
         /// <summary>The heading strip above a row (only meaningful when the row starts a section).</summary>
         public static Rectangle SettingsSection(Rectangle bounds, string[] sections, int index)
         {
             var row = SettingsRow(bounds, sections, index);
-            return new Rectangle(row.X, row.Y - SettingsSectionHeight, row.Width, SettingsSectionHeight);
+            int height = SettingsSectionPitch(sections);
+            return new Rectangle(row.X, row.Y - height, row.Width, height);
         }
 
         /// <summary>Right-hand value area of a row.</summary>

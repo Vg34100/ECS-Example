@@ -34,6 +34,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public void Update(World world, float deltaTime)
         {
             var removals = new List<Entity>();
+            bool killed = false;
+            Vector2 lastKillAt = Vector2.Zero;
             // Death effects create pickup/shard/child entities; materialize before mutating the World's live list.
             foreach (var entity in world.Query<ArenaEnemyComponent, StatsComponent, PositionComponent>().ToList())
             {
@@ -62,7 +64,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (!selfDestructed) ArenaHealthDrops.OnEnemyKilled(world, entity, center, enemy.Role);
                 var visual = world.TryGetComponent<ArenaVisualComponent>(entity, out var existingVisual)
                     ? existingVisual : new ArenaVisualComponent(new Vector2(24f), Color.White, Color.Black);
-                SpawnDeathBurst(world, center, visual.FillColor, visual.Glyph, enemy.Role, entity.Id);
+                // Round-1 juice: sparks and a burst sized to the enemy (scale 1 = the old burst), impact frame on big kills.
+                bool isBoss = world.HasComponent<ArenaBossComponent>(entity);
+                float burstScale = ArenaJuice.OnKill(world, center, visual.FillColor, visual.Glyph, MathF.Max(visual.BaseSize.X, visual.BaseSize.Y),
+                    stats.MaxHealth, visual.Rotation, isBoss, entity.Id);
+                SpawnDeathBurst(world, center, visual.FillColor, visual.Glyph, enemy.Role, entity.Id, burstScale);
+                if (isBoss && !selfDestructed && ArenaJuice.IsLastBossPart(world, entity))
+                    ArenaJuice.BossDefeated(world, center, visual, entity.Id);
+                if (!selfDestructed) { killed = true; lastKillAt = center; }
                 if (world.TryGetComponent<SplitOnDeathComponent>(entity, out var split))
                     SpawnSplitChildren(world, center, split);
                 if (world.TryGetComponent<ArenaChorusFragmentComponent>(entity, out var chorusFragment))
@@ -73,10 +82,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 removals.Add(entity);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
+            // The last enemy of an Arcade wave: a short slow motion (rate limited, see ArenaJuiceTuning).
+            if (killed && ArenaJuice.IsArcadeWaveClear(world, out float runTime)) ArenaJuice.WaveCleared(world, lastKillAt, runTime);
         }
 
-        private static void SpawnDeathBurst(World world, Vector2 center, Color accent, ArenaGlyphType glyph, ArenaEnemyRole role, int seed)
+        /// <summary>The enemy's death burst. <paramref name="scale"/> sizes it to the enemy (1 = the old burst for every enemy):
+        /// shards, rings and fragments get longer, faster and a few more.</summary>
+        private static void SpawnDeathBurst(World world, Vector2 center, Color accent, ArenaGlyphType glyph, ArenaEnemyRole role, int seed, float scale = 1f)
         {
+            float reach = MathF.Sqrt(scale);
+            int extra = scale > 1.2f ? (int)MathF.Round((scale - 1f) * 3f) : 0;
             ArenaDeathEffectStyle style = role switch
             {
                 ArenaEnemyRole.Chaser or ArenaEnemyRole.Seeker => ArenaDeathEffectStyle.ImpactStar,
@@ -89,31 +104,39 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             };
             if (style is ArenaDeathEffectStyle.ImpactStar or ArenaDeathEffectStyle.Hybrid)
             {
-                for (int i = 0; i < (style == ArenaDeathEffectStyle.Hybrid ? 3 : 5); i++)
+                int shards = (style == ArenaDeathEffectStyle.Hybrid ? 3 : 5) + extra;
+                for (int i = 0; i < shards; i++)
                 {
-                    float angle = seed * .37f + i * MathF.Tau / (style == ArenaDeathEffectStyle.Hybrid ? 3 : 5);
+                    float angle = seed * .37f + i * MathF.Tau / shards;
                     var shard = world.CreateEntity();
                     world.AddComponent(shard, new PositionComponent(center.X, center.Y));
-                    world.AddComponent(shard, new ArenaShardComponent(new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 145f, 13f, accent, .22f));
+                    world.AddComponent(shard, new ArenaShardComponent(new Vector2(MathF.Cos(angle), MathF.Sin(angle)), 145f * reach, 13f * reach, accent, .22f));
                 }
             }
             if (style is ArenaDeathEffectStyle.ShockCollapse or ArenaDeathEffectStyle.Hybrid)
             {
                 var ring = world.CreateEntity();
                 world.AddComponent(ring, new PositionComponent(center.X, center.Y));
-                world.AddComponent(ring, new ArenaDeathRingComponent(8f, style == ArenaDeathEffectStyle.Hybrid ? 92f : 126f, accent));
+                world.AddComponent(ring, new ArenaDeathRingComponent(8f * reach, (style == ArenaDeathEffectStyle.Hybrid ? 92f : 126f) * reach, accent));
+            }
+            // Big kills (Tank, Splitter, Rayer...): a second, slower ring.
+            if (scale >= ArenaJuiceTuning.BigKillScale)
+            {
+                var outer = world.CreateEntity();
+                world.AddComponent(outer, new PositionComponent(center.X, center.Y));
+                world.AddComponent(outer, new ArenaDeathRingComponent(14f * reach, 70f * scale, accent, .38f));
             }
             if (style == ArenaDeathEffectStyle.GhostStamp)
                 SpawnDeathFragment(world, center + new Vector2(5f, 6f), Vector2.Zero, glyph, accent, 30f, .34f, 0f);
             if (style is ArenaDeathEffectStyle.ShapeShatter or ArenaDeathEffectStyle.PixelBurst or ArenaDeathEffectStyle.Hybrid)
             {
-                int count = style == ArenaDeathEffectStyle.Hybrid ? 3 : style == ArenaDeathEffectStyle.PixelBurst ? 9 : 5;
+                int count = (style == ArenaDeathEffectStyle.Hybrid ? 3 : style == ArenaDeathEffectStyle.PixelBurst ? 9 : 5) + extra;
                 ArenaGlyphType fragmentGlyph = style == ArenaDeathEffectStyle.PixelBurst ? ArenaGlyphType.Square : glyph;
                 for (int i = 0; i < count; i++)
                 {
                     float angle = seed * .21f + i * MathF.Tau / count;
-                    Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (style == ArenaDeathEffectStyle.ShapeShatter ? 118f : 142f);
-                    SpawnDeathFragment(world, center, velocity, fragmentGlyph, accent, style == ArenaDeathEffectStyle.PixelBurst ? 7f : 13f, .30f, style == ArenaDeathEffectStyle.PixelBurst ? 0f : angle);
+                    Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (style == ArenaDeathEffectStyle.ShapeShatter ? 118f : 142f) * reach;
+                    SpawnDeathFragment(world, center, velocity, fragmentGlyph, accent, (style == ArenaDeathEffectStyle.PixelBurst ? 7f : 13f) * MathF.Min(reach, 1.3f), .30f, style == ArenaDeathEffectStyle.PixelBurst ? 0f : angle);
                 }
             }
         }

@@ -56,6 +56,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// meta    footage: Arcade meta modules for this run, Module@rank joined with + (meta:LongDash@3+DashCharge+Reroll@2;
     ///         ArenaMetaUpgrade names, rank 1 by default), applied like equipped modules on the first playing frame
     ///         (QUICK START then fires on the next frame)
+    /// juice   footage: juice:classic = the hit effects as they were before round 1 (spawn markers, bursts, no sparks, slow
+    ///         motion, impact frames, boss wreck or death beat), for BEFORE clips
+    /// rumblemeter  footage: draw what the controller would feel as a meter (video can't show vibration)
+    /// clutterlog   log [juice] effect counts and coverage (whole arena, near the ship) every second
+    /// flashes  flashes:reduced = Settings FLASHES REDUCED for this run
+    /// shake    shake:off|low|normal = Settings SCREEN SHAKE for this run
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -91,6 +97,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private float _bossPhaseAt, _nextBossPhase;
         private ArenaMode? _mode;
         private float _timer;
+        private bool _juiceClassic, _rumbleMeter, _clutterLog, _flashesReduced;
+        private ArenaShakeLevel? _shake;
         /// <summary>The Arcade mode this scenario plays (null = whatever is selected).</summary>
         public ArenaMode? Mode => _mode;
         /// <summary>Footage camera zoom (0 = the game's own).</summary>
@@ -192,6 +200,11 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                             else scenario._problems.Add($"unknown meta module {bits[0]}");
                         }
                         break;
+                    case "juice": scenario._juiceClassic = string.Equals(value, "classic", StringComparison.OrdinalIgnoreCase); break;
+                    case "rumblemeter": scenario._rumbleMeter = true; break;
+                    case "clutterlog": scenario._clutterLog = true; break;
+                    case "flashes": scenario._flashesReduced = string.Equals(value, "reduced", StringComparison.OrdinalIgnoreCase); break;
+                    case "shake": if (TryEnum(value, out ArenaShakeLevel shake)) scenario._shake = shake; else scenario._problems.Add($"unknown shake {value}"); break;
                     case "timer": scenario._timer = Math.Max(.1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
@@ -241,6 +254,24 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             {
                 _applied = true;
                 foreach (var problem in _problems) yield return "scenario: " + problem;
+                if (_juiceClassic || _rumbleMeter || _clutterLog)
+                {
+                    ArenaJuice.Ensure(world);
+                    if (ArenaJuice.TryGet(world, out var juiceHolder, out var juice))
+                    {
+                        juice.Classic = _juiceClassic; juice.ShowRumbleMeter = _rumbleMeter; juice.ClutterLog = _clutterLog;
+                        world.AddComponent(juiceHolder, juice);
+                    }
+                    yield return $"scenario juice classic={_juiceClassic} rumblemeter={_rumbleMeter} clutterlog={_clutterLog}";
+                }
+                if (_flashesReduced)
+                    foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>().ToList())
+                    {
+                        var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
+                        meta.ReducedFlashing = true;
+                        world.AddComponent(metaEntity, meta);
+                    }
+                if (_shake.HasValue) ECS_Base.Mechanics.Camera.Systems.CameraShakeSystem.SetScale(world, ArenaFeelSettings.ShakeScale(_shake.Value));
                 if (_primary.HasValue || _secondary.HasValue || _ability.HasValue)
                 {
                     var loadout = world.GetComponent<ArenaLoadoutComponent>(player);

@@ -37,12 +37,33 @@ namespace ECS_Base.Mechanics.Camera.Systems
 
         public static void TriggerShake(World world, float traumaAmount)
         {
+            traumaAmount *= Scale(world);
+            if (traumaAmount <= 0f) return;
             foreach (var entity in world.Query<CameraShakeComponent>())
             {
                 var shake = world.GetComponent<CameraShakeComponent>(entity);
                 shake.AddTrauma(traumaAmount);
                 world.AddComponent(entity, shake);
             }
+        }
+
+        /// <summary>The world's shake multiplier (<see cref="CameraShakeScaleComponent"/>; 1 without one).</summary>
+        public static float Scale(World world)
+        {
+            foreach (var entity in world.Query<CameraShakeScaleComponent>())
+                return System.Math.Max(0f, world.GetComponent<CameraShakeScaleComponent>(entity).Scale);
+            return 1f;
+        }
+
+        /// <summary>Sets the world's shake multiplier (creates the singleton; call outside query loops).</summary>
+        public static void SetScale(World world, float scale)
+        {
+            foreach (var entity in world.Query<CameraShakeScaleComponent>())
+            {
+                world.AddComponent(entity, new CameraShakeScaleComponent(scale));
+                return;
+            }
+            world.AddComponent(world.CreateEntity(), new CameraShakeScaleComponent(scale));
         }
     }
 }

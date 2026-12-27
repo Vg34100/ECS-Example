@@ -88,7 +88,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var keyboard = InputDevices.Keyboard();
             var gamePad = InputDevices.GamePad();
             var mouse = InputDevices.Mouse();
-            if (ArenaRunSystem.IsGameOver(world) && !ArenaStorySystem.IsInStoryRun(world))
+            if (ArenaJuice.GameOverScreen(world) && !ArenaStorySystem.IsInStoryRun(world))
             {
                 // NEW RUN is the focused action: ENTER / A take it too.
                 bool focusConfirm = ((keyboard.IsKeyDown(Keys.Enter) && _previousKeyboard.IsKeyUp(Keys.Enter)) ||
