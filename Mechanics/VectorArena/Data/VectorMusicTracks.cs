@@ -11,7 +11,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// Three synthwave loops: HOME (calm), ARCADE (driving, three intensity stems), BOSS (heavy, a "rage" stem
     /// that rises as the boss loses health).
     /// </summary>
-    public static class VectorMusicTracks
+    public static partial class VectorMusicTracks
     {
         public const string Home = "home", Combat = "combat", Boss = "boss";
         /// <summary>Presence keys of GRID RUN's reactive layers (see <see cref="VectorReactiveMusic"/>).</summary>

@@ -55,7 +55,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public const float CheckInterval = .5f;
 
         /// <summary>Plays when an achievement unlocks. vr1-audio may supply a jingle; until then the upgrade chime.</summary>
-        public static Action UnlockSound = VectorAudioService.PlayUpgrade;
+        public static Action UnlockSound = () => { if (!VectorAudioService.PlayJingle(JingleKind.Unlock)) VectorAudioService.PlayUpgrade(); };
 
         private float _sinceCheck = CheckInterval;
 

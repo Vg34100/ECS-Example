@@ -26,6 +26,7 @@ using ECS_Base.Mechanics.VectorArena.Bosses;
 using ECS_Base.Mechanics.VectorArena.Story;
 using ECS_Base.Mechanics.VectorArena.Codex;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 using ECS_Base.Mechanics.AI.Components;
 using ECS_Base.Mechanics.Progression.Components;
 
@@ -102,8 +103,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         bool tabPressed = (keyboard.IsKeyDown(Keys.Tab) && _previousKeyboard.IsKeyUp(Keys.Tab)) ||
                                           (keyboard.IsKeyDown(Keys.E) && _previousKeyboard.IsKeyUp(Keys.E));
                         bool tabBack = (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q));
-                        if (tabPressed) { _printerTab = (_printerTab + 1) % 3; meta.MenuSelection = 0; _printerFirstRow = 0; VectorAudioService.PlayUi(); }
-                        if (tabBack) { _printerTab = (_printerTab + 2) % 3; meta.MenuSelection = 0; _printerFirstRow = 0; VectorAudioService.PlayUi(); }
+                        if (tabPressed) { _printerTab = (_printerTab + 1) % 3; meta.MenuSelection = 0; _printerFirstRow = 0; VectorAudioService.PlayUiSound(UiSound.Tab); }
+                        if (tabBack) { _printerTab = (_printerTab + 2) % 3; meta.MenuSelection = 0; _printerFirstRow = 0; VectorAudioService.PlayUiSound(UiSound.Tab); }
                         // Wheel: one row of cards at a time (the grid follows the selection).
                         if (wheelDelta != 0 && meta.MenuSelection != 999)
                             meta.MenuSelection = Math.Clamp(meta.MenuSelection + (wheelDelta < 0 ? 3 : -3), 0, Math.Max(0, PrinterCount() - 1));
@@ -163,10 +164,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (meta.FrontEndScreen == 1 && !isStory) meta.MenuSelection = FollowLoadoutSelection(meta.MenuSelection);
                     bool confirm = command.Confirm || (mouseClick && pointerSelection >= 0);
                     bool back = command.Cancel;
-                    if (confirm || back)
-                    {
-                        VectorAudioService.PlayUi();
-                    }
+                    // Round 1 UI sounds: the frame's most important request plays (a refused confirm plays LOCKED, not CONFIRM).
+                    if (back) VectorAudioService.PlayUiSound(UiSound.Back);
+                    else if (confirm) VectorAudioService.PlayUiSound(UiSound.Confirm);
+                    else if (meta.MenuSelection != selectionBefore) VectorAudioService.PlayUiSound(UiSound.Move);
                     if (back)
                     {
                         if (meta.FrontEndScreen == 6 && OpenedSettingsFromPause)
@@ -175,6 +176,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             PopMenuScreen(ref meta);
                             meta.HomeOpen = false;
                             ArenaPauseSystem.SetPaused(world, true);
+                            world.AddComponent(entity, meta); // write back before skipping the rest: without it the run stayed under the home screen
                             continue;
                         }
                         if (meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen)
@@ -237,7 +239,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 bool panelWasOpen = _runSetupOpen;
                                 if (HandleRunSetupConfirm(ref meta, confirm)) confirm = false;
                                 bool kitLocked = DailyKitLocked() && (meta.MenuSelection <= 2 || meta.MenuSelection == LoadoutShipEntryArcade);
-                                if (confirm && kitLocked) VectorAudioService.PlayWarning();
+                                if (confirm && kitLocked) VectorAudioService.PlayUiSound(UiSound.Locked);
                                 else if (confirm && meta.MenuSelection == 0) { meta.InventorySlot = 0; PushMenuScreen(ref meta, 2); }
                                 else if (confirm && meta.MenuSelection == 1) { meta.InventorySlot = 1; PushMenuScreen(ref meta, 2); }
                                 else if (confirm && meta.MenuSelection == 2) PushMenuScreen(ref meta, 3);
@@ -262,16 +264,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == 2)
                         {
-                            if (confirm && !TryEquip(world, ref meta, (ArenaLoadoutWeapon)meta.MenuSelection, isStory)) VectorAudioService.PlayWarning();
+                            if (confirm) VectorAudioService.PlayUiSound((TryEquip(world, ref meta, (ArenaLoadoutWeapon)meta.MenuSelection, isStory) ? UiSound.Equip : UiSound.Locked));
                         }
                         else if (meta.FrontEndScreen == 3)
                         {
-                            if (confirm && !TryEquip(world, ref meta, (ArenaLoadoutAbility)meta.MenuSelection, isStory)) VectorAudioService.PlayWarning();
+                            if (confirm) VectorAudioService.PlayUiSound((TryEquip(world, ref meta, (ArenaLoadoutAbility)meta.MenuSelection, isStory) ? UiSound.Equip : UiSound.Locked));
                         }
                         else if (meta.FrontEndScreen == 4)
                         {
                             if (confirm && (meta.MenuSelection == 999 || pointerSelection == 999)) PopMenuScreen(ref meta);
-                            else if (confirm) { ArenaMetaModules.ToggleEquipped(ref meta, meta.MenuSelection); ApplyToPlayer(world, meta); }
+                            else if (confirm) { ArenaMetaModules.ToggleEquipped(ref meta, meta.MenuSelection); ApplyToPlayer(world, meta); VectorAudioService.PlayUiSound(UiSound.Equip); }
                         }
                         else if (meta.FrontEndScreen == 5)
                         {
@@ -344,7 +346,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 foreach (var s in world.Query<ArenaStoryComponent>())
                                 {
                                     var story = world.GetComponent<ArenaStoryComponent>(s);
-                                    if (TryBuyStoryFirmware(ref story, meta.MenuSelection)) { VectorAudioService.PlayUpgrade(); world.AddComponent(s, story); }
+                                    if (TryBuyStoryFirmware(ref story, meta.MenuSelection)) { VectorAudioService.PlayUiSound(UiSound.Purchase); world.AddComponent(s, story); }
+                                    else VectorAudioService.PlayUiSound(UiSound.Error);
                                     ArenaStorySystem.PersistUpgrades(story);
                                     break;
                                 }
@@ -357,7 +360,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                 _printerTab = pointerSelection - 100;
                                 meta.MenuSelection = 0;
                                 _printerFirstRow = 0;
-                                VectorAudioService.PlayUi();
+                                VectorAudioService.PlayUiSound(UiSound.Tab);
                             }
                             else if (confirm)
                             {
@@ -375,30 +378,32 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                             var weapons = StoryPrinterWeapons;
                                             int sel = Math.Clamp(meta.MenuSelection, 0, weapons.Length - 1);
                                             bool unlocked = ModifierFlags.Has(story.UnlockedWeaponsMask, sel) || sel == 0;
-                                            if (!unlocked && !StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, weapons[sel])) VectorAudioService.PlayWarning();
+                                            if (!unlocked && !StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, weapons[sel])) VectorAudioService.PlayUiSound(UiSound.Locked);
                                             else if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedWeaponsMask, ref story.SkillPoints, sel, StorySkillPointPrice))
                                             {
-                                                VectorAudioService.PlayUpgrade();
+                                                VectorAudioService.PlayUiSound(UiSound.Purchase);
                                             }
                                             else if (unlocked)
                                             {
-                                                meta.PrimaryWeapon = weapons[sel]; VectorAudioService.PlayConfirm();
+                                                meta.PrimaryWeapon = weapons[sel]; VectorAudioService.PlayUiSound(UiSound.Equip);
                                             }
+                                            else VectorAudioService.PlayUiSound(UiSound.Error);
                                         }
                                         else if (_printerTab == 1)
                                         {
                                             var abilities = StoryPrinterAbilities;
                                             int sel = Math.Clamp(meta.MenuSelection, 0, abilities.Length - 1);
                                             bool unlocked = ModifierFlags.Has(story.UnlockedAbilitiesMask, sel) || sel == 0;
-                                            if (!unlocked && !StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, abilities[sel])) VectorAudioService.PlayWarning();
+                                            if (!unlocked && !StoryProgress.IsPrinterAvailable(StoryProgress.Save, StoryProgress.Campaign, abilities[sel])) VectorAudioService.PlayUiSound(UiSound.Locked);
                                             else if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedAbilitiesMask, ref story.SkillPoints, sel, StorySkillPointPrice))
                                             {
-                                                VectorAudioService.PlayUpgrade();
+                                                VectorAudioService.PlayUiSound(UiSound.Purchase);
                                             }
                                             else if (unlocked)
                                             {
-                                                meta.Ability = abilities[sel]; VectorAudioService.PlayConfirm();
+                                                meta.Ability = abilities[sel]; VectorAudioService.PlayUiSound(UiSound.Equip);
                                             }
+                                            else VectorAudioService.PlayUiSound(UiSound.Error);
                                         }
                                         else if (_printerTab == 2)
                                         {
@@ -406,12 +411,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                                             bool unlocked = ModifierFlags.Has(story.UnlockedAttachmentsMask, sel);
                                             if (!unlocked && ModifierFlags.TryPurchase(ref story.UnlockedAttachmentsMask, ref story.SkillPoints, sel, StorySkillPointPrice))
                                             {
-                                                story.EquippedAttachment = sel + 1; VectorAudioService.PlayUpgrade();
+                                                story.EquippedAttachment = sel + 1; VectorAudioService.PlayUiSound(UiSound.Purchase);
                                             }
                                             else if (unlocked)
                                             {
-                                                story.EquippedAttachment = sel + 1; VectorAudioService.PlayConfirm();
+                                                story.EquippedAttachment = sel + 1; VectorAudioService.PlayUiSound(UiSound.Equip);
                                             }
+                                            else VectorAudioService.PlayUiSound(UiSound.Error);
                                         }
                                         world.AddComponent(s, story);
                                         ArenaStorySystem.PersistUpgrades(story);

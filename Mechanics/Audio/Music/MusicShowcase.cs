@@ -80,6 +80,13 @@ namespace ECS_Base.Mechanics.Audio.Music
         IReadOnlyList<MusicOneShot> MusicOneShots => Array.Empty<MusicOneShot>();
     }
 
+    /// <summary>A game that also renders non-track audio (jingles, UI sounds, demos) on <c>--render-music</c> (2026-12-27).</summary>
+    public interface IAudioExtrasShowcase
+    {
+        /// <param name="filter">Only files whose name contains this text (null = all).</param>
+        void RenderAudioExtras(string directory, string filter);
+    }
+
     /// <summary>Offline rendering to 16-bit stereo WAV through the same <see cref="MusicMixer"/> the game uses.</summary>
     public static class MusicShowcase
     {
@@ -89,7 +96,8 @@ namespace ECS_Base.Mechanics.Audio.Music
             Directory.CreateDirectory(outputDirectory);
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var rendered = new RenderedTrack[source.MusicTracks.Count];
-            Parallel.For(0, rendered.Length, i => rendered[i] = MusicRenderer.Render(source.MusicTracks[i]));
+            // At most 4 at once: a dozen long tracks rendering together need several GB of float scratch.
+            Parallel.For(0, rendered.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Min(4, Environment.ProcessorCount) }, i => rendered[i] = MusicRenderer.Render(source.MusicTracks[i]));
             Console.WriteLine($"[music] rendered {rendered.Length} tracks in {watch.Elapsed.TotalSeconds:0.00}s (parallel), " +
                 $"{rendered.Sum(r => r.MemoryBytes) / (1024.0 * 1024.0):0.0} MB of PCM");
             foreach (var track in rendered)

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 using ECS_Base.Mechanics.UI.Components;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
@@ -76,8 +77,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (!confirm) return;
             int index = Math.Clamp(meta.MenuSelection, 0, ArenaShips.Count - 1);
             var ship = ArenaShips.All[index].Ship;
-            if (!ArenaShipProgress.Select(ship)) { VectorAudioService.PlayWarning(); return; }
-            VectorAudioService.PlayConfirm();
+            if (!ArenaShipProgress.Select(ship)) { VectorAudioService.PlayUiSound(UiSound.Locked); return; }
+            VectorAudioService.PlayUiSound(UiSound.Equip);
             PopMenuScreen(ref meta);
             meta.MenuSelection = LoadoutShipEntry(isStory);
         }

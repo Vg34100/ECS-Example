@@ -40,7 +40,7 @@ using ECS_Base.Mechanics.Audio.Music;
 using ECS_Base.Mechanics.Audio.Systems;
 namespace ECS_Base.GameConfigs.Prototypes
 {
-    public class VectorArenaConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IMusicShowcase
+    public class VectorArenaConfig : IGameConfig, IGameIdentity, ECS_Base.Mechanics.Playtest.IPlaytestable, IMusicShowcase, IAudioExtrasShowcase
     {
         public string Name => "Vector Arena";
 
@@ -53,8 +53,10 @@ namespace ECS_Base.GameConfigs.Prototypes
         public string SaveFolder => "VectorArena";
         public string[] LegacySaveFiles => new[] { "vector-arena-meta.json", "vector_settings.json", "vector_story.json" };
 
-        public System.Collections.Generic.IReadOnlyList<MusicTrack> MusicTracks => VectorMusicTracks.All;
-        public System.Collections.Generic.IReadOnlyList<MusicShowcaseRender> MusicShowcase => VectorMusicTracks.Showcase();
+        public System.Collections.Generic.IReadOnlyList<MusicTrack> MusicTracks => VectorMusicTracks.Everything;
+        public System.Collections.Generic.IReadOnlyList<MusicShowcaseRender> MusicShowcase => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(VectorMusicTracks.Showcase(), VectorMusicTracks.ExtraShowcase()));
+        /// <summary>--render-music also writes the round-1 jingles, UI sounds and in-key demos.</summary>
+        public void RenderAudioExtras(string directory, string filter) => VectorAudioShowcase.RenderExtras(directory, filter);
         public System.Collections.Generic.IReadOnlyList<MusicOneShot> MusicOneShots => VectorReactiveMusic.OneShots;
 
         public ECS_Base.Mechanics.Playtest.IPlaytestBot CreatePlaytestBot(string name, string scenario) => (name ?? "").ToLowerInvariant() switch
@@ -226,6 +228,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new CheckpointSystem(ArenaStorySystem.OnCheckpointReached, ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ArenaStorySystem());
             systemManager.AddSystem(new ArenaFeedbackSystem());
+            // Round 1 audio: lazy tracks, jingles and UI sounds (never under autoplay/tests: nothing is heard there).
+            VectorAudioSetup.Ensure();
+            systemManager.AddSystem(new ArenaJingleSystem());
             // Procedural music: Vector picks the cue, the shared system plays it (tracks in VectorMusicTracks).
             systemManager.AddSystem(new ArenaMusicSystem());
             systemManager.AddSystem(new ProceduralMusicSystem(ArenaMusicSystem.Player, () => VectorAudioService.EffectiveMusicVolume));
@@ -243,6 +248,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaHudSystem());
             systemManager.AddSystem(new ArenaDebugSystem());
             systemManager.AddSystem(new ArenaRestartSystem(game));
+            systemManager.AddSystem(new ArenaUiSoundSystem()); // round 1: the frame's menu sound (before the view sync, which stays last)
             // Last: menus opened by later systems this frame (game over, Story FAILED, level-up) are synced before Draw (no dark frame).
             systemManager.AddSystem(new ArenaViewSyncSystem(metaSystem, progressionSystem));
 

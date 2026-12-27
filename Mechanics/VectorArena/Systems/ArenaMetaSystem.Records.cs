@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using ECS_Base.Mechanics.Achievements.Data;
 using ECS_Base.Mechanics.Audio;
+using ECS_Base.Mechanics.Audio.UiSounds;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Leaderboards.Data;
 using ECS_Base.Mechanics.RunModes.Data;
@@ -180,17 +181,17 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (meta.FrontEndScreen == AchievementsScreen && command.PageNext)
             {
-                meta.FrontEndScreen = LeaderboardsScreen; meta.MenuSelection = 0; VectorAudioService.PlayUi(); return true;
+                meta.FrontEndScreen = LeaderboardsScreen; meta.MenuSelection = 0; VectorAudioService.PlayUiSound(UiSound.Tab); return true;
             }
             if (meta.FrontEndScreen == LeaderboardsScreen && command.PagePrevious)
             {
-                meta.FrontEndScreen = AchievementsScreen; meta.MenuSelection = 0; VectorAudioService.PlayUi(); return true;
+                meta.FrontEndScreen = AchievementsScreen; meta.MenuSelection = 0; VectorAudioService.PlayUiSound(UiSound.Tab); return true;
             }
             if (meta.FrontEndScreen == LeaderboardsScreen && (command.Left || command.Right))
             {
                 StepLeaderboard(command.Left ? -1 : 1);
                 meta.MenuSelection = 0;
-                VectorAudioService.PlayUi();
+                VectorAudioService.PlayUiSound(UiSound.Move);
                 return true;
             }
             return false;

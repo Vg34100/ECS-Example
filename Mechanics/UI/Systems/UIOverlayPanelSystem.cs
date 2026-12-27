@@ -1343,6 +1343,7 @@ namespace ECS_Base.Mechanics.UI.Systems
             var outline = menu.EntryOutlines != null && index < menu.EntryOutlines.Length ? menu.EntryOutlines[index] : null;
             if (outline != null && outline.Length > 2) { DrawOutline(spriteBatch, center, outline, 13f * size, color, 2f); return; }
             UIPreviewShape shape = menu.EntryPreviewShapes != null && index < menu.EntryPreviewShapes.Length ? menu.EntryPreviewShapes[index] : fallback;
+            if (shape == UIPreviewShape.None) shape = fallback; // an entry marked None still gets the caller's fallback (VECTOR's ship card was blank)
             if (shape != UIPreviewShape.None) DrawPreviewShape(spriteBatch, center, shape, color, size);
         }
 
