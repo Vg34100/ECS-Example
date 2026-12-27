@@ -168,6 +168,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(burst, new PositionComponent(center.X, center.Y));
                         world.AddComponent(burst, new AreaEffectVisualComponent());
                         world.AddComponent(burst, new AreaDamageComponent(ArenaAbilityTuning.DashBurstRadius, ArenaAbilityTuning.DashBurstDamage, Faction.Enemy, 0f, .18f));
+                        ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, burst, "DashBurst");
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.PhaseDash && world.TryGetComponent<ArenaDashComponent>(entity, out var phaseDash))
                     {
@@ -208,7 +209,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         for (int missile = -ArenaAbilityTuning.MissileSide; missile <= ArenaAbilityTuning.MissileSide; missile++)
                         {
                             var shot = ArenaWorld.SpawnProjectile(world, center, Rotate(aim.Direction, missile * .075f), true, new Color(255, 150, 105), 6f, 365f, 2, 3.6f);
-                            if (shot != null) world.AddComponent(shot, new ChainOnHitComponent(1, 86f, .45f, Faction.Enemy));
+                            if (shot != null) { world.AddComponent(shot, new ChainOnHitComponent(1, 86f, .45f, Faction.Enemy)); ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, shot, "MissileBarrage"); }
                         }
                     }
                     else if (loadout.Ability == ArenaLoadoutAbility.Drone)
@@ -268,6 +269,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(bomb, new PositionComponent(center.X + offset.X, center.Y + offset.Y));
                 world.AddComponent(bomb, new AreaEffectVisualComponent());
                 world.AddComponent(bomb, new AreaDamageComponent(ArenaAbilityTuning.BombRadius + radiusBonus * .52f, i == 0 ? ArenaAbilityTuning.BombCoreDamage : ArenaAbilityTuning.BombOuterDamage, Faction.Enemy, i * .05f, .32f));
+                ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, bomb, "Bomb");
             }
             VectorAudioService.PlayExplosion();
         }
@@ -295,6 +297,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(pulse, new AreaEffectVisualComponent());
                 world.AddComponent(pulse, new AreaDamageComponent(104f + upgrades.AreaRadiusBonus, (definition.Damage + upgrades.ProjectileDamage * .35f) * bonus, Faction.Enemy, 0f, .42f));
                 world.AddComponent(pulse, new ArenaPrismBlastComponent()); // PRISM: allies inside fan it out (no-op without lenses)
+                ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, pulse, weapon.ToString()); // run log: kills by weapon
             }
             else if (weapon == ArenaLoadoutWeapon.MineLayer)
             {
@@ -303,6 +306,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 world.AddComponent(mine, new TimedProximityChargeComponent(.45f, 4f, 58f + upgrades.AreaRadiusBonus * .35f, (definition.Damage + upgrades.ProjectileDamage * .35f) * bonus, Faction.Enemy));
                 world.AddComponent(mine, new ArenaVisualComponent(new Vector2(18, 18), definition.Color, Color.Black, 2f, ArenaGlyphType.Octagon));
                 world.AddComponent(mine, new ArenaPrismBlastComponent()); // kept when it detonates (the blast lands on the mine)
+                ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, mine, weapon.ToString());
             }
             else if (definition.IsRay)
             {
@@ -313,6 +317,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 float rayDamage = (definition.Damage + upgrades.ProjectileDamage * .45f) * bonus;
                 world.AddComponent(ray, new ArenaRayComponent(direction, range, rayDamage, definition.Lifetime));
                 world.AddComponent(ray, new LineDamageComponent(direction, range, thickness, rayDamage, Faction.Enemy));
+                ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, ray, weapon.ToString());
             }
             else
             {
@@ -324,6 +329,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     Vector2 shotDirection = Rotate(direction, (i - middle) * spread);
                     var spawned = ArenaWorld.SpawnProjectile(world, center, shotDirection, true, definition.Color, ShotDamage(definition, upgrades.ProjectileDamage) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
                     if (spawned == null) continue;
+                    ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, spawned, weapon.ToString());
                     ArenaShotUpgrades.ApplyToProjectile(world, owner, spawned, weapon, discharge.Empowered);
                     if (weapon == ArenaLoadoutWeapon.Ricochet)
                     {
@@ -345,6 +351,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     // Crossfire: one plain-trajectory round straight back, carrying the same modifiers.
                     var back = ArenaWorld.SpawnProjectile(world, center, -direction, true, definition.Color, ShotDamage(definition, upgrades.ProjectileDamage) * bonus, definition.Speed + upgrades.ProjectileSpeedBonus, definition.Pierces + upgrades.PierceLevel, definition.Lifetime);
                     ArenaShotUpgrades.ApplyToProjectile(world, owner, back, weapon, discharge.Empowered);
+                    ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, back, weapon.ToString());
                 }
             }
             if (world.TryGetComponent<ArenaVisualComponent>(owner, out var visual)) { visual.RecoilTimer = .10f; world.AddComponent(owner, visual); }

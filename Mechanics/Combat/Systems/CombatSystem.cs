@@ -91,7 +91,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                                 continue;
                             // Deal damage (opt-in crit / execution / travel modifiers first)
                             float damage = ProjectileHitModifiers.ModifyDamage(world, projectileEntity, enemyEntity, projectile.Damage, _random, out bool critical);
-                            ApplyDamage(world, enemyEntity, damage);
+                            ApplyDamage(world, enemyEntity, damage, projectileEntity);
                             ResolveChainOnHit(world, projectileEntity, enemyEntity, damage);
 
                             // Knockback enemy
@@ -145,7 +145,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                             }
 
                             // Deal damage
-                            ApplyDamage(world, playerEntity, projectile.Damage);
+                            ApplyDamage(world, playerEntity, projectile.Damage, projectileEntity);
 
                             // Knockback from projectile direction
                             var knockDir = projectile.InitialVelocity;
@@ -205,13 +205,13 @@ namespace ECS_Base.Mechanics.Combat.Systems
             }
         }
 
-        private void ApplyDamage(World world, Entity target, float damage)
+        private void ApplyDamage(World world, Entity target, float damage, Entity source = null)
         {
             if (_statsSystem != null)
             {
                 // StatsSystem.ApplyDamage applies TimedDamageModifierComponent itself; scaling here too
                 // made protected targets take Multiplier^2 damage.
-                _statsSystem.ApplyDamage(world, target, damage);
+                _statsSystem.ApplyDamage(world, target, damage, source);
                 return;
             }
 
@@ -241,7 +241,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                     if (distance < bestDistance) { bestDistance = distance; next = candidate; }
                 }
                 if (next == null) break;
-                ApplyDamage(world, next, baseDamage * chain.DamageMultiplier);
+                ApplyDamage(world, next, baseDamage * chain.DamageMultiplier, projectileEntity);
                 visited.Add(next.Id);
                 current = next;
             }

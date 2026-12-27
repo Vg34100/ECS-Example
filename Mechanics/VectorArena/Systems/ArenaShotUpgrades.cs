@@ -175,13 +175,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
                 if (!nova)
                 {
-                    ArenaWorld.SpawnProjectile(world, center, direction, true, Color.White, DashShotDamage, DashShotSpeed, 0, DashShotLifetime);
+                    ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, ArenaWorld.SpawnProjectile(world, center, direction, true, Color.White, DashShotDamage, DashShotSpeed, 0, DashShotLifetime), "DashShot");
                     continue;
                 }
                 // NOVA DASH: twice the bolts, harder, longer, piercing and seeking in every direction.
                 var bolt = ArenaWorld.SpawnProjectile(world, center, direction, true, ArenaEvolutionTuning.Accent, ArenaEvolutionTuning.NovaDashDamage,
                     ArenaEvolutionTuning.NovaDashSpeed, ArenaEvolutionTuning.NovaDashPierce, ArenaEvolutionTuning.NovaDashLifetime);
                 if (bolt != null) world.AddComponent(bolt, new HomingComponent(ArenaEvolutionTuning.NovaDashTurnRate, ArenaEvolutionTuning.NovaDashRange, Faction.Enemy, -1f));
+                ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, bolt, "NovaDash");
             }
         }
 
@@ -191,6 +192,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float speed = request.Speed > 10f ? request.Speed * .9f : 300f;
             var child = ArenaWorld.SpawnProjectile(world, request.Position, direction, true, Color.White, damage, speed, 0, .5f);
             if (child == null) return null;
+            ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Tag(world, child, "Split");
             Resize(world, child, 4);
             if (request.IgnoreTargetId >= 0 && world.TryGetComponent<ArenaProjectileComponent>(child, out var arena))
                 arena.HitEntityIds.Add(request.IgnoreTargetId);

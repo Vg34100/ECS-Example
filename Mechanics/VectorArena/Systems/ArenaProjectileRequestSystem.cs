@@ -67,7 +67,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
 
                 Color color = request.OwnerFaction == Faction.Enemy ? new Color(238, 72, 82) : Color.White;
-                ArenaWorld.SpawnProjectile(world, spawnPos, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, request.Lifetime > 0f ? request.Lifetime : 3.6f);
+                var spawnedShot = ArenaWorld.SpawnProjectile(world, spawnPos, request.Direction, request.OwnerFaction == Faction.Player, color, request.Damage, request.Speed, 0, request.Lifetime > 0f ? request.Lifetime : 3.6f);
+                // Run log: name the shot after whoever fired it (the nearest body at the muzzle).
+                if (spawnedShot != null) ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.TagShooter(world, spawnedShot, spawnPos);
                 remove.Add(requestEntity);
             }
             foreach (var entity in remove) world.RemoveEntity(entity);
