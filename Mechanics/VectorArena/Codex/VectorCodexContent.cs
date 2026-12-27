@@ -683,7 +683,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             int i = Math.Clamp(rank, 1, 3) - 1;
             return upgrade switch
             {
-                ArenaUpgradeKind.RapidFire => $"Fire cooldown -{N(ArenaWeaponSystem.FireRateStep * rank)} s",
+                ArenaUpgradeKind.RapidFire => $"Fire cooldown -{N(ArenaWeaponSystem.FireRateStep * rank)} s, or -{N(ArenaWeaponSystem.FireRateShare * 100f * rank)}% on slow weapons",
                 ArenaUpgradeKind.PowerShot => $"+{N(ArenaProgressionSystem.PowerShotStep * ArenaWeaponSystem.ProjectileDamageShare * rank)} damage per round",
                 ArenaUpgradeKind.SpreadShot => $"+{rank} extra round{(rank > 1 ? "s" : "")} per shot",
                 ArenaUpgradeKind.PiercingRounds => $"Pierces {rank} more enem{(rank > 1 ? "ies" : "y")}",
