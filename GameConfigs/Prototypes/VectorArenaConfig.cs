@@ -218,6 +218,12 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new CheckpointSystem(ArenaStorySystem.OnCheckpointReached, ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ArenaStorySystem());
             systemManager.AddSystem(new ArenaFeedbackSystem());
+            // Round-1 juice: kill sparks, rumble events, clutter meter (game time); boss wreck, death beat, impact frames (real time).
+            systemManager.AddSystem(new ArenaJuiceSystem());
+            systemManager.AddSystem(new ArenaJuiceRealtimeSystem());
+            // Controller rumble (shared): never under autoplay/tests or unfocused; strength = Settings > RUMBLE.
+            systemManager.AddSystem(new ECS_Base.Mechanics.Input.Rumble.RumbleSystem(
+                () => ArenaFeelSettings.RumbleScale(ArenaFeelSettings.RumbleLevel(VectorSaveService.Settings)), () => game.IsActive));
             // Procedural music: Vector picks the cue, the shared system plays it (tracks in VectorMusicTracks).
             systemManager.AddSystem(new ArenaMusicSystem());
             systemManager.AddSystem(new ProceduralMusicSystem(ArenaMusicSystem.Player, () => VectorAudioService.EffectiveMusicVolume));
@@ -225,12 +231,18 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new CameraShakeSystem());
             var featurePresentation = new ArenaFeaturePresentationSystem(game.GraphicsDevice, cameraSystem); // PROTOTYPE features: wreckage, graze
-            systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena) { FloorLayer = featurePresentation.DrawFloor });
+            var juicePresentation = new ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaJuicePresentationSystem(game.GraphicsDevice, cameraSystem, game.Content);
+            systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena)
+            {
+                // Floor: wreckage, then spawn markers and kill sparks (under shots and ships).
+                FloorLayer = (w, batch) => { featurePresentation.DrawFloor(w, batch); juicePresentation.DrawFloor(w, batch); }
+            });
             systemManager.AddSystem(new ArenaHookPresentationSystem(game.GraphicsDevice, cameraSystem)); // echoes, their meter, world popups
             systemManager.AddSystem(featurePresentation);
             systemManager.AddSystem(new ArenaRewritePresentationSystem(game.GraphicsDevice, cameraSystem, game.Content)); // PROTOTYPE REWRITE: allies, channel ring
             systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
+            systemManager.AddSystem(juicePresentation); // boss wreck, impact frames, footage rumble meter
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
             systemManager.AddSystem(new ArenaHudSystem());
             systemManager.AddSystem(new ArenaDebugSystem());
@@ -242,6 +254,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(camera, new CameraComponent(Vector2.Zero, 0.12f, Vector2.Zero, 1.5f, 1f));
             world.AddComponent(camera, new FixedCameraZoomComponent());
             world.AddComponent(camera, new CameraShakeComponent(maxOffset: 14f, decayRate: 3.2f));
+            world.AddComponent(camera, new CameraShakeScaleComponent(1f)); // Settings > SCREEN SHAKE (ApplySettings sets it)
+            ArenaJuice.Ensure(world);
 
             var run = world.CreateEntity();
             world.AddComponent(run, new ArenaRunComponent());

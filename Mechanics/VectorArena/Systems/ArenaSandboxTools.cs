@@ -207,7 +207,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ArenaRunSystem.SpawnEnemyAt(world, role, spot);
                     var telegraph = world.CreateEntity();
                     world.AddComponent(telegraph, new PositionComponent(spot.X, spot.Y));
-                    world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(.45f, ArenaArchetypes.Enemy(role).Size.Length() * .55f));
+                    world.AddComponent(telegraph, ArenaJuice.SpawnMarker(world, role, .45f));
                 }
             }
             return $"SPAWNED {count} {role.ToString().ToUpperInvariant()}";

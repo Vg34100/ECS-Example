@@ -192,14 +192,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     {
                         var endTelegraph = world.CreateEntity();
                         world.AddComponent(endTelegraph, new PositionComponent(marker.X, marker.Y));
-                        world.AddComponent(endTelegraph, new ArenaSpawnTelegraphComponent(.62f, ArenaArchetypes.Enemy(role).Size.Length() * .55f));
+                        world.AddComponent(endTelegraph, ArenaJuice.SpawnMarker(world, role, ArenaJuice.SpawnWarning(world, 1f)));
                     }
                 }
                 if (lanes.Count > 0) return;
                 role = ArenaEnemyRole.Turret;
             }
             Vector2 spawn = FindSafeSpawn(arena, playerPosition, WorldRandom.Get(world));
-            float warning = SpawnWarning * ArenaVoltageRun.Stat(world, ArenaVoltageStats.TelegraphScale, 1f);
+            float warning = ArenaJuice.SpawnWarning(world, ArenaVoltageRun.Stat(world, ArenaVoltageStats.TelegraphScale, 1f));
             var pending = world.CreateEntity();
             world.AddComponent(pending, new ArenaPendingSpawnComponent(role, spawn, warning));
             world.AddComponent(pending, new PositionComponent(spawn.X, spawn.Y));
@@ -208,11 +208,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             // separate from the queued spawn so expiry cannot delete the pending enemy first.
             var telegraph = world.CreateEntity();
             world.AddComponent(telegraph, new PositionComponent(spawn.X, spawn.Y));
-            world.AddComponent(telegraph, new ArenaSpawnTelegraphComponent(warning, ArenaArchetypes.Enemy(role).Size.Length() * .55f));
+            world.AddComponent(telegraph, ArenaJuice.SpawnMarker(world, role, warning));
         }
 
-        /// <summary>Seconds between a spawn marker appearing and the enemy arriving (VOLTAGE SHORT FUSE scales it).</summary>
-        private const float SpawnWarning = .62f;
+        /// <summary>Seconds between a spawn marker appearing and the enemy arriving before round 1 (juice:classic footage);
+        /// the live value is ArenaJuiceTuning.SpawnWarningSeconds (VOLTAGE SHORT FUSE scales both).</summary>
+        internal const float ClassicSpawnWarning = .62f;
 
         private static Vector2 FindSafeSpawn(Rectangle arena, Vector2 playerPosition, Random random)
         {

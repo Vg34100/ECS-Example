@@ -188,6 +188,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static void SetGameOver(World world)
         {
             VectorAudioService.PlayExplosion();
+            // Round-1 juice: the ship breaks apart in slow motion before the game over card (ArenaJuice.GameOverScreen).
+            if (ArenaWorld.TryGetPlayer(world, out var deadPlayer, out var deadAt))
+                ArenaJuice.PlayerDied(world, deadAt, world.TryGetComponent<ArenaVisualComponent>(deadPlayer, out var deadVisual) ? deadVisual.FillColor : Color.White);
             foreach (var entity in world.Query<ArenaRunComponent>())
             {
                 var run = world.GetComponent<ArenaRunComponent>(entity);

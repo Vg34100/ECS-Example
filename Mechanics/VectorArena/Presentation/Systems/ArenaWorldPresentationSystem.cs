@@ -242,10 +242,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             DrawAttackWindups(world);
             DrawOffscreenEnemyMarkers(world);
             bool reducedFlashing = ArenaImpactFeedback.ReducedFlashing(world);
+            bool shipBroken = ArenaJuice.DeathBeatRunning(world); // the ship is breaking apart before the game over card
             foreach (var entity in world.Query<ArenaVisualComponent, PositionComponent>())
             {
                 if (world.TryGetComponent<StatsComponent>(entity, out var stats) && stats.IsDead)
                     continue;
+                if (shipBroken && world.HasComponent<PlayerComponent>(entity)) continue;
                 var visual = world.GetComponent<ArenaVisualComponent>(entity);
                 if (world.TryGetComponent<AttackWindupComponent>(entity, out var windup) && windup.IsWindingUp)
                     visual.FillColor = Color.Lerp(visual.FillColor, WindupGlow, .25f + .6f * windup.Progress);
@@ -687,14 +689,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawSmoothCircle(center, 25f * pulse, new Color((byte)94, (byte)151, (byte)255, (byte)42));
                 DrawPolygon(Octagon(center, 27f * pulse), new Color((byte)158, (byte)205, (byte)255, (byte)215), 2f);
             }
-            foreach (var entity in world.Query<ArenaSpawnTelegraphComponent, PositionComponent>())
-            {
-                var telegraph = world.GetComponent<ArenaSpawnTelegraphComponent>(entity);
-                float progress = 1f - telegraph.Lifetime / telegraph.InitialLifetime;
-                float radius = MathHelper.Lerp(3f, telegraph.Radius, progress);
-                byte alpha = (byte)(MathHelper.Clamp(1f - progress, 0f, 1f) * 150f);
-                DrawPolygon(Octagon(world.GetComponent<PositionComponent>(entity).Value, radius), new Color((byte)220, (byte)228, (byte)235, alpha), 1.2f);
-            }
+            // Spawn markers are drawn on the floor layer by ArenaJuicePresentationSystem (under shots and ships).
             foreach (var entity in world.Query<ArenaSandboxCursorComponent, PositionComponent>())
             {
                 // Sandbox SPAWN AT CURSOR: where the next batch lands (the enemy's colour, a ring and a small cross).

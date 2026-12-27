@@ -490,7 +490,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 foreach (var state in world.Query<ArenaMetaProgressionComponent>()) { meta = world.GetComponent<ArenaMetaProgressionComponent>(state); break; }
                 ArenaRunComponent run = default;
                 foreach (var state in world.Query<ArenaRunComponent>()) { run = world.GetComponent<ArenaRunComponent>(state); break; }
-                menu.Visible = run.IsGameOver && !ArenaStorySystem.IsInStoryRun(world);
+                menu.Visible = ArenaJuice.GameOverScreen(world) && !ArenaStorySystem.IsInStoryRun(world); // waits out the death beat
                 menu.Title = EndRunTitle(world);
                 menu.Footnote = ModeFootnote(world) ?? EndRunFootnote(world);
                 var progressStat = ModeProgressStat(world, run);
