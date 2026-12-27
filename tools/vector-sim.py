@@ -210,7 +210,7 @@ def svg_bars(rows, path, title, subtitle, unit="", color="#3f7fbf"):
     """Horizontal bars: rows = [(label, value)]; negative values go left of the zero line."""
     W = 1600
     H = max(400, 150 + 44 * len(rows))
-    L, R = 380, 160
+    L, R = 560, 160
     vmin = min([0] + [v for _, v in rows]); vmax = max([0] + [v for _, v in rows]) or 1
     span = (vmax - vmin) or 1
     pw = W - L - R

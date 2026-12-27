@@ -158,6 +158,9 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
                 w.WriteString("id", id.ToString()); w.WriteString("name", ArenaProgressionSystem.UpgradeName(id)); w.WriteString("text", ArenaProgressionSystem.UpgradeDescription(id));
                 w.WriteNumber("maxRank", ArenaProgressionSystem.UpgradeMaxRank(id)); w.WriteBoolean("rare", ArenaProgressionSystem.IsRareUpgrade(id));
                 w.WriteNumber("weight", ArenaProgressionSystem.UpgradeWeight(id));
+                // Offer filter (ArenaUpgradeRelevance): which weapons/abilities a card needs to be offered at all.
+                w.WriteString("needs", Array.IndexOf(ArenaUpgradeRelevance.ProjectileOnly, id) >= 0 ? "projectile weapon"
+                    : id == ArenaUpgradeKind.BlastRadius ? "PULSE, MINE LAYER or BOMB" : id == ArenaUpgradeKind.RayCapacitor ? "RAY GUN" : "");
                 w.WriteEndObject();
             }
             w.WriteEndArray();

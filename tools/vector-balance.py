@@ -83,11 +83,13 @@ def flags_for(data, rows):
                 dead_pairs += 1
                 if len(examples) < 4:
                     examples.append(f"{p['name']} + {s['name']}")
+    filtered = any(u.get("needs") for u in data["upgrades"])  # the game filters offers (ArenaUpgradeRelevance, 2026-12-27)
+    tag = "dead-cards (filtered by the game)" if filtered else "dead-cards"
     if dead_pairs:
-        flags.append(("dead-cards", "ProjectileOnly", f"{len(PROJECTILE_ONLY)} of 26 cards only change projectile rounds; with no projectile weapon "
-                      f"({dead_pairs} of {all_pairs} primary/secondary pairs, e.g. {', '.join(examples)}) they are offered but do nothing"))
-    flags.append(("dead-cards", "BlastRadius", "BLAST RADIUS only grows PULSE / MINE LAYER blasts and BOMB: dead for loadouts without them "
-                  "(e.g. the starter SINGLE SHOT + RAY GUN with any ability but BOMB)"))
+        flags.append((tag, "ProjectileOnly", f"{len(PROJECTILE_ONLY)} of 26 cards only change projectile rounds; with no projectile weapon "
+                      f"({dead_pairs} of {all_pairs} primary/secondary pairs, e.g. {', '.join(examples)}) they {'are no longer offered' if filtered else 'are offered but do nothing'}"))
+    flags.append((tag, "BlastRadius", "BLAST RADIUS only grows PULSE / MINE LAYER blasts and BOMB: dead for loadouts without them "
+                  "(e.g. the starter SINGLE SHOT + RAY GUN with any ability but BOMB)" + (": no longer offered there" if filtered else "")))
     return flags
 
 
@@ -214,7 +216,7 @@ def svg_threat(threat, data, path):
     pts = [(t["wave"], t["hpPerSec"], typical_power(data, t["level"]) if t["level"] is not None else None) for t in threat]
     vmax = max(max(p[1] for p in pts), max((p[2] or 0) for p in pts)) * 1.1
     wmax = max(p[0] for p in pts)
-    out = svg_open(W, H, "Threat vs power by wave", "Red = enemy health per second a wave sends; blue = starter build DPS at the level the simulated pilots reach by that wave.")
+    out = svg_open(W, H, "Threat vs power by wave", "Red = enemy health per second a wave sends. Blue = starter weapons DPS at the simulated level (RAPID FIRE / POWER SHOT only, flat once both hit rank 4).")
     for i in range(0, 6):
         v = vmax * i / 5; y = T + ph - ph * i / 5
         out.append(f'<line x1="{L}" y1="{y:.1f}" x2="{L + pw}" y2="{y:.1f}" stroke="{GRID}"/>')
