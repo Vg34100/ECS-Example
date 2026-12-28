@@ -161,7 +161,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Entries = top.Select(e => e.Score.ToString("N0")).ToArray();
                 menu.EntryKickers = top.Select((e, i) => $"#{i + 1}" + (e.Date > 0 ? $"  ·  {DateSeed.Label(e.Date)}" : "")).ToArray();
                 menu.Details = top.Select(e => e.Wave > 0 || !string.IsNullOrEmpty(e.Tag)
-                    ? $"WAVE {e.Wave}  ·  {(string.IsNullOrEmpty(e.Tag) ? "--" : e.Tag)}  ·  {Clock(e.Seconds)}"
+                    ? $"WAVE {e.Wave}{(e.Loops > 0 ? $"  ·  LOOPS {e.Loops}" : "")}  ·  {(string.IsNullOrEmpty(e.Tag) ? "--" : e.Tag)}  ·  {Clock(e.Seconds)}"
                     : "Carried over from an older save: only the score was kept.").ToArray();
                 menu.EntryPreviewShapes = top.Select((e, i) => i == 0 ? UIPreviewShape.Star : UIPreviewShape.Diamond).ToArray();
                 menu.EntryPreviewColors = top.Select((e, i) => i == 0 ? AchievementGold : accent).ToArray();
@@ -217,6 +217,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Score = run.Score, Date = day, Wave = run.Wave, Tag = ArenaShips.Get(ArenaShips.Of(world)).Name,
                 Seconds = (int)run.ElapsedTime, Seed = mode == ArenaMode.Daily ? day : 0,
             };
+            entry.Loops = ArenaFinale.LoopsCompleted(world); // vr2-finale: loops completed in this run
             var data = ArenaLeaderboards.Data;
             int place = ArenaLeaderboards.Submit(data, mode, tier, entry);
             world.AddComponent(runEntity, new ArenaLeaderboardResultComponent(ArenaLeaderboards.KeyFor(mode, tier), place));

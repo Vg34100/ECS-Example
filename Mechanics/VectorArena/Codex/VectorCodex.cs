@@ -8,7 +8,7 @@ using ECS_Base.Mechanics.VectorArena.Data;
 namespace ECS_Base.Mechanics.VectorArena.Codex
 {
     /// <summary>VECTOR's seven bosses as the Codex knows them (ECHO is a Story duel on the Brain body; it gets its own entry).</summary>
-    public enum VectorCodexBoss { Watcher, Divider, FalseMind, King, Insect, Echo, Chorus }
+    public enum VectorCodexBoss { Watcher, Divider, FalseMind, King, Insect, Echo, Chorus, Architect, Firewall, PrismQueen } // append only (vr2-finale: the Arcade final bosses)
 
     /// <summary>Stable codex ids (save keys: never rename a shipped one).</summary>
     public static class VectorCodexIds
@@ -34,6 +34,9 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             ArenaBossKind.Brain => VectorCodexBoss.FalseMind,
             ArenaBossKind.King => VectorCodexBoss.King,
             ArenaBossKind.Insect => VectorCodexBoss.Insect,
+            ArenaBossKind.Architect => VectorCodexBoss.Architect,
+            ArenaBossKind.Firewall => VectorCodexBoss.Firewall,
+            ArenaBossKind.PrismQueen => VectorCodexBoss.PrismQueen,
             _ => VectorCodexBoss.Chorus,
         };
 

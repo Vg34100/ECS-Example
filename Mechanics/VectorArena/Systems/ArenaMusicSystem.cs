@@ -92,7 +92,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int nextBossWave = (state.Wave + band - 1) / band * band;
             // At most one track ahead of the playing one (the player keeps 3 lazy tracks: playing, fading out, next).
             if (state.BossAlive) yield return VectorMusicTracks.ArcadeTrackFor(nextBossWave + 1);
-            if (state.Wave % band >= band - 2 && !state.BossAlive) yield return VectorMusicTracks.BossTrackFor(ArenaBossSystem.BossForWave(nextBossWave));
+            if (state.Wave % band >= band - 2 && !state.BossAlive)
+                yield return nextBossWave % ArenaFinaleRules.FinalWave == 0 ? VectorMusicTracks.BossFinale : VectorMusicTracks.BossTrackFor(ArenaBossSystem.BossForWave(nextBossWave)); // vr2-finale: the final wave
         }
 
         public static State Read(World world)
