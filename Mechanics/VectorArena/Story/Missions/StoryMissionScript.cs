@@ -139,6 +139,12 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             AddWall(world, new Rectangle(sector.X, sector.Bottom - thickness, sector.Width, thickness), color);
             AddWall(world, new Rectangle(sector.X, sector.Y, thickness, sector.Height), color);
             AddWall(world, new Rectangle(sector.Right - thickness, sector.Y, thickness, sector.Height), color);
+            // vr3-bossfeel: the inside of the walls is the play area (ConfineToBoundsSystem keeps the ship in it, so no push
+            // can carry it through a wall). Cleared with the mission like the walls.
+            var area = world.CreateEntity();
+            world.AddComponent(area, new ArenaStoryObstacleComponent());
+            world.AddComponent(area, new ECS_Base.Mechanics.Movement.Components.PlayAreaComponent(
+                new Rectangle(sector.X + thickness, sector.Y + thickness, sector.Width - thickness * 2, sector.Height - thickness * 2)));
         }
 
         public static void AddBlastGate(World world, Rectangle bounds, int gateId, Color color)

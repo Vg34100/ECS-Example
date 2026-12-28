@@ -37,6 +37,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             if (ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             var removals = new List<Entity>();
+            var cues = new List<(Vector2 center, Vector2 direction, float radius, bool blocked, Entity target)>();
             foreach (var entity in world.Query<ArenaRayComponent, PositionComponent>())
             {
                 var ray = world.GetComponent<ArenaRayComponent>(entity);
@@ -77,8 +78,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             if (distSq <= hitRadius * hitRadius)
                             {
                                 // StatsSystem applies Shielder/Warder protection; don't pre-scale here.
-                                _stats.ApplyDamage(world, target, ray.Damage, entity);
+                                float dealt = _stats.ApplyDamage(world, target, ray.Damage, entity);
                                 VectorAudioService.PlayEnemyHit();
+                                // vr3-bossfeel: a beam into a shield says so; a beam into a boss marks where it landed.
+                                if (ray.Damage > 0f && dealt <= 0f) cues.Add((center, rayDir, bodyRadius, true, target));
+                                else if (dealt > 0f && ArenaBossParts.IsBossPart(world, target)) cues.Add((center, rayDir, bodyRadius, false, target));
                             }
                         }
                     }
@@ -89,6 +93,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (ray.Lifetime <= 0f) removals.Add(entity); else world.AddComponent(entity, ray);
             }
             foreach (var entity in removals) world.RemoveEntity(entity);
+            foreach (var (center, direction, radius, blocked, target) in cues) // created after the queries
+            {
+                if (blocked) ArenaImpactFeedback.Blocked(world, center, direction, radius);
+                else ArenaImpactFeedback.BossHit(world, center, direction, radius, ArenaBossParts.CueColor(world, target), playSound: false);
+            }
         }
     }
 }

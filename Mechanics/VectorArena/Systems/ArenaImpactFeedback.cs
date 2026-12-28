@@ -58,6 +58,35 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             Shake(world, KillTrauma);
         }
 
+        /// <summary>
+        /// vr3-bossfeel: a player shot damaged a boss (or one of its parts): a short burst at the impact point in the boss's
+        /// color and a quiet grouped tick. The body's own hit flash comes from DamageFlashOnHit (contrast-checked when drawn).
+        /// </summary>
+        public static Entity BossHit(World world, Vector2 targetCenter, Vector2 direction, float targetRadius, Color color, bool playSound = true)
+        {
+            var cue = Cue(world, targetCenter, direction, targetRadius, new ArenaHitCueComponent(direction, color, Data.ArenaHitFeedbackTuning.HitCueSeconds, false));
+            if (playSound) VectorAudioService.PlayBossHit();
+            return cue;
+        }
+
+        /// <summary>vr3-bossfeel: a player shot did no damage (shielded, invulnerable phase, a decoy): a gray glance and a dull tick.</summary>
+        public static Entity Blocked(World world, Vector2 targetCenter, Vector2 direction, float targetRadius, bool playSound = true)
+        {
+            var cue = Cue(world, targetCenter, direction, targetRadius, new ArenaHitCueComponent(direction, Data.ArenaHitFeedbackTuning.BlockedColor, Data.ArenaHitFeedbackTuning.BlockedCueSeconds, true));
+            if (playSound) VectorAudioService.PlayBlocked();
+            return cue;
+        }
+
+        private static Entity Cue(World world, Vector2 targetCenter, Vector2 direction, float targetRadius, ArenaHitCueComponent cue)
+        {
+            // On the body's edge facing the shot (the event only knows the target's center).
+            Vector2 at = direction.LengthSquared() > .0001f ? targetCenter - Vector2.Normalize(direction) * targetRadius * .8f : targetCenter;
+            var entity = world.CreateEntity();
+            world.AddComponent(entity, new PositionComponent(at.X, at.Y));
+            world.AddComponent(entity, cue);
+            return entity;
+        }
+
         /// <summary>Camera shake. Its strength follows Settings > SCREEN SHAKE through the camera's own scale
         /// (CameraShakeScaleComponent, set in ArenaMetaSystem.ApplySettings); FLASHES no longer touches it.</summary>
         public static void Shake(World world, float trauma) => CameraShakeSystem.TriggerShake(world, trauma);

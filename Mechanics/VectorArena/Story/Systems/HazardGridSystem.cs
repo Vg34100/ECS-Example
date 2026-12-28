@@ -62,7 +62,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Systems
                         Vector2 away = playerCenter - closest;
                         if (away.LengthSquared() < .01f) away = new Vector2(-(laser.End - laser.Start).Y, (laser.End - laser.Start).X);
                         if (away.LengthSquared() > .01f) away.Normalize();
-                        world.AddComponent(playerEntity, new KnockbackComponent(away * 260f, 9f));
+                        world.AddComponent(playerEntity, new KnockbackComponent(away * Data.ArenaPlayerKnockback.HazardLaser, 9f));
                         _onPlayerHit?.Invoke(world, playerEntity, away);
                     }
                 }

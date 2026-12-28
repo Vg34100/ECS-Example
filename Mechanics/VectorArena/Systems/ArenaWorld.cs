@@ -35,6 +35,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             return 0f;
         }
 
+        /// <summary>
+        /// Where the player (and other ConfineToBounds bodies) must stay, in every mode: a closing arena (THE THRONE,
+        /// THE ARCHITECT) wins; Story uses the inside of the mission's outer walls (StoryKit.AddOuterWalls records it);
+        /// Arcade and the sandbox use the arena. vr3-bossfeel: Story used to have no confinement at all outside THE THRONE,
+        /// so a hard enough shove carried the ship through an outer wall (the Insect in HIVE).
+        /// </summary>
+        public static Rectangle? ConfinementBounds(World world)
+        {
+            if (ECS_Base.Mechanics.Movement.Systems.ShrinkingBoundsSystem.Current(world) is Rectangle closing) return closing;
+            if (ArenaStorySystem.IsInStoryRun(world)) return PlayArea.Current(world);
+            return NavigationBounds(world);
+        }
+
         /// <summary>Playable bounds for enemy navigation: the current camera sector, else the default arena.</summary>
         public static Rectangle NavigationBounds(World world)
         {

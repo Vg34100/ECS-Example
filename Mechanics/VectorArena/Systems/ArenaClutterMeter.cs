@@ -73,6 +73,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 c = world.GetComponent<PositionComponent>(entity).Value;
                 if (Near(c)) grid.StampDisc(c, 8f);
             }
+            foreach (var entity in world.Query<ArenaHitCueComponent, PositionComponent>())
+            {
+                Vector2 c = world.GetComponent<PositionComponent>(entity).Value;
+                if (Near(c)) grid.StampDisc(c, 6f);
+            }
         }
 
         /// <summary>Spark opacity from its remaining life (fades over the last 70%).</summary>

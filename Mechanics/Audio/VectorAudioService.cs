@@ -109,6 +109,22 @@ namespace ECS_Base.Mechanics.Audio
             Play(_hit, EffectiveSfxVolume * VectorSfxRules.EnemyHitVolume * duck, 0f, 0f);
         }
 
+        /// <summary>A shot that damaged a boss (vr3-bossfeel): a quiet, grouped hit chirp, a touch higher than the beam hit.</summary>
+        public static void PlayBossHit()
+        {
+            SoundEventRecorder.Note("bosshit");
+            if (!VectorSfxRules.BossHit.TryPlay(Now, out float duck)) return;
+            Play(_hit, EffectiveSfxVolume * VectorSfxRules.BossHitVolume * duck, .15f, 0f);
+        }
+
+        /// <summary>A shot that did no damage (vr3-bossfeel): the wall tick pitched down, so "blocked" sounds dull.</summary>
+        public static void PlayBlocked()
+        {
+            SoundEventRecorder.Note("blocked");
+            if (!VectorSfxRules.Blocked.TryPlay(Now, out float duck)) return;
+            Play(_bounce, EffectiveSfxVolume * VectorSfxRules.BlockedVolume * duck, -.45f, 0f);
+        }
+
         /// <summary>A player shot bouncing off a wall: a soft tick, grouped, capped and ducked (was the 0.75 hit chirp per bounce).</summary>
         public static void PlayBounce()
         {
