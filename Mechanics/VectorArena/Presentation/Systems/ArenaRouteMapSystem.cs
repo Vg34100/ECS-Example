@@ -225,7 +225,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             float alpha = MathHelper.Clamp(Math.Min(t / .4f, (total - t) / .25f), 0f, 1f);
             _spriteBatch.Begin(transformMatrix: UIScaling.MenuMatrix() * RenderResolution.Matrix, samplerState: SamplerState.LinearClamp);
             // A slim strip under the boss bar, mostly see-through: it must not hide shots or shapes.
-            var box = new Rectangle(470, 98, 340, 50);
+            var box = new Rectangle(470, 114, 340, 50);
             Fill(box, Panel * (alpha * .55f));
             Outline(box, Secret * (alpha * .8f), 1);
             TextCentered(font, run.BannerKicker ?? string.Empty, new Vector2(640, box.Y + 13), Secret * alpha, .55f);
