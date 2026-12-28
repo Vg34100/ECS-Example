@@ -31,6 +31,16 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
         public int MaxWave = 40;
         public float MaxMinutes = 40f;
         public string Label = "";
+        /// <summary>Benchmark: start on this wave (0 = a normal run from wave 1) with the level-ups a run would have by then.</summary>
+        public int StartWave;
+        /// <summary>Benchmark: level-ups taken before <see cref="StartWave"/> (-1 = estimated from the XP curve).</summary>
+        public int StartLevel = -1;
+        /// <summary>Benchmark: the pilot takes no damage (measures kill speed, not survival).</summary>
+        public bool God;
+        /// <summary>Upgrades given at the start, "BouncingShots@3+SpreadShot@2" (sound scenes, benchmarks).</summary>
+        public string Grants = "";
+        /// <summary>Write every requested sound (game time + name) to this file (see SoundEventRecorder).</summary>
+        public string RecordSfx;
         /// <summary>Print the slowest systems after the batch (time per system).</summary>
         public bool Profile;
 
@@ -57,6 +67,12 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             if (Arg("--max-wave") is string maxWave) o.MaxWave = int.Parse(maxWave, CultureInfo.InvariantCulture);
             if (Arg("--max-minutes") is string maxMinutes) o.MaxMinutes = F(maxMinutes);
             if (Arg("--label") is string label) o.Label = label;
+            if (Arg("--start-wave") is string startWave) o.StartWave = int.Parse(startWave, CultureInfo.InvariantCulture);
+            if (Arg("--start-level") is string startLevel) o.StartLevel = int.Parse(startLevel, CultureInfo.InvariantCulture);
+            o.God = Array.IndexOf(args, "--god") >= 0;
+            if (Arg("--grant") is string grants) o.Grants = grants;
+            if (Arg("--record-sfx") is string recordSfx) o.RecordSfx = recordSfx;
+            if (Array.IndexOf(args, "--classic-balance") >= 0) ArenaXpCurve.Classic = true;
             o.Profile = Array.IndexOf(args, "--profile") >= 0;
             return o;
         }
@@ -149,12 +165,22 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
 
                 var bot = new ArenaSimBot(options.Skill, options.Policy, seed);
                 InputDevices.Override = bot;
+                if (options.StartWave > 0) steps += JumpToWave(world, systems, bot, options);
+                Grant(world, options.Grants);
+                long recordFrom = steps;
+                if (options.RecordSfx != null)
+                {
+                    Audio.SoundEventRecorder.Clear();
+                    Audio.SoundEventRecorder.Clock = () => (steps - recordFrom) * Step;
+                    Audio.SoundEventRecorder.Active = true;
+                }
                 int maxSteps = (int)(options.MaxMinutes * 60f / Step);
                 string result = "death";
                 int wave = 0;
                 for (; steps < maxSteps; steps++)
                 {
                     beforeStep?.Invoke(world, (int)steps);
+                    if (options.God) KeepAlive(world);
                     bot.Think(world, Step);
                     systems.Update(world, Step);
                     bot.EndFrame();
@@ -165,6 +191,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
                     if (wave > options.MaxWave) { result = "wavecap"; break; }
                 }
                 if (steps >= maxSteps) result = "timecap";
+                if (options.RecordSfx != null) { Audio.SoundEventRecorder.Active = false; Audio.SoundEventRecorder.Save(options.RecordSfx); }
                 if (result == "wavecap" || result == "timecap") telemetry.EndRun(world, result);
                 float game = RunState(world).ElapsedTime;
                 systems.Clear(); // disposes the telemetry system: a capped run is logged as ended there
@@ -176,6 +203,83 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
                 InputDevices.Override = previousInput;
                 Audio.AudioOutput.Silent = previousSilent;
                 if (quiet) Console.SetOut(previousOut);
+            }
+        }
+
+        /// <summary>Kills a wave of <c>4 + 2 x wave</c> spawns gives, counting split children (real run: 9080 kills by wave 80).</summary>
+        internal const float KillsPerSpawn = 1.33f;
+
+        /// <summary>XP a run has gained when <paramref name="wave"/> starts (estimate for benchmarks).</summary>
+        internal static int EstimatedXpBefore(int wave)
+        {
+            float xp = 0f;
+            for (int w = 1; w < wave; w++) xp += (4 + 2 * w) * KillsPerSpawn + (w % 5 == 0 ? 7 : 0);
+            return (int)xp;
+        }
+
+        /// <summary>
+        /// Benchmark start: takes the level-ups (the bot picks each card with its policy), clears the arena and moves the
+        /// run to the start wave (a boss wave spawns its boss at once). Returns the steps it used.
+        /// </summary>
+        internal static int JumpToWave(World world, SystemManager systems, ArenaSimBot bot, ArenaSimOptions options)
+        {
+            Entity player = null;
+            foreach (var p in world.Query<ECS_Base.Mechanics.PlayerController.Components.PlayerComponent, ArenaExperienceComponent>()) { player = p; break; }
+            int levels = options.StartLevel >= 0 ? options.StartLevel : ArenaXpCurve.LevelFor(EstimatedXpBefore(options.StartWave));
+            int steps = 0;
+            for (int i = 0; i < levels && player != null; i++)
+            {
+                ArenaPickupSystem.GrantLevelUp(world, player);
+                for (int guard = 0; guard < 600 && ArenaProgressionSystem.IsUpgradeOpen(world); guard++, steps++)
+                {
+                    bot.Think(world, Step);
+                    systems.Update(world, Step);
+                    bot.EndFrame();
+                }
+            }
+            foreach (var e in new List<Entity>(world.Query<ArenaEnemyComponent>())) world.RemoveEntity(e);
+            foreach (var e in new List<Entity>(world.Query<ArenaPendingSpawnComponent>())) world.RemoveEntity(e);
+            foreach (var e in new List<Entity>(world.Query<ArenaPickupComponent>())) world.RemoveEntity(e);
+            foreach (var runEntity in new List<Entity>(world.Query<ArenaRunComponent>()))
+            {
+                var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                run.Wave = options.StartWave;
+                run.SpawnRemaining = options.StartWave % 5 == 0 ? 0 : 4 + 2 * options.StartWave;
+                run.BossSpawnedWave = -1;
+                run.HardLoopReached = ArenaBossSystem.LoopForWave(options.StartWave) >= 1;
+                world.AddComponent(runEntity, run);
+            }
+            if (player != null && world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = stats.MaxHealth; world.AddComponent(player, stats); }
+            Console.WriteLine($"[sim] jumped to wave {options.StartWave} at level {levels}");
+            return steps;
+        }
+
+        /// <summary>Applies "Kind@rank+Kind" upgrade grants (also evolutions by name) to the player.</summary>
+        internal static void Grant(World world, string grants)
+        {
+            if (string.IsNullOrWhiteSpace(grants)) return;
+            Entity player = null;
+            foreach (var p in world.Query<ECS_Base.Mechanics.PlayerController.Components.PlayerComponent, ArenaUpgradeRanksComponent>()) { player = p; break; }
+            if (player == null) foreach (var p in world.Query<ECS_Base.Mechanics.PlayerController.Components.PlayerComponent>()) { player = p; break; }
+            if (player == null) return;
+            foreach (string part in grants.Split('+', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] bits = part.Split('@');
+                int rank = bits.Length > 1 ? int.Parse(bits[1], CultureInfo.InvariantCulture) : 1;
+                if (Enum.TryParse<ArenaUpgradeKind>(bits[0], true, out var upgrade))
+                    for (int i = 0; i < rank; i++) ArenaProgressionSystem.ApplyUpgrade(world, player, upgrade);
+                else if (ArenaEvolutions.TryParse(bits[0], out var evolution)) ArenaEvolutionRules.GrantForTesting(world, player, evolution);
+            }
+        }
+
+        private static void KeepAlive(World world)
+        {
+            foreach (var p in world.Query<ECS_Base.Mechanics.PlayerController.Components.PlayerComponent, StatsComponent>())
+            {
+                var stats = world.GetComponent<StatsComponent>(p);
+                if (stats.InvulnerableOverride) continue;
+                stats.InvulnerableOverride = true;
+                world.AddComponent(p, stats);
             }
         }
 

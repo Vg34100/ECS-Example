@@ -123,6 +123,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new VortexForceSystem());
             Add(new TimedCombatModifierSystem());
             Add(new ArenaPrismSystem());
+            Add(new ECS_Base.Mechanics.Difficulty.Systems.SpawnScalingSystem(ECS_Base.Mechanics.VectorArena.Data.ArenaEndlessScaling.MultiplierFor));
             Add(new ArenaRaySystem(statsSystem));
             Add(new AreaAttackSystem(statsSystem));
             Add(new ArenaAttachedHazardSystem());
@@ -151,6 +152,8 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ProjectileTravelSystem());
             Add(new ProjectileRefractionSystem(ArenaPrism.IsSuspended, ArenaPrism.SpawnSide, ArenaPrism.ScaleParent, ArenaPrism.OnRefracted));
             Add(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
+            Add(new ECS_Base.Mechanics.Stats.Systems.HitShieldSystem(ArenaEnemyAi.IsSuspended)); // DEFLECTOR shields (vr2-upgrades)
+            Add(new ArenaRoundUpgradeSystem());
             Add(new ECS_Base.Mechanics.Conversion.Systems.RewriteCasterSystem(ArenaRewriteCasters.IsSuspended, ArenaRewriteCasters.TakeBack, ArenaRewriteCasters.OnBroken));
             Add(new ECS_Base.Mechanics.Conversion.Systems.RewriteFinishSystem(ArenaEnemyAi.IsSuspended));
             Add(new ECS_Base.Mechanics.Codex.Systems.CodexTrackingSystem(() => Codex.VectorCodex.Log, ArenaEnemyAi.IsSuspended));
@@ -158,7 +161,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ArenaDeathSystem());
             Add(new ECS_Base.Mechanics.Debris.Systems.DebrisSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.OnShotBlocked, ArenaFeatures.OnPieceBroken));
             Add(new ArenaCritFeedbackSystem());
-            Add(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
+            Add(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild, ArenaShotUpgrades.ProjectileBudget));
             Add(new ArenaCombatSystem(statsSystem, arena));
             Add(new ArenaHaloSystem());
             Add(new ECS_Base.Mechanics.Graze.Systems.GrazeSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.CanGraze,

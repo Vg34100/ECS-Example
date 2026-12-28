@@ -28,6 +28,10 @@ namespace ECS_Base.Mechanics.Playtest
         public float RestartEvery;
         /// <summary>--gpu-census: after every world restart, log the live GPU objects (after a GC) to stdout as [gpu] lines.</summary>
         public bool GpuCensus;
+        /// <summary>--perf: per-system frame timing, [perf] lines in stdout every 10 game seconds (FrameProfiler).</summary>
+        public bool Perf;
+        /// <summary>--record-sfx [file]: every sound the game asks for, with the playtest time (SoundEventRecorder), for offline mixes (default file: sfx-events.txt in the output folder).</summary>
+        public string RecordSfxPath;
 
         public static PlaytestOptions Parse(string[] args)
         {
@@ -50,6 +54,8 @@ namespace ECS_Base.Mechanics.Playtest
                     case "--realtime": o.Realtime = true; break;
                     case "--restart-every": o.RestartEvery = float.Parse(Next(), CultureInfo.InvariantCulture); o.GpuCensus = true; break;
                     case "--gpu-census": o.GpuCensus = true; break;
+                    case "--perf": o.Perf = true; break;
+                    case "--record-sfx": o.RecordSfxPath = i + 1 < args.Length && !args[i + 1].StartsWith("--") ? Next() : ""; break;
                     case "--size":
                     {
                         string[] size = Next().ToLowerInvariant().Split('x');
@@ -64,6 +70,7 @@ namespace ECS_Base.Mechanics.Playtest
                 ? Path.GetDirectoryName(o.RecordPath)
                 : Path.Combine(AppContext.BaseDirectory, "playtest");
             o.OutputDirectory = Path.GetFullPath(o.OutputDirectory);
+            if (o.RecordSfxPath != null) o.RecordSfxPath = Path.GetFullPath(o.RecordSfxPath == "" ? Path.Combine(o.OutputDirectory, "sfx-events.txt") : o.RecordSfxPath);
             o.FfmpegPath ??= Environment.GetEnvironmentVariable("ECS_FFMPEG") ?? "ffmpeg";
             return o;
         }

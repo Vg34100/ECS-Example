@@ -41,6 +41,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (ArenaRunSystem.IsGameOver(world) || ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaPauseSystem.IsPaused(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerCenter)) return;
             var removals = new List<Entity>();
+            // The meta save is looked up once per frame (it used to be one full entity scan per pickup).
+            bool hasMeta = false;
+            ArenaMetaProgressionComponent meta = default;
+            foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+            {
+                meta = ArenaModeRun.EffectiveMeta(world, world.GetComponent<ArenaMetaProgressionComponent>(metaEntity)); // DAILY: no modules
+                hasMeta = true;
+                break;
+            }
+            float salvage = ArenaRoundUpgrades.SalvageRange(world, player);
             foreach (var entity in world.Query<ArenaPickupComponent, PositionComponent>())
             {
                 var pickup = world.GetComponent<ArenaPickupComponent>(entity);
@@ -48,12 +58,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 center = position.Value + new Vector2(4f, 4f);
                 Vector2 toPlayer = playerCenter - center;
                 float distance = toPlayer.Length();
-                foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
+                if (hasMeta)
                 {
-                    var meta = ArenaModeRun.EffectiveMeta(world, world.GetComponent<ArenaMetaProgressionComponent>(metaEntity)); // DAILY: no modules
                     pickup.MagnetRange = ArenaMetaModules.Resolve(meta, ArenaMetaStats.MagnetRange, pickup.MagnetRange);
                     if (meta.CampaignMagnetRanks > 0) pickup.MagnetRange = Math.Max(pickup.MagnetRange, 88f + meta.CampaignMagnetRanks * 35f);
                 }
+                pickup.MagnetRange += salvage; // SALVAGE (not written back)
                 if (distance < pickup.MagnetRange && distance > 1f)
                 {
                     position.Value += toPlayer / distance * pickup.MagnetSpeed * deltaTime;

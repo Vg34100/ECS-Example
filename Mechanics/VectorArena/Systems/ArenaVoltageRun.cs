@@ -146,7 +146,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool ranked = !IsUnranked(world) && !ArenaModeRun.IsPractice(world);
             int tier = ActiveTier(world);
             var mode = ArenaModeRun.Mode(world);
-            meta.LastRunReward = ranked ? ArenaVoltage.Ladder.ScaleReward(ArenaModeRun.ScaleCore(world, baseReward), tier) : 0;
+            meta.LastRunReward = ranked ? ArenaVoltage.Ladder.ScaleReward((int)MathF.Round(ArenaModeRun.ScaleCore(world, baseReward) * ArenaRoundUpgrades.CoreScale(world)), tier) : 0; // DIVIDEND cards
             if (ranked) Economy.Systems.CurrencyWallet.Earn(ref meta.Currency, meta.LastRunReward);
             foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {
