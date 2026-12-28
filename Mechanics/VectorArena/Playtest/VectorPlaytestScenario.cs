@@ -82,6 +82,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private ArenaLoadoutAbility? _ability;
         private float _every, _nextSpawn, _levelUpEvery, _nextLevelUp;
         private int _health, _wave;
+        // vr2-finale footage keys: loop:N, final:<kind>, finalhp:N, loopmods:<Mod>@N+..., secrethint
+        private int _loops = -1;
+        private ArenaBossKind? _final;
+        private float _finalHealth;
+        private bool _secretHint, _finalScaled;
+        private readonly List<(ArenaLoopModifier mod, int stacks)> _loopMods = new();
         private float _bossHealth;
         private readonly HashSet<int> _scaledBosses = new HashSet<int>();
         private ArenaGrazeMode? _graze;
@@ -167,6 +173,18 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     case "maxpool": scenario._maxPool = true; break; // every capped card the loadout can use at its cap (OVERCLOCK footage)
                     case "levelup": scenario._levelUpEvery = float.Parse(value, CultureInfo.InvariantCulture); break;
                     case "wave": scenario._wave = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "loop": scenario._loops = Math.Max(0, int.Parse(value, CultureInfo.InvariantCulture)); break;
+                    case "final": if (TryEnum(value, out ArenaBossKind finalKind) && ArenaFinaleRules.IsFinalBoss(finalKind)) scenario._final = finalKind; else scenario._problems.Add($"unknown final boss {value}"); break;
+                    case "finalhp": scenario._finalHealth = Math.Clamp(float.Parse(value, CultureInfo.InvariantCulture), .001f, 1f); break;
+                    case "secrethint": scenario._secretHint = true; break;
+                    case "loopmods":
+                        foreach (var item in value.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            var bits = item.Split('@');
+                            if (TryEnum(bits[0], out ArenaLoopModifier loopMod)) scenario._loopMods.Add((loopMod, bits.Length > 1 ? int.Parse(bits[1], CultureInfo.InvariantCulture) : 1));
+                            else scenario._problems.Add($"unknown loop modifier {bits[0]}");
+                        }
+                        break;
                     case "bosshp": scenario._bossHealth = Math.Clamp(float.Parse(value, CultureInfo.InvariantCulture), .001f, 1f); break;
                     case "tutorial": scenario.QueueTutorial = true; break;
                     case "graze":
@@ -441,11 +459,35 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     }
                 if (_sector > 0 && _wave <= 0) _wave = ArenaSectors.FirstWave(_sector - 1);
                 if (_sectorTour > 0f) { _nextSectorJump = time + _sectorTour; _tourSector = Math.Max(0, _sector - 1); }
-                if (_wave > 0)
+                int finaleWave = _wave;
+                if (_loops >= 0 || _final.HasValue || _secretHint || _loopMods.Count > 0)
+                {
+                    var finale = ArenaFinale.Ensure(world, out var finaleRun);
+                    if (_loops >= 0) finale.LoopsCompleted = _loops;
+                    if (_final.HasValue) finale.ForcedFinal = _final.Value;
+                    foreach (var (mod, count) in _loopMods)
+                        for (int i = 0; i < count; i++) finale.Stacks = ArenaLoopModifiers.AddStack(finale.Stacks, mod);
+                    int loopBase = finale.LoopsCompleted * ArenaFinaleRules.FinalWave;
+                    if (_secretHint && finaleWave <= 0)
+                    {
+                        // As if 28 waves of this loop were played without a repair capsule: the hint plays when wave 30 starts.
+                        finaleWave = loopBase + ArenaFinaleRules.HintWave - 1;
+                        finale.WavesPlayedThisLoop = ArenaFinaleRules.HintWave - 2;
+                    }
+                    else if (_final.HasValue && finaleWave <= 0) finaleWave = loopBase + ArenaFinaleRules.FinalWave;
+                    else if (_loops > 0 && finaleWave <= 0) finaleWave = loopBase + 1;
+                    finale.LastWaveSeen = finaleWave;
+                    finale.CapsulesAtLoopStart = ArenaFinale.CapsulesCollected(world);
+                    ArenaFinale.Write(world, finaleRun, finale);
+                    ArenaFinale.SyncRunLoop(world, finaleRun, finale.LoopsCompleted);
+                    yield return $"scenario finale: loops {finale.LoopsCompleted}, final {(_final?.ToString() ?? "rolled")}, mods {ArenaLoopModifiers.Summary(finale.Stacks)}";
+                }
+                if (finaleWave > 0)
                     foreach (var runEntity in world.Query<ArenaRunComponent>())
                     {
                         var run = world.GetComponent<ArenaRunComponent>(runEntity);
-                        run.Wave = _wave; run.SpawnRemaining = 0; run.BossSpawnedWave = -1;
+                        run.Wave = finaleWave; run.SpawnRemaining = 0; run.BossSpawnedWave = -1;
+                        if (finaleWave != _wave) run.Intermission = Math.Max(run.Intermission, 1f); // the boss system gets the wave before the run moves on
                         world.AddComponent(runEntity, run);
                     }
                 yield return "scenario applied";
@@ -503,6 +545,20 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         foreach (var link in world.Query<ECS_Base.Mechanics.Combat.Components.ShieldLinkComponent>().ToList())
                             if (world.GetComponent<ECS_Base.Mechanics.Combat.Components.ShieldLinkComponent>(link).OwnerId == boss.Id) world.RemoveEntity(link); // gone, not killed (no splits)
                 }
+            }
+            if (_finalHealth > 0f && !_finalScaled && ArenaFinale.TryGet(world, out _, out var finaleState) && finaleState.Stage == ArenaFinaleStage.Fighting && finaleState.FinalBossId > 0)
+            {
+                _finalScaled = true;
+                foreach (var part in world.Query<StatsComponent>().ToList())
+                {
+                    bool member = world.TryGetComponent<HealthPoolMemberComponent>(part, out var m) && m.OwnerId == finaleState.FinalBossId;
+                    if (!member && part.Id != finaleState.FinalBossId) continue;
+                    if (world.HasComponent<HealthPoolComponent>(part)) continue;
+                    var partStats = world.GetComponent<StatsComponent>(part);
+                    partStats.Health = Math.Max(1f, partStats.MaxHealth * _finalHealth);
+                    world.AddComponent(part, partStats);
+                }
+                yield return $"scenario final boss health x{_finalHealth:0.###}";
             }
             if (_bossHealth > 0f && _bossPhases <= 0)
                 foreach (var boss in world.Query<ArenaBossComponent, StatsComponent>().ToList())

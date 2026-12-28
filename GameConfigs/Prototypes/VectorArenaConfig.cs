@@ -81,6 +81,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             ECS_Base.Mechanics.VectorArena.Data.ArenaPacingProgress.UseGameSave(); // vector_pacing.json (vr2 unlock pacing)
             ECS_Base.Mechanics.VectorArena.Data.ArenaAchievementProgress.UseGameSave(); // vector_achievements.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaLeaderboards.UseGameSave(); // vector_leaderboards.json
+            ECS_Base.Mechanics.VectorArena.Data.ArenaFinaleProgress.UseGameSave(); // vector_finale.json (vr2-finale)
             // Run log (local only): one JSON-lines file per run in runs\ (tools/vector-runs.py reads them).
             ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetry.Settings = () => VectorSaveService.Settings;
@@ -128,6 +129,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             // Data-driven bosses (all five): recipes in ArenaBossRecipes, actions handled by ArenaBossPatternActions.
             systemManager.AddSystem(new BossPatternSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new PeriodicBossActionSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new ECS_Base.Mechanics.BulletPatterns.Systems.SpiralEmitterSystem(ECS_Base.Mechanics.VectorArena.Bosses.ArenaFinaleActions.SpawnPatternShot, ArenaEnemyAi.IsSuspended)); // vr2-finale spirals
             systemManager.AddSystem(new ConfusionZoneSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ProximityFuseSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new TimedLineAttackSystem(ArenaEnemyAi.IsSuspended,
@@ -149,7 +151,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ActionLockSystem());
             // VOLTAGE HOT SHOTS: enemy shot requests fly faster (1 outside the tier).
             systemManager.AddSystem(new ProjectileRequestSpeedScaleSystem(Faction.Enemy,
-                w => ArenaVoltageRun.Stat(w, ECS_Base.Mechanics.VectorArena.Data.ArenaVoltageStats.EnemyShotSpeed, 1f)));
+                w => ArenaVoltageRun.Stat(w, ECS_Base.Mechanics.VectorArena.Data.ArenaVoltageStats.EnemyShotSpeed, 1f) * ArenaFinale.EnemyShotSpeed(w))); // + OVERCLOCK loop modifier
             systemManager.AddSystem(new ArenaProjectileRequestSystem());
             systemManager.AddSystem(new ProtectionSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Stats.Systems.HealthDecaySystem(ArenaEnemyAi.IsSuspended)); // REWRITE allies wear out
@@ -183,9 +185,16 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new KnockbackSystem());
             systemManager.AddSystem(new ArenaProjectileWallCleanupSystem(arena));
             systemManager.AddSystem(new CollisionSystem());
+            // vr2-finale: FIREWALL walls push and burn, final boss bodies, parts ride their owners, the LOCKDOWN wrap.
+            systemManager.AddSystem(new ECS_Base.Mechanics.Hazards.Systems.AdvancingWallSystem(statsSystem, ArenaEnemyAi.IsSuspended,
+                (w, target, direction) => { if (w.HasComponent<PlayerComponent>(target)) { VectorAudioService.PlayHit(); ArenaImpactFeedback.PlayerHurt(w, target, direction); } }));
+            systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Bosses.ArenaFinaleBossSystem());
+            systemManager.AddSystem(new ECS_Base.Mechanics.BossParts.Systems.AttachedPartSystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new WrapAroundSystem(ArenaEnemyAi.IsSuspended));
             // Story sectors are walled, so confinement is off there, except inside a closing arena (THE THRONE).
             systemManager.AddSystem(new ShrinkingBoundsSystem(ArenaEnemyAi.IsSuspended));
-            systemManager.AddSystem(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? ShrinkingBoundsSystem.Current(world) : ArenaWorld.NavigationBounds(world)));
+            // Arcade follows a ShrinkingBounds too when one exists (vr2-finale: THE ARCHITECT's folding walls); Story keeps its rule.
+            systemManager.AddSystem(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? ShrinkingBoundsSystem.Current(world) : ShrinkingBoundsSystem.Current(world) ?? ArenaWorld.NavigationBounds(world)));
             systemManager.AddSystem(new CollapsingFloorSystem(ArenaEnemyAi.IsSuspended, // Story COLLAPSE
                 (w, walker, safe) => ECS_Base.Mechanics.VectorArena.Story.Missions.CollapseMission.OnFell(w, walker, safe, statsSystem),
                 (w, walker) => w.TryGetComponent<ArenaDashComponent>(walker, out var dash) && dash.IsDashing));
@@ -213,6 +222,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             // PROTOTYPE features (GRAZE / WRECKAGE): grazer sync and wreckage drops, before ArenaDeathSystem removes the dead.
             systemManager.AddSystem(new ArenaFeatureSystem());
             systemManager.AddSystem(new ArenaDeathSystem());
+            systemManager.AddSystem(new ArenaFinaleSystem()); // vr2-finale: final fight, RUN COMPLETE, CASH OUT / LOOP (after deaths resolve)
             // WRECKAGE stops enemy shots before ArenaCombatSystem checks them against the player.
             systemManager.AddSystem(new ECS_Base.Mechanics.Debris.Systems.DebrisSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots,
                 ArenaFeatures.OnShotBlocked, ArenaFeatures.OnPieceBroken));
@@ -237,7 +247,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaModeSystem()); // Arcade modes: BLITZ clock, BOSS RUSH banking / level-ups (after bosses and challenges)
             systemManager.AddSystem(new ArenaAchievementSystem()); // achievements: counters, checks against the saves, toasts (after modes)
             systemManager.AddSystem(new ArenaHealthDropSystem()); // HEALTH DROPS prototype (off by default): boss drop, capsules (after bosses)
+            systemManager.AddSystem(new ArenaLoopModifierSystem()); // vr2-finale loop modifiers on new enemies / capsules (after spawns and drops)
             systemManager.AddSystem(new ScaleWithHealthSystem());
+            systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Bosses.ArenaFinaleActionSystem()); // finale.* boss actions (before the shared adapter)
             systemManager.AddSystem(new ArenaBossActionRequestSystem());
             systemManager.AddSystem(new CampaignDialogueSystem());
             systemManager.AddSystem(new UplinkSystem());
@@ -264,11 +276,12 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaCameraSystem(arena, new Vector2(1280, 720)));
             systemManager.AddSystem(new CameraShakeSystem());
             var featurePresentation = new ArenaFeaturePresentationSystem(game.GraphicsDevice, cameraSystem); // PROTOTYPE features: wreckage, graze
+            var finaleArt = new ArenaFinaleWorldArt(game.GraphicsDevice); // vr2-finale: final boss bodies / walls on the floor
             var juicePresentation = new ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaJuicePresentationSystem(game.GraphicsDevice, cameraSystem, game.Content);
             systemManager.AddSystem(new ArenaVisualSystem(game.GraphicsDevice, cameraSystem, arena)
             {
                 // Floor: wreckage, then spawn markers and kill sparks (under shots and ships).
-                FloorLayer = (w, batch) => { featurePresentation.DrawFloor(w, batch); juicePresentation.DrawFloor(w, batch); }
+                FloorLayer = (w, batch) => { featurePresentation.DrawFloor(w, batch); finaleArt.DrawFloor(w, batch); juicePresentation.DrawFloor(w, batch); }
             });
             systemManager.AddSystem(new ArenaHookPresentationSystem(game.GraphicsDevice, cameraSystem)); // echoes, their meter, world popups
             systemManager.AddSystem(featurePresentation);
@@ -280,6 +293,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
             systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaRouteMapSystem(game.GraphicsDevice, cameraSystem, game.Content)); // round 2: ROUTE MAP (27), secret banner, faint rings
             systemManager.AddSystem(new ArenaHudSystem());
+            systemManager.AddSystem(new ArenaFinaleScreenSystem(game.GraphicsDevice, game.Content)); // vr2-finale banners, radio hint, RUN COMPLETE
             systemManager.AddSystem(new ArenaDebugSystem());
             systemManager.AddSystem(new ArenaRestartSystem(game));
             systemManager.AddSystem(telemetry); // run log: after every gameplay system, before the view sync
@@ -464,6 +478,12 @@ namespace ECS_Base.GameConfigs.Prototypes
             var upgradeMenu = world.CreateEntity();
             world.AddComponent(upgradeMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "LEVEL UP"));
             world.AddComponent(upgradeMenu, new ArenaUpgradeMenuComponent());
+            var finaleMenu = world.CreateEntity(); // vr2-finale: CASH OUT / LOOP and loop modifier cards
+            world.AddComponent(finaleMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "RUN COMPLETE") { Visible = false });
+            world.AddComponent(finaleMenu, new ArenaFinaleMenuComponent());
+            world.AddComponent(finaleMenu, new UIScreenComponent("finale"));
+            world.AddComponent(finaleMenu, new UISelectionCursorComponent(0));
+            world.AddComponent(finaleMenu, new UISelectionCommandComponent());
 
             var pauseMenu = world.CreateEntity();
             world.AddComponent(pauseMenu, new UISelectionMenuComponent(new Rectangle(0, 0, 1280, 720), "PAUSE") { UsePauseLayout = true, Visible = false });

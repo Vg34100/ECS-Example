@@ -45,10 +45,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             ArenaBossKind.Worm or ArenaBossKind.Insect => BossHive,
             ArenaBossKind.Brain or ArenaBossKind.Echo => BossMind,
             ArenaBossKind.Chorus => BossChorus,
+            ArenaBossKind.Architect or ArenaBossKind.Firewall or ArenaBossKind.PrismQueen => BossFinale, // vr2-finale
             _ => Boss,
         };
 
-        public static bool IsBossTrack(string track) => track == Boss || track == BossHive || track == BossMind || track == BossChorus;
+        public static bool IsBossTrack(string track) => track == Boss || track == BossHive || track == BossMind || track == BossChorus || track == BossFinale;
 
         /// <summary>Tracks that carry the 7 reactive layers (Arcade rotation and act themes).</summary>
         public static bool IsReactiveTrack(string track) => Array.IndexOf(ArcadeRotation, track) >= 0 || track == Act1 || track == Act2 || track == Act3
@@ -75,6 +76,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             LowLight => MusicKey.Of("D"),
             Fallout => MusicKey.Of("E"),
             Pressure => MusicKey.Of("Bb"),
+            BossFinale => MusicKey.Of("D"),
             _ => MusicKey.Of("A"),
         };
 
@@ -83,7 +85,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             Home => "STANDBY", Combat => "GRID RUN", Boss => "OVERSEER", Neon => "NEON DRIVE", Overclock => "OVERCLOCK", Redline => "REDLINE",
             Act1 => "FIRST LIGHT", Act2 => "DARK SECTOR", Act3 => "THE CHORUS", BossHive => "HIVE", BossMind => "MIND", BossChorus => "CHORUS",
-            LowLight => "LOW LIGHT", Fallout => "FALLOUT", Pressure => "PRESSURE",
+            LowLight => "LOW LIGHT", Fallout => "FALLOUT", Pressure => "PRESSURE", BossFinale => "THE LAST WAVE",
             _ => track?.ToUpperInvariant(),
         };
 

@@ -493,7 +493,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static void SettleFinishedRun(World world, ref ArenaMetaProgressionComponent meta)
         {
             if (!ArenaRunSystem.IsGameOver(world) || ArenaStorySystem.IsInStoryRun(world) || meta.RunRewarded) return;
-            if (ArenaVoltageRun.SettleRun(world, ref meta, CalculateRunReward(world)))
+            if (ArenaVoltageRun.SettleRun(world, ref meta, ArenaFinale.ApplyToReward(world, CalculateRunReward(world)))) // vr2-finale: loop CORE multiplier + completion CORE
             {
                 Save(meta);
                 ArenaArcadeProgress.Persist();

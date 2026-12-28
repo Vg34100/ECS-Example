@@ -33,8 +33,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
-                if (!ArenaBossRotation.HasBoss(run.Wave) || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
-                SpawnBoss(world, _arena, ArenaModeRun.BossForWave(world, run.Wave), ArenaHardMode.BossesHardAtWave(world, run.Wave)); // DAILY: the day's order
+                if (!(ArenaBossRotation.HasBoss(run.Wave) || ArenaFinale.IsFinalWave(world, run.Wave)) || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
+                // vr2-finale: the final wave spawns the run's final fight (random pool or the secret one); outside ARCADE/DAILY
+                // the registered final kind spawns as a plain boss.
+                if (!ArenaFinale.TrySpawnFinal(world, _arena, run.Wave))
+                    SpawnBoss(world, _arena, ArenaModeRun.BossForWave(world, run.Wave), ArenaHardMode.BossesHardAtWave(world, run.Wave)); // DAILY: the day's order
                 run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
@@ -82,7 +85,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     run.HardLoopReached = true;
                     // Announced only at the real end of loop 1 (a dev warp straight to a loop-2 wave just enters it).
-                    if (run.BossSpawnedWave == LoopWaves) run.HardLoopBannerRemaining = HardLoopBannerSeconds;
+                    // vr2-finale: after the final fight the finale's own LOOP banner says it (no HARD MODE banner over RUN COMPLETE).
+                    if (run.BossSpawnedWave == LoopWaves && ArenaFinale.LoopsCompleted(world) == 0) run.HardLoopBannerRemaining = HardLoopBannerSeconds;
                     changed = true;
                 }
                 else if (run.HardLoopBannerRemaining > 0f)
@@ -133,6 +137,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaBossKind.Brain: SpawnFalseMind(world, arena, hard); break;
                 case ArenaBossKind.Chorus: SpawnChorus(world, arena, hard); break;
                 case ArenaBossKind.Echo: ArenaArcadeEcho.Spawn(world, arena, hard); break;
+                case ArenaBossKind.Architect:
+                case ArenaBossKind.Firewall:
+                case ArenaBossKind.PrismQueen: ArenaFinaleBosses.Spawn(world, arena, kind, hard ? 1 : 0, false); break; // vr2-finale (sandbox / warp)
                 default: SpawnPatternBoss(world, arena, kind, hard); break;
             }
             if (hard && ArenaHardMode.CreditsHardKills(world))

@@ -20,7 +20,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static readonly ArenaBossKind[] Rotation = { ArenaBossKind.Eye, ArenaBossKind.Worm, ArenaBossKind.Brain, ArenaBossKind.King, ArenaBossKind.Insect, ArenaBossKind.Echo, ArenaBossKind.Chorus };
 
         /// <summary>The Arcade final boss (null = none registered: the final wave has no boss). Set by the finale code.</summary>
-        public static ArenaBossKind? FinalBoss { get; private set; }
+        public static ArenaBossKind? FinalBoss { get; private set; } = ArenaBossKind.Architect; // vr2-finale: the final wave's slot; ArenaFinale.PickFinal picks the run's real final boss (pool or secret)
 
         /// <summary>Hook for the finale: the boss <paramref name="kind"/> closes every loop on <see cref="FinalWave"/>
         /// (ArenaBossSystem.SpawnBoss must know how to spawn it). Null unregisters.</summary>

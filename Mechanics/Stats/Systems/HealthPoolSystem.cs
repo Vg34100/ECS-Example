@@ -26,6 +26,12 @@ namespace ECS_Base.Mechanics.Stats.Systems
                     maximum += stats.MaxHealth;
                 }
                 var ownerStats = world.GetComponent<StatsComponent>(owner);
+                if (world.TryGetComponent<HealthPoolKeepsMaximumComponent>(owner, out var keeps))
+                {
+                    keeps.Maximum = Math.Max(keeps.Maximum, maximum);
+                    world.AddComponent(owner, keeps);
+                    maximum = keeps.Maximum;
+                }
                 ownerStats.MaxHealth = Math.Max(1f, maximum);
                 ownerStats.Health = total;
                 ownerStats.IsDead = total <= 0f;

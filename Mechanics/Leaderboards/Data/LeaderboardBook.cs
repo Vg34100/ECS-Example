@@ -14,6 +14,8 @@ namespace ECS_Base.Mechanics.Leaderboards.Data
         public int Score { get; set; }
         public int Date { get; set; }
         public int Wave { get; set; }
+        /// <summary>Loops completed in the run (0 = none; older files without it load as 0).</summary>
+        public int Loops { get; set; }
         public string Tag { get; set; } = "";
         public int Seconds { get; set; }
         public int Seed { get; set; }

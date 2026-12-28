@@ -170,7 +170,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             foreach (var entity in world.Query<UITextComponent, ArenaHudModeTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);
-                text.Text = arcadeHud ? RunModeTag(world) : string.Empty;
+                text.Text = arcadeHud ? ArenaFinale.LoopTag(world, RunModeTag(world)) : string.Empty; // vr2-finale: "LOOP 2" once a final boss is beaten
                 var runMode = ArenaModeRun.Current(world);
                 text.Color = runMode.Mode == ArenaMode.Arcade ? new Color(255, 110, 104) : runMode.Accent; // HARD MODE red; a mode's own colour
                 world.AddComponent(entity, text);
@@ -306,7 +306,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 world.AddComponent(entity, text);
             }
             // The mode tag (HARD MODE / VOLTAGE) sits where the boss name goes: while a boss is up it joins the boss tag line.
-            string modeTag = bossShown && !storyRun ? RunModeTag(world) : string.Empty;
+            string modeTag = bossShown && !storyRun ? ArenaFinale.BossTag(world, RunModeTag(world)) : string.Empty; // vr2-finale: FINAL FIGHT
             foreach (var entity in world.Query<UITextComponent, ArenaBossTagTextComponent>())
             {
                 var text = world.GetComponent<UITextComponent>(entity);

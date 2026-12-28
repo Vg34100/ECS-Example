@@ -99,6 +99,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private bool _storyStarted;
         private int _storyStep;
 
+        private readonly bool _finaleCashOut;
+        private int _finaleStep;
+
         public VectorPlaytestBot(string name, string scenario = "")
         {
             _scenario = VectorPlaytestScenario.Parse(scenario);
@@ -106,6 +109,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             string lower = (name ?? "").ToLowerInvariant();
             _reckless = lower == "reckless" || lower == "dashdemo-reckless";
             _offers = lower == "offers";
+            _finaleCashOut = lower == "cashout"; // vr2-finale: CASH OUT on the finish line (every other bot LOOPs)
             _dashDemo = lower.StartsWith("dashdemo");
             _hardMode = lower.StartsWith("hardboss-");
             int dash = lower.IndexOf("boss-", StringComparison.Ordinal);
@@ -605,6 +609,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             string state = ArenaMetaSystem.IsHomeOpen(world) ? "home"
                 : ArenaProgressionSystem.IsUpgradeOpen(world) ? "upgrade"
                 : ArenaRunSystem.IsGameOver(world) ? "game over"
+                : ArenaFinale.IsModalOpen(world) ? "finale"
                 : ArenaPauseSystem.IsPaused(world) ? "paused"
                 : "playing";
             if (state != _lastState) { Log(world, time, $"state: {state}"); _lastState = state; _offerStep = 0; }
@@ -709,6 +714,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         input.Tap(Keys.Enter);
                         _nextMenuAction = time + .8f;
                         break;
+                    case "finale":
+                    {
+                        // RUN COMPLETE: continue; CASH OUT / LOOP: move to LOOP (or stay on CASH OUT); modifier: move once, then pick.
+                        ArenaFinale.TryGet(world, out _, out var finale);
+                        if (finale.Stage == ArenaFinaleStage.Choice && !_finaleCashOut && finale.Selection == 0) { input.Tap(Keys.Right); Log(world, time, "finale: LOOP"); }
+                        else if (finale.Stage == ArenaFinaleStage.Pick && _finaleStep++ % 2 == 0) { input.Tap(Keys.Right); Log(world, time, "finale: browsing modifiers"); }
+                        else { input.Tap(Keys.Enter); Log(world, time, $"finale: confirm on {finale.Stage}"); }
+                        _nextMenuAction = time + 1.6f;
+                        break;
+                    }
                     case "paused":
                         input.Tap(Keys.Escape);
                         _nextMenuAction = time + 1f;

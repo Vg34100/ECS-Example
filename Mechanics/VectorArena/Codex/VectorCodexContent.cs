@@ -313,6 +313,9 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             VectorCodexBoss.Insect => ArenaBossRecipes.Insect(hard),
             VectorCodexBoss.Echo => ArenaBossRecipes.Echo(),
             VectorCodexBoss.Chorus => ArenaBossRecipes.Chorus(hard),
+            VectorCodexBoss.Architect => ArenaFinaleRecipes.Architect(hard ? 1 : 0),
+            VectorCodexBoss.Firewall => ArenaFinaleRecipes.Firewall(hard ? 1 : 0),
+            VectorCodexBoss.PrismQueen => ArenaFinaleRecipes.PrismQueen(hard ? 1 : 0),
             _ => null,
         };
 
@@ -328,6 +331,9 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             VectorCodexBoss.King => ArenaBossKind.King,
             VectorCodexBoss.Insect => ArenaBossKind.Insect,
             VectorCodexBoss.Chorus => ArenaBossKind.Chorus,
+            VectorCodexBoss.Architect => ArenaBossKind.Architect,
+            VectorCodexBoss.Firewall => ArenaBossKind.Firewall,
+            VectorCodexBoss.PrismQueen => ArenaBossKind.PrismQueen,
             _ => null,
         };
 
@@ -354,6 +360,8 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
         {
             var parts = new List<string>();
             var kind = Kind(boss);
+            if (kind != null && ArenaFinaleRules.IsFinalBoss(kind.Value))
+                parts.Add(kind.Value == ArenaFinaleRules.SecretBoss ? "ARCADE SECRET FINAL" : $"ARCADE WAVE {ArenaFinaleRules.FinalWave} (FINAL)");
             if (kind != null && ArenaBossSystem.IsInArcadeRotation(kind.Value)) parts.Add($"ARCADE WAVE {ArenaBossSystem.WaveForBoss(kind.Value)} (HARD {ArenaBossSystem.WaveForBoss(kind.Value, 1)})");
             var campaign = StoryProgress.Campaign;
             for (int i = 0; i < campaign.Count; i++)
@@ -384,6 +392,15 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             [VectorCodexBoss.Chorus] = ("A white core in a turning ring of fragments. The core is shielded while any fragment lives.",
                 "More fragments in the ring and in the split.",
                 "Break fragments to open the core. In CHOIR, use the gap in each shockwave ring."),
+            [VectorCodexBoss.Architect] = ("A giant wireframe rising behind the arena: two hands, an eye and a core, each with its own hull.",
+                "Each loop: a third hand, a spiral for the eye, more spiral arms.",
+                "Kill the hands first. A severed hand crawls for a few seconds: REWRITE it and it fights for you."),
+            [VectorCodexBoss.Firewall] = ("A wall of code that pushes in from the edge, with two eyes, a mouth and turrets set into it.",
+                "Each loop: a faster wall and more spit, the second wall early, a third eye.",
+                "Stay off the wall: it burns. Beams are marked before they fire; the mouth spits Chasers."),
+            [VectorCodexBoss.PrismQueen] = ("A bright queen of rainbow spirals, converging lances and lane dashes.",
+                "Each loop: more spiral arms, more lances, longer dash chains.",
+                "Every lance and dash lane is marked first. Keep moving across the spirals, not along them."),
         };
 
         private static string PhaseText(VectorCodexBoss boss, BossPatternPhase phase, bool hard) => (boss, phase.Name) switch
@@ -402,6 +419,16 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             (VectorCodexBoss.Chorus, ArenaBossRecipes.ChorusRingPhase) => $"{N(phase.EnterMagnitude)} fragments take turns dashing at you. To {N(phase.ExitBelowHealth * 100f)}%.",
             (VectorCodexBoss.Chorus, ArenaBossRecipes.ChorusSplitPhase) => $"{N(phase.EnterMagnitude)} heavy fragments chase and split. To {N(phase.ExitBelowHealth * 100f)}%.",
             (VectorCodexBoss.Chorus, ArenaBossRecipes.ChorusChoirPhase) => "Unshielded: ghost blinks and gapped shockwaves.",
+            (VectorCodexBoss.Architect, "RISE") => "Rises behind the arena; nothing can be hurt yet.",
+            (VectorCodexBoss.Architect, ArenaFinaleRecipes.ArchHandsPhase) => "Hands slam where you stand (the spot is marked) and sweep beams. Until both hands are gone.",
+            (VectorCodexBoss.Architect, ArenaFinaleRecipes.ArchEyePhase) => "The eye opens: rings, aimed fans, a spiral and Seekers.",
+            (VectorCodexBoss.Architect, ArenaFinaleRecipes.ArchCorePhase) => "Core exposed: spirals and a beam cross while the walls fold in.",
+            (VectorCodexBoss.Firewall, ArenaFinaleRecipes.FwAdvancePhase) => $"The wall advances; the eyes fire marked beams. To {N(phase.ExitBelowHealth * 100f)}%.",
+            (VectorCodexBoss.Firewall, ArenaFinaleRecipes.FwBreachPhase) => $"Faster wall, fresh turrets, double beams. To {N(phase.ExitBelowHealth * 100f)}%.",
+            (VectorCodexBoss.Firewall, ArenaFinaleRecipes.FwLockdownPhase) => "A second wall from the other side; the arena wraps top to bottom.",
+            (VectorCodexBoss.PrismQueen, ArenaFinaleRecipes.PqDawnPhase) => $"Rainbow spiral, converging lances, a lane dash. To {N(phase.ExitBelowHealth * 100f)}%.",
+            (VectorCodexBoss.PrismQueen, ArenaFinaleRecipes.PqNoonPhase) => $"Faster spirals, prism bursts and a lance grid. To {N(phase.ExitBelowHealth * 100f)}%.",
+            (VectorCodexBoss.PrismQueen, ArenaFinaleRecipes.PqDuskPhase) => "Counter-turning spirals and dash chains that leave lances.",
             _ => string.Empty,
         };
 
@@ -435,15 +462,19 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
                 {
                     Entry = Entry(id, VectorCodexIds.Bosses, name),
                     Shape = BossShape(boss), Color = BossColor(boss),
-                    LockedKicker = "BOSS", LockedHint = "Not fought yet. It is logged the first time it appears.",
+                    LockedKicker = "BOSS",
+                    LockedHint = Kind(boss) is ArenaBossKind secretKind && secretKind == ArenaFinaleRules.SecretBoss ? ArenaFinaleRules.SecretCodexHint
+                        : "Not fought yet. It is logged the first time it appears.",
                     Describe = context =>
                     {
                         var text = BossText[captured];
                         var kind = Kind(captured);
                         float speed = captured == VectorCodexBoss.Echo ? 175f : ArenaBossArchetypes.Boss(kind.Value).Speed;
                         var phases = BossPhases(captured);
-                        var lines = phases.Concat(new[] { new UICodexStat("HARD MODE", text.Hard) }).ToArray();
-                        var badges = captured == VectorCodexBoss.Chorus ? new[] { "FINAL" } : captured == VectorCodexBoss.Echo ? new[] { "STORY" } : Array.Empty<string>();
+                        bool finale = kind.HasValue && ArenaFinaleRules.IsFinalBoss(kind.Value);
+                        var lines = phases.Concat(new[] { new UICodexStat(finale ? "LOOPS" : "HARD MODE", text.Hard) }).ToArray();
+                        var badges = captured == VectorCodexBoss.Chorus ? new[] { "FINAL" } : captured == VectorCodexBoss.Echo ? new[] { "STORY" }
+                            : finale ? (kind.Value == ArenaFinaleRules.SecretBoss ? new[] { "FINAL", "SECRET" } : new[] { "FINAL" }) : Array.Empty<string>();
                         return new UICodexDetail
                         {
                             Kicker = "BOSS  " + BossWhere(captured), Name = name, Summary = text.Summary, Tip = text.Tip, Badges = badges,

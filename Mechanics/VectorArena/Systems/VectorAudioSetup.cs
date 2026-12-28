@@ -20,6 +20,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var player = ArenaMusicSystem.Player;
             player.AddLazy(VectorMusicTracks.Extra);
             player.AddLazy(VectorMusicTracks.Sectors); // vr2 sector tracks
+            player.AddLazy(VectorMusicTracks.Finale); // vr2-finale: THE LAST WAVE
             ArenaMusicSystem.Readiness = player.HasTrack;
             ArenaMusicSystem.Prefetch = player.Prefetch;
             var jingles = new JinglePlayer(VectorMusicTracks.Jingles, VectorMusicTracks.JingleBaseKey);
