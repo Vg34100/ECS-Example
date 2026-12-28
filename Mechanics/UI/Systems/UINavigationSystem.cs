@@ -31,7 +31,14 @@ namespace ECS_Base.Mechanics.UI.Systems
             foreach (var entity in world.Query<UIScreenComponent, UISelectionCursorComponent, UISelectionCommandComponent>())
             {
                 var screen = world.GetComponent<UIScreenComponent>(entity);
-                if (!screen.Visible) continue;
+                if (!screen.Visible)
+                {
+                    // A hidden screen keeps no command: the press that closed it (LAUNCH) used to wait here and fire
+                    // again the moment the screen reopened by itself (a Story debrief skipped in one frame).
+                    var stale = world.GetComponent<UISelectionCommandComponent>(entity);
+                    if (HasAny(stale)) { stale.Clear(); world.AddComponent(entity, stale); }
+                    continue;
+                }
                 var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                 var command = world.GetComponent<UISelectionCommandComponent>(entity);
                 command.Clear();
@@ -55,6 +62,9 @@ namespace ECS_Base.Mechanics.UI.Systems
             _previousKeyboard = keyboard;
             _previousGamePad = gamePad;
         }
+
+        private static bool HasAny(UISelectionCommandComponent c) =>
+            c.Up || c.Down || c.Left || c.Right || c.Previous || c.Next || c.Confirm || c.Cancel || c.PagePrevious || c.PageNext || c.Consumed;
 
         private static bool Pressed(KeyboardState current, KeyboardState previous, Keys key) => current.IsKeyDown(key) && previous.IsKeyUp(key);
         private static bool Pressed(ButtonState current, ButtonState previous) => current == ButtonState.Pressed && previous == ButtonState.Released;

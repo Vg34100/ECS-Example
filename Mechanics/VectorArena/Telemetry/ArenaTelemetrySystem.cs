@@ -12,6 +12,8 @@ using ECS_Base.Mechanics.VectorArena.Bosses;
 using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.VectorArena.Data;
 using ECS_Base.Mechanics.VectorArena.Story;
+using ECS_Base.Mechanics.VectorArena.Story.Components;
+using ECS_Base.Mechanics.VectorArena.Story.Missions;
 using ECS_Base.Mechanics.VectorArena.Systems;
 
 namespace ECS_Base.Mechanics.VectorArena.Telemetry
@@ -54,6 +56,15 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
 
         private struct BossTrack { public string Kind; public float Start, PhaseStart; public int Phase; }
 
+        // Story attempt state (vr3-flow).
+        private int _attempt, _lives = -1, _shipsLost, _alliesLost, _rewritesDone;
+        private string _objectiveTitle;
+        private readonly HashSet<string> _objectiveDone = new();
+        private float _objectiveTimer;
+        private string _secretBanner = "";
+        /// <summary>Attempts per mission id in this session (retries count up; the world lives for the whole Story session).</summary>
+        private readonly Dictionary<string, int> _missionAttempts = new();
+
         /// <param name="store">Where runs go (tests pass their own); null = <see cref="ArenaTelemetry.Store"/>.</param>
         public ArenaTelemetrySystem(IRunLogStore store = null) { _storeOverride = store; }
 
@@ -65,9 +76,12 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
 
         public void Update(World world, float deltaTime)
         {
-            bool live = IsLive(world, out bool story, out bool over);
+            bool live = IsLive(world, out bool story, out bool over, out int attempt);
+            // Story: one log per mission attempt. A retry starts a new attempt in the same frame the FAILED screen closes,
+            // so the attempt number (not a gap in "live") says a new log is due.
+            if (_phase == Phase.Live && _story && story && attempt != _attempt) Finish(world, "restart");
+            if (_phase == Phase.Ended && (!live || (story && attempt != _attempt))) _phase = Phase.Idle;
             if (_phase == Phase.Idle && live && !over) Begin(world, story);
-            if (_phase == Phase.Ended && !live) _phase = Phase.Idle;
             if (_phase != Phase.Live) return;
 
             if (!ArenaPauseSystem.IsPaused(world) && !ArenaProgressionSystem.IsUpgradeOpen(world)) _time += deltaTime;
@@ -76,6 +90,7 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
             if (!_story) TrackWave(world);
             TrackLevelUp(world);
             TrackBosses(world);
+            if (_story) TrackStory(world, deltaTime);
 
             if (!live || over || EndReason(world) != null)
             {
@@ -130,13 +145,18 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
 
         // ---- run lifetime ----
 
-        private static bool IsLive(World world, out bool story, out bool over)
+        private static bool IsLive(World world, out bool story, out bool over, out int attempt)
         {
-            story = false; over = false;
+            story = false; over = false; attempt = 0;
             foreach (var entity in world.Query<ArenaStoryComponent>())
             {
                 var s = world.GetComponent<ArenaStoryComponent>(entity);
-                if (s.InRun) { story = true; over = s.Failed; return true; }
+                if (!s.InRun) continue;
+                // In Story but not flying a mission (route map, briefing, loadout, debrief): nothing to log. InRun alone is
+                // true from the moment Story opens, which used to start the log on the mission list with the Arcade kit
+                // and never let it end between missions (only the first mission of a session was logged).
+                story = true; over = s.Failed; attempt = s.Attempt;
+                return s.Active || s.Failed || s.DebriefRemaining > 0f;
             }
             if (ArenaMetaSystem.IsHomeOpen(world)) return false;
             foreach (var entity in world.Query<ArenaRunComponent>())
@@ -175,6 +195,7 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
             _health = -1f; _channelTarget = -1; _allies = 0; _lastHitSource = "";
             _hitsThisWave = _hitsTotal = 0; _damageThisWave = _damageTotal = 0f;
             _killsByRole.Clear(); _killsBySource.Clear(); _damageBySource.Clear(); _runKillsBySource.Clear(); _runDamageBySource.Clear(); _bosses.Clear();
+            _attempt = 0; _lives = -1; _shipsLost = 0; _alliesLost = 0; _rewritesDone = 0; _objectiveTitle = null; _objectiveDone.Clear(); _objectiveTimer = 0f; _secretBanner = "";
             ReadChannel(world, out _channelCompletions, out _channelCancels, out _channelRejections, out _);
 
             var e = _log.Event("run_start", 0f).Int("v", ArenaTelemetry.Version)
@@ -183,9 +204,16 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
             if (story)
             {
                 var mission = ArenaStorySystem.CurrentMission(world);
-                int index = 0, route = 0;
-                foreach (var entity in world.Query<ArenaStoryComponent>()) { var s = world.GetComponent<ArenaStoryComponent>(entity); index = s.Mission; route = s.Route; }
-                e.Str("mode", "Story").Int("mission", index + 1).Str("missionId", mission?.Id ?? "").Str("missionName", mission?.Name ?? "").Int("route", route);
+                ArenaStorySystem.TryGetStory(world, out var storyEntity, out var s);
+                _attempt = s.Attempt;
+                string id = mission?.Id ?? "";
+                _missionAttempts[id] = _missionAttempts.TryGetValue(id, out int tries) ? tries + 1 : 1;
+                bool expert = storyEntity != null && world.TryGetComponent<StoryMedalRunComponent>(storyEntity, out var medalRun) && medalRun.Expert;
+                e.Str("mode", "Story").Int("mission", s.Mission + 1).Str("missionId", id).Str("missionName", mission?.Name ?? "").Int("route", s.Route)
+                    .Str("act", mission != null ? StoryCampaign.Roman(mission.Act) : "")
+                    .Num("par", StoryMedals.ParSeconds(mission, expert)).Int("lives", mission?.Lives ?? 0)
+                    .Int("attempt", _missionAttempts[id]).Bool("replay", s.Replay).Bool("expert", expert)
+                    .Int("hullFw", s.ShipHullLevel).Int("primaryFw", s.PrimaryFirmwareLevel).Int("abilityFw", s.AbilityFirmwareLevel).Int("attachment", s.EquippedAttachment);
             }
             else
             {
@@ -241,13 +269,15 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
         {
             if (!_story) CloseWave(world, false);
             var e = _log.Event("run_end", _time, force: true).Str("result", result).Int("wave", _wave);
-            foreach (var entity in world.Query<ArenaRunComponent>())
-            {
-                var run = world.GetComponent<ArenaRunComponent>(entity);
-                e.Int("score", run.Score).Int("kills", run.Kills).Num("runClock", run.ElapsedTime);
-                break;
-            }
-            if (result == "death" || result == "failed") e.Str("killer", _lastHitSource);
+            if (_story) WriteStoryEnd(world, e, result);
+            else
+                foreach (var entity in world.Query<ArenaRunComponent>())
+                {
+                    var run = world.GetComponent<ArenaRunComponent>(entity);
+                    e.Int("score", run.Score).Int("kills", run.Kills).Num("runClock", run.ElapsedTime);
+                    break;
+                }
+            if (result == "death" || result == "failed" || result == "restart") e.Str("killer", _lastHitSource);
             e.Int("hits", _hitsTotal).Num("damageTaken", _damageTotal);
             if (ArenaWorld.TryGetPlayer(world, out var player, out _))
             {
@@ -286,11 +316,31 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
         private void TrackPlayer(World world)
         {
             if (!ArenaWorld.TryGetPlayer(world, out var player, out _)) return;
+            if (_story && world.TryGetComponent<StoryPlayerStateComponent>(player, out var ships))
+            {
+                // A ship lost: the Story puts the player back at the checkpoint with full health (not a heal).
+                if (_lives >= 0 && ships.Lives < _lives)
+                {
+                    _shipsLost += _lives - ships.Lives;
+                    _log.Event("ship_lost", _time).Int("left", ships.Lives).Str("killer", _lastHitSource).End();
+                    if (world.TryGetComponent<StatsComponent>(player, out var respawned)) _health = respawned.Health;
+                }
+                _lives = ships.Lives;
+            }
             if (world.TryGetComponent<StatsComponent>(player, out var stats))
             {
                 if (_health < 0f) { _health = stats.Health; _maxHealth = stats.MaxHealth; }
                 else if (stats.Health > _health + .001f)
                     _log.Event("heal", _time).Num("amt", stats.Health - _health).Num("hp", stats.Health).End();
+                else if (stats.Health < _health - .001f)
+                {
+                    // Health lost outside StatsSystem (Story hazards that write the health directly): still a hit.
+                    float amount = _health - stats.Health;
+                    _lastHitSource = "Hazard";
+                    _hitsThisWave++; _hitsTotal++;
+                    _damageThisWave += amount; _damageTotal += amount;
+                    _log.Event("hit", _time).Str("src", "Hazard").Num("dmg", amount).Num("hp", Math.Max(0f, stats.Health)).Int("wave", _wave).End();
+                }
                 _health = stats.Health;
                 _maxHealth = stats.MaxHealth;
             }
@@ -298,12 +348,13 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
             ReadChannel(world, out int done, out int cancels, out int rejects, out int target);
             if (target >= 0 && target != _channelTarget)
                 _log.Event("rewrite_start", _time).Str("target", TargetName(world, target)).End();
+            if (done > _channelCompletions) _rewritesDone += done - _channelCompletions;
             if (done > _channelCompletions) _log.Event("rewrite_done", _time).Str("target", TargetName(world, _channelTarget >= 0 ? _channelTarget : target)).Int("allies", CountAllies(world)).End();
             if (cancels > _channelCancels) _log.Event("rewrite_cancel", _time).End();
             if (rejects > _channelRejections) _log.Event("rewrite_reject", _time).End();
             _channelCompletions = done; _channelCancels = cancels; _channelRejections = rejects; _channelTarget = target;
             int allies = CountAllies(world);
-            if (allies < _allies) _log.Event("ally_lost", _time).Int("allies", allies).End();
+            if (allies < _allies) { _alliesLost += _allies - allies; _log.Event("ally_lost", _time).Int("allies", allies).End(); }
             _allies = allies;
         }
 
@@ -453,6 +504,72 @@ namespace ECS_Base.Mechanics.VectorArena.Telemetry
                 _bosses.Remove(id);
             }
             _bossScratch.Clear();
+        }
+
+        /// <summary>Story: objective changes (title, items ticked), and the hidden objective's banner (route secret).</summary>
+        private void TrackStory(World world, float deltaTime)
+        {
+            var secret = StorySecrets.Run(world);
+            string banner = secret.BannerRemaining > 0f ? (secret.BannerKicker ?? "") + "|" + (secret.BannerTitle ?? "") : "";
+            if (banner.Length > 0 && banner != _secretBanner)
+                _log.Event("secret", _time).Str("kicker", secret.BannerKicker ?? "").Str("title", secret.BannerTitle ?? "").End();
+            _secretBanner = banner;
+
+            // The objective is rebuilt by the script on demand: a few times a second is plenty for a log.
+            _objectiveTimer -= deltaTime;
+            if (_objectiveTimer > 0f) return;
+            _objectiveTimer = .25f;
+            var mission = ArenaStorySystem.CurrentMission(world);
+            if (mission?.Script == null || !ArenaStorySystem.TryGetStory(world, out _, out var story) || !story.Active || story.DebriefRemaining > 0f) return;
+            MissionObjective objective;
+            try { objective = mission.Script.Objective(world, story); }
+            catch (Exception) { return; } // a log must never break play
+            if (objective == null) return;
+            if (objective.Title != _objectiveTitle)
+            {
+                _log.Event("objective", _time).Str("title", objective.Title).End();
+                _objectiveTitle = objective.Title;
+            }
+            foreach (var item in objective.Items)
+                if (item.Done && _objectiveDone.Add(objective.Title + "|" + item.Label))
+                    _log.Event("objective_done", _time).Str("title", objective.Title).Str("item", item.Label ?? "").Str("value", item.Value ?? "").End();
+        }
+
+        /// <summary>Story run_end fields: time vs par, kills, ships, rewrites, medals, the opened route.</summary>
+        private void WriteStoryEnd(World world, RunLog e, string result)
+        {
+            var mission = ArenaStorySystem.CurrentMission(world);
+            ArenaStorySystem.TryGetStory(world, out var storyEntity, out var story);
+            int kills = 0;
+            foreach (var entity in world.Query<ArenaRunComponent>()) { kills = world.GetComponent<ArenaRunComponent>(entity).Kills - story.KillsAtStart; break; }
+            bool complete = result == "complete";
+            // Out of ships: the last one goes down without a respawn (a mission rule can fail the attempt too).
+            bool lastShipDown = result == "failed" && ArenaWorld.TryGetPlayer(world, out var pilot, out _) &&
+                world.TryGetComponent<StatsComponent>(pilot, out var pilotStats) && pilotStats.Health <= 0f;
+            float seconds = complete ? story.LastMissionTime : story.Elapsed;
+            StoryMedalRunComponent medalRun = default;
+            bool hasMedals = storyEntity != null && world.TryGetComponent(storyEntity, out medalRun);
+            int score = complete && hasMedals && medalRun.Settled ? medalRun.Result.Score
+                : complete ? StoryScore.Compute(story.LastMissionKills, story.Rewrites, story.LastMissionTime, StoryMedals.ParSeconds(mission, medalRun.Expert), story.LastMissionShipsLeft) : 0;
+            e.Int("score", score).Int("kills", Math.Max(0, kills)).Num("runClock", seconds)
+                .Num("time", seconds).Num("par", StoryMedals.ParSeconds(mission, medalRun.Expert))
+                .Int("shipsLost", lastShipDown ? _shipsLost + 1 : _shipsLost).Int("shipsLeft", lastShipDown ? 0 : Math.Max(0, _lives))
+                .Int("rewrites", story.Rewrites).Int("rewriteChannels", _rewritesDone).Int("alliesLost", _alliesLost)
+                .Int("captives", story.CaptivesFreed).Int("takenBack", story.TakenBack);
+            e.Arr("medals");
+            if (complete && hasMedals && medalRun.Settled)
+                foreach (var medal in StoryMedals.All)
+                    if ((medalRun.Result.Earned & medal) != 0) e.Item(medal.ToString());
+            e.EndArr();
+            e.Arr("newMedals");
+            if (complete && hasMedals && medalRun.Settled)
+                foreach (var medal in StoryMedals.All)
+                    if ((medalRun.Result.New & medal) != 0) e.Item(medal.ToString());
+            e.EndArr();
+            if (complete && story.LastRouteOpened >= 0 && StoryProgress.Campaign.IsValidIndex(story.LastRouteOpened))
+                e.Str("routeOpened", StoryProgress.Campaign[story.LastRouteOpened].Id);
+            if (complete) e.Bool("firstClear", story.LastWasFirstClear).Int("sp", story.LastMissionEarnedSP);
+            if (_objectiveTitle != null) e.Str("objective", _objectiveTitle);
         }
 
         private static void Add(Dictionary<string, int> map, string key, int amount) =>

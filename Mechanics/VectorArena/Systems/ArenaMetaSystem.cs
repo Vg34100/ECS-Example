@@ -44,6 +44,16 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>First visible card row on the Unit Printer (the grid scrolls once a tab has more than four rows).</summary>
         private static int _printerFirstRow = 0;
         private MouseState _previousMouse;
+        private UIOpenInputGuard _inputGuard;
+        /// <summary>Front end opened by gameplay (mission end / failed / game over): frames before it takes input (0.5 s).</summary>
+        internal const int OpenGuardFrames = 30;
+        /// <summary>A Story flow screen replaced another (debrief, cards, briefing, loadout): frames before it takes input.</summary>
+        internal const int ChangeGuardFrames = 15;
+
+        /// <summary>Screens of the Story's between-missions flow: a fresh press is needed on each, never one mashed for the last.</summary>
+        private static bool GuardsScreenChange(int screen, bool isStory) =>
+            screen == ArenaStorySystem.BriefingScreen || screen == ArenaStorySystem.FailedScreen || screen == ArenaStorySystem.DebriefScreen ||
+            screen == ArenaStorySystem.CardScreen || (isStory && screen == 1);
         private KeyboardState _previousKeyboard;
         private readonly Action _requestExit;
         private readonly Action<bool> _setFullscreen;
@@ -87,17 +97,27 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ArenaAchievementProgress.Prepare(); // achievements (vector_achievements.json): what older saves prove, unlocked silently
                     StoryMedalRewards.ApplyEarned(); // medal rewards (vector_medals.json): the ship / route a medal total has reached
                 }
+                // vr3-flow: a front end that opened by itself (mission end, mission failed, game over) or a Story flow screen
+                // (debrief, cards, briefing, loadout) takes no input for a moment, and a button held from play never clicks.
+                bool pointerDown = mouse.LeftButton == ButtonState.Pressed;
+                bool accepting = _inputGuard.Update(meta.HomeOpen, meta.FrontEndScreen, pointerDown, OpenGuardFrames,
+                    GuardsScreenChange(meta.FrontEndScreen, isStory) ? ChangeGuardFrames : 0);
+                mouseClick = _inputGuard.FilterClick(mouseClick, pointerDown);
                 if (meta.FrontEndScreen != 1 && meta.FrontEndScreen != VoltageScreen) _runSetupOpen = false;
                 if (meta.HomeOpen && meta.FrontEndScreen == 1 && !isStory) meta.MenuSelection = FollowLoadoutSelection(meta.MenuSelection);
                 if (meta.HomeOpen)
                 {
                     var cursor = world.GetComponent<UISelectionCursorComponent>(entity);
                     var command = world.GetComponent<UISelectionCommandComponent>(entity);
+                    // A screen that opened by itself (Story FAILED / debrief) starts on its own default row: the cursor
+                    // still held the loadout's LAUNCH row, so FAILED's first press picked LEAVE instead of RETRY.
+                    if (_inputGuard.Changed) cursor.Index = meta.MenuSelection;
                     // While a Controls slot waits for a key, that key must not also navigate, confirm or go back.
                     bool capturing = false;
                     if (meta.FrontEndScreen == ControlsScreen) capturing = UpdateBindingCapture(snapshot);
                     else _captureSlot = -1;
                     if (capturing) { command = default; mouseClick = false; }
+                    if (!accepting) { command = default; mouseClick = false; }
                     int selectionBefore = meta.MenuSelection;
                     if (meta.FrontEndScreen == RouteMapScreen && !capturing)
                     {
@@ -110,9 +130,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
                     if (meta.FrontEndScreen == 16)
                     {
-                        bool tabPressed = (keyboard.IsKeyDown(Keys.Tab) && _previousKeyboard.IsKeyUp(Keys.Tab)) ||
-                                          (keyboard.IsKeyDown(Keys.E) && _previousKeyboard.IsKeyUp(Keys.E));
-                        bool tabBack = (keyboard.IsKeyDown(Keys.Q) && _previousKeyboard.IsKeyUp(Keys.Q));
+                        // Tabs: the menu command's page keys (Q / E, Tab, Page Up / Down, LB / RB), as the prompt shows.
+                        // It read raw Q / E / Tab only, so a controller's LB / RB did nothing.
+                        bool tabPressed = command.PageNext;
+                        bool tabBack = command.PagePrevious;
                         if (tabPressed) { _printerTab = (_printerTab + 1) % 3; meta.MenuSelection = 0; _printerFirstRow = 0; VectorAudioService.PlayUiSound(UiSound.Tab); }
                         if (tabBack) { _printerTab = (_printerTab + 2) % 3; meta.MenuSelection = 0; _printerFirstRow = 0; VectorAudioService.PlayUiSound(UiSound.Tab); }
                         // Wheel: one row of cards at a time (the grid follows the selection).

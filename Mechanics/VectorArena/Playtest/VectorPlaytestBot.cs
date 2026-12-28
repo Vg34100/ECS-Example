@@ -120,6 +120,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _recordsSample = lower == "records-sample";
             _tutorial = string.Equals(name, "tutorial", StringComparison.OrdinalIgnoreCase);
             _storySelect = lower == "story-select";
+            _storyFlow = lower == "storyflow";
+            _printerTabs = lower == "printertabs";
             _routeMapTour = lower == "routemap" || lower == "trueending";
             _trueEndingTour = lower == "trueending";
             _screensTour = lower == "screens";
@@ -141,6 +143,96 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         }
 
         private bool IsStoryBot => _storySelect || _storyMission >= 0 || _routeMapTour;
+
+        private readonly bool _printerTabs;
+
+        /// <summary>
+        /// printertabs (vr3-flow footage): the Story Unit Printer, then its tabs by controller (RB, RB, LB), keyboard (E, Q)
+        /// and mouse (click the ABILITIES tab). Logs the tab after each press.
+        /// </summary>
+        private void PrinterTabsTour(World world, float time, BotInput input)
+        {
+            Entity metaEntity = null;
+            var meta = default(ArenaMetaProgressionComponent);
+            foreach (var e in world.Query<ArenaMetaProgressionComponent>()) { metaEntity = e; meta = world.GetComponent<ArenaMetaProgressionComponent>(e); break; }
+            if (metaEntity == null) return;
+            void Press(string what, Action act) { act(); _storyStep++; Log(world, time, $"printertabs: {what}"); }
+            if (_storyStep > 1 && _storyStep % 2 == 0 && time > _nextMenuAction - .9f) { Log(world, time, $"printertabs: tab {ArenaMetaSystem.PrinterTab}"); _storyStep++; return; }
+            if (_storyStep == 0 && time > .8f)
+            {
+                ArenaStorySystem.OpenStory(world);
+                ArenaMetaSystem.ShowStoryScreen(ref meta, 11);
+                ArenaMetaSystem.PushMenuScreen(ref meta, 1);
+                ArenaMetaSystem.PushMenuScreen(ref meta, 16);
+                ArenaMetaSystem.PrinterTab = 0;
+                meta.HomeOpen = true;
+                world.AddComponent(metaEntity, meta);
+                input.MousePosition = new Vector2(5, 715);
+                input.PadConnected = true;
+                _nextMenuAction = time + 2f;
+                Press("printer open (WEAPONS)", () => { });
+                return;
+            }
+            if (time < _nextMenuAction) return;
+            _nextMenuAction = time + 1.8f;
+            switch (_storyStep)
+            {
+                case 1: Press("pad RB", () => input.TapButton(Buttons.RightShoulder)); break;
+                case 3: Press("pad RB", () => input.TapButton(Buttons.RightShoulder)); break;
+                case 5: Press("pad LB", () => input.TapButton(Buttons.LeftShoulder)); break;
+                case 7: Press("key E", () => { input.PadConnected = false; input.Tap(Keys.E); }); break;
+                case 9: Press("key Q", () => input.Tap(Keys.Q)); break;
+                case 11: Press("click ABILITIES tab", () => ClickMenu(input, UIMenuGeometry.PrinterTab(Screen, 1).Center.X, UIMenuGeometry.PrinterTab(Screen, 1).Center.Y)); break;
+            }
+        }
+
+        private readonly bool _storyFlow;
+        private int _flowScreen = -1;
+        private bool _flowHome;
+
+        /// <summary>
+        /// storyflow (vr3-flow footage): mission 1's loadout, LAUNCH with Enter, fire held (mouse + Space) right through the
+        /// clear (forced 4 s in) and the post-mission radio, let go, then Enter once on whatever screen is up. Shows whether
+        /// the debrief waits for a fresh press. Logs every front-end screen change.
+        /// </summary>
+        private void StoryFlowTour(World world, float time, BotInput input)
+        {
+            var meta = default(ArenaMetaProgressionComponent);
+            Entity metaEntity = null;
+            foreach (var e in world.Query<ArenaMetaProgressionComponent>()) { metaEntity = e; meta = world.GetComponent<ArenaMetaProgressionComponent>(e); break; }
+            if (metaEntity == null) return;
+            if (meta.HomeOpen != _flowHome || (meta.HomeOpen && meta.FrontEndScreen != _flowScreen))
+            {
+                Log(world, time, meta.HomeOpen ? $"storyflow: screen {meta.FrontEndScreen}" : "storyflow: in play");
+                _flowHome = meta.HomeOpen; _flowScreen = meta.FrontEndScreen;
+            }
+            if (_storyStep == 0 && time > .8f)
+            {
+                StoryProgress.Save.FurthestMission = Math.Max(StoryProgress.Save.FurthestMission, 0);
+                ArenaStorySystem.OpenStory(world);
+                ArenaStorySystem.SelectMission(world, 0);
+                ArenaMetaSystem.ShowStoryScreen(ref meta, 11);
+                ArenaMetaSystem.PushMenuScreen(ref meta, 1);
+                meta.HomeOpen = true; meta.MenuSelection = 5;
+                world.AddComponent(metaEntity, meta);
+                input.MousePosition = new Vector2(5, 715);
+                _storyStep++; Log(world, time, "storyflow: mission 1 loadout, cursor on LAUNCH");
+            }
+            else if (_storyStep == 1 && time > 2.5f) { input.Tap(Keys.Enter); _storyStep++; Log(world, time, "storyflow: LAUNCH with Enter"); }
+            else if (_storyStep == 2 && time > 3f)
+            {
+                input.MousePosition = UIScaling.MenuToScreen(new Vector2(1000, 300));
+                input.LeftButton = true; input.Hold(Keys.Space, true);
+                _storyStep++; Log(world, time, "storyflow: fire held (mouse + Space)");
+            }
+            else if (_storyStep == 3 && time > 7f) { ArenaStorySystem.CompleteForFootage(world); _storyStep++; Log(world, time, "storyflow: mission cleared"); }
+            else if (_storyStep == 4 && time > 15f)
+            {
+                input.LeftButton = false; input.Hold(Keys.Space, false);
+                _storyStep++; Log(world, time, "storyflow: fire released");
+            }
+            else if (_storyStep == 5 && time > 18f) { input.Tap(Keys.Enter); _storyStep++; Log(world, time, "storyflow: Enter"); }
+        }
 
         /// <summary>story-&lt;n&gt;: unlock mission n in the (sandboxed) save and launch it straight from the home screen.</summary>
         private void StartStoryMission(World world, float time)
@@ -656,6 +748,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 if (SingleScreen(world, state, time, input)) return;
             }
             if (_routeMapTour) { RouteMapTour(world, time, input); return; }
+            if (_storyFlow) { StoryFlowTour(world, time, input); return; }
+            if (_printerTabs) { PrinterTabsTour(world, time, input); return; }
             if (_storySelect && _storyStep < 14) { if (state != "playing") { StorySelectTour(world, time, input); return; } }
             if (_storyMission >= 0 && !_storyStarted)
             {
