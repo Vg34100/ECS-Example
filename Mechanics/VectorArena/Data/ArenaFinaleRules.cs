@@ -14,7 +14,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// THE final wave (one pass of the boss rotation, then the final fight). Must be a boss wave (a multiple of 5). Read
         /// it through <see cref="Systems.ArenaFinaleHooks.FinalWave"/>, never this constant, so the rotation owner can move it.
         /// </summary>
-        public const int FinalWave = 40;
+        public const int FinalWave = ArenaBossRotation.FinalWave; // vr2-sectors owns the number (loop length)
 
         /// <summary>
         /// Which final boss is the SECRET harder fight (pending the user's pick: one flag). The other two are the random

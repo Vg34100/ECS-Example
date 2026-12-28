@@ -19,6 +19,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public int BonusMask { get; set; }
         /// <summary>Route chosen on the briefing (-1 = none).</summary>
         public int Route { get; set; } = -1;
+        /// <summary>Version 3: the mission flown after this one on the route map (empty = not known yet).</summary>
+        public string NextTaken { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -27,12 +29,22 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// </summary>
     public class VectorStorySaveData
     {
-        public const int CurrentVersion = 2;
+        /// <summary>3 (2026-12-27): route map (<see cref="Discovered"/>, <see cref="SeenNear"/>, <see cref="UnlockedMissions"/>, StoryMissionRecord.NextTaken).</summary>
+        public const int CurrentVersion = 3;
         public int Version { get; set; } = 0;
         /// <summary>Index of the furthest unlocked mission (missions 0..FurthestMission can be played).</summary>
         public int FurthestMission { get; set; } = 0;
         public bool CampaignComplete { get; set; } = false;
         public List<StoryMissionRecord> Missions { get; set; } = new List<StoryMissionRecord>();
+        // ---- version 3: routes ----
+        /// <summary>Secret route triggers earned (a mission cleared with its hidden objective met): their paths are open.</summary>
+        public List<string> Discovered { get; set; } = new List<string>();
+        /// <summary>Secret triggers the player has been near once: the route map draws their faint dotted path.</summary>
+        public List<string> SeenNear { get; set; } = new List<string>();
+        /// <summary>Missions opened by a reward or a tool (StoryRoutes.Unlock), whatever the route.</summary>
+        public List<string> UnlockedMissions { get; set; } = new List<string>();
+        /// <summary>The true ending has been seen (THE KEY cleared).</summary>
+        public bool TrueEndingComplete { get; set; } = false;
         // ---- version 1 fields (kept for migration / older builds) ----
         public int CheckpointMission { get; set; } = 0;
         public int HighestMission { get; set; } = 0;

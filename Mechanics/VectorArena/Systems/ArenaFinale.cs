@@ -19,15 +19,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// </summary>
     public static class ArenaFinaleHooks
     {
-        /// <summary>The wave of the final fight in every loop. At merge: <c>ArenaBossRotation.FinalWave</c>.</summary>
-        public static int FinalWave(World world) => ArenaFinaleRules.FinalWave;
+        /// <summary>The wave of the final fight in every loop (<c>ArenaBossRotation.FinalWave</c>).</summary>
+        public static int FinalWave(World world) => ArenaBossRotation.FinalWave;
 
         /// <summary>Final bosses beaten this run: 0 in the first loop, 1 after the first LOOP... (endless scaling reads
         /// the run loop through <c>ArenaRunLoops.LoopFor</c>, which the finale sets on LOOP).</summary>
         public static int LoopsCompleted(World world) => ArenaFinale.LoopsCompleted(world);
 
-        /// <summary>The wave inside the current loop (wave 41 is loop 2's wave 1). Identity without a finale.</summary>
-        public static int RotationWave(World world, int wave) => ArenaFinale.LocalWave(world, wave);
     }
 
     /// <summary>
@@ -308,14 +306,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         /// <summary>
         /// Tells vr2-upgrades' endless scaling which loop the run is on (<see cref="ArenaRunLoopComponent"/>, read through
-        /// <c>ArenaRunLoops.LoopFor</c>). Before the first LOOP the boss rotation's default stands (loop 1 from wave 30); after
-        /// N final bosses the run is on loop N + 1, so each LOOP steps health up once (x1.15 enemies, x1.5 bosses).
+        /// <c>ArenaRunLoops.LoopFor</c>). Before the first LOOP the boss rotation's default stands (loop 0); after
+        /// N final bosses (waves 40N+1 on) the run is on loop N, the same numbering as the boss rotation's HARD loop.
         /// </summary>
         internal static void SyncRunLoop(World world, Entity runEntity, int loopsCompleted)
         {
             if (runEntity == null) return;
             if (loopsCompleted <= 0) { world.RemoveComponent<ArenaRunLoopComponent>(runEntity); return; }
-            world.AddComponent(runEntity, new ArenaRunLoopComponent(loopsCompleted + 1));
+            world.AddComponent(runEntity, new ArenaRunLoopComponent(loopsCompleted));
         }
 
         /// <summary>Screen tour: opens a finale screen over a live run (as if <see cref="ArenaFinaleRules.SecretBoss"/> or the pool's first just died).</summary>

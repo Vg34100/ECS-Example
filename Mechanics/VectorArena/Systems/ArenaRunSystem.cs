@@ -60,7 +60,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var ladder = ArenaVoltage.Ladder;
                 var mode = ArenaModeRun.Current(world);
                 run.ElapsedTime += deltaTime;
-                if (run.SpawnRemaining <= 0 && CountEnemies(world) == 0)
+                bool held = ArenaSectorSystem.HoldsWaves(world); // vr2: a sector change is on screen
+                if (!held && run.SpawnRemaining <= 0 && CountEnemies(world) == 0)
                 {
                     // BOSS RUSH: no waves of enemies, straight to the next boss wave (once this wave's boss has come and gone).
                     bool waitingForBoss = mode.Bosses == ArenaModeBosses.Rush && run.Wave >= 5 && run.BossSpawnedWave != run.Wave;
@@ -84,23 +85,28 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         run.Intermission = 1.25f * ladder.Resolve(tier, ArenaVoltageStats.WaveBreak, 1f) * mode.WaveBreak;
                     }
                 }
-                else if (run.SpawnRemaining > 0)
+                else if (!held && run.SpawnRemaining > 0)
                 {
                     run.SpawnTimer -= deltaTime;
                     if (run.SpawnTimer <= 0f)
                     {
                         // DAILY: roles come from the day's seeded wave stream; every other run rolls on the world's own random (fresh each run).
                         double roll = (ArenaModeRun.WaveRandom(world) ?? WorldRandom.Get(world)).NextDouble();
-                        ScheduleEnemySpawn(world, _arena, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)roll), FindPlayerPosition(world));
+                        // vr2: unlock pacing swaps roles that have not joined yet; SWARM / BOUNTY pick their own.
+                        var role = ArenaWaveExtras.BountyNext(world) ? ArenaWaveExtras.BountyRole(world)
+                            : ArenaWaveExtras.PickRole(world, ArenaRules.PickEnemyRole(run.ElapsedTime + run.Wave * 8f, (float)roll), roll);
+                        ScheduleEnemySpawn(world, _arena, role, FindPlayerPosition(world));
                         run.SpawnRemaining--;
-                        run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f) * ladder.Resolve(tier, ArenaVoltageStats.SpawnInterval, 1f) * mode.SpawnInterval;
+                        run.SpawnTimer = MathHelper.Clamp(0.52f - run.Wave * 0.012f, 0.18f, 0.52f) * ladder.Resolve(tier, ArenaVoltageStats.SpawnInterval, 1f) * mode.SpawnInterval
+                            * ArenaWaveExtras.SpawnIntervalScale(world);
                     }
                 }
                 if (mode.Scoring == ArenaModeScoring.BossTime)
                     run.Score = (int)(ArenaModeRun.TryGet(world, out _, out var modeState) ? modeState.BankedScore * ScoreMultiplier(world, tier) : 0f);
                 else
                 {
-                    float styleBonus = world.TryGetComponent<ArenaStyleChainComponent>(entity, out var chain) ? chain.BonusScore : 0f;
+                    float styleBonus = (world.TryGetComponent<ArenaStyleChainComponent>(entity, out var chain) ? chain.BonusScore : 0f)
+                        + ArenaWaveExtras.BonusScore(world, entity); // vr2 events, bounties, elites
                     run.Score = (int)(ArenaRules.CalculateScore(run.Kills, run.ElapsedTime, styleBonus) * ScoreMultiplier(world, tier));
                 }
                 world.AddComponent(entity, run);
@@ -158,8 +164,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var entity in resolve)
             {
                 var pending = world.GetComponent<ArenaPendingSpawnComponent>(entity);
-                if (pending.Role == ArenaEnemyRole.Sweeper) SpawnSweeperPair(world, pending.Position, SweeperPartnerEnd(arena, pending.Position));
-                else SpawnEnemyAt(world, pending.Role, pending.Position);
+                if (pending.Role == ArenaEnemyRole.Sweeper) ArenaWaveExtras.OnWaveSpawn(world, SpawnSweeperPair(world, pending.Position, SweeperPartnerEnd(arena, pending.Position)), pending.Role);
+                else ArenaWaveExtras.OnWaveSpawn(world, SpawnEnemyAt(world, pending.Role, pending.Position), pending.Role);
                 world.RemoveEntity(entity);
             }
         }
@@ -200,7 +206,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (lanes.Count > 0) return;
                 role = ArenaEnemyRole.Turret;
             }
-            Vector2 spawn = FindSafeSpawn(arena, playerPosition, WorldRandom.Get(world));
+            Vector2 spawn = FindSafeSpawn(arena, playerPosition, WorldRandom.Get(world),
+                ArenaSectorSystem.ActiveWalls(world).Length > 0 ? p => ArenaSectorSystem.InsideWalls(world, p, 26f) : null);
             float warning = ArenaJuice.SpawnWarning(world, ArenaVoltageRun.Stat(world, ArenaVoltageStats.TelegraphScale, 1f));
             var pending = world.CreateEntity();
             world.AddComponent(pending, new ArenaPendingSpawnComponent(role, spawn, warning));
@@ -217,7 +224,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// the live value is ArenaJuiceTuning.SpawnWarningSeconds (VOLTAGE SHORT FUSE scales both).</summary>
         internal const float ClassicSpawnWarning = .62f;
 
-        private static Vector2 FindSafeSpawn(Rectangle arena, Vector2 playerPosition, Random random)
+        internal static Vector2 FindSafeSpawn(Rectangle arena, Vector2 playerPosition, Random random, Func<Vector2, bool> blocked = null)
         {
             const float safeDistance = 160f;
             int marginX = Math.Min(62, arena.Width / 4);
@@ -231,11 +238,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (minX >= maxX) maxX = minX + 1;
             if (minY >= maxY) maxY = minY + 1;
             Vector2 spawn = Vector2.Zero;
-            for (int attempt = 0; attempt < 20; attempt++)
+            Vector2 fallback = Vector2.Zero;
+            bool haveFallback = false;
+            for (int attempt = 0; attempt < 40; attempt++)
             {
                 spawn = new Vector2(random.Next(minX, maxX), random.Next(minY, maxY));
+                bool inWall = blocked != null && blocked(spawn);
+                if (!inWall && !haveFallback) { fallback = spawn; haveFallback = true; }
+                // vr2 sectors: never inside a wall (the old 20 tries are kept for the open arena, so its rolls are unchanged).
+                if (inWall) continue;
                 if (Vector2.DistanceSquared(spawn, playerPosition) >= safeDistance * safeDistance) break;
+                if (blocked == null && attempt >= 19) break;
             }
+            if (blocked != null && blocked(spawn) && haveFallback) spawn = fallback;
             return spawn;
         }
 

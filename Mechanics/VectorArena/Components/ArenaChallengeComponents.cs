@@ -13,6 +13,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public int AbilityExtraUses;
         public float SinceSave;
         public readonly HashSet<int> Rewritten = new();
+        /// <summary>vr2: the run has been counted (runs), seconds not yet reported.</summary>
+        public bool RunCounted;
+        public float Seconds;
     }
 
     public struct ArenaChallengeWatchComponent

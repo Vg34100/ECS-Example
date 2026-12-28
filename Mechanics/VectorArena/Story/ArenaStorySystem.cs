@@ -72,6 +72,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public int LastBonusMask, LastPaidBefore;
         public float LastBestTime;
         public bool LastWasFirstClear;
+        /// <summary>Route map: the mission whose secret path this clear opened (-1 = none).</summary>
+        public int LastRouteOpened;
     }
     public struct ArenaStoryMenuComponent { }
     public struct ArenaStoryDialogueTextComponent { }
@@ -138,6 +140,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 var result = mission.Script.Update(world, ref story, mission, deltaTime);
                 // A failing mission must not write its stale copy back over the failure (see findings.md).
                 if (result == StoryUpdate.Fail) { EndStoryAsFailed(world); continue; }
+                StorySecrets.Update(world, ref story, mission, deltaTime); // route map: the hidden objective
                 if (result == StoryUpdate.Complete)
                 {
                     if (world.TryGetComponent<CampaignObjectiveComponent>(entity, out var objective)) { objective.Complete = true; world.AddComponent(entity, objective); }
@@ -244,6 +247,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public static void ReturnToHome(World world)
         {
             ClearStoryBattlefield(world);
+            StorySecrets.Clear(world);
             StoryRadio.Clear(world);
             foreach (var entity in world.Query<SectorCameraComponent>().ToList()) world.RemoveEntity(entity);
             RemovePlayerStoryState(world);
@@ -275,6 +279,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public static void LeaveMission(World world)
         {
             ClearStoryBattlefield(world);
+            StorySecrets.Clear(world);
             StoryRadio.Clear(world);
             foreach (var entity in world.Query<SectorCameraComponent>().ToList()) world.RemoveEntity(entity);
             RemovePlayerStoryState(world);
@@ -351,6 +356,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                         world.AddComponent(player, stats);
                     }
                 }
+                StorySecrets.Begin(world, mission);
                 var sectorCamEntity = world.Query<SectorCameraComponent>().FirstOrDefault() ?? world.CreateEntity();
                 world.AddComponent(sectorCamEntity, new SectorCameraComponent(CameraFramingMode.PlayerFollow, mission.Sector));
                 mission.Script.Start(world, ref story, mission);
@@ -423,6 +429,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             bool firstClear = !record.Completed;
             int paidBefore = record.BonusMask;
             int bonuses = StoryProgress.BonusesFor(shipsLeft, mission.Lives, story.Elapsed, mission.ParSeconds);
+            // Route map: a met hidden objective opens its path before the clear picks the next mission.
+            var (routeLines, routeOpened) = StorySecrets.Complete(world, story, mission, save, Campaign);
+            story.LastRouteOpened = routeOpened;
             int earnedSP = StoryProgress.Complete(save, Campaign, story.Mission, story.Elapsed, bonuses);
             if (ArenaShipProgress.NoteCampaign(save)) Console.WriteLine("[ship] Prism unlocked: the campaign is complete");
             CurrencyWallet.Earn(ref story.SkillPoints, earnedSP);
@@ -449,7 +458,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             }
 
             // Post-mission radio plays in the cleared arena, then the debrief screen opens.
-            var debrief = mission.DebriefFor(story.Route);
+            var debrief = routeLines.Concat(mission.DebriefFor(story.Route)).ToArray();
             StoryRadio.Clear(world);
             StoryRadio.Say(world, debrief);
             story.DebriefRemaining = Math.Max(1.2f, debrief.Sum(l => l.Duration) + .4f);
@@ -705,7 +714,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 card.Visible = running && current.TitleCardRemaining > 0f;
                 if (card.Visible)
                 {
-                    card.Kicker = $"MISSION {StoryCampaign.Number(current.Mission)}" + (StoryExpert.IsActive(world) ? "   EXPERT" : ""); // round 2
+                    card.Kicker = $"MISSION {Campaign.Code(current.Mission)}" + (StoryExpert.IsActive(world) ? "   EXPERT" : ""); // round 2
                     card.Title = mission.Name;
                     card.Subtitle = mission.ObjectiveFor(current.Route);
                     card.Alpha = MathHelper.Clamp(current.TitleCardRemaining / .4f, 0f, 1f);
@@ -724,6 +733,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 if (running)
                 {
                     var objective = mission.Script.Objective(world, current);
+                    StorySecrets.Decorate(world, mission, objective);
                     ApplyObjective(ref panel, objective, lives, mission.Lives);
                     if (StoryExpert.IsActive(world)) panel.Header = "EXPERT OBJECTIVE"; // round 2
                     panel.Bounds.Y = VectorHudLayout.ObjectivePanelY(ArenaWorld.PlayerMaxHealth(world), bossUp);

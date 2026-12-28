@@ -13,7 +13,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 {
     /// <summary>
     /// Story front-end flow: mission select (20), briefing (11), loadout (1), debrief (14), cards (21), failure (13).
-    /// The menu stack is always rebuilt as HOME > MISSION SELECT > screen, so BACK leads somewhere sensible and the stack never grows.
+    /// The menu stack is always rebuilt as HOME > ROUTE MAP > screen (round 2; the plain list is screen 20 on top of the map), so BACK leads somewhere sensible and the stack never grows.
     /// </summary>
     public partial class ArenaMetaSystem
     {
@@ -24,8 +24,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var stack = StackFromMeta(meta);
             UIScreenStack.Reset(ref stack, 0);
-            UIScreenStack.Push(ref stack, ArenaStorySystem.MissionSelectScreen);
-            if (screen != ArenaStorySystem.MissionSelectScreen) UIScreenStack.Push(ref stack, screen);
+            // Round 2: the ROUTE MAP is the Story's front door (HOME > ROUTE MAP > screen); the plain list sits on top of it.
+            UIScreenStack.Push(ref stack, RouteMapScreen);
+            if (screen != RouteMapScreen) UIScreenStack.Push(ref stack, screen);
             CopyStackToMeta(ref meta, stack);
             meta.MenuSelection = 0;
         }
@@ -52,7 +53,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static int MissionSelectCount()
         {
             var campaign = StoryProgress.Campaign;
-            return Math.Max(1, campaign.Missions.Count(m => m.Act == _missionPageAct));
+            return Math.Max(1, MissionSelectIndices(_missionPageAct).Length);
         }
 
         private static int NavigateMissionSelect(int selected, int count, UISelectionCommandComponent command) =>
@@ -69,7 +70,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             VectorAudioService.PlayUiSound(UiSound.Tab);
         }
 
-        private static void GoToMissionSelect(World world, ref ArenaMetaProgressionComponent meta)
+        /// <summary>Story front door (round 2): the ROUTE MAP, cursor on the current / next mission.</summary>
+        private static void GoToMissionSelect(World world, ref ArenaMetaProgressionComponent meta) => ShowRouteMap(world, ref meta);
+
+        /// <summary>The plain mission list (screen 20), as before the route map.</summary>
+        private static void GoToMissionList(World world, ref ArenaMetaProgressionComponent meta)
         {
             ShowStoryScreen(ref meta, ArenaStorySystem.MissionSelectScreen);
             var campaign = StoryProgress.Campaign;
@@ -77,15 +82,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ? story.Mission : StoryProgress.ResumeIndex(StoryProgress.Save, campaign);
             if (!campaign.IsValidIndex(index)) { _missionPageAct = 1; return; }
             _missionPageAct = campaign[index].Act;
-            meta.MenuSelection = index - campaign.FirstIndexOfAct(_missionPageAct);
+            meta.MenuSelection = Math.Max(0, Array.IndexOf(MissionSelectIndices(_missionPageAct), index));
         }
 
         private static void LaunchFromMissionSelect(World world, ref ArenaMetaProgressionComponent meta)
         {
             var campaign = StoryProgress.Campaign;
-            int first = campaign.FirstIndexOfAct(_missionPageAct);
-            int index = first < 0 ? -1 : first + meta.MenuSelection;
-            if (first < 0 || !campaign.IsValidIndex(index) || campaign[index].Act != _missionPageAct || !ArenaStorySystem.SelectMission(world, index))
+            var rows = MissionSelectIndices(_missionPageAct);
+            int index = meta.MenuSelection >= 0 && meta.MenuSelection < rows.Length ? rows[meta.MenuSelection] : -1;
+            if (!campaign.IsValidIndex(index) || campaign[index].Act != _missionPageAct || !ArenaStorySystem.SelectMission(world, index))
             {
                 VectorAudioService.PlayUiSound(UiSound.Locked);
                 return;
@@ -159,7 +164,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         {
             var campaign = StoryProgress.Campaign;
             var save = StoryProgress.Save;
-            var indices = Enumerable.Range(0, campaign.Count).Where(i => campaign[i].Act == _missionPageAct).ToArray();
+            var indices = MissionSelectIndices(_missionPageAct);
             menu.UseMissionSelectLayout = true;
             menu.Title = "MISSION SELECT";
             var acts = MissionPageActs();
@@ -187,7 +192,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             else
             {
                 menu.Entries = indices.Select(i => campaign[i].Name).ToArray();
-                menu.EntryKickers = indices.Select(i => StoryCampaign.Number(i)).ToArray();
+                menu.EntryKickers = indices.Select(i => campaign.Code(i)).ToArray();
                 menu.SettingDisabled = indices.Select(i => !StoryProgress.IsUnlocked(save, campaign, i)).ToArray();
                 menu.EntryCurrentRanks = indices.Select(i => StoryProgress.IsCompleted(save, campaign, i) ? 1 : 0).ToArray();
                 // Best time on the right, SP bonuses as pips (EntryCosts earned of EntryMaxRanks).
@@ -203,9 +208,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ? campaign[i].BriefingFor(StoryProgress.GetRoute(save, campaign, i))
                     : VectorDemo.AllowsAct(campaign[i].Act) ? "Clear the previous mission to unlock." : VectorDemo.LockedLine).ToArray();
             }
-            int cleared = StoryProgress.CompletedCount(save, campaign, _missionPageAct);
+            int cleared = indices.Count(i => StoryProgress.IsCompleted(save, campaign, i));
             menu.Footnote = indices.Length > 0 ? $"{cleared} / {indices.Length} CLEARED" : string.Empty;
-            menu.Hints = new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Horizontal("ACT"), UIKeyHints.Confirm("BRIEFING"), UIKeyHints.Back("HOME") };
+            menu.Hints = new[] { UIKeyHints.Vertical("SELECT"), UIKeyHints.Horizontal("ACT"), UIKeyHints.Confirm("BRIEFING"), UIKeyHints.Back("ROUTE MAP") };
         }
     }
 }

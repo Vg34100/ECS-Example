@@ -390,7 +390,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         _ => campaign.Title
                     };
                     bool last = cards.Cards == null || cards.Index >= cards.Cards.Length - 1;
-                    menu.Entries = new[] { !last ? "CONTINUE" : cards.Next == StoryNext.Briefing ? "TO BRIEFING" : cards.Next == StoryNext.Home ? "RETURN HOME" : "MISSION SELECT" };
+                    menu.Entries = new[] { !last ? "CONTINUE" : cards.Next == StoryNext.Briefing ? "TO BRIEFING" : cards.Next == StoryNext.Home ? "RETURN HOME" : "ROUTE MAP" };
                     world.AddComponent(entity, menu);
                     continue;
                 }
@@ -400,16 +400,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (campaign.Count == 0) { world.AddComponent(entity, menu); continue; }
                 var mission = campaign[index];
                 var act = campaign.Act(mission.Act);
-                int first = campaign.FirstIndexOfAct(mission.Act);
+                // Progress pips: the mission's column on the act's route map (secret paths sit in the column they replace).
+                var actNodes = campaign.Graph.InGroup(mission.Act).ToArray();
+                int column = campaign.Graph.Node(mission.Id)?.Column ?? 0;
                 menu.SideTitle = act != null ? $"{act.Kicker}  \u00B7  {act.Title}" : "ACT " + StoryCampaign.Roman(mission.Act);
-                menu.Kicker = $"MISSION {StoryCampaign.Number(index)}";
-                menu.EntryMaxRanks = new[] { campaign.LastIndexOfAct(mission.Act) - first + 1 };
-                menu.EntryCurrentRanks = new[] { index - first };
+                menu.Kicker = $"MISSION {campaign.Code(index)}";
+                menu.EntryMaxRanks = new[] { actNodes.Length == 0 ? 1 : actNodes.Max(n => n.Column) + 1 };
+                menu.EntryCurrentRanks = new[] { column };
                 if (screen == 13)
                 {
                     menu.Title = "TRANSMISSION LOST";
-                    menu.Entries = new[] { "RETRY MISSION", "MISSION SELECT" };
-                    menu.Details = new[] { "The signal collapsed. Re-enter this mission from the start with your kit.", "Back to the mission select. Nothing you earned is lost." };
+                    menu.Entries = new[] { "RETRY MISSION", "ROUTE MAP" };
+                    menu.Details = new[] { "The signal collapsed. Re-enter this mission from the start with your kit.", "Back to the route map. Nothing you earned is lost." };
                 }
                 else
                 {

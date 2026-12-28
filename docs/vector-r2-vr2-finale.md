@@ -74,19 +74,21 @@ mode, final bosses beaten, secret found. Leaderboard entries get a `Loops` field
 
 See "Merge notes" below.
 
-## Merge notes
+## Merge notes (merged with vector/enemy-ecs incl. vr2-sectors, vr2-upgrades, vr2-ui, vr2-medals, vr2-routes)
 
-- **vr2-sectors**: when `ArenaBossRotation.FinalWave` exists, make `ArenaFinaleHooks.FinalWave(world)` return it (one
-  line in `Systems/ArenaFinale.cs`). `ArenaBossSystem` asks `ArenaFinale.TrySpawnFinal` first and passes
-  `ArenaFinaleHooks.RotationWave(world, wave)` to `BossForWave`; keep both calls if sectors rewrites that block.
-  `ArenaBossKind` here appends Architect, Firewall, PrismQueen after Chorus; if sectors also appends (Echo), keep both
-  and order them by merge order (the codex and saves store names, not numbers, so any append order works).
-  `ArenaChallengeSystem` credits `BossForWave(BossSpawnedWave)`: on a final wave or a looped wave that names the wrong
-  boss (sectors owns that code; suggest crediting the `ArenaBossComponent.Kind` that died).
-- **vr2-upgrades**: the loop count for endless scaling is `ArenaFinaleHooks.LoopsCompleted(world)`.
-- **vr2-ui**: `ArenaMetaSystem.Records.cs` gets one line (`entry.Loops = ...`) and a LOOPS detail; `LeaderboardEntry`
-  gets `Loops` after `Wave` (vr2-ui adds `Parts` after `Order`: both are plain new properties, take both).
-- Music: the final-fight track lives in its own lazy list `VectorMusicTracks.Finale` (the pinned `All` and the
-  `Everything` count stay as they were).
+- **vr2-sectors**: the final wave is `ArenaBossRotation.FinalWave` (`ArenaFinaleRules.FinalWave` and
+  `ArenaFinaleHooks.FinalWave` read it). `ArenaBossRotation.FinalBoss` defaults to Architect (the final wave's slot, so
+  `HasBoss(40)`, music and `LastBossWave` know a boss closes the loop); the run's real final boss is picked by
+  `ArenaFinale.PickFinal` (random pool or the secret). `ArenaBossSystem` spawns the final fight through
+  `ArenaFinale.TrySpawnFinal`; outside ARCADE/DAILY (BLITZ reaching wave 40, sandbox) the registered kind spawns as a
+  plain boss. Waves keep counting after LOOP (41.. final at 80), the same numbering as the rotation's loops, so HARD
+  MODE from 41 is the rotation's rule. `ArenaBossKind` appends Architect, Firewall, PrismQueen after Echo.
+  `SectorTests` now restores the default registration (Architect) instead of null.
+- **vr2-upgrades**: LOOP sets `ArenaRunLoopComponent { Loop = final bosses beaten }` on the run entity
+  (`ArenaFinale.SyncRunLoop`), read through `ArenaRunLoops.LoopFor`. Final boss health = the base totals in
+  `ArenaFinaleTuning` x `ArenaEndlessScaling` (boss curve; no extra per-loop factor here, `HealthPerLoop` = 0) x 1.25 for
+  the secret fight.
+- **vr2-ui**: `ArenaMetaSystem.Records.cs` sets `entry.Loops` next to `entry.Parts`; `LeaderboardEntry.Loops` after `Wave`.
+- Music: the final-fight track lives in its own lazy list `VectorMusicTracks.Finale` (pinned `All` / `Everything` untouched).
 - Simulator: every new gameplay system is in `ArenaSimPipeline`; the simulated world carries
   `ArenaFinaleAutoCashOutComponent`, so a bot that wins cashes out.

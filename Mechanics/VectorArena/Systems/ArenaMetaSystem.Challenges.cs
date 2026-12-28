@@ -31,8 +31,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>Challenges whose reward is still locked.</summary>
         internal static int ChallengesLeft()
         {
-            return ArenaChallenges.Book.All.Count(c => !RewardOwned(c.RewardId));
+            return ArenaChallenges.Book.All.Count(c => !ChallengeDone(c));
         }
+
+        /// <summary>A challenge is done: its toy is owned, or (a CORE goal) it is completed.</summary>
+        internal static bool ChallengeDone(ChallengeDefinition challenge) =>
+            ArenaChallenges.IsCoreReward(challenge.RewardId) ? ArenaChallengeProgress.Data.IsCompleted(challenge.Id) : RewardOwned(challenge.RewardId);
 
         /// <summary>The reward is in hand: its challenge is done, it was granted, or (a ship) it is unlocked another way (Story).</summary>
         internal static bool RewardOwned(string rewardId)
@@ -79,10 +83,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.EntryKickers = list.Select(c => $"{ArenaChallenges.BandNames[Math.Clamp(c.Band, 0, ArenaChallenges.BandNames.Length - 1)]}  ·  {ArenaModes.RewardKind(c.RewardId)}").ToArray();
             menu.Details = list.Select(ChallengeLine).ToArray();
             menu.EntryPreviewShapes = list.Select(c => RewardShape(c.RewardId)).ToArray();
-            menu.EntryPreviewColors = list.Select(c => RewardOwned(c.RewardId) ? RewardColor(c.RewardId) : Color.Lerp(RewardColor(c.RewardId), LockedTint, .55f)).ToArray();
+            menu.EntryPreviewColors = list.Select(c => ChallengeDone(c) ? RewardColor(c.RewardId) : Color.Lerp(RewardColor(c.RewardId), LockedTint, .55f)).ToArray();
             menu.EntryOutlines = list.Select(c => RewardOutline(c.RewardId)).ToArray();
-            menu.EntryBadges = list.Select(c => RewardOwned(c.RewardId) ? "UNLOCKED" : "LOCKED").ToArray();
-            var pips = list.Select(c => RewardOwned(c.RewardId) ? (ChallengePips(c).total, ChallengePips(c).total) : ChallengePips(c)).ToArray();
+            menu.EntryBadges = list.Select(c => ArenaChallenges.IsCoreReward(c.RewardId) ? (ChallengeDone(c) ? "DONE" : "GOAL") : ChallengeDone(c) ? "UNLOCKED" : "LOCKED").ToArray();
+            var pips = list.Select(c => ChallengeDone(c) ? (ChallengePips(c).total, ChallengePips(c).total) : ChallengePips(c)).ToArray();
             menu.EntryCurrentRanks = pips.Select(p => p.Item1).ToArray();
             menu.EntryMaxRanks = pips.Select(p => p.Item2).ToArray();
             menu.Footnote = "Challenges count in ranked Arcade runs only, never in the sandbox. Run challenges show your best run.";
@@ -164,8 +168,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static string ChallengeBanner(string[] completed)
         {
             if (completed == null || completed.Length == 0) return null;
-            var names = completed.Select(id => ArenaChallenges.Book.Get(id)).Where(c => c != null).Select(c => ArenaModes.RewardName(c.RewardId)).ToArray();
-            if (names.Length == 0) return null;
+            var done = completed.Select(id => ArenaChallenges.Book.Get(id)).Where(c => c != null).ToArray();
+            int core = done.Sum(c => ArenaChallenges.CoreOf(c.RewardId));
+            var names = done.Where(c => !ArenaChallenges.IsCoreReward(c.RewardId)).Select(c => ArenaModes.RewardName(c.RewardId)).ToArray();
+            if (names.Length == 0) return core > 0 ? $"GOALS COMPLETE  +{core} CORE" : null;
             return names.Length == 1 ? $"{names[0]} UNLOCKED" : $"UNLOCKED {string.Join(", ", names)}";
         }
     }

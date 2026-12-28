@@ -29,6 +29,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Briefing = "No light below the relays. Wake four beacons by standing in their rings; each one lights its area for good. Then find the exit.",
                 Objective = "LIGHT THE BEACONS",
                 Script = new DarkSectorMission(),
+                Secret = new StorySecret
+                {
+                    Id = StoryRouteMap.DarkNoLoss, Opens = "lantern-line", Label = "LOSE NONE",
+                    Hint = new[] { Nova("Keep them alive down here. Take two back and lose none, and they can light another way through.") },
+                    Open = new[] { Nova("Not one lost. They know the old lantern line. We go that way.") },
+                },
                 Sector = new Rectangle(0, 0, 2600, 1600), PlayerSpawn = new Vector2(160, 800),
                 Accent = new Color(70, 96, 150), ParSeconds = 150f,
                 RewardWeapons = new[] { ArenaLoadoutWeapon.Ricochet },
@@ -84,6 +90,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Briefing = "A VECTOR unit is waiting in a pillared vault: ECHO, flying your own weapons. Break its hull, then hold REWRITE on it to set it free.",
                 Objective = "FREE ECHO",
                 Script = new EchoMission(), Boss = ArenaBossKind.Brain,
+                Secret = new StorySecret
+                {
+                    Id = StoryRouteMap.EchoClean, Opens = "split-signal", Label = "UNTOUCHED",
+                    Hint = new[] { Echo("...land one on me, rookie, and I'll talk. Don't let me land one on you.") },
+                    Open = new[] { Echo("...not a scratch. Okay. I know a split in the signal. Follow me.") },
+                },
                 Sector = new Rectangle(0, 0, 1800, 1200), PlayerSpawn = new Vector2(886, 980),
                 Accent = new Color(170, 80, 160), ParSeconds = 120f,
                 RewardWeapons = new[] { ArenaLoadoutWeapon.Pulse },

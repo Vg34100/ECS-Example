@@ -120,8 +120,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             foreach (var w in Open("CODEX", 2, ArenaMetaSystem.CodexHubScreen, new[] { Buttons.DPadDown, Buttons.DPadUp }, Codex)) yield return w;
             // SETTINGS: every row, then Controls.
             foreach (var w in Open("SETTINGS", 3, ArenaMetaSystem.SettingsScreen, new[] { Buttons.DPadDown, Buttons.DPadUp }, Settings)) yield return w;
-            // STORY: mission select, a briefing.
-            foreach (var w in Open("STORY", 1, ArenaStoryScreens.MissionSelect, new[] { Buttons.DPadUp, Buttons.DPadDown }, Story)) yield return w;
+            // STORY: route map (round 2), the plain list, a briefing.
+            foreach (var w in Open("STORY", 1, ArenaStoryScreens.RouteMap, new[] { Buttons.DPadUp, Buttons.DPadDown }, Story)) yield return w;
             if (Screen != 0) { foreach (var w in Press(Buttons.B, .5f)) yield return w; }
             // ARCADE: loadout and everything it opens.
             foreach (var w in Open("ARCADE", 0, 1, new[] { Buttons.DPadUp, Buttons.DPadDown }, Arcade)) yield return w;
@@ -180,8 +180,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             foreach (var w in Press(Buttons.A, .8f)) yield return w;
             Expect("STORY: A opens a card or briefing", Screen == ArenaStoryScreens.Briefing || Screen == ArenaStoryScreens.Card);
             // Cards first (an act intro), then the briefing: B backs out of each.
-            for (int i = 0; i < 3 && Screen != ArenaStoryScreens.MissionSelect && Home; i++) foreach (var w in Press(Buttons.B, .6f)) yield return w;
-            Expect("STORY: B back to the mission select", Screen == ArenaStoryScreens.MissionSelect);
+            for (int i = 0; i < 3 && Screen != ArenaStoryScreens.RouteMap && Home; i++) foreach (var w in Press(Buttons.B, .6f)) yield return w;
+            Expect("STORY: B back to the route map", Screen == ArenaStoryScreens.RouteMap);
+            foreach (var w in Press(Buttons.Y, .5f)) yield return w;
+            Expect("STORY: Y opens the mission list", Screen == ArenaStoryScreens.MissionSelect);
+            foreach (var w in Browse(Buttons.DPadDown, 2)) yield return w;
+            foreach (var w in Press(Buttons.B, .5f)) yield return w;
+            Expect("STORY: B from the list back to the route map", Screen == ArenaStoryScreens.RouteMap);
         }
 
         private IEnumerable<float> Arcade()
@@ -207,6 +212,6 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// <summary>Story screen ids, named for the pad tour.</summary>
     internal static class ArenaStoryScreens
     {
-        public const int Briefing = Story.ArenaStorySystem.BriefingScreen, MissionSelect = Story.ArenaStorySystem.MissionSelectScreen, Card = Story.ArenaStorySystem.CardScreen;
+        public const int Briefing = Story.ArenaStorySystem.BriefingScreen, MissionSelect = Story.ArenaStorySystem.MissionSelectScreen, RouteMap = ArenaMetaSystem.RouteMapScreen, Card = Story.ArenaStorySystem.CardScreen;
     }
 }

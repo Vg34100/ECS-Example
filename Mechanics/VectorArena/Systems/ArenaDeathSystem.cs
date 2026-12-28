@@ -53,7 +53,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Vector2 center = ArenaWorld.GetCenter(world, entity, world.GetComponent<PositionComponent>(entity).Value);
                 if (!selfDestructed && !ArenaStorySystem.IsInStoryRun(world) && !world.HasComponent<ArenaNoExperienceDropComponent>(entity))
                 {
-                    int drops = world.HasComponent<ArenaBossComponent>(entity) ? 7 : 1;
+                    int drops = world.HasComponent<ArenaBossComponent>(entity) ? 7 : ArenaWaveExtras.Shards(world, entity); // vr2: elites drop more
                     for (int i = 0; i < drops; i++)
                     {
                         float angle = drops == 1 ? 0f : i * MathF.Tau / drops;
@@ -62,6 +62,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 }
                 // HEALTH DROPS prototype (off unless switched on; never in Story): elites and escorts may leave a capsule.
                 if (!selfDestructed) ArenaHealthDrops.OnEnemyKilled(world, entity, center, enemy.Role);
+                if (!selfDestructed) ArenaWaveExtras.OnEnemyKilled(world, entity, center); // vr2: elite / bounty / event rewards
                 var visual = world.TryGetComponent<ArenaVisualComponent>(entity, out var existingVisual)
                     ? existingVisual : new ArenaVisualComponent(new Vector2(24f), Color.White, Color.Black);
                 // Round-1 juice: sparks and a burst sized to the enemy (scale 1 = the old burst), impact frame on big kills.

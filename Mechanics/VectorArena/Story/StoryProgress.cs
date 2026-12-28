@@ -88,19 +88,42 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         {
             if (save == null) return false;
             save.Missions ??= new List<StoryMissionRecord>();
+            save.Discovered ??= new List<string>();
+            save.SeenNear ??= new List<string>();
+            save.UnlockedMissions ??= new List<string>();
             if (save.Version >= VectorStorySaveData.CurrentVersion) return false;
-            int furthest = Math.Max(Math.Max(save.CheckpointMission, save.HighestMission), Math.Max(legacyCheckpoint, legacyHighest));
-            if (save.StoryPilotComplete || legacyComplete) furthest = Math.Max(furthest, campaign.LastIndexOfAct(1) + 1);
-            furthest = Math.Clamp(furthest, 0, campaign.Count);
-            for (int i = 0; i < furthest; i++)
+            if (save.Version < 2)
             {
-                var record = Record(save, campaign, i);
-                record.Completed = true;
-                record.BonusMask |= BonusClear;
+                int furthest = Math.Max(Math.Max(save.CheckpointMission, save.HighestMission), Math.Max(legacyCheckpoint, legacyHighest));
+                if (save.StoryPilotComplete || legacyComplete) furthest = Math.Max(furthest, campaign.MainEndOfAct(1) + 1);
+                furthest = Math.Clamp(furthest, 0, campaign.Count);
+                for (int i = 0; i < furthest; i++)
+                {
+                    if (campaign.IsSecretPath(i)) continue;
+                    var record = Record(save, campaign, i);
+                    record.Completed = true;
+                    record.BonusMask |= BonusClear;
+                }
+                save.FurthestMission = Math.Max(save.FurthestMission, furthest);
             }
-            save.FurthestMission = Math.Max(save.FurthestMission, furthest);
+            if (save.Version < 3) MigrateRoutes(save, campaign);
             save.Version = VectorStorySaveData.CurrentVersion;
             return true;
+        }
+
+        /// <summary>
+        /// Version 3 (route map): an old save's played path becomes the main line. Every completed mission whose main-line
+        /// successor is completed too records that successor as the route taken. Nothing else changes (no secret is
+        /// discovered, every mission that was playable stays playable through FurthestMission and the completions).
+        /// </summary>
+        private static void MigrateRoutes(VectorStorySaveData save, StoryCampaign campaign)
+        {
+            foreach (var record in save.Missions)
+            {
+                if (record == null || !record.Completed || !string.IsNullOrEmpty(record.NextTaken)) continue;
+                string next = campaign.Graph.Next(record.Id, _ => false, preferSecret: false);
+                if (next != null && (Find(save, next)?.Completed ?? false)) record.NextTaken = next;
+            }
         }
 
         // ---------------- records ----------------
@@ -115,18 +138,110 @@ namespace ECS_Base.Mechanics.VectorArena.Story
 
         public static StoryMissionRecord Find(VectorStorySaveData save, string id) => save?.Missions?.FirstOrDefault(r => r.Id == id);
 
-        public static bool IsUnlocked(VectorStorySaveData save, StoryCampaign campaign, int index) =>
-            campaign.IsValidIndex(index) && index <= save.FurthestMission && VectorDemo.AllowsAct(campaign[index].Act); // the demo plays Act I only
+        /// <summary>
+        /// A mission can be played when: it is the first one; it was cleared; a reward opened it (UnlockedMissions); it is on
+        /// the main line at or before FurthestMission (old saves, tools); or a cleared mission leads to it through an open
+        /// path (a secret path is open once its trigger is discovered). The demo plays Act I only.
+        /// </summary>
+        public static bool IsUnlocked(VectorStorySaveData save, StoryCampaign campaign, int index)
+        {
+            if (!campaign.IsValidIndex(index) || !VectorDemo.AllowsAct(campaign[index].Act)) return false;
+            var mission = campaign[index];
+            var graph = campaign.Graph;
+            if (index == 0 || mission.Id == graph.Start) return true;
+            if (Find(save, mission.Id)?.Completed ?? false) return true;
+            if (save.UnlockedMissions != null && save.UnlockedMissions.Contains(mission.Id)) return true;
+            if (!campaign.IsSecretPath(index) && index <= save.FurthestMission) return true;
+            foreach (var edge in graph.Incoming(mission.Id))
+                if ((Find(save, edge.From)?.Completed ?? false) && RouteGraphOpen(save, edge)) return true;
+            return false;
+        }
+
+        private static bool RouteGraphOpen(VectorStorySaveData save, ECS_Base.Mechanics.Campaign.Data.RouteEdge edge) =>
+            ECS_Base.Mechanics.Campaign.Data.RouteGraph.IsOpen(edge, key => IsDiscovered(save, key));
+
+        public static bool IsDiscovered(VectorStorySaveData save, string key) => save?.Discovered != null && save.Discovered.Contains(key);
+        public static bool IsSeenNear(VectorStorySaveData save, string key) => save?.SeenNear != null && (save.SeenNear.Contains(key) || IsDiscovered(save, key));
+
+        /// <summary>Records a discovered secret trigger (its path opens). True if new.</summary>
+        public static bool Discover(VectorStorySaveData save, string key)
+        {
+            if (save == null || string.IsNullOrEmpty(key)) return false;
+            save.Discovered ??= new List<string>();
+            if (save.Discovered.Contains(key)) return false;
+            save.Discovered.Add(key);
+            NoteNear(save, key);
+            return true;
+        }
+
+        /// <summary>Records that the player has been near a secret trigger (the map shows its dotted path). True if new.</summary>
+        public static bool NoteNear(VectorStorySaveData save, string key)
+        {
+            if (save == null || string.IsNullOrEmpty(key)) return false;
+            save.SeenNear ??= new List<string>();
+            if (save.SeenNear.Contains(key)) return false;
+            save.SeenNear.Add(key);
+            return true;
+        }
+
+        /// <summary>
+        /// The mission that follows <paramref name="index"/> on the route: an open secret path wins, else the main line.
+        /// -1 at the end of the campaign.
+        /// </summary>
+        public static int NextIndex(VectorStorySaveData save, StoryCampaign campaign, int index)
+        {
+            if (!campaign.IsValidIndex(index)) return -1;
+            string next = campaign.Graph.Next(campaign[index].Id, key => IsDiscovered(save, key));
+            return next == null ? -1 : campaign.IndexOf(next);
+        }
 
         public static bool IsCompleted(VectorStorySaveData save, StoryCampaign campaign, int index) =>
             campaign.IsValidIndex(index) && (Find(save, campaign[index].Id)?.Completed ?? false);
 
-        /// <summary>The mission to put the cursor on: the furthest unlocked one (the last one if everything is clear).</summary>
-        public static int ResumeIndex(VectorStorySaveData save, StoryCampaign campaign) =>
-            campaign.Count == 0 ? 0 : Math.Clamp(save.FurthestMission, 0, campaign.Count - 1);
+        /// <summary>
+        /// The mission to put the cursor on: walk the route from the start (the route taken where known, else the next
+        /// open path) to the first unlocked mission not cleared yet; the last one on that walk if everything is clear.
+        /// </summary>
+        public static int ResumeIndex(VectorStorySaveData save, StoryCampaign campaign)
+        {
+            if (campaign.Count == 0) return 0;
+            int at = Math.Max(0, campaign.IndexOf(campaign.Graph.Start));
+            var seen = new HashSet<int>();
+            while (seen.Add(at))
+            {
+                if (!IsCompleted(save, campaign, at) && IsUnlocked(save, campaign, at)) return at;
+                var record = Find(save, campaign[at].Id);
+                int taken = record != null && !string.IsNullOrEmpty(record.NextTaken) ? campaign.IndexOf(record.NextTaken) : -1;
+                int next = taken >= 0 && IsUnlocked(save, campaign, taken) ? taken : NextIndex(save, campaign, at);
+                if (next < 0 || !IsUnlocked(save, campaign, next)) break;
+                at = next;
+            }
+            return Math.Clamp(at, 0, campaign.Count - 1);
+        }
 
         public static int CompletedCount(VectorStorySaveData save, StoryCampaign campaign, int act = -1) =>
             Enumerable.Range(0, campaign.Count).Count(i => (act < 0 || campaign[i].Act == act) && IsCompleted(save, campaign, i));
+
+        /// <summary>Main-line missions of an act (secret paths are detours, not extra slots).</summary>
+        public static int MainSlots(StoryCampaign campaign, int act) =>
+            Enumerable.Range(0, campaign.Count).Count(i => campaign[i].Act == act && !campaign.IsSecretPath(i));
+
+        /// <summary>Main-line slots of an act that are cleared: the mission itself, or a secret mission that replaces it.</summary>
+        public static int MainSlotsCleared(VectorStorySaveData save, StoryCampaign campaign, int act)
+        {
+            int cleared = 0;
+            for (int i = 0; i < campaign.Count; i++)
+            {
+                if (campaign[i].Act != act || campaign.IsSecretPath(i)) continue;
+                string id = campaign[i].Id;
+                bool done = IsCompleted(save, campaign, i);
+                if (!done && campaign.Graph != null)
+                    foreach (var edge in campaign.Graph.Edges)
+                        if (edge.Replaces == id && Find(save, edge.To)?.Completed == true) { done = true; break; }
+                if (done) cleared++;
+            }
+            return cleared;
+        }
 
         // ---------------- routes ----------------
 
@@ -171,12 +286,25 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             record.BonusMask |= bonusMask;
             record.Completed = true;
             if (seconds > 0f && (record.BestTime <= 0f || seconds < record.BestTime)) record.BestTime = seconds;
-            save.FurthestMission = Math.Max(save.FurthestMission, index + 1);
+            int next = NextIndex(save, campaign, index);
+            if (next >= 0 && string.IsNullOrEmpty(record.NextTaken)) record.NextTaken = campaign[next].Id;
+            // The way actually flown: a cleared mission whose recorded next is not cleared yet now leads here.
+            foreach (var edge in campaign.Graph.Incoming(campaign[index].Id))
+            {
+                var from = Find(save, edge.From);
+                if (from == null || !from.Completed || from.NextTaken == campaign[index].Id) continue;
+                int recorded = string.IsNullOrEmpty(from.NextTaken) ? -1 : campaign.IndexOf(from.NextTaken);
+                if (recorded < 0 || !IsCompleted(save, campaign, recorded)) from.NextTaken = campaign[index].Id;
+            }
+            // FurthestMission only ever names main-line missions (older builds read it as "0..n playable").
+            if (!campaign.IsSecretPath(index)) save.FurthestMission = Math.Max(save.FurthestMission, index + 1);
+            if (next >= 0 && !campaign.IsSecretPath(next)) save.FurthestMission = Math.Max(save.FurthestMission, next);
             // Mirror the old fields so an older build still resumes sensibly.
             save.HighestMission = Math.Max(save.HighestMission, Math.Min(index + 1, 5));
             save.CheckpointMission = Math.Min(save.FurthestMission, 4);
             var act = campaign.Act(campaign[index].Act);
             if (act != null && act.IsFinal && campaign.IsLastOfAct(index)) save.CampaignComplete = true;
+            if (campaign[index].Id == StoryRouteMap.TrueEnding) save.TrueEndingComplete = true;
             if (campaign.IsLastOfAct(index) && campaign[index].Act == 1) save.StoryPilotComplete = true;
             return CountBits(newBonuses);
         }
@@ -249,14 +377,41 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         /// next act's intro and briefing; if the next act does not exist yet, TO BE CONTINUED and the mission select; after
         /// the final act, the ending and credits, then home. Replays (not a first clear) go back to the mission select.
         /// </summary>
-        public static StoryFlow AfterDebrief(StoryCampaign campaign, int completedIndex, bool firstClear)
+        public static StoryFlow AfterDebrief(StoryCampaign campaign, int completedIndex, bool firstClear) =>
+            AfterDebrief(campaign, completedIndex, firstClear, Save);
+
+        /// <summary>
+        /// Route map version: the next mission is the route's (an open secret path wins). Inside an act: its briefing.
+        /// Leaving an act: ACT COMPLETE, the next act's intro, its briefing. After the final act: the ending, then either
+        /// the true-ending briefing (true route open) or the credits and home. After the true ending: its card and the
+        /// credits. Replays go back to the route map.
+        /// </summary>
+        public static StoryFlow AfterDebrief(StoryCampaign campaign, int completedIndex, bool firstClear, VectorStorySaveData save)
         {
             var flow = new StoryFlow { Next = StoryNext.MissionSelect, Mission = Math.Max(0, completedIndex) };
             if (!campaign.IsValidIndex(completedIndex)) return flow;
-            if (!firstClear) return flow;
             var mission = campaign[completedIndex];
-            int next = completedIndex + 1;
-            if (!campaign.IsLastOfAct(completedIndex))
+            int next = save != null ? NextIndex(save, campaign, completedIndex) : (campaign.IsValidIndex(completedIndex + 1) ? completedIndex + 1 : -1);
+            bool trueEnding = mission.Id == StoryRouteMap.TrueEnding;
+            if (trueEnding)
+            {
+                // Always (replays too): the true ending is the point of the mission.
+                flow.Cards.Add(new StoryCard { Kind = StoryCardKind.Ending, Title = campaign.TrueEndingTitle, Body = campaign.TrueEndingLine });
+                flow.Cards.Add(new StoryCard { Kind = StoryCardKind.Credits, Title = campaign.CreditsTitle, Body = string.Join("\n", campaign.TrueCredits ?? campaign.Credits ?? Array.Empty<string>()) });
+                flow.Next = StoryNext.Home;
+                return flow;
+            }
+            if (!firstClear)
+            {
+                // A replay that opened a path the player has not flown yet goes straight to it.
+                if (next >= 0 && campaign.IsSecretPath(next) && !IsCompleted(save, campaign, next) && campaign[next].Act == mission.Act)
+                {
+                    flow.Next = StoryNext.Briefing; flow.Mission = next;
+                }
+                return flow;
+            }
+            bool sameAct = next >= 0 && campaign[next].Act == mission.Act;
+            if (sameAct && !campaign.IsLastOfAct(completedIndex))
             {
                 flow.Next = StoryNext.Briefing; flow.Mission = next;
                 return flow;
@@ -279,11 +434,17 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             if (act != null && act.IsFinal)
             {
                 flow.Cards.Add(new StoryCard { Kind = StoryCardKind.Ending, Title = campaign.EndingTitle, Body = campaign.EndingLine });
+                if (sameAct && campaign[next].Id == StoryRouteMap.TrueEnding)
+                {
+                    flow.Cards.Add(new StoryCard { Kind = StoryCardKind.ActIntro, Kicker = "ROUTE OPEN", Title = campaign.DeeperTitle, Body = campaign.DeeperLine });
+                    flow.Next = StoryNext.Briefing; flow.Mission = next;
+                    return flow;
+                }
                 flow.Cards.Add(new StoryCard { Kind = StoryCardKind.Credits, Title = campaign.CreditsTitle, Body = string.Join("\n", campaign.Credits ?? Array.Empty<string>()) });
                 flow.Next = StoryNext.Home;
                 return flow;
             }
-            if (campaign.IsValidIndex(next))
+            if (next >= 0)
             {
                 AddActIntro(flow, campaign, campaign[next].Act);
                 flow.Next = StoryNext.Briefing; flow.Mission = next;

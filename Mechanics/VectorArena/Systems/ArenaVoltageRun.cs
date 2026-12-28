@@ -147,6 +147,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int tier = ActiveTier(world);
             var mode = ArenaModeRun.Mode(world);
             meta.LastRunReward = ranked ? ArenaVoltage.Ladder.ScaleReward((int)MathF.Round(ArenaModeRun.ScaleCore(world, baseReward) * ArenaRoundUpgrades.CoreScale(world)), tier) : 0; // DIVIDEND cards
+            // vr2 goals: CORE they earned since the last ranked game over is added to this payout. Only with the game's own
+            // challenge save: the in-memory store is shared by parallel tests, so it never pays there.
+            if (ranked && ArenaChallengeProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
+            {
+                int goalCore = ArenaChallengeProgress.Data.PendingCore;
+                if (goalCore > 0) { meta.LastRunReward += goalCore; ArenaChallengeProgress.Data.PendingCore = 0; ArenaChallengeProgress.Persist(); }
+            }
             if (ranked) Economy.Systems.CurrencyWallet.Earn(ref meta.Currency, meta.LastRunReward);
             foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {

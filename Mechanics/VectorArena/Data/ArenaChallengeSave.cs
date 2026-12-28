@@ -21,10 +21,13 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public int Version { get; set; } = CurrentVersion;
         /// <summary>The pre-challenge saves have been looked at once (see <see cref="ArenaChallengeProgress.Migrate"/>).</summary>
         public bool Migrated { get; set; }
+        /// <summary>vr2 goals: CORE earned by goals and not yet paid (paid at the next ranked Arcade game over).</summary>
+        public int PendingCore { get; set; }
 
         public void Normalize()
         {
             NormalizeRecord();
+            PendingCore = Math.Max(0, PendingCore);
             Completed = Completed.Where(id => ArenaChallenges.Book.Get(id) != null).ToList(); // a removed challenge is forgotten
         }
 

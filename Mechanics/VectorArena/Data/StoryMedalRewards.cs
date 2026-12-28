@@ -65,7 +65,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             new() { Id = "colors-gold", Medals = 90, Kind = StoryRewardKind.ShipColor, ColorId = ArenaShipColors.Gold, Title = "GOLD COLORS", Detail = "Solid gold. For the medal collectors." },
         };
 
-        public static IStoryRouteUnlocker RouteUnlocker { get; set; } = new PendingRouteUnlocker();
+        public static IStoryRouteUnlocker RouteUnlocker { get; set; } = new Story.StoryRoutesUnlocker();
 
         public static StoryMedalReward Get(string id) => Track.FirstOrDefault(r => r.Id == id);
 

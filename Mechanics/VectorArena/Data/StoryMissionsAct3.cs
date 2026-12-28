@@ -60,6 +60,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Briefing = "The Insect's lair. Burn the three egg clusters or rewrite them to hatch for you, then deal with what guards them. Their keeper is held in the middle.",
                 Objective = "BURN OR REWRITE THE CLUSTERS",
                 Script = new HiveMission(), Boss = ArenaBossKind.Insect,
+                Secret = new StorySecret
+                {
+                    Id = StoryRouteMap.HiveFive, Opens = "the-quiet", Label = "ALLIES",
+                    Hint = new[] { Nova("Five of them alive at once while the Insect is out, and the King's court won't hear us coming.") },
+                    Open = new[] { Nova("Five voices. That's enough to walk past a sleeping court. The quiet way is open.") },
+                },
                 Sector = new Rectangle(0, 0, 2200, 1500), PlayerSpawn = new Vector2(1086, 1360),
                 Accent = new Color(196, 168, 72), ParSeconds = 190f,
                 Opening = new[] { Nova("Something is breeding the shapes down here. Burn them, or teach them. Your choice.") },
@@ -81,6 +87,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Briefing = "Three relays at once. Stand in a ring to charge it; at 100% it locks. Enemies near an open relay drain it. Casters will try to write your allies back: shoot them. You can hold five allies here.",
                 Objective = "LOCK ALL THREE RELAYS",
                 Script = new LastRelayMission(), RewriteAllyCap = 5,
+                Secret = new StorySecret
+                {
+                    Id = StoryRouteMap.RelayGhost, Opens = "ghost-relay", Label = "GHOST RELAY",
+                    Hint = new[] { Nova("There's a fourth relay on this band. Faint, north-east. It isn't on my map.") },
+                    Open = new[] { Nova("The fourth relay answers. Someone built it after I stopped looking.") },
+                },
                 Sector = new Rectangle(0, 0, 2400, 1700), PlayerSpawn = new Vector2(1186, 900),
                 Accent = new Color(80, 196, 220), ParSeconds = 230f,
                 Opening = new[] { Nova("Light every relay at once and the Grid can hold the Chorus on its own. This is the plan."), Nova("Five allies this time. I can hold the thread.") },
@@ -119,6 +131,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Briefing = "The Source. A ring of fragments shields the Chorus core: break or rewrite the ring, then wear the core down. It changes its song twice. The last hit is a REWRITE.",
                 Objective = "TAKE THE CHORUS BACK",
                 Script = new ChorusMission(), Boss = ArenaBossKind.Chorus,
+                Secret = new StorySecret
+                {
+                    Id = StoryRouteMap.TrueRoute, Opens = StoryRouteMap.TrueEnding,
+                    Hint = new[] { Echo("...you took the quiet ways, rookie. There's a door under this one.") },
+                    Open = new[] { Nova("Under the Source. The seal I wrote. We open it next.") },
+                },
                 Sector = new Rectangle(0, 0, 1800, 1200), PlayerSpawn = new Vector2(886, 1010),
                 // Walls stay a dim violet: magenta belongs to the Chorus fragments.
                 Accent = new Color(96, 70, 128), ParSeconds = 240f,

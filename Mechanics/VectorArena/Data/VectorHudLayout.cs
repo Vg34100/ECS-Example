@@ -44,6 +44,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static readonly Rectangle ChallengeToast = new Rectangle(440, 112, 400, 104);
         /// <summary>Achievement toast: under the challenge toast's spot, so both can show at once.</summary>
         public static readonly Rectangle AchievementToast = new Rectangle(440, 224, 400, 104);
+        /// <summary>vr2: sector / run event / NEW CONTACT banner, low center (above the loadout cards) so it never stacks with the toasts at the top.</summary>
+        public static readonly Rectangle Announcement = new Rectangle(420, 494, 440, 100);
 
         // ---------------- Health (top-left) ----------------
         // Everything top-left (health, HULL CRITICAL, sandbox chips, objective panel) stays left of TopLeftColumnRight.
