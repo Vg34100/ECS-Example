@@ -29,8 +29,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public AchievementRecord Own = new();
 
         public int Lifetime(string counter) => Challenges?.LifetimeValue(counter) ?? 0;
-        public int ActsCleared(int act) => Campaign == null || Story == null ? 0 : StoryProgress.CompletedCount(Story, Campaign, act);
-        public int ActSize(int act) => Campaign == null ? 0 : Enumerable.Range(0, Campaign.Count).Count(i => Campaign[i].Act == act);
+        public int ActsCleared(int act) => Campaign == null || Story == null ? 0 : (act < 0 ? StoryProgress.CompletedCount(Story, Campaign) : StoryProgress.MainSlotsCleared(Story, Campaign, act));
+        public int ActSize(int act) => Campaign == null ? 0 : StoryProgress.MainSlots(Campaign, act);
         public bool ActDone(int act) => ActSize(act) > 0 && ActsCleared(act) >= ActSize(act);
 
         /// <summary>Missions (optionally of one act) whose saved SP bonuses include every bit of <paramref name="bonusMask"/>.</summary>

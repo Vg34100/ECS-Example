@@ -192,7 +192,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             DeeperLine = "Under the Source, something NOVA wrote is still holding a door shut.",
             TrueEndingTitle = "THE GRID IS OPEN",
             TrueEndingLine = "Nothing sealed. Nothing silent. Every voice its own.",
-            TrueCredits = new[] { "VECTOR", "", "A Game Lab production", "Built with MonoGame", "Music & sound: procedural", "", "Every route flown.", "Every voice home.", "", "Thank you for flying." },
+            // The card shows about five lines: keep it short.
+            TrueCredits = new[] { "VECTOR", "Every route flown. Every voice home.", "A Game Lab production", "Built with MonoGame", "Music & sound: procedural" },
             ToBeContinuedTitle = "TO BE CONTINUED",
             InDevelopmentLine = "ACT {0} IN DEVELOPMENT",
         };

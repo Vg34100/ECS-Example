@@ -224,11 +224,12 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             float t = run.BannerRemaining, total = StorySecretRunComponent.BannerSeconds;
             float alpha = MathHelper.Clamp(Math.Min(t / .4f, (total - t) / .25f), 0f, 1f);
             _spriteBatch.Begin(transformMatrix: UIScaling.MenuMatrix() * RenderResolution.Matrix, samplerState: SamplerState.LinearClamp);
-            var box = new Rectangle(420, 150, 440, 76);
-            Fill(box, Panel * alpha);
-            Outline(box, Secret * alpha, 2);
-            TextCentered(font, run.BannerKicker ?? string.Empty, new Vector2(640, box.Y + 20), Secret * alpha, .62f);
-            TextCentered(font, run.BannerTitle, new Vector2(640, box.Y + 50), Ink * alpha, .95f);
+            // A slim strip under the boss bar, mostly see-through: it must not hide shots or shapes.
+            var box = new Rectangle(470, 98, 340, 50);
+            Fill(box, Panel * (alpha * .55f));
+            Outline(box, Secret * (alpha * .8f), 1);
+            TextCentered(font, run.BannerKicker ?? string.Empty, new Vector2(640, box.Y + 13), Secret * alpha, .55f);
+            TextCentered(font, run.BannerTitle, new Vector2(640, box.Y + 33), Ink * alpha, .8f);
             _spriteBatch.End();
         }
 

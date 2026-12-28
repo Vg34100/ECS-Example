@@ -222,6 +222,27 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public static int CompletedCount(VectorStorySaveData save, StoryCampaign campaign, int act = -1) =>
             Enumerable.Range(0, campaign.Count).Count(i => (act < 0 || campaign[i].Act == act) && IsCompleted(save, campaign, i));
 
+        /// <summary>Main-line missions of an act (secret paths are detours, not extra slots).</summary>
+        public static int MainSlots(StoryCampaign campaign, int act) =>
+            Enumerable.Range(0, campaign.Count).Count(i => campaign[i].Act == act && !campaign.IsSecretPath(i));
+
+        /// <summary>Main-line slots of an act that are cleared: the mission itself, or a secret mission that replaces it.</summary>
+        public static int MainSlotsCleared(VectorStorySaveData save, StoryCampaign campaign, int act)
+        {
+            int cleared = 0;
+            for (int i = 0; i < campaign.Count; i++)
+            {
+                if (campaign[i].Act != act || campaign.IsSecretPath(i)) continue;
+                string id = campaign[i].Id;
+                bool done = IsCompleted(save, campaign, i);
+                if (!done && campaign.Graph != null)
+                    foreach (var edge in campaign.Graph.Edges)
+                        if (edge.Replaces == id && Find(save, edge.To)?.Completed == true) { done = true; break; }
+                if (done) cleared++;
+            }
+            return cleared;
+        }
+
         // ---------------- routes ----------------
 
         /// <summary>Route for a mission: its own saved choice, or the one of the mission named by RouteFrom. 0 when none was made.</summary>

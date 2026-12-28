@@ -73,3 +73,5 @@ Bots: `story-<n>` still uses the campaign index (16-21 reach the new missions), 
 - Mission select (20) lists the main line plus secret missions that are open, in map order, with codes 01-15 / S1-S6.
 - Rewritten objects added: SCRAP FIELD magnets (`scrap-magnet`), THE KEY locks (`seal-lock`); THE QUIET wardens and GHOST RELAY ghosts are enemies (REWRITE works as usual).
 - Numbers are first guesses (not playtested for balance): magnet pull 100 px/s in 330 px, core 1 HP per 1.2 s; lantern post lead radius 190; split ring hand-over 200 px, 6 s to join; noise 240 px (shot) / 320 px (death); ghost cycle 2.4 s visible, 2 s phased; THE KEY core 520 HP.
+- Act achievements (`STORY_ACT_n`) count main-line slots: a secret mission counts for the mission it replaces (`StoryProgress.MainSlots/MainSlotsCleared`).
+- ROUTE OPEN strip sits under the boss bar, half see-through, so it never covers shots.
