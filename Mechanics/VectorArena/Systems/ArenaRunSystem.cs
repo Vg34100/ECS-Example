@@ -47,6 +47,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             // The first-run tutorial spawns its own dummies; waves (and the run clock) wait for it.
             if (ECS_Base.Mechanics.Tutorial.Systems.TutorialSequenceSystem.IsRunning(world)) return;
             foreach (var debug in world.Query<ArenaDebugSandboxComponent>()) if (world.GetComponent<ArenaDebugSandboxComponent>(debug).Active) return;
+            if (ArenaFinale.HoldsRun(world)) return; // vr2-finale: the final boss is down and the player has not chosen CASH OUT / LOOP yet
             ResolvePendingSpawns(world, _arena, deltaTime);
             // Spawning enemies adds entities, so snapshot the run state before mutating the World's live entity list.
             foreach (var entity in world.Query<ArenaRunComponent>().ToList())
@@ -77,6 +78,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             run.SpawnRemaining = 4 + run.Wave * 2;
                             float waveSize = ladder.Resolve(tier, ArenaVoltageStats.WaveSize, 1f) * mode.WaveSize;
                             if (waveSize != 1f) run.SpawnRemaining = (int)MathF.Ceiling(run.SpawnRemaining * waveSize);
+                            run.SpawnRemaining = ArenaFinale.AdjustWaveSize(world, run.Wave, run.SpawnRemaining); // final wave: the boss only; SWARM
                         }
                         run.SpawnTimer = 0f;
                         run.Intermission = 1.25f * ladder.Resolve(tier, ArenaVoltageStats.WaveBreak, 1f) * mode.WaveBreak;
@@ -111,7 +113,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float scoreMultiplier = 1f;
             foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
                 scoreMultiplier = ArenaMetaModules.Resolve(ArenaModeRun.EffectiveMeta(world, world.GetComponent<ArenaMetaProgressionComponent>(metaEntity)), ArenaMetaStats.ScoreMultiplier, 1f);
-            return scoreMultiplier * ArenaVoltage.Ladder.ScoreMultiplier(tier);
+            return scoreMultiplier * ArenaVoltage.Ladder.ScoreMultiplier(tier) * ArenaFinale.ScoreMultiplier(world); // vr2-finale loop modifiers
         }
 
         public static bool IsGameOver(World world)

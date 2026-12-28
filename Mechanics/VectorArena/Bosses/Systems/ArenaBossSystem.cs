@@ -34,7 +34,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
                 if (run.Wave < 5 || run.Wave % 5 != 0 || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
-                SpawnBoss(world, _arena, ArenaModeRun.BossForWave(world, run.Wave), ArenaHardMode.BossesHardAtWave(world, run.Wave)); // DAILY: the day's order
+                // vr2-finale: the final wave spawns the final fight; later loops run the rotation on the loop's own wave numbers.
+                if (!ArenaFinale.TrySpawnFinal(world, _arena, run.Wave))
+                    SpawnBoss(world, _arena, ArenaModeRun.BossForWave(world, ArenaFinaleHooks.RotationWave(world, run.Wave)), ArenaHardMode.BossesHardAtWave(world, run.Wave)); // DAILY: the day's order
                 run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
@@ -128,6 +130,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaBossKind.Worm: SpawnDivider(world, arena, hard); break;
                 case ArenaBossKind.Brain: SpawnFalseMind(world, arena, hard); break;
                 case ArenaBossKind.Chorus: SpawnChorus(world, arena, hard); break;
+                case ArenaBossKind.Architect:
+                case ArenaBossKind.Firewall:
+                case ArenaBossKind.PrismQueen: ArenaFinaleBosses.Spawn(world, arena, kind, hard ? 1 : 0, false); break; // vr2-finale (sandbox / warp)
                 default: SpawnPatternBoss(world, arena, kind, hard); break;
             }
             if (hard && ArenaHardMode.CreditsHardKills(world))

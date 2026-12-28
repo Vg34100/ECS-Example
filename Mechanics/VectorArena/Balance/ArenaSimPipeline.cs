@@ -57,6 +57,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             "CameraSystem", "ArenaJingleSystem", "ArenaUiSoundSystem", "ArenaTutorialSystem", // reads and writes the real settings file; simulated pilots never need the tutorial
             "ArenaJuiceSystem", "ArenaJuiceRealtimeSystem", "RumbleSystem", "ArenaJuicePresentationSystem", // feel only (slow motion, impact frames, rumble)
             "ArenaAchievementSystem", // saves progress and shows toasts; no effect on play
+            "ArenaFinaleScreenSystem", // vr2-finale: banners and the RUN COMPLETE panel (draw only)
         };
 
         /// <summary>Adds the gameplay systems to <paramref name="systems"/> and returns their types in order.</summary>
@@ -89,6 +90,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new LeapAttackSystem(ArenaEnemyAi.IsSuspended));
             Add(new BossPatternSystem(ArenaEnemyAi.IsSuspended));
             Add(new PeriodicBossActionSystem(ArenaEnemyAi.IsSuspended));
+            Add(new ECS_Base.Mechanics.BulletPatterns.Systems.SpiralEmitterSystem(Bosses.ArenaFinaleActions.SpawnPatternShot, ArenaEnemyAi.IsSuspended));
             Add(new ConfusionZoneSystem(ArenaEnemyAi.IsSuspended));
             Add(new ProximityFuseSystem(ArenaEnemyAi.IsSuspended));
             Add(new TimedLineAttackSystem(ArenaEnemyAi.IsSuspended,
@@ -109,7 +111,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ExpireAfterSystem());
             Add(new ActionLockSystem());
             Add(new ProjectileRequestSpeedScaleSystem(Faction.Enemy,
-                w => ArenaVoltageRun.Stat(w, Data.ArenaVoltageStats.EnemyShotSpeed, 1f)));
+                w => ArenaVoltageRun.Stat(w, Data.ArenaVoltageStats.EnemyShotSpeed, 1f) * ArenaFinale.EnemyShotSpeed(w)));
             Add(new ArenaProjectileRequestSystem());
             Add(new ProtectionSystem());
             Add(new HealthDecaySystem(ArenaEnemyAi.IsSuspended));
@@ -134,8 +136,12 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new KnockbackSystem());
             Add(new ArenaProjectileWallCleanupSystem(arena));
             Add(new CollisionSystem());
+            Add(new ECS_Base.Mechanics.Hazards.Systems.AdvancingWallSystem(statsSystem, ArenaEnemyAi.IsSuspended));
+            Add(new Bosses.ArenaFinaleBossSystem());
+            Add(new ECS_Base.Mechanics.BossParts.Systems.AttachedPartSystem(ArenaEnemyAi.IsSuspended));
+            Add(new WrapAroundSystem(ArenaEnemyAi.IsSuspended));
             Add(new ShrinkingBoundsSystem(ArenaEnemyAi.IsSuspended));
-            Add(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? ShrinkingBoundsSystem.Current(world) : ArenaWorld.NavigationBounds(world)));
+            Add(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? ShrinkingBoundsSystem.Current(world) : ShrinkingBoundsSystem.Current(world) ?? ArenaWorld.NavigationBounds(world)));
             Add(new CollapsingFloorSystem(ArenaEnemyAi.IsSuspended,
                 (w, walker, safe) => Story.Missions.CollapseMission.OnFell(w, walker, safe, statsSystem),
                 (w, walker) => w.TryGetComponent<ArenaDashComponent>(walker, out var dash) && dash.IsDashing));
@@ -154,6 +160,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ECS_Base.Mechanics.Codex.Systems.CodexTrackingSystem(() => Codex.VectorCodex.Log, ArenaEnemyAi.IsSuspended));
             Add(new ArenaFeatureSystem());
             Add(new ArenaDeathSystem());
+            Add(new ArenaFinaleSystem()); // no menu entity here: simulated pilots CASH OUT at RUN COMPLETE
             Add(new ECS_Base.Mechanics.Debris.Systems.DebrisSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.OnShotBlocked, ArenaFeatures.OnPieceBroken));
             Add(new ArenaCritFeedbackSystem());
             Add(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
@@ -168,7 +175,9 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ArenaChallengeSystem());
             Add(new ArenaModeSystem());
             Add(new ArenaHealthDropSystem());
+            Add(new ArenaLoopModifierSystem());
             Add(new ScaleWithHealthSystem());
+            Add(new Bosses.ArenaFinaleActionSystem());
             Add(new ArenaBossActionRequestSystem());
             Add(new CampaignDialogueSystem());
             Add(new UplinkSystem());
@@ -196,6 +205,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             world.AddComponent(story, new ArenaStoryComponent { AwaitingBriefing = true });
             world.AddComponent(story, new CampaignRunComponent("vector-pilot"));
             world.AddComponent(world.CreateEntity(), new GameplayPauseComponent());
+            world.AddComponent(world.CreateEntity(), new ArenaFinaleAutoCashOutComponent()); // vr2-finale: no menu here
 
             var meta = world.CreateEntity();
             world.AddComponent(meta, new ArenaMetaProgressionComponent { HomeOpen = false });

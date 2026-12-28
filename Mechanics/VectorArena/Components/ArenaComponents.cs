@@ -27,7 +27,9 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         Plus
     }
 
-    public enum ArenaBossKind { Eye, Worm, Brain, King, Insect, Chorus }
+    /// <summary>Boss kinds. Not saved as numbers (Codex and challenge ids use names). Architect, Firewall and PrismQueen are the
+    /// Arcade final bosses (vr2-finale, ArenaFinaleRules), never in the wave rotation.</summary>
+    public enum ArenaBossKind { Eye, Worm, Brain, King, Insect, Chorus, Architect, Firewall, PrismQueen }
     public enum ArenaDeathEffectStyle { ShapeShatter, ImpactStar, ShockCollapse, PixelBurst, GhostStamp, Hybrid }
     public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, PiercingRounds, SwiftBolts, AbilityCapacitor, RayCapacitor, BlastRadius, DashDrive, ReinforcedHull,
         BouncingShots, LargerShots, LongerRange, CriticalShot, ExplosiveShots, SplittingShots, HomingShots, Knockback, Execution,

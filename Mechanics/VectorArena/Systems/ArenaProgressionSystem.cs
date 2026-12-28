@@ -77,7 +77,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool upgradeOpen = IsUpgradeOpen(world);
             if (!upgradeOpen) { _clickGate = default; _cardTime = 0f; }
             else _cardTime += deltaTime;
-            bool isPaused = upgradeOpen || ArenaPauseSystem.IsPaused(world);
+            bool isPaused = upgradeOpen || ArenaPauseSystem.IsPaused(world) || ArenaFinale.IsModalOpen(world); // vr2-finale: RUN COMPLETE / LOOP screens
             foreach (var pauseEntity in world.Query<GameplayPauseComponent>())
                 world.AddComponent(pauseEntity, new GameplayPauseComponent(isPaused));
             foreach (var player in world.Query<PlayerComponent, ArenaExperienceComponent>())

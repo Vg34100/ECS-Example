@@ -52,7 +52,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var mouse = InputDevices.Mouse();
             var state = StateOf(world);
 
-            bool canPause = !ArenaMetaSystem.IsHomeOpen(world) && !ArenaRunSystem.IsGameOver(world) && !ArenaProgressionSystem.IsUpgradeOpen(world);
+            bool canPause = !ArenaMetaSystem.IsHomeOpen(world) && !ArenaRunSystem.IsGameOver(world) && !ArenaProgressionSystem.IsUpgradeOpen(world) && !ArenaFinale.IsModalOpen(world);
             if (!canPause)
             {
                 state.Paused = false;
@@ -201,7 +201,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             }
             foreach (var pauseEntity in world.Query<GameplayPauseComponent>())
             {
-                world.AddComponent(pauseEntity, new GameplayPauseComponent(paused || ArenaProgressionSystem.IsUpgradeOpen(world)));
+                world.AddComponent(pauseEntity, new GameplayPauseComponent(paused || ArenaProgressionSystem.IsUpgradeOpen(world) || ArenaFinale.IsModalOpen(world)));
             }
         }
     }
