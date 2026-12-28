@@ -254,8 +254,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (world.TryGetComponent<DamageFlashComponent>(entity, out var flash))
                 {
                     // Hit flash strobes white; Reduced Flashing: a steady partial tint for the same duration.
-                    if (reducedFlashing) { if (flash.TimeRemaining > 0f) visual.FillColor = Color.Lerp(visual.FillColor, flash.FlashColor, .3f); }
-                    else if (flash.FlashOn) visual.FillColor = flash.FlashColor;
+                    // vr3-bossfeel: a body already close to its flash color (the white Chorus core) flashes in a contrast color.
+                    Color flashColor = ECS_Base.Mechanics.VectorArena.Data.ArenaHitFeedbackTuning.FlashFor(visual.FillColor, flash.FlashColor);
+                    if (reducedFlashing) { if (flash.TimeRemaining > 0f) visual.FillColor = Color.Lerp(visual.FillColor, flashColor, .3f); }
+                    else if (flash.FlashOn) visual.FillColor = flashColor;
                 }
                 if (world.HasComponent<PlayerComponent>(entity) && world.TryGetComponent<ArenaHurtFeedbackComponent>(entity, out var hurt))
                 {
@@ -766,6 +768,36 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawCritRay(center, b, reach * .8f, width, gold);
                 DrawCritRay(center, a, reach * .45f, width * .45f, core);
                 DrawCritRay(center, b, reach * .36f, width * .45f, core);
+            }
+            // vr3-bossfeel hit cues: a boss hit = three short strokes thrown back along the shot in the boss's color; no
+            // damage = a small steel-gray glance star. Both under 0.2 s and thin, never covering the body or the shots.
+            foreach (var entity in world.Query<ArenaHitCueComponent, PositionComponent>())
+            {
+                var cue = world.GetComponent<ArenaHitCueComponent>(entity);
+                float life = MathHelper.Clamp(cue.Lifetime / cue.InitialLifetime, 0f, 1f);
+                Vector2 center = world.GetComponent<PositionComponent>(entity).Value;
+                float angle = cue.Direction.LengthSquared() > .0001f ? MathF.Atan2(cue.Direction.Y, cue.Direction.X) : 0f;
+                Vector2 back = -new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                float alpha = MathF.Sqrt(life) * burst;
+                if (cue.Blocked)
+                {
+                    float pop = MathF.Sin((1f - life) * MathF.PI * .5f);
+                    float reach = 8f + 9f * pop;
+                    Vector2 a = new Vector2(MathF.Cos(angle + MathF.PI / 4f), MathF.Sin(angle + MathF.PI / 4f)), b = new Vector2(-a.Y, a.X);
+                    DrawCritRay(center, a, reach, 2.4f, cue.Color * alpha);
+                    DrawCritRay(center, b, reach, 2.4f, cue.Color * alpha);
+                }
+                else
+                {
+                    float length = 6f + 10f * (1f - life);
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        float turn = i * .55f;
+                        Vector2 dir = new Vector2(back.X * MathF.Cos(turn) - back.Y * MathF.Sin(turn), back.X * MathF.Sin(turn) + back.Y * MathF.Cos(turn));
+                        Vector2 start = center + dir * (3f + 6f * (1f - life));
+                        DrawLine(start, start + dir * length, cue.Color * alpha, 2f);
+                    }
+                }
             }
             foreach (var entity in world.Query<ArenaMuzzleFlashComponent, PositionComponent>())
             {

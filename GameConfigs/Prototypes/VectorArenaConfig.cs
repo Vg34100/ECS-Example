@@ -191,10 +191,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Bosses.ArenaFinaleBossSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.BossParts.Systems.AttachedPartSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new WrapAroundSystem(ArenaEnemyAi.IsSuspended));
-            // Story sectors are walled, so confinement is off there, except inside a closing arena (THE THRONE).
             systemManager.AddSystem(new ShrinkingBoundsSystem(ArenaEnemyAi.IsSuspended));
-            // Arcade follows a ShrinkingBounds too when one exists (vr2-finale: THE ARCHITECT's folding walls); Story keeps its rule.
-            systemManager.AddSystem(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? ShrinkingBoundsSystem.Current(world) : ShrinkingBoundsSystem.Current(world) ?? ArenaWorld.NavigationBounds(world)));
+            // Every mode is confined (ArenaWorld.ConfinementBounds): a closing arena, Story's walled play area, or the arena.
+            systemManager.AddSystem(new ConfineToBoundsSystem(ArenaWorld.ConfinementBounds));
             systemManager.AddSystem(new CollapsingFloorSystem(ArenaEnemyAi.IsSuspended, // Story COLLAPSE
                 (w, walker, safe) => ECS_Base.Mechanics.VectorArena.Story.Missions.CollapseMission.OnFell(w, walker, safe, statsSystem),
                 (w, walker) => w.TryGetComponent<ArenaDashComponent>(walker, out var dash) && dash.IsDashing));
@@ -335,6 +334,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             world.AddComponent(player, new ConfineToBoundsComponent());
             world.AddComponent(player, new TopDownMovementComponent(155f));
             world.AddComponent(player, new AccelerationMovementComponent(1500f, 2050f));
+            // vr3-bossfeel: pushes are one capped velocity change (ArenaPlayerKnockback), never stacked every frame.
+            world.AddComponent(player, new KnockbackProfileComponent(ECS_Base.Mechanics.VectorArena.Data.ArenaPlayerKnockback.MaxSpeed, impulse: true));
             world.AddComponent(player, new InputComponent());
             world.AddComponent(player, new PlayerComponent());
             world.AddComponent(player, new ECS_Base.Mechanics.Codex.Components.CodexObserverComponent(ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.ObserverRadius));

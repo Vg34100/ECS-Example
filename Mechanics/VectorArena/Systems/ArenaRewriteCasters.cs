@@ -109,7 +109,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     Vector2 away = ArenaWorld.GetCenter(world, player, world.GetComponent<PositionComponent>(player).Value) - center;
                     away = away.LengthSquared() > .01f ? Vector2.Normalize(away) : Vector2.UnitY;
-                    world.AddComponent(player, new KnockbackComponent(away * 220f, 9f));
+                    world.AddComponent(player, new KnockbackComponent(away * ArenaPlayerKnockback.RewriteRejected, 9f));
                 }
             }
             System.Console.WriteLine("[rewrite] REJECTED: that one is real");

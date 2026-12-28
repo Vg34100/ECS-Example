@@ -107,7 +107,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _scenario = VectorPlaytestScenario.Parse(scenario);
             _passive = string.Equals(name, "passive", StringComparison.OrdinalIgnoreCase);
             string lower = (name ?? "").ToLowerInvariant();
-            _reckless = lower == "reckless" || lower == "dashdemo-reckless";
+            // "ramboss-<kind>" (vr3-bossfeel footage): warp to that boss and fly into it, to film the contact shove.
+            _reckless = lower == "reckless" || lower == "dashdemo-reckless" || lower.StartsWith("ramboss-");
             _offers = lower == "offers";
             _finaleCashOut = lower == "cashout"; // vr2-finale: CASH OUT on the finish line (every other bot LOOPs)
             _dashDemo = lower.StartsWith("dashdemo");

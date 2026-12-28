@@ -38,6 +38,7 @@ namespace ECS_Base.Mechanics.VectorArena.Bosses
                 world.AddComponent(segment, new FactionComponent(Faction.Enemy));
                 world.AddComponent(segment, new DeathDespawnComponent(1f));
                 world.AddComponent(segment, new ArenaEnemyComponent(ArenaEnemyRole.Tank, 138f));
+                world.AddComponent(segment, new DamageFlashOnHitComponent(Color.White, .12f)); // vr3-bossfeel: segments had no hit flash
                 if (i == 0) ArenaEnemyRecipes.AddWormHead(world, segment, 138f, .85f);
                 else world.AddComponent(segment, new FollowEntityComponent(leaderId, 205f, 46f));
                 world.AddComponent(segment, new ArenaWormSegmentComponent(138f));

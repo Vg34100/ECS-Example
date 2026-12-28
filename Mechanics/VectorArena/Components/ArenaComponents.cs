@@ -471,6 +471,21 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         { Direction = direction; Lifetime = lifetime; InitialLifetime = lifetime; }
     }
 
+    /// <summary>
+    /// vr3-bossfeel: a small mark where a player shot landed on a boss (Blocked false: a short burst back along the shot)
+    /// or did no damage at all (Blocked true: a steel-gray glance star). Aged by ArenaCritFeedbackSystem.
+    /// </summary>
+    public struct ArenaHitCueComponent
+    {
+        public Vector2 Direction;
+        public Color Color;
+        public float Lifetime;
+        public float InitialLifetime;
+        public bool Blocked;
+        public ArenaHitCueComponent(Vector2 direction, Color color, float lifetime, bool blocked)
+        { Direction = direction; Color = color; Lifetime = lifetime; InitialLifetime = lifetime; Blocked = blocked; }
+    }
+
     public struct ArenaHurtFeedbackComponent
     {
         public Vector2 NudgeDirection;

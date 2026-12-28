@@ -101,7 +101,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (enemy.Role == ArenaEnemyRole.Spikes || isBoss)
                     {
                         Vector2 direction = nudge.LengthSquared() > .001f ? Vector2.Normalize(nudge) : Vector2.UnitX;
-                        world.AddComponent(player, new KnockbackComponent(direction * 180f, 8f));
+                        float shove = isBoss ? ArenaPlayerKnockback.BossContact(world.GetComponent<ArenaBossComponent>(entity).Kind) : ArenaPlayerKnockback.SpikesContact;
+                        world.AddComponent(player, new KnockbackComponent(direction * shove, 8f));
                     }
                 }
                 enemy.ContactCooldown = 0.7f;
@@ -126,6 +127,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             // wrong choice by provoking one committed, telegraphed lunge (ArenaBrainSystem.StartGhostLunge),
             // rather than silently passing through and making the feint inconsequential.
             var lunges = new List<Entity>();
+            var glances = new List<(Vector2 center, Vector2 direction, float radius)>(); // vr3-bossfeel: a decoy takes no damage: show it
             // Ghosts are gathered once (most frames have none): the old loop scanned every entity once per projectile.
             var ghosts = new List<(Entity entity, Rectangle bounds)>();
             foreach (var ghostEntity in world.Query<ArenaBrainGhostComponent, PositionComponent, ColliderComponent>())
@@ -141,12 +143,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     if (!projectileBounds.Intersects(ghostBounds)) continue;
                     lunges.Add(ghostEntity);
                     removals.Add(projectileEntity);
+                    glances.Add((ghostBounds.Center.ToVector2(), projectile.Direction, System.Math.Min(ghostBounds.Width, ghostBounds.Height) * .5f));
                     break;
                 }
             }
             // StartGhostLunge creates a telegraph entity: never inside the live queries above.
             foreach (var ghostEntity in lunges.Distinct())
                 ArenaBrainSystem.StartGhostLunge(world, ghostEntity, playerBounds.Center.ToVector2());
+            foreach (var (center, direction, radius) in glances)
+                ArenaImpactFeedback.Blocked(world, center, direction, radius);
             foreach (var creeperEntity in world.Query<ArenaBrainCreeperComponent, PositionComponent, ColliderComponent>())
             {
                 var creeper = world.GetComponent<ArenaBrainCreeperComponent>(creeperEntity);

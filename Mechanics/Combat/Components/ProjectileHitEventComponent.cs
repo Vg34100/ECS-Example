@@ -18,6 +18,8 @@ namespace ECS_Base.Mechanics.Combat.Components
         /// <summary>The hit rolled a <see cref="CriticalHitComponent"/> crit.</summary>
         public bool IsCritical;
         public bool Killed;
+        /// <summary>The hit did no damage (the target was shielded or invulnerable): prototypes show a "no damage" cue.</summary>
+        public bool Blocked;
 
         public ProjectileHitEventComponent(Vector2 position, Vector2 direction, int targetId, float damage, bool isCritical, bool killed)
         { Position = position; Direction = direction; TargetId = targetId; Damage = damage; IsCritical = isCritical; Killed = killed; }

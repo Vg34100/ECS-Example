@@ -31,9 +31,9 @@ namespace ECS_Base.Mechanics.Combat.Systems
             public readonly Entity Projectile, Target;
             public readonly Vector2 Direction;
             public readonly float Damage;
-            public readonly bool Killed, Critical;
-            public PendingHit(Entity projectile, Entity target, Vector2 direction, float damage, bool killed, bool critical)
-            { Projectile = projectile; Target = target; Direction = direction; Damage = damage; Killed = killed; Critical = critical; }
+            public readonly bool Killed, Critical, Blocked;
+            public PendingHit(Entity projectile, Entity target, Vector2 direction, float damage, bool killed, bool critical, bool blocked)
+            { Projectile = projectile; Target = target; Direction = direction; Damage = damage; Killed = killed; Critical = critical; Blocked = blocked; }
         }
 
         /// <param name="hitPolicy">Prototype rules for piercing and knockback; defaults to one-hit projectiles with fixed knockback.</param>
@@ -108,7 +108,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                                 continue;
                             // Deal damage (opt-in crit / execution / travel modifiers first)
                             float damage = ProjectileHitModifiers.ModifyDamage(world, projectileEntity, enemyEntity, projectile.Damage, _random, out bool critical);
-                            ApplyDamage(world, enemyEntity, damage, projectileEntity);
+                            float dealt = ApplyDamage(world, enemyEntity, damage, projectileEntity);
                             ResolveChainOnHit(world, projectileEntity, enemyEntity, damage);
 
                             // Knockback enemy
@@ -119,7 +119,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                                 _hitPolicy.ApplyKnockback(world, enemyEntity, knockDir);
                             }
                             bool killed = world.TryGetComponent<StatsComponent>(enemyEntity, out var afterHit) && (afterHit.IsDead || afterHit.Health <= 0f);
-                            pendingHits.Add(new PendingHit(projectileEntity, enemyEntity, knockDir, damage, killed, critical));
+                            pendingHits.Add(new PendingHit(projectileEntity, enemyEntity, knockDir, damage, killed, critical, damage > 0f && dealt <= 0f && !killed));
 
                             if (_hitPolicy.ConsumeProjectile(world, projectileEntity, enemyEntity) && removing.Add(projectileEntity))
                                 entitiesToRemove.Add(projectileEntity);
@@ -185,7 +185,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
             {
                 var hitEvent = world.CreateEntity();
                 world.AddComponent(hitEvent, new ProjectileHitEventComponent(ProjectileHitModifiers.Center(world, hit.Target), hit.Direction,
-                    hit.Target.Id, hit.Damage, hit.Critical, hit.Killed));
+                    hit.Target.Id, hit.Damage, hit.Critical, hit.Killed) { Blocked = hit.Blocked });
             }
             foreach (var hit in pendingHits)
                 ProjectileHitModifiers.ResolveAfterHit(world, hit.Projectile, hit.Target, hit.Direction, hit.Damage, hit.Killed,
@@ -219,24 +219,25 @@ namespace ECS_Base.Mechanics.Combat.Systems
             }
         }
 
-        private void ApplyDamage(World world, Entity target, float damage, Entity source = null)
+        /// <returns>The damage actually taken (0 when the target was protected).</returns>
+        private float ApplyDamage(World world, Entity target, float damage, Entity source = null)
         {
             if (_statsSystem != null)
             {
                 // StatsSystem.ApplyDamage applies TimedDamageModifierComponent itself; scaling here too
                 // made protected targets take Multiplier^2 damage.
-                _statsSystem.ApplyDamage(world, target, damage, source);
-                return;
+                return _statsSystem.ApplyDamage(world, target, damage, source);
             }
 
             if (!world.TryGetComponent<StatsComponent>(target, out var stats))
-                return;
+                return 0f;
 
             if (world.TryGetComponent<TimedDamageModifierComponent>(target, out var shield))
                 damage *= shield.Multiplier;
 
-            stats.TakeDamage(damage);
+            float taken = stats.TakeDamage(damage);
             world.AddComponent(target, stats);
+            return taken;
         }
 
         /// <summary>Generic chain resolution uses faction and stats rather than a prototype enemy type.</summary>

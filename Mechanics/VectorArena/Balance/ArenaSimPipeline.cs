@@ -146,7 +146,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ECS_Base.Mechanics.BossParts.Systems.AttachedPartSystem(ArenaEnemyAi.IsSuspended));
             Add(new WrapAroundSystem(ArenaEnemyAi.IsSuspended));
             Add(new ShrinkingBoundsSystem(ArenaEnemyAi.IsSuspended));
-            Add(new ConfineToBoundsSystem(world => ArenaStorySystem.IsInStoryRun(world) ? ShrinkingBoundsSystem.Current(world) : ShrinkingBoundsSystem.Current(world) ?? ArenaWorld.NavigationBounds(world)));
+            Add(new ConfineToBoundsSystem(ArenaWorld.ConfinementBounds));
             Add(new CollapsingFloorSystem(ArenaEnemyAi.IsSuspended,
                 (w, walker, safe) => Story.Missions.CollapseMission.OnFell(w, walker, safe, statsSystem),
                 (w, walker) => w.TryGetComponent<ArenaDashComponent>(walker, out var dash) && dash.IsDashing));
@@ -229,6 +229,8 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             world.AddComponent(player, new ConfineToBoundsComponent());
             world.AddComponent(player, new TopDownMovementComponent(155f));
             world.AddComponent(player, new AccelerationMovementComponent(1500f, 2050f));
+            // vr3-bossfeel: pushes are one capped velocity change (ArenaPlayerKnockback), never stacked every frame.
+            world.AddComponent(player, new KnockbackProfileComponent(ECS_Base.Mechanics.VectorArena.Data.ArenaPlayerKnockback.MaxSpeed, impulse: true));
             world.AddComponent(player, new InputComponent());
             world.AddComponent(player, new PlayerComponent());
             world.AddComponent(player, new FactionComponent(Faction.Player));
