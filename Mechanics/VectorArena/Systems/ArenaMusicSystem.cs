@@ -62,7 +62,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (state.HomeOpen || state.GameOver) return new MusicCueComponent(VectorMusicTracks.Home, 0f, duck);
             if (state.BossAlive) return new MusicCueComponent(VectorMusicTracks.BossTrackFor(state.BossKind), VectorMusicTracks.BossIntensity(state.BossHealthFraction), duck);
             if (state.InStory) return new MusicCueComponent(VectorMusicTracks.StoryTrackFor(state.StoryAct), VectorMusicTracks.CombatIntensity(1, state.EnemiesAlive), duck);
-            return new MusicCueComponent(VectorMusicTracks.ArcadeTrackFor(state.Wave), VectorMusicTracks.CombatIntensity(state.Wave, state.EnemiesAlive), duck);
+            return new MusicCueComponent(VectorMusicTracks.SectorTrackFor(state.Wave), VectorMusicTracks.CombatIntensity(state.Wave, state.EnemiesAlive), duck);
         }
 
         /// <summary>
@@ -91,7 +91,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int band = VectorMusicTracks.WavesPerBand;
             int nextBossWave = (state.Wave + band - 1) / band * band;
             // At most one track ahead of the playing one (the player keeps 3 lazy tracks: playing, fading out, next).
-            if (state.BossAlive) yield return VectorMusicTracks.ArcadeTrackFor(nextBossWave + 1);
+            if (state.BossAlive) yield return VectorMusicTracks.SectorTrackFor(nextBossWave + 1);
             if (state.Wave % band >= band - 2 && !state.BossAlive) yield return VectorMusicTracks.BossTrackFor(ArenaBossSystem.BossForWave(nextBossWave));
         }
 
