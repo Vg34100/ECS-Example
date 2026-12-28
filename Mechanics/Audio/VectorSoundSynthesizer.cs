@@ -9,7 +9,7 @@ namespace ECS_Base.Mechanics.Audio
     /// </summary>
     public static class VectorSoundSynthesizer
     {
-        private const int SampleRate = 44100;
+        public const int SampleRate = 44100;
 
         /// <summary>
         /// Player shot. Softened 2026-12-04 (the old one was a raw sawtooth from 950 Hz at near full scale, harsh at
@@ -77,7 +77,32 @@ namespace ECS_Base.Mechanics.Audio
             return new SoundEffect(GenerateExplosionPcm(duration, lowpass), SampleRate, AudioChannels.Mono);
         }
 
-        public static SoundEffect CreateHit(float duration = 0.05f)
+        public static SoundEffect CreateHit(float duration = 0.05f) => new SoundEffect(GenerateHitPcm(duration), SampleRate, AudioChannels.Mono);
+
+        /// <summary>
+        /// Wall bounce (vr2, 2026-12-27): a short, soft, low tick (sine with a quick pitch drop, 30 ms). It replaced the
+        /// enemy-hit square chirp, which was harsh and stacked into a buzz with many bouncing shots.
+        /// </summary>
+        public static byte[] GenerateBounceTickPcm(float duration = 0.03f)
+        {
+            int totalSamples = (int)(SampleRate * duration);
+            byte[] buffer = new byte[totalSamples * 2];
+            double phase = 0.0;
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / totalSamples;
+                float freq = Lerp(900f, 520f, t);
+                phase += 2.0 * Math.PI * freq / SampleRate;
+                float attack = Math.Min(1f, i / (SampleRate * .002f)); // 2 ms fade-in: no click
+                float envelope = attack * (1f - t) * (1f - t);
+                short sample = (short)(MathF.Sin((float)phase) * envelope * 14000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+            return buffer;
+        }
+
+        public static byte[] GenerateHitPcm(float duration = 0.05f)
         {
             int totalSamples = (int)(SampleRate * duration);
             byte[] buffer = new byte[totalSamples * 2];
@@ -96,7 +121,7 @@ namespace ECS_Base.Mechanics.Audio
                 buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
             }
 
-            return new SoundEffect(buffer, SampleRate, AudioChannels.Mono);
+            return buffer;
         }
 
         /// <summary>

@@ -78,7 +78,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             {
                                 // StatsSystem applies Shielder/Warder protection; don't pre-scale here.
                                 _stats.ApplyDamage(world, target, ray.Damage, entity);
-                                VectorAudioService.PlayHit();
+                                VectorAudioService.PlayEnemyHit();
                             }
                         }
                     }

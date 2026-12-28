@@ -138,7 +138,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         projectile.Damage *= BounceDamageGain.OnBounce(world, entity); // PINBALL evolution (no-op without the component)
                         world.AddComponent(entity, posComp);
                         world.AddComponent(entity, projectile);
-                        VectorAudioService.PlayHit();
+                        VectorAudioService.PlayBounce();
                         continue;
                     }
                     else
@@ -208,7 +208,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             projectile.Damage *= BounceDamageGain.OnBounce(world, entity); // PINBALL evolution (no-op without the component)
                             world.AddComponent(entity, posComp);
                             world.AddComponent(entity, projectile);
-                            VectorAudioService.PlayHit();
+                            VectorAudioService.PlayBounce();
                         }
                         else
                         {
