@@ -13,3 +13,16 @@ namespace ECS_Base.Mechanics.UI.Components
         Link
     }
 }
+
+namespace ECS_Base.Mechanics.UI.Components
+{
+    /// <summary>A small live preview drawn beside a settings row's description (the game feeds strength and age).</summary>
+    public enum UISettingPreview
+    {
+        None,
+        /// <summary>A ship glyph that shakes at the row's strength for a moment after a change (camera shake).</summary>
+        Shake,
+        /// <summary>A gamepad glyph with segmented buzz ticks that pulse at the row's strength (vibration).</summary>
+        Pulse
+    }
+}

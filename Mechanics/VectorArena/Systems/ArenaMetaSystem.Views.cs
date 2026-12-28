@@ -165,6 +165,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseSettingsLayout = false;
                 menu.UseLadderLayout = false;
                 menu.UseUpgradeTableLayout = false;
+                menu.UseRecordsLayout = false; // records screens (round 2) set it again
                 menu.ShopEquipMode = false;
                 menu.HideTablePips = false;
                 menu.EntryCurrentRanks = Array.Empty<int>();
