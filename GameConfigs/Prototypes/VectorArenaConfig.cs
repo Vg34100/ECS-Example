@@ -77,6 +77,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             ECS_Base.Mechanics.VectorArena.Data.ArenaArcadeProgress.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Data.ArenaShipProgress.UseGameSave(); // vector_ships.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaChallengeProgress.UseGameSave(); // vector_challenges.json
+            ECS_Base.Mechanics.VectorArena.Data.ArenaPacingProgress.UseGameSave(); // vector_pacing.json (vr2 unlock pacing)
             ECS_Base.Mechanics.VectorArena.Data.ArenaAchievementProgress.UseGameSave(); // vector_achievements.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaLeaderboards.UseGameSave(); // vector_leaderboards.json
             // Run log (local only): one JSON-lines file per run in runs\ (tools/vector-runs.py reads them).
@@ -150,6 +151,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaProjectileRequestSystem());
             systemManager.AddSystem(new ProtectionSystem());
             systemManager.AddSystem(new ECS_Base.Mechanics.Stats.Systems.HealthDecaySystem(ArenaEnemyAi.IsSuspended)); // REWRITE allies wear out
+            systemManager.AddSystem(new ECS_Base.Mechanics.Stats.Systems.HealthRegenSystem(ArenaEnemyAi.IsSuspended)); // vr2: REGEN elites
             // ECHOES (the ECHO ship's EARNED echoes, ArenaHookTuning): sync before the weapons, which report shots to the recorder.
             systemManager.AddSystem(new ArenaHookSystem());
             systemManager.AddSystem(new ArenaWeaponSystem());
@@ -218,9 +220,12 @@ namespace ECS_Base.GameConfigs.Prototypes
             // First-run Arcade tutorial (shared Tutorial mechanic, Vector steps). Before ArenaRunSystem: waves wait for it.
             systemManager.AddSystem(new ArenaTutorialSystem(arena));
             systemManager.AddSystem(new ArenaRunSystem(arena));
+            systemManager.AddSystem(new ArenaSectorSystem(statsSystem)); // vr2: sectors every 10 waves (walls, hazards); right after the run director
+            systemManager.AddSystem(new ArenaRunEventSystem()); // vr2: run events, before the wave's first spawn
             systemManager.AddSystem(new ArenaMetaPerkSystem()); // Arcade meta modules: QUICK START on the first live frame, ABILITY OVERFLOW bonus lost between waves
             systemManager.AddSystem(new ArenaBossSystem(arena));
             systemManager.AddSystem(new ArenaChallengeSystem()); // Arcade challenges: after the boss system (boss defeated = it was up and is gone)
+            systemManager.AddSystem(new ArenaAnnouncerSystem()); // vr2: sector / event / NEW CONTACT banner
             systemManager.AddSystem(new ArenaModeSystem()); // Arcade modes: BLITZ clock, BOSS RUSH banking / level-ups (after bosses and challenges)
             systemManager.AddSystem(new ArenaAchievementSystem()); // achievements: counters, checks against the saves, toasts (after modes)
             systemManager.AddSystem(new ArenaHealthDropSystem()); // HEALTH DROPS prototype (off by default): boss drop, capsules (after bosses)
@@ -259,6 +264,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(featurePresentation);
             systemManager.AddSystem(new ArenaRewritePresentationSystem(game.GraphicsDevice, cameraSystem, game.Content)); // PROTOTYPE REWRITE: allies, channel ring
             systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
+            systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaSectorPresentationSystem(game.GraphicsDevice, cameraSystem)); // vr2: rising walls, strikes, elite traits, bounty
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(juicePresentation); // boss wreck, impact frames, footage rumble meter
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));

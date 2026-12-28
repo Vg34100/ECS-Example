@@ -116,6 +116,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     WorldRandom.Seed(world, DateSeed.Seed(state.Day, SaltWorld));
                     RunStreams.Seed(world, WaveStream, DateSeed.Seed(state.Day, WaveStream));
                     RunStreams.Seed(world, UpgradeStream, DateSeed.Seed(state.Day, UpgradeStream));
+                    RunStreams.Seed(world, ArenaRunEvents.Stream, DateSeed.Seed(state.Day, ArenaRunEvents.Stream)); // vr2: run events and elites, the same for everyone
                     state.BossOrder = DailyBossOrder(state.Day);
                     if (definition.OneRankedAttemptPerDay)
                     {
@@ -142,8 +143,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>The boss a wave schedules in this run's mode (DAILY: the day's shuffled rotation).</summary>
         public static ArenaBossKind BossForWave(World world, int wave)
         {
-            if (TryGet(world, out _, out var mode) && !ArcadeOnly(world) && mode.BossOrder != null && mode.BossOrder.Length == ArenaBossSystem.ArcadeBossCount)
-                return (ArenaBossKind)mode.BossOrder[(Math.Max(5, wave) / 5 - 1) % ArenaBossSystem.ArcadeBossCount];
+            // DAILY: the day's order on the first five boss waves of each loop; ECHO, THE CHORUS and the final as usual.
+            int slot = ArenaBossRotation.Slot(Math.Max(5, wave));
+            if (TryGet(world, out _, out var mode) && !ArcadeOnly(world) && mode.BossOrder != null && mode.BossOrder.Length == ArenaBossSystem.ArcadeBossCount
+                && slot >= 0 && slot < ArenaBossSystem.ArcadeBossCount)
+                return (ArenaBossKind)mode.BossOrder[slot];
             return ArenaBossSystem.BossForWave(wave);
         }
 

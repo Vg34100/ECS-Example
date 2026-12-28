@@ -62,6 +62,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// clutterlog   log [juice] effect counts and coverage (whole arena, near the ship) every second
     /// flashes  flashes:reduced = Settings FLASHES REDUCED for this run
     /// shake    shake:off|low|normal = Settings SCREEN SHAKE for this run
+    /// sector  footage: start in sector N (1-based; sector:3 = wave 21, LANES)
+    /// sectortour  footage: every N s jump to the next sector's first wave (enemies cleared), to film each sector and its change
+    /// event   footage: start this run event (swarm, overcharge, blackout, elite-hunt, bounty) on the current wave after 2 s
+    /// eventtour  footage: start the next run event every N s (all five in turn)
+    /// elites  footage: the next N wave spawns come as elites (traits roll as usual)
+    /// pacing  footage: pacing:fresh = a brand-new player's enemy pool (vector_pacing.json reset; sandboxed save)
+    /// contact footage: show the NEW CONTACT card for this role after 2 s (contact:Sweeper)
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
     public sealed class VectorPlaytestScenario
@@ -99,6 +106,13 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private float _timer;
         private bool _juiceClassic, _rumbleMeter, _clutterLog, _flashesReduced;
         private ArenaShakeLevel? _shake;
+        // vr2 sectors footage
+        private int _sector, _tourSector;
+        private float _sectorTour, _nextSectorJump, _eventTour, _nextEvent = 2f;
+        private ArenaRunEventKind? _event;
+        private bool _eventDone, _freshPacing, _contactDone;
+        private int _elites, _tourEvent, _eventWaitWave = -1;
+        private ArenaEnemyRole? _contact;
         /// <summary>The Arcade mode this scenario plays (null = whatever is selected).</summary>
         public ArenaMode? Mode => _mode;
         /// <summary>Footage camera zoom (0 = the game's own).</summary>
@@ -205,6 +219,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     case "clutterlog": scenario._clutterLog = true; break;
                     case "flashes": scenario._flashesReduced = string.Equals(value, "reduced", StringComparison.OrdinalIgnoreCase); break;
                     case "shake": if (TryEnum(value, out ArenaShakeLevel shake)) scenario._shake = shake; else scenario._problems.Add($"unknown shake {value}"); break;
+                    case "sector": scenario._sector = Math.Max(1, int.Parse(value, CultureInfo.InvariantCulture)); break;
+                    case "sectortour": scenario._sectorTour = Math.Max(2f, float.Parse(value, CultureInfo.InvariantCulture)); break;
+                    case "event":
+                        var ev = ArenaRunEvents.Get(value.ToLowerInvariant());
+                        if (ev != null) scenario._event = ev.Kind; else scenario._problems.Add($"unknown event {value}");
+                        break;
+                    case "eventtour": scenario._eventTour = Math.Max(2f, float.Parse(value, CultureInfo.InvariantCulture)); break;
+                    case "elites": scenario._elites = Math.Max(1, int.Parse(value, CultureInfo.InvariantCulture)); break;
+                    case "pacing": scenario._freshPacing = string.Equals(value, "fresh", StringComparison.OrdinalIgnoreCase); break;
+                    case "contact": if (TryEnum(value, out ArenaEnemyRole contact)) scenario._contact = contact; else scenario._problems.Add($"unknown role {value}"); break;
                     case "timer": scenario._timer = Math.Max(.1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
                     default: scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
@@ -212,11 +236,71 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             return scenario;
         }
 
+        /// <summary>vr2 footage keys: sector tour, forced events / elites, a NEW CONTACT card.</summary>
+        private IEnumerable<string> StepSectors(World world, float time)
+        {
+            if (_sectorTour > 0f && time >= _nextSectorJump && !ArenaBossSystem.HasBoss(world))
+            {
+                _nextSectorJump = time + _sectorTour;
+                _tourSector++;
+                foreach (var e in world.Query<ArenaEnemyComponent>().ToList()) if (!world.HasComponent<ArenaBossComponent>(e)) world.RemoveEntity(e);
+                foreach (var e in world.Query<ArenaPendingSpawnComponent>().ToList()) world.RemoveEntity(e);
+                foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
+                {
+                    var run = world.GetComponent<ArenaRunComponent>(runEntity);
+                    run.Wave = ArenaSectors.FirstWave(_tourSector) - 1; run.SpawnRemaining = 0; run.BossSpawnedWave = run.Wave; run.Intermission = 0f;
+                    world.AddComponent(runEntity, run);
+                }
+                yield return $"scenario sector tour -> {ArenaSectors.Label(_tourSector)}";
+            }
+            if (_event.HasValue && !_eventDone && time >= 2f && ArenaVoltageRun.TryGetRun(world, out _, out var r) && r.Wave >= 1)
+            {
+                _eventDone = true;
+                ArenaRunEventSystem.Force(world, _event.Value);
+                yield return $"scenario event {_event.Value}";
+            }
+            // Event tour: end the wave (enemies cleared), then start the event as the next wave begins, like a real roll.
+            if (_eventTour > 0f && _eventWaitWave < 0 && time >= _nextEvent && !ArenaBossSystem.HasBoss(world) && ArenaVoltageRun.TryGetRun(world, out var tourRun, out var tr) && tr.Wave >= 1)
+            {
+                foreach (var e in world.Query<ArenaEnemyComponent>().ToList()) if (!world.HasComponent<ArenaBossComponent>(e)) world.RemoveEntity(e);
+                foreach (var e in world.Query<ArenaPendingSpawnComponent>().ToList()) world.RemoveEntity(e);
+                if (ArenaBossRotation.HasBoss(tr.Wave + 1)) tr.Wave++; // skip boss waves
+                tr.SpawnRemaining = 0; tr.Intermission = 0f; tr.BossSpawnedWave = tr.Wave;
+                world.AddComponent(tourRun, tr);
+                _eventWaitWave = tr.Wave;
+            }
+            if (_eventWaitWave >= 0 && ArenaVoltageRun.TryGetRun(world, out _, out var nr) && nr.Wave > _eventWaitWave && nr.SpawnRemaining > 0)
+            {
+                _eventWaitWave = -1;
+                _nextEvent = time + _eventTour;
+                var kind = ArenaRunEvents.All[_tourEvent++ % ArenaRunEvents.All.Length].Kind;
+                ArenaRunEventSystem.Force(world, kind);
+                yield return $"scenario event tour {kind} on wave {nr.Wave}";
+            }
+            if (_elites > 0)
+            {
+                ArenaRunEventSystem.ForceElites(world, _elites);
+                yield return $"scenario next {_elites} spawns elite";
+                _elites = 0;
+            }
+            if (_contact.HasValue && !_contactDone && time >= 2f)
+            {
+                _contactDone = true;
+                ArenaWaveExtras.ShowContact(world, _contact.Value);
+                yield return $"scenario contact card {_contact.Value}";
+            }
+        }
+
         /// <summary>Called on the bot's first frame, whatever the screen (save-level setup); returns log lines.</summary>
         public IEnumerable<string> ApplyEarly()
         {
             if (_earlyApplied) yield break;
             _earlyApplied = true;
+            if (_freshPacing && ArenaPacingProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
+            {
+                ArenaPacingProgress.ResetToFresh();
+                yield return "scenario pacing reset (fresh enemy pool)";
+            }
             if (_freshChallenges && ArenaChallengeProgress.Store is ECS_Base.Mechanics.SaveLoad.FileTextSaveStore)
             {
                 ArenaChallengeProgress.ResetToFresh();
@@ -334,6 +418,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                         countdown.Remaining = Math.Min(countdown.Remaining, _timer);
                         world.AddComponent(runEntity, countdown);
                     }
+                if (_sector > 0 && _wave <= 0) _wave = ArenaSectors.FirstWave(_sector - 1);
+                if (_sectorTour > 0f) { _nextSectorJump = time + _sectorTour; _tourSector = Math.Max(0, _sector - 1); }
                 if (_wave > 0)
                     foreach (var runEntity in world.Query<ArenaRunComponent>())
                     {
@@ -345,6 +431,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 _nextSpawn = time;
                 _nextLevelUp = time + _levelUpEvery;
             }
+            foreach (var line in StepSectors(world, time)) yield return line;
             // The run's challenge counters exist from its first live frame (ArenaChallengeSystem).
             if (_challengeFill.Count > 0 && !_challengeFilled && ArenaChallengeSystem.CurrentRun(world) is { } challengeRun)
             {
