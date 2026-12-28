@@ -318,6 +318,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (!world.GetEntities().Contains(ally)) return;
             if (world.TryGetComponent<ArenaRewrittenComponent>(ally, out var rewritten))
                 System.Console.WriteLine($"[rewrite] {rewritten.Role} ally {reason} after {rewritten.Age:0.0} s");
+            if (reason == "killed" && ArenaStorySystem.IsInStoryRun(world)) Story.StorySecrets.NoteAllyKilled(world); // route map: DARK SECTOR
             Burst(world, ally, expired: true);
             if (!quiet) VectorAudioService.PlayRewriteShatter();
             world.RemoveEntity(ally);

@@ -52,6 +52,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
 
         /// <summary>HUD objective panel: the objective plus up to three progress lines (bars or counters).</summary>
         public abstract MissionObjective Objective(World world, ArenaStoryComponent story);
+
+        /// <summary>
+        /// Route map: the rule of this mission's hidden objective (StoryMission.Secret), once a frame and once more with
+        /// <paramref name="completing"/> = true as the mission is cleared. Mark the player near (NoteNear), earn it
+        /// (Earn / Count) or break it (Fail); <paramref name="run"/> carries this attempt's hits and allies killed.
+        /// </summary>
+        public virtual void TrackSecret(World world, ArenaStoryComponent story, StorySecretRunComponent run, ref ECS_Base.Mechanics.Campaign.Data.HiddenObjective secret, bool completing) { }
     }
 
     /// <summary>One progress line of a <see cref="MissionObjective"/>.</summary>

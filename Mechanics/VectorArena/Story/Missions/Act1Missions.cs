@@ -100,7 +100,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// Shielder stands in front of each generator (it cannot be hurt while its Shielder lives): shoot the Shielder, or
     /// rewrite it and it escorts you down the trench, in front of you, taking shots (optional).
     /// Radio ids: gate-1-open, gate-2-open (plus area triggers in the data).</summary>
-    public sealed class DebrisRunMission : StoryMissionScript
+    public sealed partial class DebrisRunMission : StoryMissionScript
     {
         public override void Start(World world, ref ArenaStoryComponent story, StoryMission mission)
         {
@@ -149,6 +149,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             StoryKit.AddBlastGate(world, new Rectangle(2900, 164, 40, 392), 2, new Color(255, 130, 90));
             StoryKit.AddNode(world, new Vector2(2820, 620), nodeKind: 0, index: 2, maxHealth: 60f, new Color(255, 110, 90));
             StoryKit.AddExit(world, new Vector2(3450, 360));
+            BuildDebrisCores(world); // route map: the hidden debris cores (SecretRules.cs)
         }
 
         public override CampaignObjectiveComponent CreateObjective(int route) => new(CampaignObjectiveType.ReachExit, 1);
