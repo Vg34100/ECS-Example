@@ -9,6 +9,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float Health = -1f, AbilityCooldown, DashActive;
         public bool HitThisWave, HitThisRun, BossUp, Ended;
         public int UnhitKills;
+        /// <summary>The kind of the boss that was up (the final wave picks its boss per run, so the wave alone can't tell).</summary>
+        public ArenaBossKind? LastBossKind;
         /// <summary>Uses taken from the ability's extra charges (SECOND CHARGE / ABILITY OVERFLOW), which leave the base cooldown alone.</summary>
         public int AbilityExtraUses;
         public float SinceSave;

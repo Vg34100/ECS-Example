@@ -167,12 +167,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             bool bossUp = ArenaBossSystem.HasBoss(world);
             if (watch.BossUp && !bossUp && alive && !run.IsGameOver && run.BossSpawnedWave >= 5)
             {
-                var kind = ArenaModeRun.BossForWave(world, run.BossSpawnedWave);
+                var kind = watch.LastBossKind ?? ArenaModeRun.BossForWave(world, run.BossSpawnedWave);
                 Add(ArenaChallenges.Counters.Boss(kind));
                 Add(ArenaChallenges.Counters.Bosses);
                 if (ArenaHardMode.BossesHardAtWave(world, run.BossSpawnedWave)) Add(ArenaChallenges.Counters.HardBosses);
             }
             watch.BossUp = bossUp;
+            if (bossUp)
+                foreach (var bossEntity in world.Query<ArenaBossComponent>()) { watch.LastBossKind = world.GetComponent<ArenaBossComponent>(bossEntity).Kind; break; }
+            else watch.LastBossKind = null;
         }
 
         /// <summary>
