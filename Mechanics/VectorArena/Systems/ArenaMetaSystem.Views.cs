@@ -155,6 +155,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.Visible = meta.HomeOpen && ((meta.FrontEndScreen >= 2 && meta.FrontEndScreen <= 6) || (meta.FrontEndScreen >= 14 && meta.FrontEndScreen <= 16) || meta.FrontEndScreen == ControlsScreen || meta.FrontEndScreen == VoltageScreen || meta.FrontEndScreen == ShipScreen || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen));
                 menu.SelectedIndex = meta.MenuSelection;
                 menu.ShowControls = false;
+                if (meta.FrontEndScreen == MedalsScreen) menu.Visible = meta.HomeOpen; // round 2: MEDALS
                 menu.GridColumns = 0;
                 menu.UseLoadoutLayout = false;
                 menu.UseShopLayout = false;
@@ -165,6 +166,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 menu.UseSettingsLayout = false;
                 menu.UseLadderLayout = false;
                 menu.UseUpgradeTableLayout = false;
+                menu.UseRecordsLayout = false; // records screens (round 2) set it again
                 menu.ShopEquipMode = false;
                 menu.HideTablePips = false;
                 menu.EntryCurrentRanks = Array.Empty<int>();
@@ -197,6 +199,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 else if (meta.FrontEndScreen == ShipScreen)
                 {
                     FillShipMenu(ref menu);
+                    DecorateShipColors(ref menu);
+                }
+                else if (meta.FrontEndScreen == MedalsScreen)
+                {
+                    FillMedalsMenu(ref menu);
                 }
                 else if (meta.FrontEndScreen == ChallengeScreen)
                 {
@@ -267,6 +274,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         menu.Footnote = DebriefBreakdown(story, mission);
                         menu.SideDetails = story.LastBestTime > 0f ? $"BEST {FormatTime(story.LastBestTime)}" : string.Empty;
                     }
+                    FillDebriefMedals(ref menu, world); // round 2: Story score + medals
                     menu.Entries = new[] { "CONTINUE" };
                     menu.Details = new[] { "Proceed to the next briefing." };
                     menu.Hints = new[] { UIKeyHints.Confirm("CONTINUE") };
@@ -359,6 +367,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 if (screen == ArenaStorySystem.MissionSelectScreen)
                 {
                     FillMissionSelect(ref menu, world);
+                    DecorateMissionSelect(ref menu); // round 2: medals line, EXPERT toggle
                     world.AddComponent(entity, menu);
                     continue;
                 }

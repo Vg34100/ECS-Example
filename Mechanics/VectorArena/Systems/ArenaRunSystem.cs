@@ -113,7 +113,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float scoreMultiplier = 1f;
             foreach (var metaEntity in world.Query<ArenaMetaProgressionComponent>())
                 scoreMultiplier = ArenaMetaModules.Resolve(ArenaModeRun.EffectiveMeta(world, world.GetComponent<ArenaMetaProgressionComponent>(metaEntity)), ArenaMetaStats.ScoreMultiplier, 1f);
-            return scoreMultiplier * ArenaVoltage.Ladder.ScoreMultiplier(tier) * ArenaFinale.ScoreMultiplier(world); // vr2-finale loop modifiers
+            return scoreMultiplier * ArenaVoltage.Ladder.ScoreMultiplier(tier) * ArenaRoundUpgrades.ScoreScale(world) // BOUNTY cards
+                * ArenaFinale.ScoreMultiplier(world); // vr2-finale loop modifiers
         }
 
         public static bool IsGameOver(World world)

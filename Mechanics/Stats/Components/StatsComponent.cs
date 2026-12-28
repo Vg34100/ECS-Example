@@ -32,6 +32,11 @@ namespace ECS_Base.Mechanics.Stats.Components
         /// </summary>
         public bool InvulnerableOverride;
 
+        /// <summary>Hit shields: while above 0, the next damaging hit is blocked (deals nothing) and uses one up.
+        /// <see cref="ShieldBlocks"/> counts blocked hits so the owner's systems can react (see HitShieldSystem).</summary>
+        public int HitShields;
+        public int ShieldBlocks;
+
         /// <summary>Damage is ignored right now (i-frames, shields or the override).</summary>
         public readonly bool IsProtected => IsInvulnerable || InvulnerableOverride;
 
@@ -63,6 +68,12 @@ namespace ECS_Base.Mechanics.Stats.Components
         {
             if (IsProtected || IsDead)
                 return 0f;
+            if (HitShields > 0 && damage > 0f)
+            {
+                HitShields--;
+                ShieldBlocks++;
+                return 0f;
+            }
 
             // Calculate damage after defense (defense reduces damage by percentage)
             float damageMultiplier = 100f / (100f + Defense);

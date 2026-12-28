@@ -23,9 +23,11 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         public static readonly string[] FrontEnd =
         {
             "home", "achievements", "leaderboards",
+            "settings", "settings-audio", "settings-controls", "settings-accessibility", // round 2: one key per category
             "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
             "loadout", "modes", "runsetup", "voltage", "shop", "inventory", "ships", "challenges", "weapons", "abilities", // Arcade: before the Story screens (they leave a Story run open)
             "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed", "storyloadout",
+            "medals", "medals-expert", "medals-rewards", // round 2 (vr2-medals)
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
@@ -65,6 +67,45 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
         }
 
+        /// <summary>
+        /// Footage (bot "records-sample"): example runs with ships and loadouts on the ARCADE tier 0-2, DAILY, BOSS RUSH and
+        /// BLITZ boards, in memory only (nothing is persisted), the last one marked as the latest run.
+        /// </summary>
+        public static void SeedSampleBoards()
+        {
+            var data = ArenaLeaderboards.Data;
+            var ships = new[] { ArenaShip.Vector, ArenaShip.Needle, ArenaShip.Prism, ArenaShip.Echo, ArenaShip.Anchor, ArenaShip.Tether };
+            var weapons = Enum.GetValues(typeof(ArenaLoadoutWeapon)).Cast<ArenaLoadoutWeapon>().ToArray();
+            var abilities = Enum.GetValues(typeof(ArenaLoadoutAbility)).Cast<ArenaLoadoutAbility>().ToArray();
+            var random = new Random(1227);
+            void Fill(ArenaMode mode, int tier, int count, int top)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    int score = (int)(top * Math.Pow(.82, i) * (0.92 + random.NextDouble() * .1));
+                    int wave = Math.Max(3, (int)(score / (top / 34.0)));
+                    var entry = new ECS_Base.Mechanics.Leaderboards.Data.LeaderboardEntry
+                    {
+                        Score = score, Wave = mode == ArenaMode.BossRush ? 25 : wave, Seconds = 60 + wave * 38 + random.Next(30),
+                        Date = 20261227 - random.Next(0, 9), Tag = ArenaShips.Get(ships[random.Next(ships.Length)]).Name,
+                        Seed = mode == ArenaMode.Daily ? 20261227 - i : 0,
+                        Parts = ArenaMetaSystem.BoardLoadoutParts(weapons[random.Next(weapons.Length)], weapons[random.Next(weapons.Length)], abilities[random.Next(abilities.Length)]),
+                    };
+                    ArenaLeaderboards.Submit(data, mode, tier, entry);
+                }
+            }
+            Fill(ArenaMode.Arcade, 1, 8, 182000);
+            Fill(ArenaMode.Arcade, 2, 5, 96000);
+            Fill(ArenaMode.Daily, 0, 6, 64000);
+            Fill(ArenaMode.BossRush, 0, 3, 41000);
+            Fill(ArenaMode.Blitz, 0, 7, 88000);
+            Fill(ArenaMode.Arcade, 0, 9, 240000);
+            var board = ArenaLeaderboards.KeyFor(ArenaMode.Arcade, 0);
+            var list = data.Top(board);
+            if (list.Count > 2) ArenaMetaSystem.NoteLatestForFootage(board, list[2].Order);
+            ArenaMetaSystem.LeaderboardPage = 0;
+        }
+
         public static bool IsFrontEnd(string key) => Array.IndexOf(FrontEnd, key) >= 0;
         public static bool IsInPlay(string key) => Array.IndexOf(InPlay, key) >= 0;
 
@@ -86,8 +127,10 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "home" => 0,
             "achievements" => ArenaMetaSystem.AchievementsScreen,
             "leaderboards" => ArenaMetaSystem.LeaderboardsScreen,
+            "settings" or "settings-audio" or "settings-controls" or "settings-accessibility" => ArenaMetaSystem.SettingsScreen,
             "weapons" => 2,
             "abilities" => 3,
+            "medals" or "medals-expert" or "medals-rewards" => ArenaMetaSystem.MedalsScreen,
             _ => -1,
         };
 
@@ -209,6 +252,12 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         {
             int screen = FrontEndScreen(key);
             if (screen == 0 || ArenaMetaSystem.IsRecordsScreen(screen)) { OpenRecords(world, screen); return; }
+            if (screen == ArenaMetaSystem.SettingsScreen)
+            {
+                int category = key switch { "settings-audio" => ArenaMetaSystem.CategoryAudio, "settings-controls" => ArenaMetaSystem.CategoryControls, "settings-accessibility" => ArenaMetaSystem.CategoryAccessibility, _ => ArenaMetaSystem.CategoryDisplay };
+                OpenSettings(world, ECS_Base.Mechanics.UI.Systems.UISettingsNavigation.FirstRow(ArenaMetaSystem.SettingsCategoryOf, ArenaMetaSystem.SettingsEntryCount, category));
+                return;
+            }
             bool arcade = key != "storyloadout" && (screen == 1 || screen == 2 || screen == 3 || screen == 4 || screen == 5 || screen == ArenaMetaSystem.VoltageScreen || screen == ArenaMetaSystem.ShipScreen || screen == ArenaMetaSystem.ChallengeScreen);
             bool story = (screen >= 13 && !arcade) || key == "storyloadout";
             if (arcade) { OpenArcadeEconomy(world, screen, key); return; }
@@ -231,6 +280,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             if (screen == ArenaMetaSystem.CodexPageScreen) ArenaMetaSystem.CodexPage = CodexPageIndex(key.Substring(6));
             if (screen == 16) ArenaMetaSystem.PrinterTab = key == "printer-abilities" ? 1 : key == "printer-attachments" ? 2 : 0;
+            if (screen == ArenaMetaSystem.MedalsScreen) ArenaMetaSystem.MedalPage = key == "medals-expert" ? ArenaMetaSystem.MedalPageExpert : key == "medals-rewards" ? ArenaMetaSystem.MedalPageRewards : ArenaMetaSystem.MedalPageStory;
         }
 
         /// <summary>
@@ -418,6 +468,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 }
                 if (key == "failed") story.Failed = true;
                 world.AddComponent(entity, story);
+                if (key == "debrief") world.AddComponent(entity, StoryMedalFootage.SampleDebrief(story.LastCompletedMission)); // round 2: medal strip
             }
         }
 

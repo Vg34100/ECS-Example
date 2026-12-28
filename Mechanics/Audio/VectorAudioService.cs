@@ -31,6 +31,7 @@ namespace ECS_Base.Mechanics.Audio
         private static SoundEffect _warning;
         private static SoundEffect _thunk;
         private static SoundEffect _crit;
+        private static SoundEffect _bounce;
         private static bool _initialized = false;
         private static double _lastUiPlayTime = 0.0;
 
@@ -52,6 +53,7 @@ namespace ECS_Base.Mechanics.Audio
                 _warning = VectorSoundSynthesizer.CreateWarning();
                 _thunk = VectorSoundSynthesizer.CreateThunk();
                 _crit = VectorSoundSynthesizer.CreateCritPing();
+                _bounce = new SoundEffect(VectorSoundSynthesizer.GenerateBounceTickPcm(), VectorSoundSynthesizer.SampleRate, AudioChannels.Mono);
                 _initialized = true;
             }
             catch (Exception ex)
@@ -65,27 +67,55 @@ namespace ECS_Base.Mechanics.Audio
 
         private static float EffectiveSfxVolume => Muted ? 0f : Math.Clamp(MasterVolume * SfxVolume, 0f, 1f);
 
-        private static double _lastLaserTime = -1.0;
-
         /// <summary>
         /// Player shot. Quieter than before and rate-limited: shots closer than 45 ms share one sound (rapid fire and
         /// multi-shot weapons used to stack into a buzz), and fast sustained fire is ducked a little more.
         /// </summary>
         public static void PlayLaser(float pitch = 0f, float pan = 0f)
         {
-            double now = Environment.TickCount64 / 1000.0;
-            double gap = _lastLaserTime < 0 ? 1.0 : now - _lastLaserTime;
-            if (gap < 0.045) return;
-            _lastLaserTime = now;
-            float duck = gap < 0.12 ? 0.75f : 1f;
+            SoundEventRecorder.Note("laser");
+            double now = Now;
+            double gap = Math.Min(1.0, VectorSfxRules.Laser.SinceLast(now));
+            if (!VectorSfxRules.Laser.TryPlay(now, out _)) return;
+            float duck = gap < VectorSfxRules.LaserDuckGap ? VectorSfxRules.LaserDuck : 1f;
             float randomizedPitch = pitch != 0f ? pitch : ((float)Random.Shared.NextDouble() * 0.12f - 0.06f);
-            Play(_laser, EffectiveSfxVolume * 0.30f * duck, randomizedPitch, pan);
+            Play(_laser, EffectiveSfxVolume * VectorSfxRules.LaserVolume * duck, randomizedPitch, pan);
         }
 
-        public static void PlayExplosion(float volumeMod = 1f, float pitch = 0f) => Play(_explosion, EffectiveSfxVolume * volumeMod * 0.85f, pitch, 0f);
-        /// <summary>Critical hit: a higher, sharper ping than <see cref="PlayHit"/>.</summary>
-        public static void PlayCrit() => Play(_crit, EffectiveSfxVolume * 0.6f, (float)Random.Shared.NextDouble() * 0.08f, 0f);
-        public static void PlayHit() => Play(_hit, EffectiveSfxVolume * 0.75f, 0f, 0f);
+        /// <summary>An enemy dying (or a blast): many deaths at once share voices (see <see cref="VectorSfxRules"/>).</summary>
+        public static void PlayExplosion(float volumeMod = 1f, float pitch = 0f)
+        {
+            SoundEventRecorder.Note("explosion");
+            if (!VectorSfxRules.Explosion.TryPlay(Now, out float duck)) return;
+            Play(_explosion, EffectiveSfxVolume * volumeMod * VectorSfxRules.ExplosionVolume * duck, pitch, 0f);
+        }
+
+        /// <summary>Critical hit: a higher, sharper ping than <see cref="PlayHit"/>, grouped like the other impact sounds.</summary>
+        public static void PlayCrit()
+        {
+            SoundEventRecorder.Note("crit");
+            if (!VectorSfxRules.Crit.TryPlay(Now, out float duck)) return;
+            Play(_crit, EffectiveSfxVolume * VectorSfxRules.CritVolume * duck, (float)Random.Shared.NextDouble() * 0.08f, 0f);
+        }
+
+        /// <summary>The PLAYER is hurt (rare, important): never grouped or capped.</summary>
+        public static void PlayHit() { SoundEventRecorder.Note("hurt"); Play(_hit, EffectiveSfxVolume * 0.75f, 0f, 0f); }
+
+        /// <summary>A beam or blast hitting an enemy: the hit chirp, quieter and grouped (many targets at once).</summary>
+        public static void PlayEnemyHit()
+        {
+            SoundEventRecorder.Note("enemyhit");
+            if (!VectorSfxRules.EnemyHit.TryPlay(Now, out float duck)) return;
+            Play(_hit, EffectiveSfxVolume * VectorSfxRules.EnemyHitVolume * duck, 0f, 0f);
+        }
+
+        /// <summary>A player shot bouncing off a wall: a soft tick, grouped, capped and ducked (was the 0.75 hit chirp per bounce).</summary>
+        public static void PlayBounce()
+        {
+            SoundEventRecorder.Note("bounce");
+            if (!VectorSfxRules.Bounce.TryPlay(Now, out float duck)) return;
+            Play(_bounce, EffectiveSfxVolume * VectorSfxRules.BounceVolume * duck, (float)Random.Shared.NextDouble() * .1f - .05f, 0f);
+        }
         public static void PlayDash() => Play(_dash, EffectiveSfxVolume * 0.85f, 0f, 0f);
         public static void PlayRadioChirp() => Play(_radioChirp, EffectiveSfxVolume * 0.75f, 0f, 0f);
 
@@ -179,8 +209,9 @@ namespace ECS_Base.Mechanics.Audio
 
         private static void Play(SoundEffect sfx, float volume, float pitch, float pan)
         {
+            if (AudioOutput.Silent || volume <= 0.001f) return; // never open a device when silent (sim, autoplay, tests)
             if (!_initialized) Initialize();
-            if (sfx == null || volume <= 0.001f || AudioOutput.Silent) return;
+            if (sfx == null) return;
             try
             {
                 sfx.Play(Math.Clamp(volume, 0f, 1f), Math.Clamp(pitch, -1f, 1f), Math.Clamp(pan, -1f, 1f));

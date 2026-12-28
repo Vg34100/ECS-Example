@@ -58,6 +58,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             "ArenaJuiceSystem", "ArenaJuiceRealtimeSystem", "RumbleSystem", "ArenaJuicePresentationSystem", // feel only (slow motion, impact frames, rumble)
             "ArenaAchievementSystem", // saves progress and shows toasts; no effect on play
             "ArenaFinaleScreenSystem", // vr2-finale: banners and the RUN COMPLETE panel (draw only)
+            "StoryMedalSystem", // Story medals: saves, debrief reveal; no effect on play
         };
 
         /// <summary>Adds the gameplay systems to <paramref name="systems"/> and returns their types in order.</summary>
@@ -68,6 +69,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             var arena = new Rectangle(0, 0, 960, 540);
             var statsSystem = new StatsSystem();
             if (telemetry != null) statsSystem.Damaged = telemetry.OnDamaged;
+            statsSystem.Intercept = ArenaHalo.Intercept; // HALO: an ally takes the hit
 
             Add(new ArenaPauseSystem());
             Add(new UINavigationSystem());
@@ -123,6 +125,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new VortexForceSystem());
             Add(new TimedCombatModifierSystem());
             Add(new ArenaPrismSystem());
+            Add(new ECS_Base.Mechanics.Difficulty.Systems.SpawnScalingSystem(ECS_Base.Mechanics.VectorArena.Data.ArenaEndlessScaling.MultiplierFor));
             Add(new ArenaRaySystem(statsSystem));
             Add(new AreaAttackSystem(statsSystem));
             Add(new ArenaAttachedHazardSystem());
@@ -155,6 +158,8 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ProjectileTravelSystem());
             Add(new ProjectileRefractionSystem(ArenaPrism.IsSuspended, ArenaPrism.SpawnSide, ArenaPrism.ScaleParent, ArenaPrism.OnRefracted));
             Add(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
+            Add(new ECS_Base.Mechanics.Stats.Systems.HitShieldSystem(ArenaEnemyAi.IsSuspended)); // DEFLECTOR shields (vr2-upgrades)
+            Add(new ArenaRoundUpgradeSystem());
             Add(new ECS_Base.Mechanics.Conversion.Systems.RewriteCasterSystem(ArenaRewriteCasters.IsSuspended, ArenaRewriteCasters.TakeBack, ArenaRewriteCasters.OnBroken));
             Add(new ECS_Base.Mechanics.Conversion.Systems.RewriteFinishSystem(ArenaEnemyAi.IsSuspended));
             Add(new ECS_Base.Mechanics.Codex.Systems.CodexTrackingSystem(() => Codex.VectorCodex.Log, ArenaEnemyAi.IsSuspended));
@@ -163,8 +168,9 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ArenaFinaleSystem()); // no menu entity here: simulated pilots CASH OUT at RUN COMPLETE
             Add(new ECS_Base.Mechanics.Debris.Systems.DebrisSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.OnShotBlocked, ArenaFeatures.OnPieceBroken));
             Add(new ArenaCritFeedbackSystem());
-            Add(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
+            Add(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild, ArenaShotUpgrades.ProjectileBudget));
             Add(new ArenaCombatSystem(statsSystem, arena));
+            Add(new ArenaHaloSystem());
             Add(new ECS_Base.Mechanics.Graze.Systems.GrazeSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.CanGraze,
                 ArenaFeatures.OnGraze, (w, player) => ArenaFeatures.OnMeterFull(w, player, statsSystem), ArenaFeatures.IsPhasing));
             Add(new ArenaStyleChainSystem());
@@ -184,6 +190,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new HazardGridSystem(statsSystem, ArenaEnemyAi.IsSuspended, (w, player, direction) => { }));
             Add(new CheckpointSystem(ArenaStorySystem.OnCheckpointReached, ArenaEnemyAi.IsSuspended));
             Add(new ArenaStorySystem());
+            Add(new StoryExpertSystem());
             Add(new ArenaFeedbackSystem()); // expires muzzle flashes / telegraph markers (would pile up otherwise)
             if (telemetry != null) Add(telemetry);
             Add(new UiSoundDrain()); // stands in for ArenaUiSoundSystem: drops the frame's menu sound requests (thread-static queue)

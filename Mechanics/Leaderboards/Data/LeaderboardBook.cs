@@ -21,6 +21,11 @@ namespace ECS_Base.Mechanics.Leaderboards.Data
         public int Seed { get; set; }
         /// <summary>Order of submission (breaks score ties: the older run keeps the higher place).</summary>
         public long Order { get; set; }
+        /// <summary>
+        /// Optional short ids the game owns describing the run (e.g. the weapons used). Older files have none (an empty list
+        /// after load).
+        /// </summary>
+        public List<string> Parts { get; set; } = new();
     }
 
     /// <summary>
@@ -66,7 +71,7 @@ namespace ECS_Base.Mechanics.Leaderboards.Data
             {
                 if (string.IsNullOrEmpty(pair.Key) || pair.Value == null) continue;
                 var list = pair.Value.Where(e => e != null && e.Score > 0).OrderByDescending(e => e.Score).ThenBy(e => e.Order).Take(Size).ToList();
-                foreach (var e in list) { e.Tag ??= ""; e.Wave = Math.Max(0, e.Wave); e.Seconds = Math.Max(0, e.Seconds); maxOrder = Math.Max(maxOrder, e.Order); }
+                foreach (var e in list) { e.Tag ??= ""; e.Parts ??= new List<string>(); e.Wave = Math.Max(0, e.Wave); e.Seconds = Math.Max(0, e.Seconds); maxOrder = Math.Max(maxOrder, e.Order); }
                 if (list.Count > 0) boards[pair.Key] = list;
             }
             Boards = boards;

@@ -36,8 +36,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>The secret fight's health over a normal final fight (it is the harder one).</summary>
         public const float SecretHealthScale = 1.25f;
 
-        /// <summary>Final boss health per loop already completed (the twist level): x(1 + this x loops).</summary>
-        public const float HealthPerLoop = .35f;
+        /// <summary>Extra final boss health per loop already completed, on top of vr2-upgrades' endless scaling (which
+        /// already grows boss health per wave and per run loop). 0: the endless curve alone; the twists add the difficulty.</summary>
+        public const float HealthPerLoop = 0f;
 
         /// <summary>The radio hint plays at the start of this loop-local wave while the secret condition holds.</summary>
         public const int HintWave = 30;

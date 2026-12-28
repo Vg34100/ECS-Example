@@ -17,6 +17,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// </summary>
     public static class ArenaShotUpgrades
     {
+        /// <summary>Player projectiles alive before split shards start merging (same total damage; see ProjectileSplitSystem.Budget).</summary>
+        public const int ProjectileBudget = 240;
+
         // --- Tuning (index = rank - 1) ---
         public const int SizeStepPerRank = 2;                 // Larger Shots: +2 px hitbox per rank (base 6)
         public const float RangePerRank = .20f;               // Longer Range: +20% lifetime per rank

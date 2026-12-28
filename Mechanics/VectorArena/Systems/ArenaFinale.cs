@@ -22,7 +22,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>The wave of the final fight in every loop. At merge: <c>ArenaBossRotation.FinalWave</c>.</summary>
         public static int FinalWave(World world) => ArenaFinaleRules.FinalWave;
 
-        /// <summary>Final bosses beaten this run: 0 in the first loop, 1 after the first LOOP... (scaling's loop source).</summary>
+        /// <summary>Final bosses beaten this run: 0 in the first loop, 1 after the first LOOP... (endless scaling reads
+        /// the run loop through <c>ArenaRunLoops.LoopFor</c>, which the finale sets on LOOP).</summary>
         public static int LoopsCompleted(World world) => ArenaFinale.LoopsCompleted(world);
 
         /// <summary>The wave inside the current loop (wave 41 is loop 2's wave 1). Identity without a finale.</summary>
@@ -272,6 +273,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             state.CapsulesAtLoopStart = CapsulesCollected(world);
             state.WavesPlayedThisLoop = 0;
             state.HintShownThisLoop = false;
+            SyncRunLoop(world, runEntity, state.LoopsCompleted);
             ShowBanner(ref state, $"LOOP {state.LoopsCompleted + 1}", picked.HasValue ? $"{ArenaLoopModifiers.Get(picked.Value).Name}  ·  THE FINAL FIGHT RETURNS STRONGER" : "THE FINAL FIGHT RETURNS STRONGER",
                 new Color(120, 196, 255));
             Console.WriteLine($"[finale] loop {state.LoopsCompleted + 1} begins: {ArenaLoopModifiers.Summary(state.Stacks)} (score x{ArenaLoopModifiers.ScoreMultiplier(state.Stacks):0.00}, CORE x{ArenaLoopModifiers.CoreMultiplier(state.Stacks):0.00})");
@@ -301,6 +303,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var state = Ensure(world, out var runEntity);
             state.LoopsCompleted = Math.Max(0, loops);
             Write(world, runEntity, state);
+            SyncRunLoop(world, runEntity, state.LoopsCompleted);
+        }
+
+        /// <summary>
+        /// Tells vr2-upgrades' endless scaling which loop the run is on (<see cref="ArenaRunLoopComponent"/>, read through
+        /// <c>ArenaRunLoops.LoopFor</c>). Before the first LOOP the boss rotation's default stands (loop 1 from wave 30); after
+        /// N final bosses the run is on loop N + 1, so each LOOP steps health up once (x1.15 enemies, x1.5 bosses).
+        /// </summary>
+        internal static void SyncRunLoop(World world, Entity runEntity, int loopsCompleted)
+        {
+            if (runEntity == null) return;
+            if (loopsCompleted <= 0) { world.RemoveComponent<ArenaRunLoopComponent>(runEntity); return; }
+            world.AddComponent(runEntity, new ArenaRunLoopComponent(loopsCompleted + 1));
         }
 
         /// <summary>Screen tour: opens a finale screen over a live run (as if <see cref="ArenaFinaleRules.SecretBoss"/> or the pool's first just died).</summary>

@@ -76,6 +76,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             ECS_Base.Mechanics.VectorArena.Codex.VectorCodex.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Data.ArenaArcadeProgress.UseGameSave();
             ECS_Base.Mechanics.VectorArena.Data.ArenaShipProgress.UseGameSave(); // vector_ships.json
+            ECS_Base.Mechanics.VectorArena.Data.StoryMedalProgress.UseGameSave(); // vector_medals.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaChallengeProgress.UseGameSave(); // vector_challenges.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaAchievementProgress.UseGameSave(); // vector_achievements.json
             ECS_Base.Mechanics.VectorArena.Data.ArenaLeaderboards.UseGameSave(); // vector_leaderboards.json
@@ -91,6 +92,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             var statsSystem = new StatsSystem();
             var telemetry = new ECS_Base.Mechanics.VectorArena.Telemetry.ArenaTelemetrySystem();
             statsSystem.Damaged = telemetry.OnDamaged; // run log hears every hit
+            statsSystem.Intercept = ECS_Base.Mechanics.VectorArena.Systems.ArenaHalo.Intercept; // HALO: an ally takes the hit
             // Display: resizable window, F11 / Alt+Enter fullscreen (persisted), Settings > Display.
             game.EnableDisplayOptions();
             game.FullscreenToggled = fullscreen => { VectorSaveService.Settings.Fullscreen = fullscreen; VectorSaveService.SaveSettings(); };
@@ -162,6 +164,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new VortexForceSystem());
             systemManager.AddSystem(new TimedCombatModifierSystem());
             systemManager.AddSystem(new ArenaPrismSystem()); // PRISM: allies are lenses; beams/blasts fan out of them (before they resolve)
+            // Endless scaling (vr2-upgrades): new hostile bodies get their wave's health before anything can damage them.
+            systemManager.AddSystem(new ECS_Base.Mechanics.Difficulty.Systems.SpawnScalingSystem(ArenaEndlessScaling.MultiplierFor));
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));
             systemManager.AddSystem(new ArenaAttachedHazardSystem());
@@ -203,6 +207,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             // PRISM REFRACTION: shots crossing an ally lens split into a fan, before hits resolve.
             systemManager.AddSystem(new ProjectileRefractionSystem(ArenaPrism.IsSuspended, ArenaPrism.SpawnSide, ArenaPrism.ScaleParent, ArenaPrism.OnRefracted));
             systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
+            systemManager.AddSystem(new ECS_Base.Mechanics.Stats.Systems.HitShieldSystem(ArenaEnemyAi.IsSuspended)); // DEFLECTOR shields (vr2-upgrades)
+            systemManager.AddSystem(new ArenaRoundUpgradeSystem());
             // Act III: the Chorus writes your allies back (enemy channel); right after CombatSystem, whose hit events break it.
             systemManager.AddSystem(new ECS_Base.Mechanics.Conversion.Systems.RewriteCasterSystem(ArenaRewriteCasters.IsSuspended,
                 ArenaRewriteCasters.TakeBack, ArenaRewriteCasters.OnBroken));
@@ -218,8 +224,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ECS_Base.Mechanics.Debris.Systems.DebrisSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots,
                 ArenaFeatures.OnShotBlocked, ArenaFeatures.OnPieceBroken));
             systemManager.AddSystem(new ArenaCritFeedbackSystem());
-            systemManager.AddSystem(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
+            systemManager.AddSystem(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild, ArenaShotUpgrades.ProjectileBudget));
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
+            systemManager.AddSystem(new ArenaHaloSystem()); // round 2: HALO allies that covered a hit break here
             // GRAZE: after ArenaCombatSystem, so shots that hit this frame are gone and never count.
             systemManager.AddSystem(new ECS_Base.Mechanics.Graze.Systems.GrazeSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.CanGraze,
                 ArenaFeatures.OnGraze, (w, player) => ArenaFeatures.OnMeterFull(w, player, statsSystem), ArenaFeatures.IsPhasing));
@@ -244,6 +251,8 @@ namespace ECS_Base.GameConfigs.Prototypes
                 (w, player, direction) => { VectorAudioService.PlayHit(); ArenaImpactFeedback.PlayerHurt(w, player, direction); }));
             systemManager.AddSystem(new CheckpointSystem(ArenaStorySystem.OnCheckpointReached, ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ArenaStorySystem());
+            systemManager.AddSystem(new StoryExpertSystem()); // round 2: EXPERT MODE remix of new hostiles and Story bosses
+            systemManager.AddSystem(new StoryMedalSystem()); // round 2: medal tracking, settle on clear, debrief reveal
             systemManager.AddSystem(new ArenaFeedbackSystem());
             // Round-1 juice: kill sparks, rumble events, clutter meter (game time); boss wreck, death beat, impact frames (real time).
             systemManager.AddSystem(new ArenaJuiceSystem());

@@ -84,6 +84,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ArenaChallengeProgress.Prepare(meta); // Arcade challenges (vector_challenges.json): an old save keeps every weapon/ability
                     ArenaLeaderboards.Prepare(meta.BestScore); // local leaderboards (vector_leaderboards.json): old bests copied in once
                     ArenaAchievementProgress.Prepare(); // achievements (vector_achievements.json): what older saves prove, unlocked silently
+                    StoryMedalRewards.ApplyEarned(); // medal rewards (vector_medals.json): the ship / route a medal total has reached
                 }
                 if (meta.FrontEndScreen != 1 && meta.FrontEndScreen != VoltageScreen) _runSetupOpen = false;
                 if (meta.HomeOpen && meta.FrontEndScreen == 1 && !isStory) meta.MenuSelection = FollowLoadoutSelection(meta.MenuSelection);
@@ -120,6 +121,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :
                         meta.FrontEndScreen == 14 ? 1 :
+                        meta.FrontEndScreen == MedalsScreen ? MedalRowCount() :
                         meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen ? MissionSelectCount() :
                         meta.FrontEndScreen == ArenaStorySystem.CardScreen ? 1 :
                         meta.FrontEndScreen == 15 ? 3 :
@@ -134,7 +136,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     cursor.Count = itemCount;
                     int pointerSelection = capturing ? -1 : FindPointerSelection(meta.FrontEndScreen, meta.MenuSelection, menuPointer, isStory, itemCount);
                     // The Codex scrolls: hovering selects only when the pointer moves (a resting cursor must not fight the keys).
-                    bool hoverOnMove = IsCodexScreen(meta.FrontEndScreen) || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen);
+                    bool hoverOnMove = IsCodexScreen(meta.FrontEndScreen) || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen) || meta.FrontEndScreen == SettingsScreen || meta.FrontEndScreen == MedalsScreen;
                     int hoverSelection = hoverOnMove && !mouseClick && mouse.Position == _previousMouse.Position ? -1 : pointerSelection;
                     if (hoverSelection >= 0 && hoverSelection != 999 && hoverSelection < 100)
                     {
@@ -155,7 +157,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             IsGridScreen(meta.FrontEndScreen) ? UIGridNavigation.Move(meta.MenuSelection, itemCount, GridColumns(meta.FrontEndScreen), command) :
                             meta.FrontEndScreen == 15 ? Math.Clamp(command.Down ? meta.MenuSelection + 1 : command.Up ? meta.MenuSelection - 1 : meta.MenuSelection, 0, 2) :
                             meta.FrontEndScreen == 16 ? UIGridNavigation.Move(meta.MenuSelection, itemCount, 3, command) :
-                            meta.FrontEndScreen == SettingsScreen || meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen) ? NavigateList(meta.MenuSelection, itemCount, command) :
+                            meta.FrontEndScreen == SettingsScreen ? NavigateSettings(meta.MenuSelection, command) :
+                            meta.FrontEndScreen == ChallengeScreen || IsRecordsScreen(meta.FrontEndScreen) ? NavigateList(meta.MenuSelection, itemCount, command) :
+                            meta.FrontEndScreen == MedalsScreen ? NavigateList(meta.MenuSelection, itemCount, command) :
                             meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen ? NavigateMissionSelect(meta.MenuSelection, itemCount, command) :
                             meta.FrontEndScreen == 11 ? NavigateList(meta.MenuSelection, itemCount, new UISelectionCommandComponent { Up = command.Left || command.Up, Down = command.Right || command.Down }) :
                             meta.FrontEndScreen == ControlsScreen ? UIGridNavigation.Move(meta.MenuSelection, itemCount, InputBindingMap.SlotsPerAction, command) :
@@ -189,6 +193,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         else if (meta.FrontEndScreen == 1 && CloseRunSetup(ref meta, isStory)) { }
                         else if (meta.FrontEndScreen == ChallengeScreen) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == 1) meta.MenuSelection = LoadoutChallengesEntry; }
                         else if (IsRecordsScreen(meta.FrontEndScreen)) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == 0) meta.MenuSelection = HomeRecordsEntry; }
+                        else if (meta.FrontEndScreen == ControlsScreen) { PopMenuScreen(ref meta); if (meta.FrontEndScreen == SettingsScreen) meta.MenuSelection = SetControls; }
                         else PopMenuScreen(ref meta);
                     }
                     else if (meta.FrontEndScreen == 0)
@@ -289,11 +294,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == ShipScreen)
                         {
-                            UpdateShipScreen(ref meta, confirm, isStory);
+                            if (!UpdateShipColors(ref meta, command)) UpdateShipScreen(ref meta, confirm, isStory); // Q / E: hull color
+                        }
+                        else if (meta.FrontEndScreen == MedalsScreen)
+                        {
+                            UpdateMedalsScreen(ref meta, command);
                         }
                         else if (IsRecordsScreen(meta.FrontEndScreen))
                         {
-                            UpdateRecordsScreen(ref meta, command);
+                            UpdateRecordsScreen(ref meta, command, mouseClick ? pointerSelection : -1);
                         }
                         else if (meta.FrontEndScreen == SettingsScreen)
                         {
@@ -316,7 +325,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         }
                         else if (meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen)
                         {
-                            if (pointerSelection >= 100 && pointerSelection <= 101 && mouseClick) ChangeMissionPage(ref meta, pointerSelection == 100 ? -1 : 1);
+                            if (UpdateMissionSelectMedals(ref meta, command)) { } // E / RB: MEDALS, Q / LB: EXPERT
+                            else if (pointerSelection >= 100 && pointerSelection <= 101 && mouseClick) ChangeMissionPage(ref meta, pointerSelection == 100 ? -1 : 1);
                             else if (command.Left || command.Right) ChangeMissionPage(ref meta, command.Left ? -1 : 1);
                             else if (confirm) LaunchFromMissionSelect(world, ref meta);
                         }
@@ -438,6 +448,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         meta.FrontEndScreen == 11 ? StoryChoiceCount(world) :
                         meta.FrontEndScreen == 13 ? 2 :
                         meta.FrontEndScreen == 14 ? 1 :
+                        meta.FrontEndScreen == MedalsScreen ? MedalRowCount() :
                         meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen ? MissionSelectCount() :
                         meta.FrontEndScreen == ArenaStorySystem.CardScreen ? 1 :
                         meta.FrontEndScreen == 15 ? 3 :

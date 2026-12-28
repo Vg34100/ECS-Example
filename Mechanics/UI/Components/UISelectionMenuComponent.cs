@@ -152,6 +152,29 @@ namespace ECS_Base.Mechanics.UI.Components
         public string[] SettingValueLabels;
         public bool[] SettingDisabled;
         public string[] SettingSections;
+        /// <summary>
+        /// Optional settings categories (e.g. DISPLAY, AUDIO): when set, the settings layout draws a category column on the
+        /// left and only the focused row's category on the right (UIMenuGeometry.SettingsTab*). <see cref="SettingCategoryOf"/>
+        /// gives each row's category; <see cref="SettingCategoryDetails"/> a short dim line under each category name.
+        /// Sections inside a category draw as sub-headings. Empty: the single-list layout.
+        /// </summary>
+        public string[] SettingCategories;
+        public string[] SettingCategoryDetails;
+        public int[] SettingCategoryOf;
+        /// <summary>Choice rows, optional: number of options and the current one (drawn as one pip per option). 0 = no pips.</summary>
+        public int[] SettingChoiceCounts;
+        public int[] SettingChoiceIndices;
+        /// <summary>Optional live preview per row (drawn in the description panel while the row is focused) and its strength 0..1.</summary>
+        public UISettingPreview[] SettingPreviews;
+        public float[] SettingPreviewStrengths;
+        /// <summary>The row whose value changed last and seconds since (the preview plays its pulse for a moment after a change).</summary>
+        public int SettingPreviewRow;
+        public float SettingPreviewAge;
+        /// <summary>An extra highlighted line in the description panel (e.g. "No gamepad connected"). Empty: none.</summary>
+        public string SettingNote;
+        /// <summary>Records screens (achievements list / leaderboard): drawn from <see cref="Records"/> plus the entry arrays.</summary>
+        public bool UseRecordsLayout;
+        public UIRecordsView Records;
         /// <summary>Small dim label drawn above <see cref="Title"/> by layouts that support it (e.g. "CODEX" over "ENEMIES").</summary>
         public string Kicker;
         /// <summary>Optional per-entry status badge ("OWNED", "EQUIPPED", "LOCKED"), drawn as a small pill, never inside the name.</summary>
@@ -202,6 +225,22 @@ namespace ECS_Base.Mechanics.UI.Components
         public string ResultCardCode;
         /// <summary>Run-complete layout: the label over <see cref="Banner"/> (null = "UNLOCKED").</summary>
         public string BannerLabel;
+        /// <summary>
+        /// Results layout (debrief), optional: a medal strip under the bonuses. One entry per medal: its label, a state
+        /// (0 missed, 1 earned on an earlier run, 2 earned now), a reveal 0..1 (pops in; null = all shown) and a rule line.
+        /// Empty labels: no strip. <see cref="ResultScoreValue"/> is drawn as a stat row above it when set.
+        /// </summary>
+        public string[] ResultMedalLabels;
+        public int[] ResultMedalStates;
+        public float[] ResultMedalReveal;
+        public string[] ResultMedalRules;
+        public UIPreviewShape[] ResultMedalShapes;
+        public string ResultMedalTitle;
+        public string ResultMedalNote;
+        public string ResultScoreLabel;
+        public string ResultScoreValue;
+        public string ResultScoreNote;
+        public Color ResultMedalAccent;
 
         public UISelectionMenuComponent(Rectangle bounds, string title)
         {
@@ -241,6 +280,17 @@ namespace ECS_Base.Mechanics.UI.Components
             LoadoutModules = System.Array.Empty<UIModuleChip>();
             HideTablePips = false;
             ResultCardLabels = System.Array.Empty<string>();
+            ResultMedalLabels = System.Array.Empty<string>();
+            ResultMedalStates = System.Array.Empty<int>();
+            ResultMedalReveal = null;
+            ResultMedalRules = System.Array.Empty<string>();
+            ResultMedalShapes = System.Array.Empty<UIPreviewShape>();
+            ResultMedalTitle = null;
+            ResultMedalNote = null;
+            ResultScoreLabel = null;
+            ResultScoreValue = null;
+            ResultScoreNote = null;
+            ResultMedalAccent = default;
             ResultCardValues = System.Array.Empty<string>();
             ResultCardCode = null;
             BannerLabel = null;
@@ -266,6 +316,18 @@ namespace ECS_Base.Mechanics.UI.Components
             SettingValueLabels = System.Array.Empty<string>();
             SettingDisabled = System.Array.Empty<bool>();
             SettingSections = System.Array.Empty<string>();
+            SettingCategories = System.Array.Empty<string>();
+            SettingCategoryDetails = System.Array.Empty<string>();
+            SettingCategoryOf = System.Array.Empty<int>();
+            SettingChoiceCounts = System.Array.Empty<int>();
+            SettingChoiceIndices = System.Array.Empty<int>();
+            SettingPreviews = System.Array.Empty<UISettingPreview>();
+            SettingPreviewStrengths = System.Array.Empty<float>();
+            SettingPreviewRow = -1;
+            SettingPreviewAge = 99f;
+            SettingNote = string.Empty;
+            UseRecordsLayout = false;
+            Records = default;
             Kicker = string.Empty;
             EntryBadges = System.Array.Empty<string>();
             EntryKickers = System.Array.Empty<string>();

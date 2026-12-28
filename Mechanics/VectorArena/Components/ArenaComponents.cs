@@ -33,7 +33,13 @@ namespace ECS_Base.Mechanics.VectorArena.Components
     public enum ArenaDeathEffectStyle { ShapeShatter, ImpactStar, ShockCollapse, PixelBurst, GhostStamp, Hybrid }
     public enum ArenaUpgradeKind { RapidFire, PowerShot, SpreadShot, PiercingRounds, SwiftBolts, AbilityCapacitor, RayCapacitor, BlastRadius, DashDrive, ReinforcedHull,
         BouncingShots, LargerShots, LongerRange, CriticalShot, ExplosiveShots, SplittingShots, HomingShots, Knockback, Execution,
-        Momentum, LastShot, CloseQuarters, Crossfire, Aftershock, DashShot, PerfectReload }
+        Momentum, LastShot, CloseQuarters, Crossfire, Aftershock, DashShot, PerfectReload,
+        // vr2-upgrades (2026-12-27). Append only: banned-card bits and rank arrays index by this.
+        Deflector, ReflectDash, Uplink, Loyalty, Sidearm, Surge, GlassCannon, HeavyRounds, Redline, Salvage,
+        // Repeatable cards (no rank cap; see ArenaRoundUpgrades.Flags).
+        Repair, Bounty, Dividend,
+        // OVERCLOCK cards (repeatable, offered once the capped pool is used up; see ArenaRoundUpgrades.Flags).
+        OverclockDamage, OverclockCycle, OverclockThrust, OverclockPlating }
 
     [Flags]
     public enum ArenaVisualMotionMode

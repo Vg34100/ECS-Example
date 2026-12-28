@@ -169,13 +169,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 return UIMenuGeometry.FindLadderRow(Screen, VoltageEntryCount, point);
             }
             if (screen == SettingsScreen || screen == ControlsScreen)
-                return FindSettingsPointer(screen, point);
+                return FindSettingsPointer(screen, selected, point);
             if (screen == ChallengeScreen)
                 return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, ChallengeCount, point);
-            if (screen == AchievementsScreen)
-                return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, AchievementCount, point);
-            if (screen == LeaderboardsScreen)
-                return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, LeaderboardRowCount, point);
+            if (IsRecordsScreen(screen))
+                return FindRecordsPointer(screen, selected, point);
+            if (screen == MedalsScreen)
+                return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, MedalRowCount(), point);
             if (IsGridScreen(screen))
                 return FindGridPointer(point, MenuItemCount(screen), GridColumns(screen));
             return -1;

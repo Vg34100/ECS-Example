@@ -15,6 +15,8 @@ namespace ECS_Base.Mechanics.VectorArena.Components
         public float TimeSinceShot;
         /// <summary>Set by using the ability with Aftershock; consumed by the next discharge.</summary>
         public bool AftershockReady;
+        /// <summary>SURGE: seconds of faster fire left after using the ability.</summary>
+        public float SurgeRemaining;
 
         public ArenaShotStateComponent()
         {

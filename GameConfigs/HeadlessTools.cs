@@ -17,6 +17,12 @@ namespace ECS_Base.GameConfigs
                 exitCode = ECS_Base.Mechanics.VectorArena.Balance.ArenaBalanceExport.Write(path);
                 return true;
             }
+            int sfx = System.Array.IndexOf(args, "--render-sfx-scene");
+            if (sfx >= 0 && sfx + 2 < args.Length)
+            {
+                exitCode = ECS_Base.Mechanics.Audio.VectorSfxScene.Render(args[sfx + 1], args[sfx + 2]);
+                return true;
+            }
             return false;
         }
     }

@@ -160,7 +160,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     experience.EvolutionOffered = false;
                     experience.Current -= experience.Required;
                     experience.Level++;
-                    experience.Required = 6 + experience.Level * 3;
+                    experience.Required = ArenaXpCurve.Required(experience.Level);
                     experience.Choosing = false;
                 }
                 // Persist the lockout countdown and selection cursor even before a choice is made.
@@ -210,7 +210,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ? ArenaEvolutionRules.CardText(world, player, ArenaEvolutions.Get(card.Evolution.Value)) : UpgradeDescription(card.Upgrade)).ToArray();
                 menu.EntryPreviewShapes = offers.Select(card => UpgradePreview(card.Upgrade)).ToArray();
                 menu.EntryPreviewColors = offers.Select(card => card.Evolution.HasValue ? ArenaUpgradeIcons.EvolvedColor(card.Evolution.Value) : UpgradeColor(card.Upgrade)).ToArray();
-                menu.EntryCurrentRanks = offers.Select(card => card.Evolution.HasValue ? 0 : UpgradeRank(world, player, card.Upgrade)).ToArray();
+                menu.EntryCurrentRanks = offers.Select(card => card.Evolution.HasValue || ArenaRoundUpgrades.IsRepeatable(card.Upgrade) ? 0 : UpgradeRank(world, player, card.Upgrade)).ToArray();
                 // Card icons show the rank the card would give; an evolution shows its base at max rank inside a halo.
                 menu.EntryPreviewIcons = offers.Select(card => card.Evolution.HasValue ? ArenaUpgradeIcons.EvolvedIcon(card.Evolution.Value)
                     : ArenaUpgradeIcons.Icon(card.Upgrade, ArenaUpgradeIcons.OfferedRank(card.Upgrade, UpgradeRank(world, player, card.Upgrade)))).ToArray();
@@ -287,8 +287,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         private static readonly Random UpgradeRandom = new Random();
 
         /// <summary>
-        /// Three distinct random upgrade offers from the upgrades the player can still rank up.
-        /// Pads with ReinforcedHull (a heal) when fewer than three remain.
+        /// Three distinct random upgrade offers from the upgrades the player can still rank up, plus the cards outside the
+        /// capped pool (see ArenaRoundUpgrades.Extras). Never a capped card (it used to pad with a maxed REINFORCED HULL that did nothing).
         /// </summary>
         internal static ArenaUpgradeKind[] AvailableUpgrades(World world, Entity player, Random random = null) => AvailableUpgrades(world, player, random, null);
 
@@ -306,7 +306,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 ArenaUpgradeKind.BouncingShots, ArenaUpgradeKind.LargerShots, ArenaUpgradeKind.LongerRange, ArenaUpgradeKind.CriticalShot,
                 ArenaUpgradeKind.ExplosiveShots, ArenaUpgradeKind.SplittingShots, ArenaUpgradeKind.HomingShots, ArenaUpgradeKind.Knockback,
                 ArenaUpgradeKind.Execution, ArenaUpgradeKind.Momentum, ArenaUpgradeKind.LastShot, ArenaUpgradeKind.CloseQuarters,
-                ArenaUpgradeKind.Crossfire, ArenaUpgradeKind.Aftershock, ArenaUpgradeKind.DashShot, ArenaUpgradeKind.PerfectReload
+                ArenaUpgradeKind.Crossfire, ArenaUpgradeKind.Aftershock, ArenaUpgradeKind.DashShot, ArenaUpgradeKind.PerfectReload,
+                ArenaUpgradeKind.Deflector, ArenaUpgradeKind.ReflectDash, ArenaUpgradeKind.Uplink, ArenaUpgradeKind.Loyalty, ArenaUpgradeKind.Sidearm,
+                ArenaUpgradeKind.Surge, ArenaUpgradeKind.GlassCannon, ArenaUpgradeKind.HeavyRounds, ArenaUpgradeKind.Redline, ArenaUpgradeKind.Salvage
             };
             if (world.TryGetComponent<ArenaLoadoutComponent>(player, out var loadout))
             {
@@ -319,6 +321,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 available = available.Where(upgrade => (int)upgrade >= ranks.Ranks.Length || ranks.Ranks[(int)upgrade] < UpgradeMaxRank(upgrade)).ToList();
             if (world.TryGetComponent<ECS_Base.Mechanics.Progression.Components.OfferTokensComponent>(player, out var tokens))
                 available = available.Where(upgrade => !ECS_Base.Mechanics.Progression.Data.OfferTokens.IsBanned(tokens, (int)upgrade)).ToList();
+            // Cards outside the capped pool: REPAIR competes with the rest whenever the hull is damaged; OVERCLOCK, BOUNTY and
+            // DIVIDEND only fill the offer once fewer than three capped cards are left, so a full build still gets a real choice.
+            var extras = ArenaRoundUpgrades.Extras.Where(upgrade => ArenaRoundUpgrades.RepeatableUseful(world, player, upgrade) && !IsBanished(world, player, upgrade)).ToList();
+            if (extras.Contains(ArenaUpgradeKind.Repair)) available.Add(ArenaUpgradeKind.Repair);
+            if (available.Count(upgrade => !ArenaRoundUpgrades.IsExtra(upgrade)) < 3)
+                foreach (var upgrade in extras) if (!available.Contains(upgrade)) available.Add(upgrade);
             if (avoid != null && avoid.Count > 0 && available.Count(upgrade => !avoid.Contains(upgrade)) >= 3)
                 available = available.Where(upgrade => !avoid.Contains(upgrade)).ToList();
             random ??= UpgradeRandom;
@@ -337,18 +345,26 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 offers.Add(available[pick]);
                 available.RemoveAt(pick);
             }
-            while (offers.Count < 3) offers.Add(ArenaUpgradeKind.ReinforcedHull);
+            // Never a capped card. Only if every card is banished: repeatables that always work.
+            foreach (var filler in new[] { ArenaUpgradeKind.OverclockDamage, ArenaUpgradeKind.OverclockCycle, ArenaUpgradeKind.Bounty })
+                if (offers.Count < 3 && !offers.Contains(filler)) offers.Add(filler);
             return offers.ToArray();
         }
+
+        private static bool IsBanished(World world, Entity player, ArenaUpgradeKind upgrade) =>
+            player != null && world.TryGetComponent<ECS_Base.Mechanics.Progression.Components.OfferTokensComponent>(player, out var tokens) &&
+            ECS_Base.Mechanics.Progression.Data.OfferTokens.IsBanned(tokens, (int)upgrade);
 
         /// <summary>Relative chance of a card in a level-up draw (normal upgrades weigh 1).</summary>
         public const double RareUpgradeWeight = .3;
 
         /// <summary>Rare upgrades are the single-rank rule-changers; they are offered at <see cref="RareUpgradeWeight"/>.</summary>
         internal static bool IsRareUpgrade(ArenaUpgradeKind upgrade) => upgrade is ArenaUpgradeKind.Momentum or ArenaUpgradeKind.LastShot or
-            ArenaUpgradeKind.CloseQuarters or ArenaUpgradeKind.Crossfire or ArenaUpgradeKind.Aftershock or ArenaUpgradeKind.DashShot or ArenaUpgradeKind.PerfectReload;
+            ArenaUpgradeKind.CloseQuarters or ArenaUpgradeKind.Crossfire or ArenaUpgradeKind.Aftershock or ArenaUpgradeKind.DashShot or ArenaUpgradeKind.PerfectReload or
+            ArenaUpgradeKind.ReflectDash or ArenaUpgradeKind.Surge or ArenaUpgradeKind.GlassCannon or ArenaUpgradeKind.Redline;
 
-        internal static double UpgradeWeight(ArenaUpgradeKind upgrade) => IsRareUpgrade(upgrade) ? RareUpgradeWeight : 1.0;
+        internal static double UpgradeWeight(ArenaUpgradeKind upgrade) =>
+            upgrade == ArenaUpgradeKind.Repair ? ArenaRoundUpgrades.RepeatableWeight : IsRareUpgrade(upgrade) ? RareUpgradeWeight : 1.0;
 
         internal static string UpgradeName(ArenaUpgradeKind upgrade) => upgrade switch
         {
@@ -377,6 +393,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.Aftershock => "AFTERSHOCK",
             ArenaUpgradeKind.DashShot => "DASH SHOT",
             ArenaUpgradeKind.PerfectReload => "PERFECT RELOAD",
+            ArenaUpgradeKind.Deflector => "DEFLECTOR",
+            ArenaUpgradeKind.ReflectDash => "REFLECT DASH",
+            ArenaUpgradeKind.Uplink => "UPLINK",
+            ArenaUpgradeKind.Loyalty => "LOYALTY",
+            ArenaUpgradeKind.Sidearm => "SIDEARM",
+            ArenaUpgradeKind.Surge => "SURGE",
+            ArenaUpgradeKind.GlassCannon => "GLASS CANNON",
+            ArenaUpgradeKind.HeavyRounds => "HEAVY ROUNDS",
+            ArenaUpgradeKind.Redline => "REDLINE",
+            ArenaUpgradeKind.Salvage => "SALVAGE",
+            ArenaUpgradeKind.Repair => "REPAIR",
+            ArenaUpgradeKind.Bounty => "BOUNTY",
+            ArenaUpgradeKind.Dividend => "DIVIDEND",
+            ArenaUpgradeKind.OverclockDamage => "OVERCLOCK DAMAGE",
+            ArenaUpgradeKind.OverclockCycle => "OVERCLOCK CYCLE",
+            ArenaUpgradeKind.OverclockThrust => "OVERCLOCK THRUST",
+            ArenaUpgradeKind.OverclockPlating => "OVERCLOCK PLATING",
             _ => "REINFORCED HULL"
         };
 
@@ -407,7 +440,24 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.Aftershock => "Using your ability makes your next shot deal 2.5x damage.",
             ArenaUpgradeKind.DashShot => "Dashing throws a ring of bolts outward.",
             ArenaUpgradeKind.PerfectReload => "Your first shot after a short pause deals 2x damage.",
-            _ => "Restore two points of hull integrity."
+            ArenaUpgradeKind.Deflector => "A shield blocks one hit. Recharges in 20/15/11 s.",
+            ArenaUpgradeKind.ReflectDash => "Dashing through enemy shots sends them back.",
+            ArenaUpgradeKind.Uplink => "REWRITE channels 20% faster per level.",
+            ArenaUpgradeKind.Loyalty => "Allies last 30% longer and are 25% tougher per level.",
+            ArenaUpgradeKind.Sidearm => "Secondary weapon recharges 12% faster per level.",
+            ArenaUpgradeKind.Surge => "Using your ability gives 4 s of 50% faster fire.",
+            ArenaUpgradeKind.GlassCannon => "x1.4 weapon damage, but 3 less max hull.",
+            ArenaUpgradeKind.HeavyRounds => "+25% weapon damage, 8% slower primary fire per level.",
+            ArenaUpgradeKind.Redline => "Up to +60% damage as your hull runs low.",
+            ArenaUpgradeKind.Salvage => "XP is pulled in from farther away.",
+            ArenaUpgradeKind.Repair => "Repair one point of hull. Can be taken again.",
+            ArenaUpgradeKind.Bounty => "+4% score for the rest of the run. Can be taken again.",
+            ArenaUpgradeKind.Dividend => "+3% CORE at the end of the run. Can be taken again.",
+            ArenaUpgradeKind.OverclockDamage => "+3% weapon damage. Stacks.",
+            ArenaUpgradeKind.OverclockCycle => "Weapons recharge 2.5% faster. Stacks.",
+            ArenaUpgradeKind.OverclockThrust => "+15 shot speed. Stacks.",
+            ArenaUpgradeKind.OverclockPlating => "+1 max hull, filled. Up to 4 times.",
+            _ => "+1 max hull, filled. Up to 4 levels."
         };
 
         internal static UIPreviewShape UpgradePreview(ArenaUpgradeKind upgrade) => upgrade switch
@@ -437,6 +487,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.Aftershock => UIPreviewShape.Ring,
             ArenaUpgradeKind.DashShot => UIPreviewShape.Star,
             ArenaUpgradeKind.PerfectReload => UIPreviewShape.Circle,
+            ArenaUpgradeKind.Deflector => UIPreviewShape.Hexagon,
+            ArenaUpgradeKind.ReflectDash => UIPreviewShape.Chevron,
+            ArenaUpgradeKind.Uplink => UIPreviewShape.Arc,
+            ArenaUpgradeKind.Loyalty => UIPreviewShape.TripleDot,
+            ArenaUpgradeKind.Sidearm => UIPreviewShape.Diamond,
+            ArenaUpgradeKind.Surge => UIPreviewShape.Triangle,
+            ArenaUpgradeKind.GlassCannon => UIPreviewShape.Diamond,
+            ArenaUpgradeKind.HeavyRounds => UIPreviewShape.Octagon,
+            ArenaUpgradeKind.Redline => UIPreviewShape.Bar,
+            ArenaUpgradeKind.Salvage => UIPreviewShape.Bullseye,
+            ArenaUpgradeKind.Repair => UIPreviewShape.Plus,
+            ArenaUpgradeKind.Bounty => UIPreviewShape.Star,
+            ArenaUpgradeKind.Dividend => UIPreviewShape.Pentagon,
+            ArenaUpgradeKind.OverclockDamage => UIPreviewShape.RoundedSquare,
+            ArenaUpgradeKind.OverclockCycle => UIPreviewShape.Capsule,
+            ArenaUpgradeKind.OverclockThrust => UIPreviewShape.Triangle,
+            ArenaUpgradeKind.OverclockPlating => UIPreviewShape.Plus,
             _ => UIPreviewShape.RoundedSquare
         };
 
@@ -460,9 +527,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             ArenaUpgradeKind.HomingShots => new Color(198, 158, 246),
             ArenaUpgradeKind.Knockback => new Color(160, 200, 255),
             ArenaUpgradeKind.Execution => new Color(235, 90, 105),
+            ArenaUpgradeKind.Deflector => new Color(158, 205, 255),
+            ArenaUpgradeKind.Uplink => new Color(255, 120, 220),
+            ArenaUpgradeKind.Loyalty => new Color(240, 150, 235),
+            ArenaUpgradeKind.Sidearm => new Color(247, 230, 183),
+            ArenaUpgradeKind.HeavyRounds => new Color(220, 120, 96),
+            ArenaUpgradeKind.Salvage => new Color(178, 121, 235),
+            // Repeatable cards: a calm grey-green so they read as small, not as build pieces; OVERCLOCK a hot magenta-white.
+            ArenaUpgradeKind.Repair or ArenaUpgradeKind.Bounty or ArenaUpgradeKind.Dividend => new Color(170, 214, 190),
+            ArenaUpgradeKind.OverclockDamage or ArenaUpgradeKind.OverclockCycle or ArenaUpgradeKind.OverclockThrust or ArenaUpgradeKind.OverclockPlating => new Color(255, 170, 235),
             // Rare upgrades share a warm gold family so the card reads as special.
             ArenaUpgradeKind.Momentum or ArenaUpgradeKind.LastShot or ArenaUpgradeKind.CloseQuarters or ArenaUpgradeKind.Crossfire or
-                ArenaUpgradeKind.Aftershock or ArenaUpgradeKind.DashShot or ArenaUpgradeKind.PerfectReload => new Color(255, 204, 92),
+                ArenaUpgradeKind.Aftershock or ArenaUpgradeKind.DashShot or ArenaUpgradeKind.PerfectReload or ArenaUpgradeKind.ReflectDash or
+                ArenaUpgradeKind.Surge or ArenaUpgradeKind.GlassCannon or ArenaUpgradeKind.Redline => new Color(255, 204, 92),
             _ => new Color(192, 255, 203)
         };
 
@@ -472,11 +549,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         internal static int UpgradeMaxRank(ArenaUpgradeKind upgrade) => upgrade switch
         {
-            ArenaUpgradeKind.RapidFire or ArenaUpgradeKind.PowerShot or ArenaUpgradeKind.ReinforcedHull or ArenaUpgradeKind.LargerShots => 4,
+            ArenaUpgradeKind.RapidFire or ArenaUpgradeKind.PowerShot or ArenaUpgradeKind.ReinforcedHull or ArenaUpgradeKind.LargerShots or ArenaUpgradeKind.OverclockPlating => 4,
             ArenaUpgradeKind.SpreadShot or ArenaUpgradeKind.PiercingRounds or ArenaUpgradeKind.SwiftBolts or
                 ArenaUpgradeKind.AbilityCapacitor or ArenaUpgradeKind.RayCapacitor or ArenaUpgradeKind.BlastRadius or ArenaUpgradeKind.DashDrive or
                 ArenaUpgradeKind.BouncingShots or ArenaUpgradeKind.LongerRange or ArenaUpgradeKind.CriticalShot or ArenaUpgradeKind.ExplosiveShots or
-                ArenaUpgradeKind.SplittingShots or ArenaUpgradeKind.HomingShots or ArenaUpgradeKind.Knockback or ArenaUpgradeKind.Execution => 3,
+                ArenaUpgradeKind.SplittingShots or ArenaUpgradeKind.HomingShots or ArenaUpgradeKind.Knockback or ArenaUpgradeKind.Execution or
+                ArenaUpgradeKind.Deflector or ArenaUpgradeKind.Uplink or ArenaUpgradeKind.Loyalty or ArenaUpgradeKind.Sidearm or
+                ArenaUpgradeKind.HeavyRounds or ArenaUpgradeKind.Salvage => 3,
             _ => 1
         };
 
@@ -493,9 +572,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var ranks = world.TryGetComponent<ArenaUpgradeRanksComponent>(player, out var existingRanks) ? existingRanks : new ArenaUpgradeRanksComponent();
             if (ranks.Ranks == null || ranks.Ranks.Length != Enum.GetValues(typeof(ArenaUpgradeKind)).Length) ranks = new ArenaUpgradeRanksComponent();
             int index = (int)upgrade;
-            if (ranks.Ranks[index] >= UpgradeMaxRank(upgrade)) return;
+            if (ranks.Ranks[index] >= UpgradeMaxRank(upgrade) && !ArenaRoundUpgrades.IsRepeatable(upgrade)) return;
             ranks.Ranks[index]++;
             world.AddComponent(player, ranks);
+            ArenaRoundUpgrades.OnGained(world, player, upgrade, ranks.Ranks[index]);
             var weapon = world.GetComponent<ArenaWeaponComponent>(player);
             // Projectile-modifier upgrades (BouncingShots and later) have no case here: ArenaShotUpgrades reads their rank at fire time.
             switch (upgrade)
@@ -511,9 +591,6 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaUpgradeKind.DashDrive:
                     if (world.TryGetComponent<ArenaDashComponent>(player, out var dash)) { dash.CooldownDuration = Math.Max(.22f, dash.CooldownDuration - DashDriveStep); dash.DistanceLevel++; world.AddComponent(player, dash); }
                     break;
-                case ArenaUpgradeKind.ReinforcedHull:
-                    if (world.TryGetComponent<StatsComponent>(player, out var stats)) { stats.Health = Math.Min(stats.MaxHealth, stats.Health + HullRepair * ArenaVoltageRun.Stat(world, ArenaVoltageStats.HealScale, 1f)); world.AddComponent(player, stats); }
-                    break;
             }
                 world.AddComponent(player, weapon);
         }
@@ -526,6 +603,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (index >= ranks.Ranks.Length || ranks.Ranks[index] <= 0) return;
             ranks.Ranks[index]--;
             world.AddComponent(player, ranks);
+            ArenaRoundUpgrades.OnLost(world, player, upgrade, ranks.Ranks[index]);
             var weapon = world.GetComponent<ArenaWeaponComponent>(player);
             switch (upgrade)
             {

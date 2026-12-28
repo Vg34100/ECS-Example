@@ -94,6 +94,79 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.EntryMaxRanks = pips.Select(p => p.total).ToArray();
             menu.Footnote = "Arcade achievements count in ranked runs only, never in the sandbox. Everything is saved on this computer.";
             menu.Hints = new[] { UIKeyHints.Vertical("BROWSE"), UIKeyHints.Key("E", "RB", "LEADERBOARDS"), UIKeyHints.Back() };
+
+            // Round 2: the records layout (shared header, group bars on the left, the list on the right).
+            menu.UseUpgradeTableLayout = false;
+            menu.UseRecordsLayout = true;
+            var groups = ArenaAchievements.Groups.Where(g => list.Any(a => a.Group == g)).ToArray();
+            int selected = Math.Clamp(menu.SelectedIndex, 0, Math.Max(0, list.Length - 1));
+            var view = RecordsHeader(0, AchievementsScreen.ToString());
+            view.Mode = UIRecordsMode.List;
+            view.GroupNames = groups;
+            view.GroupDone = groups.Select(g => list.Count(a => a.Group == g && data.IsUnlocked(a.Id))).ToArray();
+            view.GroupTotals = groups.Select(g => list.Count(a => a.Group == g)).ToArray();
+            view.GroupColors = groups.Select(g => AchievementColor(new AchievementDefinition { Group = g })).ToArray();
+            view.GroupFocus = list.Length > 0 ? Array.IndexOf(groups, list[selected].Group) : -1;
+            view.TotalLabel = "ACHIEVEMENTS EARNED";
+            view.TotalDone = earned;
+            view.Total = list.Length;
+            menu.Records = view;
+        }
+
+        // ---------------- records header (round 2) ----------------
+
+        private static string _recordsShown;
+        /// <summary>FLASHES = REDUCED (set by the screen's input pass from the meta component): the entry animation only fades.</summary>
+        private static bool _recordsCalm;
+        private static float _recordsAge;
+
+        /// <summary>The shared RECORDS header; <paramref name="shownKey"/> restarts the entry animation when it changes.</summary>
+        private static UIRecordsView RecordsHeader(int page, string shownKey)
+        {
+            if (_recordsShown != shownKey) { _recordsShown = shownKey; _recordsAge = 0f; }
+            else _recordsAge += 1f / 60f;
+            return new UIRecordsView
+            {
+                Title = "RECORDS",
+                PageTabs = new[] { "ACHIEVEMENTS", "LEADERBOARDS" },
+                PageTab = page,
+                PagePrevKey = UIKeyHints.Gamepad ? "LB" : "Q",
+                PageNextKey = UIKeyHints.Gamepad ? "RB" : "E",
+                Age = _recordsAge,
+                Calm = _recordsCalm,
+                Step = -1,
+                GroupFocus = -1,
+            };
+        }
+
+        /// <summary>Pointer on screens 25 / 26: a row, a page tab (UIRecordsGeometry.PageTabId + i), a board tab or a tier chip.</summary>
+        internal static int FindRecordsPointer(int screen, int selected, Point point)
+        {
+            if (screen == AchievementsScreen) return UIRecordsGeometry.FindList(Screen, selected, AchievementCount, 2, point);
+            var (tabs, steps) = BoardTabsAndSteps();
+            int rows = Math.Min(UIRecordsGeometry.BoardRows, ArenaLeaderboards.Data.Top(CurrentBoard().Key).Count);
+            return UIRecordsGeometry.FindBoard(Screen, rows, tabs.Length, steps.Length, 2, point);
+        }
+
+        private static readonly ArenaMode[] BoardModes = { ArenaMode.Arcade, ArenaMode.Daily, ArenaMode.BossRush, ArenaMode.Blitz };
+
+        /// <summary>The board tabs (modes with a visible board) and the ARCADE tiers with a visible board.</summary>
+        private static (ArenaMode[] tabs, int[] tiers) BoardTabsAndSteps()
+        {
+            var boards = ArenaLeaderboards.VisibleBoards(ArenaArcadeProgress.Data.Voltage.UnlockedTier);
+            var tabs = BoardModes.Where(m => boards.Any(b => b.Mode == m)).ToArray();
+            var tiers = boards.Where(b => b.Mode == ArenaMode.Arcade).Select(b => b.Tier).ToArray();
+            return (tabs, tiers);
+        }
+
+        /// <summary>Opens the first visible board of <paramref name="mode"/> (ARCADE: <paramref name="tier"/>, else the highest visible tier).</summary>
+        internal static void ShowBoardTab(ArenaMode mode, int tier = -1)
+        {
+            var boards = ArenaLeaderboards.VisibleBoards(ArenaArcadeProgress.Data.Voltage.UnlockedTier);
+            int index = mode == ArenaMode.Arcade && tier >= 0
+                ? Array.FindIndex(boards, b => b.Mode == mode && b.Tier == tier)
+                : Array.FindLastIndex(boards, b => b.Mode == mode);
+            if (index >= 0) _leaderboardPage = index;
         }
 
         /// <summary>Home screen line under RECORDS.</summary>
@@ -170,15 +243,137 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.EntryCurrentRanks = Array.Empty<int>();
             menu.EntryMaxRanks = Array.Empty<int>();
             menu.Footnote = "Ranked runs only. Scores stay on this computer: no online boards.";
-            menu.Hints = new[] { UIKeyHints.Horizontal("BOARD"), UIKeyHints.Key("Q", "LB", "ACHIEVEMENTS"), UIKeyHints.Back() };
+            menu.Hints = new[] { UIKeyHints.Vertical("BROWSE"), UIKeyHints.Horizontal("BOARD"), UIKeyHints.Key("Q", "LB", "ACHIEVEMENTS"), UIKeyHints.Back() };
+
+            // Round 2: the records layout (mode tabs, VOLTAGE strip, podium, list, run details).
+            menu.UseUpgradeTableLayout = false;
+            menu.UseRecordsLayout = true;
+            var view = RecordsHeader(1, board.Key);
+            view.Mode = UIRecordsMode.Board;
+            var (tabs, tiers) = BoardTabsAndSteps();
+            view.BoardTabs = tabs.Select(m => m == ArenaMode.Arcade ? "ARCADE" : ArenaModes.Get(m).Name).ToArray();
+            view.BoardTabAccents = tabs.Select(m => ArenaModes.Get(m).Accent).ToArray();
+            view.BoardTab = Array.IndexOf(tabs, board.Mode);
+            if (board.Mode == ArenaMode.Arcade && tiers.Length > 1)
+            {
+                view.StepLabel = "VOLTAGE";
+                view.Steps = tiers.Select(t => t.ToString()).ToArray();
+                view.Step = Array.IndexOf(tiers, board.Tier);
+            }
+            view.BoardTitle = board.Title;
+            view.BoardAccent = accent;
+            view.EmptyTitle = "NO RUNS YET";
+            view.EmptyText = menu.Details.Length > 0 && top.Count == 0 ? menu.Details[0] : "";
+            view.Footnote = "Ranked runs only. Saved on this computer.";
+            view.Rows = BoardRows(board, top);
+            menu.Records = view;
+        }
+
+        /// <summary>One drawable row per run: ship, loadout, facts, gap to the best, LATEST / NEW BEST.</summary>
+        internal static UIBoardRow[] BoardRows(ArenaLeaderboards.Board board, System.Collections.Generic.IReadOnlyList<LeaderboardEntry> top)
+        {
+            var rows = new UIBoardRow[Math.Min(top.Count, UIRecordsGeometry.BoardRows)];
+            if (rows.Length == 0) return rows;
+            int best = top[0].Score;
+            long newest = top.Max(e => e.Order);
+            bool sessionRun = board.Key == _latestBoard && top.Any(e => e.Order == _latestOrder);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var e = top[i];
+                var ship = ArenaShips.All.FirstOrDefault(d => string.Equals(d.Name, e.Tag, StringComparison.OrdinalIgnoreCase));
+                bool carried = e.Wave <= 0 && string.IsNullOrEmpty(e.Tag);
+                bool isNewest = e.Order == newest && !carried && top.Count > 1 && !sessionRun;
+                bool latestThisSession = e.Order == _latestOrder && board.Key == _latestBoard;
+                string delta;
+                if (i > 0) delta = $"-{best - e.Score:N0}";
+                else
+                {
+                    var older = top.Where(o => o.Order < e.Order).Select(o => o.Score).DefaultIfEmpty(0).Max();
+                    delta = (isNewest || latestThisSession) && older > 0 ? $"NEW BEST +{e.Score - older:N0}" : "BEST";
+                }
+                var labels = new System.Collections.Generic.List<string> { "WAVE", "TIME", "DATE" };
+                var values = new System.Collections.Generic.List<string>
+                {
+                    e.Wave > 0 ? e.Wave.ToString() : "--", e.Seconds > 0 ? Clock(e.Seconds) : "--", e.Date > 0 ? DateSeed.Label(e.Date) : "--"
+                };
+                string summary = carried ? "SCORE ONLY" : string.Join("  \u00B7  ", new[] { e.Wave > 0 ? $"WAVE {e.Wave}" : null, e.Seconds > 0 ? Clock(e.Seconds) : null }.Where(t => t != null));
+                if (board.Mode == ArenaMode.Daily && e.Seed > 0) { labels.Add("SEED"); values.Add(ArenaLeaderboards.SeedLabel(e.Seed)); }
+                var (icons, colors, names) = LoadoutIcons(e.Parts);
+                rows[i] = new UIBoardRow
+                {
+                    Place = i + 1,
+                    Score = e.Score.ToString("N0"),
+                    Name = string.IsNullOrEmpty(e.Tag) ? "--" : e.Tag,
+                    Outline = ship?.Outline,
+                    Accent = ship?.Accent ?? new Color(205, 216, 232),
+                    Summary = summary,
+                    FactLabels = labels.ToArray(),
+                    FactValues = values.ToArray(),
+                    Icons = icons, IconColors = colors, IconNames = names,
+                    Delta = delta,
+                    Badge = latestThisSession ? "LATEST" : "",
+                    Highlight = latestThisSession || isNewest,
+                    Note = carried ? "Carried over from an older save: only the score was kept." : null,
+                };
+            }
+            return rows;
+        }
+
+        /// <summary>Leaderboard <see cref="LeaderboardEntry.Parts"/> for a loadout: "W:SpreadShot", "W:RayGun", "A:Bomb".</summary>
+        public static System.Collections.Generic.List<string> BoardLoadoutParts(ArenaLoadoutWeapon primary, ArenaLoadoutWeapon secondary, ArenaLoadoutAbility ability) =>
+            new() { "W:" + primary, "W:" + secondary, "A:" + ability };
+
+        /// <summary>Icons, colors and names for the parts this game wrote (unknown ids are skipped).</summary>
+        internal static (UIPreviewShape[] icons, Color[] colors, string[] names) LoadoutIcons(System.Collections.Generic.IReadOnlyList<string> parts)
+        {
+            var icons = new System.Collections.Generic.List<UIPreviewShape>();
+            var colors = new System.Collections.Generic.List<Color>();
+            var names = new System.Collections.Generic.List<string>();
+            foreach (var part in parts ?? (System.Collections.Generic.IReadOnlyList<string>)Array.Empty<string>())
+            {
+                if (part == null || part.Length < 3) continue;
+                string id = part.Substring(2);
+                if (part.StartsWith("W:") && Enum.TryParse(id, out ArenaLoadoutWeapon weapon) && Enum.IsDefined(weapon))
+                { icons.Add(WeaponPreview(weapon)); colors.Add(ArenaLoadouts.Weapon(weapon).Color); names.Add(ArenaLoadouts.Weapon(weapon).Name); }
+                else if (part.StartsWith("A:") && Enum.TryParse(id, out ArenaLoadoutAbility ability) && Enum.IsDefined(ability))
+                { icons.Add(AbilityPreview(ability)); colors.Add(AbilityColor(ability)); names.Add(ArenaLoadouts.Ability(ability).Name); }
+            }
+            return (icons.ToArray(), colors.ToArray(), names.ToArray());
         }
 
         private static string _latestBoard;
         private static long _latestOrder = -1;
 
-        /// <summary>Input on screens 25/26: Q/E (LB/RB) flips between them, left/right pages boards. True when the screen changed.</summary>
-        private static bool UpdateRecordsScreen(ref ArenaMetaProgressionComponent meta, UISelectionCommandComponent command)
+        /// <summary>Footage only (VectorScreenTour.SeedSampleBoards): treat this run as the one just played.</summary>
+        internal static void NoteLatestForFootage(string board, long order) { _latestBoard = board; _latestOrder = order; }
+
+        /// <summary>
+        /// Input on screens 25/26: Q/E (LB/RB) or a click on a header tab flips between them, left/right pages boards, a
+        /// click on a mode tab or a VOLTAGE chip opens that board. True when the screen or board changed.
+        /// </summary>
+        private static bool UpdateRecordsScreen(ref ArenaMetaProgressionComponent meta, UISelectionCommandComponent command, int clicked = -1)
         {
+            _recordsCalm = meta.ReducedFlashing;
+            if (clicked >= UIRecordsGeometry.PageTabId && clicked < UIRecordsGeometry.PageTabId + 2)
+            {
+                int target = clicked == UIRecordsGeometry.PageTabId ? AchievementsScreen : LeaderboardsScreen;
+                if (meta.FrontEndScreen == target) return false;
+                meta.FrontEndScreen = target; meta.MenuSelection = 0; VectorAudioService.PlayUiSound(UiSound.Tab); return true;
+            }
+            if (meta.FrontEndScreen == LeaderboardsScreen && clicked >= UIRecordsGeometry.BoardTabId && clicked < UIRecordsGeometry.StepId)
+            {
+                var (tabs, _) = BoardTabsAndSteps();
+                int tab = clicked - UIRecordsGeometry.BoardTabId;
+                if (tab < tabs.Length && tabs[tab] != CurrentBoard().Mode) { ShowBoardTab(tabs[tab]); meta.MenuSelection = 0; VectorAudioService.PlayUiSound(UiSound.Tab); return true; }
+                return false;
+            }
+            if (meta.FrontEndScreen == LeaderboardsScreen && clicked >= UIRecordsGeometry.StepId && clicked < UIRecordsGeometry.PageTabId)
+            {
+                var (_, tiers) = BoardTabsAndSteps();
+                int step = clicked - UIRecordsGeometry.StepId;
+                if (step < tiers.Length) { ShowBoardTab(ArenaMode.Arcade, tiers[step]); meta.MenuSelection = 0; VectorAudioService.PlayUiSound(UiSound.Move); return true; }
+                return false;
+            }
             if (meta.FrontEndScreen == AchievementsScreen && command.PageNext)
             {
                 meta.FrontEndScreen = LeaderboardsScreen; meta.MenuSelection = 0; VectorAudioService.PlayUiSound(UiSound.Tab); return true;
@@ -218,6 +413,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Seconds = (int)run.ElapsedTime, Seed = mode == ArenaMode.Daily ? day : 0,
             };
             entry.Loops = ArenaFinale.LoopsCompleted(world); // vr2-finale: loops completed in this run
+            foreach (var loadoutEntity in world.Query<ArenaLoadoutComponent>())
+            {
+                var loadout = world.GetComponent<ArenaLoadoutComponent>(loadoutEntity);
+                entry.Parts = BoardLoadoutParts(loadout.Primary, loadout.Secondary, loadout.Ability);
+                break;
+            }
             var data = ArenaLeaderboards.Data;
             int place = ArenaLeaderboards.Submit(data, mode, tier, entry);
             world.AddComponent(runEntity, new ArenaLeaderboardResultComponent(ArenaLeaderboards.KeyFor(mode, tier), place));

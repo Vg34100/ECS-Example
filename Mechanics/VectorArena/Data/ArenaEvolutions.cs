@@ -15,7 +15,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// Rules (offers, grants) live in <c>Systems/ArenaEvolutionRules</c>; this file is the table. Never reorder the enum:
     /// <see cref="ArenaEvolutionsComponent.Mask"/> stores it as bits.
     /// </summary>
-    public enum ArenaEvolutionKind { LockOn, ChainReaction, Pinball, Guillotine, Supernova, Hailstorm, Cluster, NovaDash }
+    public enum ArenaEvolutionKind { LockOn, ChainReaction, Pinball, Guillotine, Supernova, Hailstorm, Cluster, NovaDash,
+        // vr2-upgrades (2026-12-27); append only (bits)
+        Aegis, Hivemind, Railgun }
 
     /// <summary>One way to meet a recipe's second half: an upgrade at a rank, an equipped weapon (either slot) or an ability.</summary>
     public readonly struct ArenaEvolutionCatalyst
@@ -79,6 +81,15 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         // NOVA DASH (Dash Shot)
         public const int NovaDashBolts = 12, NovaDashPierce = 2;
         public const float NovaDashDamage = 2.5f, NovaDashSpeed = 340f, NovaDashLifetime = .8f, NovaDashTurnRate = 5f, NovaDashRange = 320f;
+
+        // AEGIS (Deflector)
+        public const int AegisShields = 2, AegisBolts = 10;
+        public const float AegisBoltDamage = 3f, AegisBoltSpeed = 330f, AegisBoltLifetime = .7f;
+        // HIVEMIND (Uplink)
+        public const int HivemindExtraAllies = 1;
+        // RAILGUN (Heavy Rounds)
+        public const int RailgunPierce = 3;
+        public const float RailgunSpeed = 1.3f;
 
         /// <summary>The EVOLVED accent: card frame, tag and sandbox rows.</summary>
         public static readonly Color Accent = new Color(118, 255, 214);
@@ -178,6 +189,45 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 },
                 Halo = UI.Components.UIPreviewShape.Ring,
                 // The ring itself is ArenaShotUpgrades.FireDashShot; nothing changes on normal shots.
+            },
+            new ArenaEvolutionDefinition
+            {
+                Kind = ArenaEvolutionKind.Aegis, Name = "AEGIS", Base = ArenaUpgradeKind.Deflector,
+                Text = "The deflector holds 2 shields. Every blocked hit throws a ring of 10 bolts.",
+                Catalysts = new[]
+                {
+                    ArenaEvolutionCatalyst.OfUpgrade(ArenaUpgradeKind.ReinforcedHull, 2), ArenaEvolutionCatalyst.OfUpgrade(ArenaUpgradeKind.ReflectDash),
+                    ArenaEvolutionCatalyst.OfAbility(ArenaLoadoutAbility.Shield),
+                },
+                Halo = UI.Components.UIPreviewShape.Hexagon,
+                OnGain = (world, player) => Systems.ArenaRoundUpgrades.SetDeflector(world, player, Systems.ArenaRoundUpgrades.Rank(world, player, ArenaUpgradeKind.Deflector)),
+                OnLose = (world, player) => Systems.ArenaRoundUpgrades.SetDeflector(world, player, Systems.ArenaRoundUpgrades.Rank(world, player, ArenaUpgradeKind.Deflector)),
+                // The bolt ring is ArenaRoundUpgradeSystem (on a block).
+            },
+            new ArenaEvolutionDefinition
+            {
+                Kind = ArenaEvolutionKind.Hivemind, Name = "HIVEMIND", Base = ArenaUpgradeKind.Uplink,
+                Text = "REWRITE holds one more ally.",
+                Catalysts = new[] { ArenaEvolutionCatalyst.OfUpgrade(ArenaUpgradeKind.Loyalty), ArenaEvolutionCatalyst.OfUpgrade(ArenaUpgradeKind.AbilityCapacitor, 2) },
+                Halo = UI.Components.UIPreviewShape.TripleDot,
+                // Read by ArenaRewrite.MaxAllies.
+            },
+            new ArenaEvolutionDefinition
+            {
+                Kind = ArenaEvolutionKind.Railgun, Name = "RAILGUN", Base = ArenaUpgradeKind.HeavyRounds,
+                Text = "Rounds fly 30% faster and pierce 3 more enemies.",
+                Catalysts = new[] { ArenaEvolutionCatalyst.OfUpgrade(ArenaUpgradeKind.PiercingRounds, 2), ArenaEvolutionCatalyst.OfWeapon(ArenaLoadoutWeapon.Piercer) },
+                Halo = UI.Components.UIPreviewShape.Chevron,
+                OnShot = (world, owner, shot) =>
+                {
+                    AddPierce(world, shot, ArenaEvolutionTuning.RailgunPierce);
+                    if (world.TryGetComponent<Movement.Components.VelocityComponent>(shot, out var velocity))
+                    {
+                        velocity.Value *= ArenaEvolutionTuning.RailgunSpeed;
+                        world.AddComponent(shot, velocity);
+                        if (world.TryGetComponent<ProjectileComponent>(shot, out var shared)) { shared.InitialVelocity = velocity.Value; world.AddComponent(shot, shared); }
+                    }
+                },
             },
         };
 
