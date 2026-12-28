@@ -120,6 +120,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _tutorial = string.Equals(name, "tutorial", StringComparison.OrdinalIgnoreCase);
             _storySelect = lower == "story-select";
             _storyFlow = lower == "storyflow";
+            _printerTabs = lower == "printertabs";
             _routeMapTour = lower == "routemap" || lower == "trueending";
             _trueEndingTour = lower == "trueending";
             _screensTour = lower == "screens";
@@ -141,6 +142,48 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         }
 
         private bool IsStoryBot => _storySelect || _storyMission >= 0 || _routeMapTour;
+
+        private readonly bool _printerTabs;
+
+        /// <summary>
+        /// printertabs (vr3-flow footage): the Story Unit Printer, then its tabs by controller (RB, RB, LB), keyboard (E, Q)
+        /// and mouse (click the ABILITIES tab). Logs the tab after each press.
+        /// </summary>
+        private void PrinterTabsTour(World world, float time, BotInput input)
+        {
+            Entity metaEntity = null;
+            var meta = default(ArenaMetaProgressionComponent);
+            foreach (var e in world.Query<ArenaMetaProgressionComponent>()) { metaEntity = e; meta = world.GetComponent<ArenaMetaProgressionComponent>(e); break; }
+            if (metaEntity == null) return;
+            void Press(string what, Action act) { act(); _storyStep++; Log(world, time, $"printertabs: {what}"); }
+            if (_storyStep > 1 && _storyStep % 2 == 0 && time > _nextMenuAction - .9f) { Log(world, time, $"printertabs: tab {ArenaMetaSystem.PrinterTab}"); _storyStep++; return; }
+            if (_storyStep == 0 && time > .8f)
+            {
+                ArenaStorySystem.OpenStory(world);
+                ArenaMetaSystem.ShowStoryScreen(ref meta, 11);
+                ArenaMetaSystem.PushMenuScreen(ref meta, 1);
+                ArenaMetaSystem.PushMenuScreen(ref meta, 16);
+                ArenaMetaSystem.PrinterTab = 0;
+                meta.HomeOpen = true;
+                world.AddComponent(metaEntity, meta);
+                input.MousePosition = new Vector2(5, 715);
+                input.PadConnected = true;
+                _nextMenuAction = time + 2f;
+                Press("printer open (WEAPONS)", () => { });
+                return;
+            }
+            if (time < _nextMenuAction) return;
+            _nextMenuAction = time + 1.8f;
+            switch (_storyStep)
+            {
+                case 1: Press("pad RB", () => input.TapButton(Buttons.RightShoulder)); break;
+                case 3: Press("pad RB", () => input.TapButton(Buttons.RightShoulder)); break;
+                case 5: Press("pad LB", () => input.TapButton(Buttons.LeftShoulder)); break;
+                case 7: Press("key E", () => { input.PadConnected = false; input.Tap(Keys.E); }); break;
+                case 9: Press("key Q", () => input.Tap(Keys.Q)); break;
+                case 11: Press("click ABILITIES tab", () => ClickMenu(input, UIMenuGeometry.PrinterTab(Screen, 1).Center.X, UIMenuGeometry.PrinterTab(Screen, 1).Center.Y)); break;
+            }
+        }
 
         private readonly bool _storyFlow;
         private int _flowScreen = -1;
@@ -705,6 +748,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             if (_routeMapTour) { RouteMapTour(world, time, input); return; }
             if (_storyFlow) { StoryFlowTour(world, time, input); return; }
+            if (_printerTabs) { PrinterTabsTour(world, time, input); return; }
             if (_storySelect && _storyStep < 14) { if (state != "playing") { StorySelectTour(world, time, input); return; } }
             if (_storyMission >= 0 && !_storyStarted)
             {
