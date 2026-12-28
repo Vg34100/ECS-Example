@@ -469,6 +469,18 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             if (!VectorAudioService.PlayJingle(JingleKind.MissionComplete)) VectorAudioService.PlayUpgrade(); // round 1: the mission fanfare
         }
 
+        /// <summary>Footage only (bot "storyflow"): the running mission is cleared now, as if its objective had been met.</summary>
+        internal static void CompleteForFootage(World world)
+        {
+            foreach (var entity in world.Query<ArenaStoryComponent>().ToList())
+            {
+                var story = world.GetComponent<ArenaStoryComponent>(entity);
+                if (!story.Active || story.AwaitingBriefing || story.DebriefRemaining > 0f || !Campaign.IsValidIndex(story.Mission)) continue;
+                CompleteMission(world, ref story);
+                world.AddComponent(entity, story);
+            }
+        }
+
         /// <summary>Ends the post-mission radio and shows the debrief screen.</summary>
         private static void OpenDebrief(World world)
         {
