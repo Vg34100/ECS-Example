@@ -111,7 +111,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _settingsTour = string.Equals(name, "settings", StringComparison.OrdinalIgnoreCase);
             _tutorial = string.Equals(name, "tutorial", StringComparison.OrdinalIgnoreCase);
             _storySelect = lower == "story-select";
-            _routeMapTour = lower == "routemap";
+            _routeMapTour = lower == "routemap" || lower == "trueending";
+            _trueEndingTour = lower == "trueending";
             _screensTour = lower == "screens";
             _codexTour = lower == "codex-tour";
             _codexPlay = lower == "codex-play";

@@ -166,7 +166,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             if (run.Objective.Earned) objective.Add(new MissionObjectiveItem { Label = mission.Secret.Label, Value = "ROUTE OPEN", Fraction = -1f, Color = color, Done = true });
             else if (run.Objective.Failed) objective.Note(mission.Secret.Label, "LOST", new Microsoft.Xna.Framework.Color(140, 150, 170));
             else if (run.Objective.Target > 0) objective.Counter(mission.Secret.Label, run.Objective.Progress, run.Objective.Target, color);
-            else objective.Note(mission.Secret.Label, "?", color);
+            else objective.Note(mission.Secret.Label, "HOLDING", color); // e.g. UNTOUCHED: still no hit
         }
 
         private static int ArenaRewriteAllies(World world) => world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaRewrittenComponent>().Count();

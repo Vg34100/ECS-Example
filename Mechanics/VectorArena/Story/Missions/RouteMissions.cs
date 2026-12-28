@@ -102,7 +102,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         public const string MagnetEffect = "scrap-magnet";
         public static readonly Vector2[] Magnets = { new(700, 330), new(1250, 1080), new(1820, 380) };
         public static readonly Vector2 RelayPoint = new(2120, 760), ExitPoint = new(2300, 220);
-        public const float PullRadius = 330f, PullStrength = 125f, CoreRadius = 36f, MagnetSeconds = 2.4f;
+        public const float PullRadius = 330f, PullStrength = 100f, CoreRadius = 36f, MagnetSeconds = 2.4f;
         public const float CrushPerSecond = 40f, PlayerCrushDamage = 1f;
         public static readonly Color MagnetColor = new(214, 120, 86);
 
@@ -147,14 +147,17 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             {
                 var field = world.GetComponent<PullFieldComponent>(magnet);
                 bool ours = world.HasComponent<RewrittenObjectComponent>(magnet);
-                if (ours && field.Pulls != Faction.Enemy) { field.Pulls = Faction.Enemy; field.Strength = PullStrength * 1.2f; world.AddComponent(magnet, field); }
+                if (ours && field.Pulls != Faction.Enemy) { field.Pulls = Faction.Enemy; field.Strength = PullStrength * 1.4f; field.Active = true; world.AddComponent(magnet, field); }
+                // A magnet you are rewriting lets go of you (you have to stand close to take it).
+                bool beingTaken = !ours && player != null && world.TryGetComponent<ChannelComponent>(player, out var channel) && channel.TargetId == magnet.Id;
+                if (!ours && field.Active == beingTaken) { field.Active = !beingTaken; world.AddComponent(magnet, field); }
                 Vector2 at = RouteKit.Center(world, magnet);
                 if (!ours && Vector2.Distance(at, playerAt) < PullRadius) StoryRadio.Fire(world, ref story, "pull");
                 var data = world.GetComponent<StoryMagnetComponent>(magnet);
                 data.CrushTimer -= deltaTime;
                 foreach (var body in PullFieldSystem.InCore(world, magnet))
                 {
-                    if (!ours && body == player && data.CrushTimer <= 0f) { RouteKit.HurtPlayer(world, player, PlayerCrushDamage, 1.2f); data.CrushTimer = 1.2f; }
+                    if (!ours && !beingTaken && body == player && data.CrushTimer <= 0f) { RouteKit.HurtPlayer(world, player, PlayerCrushDamage, 1.2f); data.CrushTimer = 1.2f; }
                     else if (ours && world.HasComponent<ArenaEnemyComponent>(body)) RouteKit.Burn(world, body, CrushPerSecond * deltaTime);
                 }
                 world.AddComponent(magnet, data);
@@ -289,7 +292,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         {
             if (StoryKit.HasExit(world)) return new MissionObjective("REACH THE DOCK").Exit(world);
             var objective = new MissionObjective("LIGHT THE LANTERN LINE").Counter("POSTS", Lit(world), Posts.Length);
-            return RouteKit.Allies(world).Count == 0 ? objective.Note("REWRITE A SHAPE", "LEAD IT TO A POST", MissionObjective.Calm) : objective.Note("LEAD AN ALLY", "INTO A POST", MissionObjective.Calm);
+            return RouteKit.Allies(world).Count == 0 ? objective.Note("NEXT", "REWRITE A SHAPE", MissionObjective.Calm) : objective.Note("ALLY", "LEAD IT TO A POST", MissionObjective.Calm);
         }
     }
 
@@ -415,7 +418,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             var objective = new MissionObjective("JOIN THE SPLIT RELAYS").Counter("RELAYS", Locked(world), Pairs.Length);
             float best = world.Query<StorySplitRingComponent>().Select(r => world.GetComponent<StorySplitRingComponent>(r)).Where(r => r.Half == 0 && !r.Locked).Select(r => r.Charge).DefaultIfEmpty(0f).Max();
             if (best > 0f) objective.Bar("SIGNAL", best / 100f);
-            return objective.Note("STAND IN A RING WITH AN ALLY", "IT HOLDS IT FOR YOU", MissionObjective.Calm);
+            return objective.Note("RINGS", "YOU AND AN ALLY", MissionObjective.Calm);
         }
     }
 
@@ -566,7 +569,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (StoryKit.HasExit(world)) return new MissionObjective("SLIP OUT OF THE NORTH DOOR").Exit(world);
             int awake = world.Query<ArenaEnemyComponent, StatsComponent>().Count(e => !world.HasComponent<StorySleeperComponent>(e) && !world.GetComponent<StatsComponent>(e).IsDead);
             return new MissionObjective("REWRITE THE WARDENS").Counter("SEALS", Math.Min(story.Stage, Wardens.Length), Wardens.Length)
-                .Note(awake == 0 ? "THE COURT SLEEPS" : "AWAKE", awake == 0 ? string.Empty : awake.ToString(), awake == 0 ? MissionObjective.Calm : MissionObjective.Warning);
+                .Note("AWAKE", awake == 0 ? "NONE" : awake.ToString(), awake == 0 ? MissionObjective.Calm : MissionObjective.Warning);
         }
     }
 
@@ -582,7 +585,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     public sealed class GhostRelayMission : StoryMissionScript
     {
         public static readonly Vector2 RelayPoint = new(1000, 700);
-        public const float RingRadius = 150f, ChargePerVoice = 2.4f, DrainPerGhost = 1.2f, NearRadius = 220f;
+        public const float RingRadius = 150f, ChargePerVoice = 1.3f, DrainPerGhost = 1f, NearRadius = 220f;
         public const float VisibleSeconds = 2.4f, PhasedSeconds = 2f;
         public const int GhostCap = 8;
 
@@ -670,7 +673,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             float progress = relay != null ? world.GetComponent<UplinkZoneComponent>(relay).Progress : 0f;
             int allies = RouteKit.Allies(world).Count;
             return new MissionObjective("CHARGE THE GHOST RELAY").Bar("RELAY", progress / 100f)
-                .Note("VOICES", $"{allies} WITH YOU", MissionObjective.Calm).Note("PHASED GHOSTS", "REWRITE THEM", MissionObjective.Calm);
+                .Note("VOICES", $"{allies} WITH YOU", MissionObjective.Calm).Note("GHOSTS", "REWRITE REACHES", MissionObjective.Calm);
         }
     }
 
@@ -806,7 +809,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         {
             var core = Core(world);
             if (core == null) return new MissionObjective("THE SEAL IS OPEN");
-            if (RewriteFinish.IsPinned(world, core)) return new MissionObjective("WRITE THE KEY HOME").Note("HOLD REWRITE ON THE CORE", string.Empty, MissionObjective.Calm);
+            if (RewriteFinish.IsPinned(world, core)) return new MissionObjective("WRITE THE KEY HOME").Note("CORE", "HOLD REWRITE", MissionObjective.Calm);
             int taken = LocksTaken(world);
             if (taken < 3) return new MissionObjective("REWRITE THE LOCKS").Counter("LOCKS", taken, 3).Note("CORE", "SEALED", MissionObjective.Warning);
             return new MissionObjective("BREAK THE SEAL CORE").Bar("CORE", Act3Kit.HealthFraction(world, core), null, MissionObjective.Warning);

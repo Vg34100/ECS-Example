@@ -180,8 +180,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         }
 
         /// <summary>Footer hints for the map, for the last device used.</summary>
-        internal static string[] RouteMapHints() => UIKeyHints.Gamepad
-            ? new[] { "D-PAD MOVE", "A BRIEFING", "LB RB ACT", "Y LIST", "B HOME" }
-            : new[] { "ARROWS MOVE", "ENTER BRIEFING", "Q E ACT", "M LIST", "ESC HOME" };
+        internal static (string key, string action)[] RouteMapHints() => UIKeyHints.Gamepad
+            ? new[] { ("D-PAD", "MOVE"), ("A", "BRIEFING"), ("LB RB", "ACT"), ("Y", "LIST"), ("B", "HOME") }
+            : new[] { ("ARROWS", "MOVE"), ("ENTER", "BRIEFING"), ("Q E", "ACT"), ("M", "LIST"), ("ESC", "HOME") };
     }
 }

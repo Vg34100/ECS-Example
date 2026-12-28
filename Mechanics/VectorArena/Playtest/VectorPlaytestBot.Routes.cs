@@ -16,9 +16,38 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// </summary>
     public sealed partial class VectorPlaytestBot
     {
-        private bool _routeMapTour;
+        private bool _routeMapTour, _trueEndingTour;
         private int _routeStep;
         private float _routeNext;
+
+        /// <summary>trueending: the cards after THE KEY (true ending, credits), paged with ENTER.</summary>
+        private void TrueEndingCards(World world, float time, BotInput input)
+        {
+            if (time < _routeNext) return;
+            if (_routeStep == 0)
+            {
+                if (time < .8f) return;
+                var campaign = StoryProgress.Campaign;
+                int key = campaign.IndexOf(StoryRoutes.TrueEndingId);
+                ArenaStorySystem.OpenStory(world);
+                OpenForBot(key);
+                ArenaStorySystem.SelectMission(world, key);
+                var save = StoryProgress.Save;
+                var flow = StoryProgress.AfterDebrief(campaign, key, firstClear: true, save);
+                ArenaStorySystem.QueueCards(world, flow);
+                foreach (var entity in world.Query<ArenaMetaProgressionComponent>().ToList())
+                {
+                    var meta = world.GetComponent<ArenaMetaProgressionComponent>(entity);
+                    meta.HomeOpen = true;
+                    ArenaMetaSystem.ShowStoryScreen(ref meta, ArenaStorySystem.CardScreen);
+                    world.AddComponent(entity, meta);
+                }
+                Log(world, time, $"trueending: {flow.Cards.Count} cards");
+                _routeStep++; _routeNext = time + 6f;
+                return;
+            }
+            if (_routeStep < 4) { input.Tap(Keys.Enter); Log(world, time, "trueending: next card"); _routeStep++; _routeNext = time + 6f; }
+        }
 
         private void ParseStoryId(string id)
         {
@@ -39,6 +68,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         /// <summary>routemap: open Story on the map, step along the nodes, flip acts, open the list and come back.</summary>
         private void RouteMapTour(World world, float time, BotInput input)
         {
+            if (_trueEndingTour) { TrueEndingCards(world, time, input); return; }
             if (time < _routeNext) return;
             if (_routeStep == 0)
             {

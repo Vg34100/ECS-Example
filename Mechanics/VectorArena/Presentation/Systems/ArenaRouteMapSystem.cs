@@ -5,6 +5,7 @@ using ECS_Base.Mechanics.VectorArena.Story.Components;
 using ECS_Base.Mechanics.VectorArena.Story.Missions;
 using ECS_Base.Mechanics.Core;
 using ECS_Base.Mechanics.Movement.Components;
+using ECS_Base.Mechanics.VectorArena.Components;
 using ECS_Base.Mechanics.Rendering;
 using ECS_Base.Mechanics.UI.Systems;
 using ECS_Base.Mechanics.VectorArena.Data;
@@ -33,6 +34,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         private bool _fontTried;
         private float _time;
 
+        private static readonly Color Backdrop = new(10, 13, 24, 250);
         private static readonly Color Ink = new(226, 232, 244), Dim = new(96, 104, 128), Faint = new(120, 128, 160, 150);
         private static readonly Color Played = new(130, 232, 255), Cleared = new(255, 222, 120), Secret = new(214, 150, 255), Panel = new(14, 12, 24, 228);
 
@@ -76,6 +78,10 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             string selected = ArenaMetaSystem.RouteMapNode;
             var font = Font();
 
+            // Opaque backdrop: the home screen's moving demo must not run through the map.
+            _spriteBatch.Begin(transformMatrix: RenderResolution.Matrix);
+            Fill(new Rectangle(-200, -200, 1680, 1120), Backdrop);
+            _spriteBatch.End();
             _spriteBatch.Begin(transformMatrix: UIScaling.MenuMatrix() * RenderResolution.Matrix, samplerState: SamplerState.LinearClamp);
             // Header: ROUTE MAP, the act, page arrows, the LIST button.
             var actData = campaign.Act(act);
@@ -90,7 +96,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             for (int i = 0; i < acts.Length; i++)
                 Fill(new Rectangle(640 - acts.Length * 14 + i * 28 + 4, 118, 20, 4), i == page ? Ink : Dim);
             Outline(StoryRouteView.ListButton, Dim, 2);
-            TextCentered(font, ArenaMetaSystem.RouteMapHints()[3], StoryRouteView.ListButton.Center.ToVector2(), Dim, .6f);
+            var listHint = ArenaMetaSystem.RouteMapHints()[3];
+            TextCentered(font, $"{listHint.key}  MISSION LIST", StoryRouteView.ListButton.Center.ToVector2(), Ink * .8f, .6f);
 
             // Lines first, then nodes on top.
             foreach (var edge in edges)
@@ -134,8 +141,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             }
             DrawDetail(font, nodes, selected, campaign, save);
             // Hints along the bottom, for the last device used.
-            string hints = string.Join("     ", ArenaMetaSystem.RouteMapHints());
-            TextCentered(font, hints, new Vector2(640, 676), Dim, .6f);
+            DrawHints(font, ArenaMetaSystem.RouteMapHints(), 676f);
             _spriteBatch.End();
         }
 
@@ -175,7 +181,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 var size = UIFonts.Measure(font, status, .65f);
                 Text(font, status, new Vector2(panel.Right - 20 - size.X, panel.Y + 18), Dim, .65f);
             }
-            Wrapped(font, body, new Vector2(panel.X + 20, panel.Y + 52), panel.Width - 40, Ink * .85f, .62f, 4);
+            Wrapped(font, body, new Vector2(panel.X + 20, panel.Y + 54), panel.Width - 40, Ink * .85f, .72f, 3);
             // SP bonuses as segmented pips (cleared missions only).
             var rec = StoryProgress.Find(save, mission.Id);
             if (rec != null && rec.Completed)
@@ -183,6 +189,26 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 int earned = StoryProgress.CountBits(rec.BonusMask);
                 for (int i = 0; i < StoryProgress.AllBonuses.Length; i++)
                     Fill(new Rectangle(panel.Right - 20 - (StoryProgress.AllBonuses.Length - i) * 26, panel.Bottom - 22, 20, 6), i < earned ? Cleared : Dim);
+            }
+        }
+
+        /// <summary>Key chips along the bottom, like the other menus: an outlined key, then its action.</summary>
+        private void DrawHints(SpriteFont font, (string key, string action)[] hints, float y)
+        {
+            if (font == null) return;
+            const float scale = .6f, gap = 28f, pad = 6f;
+            float width = 0f;
+            foreach (var (key, action) in hints) width += UIFonts.Measure(font, key, scale).X + pad * 2 + 8f + UIFonts.Measure(font, action, scale).X + gap;
+            float x = 640f - (width - gap) / 2f;
+            foreach (var (key, action) in hints)
+            {
+                var ks = UIFonts.Measure(font, key, scale);
+                var box = new Rectangle((int)x, (int)(y - ks.Y / 2f - 3), (int)(ks.X + pad * 2), (int)(ks.Y + 6));
+                Outline(box, Ink * .7f, 1);
+                Text(font, key, new Vector2(x + pad, y - ks.Y / 2f), Ink, scale);
+                x += box.Width + 8f;
+                Text(font, action, new Vector2(x, y - ks.Y / 2f), Ink * .75f, scale);
+                x += UIFonts.Measure(font, action, scale).X + gap;
             }
         }
 
@@ -210,8 +236,18 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         private void DrawFaintZones(World world)
         {
             var zones = world.Query<StoryFaintZoneComponent, UplinkZoneComponent, PositionComponent>().ToList();
-            if (zones.Count == 0 || _camera == null) return;
+            var fields = world.Query<PullFieldComponent, PositionComponent>().ToList();
+            if ((zones.Count == 0 && fields.Count == 0) || _camera == null) return;
             _spriteBatch.Begin(transformMatrix: _camera.GetViewMatrix(world), samplerState: SamplerState.LinearClamp);
+            // Pull fields (SCRAP FIELD magnets): a dashed ring at the edge of the pull, a solid segmented core. Static.
+            foreach (var e in fields)
+            {
+                var field = world.GetComponent<PullFieldComponent>(e);
+                Vector2 c = ArenaWorld.GetCenter(world, e, world.GetComponent<PositionComponent>(e).Value);
+                Color tint = field.Pulls == ECS_Base.Mechanics.AI.Components.Faction.Player ? new Color(236, 120, 90) : Played;
+                SegmentRing(c, field.Radius, 40, .35f, tint * (field.Active ? .38f : .15f), 2);
+                SegmentRing(c, field.CoreRadius + 10f, 12, .7f, tint * .8f, 2);
+            }
             foreach (var e in zones)
             {
                 var zone = world.GetComponent<UplinkZoneComponent>(e);
@@ -229,6 +265,15 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         }
 
         // ---------------- primitives ----------------
+
+        private void SegmentRing(Vector2 c, float radius, int segments, float fill, Color color, float thickness)
+        {
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = i * MathF.Tau / segments, a1 = a0 + MathF.Tau / segments * fill;
+                Line(c + new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * radius, c + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * radius, color, thickness);
+            }
+        }
 
         private SpriteFont Font()
         {

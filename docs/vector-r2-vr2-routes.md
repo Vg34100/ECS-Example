@@ -61,8 +61,15 @@ API (`Mechanics/VectorArena/Story/StoryRoutes.cs`, static, reads `StoryProgress.
    - SPLIT SIGNAL (Act II, with ECHO on the radio): paired relay rings only lock when both halves are held at once. You hold one; a rewritten ally holds the other.
    - THE QUIET (Act III): the King's court sleeps. Shots are loud and wake sleepers nearby; REWRITE is silent. Rewrite the three door wardens and slip out.
    - GHOST RELAY (Act III): ghosts phase out of reach of your shots, but REWRITE reaches them. Rewritten ghosts charge the relay ring when they stand in it with you.
-   - THE KEY (true ending): the seal NOVA wrote. Its locks write your allies back; rewrite the locks, break the seal core, and hold REWRITE on it with your allies beside you (allies near the core speed up the hold).
-5. **ROUTE MAP** (meta screen 27): the Story's hub. One act per page, nodes left to right, solid lines for the path played, faint dotted lines for hinted secrets, unknown nodes as "?", cursor + pad + mouse, CONFIRM briefs the mission, TAB / pad Y opens the old list (mission select, screen 20), BACK goes home.
+   - THE KEY (true ending): the seal NOVA wrote. Its locks write your allies back; rewrite the locks, break the seal core, and hold REWRITE on it (6 s). The Chorus, home now, sends a voice to fly for you every 13 s.
+5. **ROUTE MAP** (meta screen 27): the Story's hub. One act per page, nodes left to right, solid lines for the path played, faint dotted lines for hinted secrets, unknown nodes as "?", cursor + pad + mouse, CONFIRM briefs the mission, Q/E or LB/RB (or walking off the edge) change act, M / pad Y opens the old list (mission select, screen 20; BACK returns to the map), BACK goes home. Pause > quit and the FAILED screen go back to the map.
 6. **True ending**: its own ending card + credits update.
 
-Bots: `story-<n>` still uses the campaign index (16-21 reach the new missions), and `story-<id>` (e.g. `story-scrap-field`) works too. Scenario keys force secret conditions for footage (see the report).
+Bots: `story-<n>` still uses the campaign index (16-21 reach the new missions), and `story-<id>` (e.g. `story-scrap-field`) works too; `routemap` walks the map, `trueending` pages the true-ending cards.
+
+## As built (2026-12-27)
+
+- Scenario keys (footage, sandboxed save): `routes:all|key+key` (triggers discovered, paths open), `near:all|key+key` (seen only: dotted hint), `cleared:N|all` (first N main missions cleared), `secret:win[@s]` (the current mission's hidden objective is earned at s seconds, default 6).
+- Mission select (20) lists the main line plus secret missions that are open, in map order, with codes 01-15 / S1-S6.
+- Rewritten objects added: SCRAP FIELD magnets (`scrap-magnet`), THE KEY locks (`seal-lock`); THE QUIET wardens and GHOST RELAY ghosts are enemies (REWRITE works as usual).
+- Numbers are first guesses (not playtested for balance): magnet pull 100 px/s in 330 px, core 1 HP per 1.2 s; lantern post lead radius 190; split ring hand-over 200 px, 6 s to join; noise 240 px (shot) / 320 px (death); ghost cycle 2.4 s visible, 2 s phased; THE KEY core 520 HP.
