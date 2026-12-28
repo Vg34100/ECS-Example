@@ -147,6 +147,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             int tier = ActiveTier(world);
             var mode = ArenaModeRun.Mode(world);
             meta.LastRunReward = ranked ? ArenaVoltage.Ladder.ScaleReward(ArenaModeRun.ScaleCore(world, baseReward), tier) : 0;
+            if (ranked)
+            {
+                // vr2 goals: CORE they earned since the last ranked game over is added to this payout.
+                int goalCore = ArenaChallengeProgress.Data.PendingCore;
+                if (goalCore > 0) { meta.LastRunReward += goalCore; ArenaChallengeProgress.Data.PendingCore = 0; ArenaChallengeProgress.Persist(); }
+            }
             if (ranked) Economy.Systems.CurrencyWallet.Earn(ref meta.Currency, meta.LastRunReward);
             foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {
