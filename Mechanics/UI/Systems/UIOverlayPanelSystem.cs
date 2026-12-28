@@ -292,8 +292,8 @@ namespace ECS_Base.Mechanics.UI.Systems
                     Color color = item.Done ? new Color(117, 240, 160) : item.Color;
                     float labelX = b.X + 13;
                     if (item.Done) { DrawTick(spriteBatch, new Rectangle((int)labelX, (int)y + 1, 12, 12), color); labelX += 17; }
-                    DrawText(spriteBatch, font, item.Label, new Vector2(labelX, y), item.Done ? color : HudLabel, .68f);
-                    DrawText(spriteBatch, font, item.Value, new Vector2(b.Right - 12, y - 1), item.Done ? color : Color.White, .76f, TextAlignment.Right);
+                    DrawText(spriteBatch, font, item.Label, new Vector2(labelX, y), item.Done || item.TintText ? color : HudLabel, .68f);
+                    DrawText(spriteBatch, font, item.Value, new Vector2(b.Right - 12, y - 1), item.Done || item.TintText ? color : Color.White, .76f, TextAlignment.Right);
                     if (item.Fraction >= 0f)
                     {
                         var track = new Rectangle(b.X + 13, (int)y + 16, b.Width - 25, 3);

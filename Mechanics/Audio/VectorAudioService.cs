@@ -32,6 +32,7 @@ namespace ECS_Base.Mechanics.Audio
         private static SoundEffect _thunk;
         private static SoundEffect _crit;
         private static SoundEffect _bounce;
+        private static SoundEffect _objectiveAlarm;
         private static bool _initialized = false;
         private static double _lastUiPlayTime = 0.0;
 
@@ -53,6 +54,7 @@ namespace ECS_Base.Mechanics.Audio
                 _warning = VectorSoundSynthesizer.CreateWarning();
                 _thunk = VectorSoundSynthesizer.CreateThunk();
                 _crit = VectorSoundSynthesizer.CreateCritPing();
+                _objectiveAlarm = VectorSoundSynthesizer.CreateObjectiveAlarm();
                 _bounce = new SoundEffect(VectorSoundSynthesizer.GenerateBounceTickPcm(), VectorSoundSynthesizer.SampleRate, AudioChannels.Mono);
                 _initialized = true;
             }
@@ -167,6 +169,12 @@ namespace ECS_Base.Mechanics.Audio
         public static void PlayUpgrade() => Play(_uiConfirm, EffectiveSfxVolume * 0.55f, 0.2f, 0f);
         public static void PlayThunk(float volumeMod = 1f) => Play(_thunk, EffectiveSfxVolume * 0.9f * volumeMod, 0f, 0f);
         public static void PlayWarning() => Play(_warning, EffectiveSfxVolume * 0.75f, 0f, 0f);
+        /// <summary>Story: something the player defends is losing integrity (callers rate-limit it; critical = a little higher and louder).</summary>
+        public static void PlayObjectiveAlarm(bool critical = false)
+        {
+            SoundEventRecorder.Note(critical ? "objective-alarm-critical" : "objective-alarm");
+            Play(_objectiveAlarm, EffectiveSfxVolume * (critical ? 0.7f : 0.55f), critical ? 0.15f : 0f, 0f);
+        }
         /// <summary>A sound made elsewhere (feature prototypes, <see cref="VectorFeatureSounds"/>) at the SFX volume x <paramref name="volume"/>.</summary>
         public static void PlayEffect(SoundEffect sfx, float volume, float pitch = 0f) => Play(sfx, EffectiveSfxVolume * volume, pitch, 0f);
 

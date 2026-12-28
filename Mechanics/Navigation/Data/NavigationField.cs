@@ -209,6 +209,30 @@ namespace ECS_Base.Mechanics.Navigation.Data
             return result;
         }
 
+        /// <summary>
+        /// Free space around <paramref name="point"/>: the distance to the nearest wall or to the bounds edge (0 inside a wall
+        /// or outside the bounds). Used to keep chosen standing spots off walls.
+        /// </summary>
+        public float ClearanceAt(Vector2 point)
+        {
+            float best = float.MaxValue;
+            if (Bounds.Width > 0 && Bounds.Height > 0)
+            {
+                if (point.X < Bounds.Left || point.X > Bounds.Right || point.Y < Bounds.Top || point.Y > Bounds.Bottom) return 0f;
+                best = MathF.Min(MathF.Min(point.X - Bounds.Left, Bounds.Right - point.X), MathF.Min(point.Y - Bounds.Top, Bounds.Bottom - point.Y));
+            }
+            for (int i = 0; i < Walls.Count; i++)
+            {
+                var wall = Walls[i];
+                float dx = MathF.Max(MathF.Max(wall.Left - point.X, 0f), point.X - wall.Right);
+                float dy = MathF.Max(MathF.Max(wall.Top - point.Y, 0f), point.Y - wall.Bottom);
+                float d = MathF.Sqrt(dx * dx + dy * dy);
+                if (d < best) best = d;
+                if (best <= 0f) return 0f;
+            }
+            return best;
+        }
+
         public static bool HasLineOfSight(Vector2 p0, Vector2 p1, List<Rectangle> walls)
         {
             float dx = p1.X - p0.X;

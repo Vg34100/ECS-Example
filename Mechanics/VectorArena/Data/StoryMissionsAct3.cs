@@ -100,7 +100,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 {
                     new StoryTrigger { Id = "relay-1", Lines = new[] { Nova("Relay locked. Two to go.") } },
                     new StoryTrigger { Id = "relay-2", Lines = new[] { Chorus("so many voices. we only need one."), Nova("Ignore it. One relay left.") } },
-                    new StoryTrigger { Id = "relay-low", Lines = new[] { Nova("A relay is failing! Clear the shapes around it.") } },
+                    new StoryTrigger { Id = "relay-a-50", Lines = new[] { Nova("Relay A is under attack. It's at half.") } },
+                    new StoryTrigger { Id = "relay-a-25", Lines = new[] { Nova("Relay A is failing! Clear the shapes around it!") } },
+                    new StoryTrigger { Id = "relay-b-50", Lines = new[] { Nova("Relay B is under attack. It's at half.") } },
+                    new StoryTrigger { Id = "relay-b-25", Lines = new[] { Nova("Relay B is failing! Clear the shapes around it!") } },
+                    new StoryTrigger { Id = "relay-c-50", Lines = new[] { Nova("Relay C is under attack. It's at half.") } },
+                    new StoryTrigger { Id = "relay-c-25", Lines = new[] { Nova("Relay C is failing! Clear the shapes around it!") } },
                     new StoryTrigger { Id = "caster", Lines = new[] { Nova("It's writing them back! One hit on the caster breaks it.") } },
                     new StoryTrigger { Id = "taken-back", Lines = new[] { Nova("That's my key. REWRITE is how the Chorus began. It ran wild.") } },
                     new StoryTrigger { Id = "broken", Lines = new[] { Chorus("...you hold them... we held them first...") } },

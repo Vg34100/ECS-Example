@@ -32,7 +32,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Secret = new StorySecret
                 {
                     Id = StoryRouteMap.DarkNoLoss, Opens = "lantern-line", Label = "LOSE NONE",
-                    Hint = new[] { Nova("Keep them alive down here. Take two back and lose none, and they can light another way through.") },
+                    Hint = new[] { Nova("Keep them alive down here. Rewrite two and lose none of them, and they can light another way through.") },
                     Open = new[] { Nova("Not one lost. They know the old lantern line. We go that way.") },
                 },
                 Sector = new Rectangle(0, 0, 2600, 1600), PlayerSpawn = new Vector2(160, 800),
@@ -76,6 +76,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                     new StoryTrigger { Id = "flanks", AtSeconds = 12f, Lines = new[] { Nova("Shooters on the flanks. The drones go for the courier, not you.") } },
                     new StoryTrigger { Id = "courier-half", Lines = new[] { Nova("The maps mention ECHO. And a key I wrote, a long time ago.") } },
                     new StoryTrigger { Id = "courier-damaged", Lines = new[] { Nova("The courier is breaking up. Keep them off it.") } },
+                    new StoryTrigger { Id = "courier-critical", Lines = new[] { Nova("The courier can't take much more!") } },
                 },
                 Checkpoints = new[]
                 {

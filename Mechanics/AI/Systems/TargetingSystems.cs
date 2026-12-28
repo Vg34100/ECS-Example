@@ -140,7 +140,13 @@ namespace ECS_Base.Mechanics.AI.Systems
             else if (world.TryGetComponent<MaintainRangeComponent>(entity, out var range))
             {
                 Vector2 direction;
-                if (!field.HasLineOfSight(self, target) || distance > range.PreferredDistance + range.Tolerance)
+                if (world.TryGetComponent<FiringPositionComponent>(entity, out var firing) && firing.HasSpot)
+                {
+                    // A chosen firing spot (FiringPositionSystem): walk there round the walls, then hold it.
+                    direction = FiringPositionSystem.Steer(field, self, radius, target, velocity.Value, range, ref firing);
+                    world.AddComponent(entity, firing);
+                }
+                else if (!field.HasLineOfSight(self, target) || distance > range.PreferredDistance + range.Tolerance)
                     direction = field.SteerToward(self, target, velocity.Value, radius);              // close in / flank for sight
                 else if (distance < range.PreferredDistance - range.Tolerance)
                     direction = field.AvoidWalls(self, -SafeNormalize(offset), radius, target);       // back off

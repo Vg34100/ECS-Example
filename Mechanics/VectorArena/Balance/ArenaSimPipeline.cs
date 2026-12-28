@@ -59,6 +59,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             "ArenaAchievementSystem", // saves progress and shows toasts; no effect on play
             "ArenaFinaleScreenSystem", // vr2-finale: banners and the RUN COMPLETE panel (draw only)
             "StoryMedalSystem", // Story medals: saves, debrief reveal; no effect on play
+            "StoryDefensePresentationSystem", // vr3: defended objective ring and edge arrow (draw only)
         };
 
         /// <summary>Adds the gameplay systems to <paramref name="systems"/> and returns their types in order.</summary>
@@ -87,6 +88,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new TargetedAttackSystem(ArenaEnemyAi.IsSuspended));
             Add(new PatternAttackSystem(ArenaEnemyAi.IsSuspended));
             Add(new OrbitDecaySystem(ArenaEnemyAi.IsSuspended));
+            Add(new FiringPositionSystem(ArenaEnemyAi.IsSuspended)); // keep-range shooters pick a spot that can see the target (walls)
             Add(new TargetMovementSystem(ArenaEnemyAi.IsSuspended));
             Add(new EscortAllySystem(ArenaEnemyAi.IsSuspended, ArenaEnemyAi.CanBeEscorted));
             Add(new LeapAttackSystem(ArenaEnemyAi.IsSuspended));
@@ -196,6 +198,8 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new CheckpointSystem(ArenaStorySystem.OnCheckpointReached, ArenaEnemyAi.IsSuspended));
             Add(new ArenaStorySystem());
             Add(new StoryExpertSystem());
+            Add(new StoryDefenseSyncSystem());
+            Add(new ECS_Base.Mechanics.DefendAlerts.Systems.DefendedObjectAlertSystem(StoryDefense.OnAlert, ArenaEnemyAi.IsSuspended));
             Add(new ArenaFeedbackSystem()); // expires muzzle flashes / telegraph markers (would pile up otherwise)
             if (telemetry != null) Add(telemetry);
             Add(new UiSoundDrain()); // stands in for ArenaUiSoundSystem: drops the frame's menu sound requests (thread-static queue)

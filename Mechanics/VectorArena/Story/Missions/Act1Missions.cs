@@ -185,7 +185,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
 
     /// <summary>M03 RELAY SIEGE: destroy two carrier pods while keeping the relay alive, then hold it for 40 s.
     /// Rewritten drones hunt the attackers (they no longer drain the relay); carriers cannot be rewritten.
-    /// Radio ids: relay-damaged, carriers-down, rewrite-cap. Fails when the relay reaches 0%.</summary>
+    /// Radio ids: relay-damaged / relay-critical (StoryDefense, 50% / 25%), carriers-down, rewrite-cap. Fails when the relay reaches 0%.</summary>
     public sealed class RelaySiegeMission : StoryMissionScript
     {
         public static readonly Vector2 RelayPosition = new(1188, 788);
@@ -217,6 +217,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             world.AddComponent(relay, new ArenaStoryRelayComponent(100f));
             world.AddComponent(relay, new ArenaVisualComponent(new Vector2(24), new Color(117, 225, 244), Color.Black, 2f, ArenaGlyphType.Diamond));
             world.AddComponent(relay, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .14f, pulseFrequency: 1.7f));
+            StoryDefense.Mark(world, relay, "RELAY", "relay-damaged", "relay-critical"); // vr3: alarm, edge marker, radio at 50% / 25%
             for (int i = 0; i < 3; i++) SpawnAttacker(world, mission, ref story);
         }
 
@@ -252,7 +253,6 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                     relay.PulseTimer -= deltaTime;
                     if (relay.PulseTimer <= 0f) { relay.PulseTimer = .75f; VectorAudioService.PlayUplinkPulse(); }
                 }
-                if (relay.Integrity <= 50f && StoryRadio.Fire(world, ref story, "relay-damaged")) VectorAudioService.PlayWarning();
                 if (relay.Integrity <= 0f) alive = false;
                 world.AddComponent(relayEntity, relay);
             }
@@ -305,11 +305,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         public override MissionObjective Objective(World world, ArenaStoryComponent story)
         {
             float integrity = 100f;
-            foreach (var r in world.Query<ArenaStoryRelayComponent>()) { integrity = world.GetComponent<ArenaStoryRelayComponent>(r).Integrity; break; }
+            Entity relayEntity = null;
+            foreach (var r in world.Query<ArenaStoryRelayComponent>()) { integrity = world.GetComponent<ArenaStoryRelayComponent>(r).Integrity; relayEntity = r; break; }
             var objective = story.FinaleCollapseStarted
                 ? new MissionObjective("HOLD THE RELAY").Bar("HOLD", 1f - Math.Max(0f, story.Remaining) / HoldSeconds, $"{MathF.Ceiling(Math.Max(0f, story.Remaining)):0} s")
                 : new MissionObjective("DESTROY THE CARRIERS").Counter("CARRIERS", 2 - StoryKit.LivingCarriers(world), 2);
-            return objective.Bar("RELAY INTEGRITY", integrity / 100f, color: integrity > 50f ? MissionObjective.Calm : MissionObjective.Warning);
+            var defended = StoryDefense.State(world, relayEntity);
+            return objective.Bar(defended.IsUnderAttack ? "RELAY UNDER ATTACK" : "RELAY INTEGRITY", integrity / 100f,
+                color: integrity > 50f ? (defended.IsUnderAttack ? MissionObjective.Warning : MissionObjective.Calm) : integrity > 25f ? MissionObjective.Warning : MissionObjective.Danger);
         }
     }
 

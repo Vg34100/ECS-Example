@@ -123,6 +123,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new TargetedAttackSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new PatternAttackSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new OrbitDecaySystem(ArenaEnemyAi.IsSuspended));
+            systemManager.AddSystem(new FiringPositionSystem(ArenaEnemyAi.IsSuspended)); // keep-range shooters pick a spot that can see the target (walls)
             systemManager.AddSystem(new TargetMovementSystem(ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new EscortAllySystem(ArenaEnemyAi.IsSuspended, ArenaEnemyAi.CanBeEscorted));
             systemManager.AddSystem(new LeapAttackSystem(ArenaEnemyAi.IsSuspended));
@@ -258,6 +259,9 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaStorySystem());
             systemManager.AddSystem(new StoryExpertSystem()); // round 2: EXPERT MODE remix of new hostiles and Story bosses
             systemManager.AddSystem(new StoryMedalSystem()); // round 2: medal tracking, settle on clear, debrief reveal
+            // vr3: defended Story objectives (relays, courier) raise alerts: alarm, radio at 50% / 25%, edge marker (drawn below).
+            systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Story.StoryDefenseSyncSystem());
+            systemManager.AddSystem(new ECS_Base.Mechanics.DefendAlerts.Systems.DefendedObjectAlertSystem(ECS_Base.Mechanics.VectorArena.Story.StoryDefense.OnAlert, ArenaEnemyAi.IsSuspended));
             systemManager.AddSystem(new ArenaFeedbackSystem());
             // Round-1 juice: kill sparks, rumble events, clutter meter (game time); boss wreck, death beat, impact frames (real time).
             systemManager.AddSystem(new ArenaJuiceSystem());
@@ -288,6 +292,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new DarknessOverlaySystem(game.GraphicsDevice, cameraSystem)); // Story DARK SECTOR: after the world, before telegraphs/HUD
             systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaSectorPresentationSystem(game.GraphicsDevice, cameraSystem)); // vr2: rising walls, strikes, elite traits, bounty
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
+            systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Presentation.Systems.StoryDefensePresentationSystem(game.GraphicsDevice, cameraSystem, game.Content)); // vr3: defended objective ring + edge arrow
             systemManager.AddSystem(juicePresentation); // boss wreck, impact frames, footage rumble meter
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
             systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaRouteMapSystem(game.GraphicsDevice, cameraSystem, game.Content)); // round 2: ROUTE MAP (27), secret banner, faint rings

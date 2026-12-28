@@ -156,17 +156,34 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             run.BannerRemaining = StorySecretRunComponent.BannerSeconds;
         }
 
-        /// <summary>Adds the hidden objective's counter to the objective panel once the player has been near it.</summary>
+        /// <summary>
+        /// Adds the hidden objective's lines to the objective panel once the player has been near it: the mission's own
+        /// words (StoryMissionScript.SecretLines) when it has them, else the label with a counter / HOLDING / LOST.
+        /// They never push the mission's lines out (MissionObjective.AddSecret).
+        /// </summary>
         public static void Decorate(World world, StoryMission mission, MissionObjective objective)
         {
             if (objective == null || mission?.Secret == null || string.IsNullOrEmpty(mission.Secret.Label)) return;
             var run = Run(world);
             if (!run.Objective.Near) return;
-            var color = MissionObjective.Calm;
-            if (run.Objective.Earned) objective.Add(new MissionObjectiveItem { Label = mission.Secret.Label, Value = "ROUTE OPEN", Fraction = -1f, Color = color, Done = true });
-            else if (run.Objective.Failed) objective.Note(mission.Secret.Label, "LOST", new Microsoft.Xna.Framework.Color(140, 150, 170));
-            else if (run.Objective.Target > 0) objective.Counter(mission.Secret.Label, run.Objective.Progress, run.Objective.Target, color);
-            else objective.Note(mission.Secret.Label, "HOLDING", color); // e.g. UNTOUCHED: still no hit
+            ArenaStorySystem.TryGetStory(world, out _, out var story);
+            var custom = mission.Script?.SecretLines(world, story, run, mission.Secret);
+            if (custom != null)
+            {
+                foreach (var line in custom) objective.AddSecret(line);
+                return;
+            }
+            foreach (var line in DefaultLines(mission.Secret.Label, run.Objective)) objective.AddSecret(line);
+        }
+
+        /// <summary>The generic hidden-objective line: ROUTE OPEN, LOST, a counter, or HOLDING.</summary>
+        public static MissionObjectiveItem[] DefaultLines(string label, HiddenObjective objective)
+        {
+            var color = MissionObjective.Bonus;
+            if (objective.Earned) return new[] { new MissionObjectiveItem { Label = label, Value = "ROUTE OPEN", Fraction = -1f, Color = color, Done = true, Tint = true } };
+            if (objective.Failed) return new[] { new MissionObjectiveItem { Label = label, Value = "LOST", Fraction = -1f, Color = MissionObjective.Lost, Tint = true } };
+            if (objective.Target > 0) return new[] { new MissionObjectiveItem { Label = label, Value = $"{objective.Progress} / {objective.Target}", Fraction = -1f, Color = color, Tint = true } };
+            return new[] { new MissionObjectiveItem { Label = label, Value = "HOLDING", Fraction = -1f, Color = color, Tint = true } };
         }
 
         private static int ArenaRewriteAllies(World world) => world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaRewrittenComponent>().Count();

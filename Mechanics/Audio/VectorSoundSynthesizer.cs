@@ -320,6 +320,40 @@ namespace ECS_Base.Mechanics.Audio
             return buffer;
         }
 
+        /// <summary>
+        /// Objective alarm (vr3): two short, soft square-ish beeps, high then low (about 0.2 s). Says "something you defend
+        /// is being hit" without the weight of the full warning sound.
+        /// </summary>
+        public static SoundEffect CreateObjectiveAlarm() => new SoundEffect(GenerateObjectiveAlarmPcm(), SampleRate, AudioChannels.Mono);
+
+        public static byte[] GenerateObjectiveAlarmPcm()
+        {
+            const float beep = 0.075f, gap = 0.045f;
+            int beepSamples = (int)(SampleRate * beep), gapSamples = (int)(SampleRate * gap);
+            int total = beepSamples * 2 + gapSamples;
+            byte[] buffer = new byte[total * 2];
+            double phase = 0.0;
+            for (int i = 0; i < total; i++)
+            {
+                int local = i < beepSamples ? i : i - beepSamples - gapSamples;
+                bool inBeep = i < beepSamples || (i >= beepSamples + gapSamples);
+                float val = 0f;
+                if (inBeep)
+                {
+                    float freq = i < beepSamples ? 1180f : 880f;
+                    phase += 2.0 * Math.PI * freq / SampleRate;
+                    float t = (float)local / beepSamples;
+                    float envelope = MathF.Min(1f, t * 12f) * (1f - t);
+                    // Soft square: a sine pushed through tanh.
+                    val = MathF.Tanh(MathF.Sin((float)phase) * 2.2f) * envelope;
+                }
+                short sample = (short)(val * 9000);
+                buffer[i * 2] = (byte)(sample & 0xFF);
+                buffer[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+            }
+            return buffer;
+        }
+
         public static SoundEffect CreateWarning(float duration = 0.28f)
         {
             return new SoundEffect(GenerateWarningPcm(duration), SampleRate, AudioChannels.Mono);

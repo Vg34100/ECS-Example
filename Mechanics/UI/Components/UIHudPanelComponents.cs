@@ -40,9 +40,11 @@ namespace ECS_Base.Mechanics.UI.Components
         public Color Color;
         /// <summary>Done items draw a tick and use the done colour.</summary>
         public bool Done;
+        /// <summary>Label and value drawn in <see cref="Color"/> too (bonus lines, a loss in red), not just the bar.</summary>
+        public bool TintText;
 
-        public UIObjectiveItem(string label, string value, float fraction = -1f, Color? color = null, bool done = false)
-        { Label = label ?? string.Empty; Value = value ?? string.Empty; Fraction = fraction; Color = color ?? new Color(126, 225, 246); Done = done; }
+        public UIObjectiveItem(string label, string value, float fraction = -1f, Color? color = null, bool done = false, bool tintText = false)
+        { Label = label ?? string.Empty; Value = value ?? string.Empty; Fraction = fraction; Color = color ?? new Color(126, 225, 246); Done = done; TintText = tintText; }
     }
 
     /// <summary>
@@ -51,7 +53,8 @@ namespace ECS_Base.Mechanics.UI.Components
     /// </summary>
     public struct UIObjectivePanelComponent
     {
-        public const int MaxItems = 3;
+        /// <summary>Lines drawn at most (a mission's own three plus two for an optional objective).</summary>
+        public const int MaxItems = 5;
         /// <summary>Top-left corner and width; the height is computed from the content.</summary>
         public Rectangle Bounds;
         public string Header;
