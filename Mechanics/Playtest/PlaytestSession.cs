@@ -64,6 +64,12 @@ namespace ECS_Base.Mechanics.Playtest
             SoundEffect.MasterVolume = 0f;
             if (!Options.ShowWindow) TryHideWindow(game.Window.Handle);
             _updatesPerFrame = Math.Max(1, (int)MathF.Round(60f / Options.RecordFps));
+            if (Options.RecordSfxPath != null)
+            {
+                ECS_Base.Mechanics.Audio.SoundEventRecorder.Clear();
+                ECS_Base.Mechanics.Audio.SoundEventRecorder.Clock = () => Time;
+                ECS_Base.Mechanics.Audio.SoundEventRecorder.Active = true;
+            }
             if (Options.RecordPath != null)
             {
                 var pp = game.GraphicsDevice.PresentationParameters;
@@ -98,6 +104,12 @@ namespace ECS_Base.Mechanics.Playtest
         public void Dispose()
         {
             if (_recorder != null) Log($"recorded {_recorder.FramesWritten} frames -> {Options.RecordPath}");
+            if (Options.RecordSfxPath != null)
+            {
+                ECS_Base.Mechanics.Audio.SoundEventRecorder.Active = false;
+                ECS_Base.Mechanics.Audio.SoundEventRecorder.Save(Options.RecordSfxPath);
+                Log($"sound requests -> {Options.RecordSfxPath}");
+            }
             Log("done");
             _recorder?.Dispose();
             _recorder = null;

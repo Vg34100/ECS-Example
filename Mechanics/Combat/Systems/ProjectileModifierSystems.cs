@@ -134,10 +134,24 @@ namespace ECS_Base.Mechanics.Combat.Systems
     /// <summary>Turns homing projectiles toward the nearest live target ahead of them, keeping their speed.</summary>
     public class HomingSystem
     {
+        // Targets are gathered once per frame per faction (in entity order, so ties pick the same target as the old
+        // per-shot scan); 2026-12-27: hundreds of homing shards each scanned every entity.
+        private readonly List<(Faction faction, Vector2 center)> _targets = new List<(Faction, Vector2)>();
+        private readonly List<Entity> _homing = new List<Entity>();
+
         public void Update(World world, float deltaTime)
         {
             if (deltaTime <= 0f || GameplayPause.IsActive(world)) return;
-            foreach (var entity in world.Query<HomingComponent, VelocityComponent, PositionComponent>())
+            _homing.Clear();
+            foreach (var entity in world.Query<HomingComponent, VelocityComponent, PositionComponent>()) _homing.Add(entity);
+            if (_homing.Count == 0) return;
+            _targets.Clear();
+            foreach (var target in world.Query<FactionComponent, StatsComponent, PositionComponent>())
+            {
+                if (world.GetComponent<StatsComponent>(target).IsDead) continue;
+                _targets.Add((world.GetComponent<FactionComponent>(target).Value, ProjectileHitModifiers.Center(world, target)));
+            }
+            foreach (var entity in _homing)
             {
                 var homing = world.GetComponent<HomingComponent>(entity);
                 var velocity = world.GetComponent<VelocityComponent>(entity);
@@ -147,11 +161,14 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 Vector2 origin = ProjectileHitModifiers.Center(world, entity);
                 Vector2? best = null;
                 float bestScore = float.MaxValue;
-                foreach (var target in world.Query<FactionComponent, StatsComponent, PositionComponent>())
+                float rangeSq = homing.Range * homing.Range;
+                foreach (var (faction, center) in _targets)
                 {
-                    if (world.GetComponent<FactionComponent>(target).Value != homing.TargetFaction || world.GetComponent<StatsComponent>(target).IsDead) continue;
-                    Vector2 offset = ProjectileHitModifiers.Center(world, target) - origin;
-                    float distance = offset.Length();
+                    if (faction != homing.TargetFaction) continue;
+                    Vector2 offset = center - origin;
+                    float distanceSq = offset.LengthSquared();
+                    if (distanceSq > rangeSq) continue;
+                    float distance = MathF.Sqrt(distanceSq);
                     if (distance > homing.Range || distance < .01f) continue;
                     // Only bend toward things roughly ahead: homing helps aim, it never turns shots around.
                     if (Vector2.Dot(offset / distance, heading) < homing.MinAheadDot) continue;
@@ -183,22 +200,52 @@ namespace ECS_Base.Mechanics.Combat.Systems
         /// <summary>(world, request, child direction, child damage) => spawned projectile or null.</summary>
         private readonly Func<World, ProjectileSplitRequestComponent, Vector2, float, Entity> _spawnChild;
 
-        public ProjectileSplitSystem(Func<World, ProjectileSplitRequestComponent, Vector2, float, Entity> spawnChild) { _spawnChild = spawnChild; }
+        /// <summary>
+        /// Most player-side projectiles allowed alive before splits start MERGING children (fewer shards, each carrying the
+        /// damage of the ones it replaces, same fan width). 0 = no budget. Split-on-hit stacks (SPLIT + CLUSTER + HAILSTORM)
+        /// grew into thousands of shards and dropped frames (2026-12-27).
+        /// </summary>
+        public int Budget;
+        private readonly List<Entity> _requests = new List<Entity>();
+
+        public ProjectileSplitSystem(Func<World, ProjectileSplitRequestComponent, Vector2, float, Entity> spawnChild, int budget = 0) { _spawnChild = spawnChild; Budget = budget; }
+
+        /// <summary>
+        /// How many children a split of <paramref name="count"/> may spawn with <paramref name="live"/> projectiles already
+        /// alive: all of them under the budget, otherwise what is left (at least 1, so damage is never lost).
+        /// </summary>
+        public static int ChildrenAllowed(int count, int live, int budget)
+        {
+            if (budget <= 0 || live + count <= budget) return count;
+            return Math.Clamp(budget - live, 1, count);
+        }
 
         public void Update(World world, float deltaTime)
         {
-            foreach (var requestEntity in world.Query<ProjectileSplitRequestComponent>().ToList())
+            _requests.Clear();
+            foreach (var requestEntity in world.Query<ProjectileSplitRequestComponent>()) _requests.Add(requestEntity);
+            if (_requests.Count == 0) return;
+            int live = 0;
+            if (Budget > 0)
+                foreach (var entity in world.Query<ProjectileComponent>())
+                    if (world.GetComponent<ProjectileComponent>(entity).Owner == ProjectileComponent.ProjectileOwner.Player) live++;
+            foreach (var requestEntity in _requests)
             {
                 var request = world.GetComponent<ProjectileSplitRequestComponent>(requestEntity);
                 world.RemoveEntity(requestEntity);
-                int count = request.Split.Count;
+                int full = request.Split.Count;
+                int count = ChildrenAllowed(full, live, Budget);
+                live += count;
+                // Merged children keep the whole fan (same outer angles) and the whole damage.
+                float angleStep = count > 1 ? request.Split.AngleStep * (full - 1) / (count - 1) : 0f;
+                float damage = request.ParentDamage * request.Split.DamageMultiplier * full / Math.Max(1, count);
                 float middle = (count - 1) * .5f;
                 float baseAngle = MathF.Atan2(request.Direction.Y, request.Direction.X);
                 for (int i = 0; i < count; i++)
                 {
                     // Spread children around the travel direction; a pair fans out to both sides rather than one going straight.
-                    float angle = baseAngle + (i - middle) * request.Split.AngleStep;
-                    var child = _spawnChild?.Invoke(world, request, new Vector2(MathF.Cos(angle), MathF.Sin(angle)), request.ParentDamage * request.Split.DamageMultiplier);
+                    float angle = baseAngle + (i - middle) * angleStep;
+                    var child = _spawnChild?.Invoke(world, request, new Vector2(MathF.Cos(angle), MathF.Sin(angle)), damage);
                     if (child != null && request.Split.Generations > 1)
                     {
                         var next = request.Split;

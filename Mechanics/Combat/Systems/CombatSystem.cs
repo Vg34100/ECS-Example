@@ -21,6 +21,10 @@ namespace ECS_Base.Mechanics.Combat.Systems
         private readonly StatsSystem _statsSystem;
         private readonly IProjectileHitPolicy _hitPolicy;
         private readonly Random _random;
+        private readonly Collision.Data.SpatialGrid _grid = new Collision.Data.SpatialGrid(64);
+        private readonly List<Entity> _enemies = new List<Entity>(), _projectiles = new List<Entity>();
+        private readonly List<Rectangle> _enemyBounds = new List<Rectangle>();
+        private readonly List<int> _candidates = new List<int>();
 
         private readonly struct PendingHit
         {
@@ -48,11 +52,34 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 world.RemoveEntity(stale);
 
             var entitiesToRemove = new List<Entity>();
+            var removing = new HashSet<Entity>();
             // Modifier effects create entities; resolve them after the live-entity loops below.
             var pendingHits = new List<PendingHit>();
 
+            // Broad phase (2026-12-27, bullet-heavy builds dropped frames): the hittable enemies are collected once per frame,
+            // in entity order, into a grid; each player projectile only tests the enemies near it, in the same order the
+            // old full scan used, so hits resolve exactly as before.
+            _enemies.Clear();
+            _enemyBounds.Clear();
+            _grid.Clear();
+            foreach (var enemyEntity in world.GetEntities())
+            {
+                if (!world.HasComponent<EnemyComponent>(enemyEntity) ||
+                    !world.TryGetComponent<StatsComponent>(enemyEntity, out var enemyStats) || enemyStats.IsDead ||
+                    !world.TryGetComponent<PositionComponent>(enemyEntity, out var enemyPos) ||
+                    !world.TryGetComponent<ColliderComponent>(enemyEntity, out var enemyCollider))
+                    continue;
+                var bounds = new Rectangle((int)enemyPos.Value.X, (int)enemyPos.Value.Y, enemyCollider.Bounds.Width, enemyCollider.Bounds.Height);
+                _grid.Insert(_enemies.Count, bounds);
+                _enemies.Add(enemyEntity);
+                _enemyBounds.Add(bounds);
+            }
+            _projectiles.Clear();
+            foreach (var entity in world.GetEntities())
+                if (world.HasComponent<ProjectileComponent>(entity)) _projectiles.Add(entity);
+
             // Check projectile collisions
-            foreach (var projectileEntity in world.GetEntities())
+            foreach (var projectileEntity in _projectiles)
             {
                 if (!world.TryGetComponent<ProjectileComponent>(projectileEntity, out var projectile) ||
                     !world.TryGetComponent<PositionComponent>(projectileEntity, out var projPos) ||
@@ -69,23 +96,13 @@ namespace ECS_Base.Mechanics.Combat.Systems
                 // Player projectiles hit enemies
                 if (projectile.Owner == ProjectileComponent.ProjectileOwner.Player)
                 {
-                    foreach (var enemyEntity in world.GetEntities())
+                    _grid.Query(projBounds, _candidates);
+                    foreach (int candidate in _candidates)
                     {
-                        if (!world.TryGetComponent<EnemyComponent>(enemyEntity, out _) ||
-                            !world.TryGetComponent<StatsComponent>(enemyEntity, out var enemyStats) ||
-                            enemyStats.IsDead ||
-                            !world.TryGetComponent<PositionComponent>(enemyEntity, out var enemyPos) ||
-                            !world.TryGetComponent<ColliderComponent>(enemyEntity, out var enemyCollider))
-                            continue;
-
-                        Rectangle enemyBounds = new Rectangle(
-                            (int)enemyPos.Value.X,
-                            (int)enemyPos.Value.Y,
-                            enemyCollider.Bounds.Width,
-                            enemyCollider.Bounds.Height
-                        );
-
-                        if (projBounds.Intersects(enemyBounds))
+                        var enemyEntity = _enemies[candidate];
+                        if (!projBounds.Intersects(_enemyBounds[candidate])) continue;
+                        // Killed earlier this frame (by another shot): skipped, as the old scan did.
+                        if (!world.TryGetComponent<StatsComponent>(enemyEntity, out var enemyStats) || enemyStats.IsDead) continue;
                         {
                             if (_hitPolicy.ShouldSkipHit(world, projectileEntity, enemyEntity))
                                 continue;
@@ -104,12 +121,9 @@ namespace ECS_Base.Mechanics.Combat.Systems
                             bool killed = world.TryGetComponent<StatsComponent>(enemyEntity, out var afterHit) && (afterHit.IsDead || afterHit.Health <= 0f);
                             pendingHits.Add(new PendingHit(projectileEntity, enemyEntity, knockDir, damage, killed, critical));
 
-                            if (_hitPolicy.ConsumeProjectile(world, projectileEntity, enemyEntity) && !entitiesToRemove.Contains(projectileEntity))
+                            if (_hitPolicy.ConsumeProjectile(world, projectileEntity, enemyEntity) && removing.Add(projectileEntity))
                                 entitiesToRemove.Add(projectileEntity);
-
-                            if (world.TryGetComponent<StatsComponent>(enemyEntity, out var updatedStats))
-                                System.Console.WriteLine($"Hit enemy! Enemy health: {updatedStats.Health}");
-                            if (entitiesToRemove.Contains(projectileEntity)) break;
+                            if (removing.Contains(projectileEntity)) break;
                         }
                     }
                 }
@@ -156,7 +170,7 @@ namespace ECS_Base.Mechanics.Combat.Systems
                             }
 
                             // Destroy projectile
-                            if (!entitiesToRemove.Contains(projectileEntity))
+                            if (removing.Add(projectileEntity))
                                 entitiesToRemove.Add(projectileEntity);
 
                             if (world.TryGetComponent<StatsComponent>(playerEntity, out var updatedStats))

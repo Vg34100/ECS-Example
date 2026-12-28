@@ -329,7 +329,14 @@ namespace ECS_Base
 
             // Use the configuration to initialize systems and entities
             _config.Initialize(this, _world, _systemManager);
+            if (_playtest?.Options.Perf == true)
+            {
+                _profiler ??= new FrameProfiler { Context = () => $"{_world?.GetEntities().Count ?? 0} entities" };
+                _systemManager.Timing = _profiler.OnSystemTimed;
+            }
         }
+
+        private FrameProfiler _profiler;
 
         protected override void Initialize()
         {
@@ -493,6 +500,7 @@ namespace ECS_Base
             _playtest?.BeforeUpdate(_world);
             bool wasGameplayBlocked = UIStateUtils.IsGameplayBlocked(_world);
 
+            _profiler?.EndFrame(); // closes the previous update + draw (--perf)
             // Update all systems through the system manager
             _systemManager.Update(_world, deltaTime);
 

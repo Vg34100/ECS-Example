@@ -46,6 +46,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (ArenaRunSystem.IsGameOver(world)) return;
             if (!TryGetPlayer(world, out var player, out var playerBounds)) return;
             var removals = new List<Entity>();
+            var removing = new HashSet<Entity>();
             Rectangle activeArena = _arena;
             foreach (var cam in world.Query<SectorCameraComponent>()) { activeArena = world.GetComponent<SectorCameraComponent>(cam).SectorBounds; break; }
             foreach (var entity in world.Query<ArenaProjectileComponent, PositionComponent, ColliderComponent>())
@@ -53,7 +54,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var projectile = world.GetComponent<ArenaProjectileComponent>(entity);
                 if (!Bounds(world, entity).Intersects(activeArena))
                 {
-                    removals.Add(entity);
+                    removals.Add(entity); removing.Add(entity);
                     continue;
                 }
                 Rectangle bounds = SweptBounds(world, entity, projectile.PreviousPosition);
@@ -77,9 +78,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     // A dash is a true phase: bullets remain in play and pass through the player rather than
                     // being silently consumed at the collision point.
-                    if (!phasing) removals.Add(entity);
+                    if (!phasing) { removals.Add(entity); removing.Add(entity); }
                 }
-                if (!removals.Contains(entity)) world.AddComponent(entity, projectile);
+                if (!removing.Contains(entity)) world.AddComponent(entity, projectile);
             }
 
             foreach (var entity in world.Query<ArenaEnemyComponent, PositionComponent, ColliderComponent>())
@@ -125,15 +126,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             // wrong choice by provoking one committed, telegraphed lunge (ArenaBrainSystem.StartGhostLunge),
             // rather than silently passing through and making the feint inconsequential.
             var lunges = new List<Entity>();
+            // Ghosts are gathered once (most frames have none): the old loop scanned every entity once per projectile.
+            var ghosts = new List<(Entity entity, Rectangle bounds)>();
+            foreach (var ghostEntity in world.Query<ArenaBrainGhostComponent, PositionComponent, ColliderComponent>())
+                if (!world.HasComponent<ECS_Base.Mechanics.Conversion.Components.RewrittenObjectComponent>(ghostEntity)) ghosts.Add((ghostEntity, Bounds(world, ghostEntity)));
+            if (ghosts.Count > 0)
             foreach (var projectileEntity in world.Query<ArenaProjectileComponent, PositionComponent, ColliderComponent>())
             {
                 var projectile = world.GetComponent<ArenaProjectileComponent>(projectileEntity);
-                if (!projectile.IsPlayerOwned || removals.Contains(projectileEntity)) continue;
+                if (!projectile.IsPlayerOwned || removing.Contains(projectileEntity)) continue;
                 Rectangle projectileBounds = SweptBounds(world, projectileEntity, projectile.PreviousPosition);
-                foreach (var ghostEntity in world.Query<ArenaBrainGhostComponent, PositionComponent, ColliderComponent>())
+                foreach (var (ghostEntity, ghostBounds) in ghosts)
                 {
-                    if (world.HasComponent<ECS_Base.Mechanics.Conversion.Components.RewrittenObjectComponent>(ghostEntity)) continue;
-                    if (!projectileBounds.Intersects(Bounds(world, ghostEntity))) continue;
+                    if (!projectileBounds.Intersects(ghostBounds)) continue;
                     lunges.Add(ghostEntity);
                     removals.Add(projectileEntity);
                     break;
@@ -159,7 +164,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (world.TryGetComponent<StatsComponent>(player, out var playerStats) && (playerStats.IsDead || playerStats.Health <= 0f))
                 SetGameOver(world);
             foreach (var entity in removals)
-                if (world.GetEntities().Contains(entity)) world.RemoveEntity(entity);
+                if (world.TryGetEntity(entity.Id, out _)) world.RemoveEntity(entity);
         }
 
         internal static void SpawnPickup(World world, Vector2 position, ArenaEnemyRole role)
