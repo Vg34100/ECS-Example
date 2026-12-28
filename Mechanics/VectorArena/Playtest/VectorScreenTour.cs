@@ -29,7 +29,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
-        public static readonly string[] InPlay = { "dailycard", "toast", "timeup", "rushclear", "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-weapons", "sandbox-abilities", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena", "sandbox-features" };
+        public static readonly string[] InPlay = { "victory", "cashorloop", "looppick", "cashout", "dailycard", "toast", "timeup", "rushclear", "pause", "levelup", "gameover", "gameover-voltage", "sandbox", "sandbox-weapons", "sandbox-abilities", "sandbox-upgrades", "sandbox-hub", "sandbox-spawn", "sandbox-player", "sandbox-arena", "sandbox-features" };
 
         /// <summary>The sandbox menu page each sandbox key opens.</summary>
         public static int SandboxPage(string key) => key switch
@@ -98,6 +98,24 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             switch (key)
             {
                 case "pause": ArenaPauseSystem.SetPaused(world, true); return true;
+                case "victory":
+                case "cashorloop":
+                case "looppick":
+                case "cashout":
+                {
+                    // vr2-finale: the finish line screens over a live Arcade run, as if the final boss had just died at wave 40.
+                    foreach (var run in world.Query<ArenaRunComponent>().ToList())
+                    {
+                        var state = world.GetComponent<ArenaRunComponent>(run);
+                        state.Wave = Math.Max(state.Wave, ArenaFinaleRules.FinalWave); state.BossSpawnedWave = state.Wave;
+                        state.Score = Math.Max(state.Score, 184360); state.Kills = Math.Max(state.Kills, 1290); state.ElapsedTime = Math.Max(state.ElapsedTime, 1525f);
+                        world.AddComponent(run, state);
+                    }
+                    var stage = key switch { "cashorloop" => ArenaFinaleStage.Choice, "looppick" => ArenaFinaleStage.Pick, _ => ArenaFinaleStage.Victory };
+                    ArenaFinale.DebugOpen(world, stage);
+                    if (key == "cashout" && ArenaFinale.TryGet(world, out var finaleRun, out var finale)) ArenaFinale.CashOut(world, finaleRun, ref finale);
+                    return true;
+                }
                 case "toast":
                     // Footage: an achievement toast over live play (a real one: the first not yet earned is shown as earned).
                     ArenaAchievementSystem.ShowToastForFootage(world);

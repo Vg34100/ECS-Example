@@ -1,6 +1,6 @@
 # VECTOR round 2: Arcade finish line, final bosses, CASH OUT / LOOP (vr2-finale)
 
-Status: plan (2026-12-27), built on branch `vector/vr2-finale`.
+Status: built (2026-12-27) on branch `vector/vr2-finale`.
 
 ## User decisions this builds on
 
@@ -72,4 +72,21 @@ mode, final bosses beaten, secret found. Leaderboard entries get a `Loops` field
 
 ## Hooks into other branches (one place each, wired at merge)
 
-See "Merge notes" at the end once built.
+See "Merge notes" below.
+
+## Merge notes
+
+- **vr2-sectors**: when `ArenaBossRotation.FinalWave` exists, make `ArenaFinaleHooks.FinalWave(world)` return it (one
+  line in `Systems/ArenaFinale.cs`). `ArenaBossSystem` asks `ArenaFinale.TrySpawnFinal` first and passes
+  `ArenaFinaleHooks.RotationWave(world, wave)` to `BossForWave`; keep both calls if sectors rewrites that block.
+  `ArenaBossKind` here appends Architect, Firewall, PrismQueen after Chorus; if sectors also appends (Echo), keep both
+  and order them by merge order (the codex and saves store names, not numbers, so any append order works).
+  `ArenaChallengeSystem` credits `BossForWave(BossSpawnedWave)`: on a final wave or a looped wave that names the wrong
+  boss (sectors owns that code; suggest crediting the `ArenaBossComponent.Kind` that died).
+- **vr2-upgrades**: the loop count for endless scaling is `ArenaFinaleHooks.LoopsCompleted(world)`.
+- **vr2-ui**: `ArenaMetaSystem.Records.cs` gets one line (`entry.Loops = ...`) and a LOOPS detail; `LeaderboardEntry`
+  gets `Loops` after `Wave` (vr2-ui adds `Parts` after `Order`: both are plain new properties, take both).
+- Music: the final-fight track lives in its own lazy list `VectorMusicTracks.Finale` (the pinned `All` and the
+  `Everything` count stay as they were).
+- Simulator: every new gameplay system is in `ArenaSimPipeline`; the simulated world carries
+  `ArenaFinaleAutoCashOutComponent`, so a bot that wins cashes out.
