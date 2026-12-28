@@ -450,3 +450,21 @@ This is a short, practical record of recurring failures, their underlying cause,
 - Cause: the pause-return branch in `ArenaMetaSystem.Update` changed its local `meta` copy (pop screen, HomeOpen=false) and then hit `continue`, skipping the struct write-back at the end of the loop. Only the pause flag (separate state) stuck.
 - Fix: write the component back before `continue`.
 - Guardrail: any early `continue`/`return` inside a component edit loop must write the struct back first. Test `PauseSettingsReturnTests`.
+
+## Story mission end skipped the debrief in one frame (2026-12-28, vr3-flow)
+- Symptom: "a weird frame flash when I finish a mission, it passes through all the screens instantly ... it basically NEVER shows me the level complete screen." Mission FAILED also went straight back to the route map.
+- Cause: `UINavigationSystem` only rewrites the menu command of *visible* screens. The Enter / pad A that pressed LAUNCH hid the front end, so its `Confirm` stayed on the front-end entity for the whole mission. When `ArenaStorySystem` opened the debrief (HomeOpen again), `ArenaMetaSystem` read that stale Confirm on the next frame and pressed CONTINUE (one frame of debrief, then the next screen). FAILED got the same stale press; worse, `UISelectionCursorComponent.Index` still held the loadout's LAUNCH row (5), so the screen's selection fell back to it and the press meant LEAVE, not RETRY. Space is also FIRE, and a held mouse fire button's release counted as a click on the new screen.
+- Fix: `UINavigationSystem` clears the command of hidden screens. Generic `UI/Systems/UIOpenInputGuard`: `ArenaMetaSystem` takes no input for 0.5 s after the front end opens by itself and 0.25 s after a Story flow screen (briefing, failed, debrief, cards, Story loadout) replaces another; a pointer press from before the guard never clicks; the cursor is re-seated on the screen's own row when the screen changes.
+- Guardrail: a menu that can open without a press must ignore input that started before it opened. Tests `StoryFlowTests` (fire held + Enter launch through mission end, FAILED, Space taps); footage bot `storyflow`.
+
+## Unit Printer tabs ignored the controller (2026-12-28, vr3-flow)
+- Symptom: "unit printer tab button controls do not work to switch over to abilities tab".
+- Cause: screen 16 read raw Q / E / Tab only while its prompt shows LB / RB on a pad. Keyboard and mouse tabs did work in a hidden run of the old build.
+- Fix: the tabs use the menu command's page keys (`PagePrevious` / `PageNext`: Q / E, Tab, Page Up / Down, LB / RB).
+- Guardrail: menu actions read `UISelectionCommandComponent`, never raw keys, so every prompt works on every device. Tests `StoryFlowTests.Printer_*`; footage bot `printertabs`.
+
+## Story run log missed most missions (2026-12-28, vr3-flow)
+- Symptom: ~5 Story missions played, 2 logged; Story run_end with score 0, kills 0, runClock 0.
+- Cause: `ArenaTelemetrySystem` treated `ArenaStoryComponent.InRun` as "a run is live", but InRun is true from the moment Story opens (route map, briefing, loadout, debrief). The log began on the mission list (with the Arcade kit, before the mission's kit and hull applied), ended at the first clear, and never saw "not live" again until the player left Story, so every later mission in that session went unlogged. Retries flipped FAILED -> flying in one frame and were never logged either. Story score/kills/clock came from the Arcade run component. Health written directly by Story hazards (not through `StatsSystem`) was not a hit.
+- Fix: a Story attempt is live while the mission flies (Active, Failed or post-mission radio); `ArenaStoryComponent.Attempt` counts launches so a retry starts a new log. Story run_end writes time vs par, Story score, kills, ships lost/left, rewrites, allies lost, medals earned / new, route opened, first clear, SP; events `ship_lost`, `objective`, `objective_done`, `secret`; health lost outside StatsSystem logs a `Hazard` hit. `tools/vector-runs.py` has a Story section.
+- Guardrail: `StoryFlowTests.StoryLog_OneLogPerAttempt_WithKitHitsShipsAndResult`.
