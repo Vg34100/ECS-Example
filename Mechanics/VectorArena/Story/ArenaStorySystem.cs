@@ -32,6 +32,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         public int Mission;
         /// <summary>Route of this attempt (0 when the mission has none).</summary>
         public int Route;
+        /// <summary>Counts mission launches in this world (retries included): the run log starts one log per attempt.</summary>
+        public int Attempt;
         public int Spawned, KillsAtStart;
         /// <summary>Bit i = the mission's trigger i has already played this attempt.</summary>
         public int FiredTriggers;
@@ -309,6 +311,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
                 if (!Campaign.IsValidIndex(story.Mission)) continue;
                 var mission = Campaign[story.Mission];
                 story.InRun = true;
+                story.Attempt++;
                 story.Active = true; story.AwaitingBriefing = false; story.Failed = false; story.DebriefRemaining = 0f;
                 story.Spawned = 0; story.SpawnTimer = .7f; story.Elapsed = 0f; story.FiredTriggers = 0;
                 story.FirstEventSent = false; story.HalfEventSent = false; story.FinaleCollapseStarted = false; story.FinaleCollapseRemaining = -1f;

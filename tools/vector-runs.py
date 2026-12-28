@@ -187,6 +187,33 @@ def summarize(runs):
         out["bosses"] = {b: {"fights": f["fights"], "won": f["won"], "median_secs": med(f["secs"])} for b, f in fights.items()}
         w("")
 
+    story = [r for r in runs if r.mode == "Story"]
+    if story:
+        missions = defaultdict(list)
+        for r in story:
+            missions[(r.start.get("mission", 0), r.start.get("missionId") or r.start.get("missionName", "?"))].append(r)
+        w(f"== Story missions ({len(story)} attempts) ==")
+        w(f"  {'mission':<22}{'tries':>6}{'clear':>6}{'fail':>5}{'left':>5}{'med time':>9}{'par':>6}{'hits':>6}{'ships':>6}  medals")
+        out["story"] = {}
+        for (num, mid), rs in sorted(missions.items()):
+            res = Counter(r.result for r in rs)
+            clears = [r for r in rs if r.result == "complete"]
+            times = [(r.end.get("time") if r.end and "time" in r.end else r.duration) for r in clears]
+            par = next((r.start.get("par") for r in rs if r.start.get("par")), 0) or 0
+            hits = [r.end.get("hits", 0) for r in rs if r.end]
+            ships = [r.end.get("shipsLost", 0) for r in rs if r.end]
+            medals = Counter(m for r in clears for m in (r.end.get("medals") or []))
+            left = res.get("left", 0) + res.get("abandoned", 0) + res.get("restart", 0) + res.get("unfinished", 0)
+            label = f"M{num} {mid}"[:21]
+            w(f"  {label:<22}{len(rs):>6}{len(clears):>6}{res.get('failed', 0):>5}{left:>5}"
+              f"{(med(times) if times else 0):>8.0f}s{par:>5.0f}s{(statistics.mean(hits) if hits else 0):>6.1f}{sum(ships):>6}  "
+              + (" ".join(f"{k} x{v}" for k, v in sorted(medals.items())) or "-"))
+            out["story"][mid] = {"mission": num, "attempts": len(rs), "clears": len(clears), "results": dict(res),
+                                 "median_time": med(times) if times else None, "par": par,
+                                 "mean_hits": statistics.mean(hits) if hits else 0, "ships_lost": sum(ships), "medals": dict(medals)}
+        w("  (time = mission clock of cleared attempts; hits = mean per attempt; ships = ships lost in all attempts)")
+        w("")
+
     rw = Counter()
     for r in runs:
         for k in ("rewrite_start", "rewrite_done", "rewrite_cancel", "rewrite_reject", "ally_lost"):
