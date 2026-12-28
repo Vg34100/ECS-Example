@@ -121,6 +121,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             else if (world.HasComponent<ArenaWormSegmentComponent>(target) && world.HasComponent<HealthPoolMemberComponent>(target)) seconds = ArenaRewriteDivider.ChannelSeconds(world, target);
             else seconds = ObjectRewrite.Seconds(world, target,
                 ArenaRewriteTuning.ChannelSeconds(world.TryGetComponent<StatsComponent>(target, out var stats) ? stats.HealthPercentage : 1f));
+            if (ArenaShips.Is(world, ArenaShip.Halo)) return seconds * ArenaShipTuning.HaloChannelMultiplier; // HALO: REWRITE costs more
             return ArenaShips.Is(world, ArenaShip.Tether) ? seconds * ArenaShipTuning.TetherChannelMultiplier : seconds;
         }
 
@@ -318,6 +319,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (!world.GetEntities().Contains(ally)) return;
             if (world.TryGetComponent<ArenaRewrittenComponent>(ally, out var rewritten))
                 System.Console.WriteLine($"[rewrite] {rewritten.Role} ally {reason} after {rewritten.Age:0.0} s");
+            if (reason == "killed" || reason == "covered") StoryMedalTracker.NoteAllyLost(world); // KEEP medal
             Burst(world, ally, expired: true);
             if (!quiet) VectorAudioService.PlayRewriteShatter();
             world.RemoveEntity(ally);

@@ -174,6 +174,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, ChallengeCount, point);
             if (IsRecordsScreen(screen))
                 return FindRecordsPointer(screen, selected, point);
+            if (screen == MedalsScreen)
+                return UIMenuGeometry.FindUpgradeTableRow(Screen, selected, MedalRowCount(), point);
             if (IsGridScreen(screen))
                 return FindGridPointer(point, MenuItemCount(screen), GridColumns(screen));
             return -1;

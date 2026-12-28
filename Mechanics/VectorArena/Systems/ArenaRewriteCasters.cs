@@ -73,6 +73,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             VectorAudioService.PlayRewriteShatter();
             ArenaImpactFeedback.Shake(world, .1f);
             if (ArenaStorySystem.TryGetStory(world, out var storyEntity, out var story)) { story.TakenBack++; world.AddComponent(storyEntity, story); }
+            StoryMedalTracker.NoteAllyLost(world); // KEEP medal
         }
 
         /// <summary>A caster's channel broke (you hit it): the magenta ring round the ally snaps apart.</summary>

@@ -16,6 +16,13 @@ namespace ECS_Base.Mechanics.Stats.Systems
     /// <summary>One damage event as <see cref="StatsSystem.ApplyDamage"/> applied it.</summary>
     public delegate void DamageObserver(World world, Entity target, float amount, float healthAfter, Entity source);
 
+    /// <summary>
+    /// Runs before a hit lands on a target that can take it (not protected, not dead): returns the damage that should
+    /// still land (0 cancels the hit: no health lost, no observer call, no i-frames). For "something else takes the hit"
+    /// rules (a shield, an ally covering the target).
+    /// </summary>
+    public delegate float DamageInterceptor(World world, Entity target, float damage, Entity source);
+
     public class StatsSystem
     {
         private readonly EventSystem _eventSystem;
@@ -83,6 +90,9 @@ namespace ECS_Base.Mechanics.Stats.Systems
         /// <summary>Called for every hit that took health (target, damage dealt, health left, source or null). Telemetry listens here.</summary>
         public DamageObserver Damaged { get; set; }
 
+        /// <summary>Optional pre-hit hook (see <see cref="DamageInterceptor"/>); null = every hit lands.</summary>
+        public DamageInterceptor Intercept { get; set; }
+
         /// <summary>
         /// Apply damage to an entity with stats
         /// </summary>
@@ -93,6 +103,12 @@ namespace ECS_Base.Mechanics.Stats.Systems
 
             if (world.TryGetComponent<TimedDamageModifierComponent>(target, out var protection))
                 damage *= protection.Multiplier;
+            if (Intercept != null && damage > 0f && !stats.IsProtected && !stats.IsDead)
+            {
+                damage = Intercept(world, target, damage, source);
+                if (damage <= 0f) return 0f;
+                if (!world.TryGetComponent<StatsComponent>(target, out stats)) return 0f; // the hook may have changed it
+            }
             float actualDamage = stats.TakeDamage(damage);
             world.AddComponent(target, stats);
 

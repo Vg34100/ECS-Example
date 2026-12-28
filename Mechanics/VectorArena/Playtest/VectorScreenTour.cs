@@ -27,6 +27,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "codex", "codex-enemies", "codex-bosses", "codex-weapons", "codex-abilities", "codex-upgrades", "codex-modules", "codex-story",
             "loadout", "modes", "runsetup", "voltage", "shop", "inventory", "ships", "challenges", "weapons", "abilities", // Arcade: before the Story screens (they leave a Story run open)
             "printer", "printer-abilities", "printer-attachments", "firmware", "debrief", "failed", "storyloadout",
+            "medals", "medals-expert", "medals-rewards", // round 2 (vr2-medals)
         };
 
         /// <summary>Screens that need a run in progress (opened from gameplay).</summary>
@@ -129,6 +130,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             "settings" or "settings-audio" or "settings-controls" or "settings-accessibility" => ArenaMetaSystem.SettingsScreen,
             "weapons" => 2,
             "abilities" => 3,
+            "medals" or "medals-expert" or "medals-rewards" => ArenaMetaSystem.MedalsScreen,
             _ => -1,
         };
 
@@ -260,6 +262,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             if (screen == ArenaMetaSystem.CodexPageScreen) ArenaMetaSystem.CodexPage = CodexPageIndex(key.Substring(6));
             if (screen == 16) ArenaMetaSystem.PrinterTab = key == "printer-abilities" ? 1 : key == "printer-attachments" ? 2 : 0;
+            if (screen == ArenaMetaSystem.MedalsScreen) ArenaMetaSystem.MedalPage = key == "medals-expert" ? ArenaMetaSystem.MedalPageExpert : key == "medals-rewards" ? ArenaMetaSystem.MedalPageRewards : ArenaMetaSystem.MedalPageStory;
         }
 
         /// <summary>
@@ -447,6 +450,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 }
                 if (key == "failed") story.Failed = true;
                 world.AddComponent(entity, story);
+                if (key == "debrief") world.AddComponent(entity, StoryMedalFootage.SampleDebrief(story.LastCompletedMission)); // round 2: medal strip
             }
         }
 

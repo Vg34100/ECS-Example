@@ -1854,7 +1854,10 @@ namespace ECS_Base.Mechanics.UI.Systems
         private void DrawResultsLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)
         {
             spriteBatch.Draw(_pixel, menu.Bounds, new Color(10, 11, 20, 246));
-            var box = new Rectangle(menu.Bounds.Center.X - 320, menu.Bounds.Center.Y - 250, 640, 500);
+            // A medal strip (optional) makes the box taller at the top and the stat rows tighter; CONTINUE stays put.
+            bool medals = menu.ResultMedalLabels != null && menu.ResultMedalLabels.Length > 0;
+            var box = medals ? new Rectangle(menu.Bounds.Center.X - 320, menu.Bounds.Center.Y - 290, 640, 556)
+                : new Rectangle(menu.Bounds.Center.X - 320, menu.Bounds.Center.Y - 250, 640, 500);
             DrawPanel(spriteBatch, box, new Color(17, 21, 31, 252), new Color(115, 165, 215));
 
             // DEBRIEF (small) / MISSION COMPLETE (big) / MISSION 06 · DARK SECTOR (the mission).
@@ -1864,31 +1867,39 @@ namespace ECS_Base.Mechanics.UI.Systems
             DrawText(spriteBatch, font, mission, new Vector2(box.Center.X, box.Y + 80), new Color(137, 218, 255), 1.0f, TextAlignment.Center);
 
             int panelY = box.Y + 118;
-            int rowH = 42;
+            int rowH = medals ? 34 : 42, rowBox = medals ? 30 : 36, rowText = medals ? 7 : 10;
             int minutes = (int)(menu.MissionDebriefTime / 60f);
             int seconds = (int)(menu.MissionDebriefTime % 60f);
 
-            string[] labels = { "OPERATIONAL TIME", "THREATS NEUTRALIZED", "SHIPS REMAINING", "SKILL POINTS EARNED" };
             int startShips = menu.EntryMaxRanks != null && menu.EntryMaxRanks.Length > 0 && menu.EntryMaxRanks[0] > 0 ? menu.EntryMaxRanks[0] : 3;
             string time = $"{minutes:D2}:{seconds:D2}";
-            string[] values = { time, $"{menu.MissionDebriefKills}", $"{menu.MissionDebriefShips} / {startShips}", $"+{menu.MissionDebriefSP} SP" };
-            Color[] valColors = { Color.White, Color.White, menu.MissionDebriefShips >= startShips ? new Color(117, 240, 160) : Color.White, new Color(255, 215, 115) };
-
-            for (int i = 0; i < labels.Length; i++)
+            var labels = new System.Collections.Generic.List<string> { "OPERATIONAL TIME", "THREATS NEUTRALIZED", "SHIPS REMAINING", "SKILL POINTS EARNED" };
+            var values = new System.Collections.Generic.List<string> { time, $"{menu.MissionDebriefKills}", $"{menu.MissionDebriefShips} / {startShips}", $"+{menu.MissionDebriefSP} SP" };
+            var valColors = new System.Collections.Generic.List<Color> { Color.White, Color.White, menu.MissionDebriefShips >= startShips ? new Color(117, 240, 160) : Color.White, new Color(255, 215, 115) };
+            var notes = new System.Collections.Generic.List<string> { menu.SideDetails, null, null, null };
+            if (!string.IsNullOrEmpty(menu.ResultScoreValue))
             {
-                var rowRect = new Rectangle(box.X + 45, panelY + i * rowH, box.Width - 90, 36);
+                labels.Insert(0, menu.ResultScoreLabel ?? "SCORE");
+                values.Insert(0, menu.ResultScoreValue);
+                valColors.Insert(0, menu.ResultMedalAccent == default ? new Color(255, 215, 115) : menu.ResultMedalAccent);
+                notes.Insert(0, menu.ResultScoreNote);
+            }
+
+            for (int i = 0; i < labels.Count; i++)
+            {
+                var rowRect = new Rectangle(box.X + 45, panelY + i * rowH, box.Width - 90, rowBox);
                 DrawPanel(spriteBatch, rowRect, new Color(24, 29, 42, 220), new Color(60, 72, 92));
-                DrawText(spriteBatch, font, labels[i], new Vector2(rowRect.X + 16, rowRect.Y + 10), new Color(180, 195, 215), .78f);
-                DrawText(spriteBatch, font, values[i], new Vector2(rowRect.Right - 16, rowRect.Y + 8), valColors[i], .95f, TextAlignment.Right);
-                if (i == 0 && !string.IsNullOrEmpty(menu.SideDetails))
-                    DrawText(spriteBatch, font, menu.SideDetails, new Vector2(rowRect.Right - 16 - UIFonts.Measure(font, values[i], .95f).X - 14, rowRect.Y + 11), SettingsMuted, .7f, TextAlignment.Right);
+                DrawText(spriteBatch, font, labels[i], new Vector2(rowRect.X + 16, rowRect.Y + rowText), new Color(180, 195, 215), .78f);
+                DrawText(spriteBatch, font, values[i], new Vector2(rowRect.Right - 16, rowRect.Y + rowText - 2), valColors[i], .95f, TextAlignment.Right);
+                if (!string.IsNullOrEmpty(notes[i]))
+                    DrawText(spriteBatch, font, notes[i], new Vector2(rowRect.Right - 16 - UIFonts.Measure(font, values[i], .95f).X - 14, rowRect.Y + rowText + 1), SettingsMuted, .7f, TextAlignment.Right);
             }
 
             // SP bonuses: one chip per bonus (hit, missed, or earned on an earlier clear).
             string breakdown = !string.IsNullOrEmpty(menu.Footnote) ? menu.Footnote
                 : "CLEAR  +1 SP" + (menu.MissionDebriefShips >= startShips ? "|NO SHIP LOST  +1 SP" : string.Empty);
             var chips = breakdown.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(c => c.Trim()).ToArray();
-            var breakdownRect = new Rectangle(box.X + 45, panelY + 4 * rowH + 8, box.Width - 90, 62);
+            var breakdownRect = new Rectangle(box.X + 45, panelY + labels.Count * rowH + (medals ? 4 : 8), box.Width - 90, 62);
             // Chips flow onto a second row when they do not fit (long par times, "EARNED BEFORE").
             var chipRects = new Rectangle[chips.Length];
             float chipX = breakdownRect.X + 16;
@@ -1913,12 +1924,59 @@ namespace ECS_Base.Mechanics.UI.Systems
                 DrawText(spriteBatch, font, chip, new Vector2(r.X + 8, r.Y + 2), color, .72f);
             }
 
+            if (medals) DrawResultMedals(spriteBatch, font, menu, new Rectangle(breakdownRect.X, breakdownRect.Bottom + 8, breakdownRect.Width,
+                UIMenuGeometry.ResultsContinue(menu.Bounds).Y - 10 - (breakdownRect.Bottom + 8)));
+
             // Continue button
             var continueBtn = UIMenuGeometry.ResultsContinue(menu.Bounds);
             bool selected = menu.SelectedIndex == 0;
             DrawPanel(spriteBatch, continueBtn, selected ? new Color(45, 75, 115, 255) : new Color(26, 32, 46, 245), selected ? new Color(140, 225, 255) : new Color(85, 105, 130));
             DrawText(spriteBatch, font, menu.Entries != null && menu.Entries.Length > 0 ? menu.Entries[0] : "CONTINUE", new Vector2(continueBtn.Center.X, continueBtn.Y + 11), selected ? Color.White : new Color(210, 225, 242), .95f, TextAlignment.Center);
             DrawKeycapAt(spriteBatch, font, new Vector2(continueBtn.Right - 12, continueBtn.Y + 12), UIKeyHints.ConfirmKey, 18, TextAlignment.Right);
+        }
+
+        /// <summary>
+        /// Debrief medal strip: a title and note, then one cell per medal (glyph, label, state or rule). New medals pop in
+        /// (reveal 0..1: hidden until it starts, a size punch while it runs), earned-before ones are calm, missed ones grey.
+        /// </summary>
+        private void DrawResultMedals(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu, Rectangle strip)
+        {
+            if (strip.Height < 40) strip.Height = 40;
+            Color accent = menu.ResultMedalAccent == default ? new Color(255, 215, 115) : menu.ResultMedalAccent;
+            DrawPanel(spriteBatch, strip, new Color(18, 22, 33, 240), new Color(75, 95, 125));
+            DrawText(spriteBatch, font, menu.ResultMedalTitle ?? "MEDALS", new Vector2(strip.X + 16, strip.Y + 7), SettingsMuted, .7f);
+            if (!string.IsNullOrEmpty(menu.ResultMedalNote))
+                DrawText(spriteBatch, font, menu.ResultMedalNote, new Vector2(strip.Right - 16, strip.Y + 7), SettingsMuted, .7f, TextAlignment.Right);
+            int count = menu.ResultMedalLabels.Length;
+            int gap = 10, top = strip.Y + 26;
+            int cellW = (strip.Width - 32 - gap * (count - 1)) / Math.Max(1, count);
+            int cellH = Math.Max(26, strip.Bottom - 8 - top);
+            for (int i = 0; i < count; i++)
+            {
+                var cell = new Rectangle(strip.X + 16 + i * (cellW + gap), top, cellW, cellH);
+                int state = menu.ResultMedalStates != null && i < menu.ResultMedalStates.Length ? menu.ResultMedalStates[i] : 0;
+                float reveal = menu.ResultMedalReveal != null && i < menu.ResultMedalReveal.Length ? MathHelper.Clamp(menu.ResultMedalReveal[i], 0f, 1f) : 1f;
+                bool shown = reveal > 0f;
+                Color color = !shown ? new Color(70, 78, 96) : state == 2 ? accent : state == 1 ? new Color(126, 225, 246) : new Color(92, 100, 118);
+                spriteBatch.Draw(_pixel, cell, color * (state == 2 && shown ? .16f : .08f));
+                DrawOutline(spriteBatch, cell, color * .7f, 1);
+                var shape = menu.ResultMedalShapes != null && i < menu.ResultMedalShapes.Length ? menu.ResultMedalShapes[i] : UIPreviewShape.Octagon;
+                float punch = state == 2 && reveal < 1f ? MathF.Sin(reveal * MathF.PI) * .55f : 0f;
+                var glyphCenter = new Vector2(cell.X + 22, cell.Center.Y);
+                if (shown) DrawPreviewShape(spriteBatch, glyphCenter, shape, color, (state == 0 ? .62f : .78f) * (1f + punch));
+                else DrawOutline(spriteBatch, new Rectangle((int)glyphCenter.X - 8, (int)glyphCenter.Y - 8, 16, 16), color, 1);
+                string label = menu.ResultMedalLabels[i];
+                string status = !shown ? "" : state == 2 ? "NEW" : state == 1 ? "EARNED" : "MISSED";
+                float textX = cell.X + 44;
+                bool twoLines = cellH >= 44;
+                float labelY = twoLines ? cell.Y + cellH / 2f - 17 : cell.Center.Y - 9;
+                DrawText(spriteBatch, font, label, new Vector2(textX, labelY), shown && state != 0 ? Color.White : new Color(150, 158, 176), .82f);
+                if (!string.IsNullOrEmpty(status))
+                    DrawText(spriteBatch, font, status, new Vector2(cell.Right - 8, twoLines ? cell.Y + 5 : labelY + 2), color, .66f, TextAlignment.Right); // top corner: never on the label
+                string rule = menu.ResultMedalRules != null && i < menu.ResultMedalRules.Length ? menu.ResultMedalRules[i] : null;
+                if (twoLines && !string.IsNullOrEmpty(rule))
+                    DrawText(spriteBatch, font, rule, new Vector2(textX, labelY + 19), SettingsMuted, .66f);
+            }
         }
 
         private void DrawFirmwareLayout(SpriteBatch spriteBatch, SpriteFont font, UISelectionMenuComponent menu)

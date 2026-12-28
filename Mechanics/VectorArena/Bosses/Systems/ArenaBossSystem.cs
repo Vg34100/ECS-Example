@@ -122,6 +122,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>Spawns the encounter for <paramref name="kind"/>; Hard Mode picks the HARD MODE variant.</summary>
         public static void SpawnBoss(World world, Rectangle arena, ArenaBossKind kind, bool hard)
         {
+            hard |= StoryExpert.BossesHard(world); // Story EXPERT MODE: HARD MODE bosses
             switch (kind)
             {
                 case ArenaBossKind.Eye: SpawnWatchers(world, arena, hard); break;
