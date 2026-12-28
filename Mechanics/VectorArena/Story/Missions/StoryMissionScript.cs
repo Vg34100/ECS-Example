@@ -59,6 +59,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         /// (Earn / Count) or break it (Fail); <paramref name="run"/> carries this attempt's hits and allies killed.
         /// </summary>
         public virtual void TrackSecret(World world, ArenaStoryComponent story, StorySecretRunComponent run, ref ECS_Base.Mechanics.Campaign.Data.HiddenObjective secret, bool completing) { }
+
+        /// <summary>
+        /// The objective panel's lines for the hidden objective once the player has been near it (at most
+        /// <see cref="MissionObjective.SecretItems"/>): what to do in plain words, and its progress or failure. Null = the
+        /// generic line from StorySecrets.Decorate (label + counter / HOLDING / LOST / ROUTE OPEN).
+        /// </summary>
+        public virtual MissionObjectiveItem[] SecretLines(World world, ArenaStoryComponent story, StorySecretRunComponent run, StorySecret secret) => null;
     }
 
     /// <summary>One progress line of a <see cref="MissionObjective"/>.</summary>
@@ -79,8 +86,15 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// </summary>
     public sealed class MissionObjective
     {
+        /// <summary>Lines a mission script may show (its own objective).</summary>
         public const int MaxItems = 3;
+        /// <summary>Extra lines kept for the hidden objective (StorySecrets.Decorate), so it is never squeezed out.</summary>
+        public const int SecretItems = 2;
         public static readonly Color Warning = new Color(255, 169, 105);
+        /// <summary>Lost / failing: red (an ally killed, a relay almost gone).</summary>
+        public static readonly Color Danger = new Color(255, 84, 92);
+        /// <summary>A broken optional objective: grey.</summary>
+        public static readonly Color Lost = new Color(140, 150, 170);
         public static readonly Color Calm = new Color(126, 225, 246);
 
         public string Title { get; }
@@ -89,6 +103,15 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         public MissionObjective(string title) { Title = title ?? string.Empty; }
 
         public MissionObjective Add(MissionObjectiveItem item) { if (Items.Count < MaxItems) Items.Add(item); return this; }
+
+        /// <summary>A hidden-objective line: goes after the script's lines, up to <see cref="SecretItems"/> of them.</summary>
+        public MissionObjective AddSecret(MissionObjectiveItem item)
+        {
+            if (Items.Count < MaxItems + SecretItems && _secretLines < SecretItems) { Items.Add(item); _secretLines++; }
+            return this;
+        }
+
+        private int _secretLines;
 
         /// <summary>A bar with the percentage as its value (or <paramref name="value"/>).</summary>
         public MissionObjective Bar(string label, float fraction, string value = null, Color? color = null) =>

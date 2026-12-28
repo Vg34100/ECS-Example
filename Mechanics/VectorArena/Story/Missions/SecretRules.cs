@@ -21,6 +21,19 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     // Route map (round 2): the hidden objectives of the existing missions. Words in the mission data (StoryMission.Secret),
     // rules here. Numbers are first guesses, not playtested.
 
+    /// <summary>Plain hidden-objective panel lines (vr3: the player must be able to tell what is asked and how it is going).</summary>
+    internal static class SecretLine
+    {
+        public static MissionObjectiveItem RouteOpen(string label) =>
+            new() { Label = label, Value = "ROUTE OPEN", Fraction = -1f, Color = MissionObjective.Calm, Done = true };
+        public static MissionObjectiveItem Counter(string label, int done, int total) =>
+            new() { Label = label, Value = $"{Math.Min(done, total)} / {total}", Fraction = -1f, Color = MissionObjective.Calm, Done = total > 0 && done >= total };
+        public static MissionObjectiveItem Note(string label, string value, Color color) =>
+            new() { Label = label, Value = value, Fraction = -1f, Color = color };
+        public static MissionObjectiveItem Bar(string label, float fraction) =>
+            new() { Label = label, Value = $"{Math.Clamp(fraction, 0f, 1f) * 100f:0}%", Fraction = Math.Clamp(fraction, 0f, 1f), Color = MissionObjective.Calm };
+    }
+
     /// <summary>DEBRIS RUN: four dim debris cores sit in the trench's dead corners. Destroy all four.</summary>
     public sealed partial class DebrisRunMission
     {
@@ -46,6 +59,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (Cores.Any(c => Vector2.DistanceSquared(c, player) <= CoreNearRadius * CoreNearRadius) || living < total) secret.NoteNear();
             secret.Count(total - living, total);
         }
+
+        public override MissionObjectiveItem[] SecretLines(World world, ArenaStoryComponent story, StorySecretRunComponent run, StorySecret secret)
+        {
+            if (run.Objective.Earned) return new[] { SecretLine.RouteOpen("DEBRIS CORES") };
+            var (living, total) = StoryKit.Nodes(world, CoreKind);
+            return new[] { SecretLine.Counter("BREAK THE DEBRIS CORES", total - living, total > 0 ? total : Cores.Length) };
+        }
     }
 
     /// <summary>DARK SECTOR: rewrite at least two shapes and lose none of them (worn out or replaced does not count).</summary>
@@ -61,6 +81,20 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (run.AlliesKilled > 0) secret.Fail();
             else if (completing && story.Rewrites >= SecretRewrites) secret.Earn();
         }
+
+        /// <summary>
+        /// vr3: "LOSE NONE 1 / 2" did not say what to do (the user could not tell). Now two lines: the rewrites asked for,
+        /// and the allies lost (red the moment one is killed; the route is then gone for this attempt).
+        /// </summary>
+        public override MissionObjectiveItem[] SecretLines(World world, ArenaStoryComponent story, StorySecretRunComponent run, StorySecret secret)
+        {
+            if (run.Objective.Earned) return new[] { SecretLine.RouteOpen("REWRITE TWO, LOSE NONE") };
+            if (run.AlliesKilled > 0)
+                return new[] { SecretLine.Note("REWRITE TWO, LOSE NONE", "ROUTE LOST", MissionObjective.Lost),
+                               SecretLine.Note("ALLIES LOST", $"{run.AlliesKilled}", MissionObjective.Danger) };
+            return new[] { SecretLine.Counter("REWRITE TWO, LOSE NONE", story.Rewrites, SecretRewrites),
+                           SecretLine.Note("ALLIES LOST", "0", MissionObjective.Calm) };
+        }
     }
 
     /// <summary>ECHO: free ECHO without taking a single hit.</summary>
@@ -71,6 +105,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (story.Elapsed >= 2f) secret.NoteNear();
             if (run.Hits > 0) secret.Fail();
             else if (completing) secret.Earn();
+        }
+
+        public override MissionObjectiveItem[] SecretLines(World world, ArenaStoryComponent story, StorySecretRunComponent run, StorySecret secret)
+        {
+            if (run.Objective.Earned) return new[] { SecretLine.RouteOpen("TAKE NO HITS") };
+            return new[] { run.Hits > 0
+                ? SecretLine.Note("TAKE NO HITS", "ROUTE LOST", MissionObjective.Danger)
+                : SecretLine.Note("TAKE NO HITS", "CLEAN SO FAR", MissionObjective.Calm) };
         }
     }
 
@@ -86,6 +128,16 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (!secret.Open) return;
             secret.Progress = allies; secret.Target = SecretAllies;
             if (story.HalfEventSent && allies >= SecretAllies) secret.Earn();
+        }
+
+        public override MissionObjectiveItem[] SecretLines(World world, ArenaStoryComponent story, StorySecretRunComponent run, StorySecret secret)
+        {
+            if (run.Objective.Earned) return new[] { SecretLine.RouteOpen("FIVE ALLIES AT ONCE") };
+            int allies = world.Query<ArenaRewrittenComponent>().Count();
+            var count = SecretLine.Counter("ALLIES ALIVE AT ONCE", allies, SecretAllies);
+            return story.HalfEventSent
+                ? new[] { count }
+                : new[] { count, SecretLine.Note("COUNTS", "WHILE THE INSECT IS OUT", MissionObjective.Calm) };
         }
     }
 
@@ -116,6 +168,14 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (Vector2.DistanceSquared(StoryKit.PlayerCenter(world), GhostRing) <= GhostNearRadius * GhostNearRadius || zone.Progress > 0f) secret.NoteNear();
             secret.Count((int)MathF.Floor(zone.Progress), 100);
             if (zone.IsCaptured) secret.Earn();
+        }
+
+        public override MissionObjectiveItem[] SecretLines(World world, ArenaStoryComponent story, StorySecretRunComponent run, StorySecret secret)
+        {
+            if (run.Objective.Earned) return new[] { SecretLine.RouteOpen("GHOST RELAY") };
+            var ghost = Ghost(world);
+            float progress = ghost == null ? 0f : world.GetComponent<UplinkZoneComponent>(ghost).Progress / 100f;
+            return new[] { SecretLine.Bar("CHARGE THE FAINT RING", progress) };
         }
     }
 

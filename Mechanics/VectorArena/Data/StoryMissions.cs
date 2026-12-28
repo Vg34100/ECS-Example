@@ -91,6 +91,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 {
                     new StoryTrigger { Id = "carriers", AtSeconds = 4f, Lines = new[] { Nova("Two carrier pods are feeding drones in. Destroy both.") } },
                     new StoryTrigger { Id = "relay-damaged", Lines = new[] { Nova("Relay at half. Stand in its ring to repair it.") } },
+                    new StoryTrigger { Id = "relay-critical", Lines = new[] { Nova("The relay is almost gone! Get back in its ring!") } },
                     new StoryTrigger { Id = "carriers-down", Lines = new[] { Nova("Carriers down. Hold the field."), Nova("Forty seconds and the relay is ours.") } },
                     // Said at the first rewrite (RelaySiegeMission), or at 14 s if none came yet.
                     new StoryTrigger { Id = "rewrite-cap", AtSeconds = 14f, Lines = new[] { Nova("Three at a time, VECTOR. More than that and I lose the thread.") } },

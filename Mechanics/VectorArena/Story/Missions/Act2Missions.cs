@@ -179,7 +179,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 : new MissionObjective("LIGHT THE BEACONS").Zones(world, "BEACONS");
             // The optional NEEDLE: pointed at once beacon C is lit (one quiet note, gone once it is yours).
             bool beaconC = world.Query<ArenaStoryBeaconComponent, ArenaStoryPylonComponent>().Any(b => world.GetComponent<ArenaStoryPylonComponent>(b).Beat == 2 && world.GetComponent<ArenaStoryPylonComponent>(b).Lit);
-            return beaconC && Needle(world) != null ? objective.Note("CAPTURED UNIT", "NEAR BEACON C", MissionObjective.Calm) : objective;
+            return beaconC && Needle(world) != null ? objective.Note("BONUS: REWRITE THE SCOUT", "BEACON C", MissionObjective.Calm) : objective;
         }
     }
 
@@ -187,7 +187,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// M07 COURIER: escort a slow data courier (a Tank you rewrote: it trusts you) along a winding path. It only moves while the player is within 200 px and
     /// stops while an enemy touches it; touching enemies and stray enemy shots damage it. Chasers and Seekers hunt the
     /// courier, Shooters and Sprayers open up from the flanks, Shielders cover them. Fails when the courier is destroyed.
-    /// Radio ids: courier-half, courier-damaged.
+    /// Radio ids: courier-half, courier-damaged / courier-critical (StoryDefense, 50% / 25%).
     /// </summary>
     public sealed class CourierMission : StoryMissionScript
     {
@@ -251,6 +251,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             // A rewritten Tank (approved revision): the Tank's octagon in your cyan.
             world.AddComponent(courier, new ArenaVisualComponent(new Vector2(CourierSize), ArenaRewriteTuning.AllyColor, Color.Black, 3f, ArenaArchetypes.Enemy(ArenaEnemyRole.Tank).Glyph));
             world.AddComponent(courier, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .08f, pulseFrequency: 2.6f));
+            StoryDefense.Mark(world, courier, "COURIER", "courier-damaged", "courier-critical"); // vr3: alarm, edge marker, radio at 50% / 25%
             return courier;
         }
 
@@ -303,7 +304,6 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             ApplyHits(world, courier, center, deltaTime);
             var stats = world.GetComponent<StatsComponent>(courier);
             if (stats.IsDead || stats.Health <= 0f) { StoryKit.Explosion(1.4f); return StoryUpdate.Fail; }
-            if (stats.Health <= CourierHealth * .4f && StoryRadio.Fire(world, ref story, "courier-damaged")) VectorAudioService.PlayWarning();
 
             var payload = world.GetComponent<EscortPayloadComponent>(courier);
             if (payload.Progress >= .5f) StoryRadio.Fire(world, ref story, "courier-half");
@@ -369,7 +369,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             float hull = Math.Clamp(stats.Health / CourierHealth, 0f, 1f);
             string state = payload.Blocked ? "BLOCKED" : !payload.LeaderNear ? "WAITING FOR YOU" : "MOVING";
             return objective.Bar("ROUTE", payload.Progress)
-                .Bar("COURIER HULL", hull, color: hull > .5f ? MissionObjective.Calm : MissionObjective.Warning)
+                .Bar(StoryDefense.State(world, courier).IsUnderAttack ? "COURIER UNDER ATTACK" : "COURIER HULL", hull,
+                    color: hull > .5f ? (StoryDefense.State(world, courier).IsUnderAttack ? MissionObjective.Warning : MissionObjective.Calm) : hull > .25f ? MissionObjective.Warning : MissionObjective.Danger)
                 .Note("STATUS", state, payload.Blocked || !payload.LeaderNear ? MissionObjective.Warning : (Color?)null);
         }
     }

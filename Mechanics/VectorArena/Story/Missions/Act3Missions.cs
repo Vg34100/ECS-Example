@@ -441,7 +441,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// Approved revision: the Chorus starts writing your allies back. Every wave brings one caster (a Shooter with the
     /// generic RewriteCasterComponent, at most <see cref="MaxCasters"/> alive): it channels on your nearest ally (magenta
     /// ring, dashed tether), one hit breaks it. The ally cap is 5 here only (StoryMission.RewriteAllyCap).
-    /// Radio ids: relay-1, relay-2, relay-3, relay-low, caster, taken-back, broken.
+    /// Radio ids: relay-1, relay-2, relay-3, relay-a|b|c-50 / -25 (StoryDefense), caster, taken-back, broken.
     /// </summary>
     public sealed partial class LastRelayMission : StoryMissionScript
     {
@@ -521,6 +521,9 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 world.AddComponent(relay, new UplinkZoneComponent("RELAY " + RelayNames[i], radius: ChargeRadius * radiusScale, chargeRate: ChargeRate * chargeScale, decayRate: ChargeDecay));
                 world.AddComponent(relay, new ArenaVisualComponent(new Vector2(24), new Color(117, 225, 244), Color.Black, 2f, ArenaGlyphType.Diamond));
                 world.AddComponent(relay, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .14f, pulseFrequency: 1.7f));
+                // vr3: alarm, edge marker and radio at 50% / 25% for each open relay (the corner bar alone was missed).
+                string key = "relay-" + RelayNames[i].ToLowerInvariant();
+                StoryDefense.Mark(world, relay, "RELAY " + RelayNames[i], key + "-50", key + "-25");
             }
             BuildGhostRing(world, c); // route map: the relay that is not on NOVA's map (SecretRules.cs)
         }
@@ -562,11 +565,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 relay.Integrity = StepIntegrity(relay.Integrity, near, playerNear, lockState.Locked, deltaTime);
                 world.AddComponent(relayEntity, relay);
                 if (lockState.Locked) locked++;
-                else
-                {
-                    if (relay.Integrity <= 35f && StoryRadio.Fire(world, ref story, "relay-low")) VectorAudioService.PlayWarning();
-                    if (relay.Integrity <= 0f) failed = true;
-                }
+                else if (relay.Integrity <= 0f) failed = true;
             }
             if (failed) return StoryUpdate.Fail;
 
@@ -656,9 +655,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 var lockState = world.GetComponent<StoryRelayLockComponent>(r);
                 var uplink = world.GetComponent<UplinkZoneComponent>(r);
                 float integrity = world.GetComponent<ArenaStoryRelayComponent>(r).Integrity;
-                string name = RelayNames[lockState.Index];
+                string name = "RELAY " + RelayNames[lockState.Index];
+                var defended = StoryDefense.State(world, r);
                 if (uplink.IsCaptured) objective.Add(new MissionObjectiveItem { Label = name, Value = "LOCKED", Fraction = -1f, Done = true });
-                else objective.Bar(name, integrity / 100f, $"SYNC {uplink.Progress:0}%", integrity > 50f ? MissionObjective.Calm : MissionObjective.Warning);
+                else objective.Bar(defended.IsUnderAttack ? name + " UNDER ATTACK" : name, integrity / 100f, $"SYNC {uplink.Progress:0}%",
+                    integrity > 50f ? (defended.IsUnderAttack ? MissionObjective.Warning : MissionObjective.Calm) : integrity > 25f ? MissionObjective.Warning : MissionObjective.Danger);
             }
             return objective;
         }

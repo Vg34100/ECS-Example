@@ -51,7 +51,8 @@ namespace ECS_Base.Mechanics.UI.Components
     /// </summary>
     public struct UIObjectivePanelComponent
     {
-        public const int MaxItems = 3;
+        /// <summary>Lines drawn at most (a mission's own three plus two for an optional objective).</summary>
+        public const int MaxItems = 5;
         /// <summary>Top-left corner and width; the height is computed from the content.</summary>
         public Rectangle Bounds;
         public string Header;

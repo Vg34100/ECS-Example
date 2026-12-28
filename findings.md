@@ -450,3 +450,15 @@ This is a short, practical record of recurring failures, their underlying cause,
 - Cause: the pause-return branch in `ArenaMetaSystem.Update` changed its local `meta` copy (pop screen, HomeOpen=false) and then hit `continue`, skipping the struct write-back at the end of the loop. Only the pause flag (separate state) stuck.
 - Fix: write the component back before `continue`.
 - Guardrail: any early `continue`/`return` inside a component edit loop must write the struct back first. Test `PauseSettingsReturnTests`.
+
+## RELAY SIEGE shooters jittered against the bunker walls (2026-12-28, vr3)
+- Symptom: the user: shooters "don't seem smart enough to position themselves correctly, and get stuck on the wall" (RELAY SIEGE).
+- Cause: keep-range movement (`TargetMovementSystem`, MaintainRange) only knew "close in when out of sight or too far, back off when too close, else strafe". Round the relay's bunker the band with sight of the relay is four narrow slices through the gaps: a shooter closed in through a gap, ended inside the band without sight, backed off, strafed out of the slice, and repeated. In a 24 s simulation of six recipe shooters: 70% of frames hugging a wall, 32 direction flips per second, sight of the relay 45% of the time.
+- Fix: generic `AI/FiringPositionComponent` + `FiringPositionSystem` (before TargetMovementSystem): with walls in the navigation field, pick a spot near the preferred range that sees the target, is clear of walls (`NavigationField.ClearanceAt`) and of other shooters' spots, walk there round the walls, hold it and strafe only inside a leash while sight holds. Shooter and Hunter recipes carry it; open arenas (no walls) behave exactly as before. Same simulation: 1.7% near a wall, 1.5 flips/s, 100% in sight.
+- Guardrail: `MissionFixesTests.RelaySiegeShooters_TakeFiringSpots_InsteadOfGrindingTheBunker`. Also: a struct with an all-optional-parameter constructor is zeroed by plain `new T()`; give it an explicit parameterless constructor (`FiringPositionComponent()` did exactly this first time round).
+
+## Secret-route lines were unclear or squeezed out of the objective panel (2026-12-28, vr3)
+- Symptom: DARK SECTOR: "i cannot tell what the bonus objective wants from me".
+- Cause: the hidden objective showed as "LOSE NONE 1 / 2" (a loss rule with a rewrite counter, no verb) and the panel kept only 3 lines: while charging a beacon with the scout note up, the secret line was dropped entirely. The scout note said "CAPTURED UNIT NEAR BEACON C" without saying to rewrite it.
+- Fix: `StoryMissionScript.SecretLines` (plain words per mission: REWRITE TWO, LOSE NONE + ALLIES LOST in red, TAKE NO HITS, ALLIES ALIVE AT ONCE + WHILE THE INSECT IS OUT, CHARGE THE FAINT RING, BREAK THE DEBRIS CORES); secret lines go through `MissionObjective.AddSecret` (2 lines kept on top of the mission's 3; panel max 5).
+- Guardrail: `MissionFixesTests.EveryLabelledSecret_HasPlainPanelLines`, `HiddenObjectiveLines_AreNeverSqueezedOutOfAFullPanel`.
