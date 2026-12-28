@@ -64,7 +64,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// shake    shake:off|low|normal = Settings SCREEN SHAKE for this run
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
-    public sealed class VectorPlaytestScenario
+    public sealed partial class VectorPlaytestScenario
     {
         private readonly List<ArenaEnemyRole> _spawns = new List<ArenaEnemyRole>();
         private readonly List<(ArenaUpgradeKind kind, int rank)> _upgrades = new List<(ArenaUpgradeKind, int)>();
@@ -206,7 +206,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     case "flashes": scenario._flashesReduced = string.Equals(value, "reduced", StringComparison.OrdinalIgnoreCase); break;
                     case "shake": if (TryEnum(value, out ArenaShakeLevel shake)) scenario._shake = shake; else scenario._problems.Add($"unknown shake {value}"); break;
                     case "timer": scenario._timer = Math.Max(.1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
-                    default: scenario._problems.Add($"unknown scenario key {key}"); break;
+                    default: if (!scenario.ParseRouteKey(key.ToLowerInvariant(), value)) scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
             }
             return scenario;
