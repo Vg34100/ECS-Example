@@ -33,11 +33,12 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var runEntity in world.Query<ArenaRunComponent>().ToList())
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
-                if (run.Wave < 5 || run.Wave % 5 != 0 || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
+                if (!ArenaBossRotation.HasBoss(run.Wave) || run.SpawnRemaining > 0 || run.BossSpawnedWave == run.Wave || HasBoss(world)) continue;
                 SpawnBoss(world, _arena, ArenaModeRun.BossForWave(world, run.Wave), ArenaHardMode.BossesHardAtWave(world, run.Wave)); // DAILY: the day's order
                 run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
+            ArenaArcadeEcho.Update(world, _arena); // Arcade ECHO calls in Seekers at half health
             UpdateHardLoop(world, deltaTime);
             // VOLTAGE: the wave-10 boss gone (defeated) clears the run's tier.
             ArenaVoltageRun.CheckCleared(world, HasBoss(world));
@@ -47,18 +48,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// Divider broods and False Mind confusion fields.</summary>
         internal const float HardWatcherHealth = .7f, HardBroodInterval = 8.5f, HardConfuseInterval = 7f;
 
-        /// <summary>Arcade rotation: every 5th wave, Watcher, Divider, False Mind, King, Insect, then repeat.</summary>
-        public static ArenaBossKind BossForWave(int wave) => (ArenaBossKind)((Math.Max(5, wave) / 5 - 1) % ArcadeBossCount);
+        /// <summary>Arcade rotation (data: ArenaBossRotation): every 5th wave of a 40-wave loop, Watcher, Divider, False Mind,
+        /// King, Insect, ECHO, THE CHORUS, then the loop's final wave (reserved for the Arcade final boss).</summary>
+        public static ArenaBossKind BossForWave(int wave) => ArenaBossRotation.ForWave(wave);
 
         /// <summary>Waves in one pass through the rotation (the Insect closes it on wave 25).</summary>
-        public const int LoopWaves = ArcadeBossCount * 5;
+        public static int LoopWaves => ArenaBossRotation.LastBossWave(0);
 
         /// <summary>Which pass through the boss rotation <paramref name="wave"/> belongs to (0-based; waves up to 29 are loop 0,
         /// the wave-30 Watcher opens loop 1). Loop 1+ is Hard Mode.</summary>
-        public static int LoopForWave(int wave) => (Math.Max(5, wave) / 5 - 1) / ArcadeBossCount;
+        public static int LoopForWave(int wave) => ArenaBossRotation.LoopForWave(wave);
 
         /// <summary>The wave that schedules <paramref name="kind"/> in loop <paramref name="loop"/> (sandbox / dev warp).</summary>
-        public static int WaveForBoss(ArenaBossKind kind, int loop = 0) => ((int)kind + 1) * 5 + Math.Max(0, loop) * LoopWaves;
+        public static int WaveForBoss(ArenaBossKind kind, int loop = 0) => ArenaBossRotation.WaveFor(kind, loop);
 
         /// <summary>Seconds the HARD MODE banner stays up.</summary>
         public const float HardLoopBannerSeconds = 4.5f;
@@ -95,11 +97,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         /// <summary>Every boss (the sandbox lists them all).</summary>
         public static int BossCount => Enum.GetValues(typeof(ArenaBossKind)).Length;
 
-        /// <summary>Bosses in the Arcade wave rotation: the first five. THE CHORUS is Story's final boss and only
-        /// appears in Arcade through the sandbox or the dev warp.</summary>
+        /// <summary>The five classic bosses (DAILY shuffles them on the first five boss waves of each loop).</summary>
         public const int ArcadeBossCount = 5;
 
-        public static bool IsInArcadeRotation(ArenaBossKind kind) => (int)kind < ArcadeBossCount;
+        public static bool IsInArcadeRotation(ArenaBossKind kind) => ArenaBossRotation.InRotation(kind);
 
         /// <summary>
         /// Sandbox / dev warp: a rotation boss is scheduled by moving the run to its wave (the normal spawn path); any
@@ -111,13 +112,15 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             {
                 var run = world.GetComponent<ArenaRunComponent>(runEntity);
                 run.SpawnRemaining = 0;
-                // A HARD MODE rotation boss is fought on its loop-2 wave (the wave decides the variant outside the sandbox).
-                if (IsInArcadeRotation(kind)) { run.Wave = WaveForBoss(kind, hard ? 1 : 0); run.BossSpawnedWave = -1; }
+                // A HARD MODE rotation boss is fought on its loop-2 wave (the wave decides the variant outside the sandbox);
+                if (ViaWave(kind, hard)) { run.Wave = WaveForBoss(kind, hard ? 1 : 0); run.BossSpawnedWave = -1; }
                 else run.BossSpawnedWave = run.Wave;
                 world.AddComponent(runEntity, run);
             }
-            if (!IsInArcadeRotation(kind)) SpawnBoss(world, arena, kind, hard);
+            if (!ViaWave(kind, hard)) SpawnBoss(world, arena, kind, hard);
         }
+
+        private static bool ViaWave(ArenaBossKind kind, bool hard) => IsInArcadeRotation(kind);
 
         /// <summary>Spawns the encounter for <paramref name="kind"/>; Hard Mode picks the HARD MODE variant.</summary>
         public static void SpawnBoss(World world, Rectangle arena, ArenaBossKind kind, bool hard)
@@ -128,6 +131,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 case ArenaBossKind.Worm: SpawnDivider(world, arena, hard); break;
                 case ArenaBossKind.Brain: SpawnFalseMind(world, arena, hard); break;
                 case ArenaBossKind.Chorus: SpawnChorus(world, arena, hard); break;
+                case ArenaBossKind.Echo: ArenaArcadeEcho.Spawn(world, arena, hard); break;
                 default: SpawnPatternBoss(world, arena, kind, hard); break;
             }
             if (hard && ArenaHardMode.CreditsHardKills(world))

@@ -25,6 +25,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             ArenaBossKind.Insect => new(new Vector2(78, 78), 460f, 0f, "THE INSECT", new Color(96, 214, 226), ArenaGlyphType.Diamond),
             // Story final boss (Act III); also reachable from the sandbox / dev warp, never in the Arcade rotation.
             ArenaBossKind.Chorus => new(new Vector2(92, 92), 900f, 0f, "THE CHORUS", new Color(246, 244, 255), ArenaGlyphType.Octagon),
+            // vr2: the Arcade ECHO (Story's rival unit, beaten by damage alone here).
+            ArenaBossKind.Echo => new(new Vector2(40, 40), 420f, 175f, "ECHO", new Color(236, 92, 214), ArenaGlyphType.Square),
             _ => new(new Vector2(92, 92), 420f, 40f, "THE FALSE MIND", new Color(164, 92, 220))
         };
     }

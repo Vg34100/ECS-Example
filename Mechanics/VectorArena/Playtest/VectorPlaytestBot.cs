@@ -30,9 +30,9 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// "settings" never plays: it opens Settings, then Controls, and rebinds Dash to Space (in the sandboxed save) for footage.
     /// "tutorial" queues the Arcade first-run tutorial and plays through it (every other bot skips it with [TAB]).
     /// "tutorial" queues the Arcade first-run tutorial and plays through it (every other bot skips it with [TAB]).
-    /// Dev shortcut: "boss-&lt;kind&gt;" (eye, worm, brain, king, insect, chorus) jumps straight to that boss's wave
-    /// (THE CHORUS is not in the wave rotation: it is spawned on the spot);
-    /// "hardboss-&lt;kind&gt;" warps to that boss's second-loop wave (wave 30+), where Arcade bosses are HARD MODE.
+    /// Dev shortcut: "boss-&lt;kind&gt;" (eye, worm, brain, king, insect, echo, chorus) jumps straight to that boss's wave
+    /// (vr2: ECHO and THE CHORUS are in the Arcade rotation too, waves 30 and 35);
+    /// "hardboss-&lt;kind&gt;" warps to that boss's second-loop wave (wave 41+), where Arcade bosses are HARD MODE.
     /// Story: "story-&lt;n&gt;" unlocks (sandboxed save) and launches Story mission n (1-based) and plays it toward its
     /// objectives (shoots nodes, syncs pylons, waits out lasers, heads for the exit); "story-select" opens Story from the
     /// home screen like a player, browses the mission select (with two missions pre-cleared in the sandbox) and launches.

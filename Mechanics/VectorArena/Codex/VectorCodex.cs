@@ -34,6 +34,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             ArenaBossKind.Brain => VectorCodexBoss.FalseMind,
             ArenaBossKind.King => VectorCodexBoss.King,
             ArenaBossKind.Insect => VectorCodexBoss.Insect,
+            ArenaBossKind.Echo => VectorCodexBoss.Echo,
             _ => VectorCodexBoss.Chorus,
         };
 
