@@ -170,7 +170,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (command.PageNext) { OpenMedals(ref meta, StoryExpert.Selected ? MedalPageExpert : MedalPageStory); return true; }
             if (command.PagePrevious)
             {
-                VectorAudioService.PlayUiSound(StoryExpert.Toggle() ? UiSound.Toggle : UiSound.Locked);
+                if (!StoryExpert.IsUnlocked) VectorAudioService.PlayUiSound(UiSound.Locked);
+                else { StoryExpert.Toggle(); VectorAudioService.PlayUiSound(UiSound.Toggle); } // on and off both click
                 return true;
             }
             return false;
