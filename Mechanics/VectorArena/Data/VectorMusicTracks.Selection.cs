@@ -43,7 +43,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static string BossTrackFor(ArenaBossKind kind) => kind switch
         {
             ArenaBossKind.Worm or ArenaBossKind.Insect => BossHive,
-            ArenaBossKind.Brain => BossMind,
+            ArenaBossKind.Brain or ArenaBossKind.Echo => BossMind,
             ArenaBossKind.Chorus => BossChorus,
             _ => Boss,
         };
@@ -51,7 +51,8 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public static bool IsBossTrack(string track) => track == Boss || track == BossHive || track == BossMind || track == BossChorus;
 
         /// <summary>Tracks that carry the 7 reactive layers (Arcade rotation and act themes).</summary>
-        public static bool IsReactiveTrack(string track) => Array.IndexOf(ArcadeRotation, track) >= 0 || track == Act1 || track == Act2 || track == Act3;
+        public static bool IsReactiveTrack(string track) => Array.IndexOf(ArcadeRotation, track) >= 0 || track == Act1 || track == Act2 || track == Act3
+            || track == LowLight || track == Fallout || track == Pressure; // vr2 sector tracks
 
         /// <summary>What plays while a lazy track is still rendering: a startup track of the same kind.</summary>
         public static string FallbackFor(string track) => track == null ? null : IsBossTrack(track) ? Boss : track == Home ? Home : Combat;
@@ -71,6 +72,9 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             BossHive => MusicKey.Of("D"),
             BossMind => MusicKey.Of("F"),
             BossChorus => MusicKey.Of("C#"),
+            LowLight => MusicKey.Of("D"),
+            Fallout => MusicKey.Of("E"),
+            Pressure => MusicKey.Of("Bb"),
             _ => MusicKey.Of("A"),
         };
 
@@ -79,6 +83,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         {
             Home => "STANDBY", Combat => "GRID RUN", Boss => "OVERSEER", Neon => "NEON DRIVE", Overclock => "OVERCLOCK", Redline => "REDLINE",
             Act1 => "FIRST LIGHT", Act2 => "DARK SECTOR", Act3 => "THE CHORUS", BossHive => "HIVE", BossMind => "MIND", BossChorus => "CHORUS",
+            LowLight => "LOW LIGHT", Fallout => "FALLOUT", Pressure => "PRESSURE",
             _ => track?.ToUpperInvariant(),
         };
 

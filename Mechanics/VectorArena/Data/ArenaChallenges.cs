@@ -12,7 +12,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
     /// or fits what it unlocks. Numbers are untuned and all live here. Challenges only count in ranked Arcade runs.
     /// Ids are save keys (vector_challenges.json): never rename one that shipped.
     /// </summary>
-    public static class ArenaChallenges
+    public static partial class ArenaChallenges
     {
         /// <summary>Counter names the Arcade reports (ArenaChallengeSystem).</summary>
         public static class Counters
@@ -31,6 +31,14 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             public const string FlawlessWave = "flawless";    // high-water: wave reached with no hit taken this run
             public const string UnhitKills = "unhit-kills";   // high-water: kills in a row without a hit
             public static string Boss(ArenaBossKind kind) => "boss." + kind.ToString().ToLowerInvariant();
+            // vr2 sectors / events / elites / pacing
+            public const string Runs = "runs";                // sum: Arcade runs started (counted on the first live frame)
+            public const string Seconds = "seconds";          // sum: seconds of Arcade play
+            public const string Sector = "sector";            // high-water: sector number reached (1 = waves 1-10)
+            public const string Events = "events";            // sum: run events got through
+            public const string Elites = "elites";            // sum: elites destroyed
+            public static string Event(string id) => "event." + id;
+            public static string SectorCleared(string id) => "sector." + id; // sum: walls of that sector seen through to its last wave
         }
 
         /// <summary>Always unlocked: what a first run uses (the default loadout's two weapons and its ability).</summary>
@@ -50,7 +58,10 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         private static ChallengeDefinition Ever(string id, string reward, int band, string counter, int target, string text, int minLevel = 0) =>
             new() { Id = id, RewardId = reward, Band = band, Scope = ChallengeScope.Lifetime, Counter = counter, Target = target, MinLevel = minLevel, Text = text };
 
-        public static readonly ChallengeBook Book = new(new[]
+        public static readonly ChallengeBook Book = new(Originals().Concat(Goals()));
+
+        /// <summary>The first 31 challenges (2026-12-13); vr2 goals follow in <see cref="Goals"/> (ArenaChallenges.Goals.cs).</summary>
+        private static ChallengeDefinition[] Originals() => new[]
         {
             // ---- band 0: first runs ----
             Run("spread-60-kills", Reward(ArenaLoadoutWeapon.SpreadShot), 0, Counters.Kills, 60, "Destroy 60 enemies in one run."),
@@ -82,16 +93,16 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             Run("phasedash-flawless-8-v4", Reward(ArenaLoadoutAbility.PhaseDash), 2, Counters.FlawlessWave, 8, "Reach wave 8 without taking a hit at VOLTAGE 4+.", 4),
             Ever("missiles-10-bosses-v4", Reward(ArenaLoadoutAbility.MissileBarrage), 2, Counters.Bosses, 10, "Defeat 10 bosses at VOLTAGE 4+ across your runs.", 4),
             Run("echo-40-unhit-v3", Reward(ArenaShip.Echo), 2, Counters.UnhitKills, 40, "Destroy 40 enemies in a row without taking a hit at VOLTAGE 3+.", 3),
-            Run("anchor-hard-boss", Reward(ArenaShip.Anchor), 2, Counters.HardBosses, 1, "Defeat a HARD MODE boss (wave 30+, or any boss at VOLTAGE 5+)."),
+            Run("anchor-hard-boss", Reward(ArenaShip.Anchor), 2, Counters.HardBosses, 1, "Defeat a HARD MODE boss (after the first loop, or any boss at VOLTAGE 5+)."),
             Run("tether-25-rewrites-v4", Reward(ArenaShip.Tether), 2, Counters.Rewrites, 25, "REWRITE 25 enemies in one run at VOLTAGE 4+.", 4),
             Run("prism-40-allied-kills-v3", Reward(ArenaShip.Prism), 2, ArenaShipTuning.PrismChallengeCounter, 40, "Destroy 40 enemies in one run while 3 REWRITE allies are alive, at VOLTAGE 3+.", 3),
 
             // ---- Arcade modes (ArenaModes: reward ids "mode.<Mode>") ----
             Run("mode-boss-rush-2-bosses", "mode.BossRush", 1, Counters.Bosses, 2, "Defeat two bosses in one run (the wave 10 boss)."),
             Run("mode-blitz-wave-15", "mode.Blitz", 1, Counters.Wave, 15, "Reach wave 15."),
-        });
+        };
 
-        public static readonly string[] BandNames = { "FIRST RUNS", "VOLTAGE 1-3", "VOLTAGE 4+" };
+        public static readonly string[] BandNames = { "FIRST RUNS", "VOLTAGE 1-3", "VOLTAGE 4+", "SECTORS", "EVENTS AND ELITES", "BOSSES" };
 
         public static ChallengeDefinition For(ArenaLoadoutWeapon weapon) => Book.ForReward(Reward(weapon));
         public static ChallengeDefinition For(ArenaLoadoutAbility ability) => Book.ForReward(Reward(ability));
@@ -114,6 +125,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>The reward's display name ("PIERCER", "NEEDLE").</summary>
         public static string RewardName(string rewardId)
         {
+            if (IsCoreReward(rewardId)) return $"+{CoreOf(rewardId)} CORE";
             if (!TryDecode(rewardId, out var weapon, out var ability, out var ship)) return rewardId?.ToUpperInvariant() ?? "";
             if (weapon.HasValue) return ArenaLoadouts.Weapon(weapon.Value).Name;
             if (ability.HasValue) return ArenaLoadouts.Ability(ability.Value).Name;
@@ -121,7 +133,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         }
 
         /// <summary>"WEAPON" / "ABILITY" / "SHIP".</summary>
-        public static string RewardKind(string rewardId) =>
+        public static string RewardKind(string rewardId) => IsCoreReward(rewardId) ? "CORE" :
             TryDecode(rewardId, out var weapon, out var ability, out _) ? weapon.HasValue ? "WEAPON" : ability.HasValue ? "ABILITY" : "SHIP" : "";
 
         /// <summary>Every weapon/ability reward (the migration grants all of them to an old save).</summary>

@@ -166,6 +166,9 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
             [ArenaEnemyRole.Sweeper] = ("Edge pairs joined by a beam across the arena. Kill either end to break it.", "Wait for the beam to fade in, then cut one end."),
         };
 
+        /// <summary>vr2: the Codex summary and tip of an enemy (the NEW CONTACT card shows the tip).</summary>
+        internal static (string Summary, string Tip) EnemyLines(ArenaEnemyRole role) => EnemyText.TryGetValue(role, out var text) ? text : ("", "");
+
         /// <summary>What kind of threat a recipe makes, read from the components it adds.</summary>
         internal static string EnemyKind(ArenaEnemyRole role)
         {

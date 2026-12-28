@@ -93,6 +93,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 watch.Health = stats.Health;
             }
 
+            // vr2 pacing counters: runs played and seconds flown (the pacing table reads them).
+            if (!watch.RunCounted) { watch.RunCounted = true; Add(ArenaChallenges.Counters.Runs); }
+            if (alive && !run.IsGameOver && deltaTime > 0f)
+            {
+                watch.Seconds += deltaTime;
+                if (watch.Seconds >= 1f) { int whole = (int)watch.Seconds; watch.Seconds -= whole; Add(ArenaChallenges.Counters.Seconds, whole); }
+            }
+
             int kills = run.Kills - watch.Kills;
             if (kills > 0)
             {
@@ -110,6 +118,13 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 watch.Wave = run.Wave;
                 Max(ArenaChallenges.Counters.Wave, run.Wave);
                 if (!watch.HitThisRun) Max(ArenaChallenges.Counters.FlawlessWave, run.Wave);
+                // vr2 sectors: the sector reached, and a sector seen through to its last wave.
+                if (ArenaSectorSystem.SectorsOn(world))
+                {
+                    int sector = ArenaSectors.IndexForWave(run.Wave);
+                    Max(ArenaChallenges.Counters.Sector, sector + 1);
+                    if (sector > 0 && run.Wave % ArenaSectors.WavesPerSector == 0) Add(ArenaChallenges.Counters.SectorCleared(ArenaSectors.Definition(sector).Id));
+                }
                 if (counting && run.Wave > 1) ArenaChallengeProgress.Persist();
             }
 
@@ -160,6 +175,19 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             watch.BossUp = bossUp;
         }
 
+        /// <summary>
+        /// vr2: another system reports a counter (an event got through, an elite destroyed). Counts only where challenges
+        /// count (ranked ARCADE / DAILY run, not Story or the sandbox).
+        /// </summary>
+        internal static void Report(World world, string counter, int amount = 1, bool highWater = false)
+        {
+            if (ArenaStorySystem.IsInStoryRun(world) || ArenaVoltageRun.IsUnranked(world) || !ArenaModeRun.Current(world).CountsChallenges || ArenaModeRun.IsPractice(world)) return;
+            var run = CurrentRun(world);
+            if (run == null) return;
+            if (highWater) ChallengeTracker.Max(ArenaChallengeProgress.Data, run, counter, amount);
+            else ChallengeTracker.Add(ArenaChallengeProgress.Data, run, counter, amount);
+        }
+
         /// <summary>Completes whatever is reached: unlock, log, toast, save.</summary>
         internal static void Check(World world, ChallengeRun challengeRun)
         {
@@ -168,7 +196,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var challenge in done)
             {
                 if (ArenaChallenges.TryDecode(challenge.RewardId, out _, out _, out var ship) && ship.HasValue) ArenaShipProgress.Unlock(ship.Value);
-                Console.WriteLine($"[challenge] completed {challenge.Id}: {ArenaModes.RewardName(challenge.RewardId)} unlocked");
+                int core = ArenaChallenges.CoreOf(challenge.RewardId);
+                if (core > 0) lock (ArenaChallengeProgress.Data) ArenaChallengeProgress.Data.PendingCore += core; // paid at the next ranked game over
+                Console.WriteLine($"[challenge] completed {challenge.Id}: {ArenaModes.RewardName(challenge.RewardId)}{(core > 0 ? "" : " unlocked")}");
                 EnqueueToast(world, challenge.Id);
             }
             if (!VectorAudioService.PlayJingle(JingleKind.Unlock)) VectorAudioService.PlayUpgrade(); // round 1: unlock jingle
@@ -178,8 +208,18 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         internal static void EnqueueToast(World world, string challengeId)
         {
             var queue = Toast(world);
+            if (IsCoreGoal(challengeId)) { queue.Pending.Enqueue(challengeId); return; }
+            // vr2: an unlock goes ahead of CORE goal toasts (one showing goes back in line after it).
+            var rest = queue.Pending.ToList();
+            queue.Pending.Clear();
+            var goals = rest.Where(IsCoreGoal).ToList();
+            foreach (var id in rest.Where(id => !IsCoreGoal(id))) queue.Pending.Enqueue(id);
             queue.Pending.Enqueue(challengeId);
+            if (queue.Current != null && IsCoreGoal(queue.Current)) { goals.Insert(0, queue.Current); queue.Current = null; queue.Time = 0f; }
+            foreach (var id in goals) queue.Pending.Enqueue(id);
         }
+
+        private static bool IsCoreGoal(string challengeId) => ArenaChallenges.IsCoreReward(ArenaChallenges.Book.Get(challengeId)?.RewardId);
 
         private static ArenaChallengeToastQueue Toast(World world)
         {
@@ -210,8 +250,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 card.Visible = showing && challenge != null;
                 if (challenge != null)
                 {
-                    card.Kicker = "CHALLENGE COMPLETE";
-                    card.Title = ArenaModes.RewardName(challenge.RewardId) + " UNLOCKED";
+                    bool goal = ArenaChallenges.IsCoreReward(challenge.RewardId);
+                    card.Kicker = goal ? "GOAL COMPLETE" : "CHALLENGE COMPLETE";
+                    card.Title = ArenaModes.RewardName(challenge.RewardId) + (goal ? "" : " UNLOCKED");
                     card.Subtitle = challenge.Text;
                     card.Accent = ArenaMetaSystem.RewardColor(challenge.RewardId);
                     card.Alpha = ToastAlpha(queue.Time);

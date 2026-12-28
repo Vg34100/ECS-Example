@@ -82,6 +82,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     VectorCodex.Prepare(meta, StoryProgress.Save);
                     ArenaShipProgress.Prepare(StoryProgress.Save, StoryProgress.Campaign); // ships for missions cleared before ships existed
                     ArenaChallengeProgress.Prepare(meta); // Arcade challenges (vector_challenges.json): an old save keeps every weapon/ability
+                    ArenaPacingProgress.Prepare(meta); // vr2 unlock pacing (vector_pacing.json): an old save keeps every enemy type
                     ArenaLeaderboards.Prepare(meta.BestScore); // local leaderboards (vector_leaderboards.json): old bests copied in once
                     ArenaAchievementProgress.Prepare(); // achievements (vector_achievements.json): what older saves prove, unlocked silently
                     StoryMedalRewards.ApplyEarned(); // medal rewards (vector_medals.json): the ship / route a medal total has reached
