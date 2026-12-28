@@ -99,6 +99,14 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     else _captureSlot = -1;
                     if (capturing) { command = default; mouseClick = false; }
                     int selectionBefore = meta.MenuSelection;
+                    if (meta.FrontEndScreen == RouteMapScreen && !capturing)
+                    {
+                        // Round 2 ROUTE MAP: its own input (nodes, act pages, list key); the generic menu code below is skipped.
+                        UpdateRouteMap(world, ref meta, command, menuPointer, mouse.Position != _previousMouse.Position, mouseClick);
+                        cursor.Index = 0; cursor.Count = 1;
+                        world.AddComponent(entity, cursor);
+                        goto MenusHandled;
+                    }
 
                     if (meta.FrontEndScreen == 16)
                     {
@@ -184,7 +192,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                             world.AddComponent(entity, meta); // write back before skipping the rest: without it the run stayed under the home screen
                             continue;
                         }
-                        if (meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen)
+                        if (meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen && BackFromMissionList(world, ref meta)) { }
+                        else if (meta.FrontEndScreen == ArenaStorySystem.MissionSelectScreen)
                         {
                             ArenaStorySystem.ReturnToHome(world);
                             ResetMenuScreens(ref meta);
@@ -462,6 +471,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         ArenaMetaModules.Count;
                     world.AddComponent(entity, cursor);
                 }
+                MenusHandled:
                 // The sandbox never pays: a run that used it is unranked to the end (its game over used to pay CORE and set BEST).
                 if (ArenaSandboxTools.IsActive(world)) ArenaVoltageRun.MarkUnranked(world);
                 SettleFinishedRun(world, ref meta);

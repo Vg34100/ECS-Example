@@ -167,7 +167,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             else if (selection == 2)
             {
                 state.Paused = false;
-                // Quitting a Story mission goes back to the mission select, not all the way home.
+                // Quitting a Story mission goes back to the route map, not all the way home.
                 bool story = ArenaStorySystem.IsInStoryRun(world);
                 if (story) ArenaStorySystem.LeaveMission(world);
                 else ArenaRestartSystem.RequestMainMenu(); // a fresh world: the abandoned run must not resume on LAUNCH
@@ -175,7 +175,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 {
                     var meta = world.GetComponent<ArenaMetaProgressionComponent>(metaEntity);
                     meta.HomeOpen = true;
-                    if (story) ArenaMetaSystem.ShowStoryScreen(ref meta, ArenaStorySystem.MissionSelectScreen);
+                    if (story) ArenaMetaSystem.ShowRouteMap(world, ref meta); // round 2: the route map is the Story front door
                     else { meta.FrontEndScreen = 0; meta.MenuSelection = 0; }
                     world.AddComponent(metaEntity, meta);
                 }

@@ -287,7 +287,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// cluster, is the TETHER unit: rewriting it unlocks the TETHER ship (optional, it cannot be shot down). Once every
     /// cluster is handled the Insect drops in. Radio ids: cluster-1, cluster-2, clusters-down, insect, taught, tether.
     /// </summary>
-    public sealed class HiveMission : StoryMissionScript
+    public sealed partial class HiveMission : StoryMissionScript
     {
         public const int ClusterKind = 12;
         public const float ClusterHealth = 150f, InsectDelay = 3f;
@@ -443,7 +443,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// ring, dashed tether), one hit breaks it. The ally cap is 5 here only (StoryMission.RewriteAllyCap).
     /// Radio ids: relay-1, relay-2, relay-3, relay-low, caster, taken-back, broken.
     /// </summary>
-    public sealed class LastRelayMission : StoryMissionScript
+    public sealed partial class LastRelayMission : StoryMissionScript
     {
         public static readonly Vector2[] Relays = { new(650, 1200), new(1750, 1200), new(1200, 420) };
         public static readonly string[] RelayNames = { "A", "B", "C" };
@@ -522,6 +522,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 world.AddComponent(relay, new ArenaVisualComponent(new Vector2(24), new Color(117, 225, 244), Color.Black, 2f, ArenaGlyphType.Diamond));
                 world.AddComponent(relay, new ArenaVisualMotionComponent(ArenaVisualMotionMode.Pulse, pulseAmount: .14f, pulseFrequency: 1.7f));
             }
+            BuildGhostRing(world, c); // route map: the relay that is not on NOVA's map (SecretRules.cs)
         }
 
         public override void Start(World world, ref ArenaStoryComponent story, StoryMission mission) => story.SpawnTimer = 3f;
@@ -834,7 +835,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// its reach resets the channel (like ECHO). Only the finished channel completes the mission: the Chorus is taken back.
     /// Radio ids: fragments, phase-2, phase-3, pinned.
     /// </summary>
-    public sealed class ChorusMission : StoryMissionScript
+    public sealed partial class ChorusMission : StoryMissionScript
     {
         public static readonly Rectangle Hall = new(24, 24, 1752, 1152);
         /// <summary>SPLIT: plain shapes the Chorus calls in (hostile, rewritable) while fewer than this are out.</summary>

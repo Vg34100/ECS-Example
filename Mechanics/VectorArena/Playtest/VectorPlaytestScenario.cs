@@ -71,7 +71,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// contact footage: show the NEW CONTACT card for this role after 2 s (contact:Sweeper)
     /// Names are case-insensitive. Unknown names are logged and skipped.
     /// </summary>
-    public sealed class VectorPlaytestScenario
+    public sealed partial class VectorPlaytestScenario
     {
         private readonly List<ArenaEnemyRole> _spawns = new List<ArenaEnemyRole>();
         private bool _maxPool;
@@ -239,7 +239,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     case "pacing": scenario._freshPacing = string.Equals(value, "fresh", StringComparison.OrdinalIgnoreCase); break;
                     case "contact": if (TryEnum(value, out ArenaEnemyRole contact)) scenario._contact = contact; else scenario._problems.Add($"unknown role {value}"); break;
                     case "timer": scenario._timer = Math.Max(.1f, float.Parse(value, CultureInfo.InvariantCulture)); break;
-                    default: scenario._problems.Add($"unknown scenario key {key}"); break;
+                    default: if (!scenario.ParseRouteKey(key.ToLowerInvariant(), value)) scenario._problems.Add($"unknown scenario key {key}"); break;
                 }
             }
             return scenario;

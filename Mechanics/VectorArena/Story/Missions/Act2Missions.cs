@@ -36,7 +36,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// captured NEEDLE scout waits by beacon 3: rewriting it unlocks the NEEDLE ship (optional; the objective is the
     /// beacons). Radio ids: beacon-1..beacon-3, beacons-done, rewrite-light, needle.
     /// </summary>
-    public sealed class DarkSectorMission : StoryMissionScript
+    public sealed partial class DarkSectorMission : StoryMissionScript
     {
         public static readonly Vector2 ExitPoint = new(2470, 800);
         public static readonly Vector2[] Beacons = { new(520, 300), new(1250, 1250), new(1950, 330), new(2250, 1250) };
@@ -382,7 +382,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     /// it for <see cref="ArenaRewriteTuning.EchoFinishSeconds"/>. Letting go or drifting out of reach resets the channel.
     /// The finish frees ECHO (it leaves in a cyan burst, no kill) and unlocks the ECHO ship. Radio ids: boss-50, pinned.
     /// </summary>
-    public sealed class EchoMission : StoryMissionScript
+    public sealed partial class EchoMission : StoryMissionScript
     {
         public const float EchoHealth = 320f;
         public const string EchoName = "ECHO // UNIT 01";

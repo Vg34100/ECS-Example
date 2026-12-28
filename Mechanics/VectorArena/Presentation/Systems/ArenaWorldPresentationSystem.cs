@@ -494,6 +494,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             // Uplink Zones: broadcast rings with live capture progress fill
             foreach (var uplinkEntity in world.Query<UplinkZoneComponent, PositionComponent>())
             {
+                if (world.HasComponent<Story.StoryFaintZoneComponent>(uplinkEntity)) continue; // route map: drawn faint by ArenaRouteFxSystem
                 var uplink = world.GetComponent<UplinkZoneComponent>(uplinkEntity);
                 Vector2 center = world.GetComponent<PositionComponent>(uplinkEntity).Value + new Vector2(15f, 15f);
                 Color ringColor = uplink.IsCaptured ? new Color(255, 235, 120, 225) : new Color(116, 232, 244, 185);

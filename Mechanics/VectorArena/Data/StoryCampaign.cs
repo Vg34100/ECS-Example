@@ -79,6 +79,24 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public string Detail { get; init; }
     }
 
+    /// <summary>
+    /// A mission's hidden objective (route map, round 2): meeting it and clearing the mission opens a secret path
+    /// (<see cref="Opens"/>). The rule lives in the mission script (<see cref="StoryMissionScript.TrackSecret"/>);
+    /// the words live here. <see cref="Id"/> is a save key (VectorStorySaveData.Discovered / SeenNear): never rename.
+    /// </summary>
+    public sealed class StorySecret
+    {
+        public string Id { get; init; }
+        /// <summary>The mission the secret path leads to.</summary>
+        public string Opens { get; init; }
+        /// <summary>Objective panel label once the player has been near it ("DEBRIS CORES"); empty = no line.</summary>
+        public string Label { get; init; } = string.Empty;
+        /// <summary>Radio the first time ever the player gets near it (the route map then shows a dotted path).</summary>
+        public StoryLine[] Hint { get; init; } = Array.Empty<StoryLine>();
+        /// <summary>Radio when it is earned (ROUTE OPEN).</summary>
+        public StoryLine[] Open { get; init; } = Array.Empty<StoryLine>();
+    }
+
     /// <summary>Respawn point inside a mission: entering <see cref="Area"/> moves the respawn to <see cref="Respawn"/>.</summary>
     public sealed class StoryCheckpoint
     {
@@ -149,6 +167,11 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         /// <summary>Arena builder and rules (Story/Missions).</summary>
         public StoryMissionScript Script { get; init; }
 
+        /// <summary>Hidden objective that opens a secret route (null = none).</summary>
+        public StorySecret Secret { get; init; }
+        /// <summary>Short line for the route map's panel when the mission is not unlocked yet but hinted.</summary>
+        public string MapHint { get; init; } = string.Empty;
+
         public bool HasRoutes => Routes != null && Routes.Length > 0;
         public string BriefingFor(int route) => Pick(BriefingByRoute, route) ?? Briefing;
         public string ObjectiveFor(int route) => Pick(ObjectiveByRoute, route) ?? Objective;
@@ -190,6 +213,39 @@ namespace ECS_Base.Mechanics.VectorArena.Data
 
         public string EndingTitle { get; init; } = "THE END";
         public string EndingLine { get; init; } = string.Empty;
+        /// <summary>After the final act when the true route is open: one card before the true-ending mission.</summary>
+        public string DeeperTitle { get; init; } = string.Empty;
+        public string DeeperLine { get; init; } = string.Empty;
+        /// <summary>The true ending (the last mission off the main line, e.g. THE KEY).</summary>
+        public string TrueEndingTitle { get; init; } = string.Empty;
+        public string TrueEndingLine { get; init; } = string.Empty;
+        public string[] TrueCredits { get; init; }
+        /// <summary>
+        /// Route graph (Star Fox style map). Null = the missions in order, one after another (tests' small campaigns).
+        /// Nodes must be the mission ids.
+        /// </summary>
+        public ECS_Base.Mechanics.Campaign.Data.RouteGraph Routes { get; init; }
+        private ECS_Base.Mechanics.Campaign.Data.RouteGraph _linear;
+        /// <summary><see cref="Routes"/>, or a straight line through <see cref="Missions"/>.</summary>
+        public ECS_Base.Mechanics.Campaign.Data.RouteGraph Graph => Routes ?? (_linear ??= LinearGraph());
+
+        private ECS_Base.Mechanics.Campaign.Data.RouteGraph LinearGraph()
+        {
+            var nodes = new List<ECS_Base.Mechanics.Campaign.Data.RouteNode>();
+            var edges = new List<ECS_Base.Mechanics.Campaign.Data.RouteEdge>();
+            for (int i = 0; i < Missions.Length; i++)
+            {
+                int column = i - Math.Max(0, FirstIndexOfAct(Missions[i].Act));
+                nodes.Add(new ECS_Base.Mechanics.Campaign.Data.RouteNode { Id = Missions[i].Id, Group = Missions[i].Act, Column = column, Row = 0 });
+                if (i > 0) edges.Add(new ECS_Base.Mechanics.Campaign.Data.RouteEdge { From = Missions[i - 1].Id, To = Missions[i].Id });
+            }
+            return new ECS_Base.Mechanics.Campaign.Data.RouteGraph(nodes, edges);
+        }
+
+        /// <summary>The mission with this id (null if none).</summary>
+        public StoryMission ById(string id) { int i = IndexOf(id); return i >= 0 ? Missions[i] : null; }
+        /// <summary>Off the main line (reached by a secret path).</summary>
+        public bool IsSecretPath(int index) => IsValidIndex(index) && (Graph.Node(Missions[index].Id)?.Secret ?? false);
         public string CreditsTitle { get; init; } = "CREDITS";
         public string[] Credits { get; init; } = Array.Empty<string>();
         public string ToBeContinuedTitle { get; init; } = "TO BE CONTINUED";
@@ -207,9 +263,37 @@ namespace ECS_Base.Mechanics.VectorArena.Data
         public int FirstIndexOfAct(int act) => Array.FindIndex(Missions, m => m.Act == act);
         public int LastIndexOfAct(int act) => Array.FindLastIndex(Missions, m => m.Act == act);
         public bool IsFirstOfAct(int index) => IsValidIndex(index) && FirstIndexOfAct(Missions[index].Act) == index;
-        public bool IsLastOfAct(int index) => IsValidIndex(index) && LastIndexOfAct(Missions[index].Act) == index;
+        /// <summary>
+        /// The act ends after this mission: on the main line (plain edges) nothing follows it in the same act. With a
+        /// route graph the last mission in the array is no longer the act's end (secret missions are appended).
+        /// </summary>
+        public bool IsLastOfAct(int index)
+        {
+            if (!IsValidIndex(index)) return false;
+            if (Routes == null) return LastIndexOfAct(Missions[index].Act) == index;
+            string next = Graph.Next(Missions[index].Id, _ => false, preferSecret: false);
+            return next == null || ById(next)?.Act != Missions[index].Act;
+        }
+        /// <summary>The last mission of the act on the main line (the act's boss), or -1.</summary>
+        public int MainEndOfAct(int act)
+        {
+            for (int i = 0; i < Missions.Length; i++) if (Missions[i].Act == act && !IsSecretPath(i) && IsLastOfAct(i)) return i;
+            return LastIndexOfAct(act);
+        }
         /// <summary>Mission number shown to the player (01, 02 ... across all acts).</summary>
         public static string Number(int index) => (index + 1).ToString("00");
+
+        /// <summary>
+        /// Mission code shown to the player: "01".."15" on the main line, "S1".."S6" for missions off it (secret paths
+        /// are appended after the main line, so their index is not their place in the story).
+        /// </summary>
+        public string Code(int index)
+        {
+            if (!IsSecretPath(index)) return Number(index);
+            int n = 0;
+            for (int i = 0; i <= index; i++) if (IsSecretPath(i)) n++;
+            return "S" + n;
+        }
 
         public static string Roman(int number) => number switch { 1 => "I", 2 => "II", 3 => "III", 4 => "IV", 5 => "V", 6 => "VI", _ => number.ToString() };
 

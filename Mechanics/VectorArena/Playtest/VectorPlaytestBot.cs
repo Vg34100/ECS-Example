@@ -48,7 +48,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     /// of Arcade, then opens the Codex over the run to show what it logged. Screen keys codex-&lt;page&gt; open one page.
     /// Gameplay input goes through the player's bindings (<see cref="VectorControls"/>), and menu clicks through the UI scale.
     /// </summary>
-    public sealed class VectorPlaytestBot : IPlaytestBot
+    public sealed partial class VectorPlaytestBot : IPlaytestBot
     {
         private readonly bool _passive;
         private readonly bool _reckless;
@@ -92,7 +92,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
         private float _tourEntryStart;
 
         private readonly VectorPlaytestScenario _scenario;
-        private readonly int _storyMission = -1;
+        private int _storyMission = -1;
         /// <summary>story-&lt;n&gt;-assault / -rescue: the route to launch with (-1 = the saved one).</summary>
         private readonly int _storyRoute = -1;
         private readonly bool _storySelect;
@@ -115,6 +115,8 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _recordsSample = lower == "records-sample";
             _tutorial = string.Equals(name, "tutorial", StringComparison.OrdinalIgnoreCase);
             _storySelect = lower == "story-select";
+            _routeMapTour = lower == "routemap" || lower == "trueending";
+            _trueEndingTour = lower == "trueending";
             _screensTour = lower == "screens";
             _codexTour = lower == "codex-tour";
             _codexPlay = lower == "codex-play";
@@ -122,17 +124,18 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             _allTour = lower == "screens-all";
             _sandboxTour = lower == "screens-sandbox";
             if (lower.StartsWith("screen-")) _screenKey = lower.Substring(7);
-            if (!_storySelect && lower.StartsWith("story-"))
+            if (!_storySelect && lower.StartsWith("story-") && lower != "story-select")
             {
                 // story-<n>, optionally story-<n>-assault / story-<n>-rescue (THE FORK's routes).
                 string rest = lower.Substring(6);
                 int cut = rest.IndexOf('-');
                 if (int.TryParse(cut >= 0 ? rest.Substring(0, cut) : rest, out int mission)) _storyMission = Math.Max(0, mission - 1);
-                if (cut >= 0) _storyRoute = rest.Substring(cut + 1) == "rescue" ? 1 : rest.Substring(cut + 1) == "assault" ? 0 : -1;
+                else ParseStoryId(rest); // round 2: story-<mission id>, e.g. story-scrap-field
+                if (cut >= 0 && _storyMission >= 0 && int.TryParse(rest.Substring(0, cut), out _)) _storyRoute = rest.Substring(cut + 1) == "rescue" ? 1 : rest.Substring(cut + 1) == "assault" ? 0 : -1;
             }
         }
 
-        private bool IsStoryBot => _storySelect || _storyMission >= 0;
+        private bool IsStoryBot => _storySelect || _storyMission >= 0 || _routeMapTour;
 
         /// <summary>story-&lt;n&gt;: unlock mission n in the (sandboxed) save and launch it straight from the home screen.</summary>
         private void StartStoryMission(World world, float time)
@@ -141,6 +144,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             int index = Math.Clamp(_storyMission, 0, Math.Max(0, campaign.Count - 1));
             var save = StoryProgress.Save;
             save.FurthestMission = Math.Max(save.FurthestMission, index);
+            OpenForBot(index); // round 2: secret missions open in the sandboxed save
             // The REWRITE handover only plays as a first clear (a replay has REWRITE from the start): film it that way.
             if (campaign[index].RewriteHandover) StoryProgress.Record(save, campaign, index).Completed = false;
             ArenaStorySystem.OpenStory(world);
@@ -155,7 +159,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             }
             ArenaStorySystem.BeginCurrentMission(world, campaign[index].HasRoutes ? _storyRoute : -1);
             _storyStarted = true;
-            Log(world, time, $"story: launched mission {index + 1} {campaign[index].Name}");
+            Log(world, time, $"story: launched mission {campaign.Code(index)} {campaign[index].Name}");
         }
 
         /// <summary>story-select: pre-clear two missions (sandbox), then drive the menus like a player.</summary>
@@ -171,13 +175,14 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 _storyStep++; Log(world, time, "story-select: open story");
             }
             else if (_storyStep >= 1 && _storyStep <= 4 && time > 3f + (_storyStep - 1) * 1.2f) { input.MousePosition = new Vector2(5, 715); input.Tap(Keys.Down); _storyStep++; }
-            else if (_storyStep == 5 && time > 9f) { input.Tap(Keys.Right); _storyStep++; Log(world, time, "story-select: act II page"); }
+            else if (_storyStep == 5 && time > 9f) { input.Tap(Keys.Right); _storyStep++; Log(world, time, "story-select: next node"); }
             else if (_storyStep == 6 && time > 11.5f) { input.Tap(Keys.Left); _storyStep++; }
             else if (_storyStep >= 7 && _storyStep <= 9 && time > 13f + (_storyStep - 7) * .8f) { input.Tap(Keys.Up); _storyStep++; }
             else if (_storyStep == 10 && time > 16.5f)
             {
-                // Click the first row (select + confirm): mission 1 opens with the act intro card.
-                var row = UIMenuGeometry.MissionRow(Screen, 0).Center;
+                // Click the first node of the route map (select + confirm): mission 1 opens with the act intro card.
+                var nodes = StoryRouteView.Nodes(StoryProgress.Save, StoryProgress.Campaign, 1);
+                var row = StoryRouteView.NodeRect(nodes[0], StoryRouteView.MaxColumn(nodes)).Center;
                 ClickMenu(input, row.X, row.Y);
                 _storyStep++; Log(world, time, "story-select: mission 1 (act intro card)");
             }
@@ -604,6 +609,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 : "playing";
             if (state != _lastState) { Log(world, time, $"state: {state}"); _lastState = state; _offerStep = 0; }
             foreach (var line in _scenario.ApplyEarly()) Log(world, time, line);
+            foreach (var line in _scenario.ApplyRoutes(world)) Log(world, time, line);
             WarpToBoss(world, state, time);
             if ((_tutorial || _scenario.QueueTutorial) && !_tutorialQueued) { ArenaTutorial.RequestReplay(); _tutorialQueued = true; Log(world, time, "tutorial queued"); }
 
@@ -643,6 +649,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             {
                 if (SingleScreen(world, state, time, input)) return;
             }
+            if (_routeMapTour) { RouteMapTour(world, time, input); return; }
             if (_storySelect && _storyStep < 14) { if (state != "playing") { StorySelectTour(world, time, input); return; } }
             if (_storyMission >= 0 && !_storyStarted)
             {
@@ -1086,6 +1093,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
             foreach (var e in world.Query<ArenaWormSegmentComponent>().ToList()) Consider(e, 420f);
             if (best != null) return best;
             foreach (var e in world.Query<ArenaStoryGateGuardComponent>().ToList()) Consider(e, 700f);
+            foreach (var e in world.Query<StoryWardenComponent>().ToList()) Consider(e, 1400f); // round 2 THE QUIET
             foreach (var e in ECS_Base.Mechanics.Conversion.Data.ObjectRewrite.Rewritable(world).ToList())
                 if (!world.HasComponent<ArenaBrainGhostComponent>(e) || _rejected.Count > 0) Consider(e, 900f);
             if (best != null && _rejected.Contains(best.Id)) best = null;
@@ -1140,6 +1148,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 goal = c + (ahead.LengthSquared() > 1f ? Vector2.Normalize(ahead) * 90f : Vector2.Zero);
                 return true;
             }
+            // Round 2 SPLIT SIGNAL: the nearest half that nobody holds yet (an ally near us takes ours over).
+            foreach (var ring in world.Query<StorySplitRingComponent, PositionComponent>())
+            {
+                var half = world.GetComponent<StorySplitRingComponent>(ring);
+                if (half.Locked || half.HolderId >= 0) continue;
+                Vector2 c = world.GetComponent<PositionComponent>(ring).Value + new Vector2(12f);
+                float d = Vector2.Distance(c, self);
+                if (d < best) { best = d; goal = c; }
+            }
+            if (best < float.MaxValue) return true;
             // REWRITE objectives first: a caged captive or M1's waiting Chaser (walk up to it; never shoot it).
             if (ArenaRewrite.IsOn(world))
                 foreach (var held in world.Query<ArenaHeldShapeComponent, ArenaEnemyComponent, PositionComponent>())
