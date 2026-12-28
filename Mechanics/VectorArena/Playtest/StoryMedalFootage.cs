@@ -40,9 +40,18 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 var reward = StoryMedalRewards.Get(StoryMedalRewards.ExpertId);
                 medals = Math.Max(medals, reward.Medals);
             }
+            // color:<id> (the flown ship) or color:Vector@mint+Needle@dawn (per ship)
+            var picks = new List<(ArenaShip ship, string color)>();
             if (color != null)
+                foreach (string entry in color.Split('+', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string[] bits = entry.Split('@');
+                    if (bits.Length == 2 && Enum.TryParse(bits[0], true, out ArenaShip named)) picks.Add((named, bits[1]));
+                    else picks.Add((ship ?? ArenaShipProgress.Selected, bits[0]));
+                }
+            foreach (var pick in picks)
             {
-                var reward = StoryMedalRewards.Track.FirstOrDefault(r => r.ColorId == color);
+                var reward = StoryMedalRewards.Track.FirstOrDefault(r => r.ColorId == ArenaShipColors.Get(pick.color).Id);
                 if (reward != null) medals = Math.Max(medals, reward.Medals);
             }
             if (medals >= 0)
@@ -54,19 +63,28 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                     int give = Math.Clamp(left, 0, StoryMedals.PerMission);
                     record.Medals = give >= 3 ? 7 : give == 2 ? 3 : give == 1 ? 1 : 0;
                     if (give > 0) record.BestScore = Math.Max(record.BestScore, StoryMedals.RowFor(mission).ParScore + 150 * give);
+                    if (give > 0) // a mission with medals was played: open it on the medal list too
+                    {
+                        int index = campaign.IndexOf(mission.Id);
+                        StoryProgress.Record(StoryProgress.Save, campaign, index).Completed = true;
+                        StoryProgress.Save.FurthestMission = Math.Max(StoryProgress.Save.FurthestMission, index + 1);
+                    }
                     left -= give;
                 }
+                StoryProgress.Persist();
                 yield return $"scenario medals {StoryMedals.Total()}";
             }
             if (expert) { data.Expert = true; yield return "scenario EXPERT MODE on"; }
-            if (color != null)
+            foreach (var pick in picks)
             {
-                var target = ship ?? ArenaShipProgress.Selected;
-                data.Colors[target.ToString()] = ArenaShipColors.Get(color).Id;
-                yield return $"scenario hull color {ArenaShipColors.Get(color).Name} on {target}";
+                data.Colors[pick.ship.ToString()] = ArenaShipColors.Get(pick.color).Id;
+                yield return $"scenario hull color {ArenaShipColors.Get(pick.color).Name} on {pick.ship}";
             }
             StoryMedalProgress.Persist();
             StoryMedalRewards.ApplyEarned();
+            // Footage only: what the seeded progress proves unlocks silently (no achievement toasts over the clip).
+            ArenaAchievementProgress.Data.CaughtUp = false;
+            ArenaAchievementProgress.Prepare();
         }
     }
 }

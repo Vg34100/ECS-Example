@@ -160,6 +160,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ArenaCritFeedbackSystem());
             Add(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
             Add(new ArenaCombatSystem(statsSystem, arena));
+            Add(new ArenaHaloSystem());
             Add(new ECS_Base.Mechanics.Graze.Systems.GrazeSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.CanGraze,
                 ArenaFeatures.OnGraze, (w, player) => ArenaFeatures.OnMeterFull(w, player, statsSystem), ArenaFeatures.IsPhasing));
             Add(new ArenaStyleChainSystem());

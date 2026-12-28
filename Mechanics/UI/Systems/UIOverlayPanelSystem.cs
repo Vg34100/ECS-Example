@@ -1966,7 +1966,7 @@ namespace ECS_Base.Mechanics.UI.Systems
                 float labelY = twoLines ? cell.Y + cellH / 2f - 17 : cell.Center.Y - 9;
                 DrawText(spriteBatch, font, label, new Vector2(textX, labelY), shown && state != 0 ? Color.White : new Color(150, 158, 176), .82f);
                 if (!string.IsNullOrEmpty(status))
-                    DrawText(spriteBatch, font, status, new Vector2(cell.Right - 8, labelY + 2), color, .66f, TextAlignment.Right);
+                    DrawText(spriteBatch, font, status, new Vector2(cell.Right - 8, twoLines ? cell.Y + 5 : labelY + 2), color, .66f, TextAlignment.Right); // top corner: never on the label
                 string rule = menu.ResultMedalRules != null && i < menu.ResultMedalRules.Length ? menu.ResultMedalRules[i] : null;
                 if (twoLines && !string.IsNullOrEmpty(rule))
                     DrawText(spriteBatch, font, rule, new Vector2(textX, labelY + 19), SettingsMuted, .66f);

@@ -212,6 +212,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaCritFeedbackSystem());
             systemManager.AddSystem(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
+            systemManager.AddSystem(new ArenaHaloSystem()); // round 2: HALO allies that covered a hit break here
             // GRAZE: after ArenaCombatSystem, so shots that hit this frame are gone and never count.
             systemManager.AddSystem(new ECS_Base.Mechanics.Graze.Systems.GrazeSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.CanGraze,
                 ArenaFeatures.OnGraze, (w, player) => ArenaFeatures.OnMeterFull(w, player, statsSystem), ArenaFeatures.IsPhasing));

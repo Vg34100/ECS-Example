@@ -10,7 +10,10 @@ the true-ending route.
 - `StoryMedals.Total`, `StoryMedals.TotalForAct(act)`, `StoryMedalRewards.IsEarned(id)`, `StoryExpert.IsUnlocked`,
   `StoryExpert.Selected` / `StoryExpert.Toggle()` (the route map can show the toggle the same way mission select does).
 - True-ending route: `StoryMedalRewards.RouteUnlocker` (an `IStoryRouteUnlocker`). Until vr2-routes' `StoryRoutes` is
-  merged it is a no-op that remembers the id; after the merge one line wires it to `StoryRoutes.Unlock(id)`.
+  merged it is a `PendingRouteUnlocker` that remembers the id; after the merge one line wires it to
+  `StoryRoutes.Unlock(id)`. The id is `StoryMedalRewards.TrueEndingRoute` = `"the-key"` (= `StoryRoutes.TrueEndingId`).
+- The six route missions from docs/vector-r2-vr2-routes.md already have rows (par 0 = worked out from the mission's own
+  par time when it is registered).
 
 ## Medal rules (data: `Data/StoryMedals.cs`, one row per mission id)
 - SCORE: the mission's Story score >= its par score. Story score (new, shown on the debrief):
@@ -29,7 +32,7 @@ the true-ending route.
 
 ## EXPERT MODE (after the ending)
 - Unlocked by the medal track (needs the campaign complete too). Toggled on mission select (Q / LB) and kept in
-  vector_medals.json; the briefing and HUD title say EXPERT.
+  vector_medals.json; the mission title card and the objective panel say EXPERT.
 - Remix layer, applied by one hook line in `ArenaStorySystem.BeginCurrentMission` (`StoryExpert.OnMissionBegin`) and a
   system that watches spawns (`Systems/StoryExpertSystem`): every Nth plain hostile becomes an ELITE (x2 health,
   bigger, gold rim), every Mth brings a REINFORCEMENT of a harder role from the act's table, bosses spawned through
@@ -83,3 +86,9 @@ masks and scores (normal and Expert), Expert toggle, hull color per ship, reward
 - `ArenaBossSystem.SpawnBoss`: `hard |= StoryExpert.BossesHard(world)`.
 - `ArenaRewrite.Release` / `ArenaRewriteCasters` take back: note an ally lost.
 - `ArenaShips.Apply`: hull color. `VectorArenaConfig` / `ArenaSimPipeline`: new systems + the interceptor.
+
+## Footage keys
+Scenario keys (sandboxed saves only): `medals:N` (seed N Story medals in mission order, those missions marked played),
+`expert:on` (campaign finished + EXPERT MODE on, achievements caught up silently), `color:<id>` or
+`color:Vector@mint+Needle@dawn`. Screen keys `medals`, `medals-expert`, `medals-rewards`; `debrief` shows a sample
+medal strip. Stdout lines `[medals] ...`, `[expert] ...`, `[halo] ...` (DevMode).

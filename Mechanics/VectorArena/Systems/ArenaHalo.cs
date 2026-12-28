@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using ECS_Base.Mechanics.Audio;
 using ECS_Base.Mechanics.Core;
@@ -16,6 +17,22 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
     /// and HALO blinks for <see cref="ArenaShipTuning.HaloCoverSeconds"/>. No ally, normal hit. Installed as the
     /// <see cref="StatsSystem.Intercept"/> hook (VectorArenaConfig, the simulator pipeline).
     /// </summary>
+    /// <summary>A HALO ally that took a hit for the ship this frame; <see cref="ArenaHaloSystem"/> breaks it.</summary>
+    public struct ArenaHaloCoverComponent { }
+
+    /// <summary>Breaks the allies that covered a hit (outside any damage loop). Runs right after ArenaCombatSystem.</summary>
+    public sealed class ArenaHaloSystem
+    {
+        public void Update(World world)
+        {
+            foreach (var ally in world.Query<ArenaHaloCoverComponent>().ToList())
+            {
+                world.RemoveComponent<ArenaHaloCoverComponent>(ally);
+                if (world.HasComponent<ArenaRewrittenComponent>(ally)) ArenaRewrite.Release(world, ally, "covered");
+            }
+        }
+    }
+
     public static class ArenaHalo
     {
         public static bool IsOn(World world) => ArenaShips.Is(world, ArenaShip.Halo);
@@ -29,6 +46,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             foreach (var ally in world.Query<ArenaRewrittenComponent>())
             {
                 if (world.TryGetComponent<StatsComponent>(ally, out var stats) && stats.IsDead) continue;
+                if (world.HasComponent<ArenaHaloCoverComponent>(ally)) continue; // already breaking
                 if (world.HasComponent<ArenaStoryCourierComponent>(ally)) continue; // a mission's payload never covers
                 if (ArenaShipTuning.HaloCoverRange > 0f && world.TryGetComponent<PositionComponent>(ally, out var at) &&
                     (at.Value - center).Length() > ArenaShipTuning.HaloCoverRange) continue;
@@ -45,10 +63,11 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (!world.TryGetComponent<ArenaShipComponent>(target, out var ship) || ship.Ship != ArenaShip.Halo) return damage;
             var ally = Cover(world, target);
             if (ally == null) return damage;
-            ArenaRewrite.Release(world, ally, "covered");
+            // Hits land inside other systems' loops (ArenaCombatSystem): mark the ally, ArenaHaloSystem breaks it right after.
+            world.AddComponent(ally, new ArenaHaloCoverComponent());
             InvulnerabilitySystem.Grant(world, target, ArenaShipTuning.HaloCoverSeconds);
             ArenaImpactFeedback.Shake(world, .08f);
-            System.Console.WriteLine("[halo] an ally covered a hit");
+            if (DevMode.Enabled) Console.WriteLine($"[halo] an ally covered a {damage:0.#} damage hit");
             return 0f;
         }
     }

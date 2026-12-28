@@ -44,7 +44,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.ResultMedalAccent = MedalColor(run.Expert);
             menu.ResultScoreLabel = run.Expert ? "EXPERT SCORE" : "STORY SCORE";
             menu.ResultScoreValue = result.Score.ToString("N0");
-            menu.ResultScoreNote = result.NewBest && result.BestBefore > 0 ? $"NEW BEST  PAR {par:N0}" : $"PAR {par:N0}";
+            menu.ResultScoreNote = result.NewBest && result.BestBefore > 0 ? $"RECORD   PAR {par:N0}" : $"PAR {par:N0}";
             menu.ResultMedalLabels = StoryMedals.All.Select(StoryMedals.Name).ToArray();
             menu.ResultMedalShapes = MedalShapes;
             menu.ResultMedalStates = StoryMedals.All.Select(m => (result.New & m) != 0 ? 2 : ((result.Before | result.Earned) & m) != 0 ? 1 : 0).ToArray();
@@ -79,7 +79,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             string[] pages = { "STORY", "EXPERT", "REWARDS" };
             var next = StoryMedalRewards.Next();
             string nextLine = next == null ? "EVERY REWARD EARNED" : $"NEXT  {next.Title} AT {next.Medals}";
-            menu.Kicker = $"{pages[_medalPage]}  ·  {total} MEDALS  ·  {nextLine}";
+            menu.Kicker = $"{pages[_medalPage]}  ·  {total} MEDALS"; // the next reward goes in the footnote: a long kicker ran into the title
             menu.Hints = new[] { UIKeyHints.Vertical("BROWSE"), UIKeyHints.Key("Q / E", "LB / RB", "PAGE"), UIKeyHints.Back() };
             if (_medalPage == MedalPageRewards) { FillRewardRows(ref menu, total); return; }
             bool expert = _medalPage == MedalPageExpert;
@@ -96,9 +96,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 var have = expert ? info.BestExpert : info.Best;
                 int best = expert ? info.BestExpertScore : info.BestScore;
                 int par = expert ? info.ExpertParScore : info.ParScore;
-                string medals = string.Join("  ", StoryMedals.All.Select(x => ((have & x) != 0 ? "" : "-") + StoryMedals.Name(x)));
-                string keep = info.Row.Keep == StoryKeepRule.NoShipLost ? "KEEP = no ship lost" : "KEEP = no ally lost";
-                return $"BEST {(best > 0 ? best.ToString("N0") : "--")}  PAR {par:N0}.  {medals}.  {keep}.";
+                var earned = StoryMedals.All.Where(x => (have & x) != 0).Select(StoryMedals.Name).ToArray();
+                string medals = earned.Length == 0 ? "No medals yet" : "Earned " + string.Join(", ", earned);
+                string keep = info.Row.Keep == StoryKeepRule.NoShipLost ? "KEEP here: no ship lost" : "KEEP: no ally lost";
+                return $"BEST {(best > 0 ? best.ToString("N0") : "none")}, PAR {par:N0}.  {medals}.  {keep}.";
             }).ToArray();
             var color = MedalColor(expert);
             menu.EntryPreviewShapes = missions.Select(_ => UIPreviewShape.Star).ToArray();
@@ -108,10 +109,10 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 return locked(i) ? LockedTint : count >= 3 ? color : count > 0 ? Color.Lerp(color, LockedTint, .45f) : LockedTint;
             }).ToArray();
             menu.EntryBadges = missions.Select((m, i) => locked(i) ? "LOCKED" : (expert ? infos[i].ExpertCount : infos[i].Count) >= 3 ? "ALL 3" : "").ToArray();
-            menu.EntryCurrentRanks = missions.Select((m, i) => expert ? infos[i].ExpertCount : infos[i].Count).ToArray();
+            menu.EntryCurrentRanks = missions.Select((m, i) => locked(i) ? 0 : expert ? infos[i].ExpertCount : infos[i].Count).ToArray();
             menu.EntryMaxRanks = missions.Select(_ => StoryMedals.PerMission).ToArray();
             menu.Footnote = string.Join("  ·  ", campaign.ActNumbers.Select(a => $"ACT {StoryCampaign.Roman(a)}  {StoryMedals.TotalForAct(a, expert)} / {StoryMedals.Possible(a)}"))
-                + (expert ? $"  ·  EXPERT {(StoryExpert.IsUnlocked ? (StoryExpert.Selected ? "ON" : "OFF") : "LOCKED")}" : "");
+                + (expert ? $"  ·  EXPERT {(StoryExpert.IsUnlocked ? (StoryExpert.Selected ? "ON" : "OFF") : "LOCKED")}" : "") + $"  ·  {nextLine}";
         }
 
         private static void FillRewardRows(ref UISelectionMenuComponent menu, int total)
@@ -131,9 +132,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             menu.EntryOutlines = track.Select(r => r.Kind == StoryRewardKind.Ship ? ArenaShips.Get(r.Ship).Outline : null).ToArray();
             menu.EntryPreviewColors = track.Select(r => StoryMedalRewards.IsEarned(r, total) ? StoryMedalRewards.ColorOf(r) : Color.Lerp(StoryMedalRewards.ColorOf(r), LockedTint, .6f)).ToArray();
             menu.EntryBadges = track.Select(r => StoryMedalRewards.IsEarned(r, total) ? "UNLOCKED" : r == next ? "NEXT" : "LOCKED").ToArray();
-            // Progress toward each reward as whole pips (10 at most).
-            menu.EntryCurrentRanks = track.Select(r => (int)Math.Floor(10f * Math.Min(total, r.Medals) / Math.Max(1, r.Medals))).ToArray();
-            menu.EntryMaxRanks = track.Select(_ => 10).ToArray();
+            // Progress toward each reward as five whole pips (ten ran past the row).
+            menu.EntryCurrentRanks = track.Select(r => (int)Math.Floor(5f * Math.Min(total, r.Medals) / Math.Max(1, r.Medals))).ToArray();
+            menu.EntryMaxRanks = track.Select(_ => 5).ToArray();
             int stillNeeded = next == null ? 0 : Math.Max(0, next.Medals - total);
             menu.Footnote = next == null ? $"{total} MEDALS. Every reward is yours."
                 : stillNeeded > 0 ? $"{total} MEDALS. {stillNeeded} more for {next.Title}. Story and EXPERT medals both count."
