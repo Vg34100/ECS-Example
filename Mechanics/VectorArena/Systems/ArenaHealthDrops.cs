@@ -55,7 +55,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             float chance = DropChance(world, enemy, role);
             if (chance <= 0f) return;
             var state = State(world, out var holder);
-            if (state.SinceDrop < ArenaHealthDropTuning.MinSecondsBetweenDrops || Count(world) >= ArenaHealthDropTuning.MaxOnField) return;
+            if (state.SinceDrop < ArenaEndlessScaling.HealthDropGap(world, ArenaVoltageRun.TryGetRun(world, out _, out var dropRun) ? dropRun.Wave : 0) || Count(world) >= ArenaHealthDropTuning.MaxOnField) return;
             if (WorldRandom.Get(world).NextDouble() >= chance) return;
             Spawn(world, center, role.ToString().ToLowerInvariant());
             state = world.GetComponent<ArenaHealthDropStateComponent>(holder);
