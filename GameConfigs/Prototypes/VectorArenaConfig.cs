@@ -158,6 +158,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ProjectileReflectSystem(ArenaReflection.IsDashing, ArenaReflection.HostileShots, ArenaReflection.TurnAround));
             systemManager.AddSystem(new RadialImpulseSystem());
             systemManager.AddSystem(new VortexForceSystem());
+            systemManager.AddSystem(new PullFieldSystem(ArenaEnemyAi.IsSuspended)); // Story SCRAP FIELD magnets (round 2 routes)
             systemManager.AddSystem(new TimedCombatModifierSystem());
             systemManager.AddSystem(new ArenaPrismSystem()); // PRISM: allies are lenses; beams/blasts fan out of them (before they resolve)
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
@@ -262,6 +263,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ArenaBossPresentationSystem(game.GraphicsDevice, cameraSystem));
             systemManager.AddSystem(juicePresentation); // boss wreck, impact frames, footage rumble meter
             systemManager.AddSystem(new ArenaMenuScreenSystem(game.GraphicsDevice));
+            systemManager.AddSystem(new ECS_Base.Mechanics.VectorArena.Presentation.Systems.ArenaRouteMapSystem(game.GraphicsDevice, cameraSystem, game.Content)); // round 2: ROUTE MAP (27), secret banner, faint rings
             systemManager.AddSystem(new ArenaHudSystem());
             systemManager.AddSystem(new ArenaDebugSystem());
             systemManager.AddSystem(new ArenaRestartSystem(game));

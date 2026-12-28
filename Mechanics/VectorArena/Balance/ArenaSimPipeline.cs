@@ -52,7 +52,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
         {
             "InputDeviceTrackerSystem", "ArenaMetaSystem", "ArenaMusicSystem", "ProceduralMusicSystem", "SectorCameraSystem",
             "ArenaCameraSystem", "CameraShakeSystem", "ArenaFeaturePresentationSystem", "ArenaVisualSystem", "ArenaHookPresentationSystem",
-            "ArenaRewritePresentationSystem", "DarknessOverlaySystem", "ArenaBossPresentationSystem", "ArenaMenuScreenSystem",
+            "ArenaRewritePresentationSystem", "DarknessOverlaySystem", "ArenaBossPresentationSystem", "ArenaMenuScreenSystem", "ArenaRouteMapSystem",
             "ArenaHudSystem", "ArenaDebugSystem", "ArenaRestartSystem", "ArenaViewSyncSystem",
             "CameraSystem", "ArenaJingleSystem", "ArenaUiSoundSystem", "ArenaTutorialSystem", // reads and writes the real settings file; simulated pilots never need the tutorial
             "ArenaJuiceSystem", "ArenaJuiceRealtimeSystem", "RumbleSystem", "ArenaJuicePresentationSystem", // feel only (slow motion, impact frames, rumble)
@@ -119,6 +119,7 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             Add(new ProjectileReflectSystem(ArenaReflection.IsDashing, ArenaReflection.HostileShots, ArenaReflection.TurnAround));
             Add(new RadialImpulseSystem());
             Add(new VortexForceSystem());
+            Add(new PullFieldSystem(ArenaEnemyAi.IsSuspended));
             Add(new TimedCombatModifierSystem());
             Add(new ArenaPrismSystem());
             Add(new ArenaRaySystem(statsSystem));

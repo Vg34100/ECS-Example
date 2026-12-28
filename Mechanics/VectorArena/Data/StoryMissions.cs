@@ -54,6 +54,12 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 Briefing = "The route collapses behind you. Fly the trench east: shoot the generator nodes to open the blast gates and time the security lasers.",
                 Objective = "REACH THE EXIT BEACON",
                 Script = new DebrisRunMission(),
+                Secret = new StorySecret
+                {
+                    Id = StoryRouteMap.DebrisCores, Opens = "scrap-field", Label = "DEBRIS CORES",
+                    Hint = new[] { Nova("Old debris cores in the corners. Still warm. Break them all and I can chart the scrap field.") },
+                    Open = new[] { Nova("That's the last core. I have a way through the scrap field. We skip the siege.") },
+                },
                 Sector = new Rectangle(0, 0, 3600, 720), PlayerSpawn = new Vector2(120, 346),
                 Accent = new Color(110, 140, 185), ParSeconds = 100f,
                 Opening = new[] { Nova("The route behind you is collapsing. Don't stop.") },
@@ -174,12 +180,19 @@ namespace ECS_Base.Mechanics.VectorArena.Data
             Title = "VECTOR",
             // Later acts register here, one array each; missions are put in act order, so the order of the arrays does not matter.
             Acts = InActOrder(a => a.Number, Acts, new[] { VectorStoryAct2.Act }, VectorStoryAct3.Acts),
-            Missions = InActOrder(m => m.Act, Missions, VectorStoryAct2.Missions, VectorStoryAct3.Missions),
+            // Round 2: the secret-route missions go after the main line (indices 15-20); play order is the route map.
+            Missions = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(InActOrder(m => m.Act, Missions, VectorStoryAct2.Missions, VectorStoryAct3.Missions), VectorStoryRoutes.Missions)),
+            Routes = StoryRouteMap.Graph,
             PlannedActs = 3,
             EndingTitle = "THE GRID IS LIT",
             EndingLine = "Every relay. Every sector. Every shape home.",
             CreditsTitle = "CREDITS",
             Credits = new[] { "VECTOR", "", "A Game Lab production", "Built with MonoGame", "Music & sound: procedural", "", "Thank you for flying." },
+            DeeperTitle = "THE SEAL",
+            DeeperLine = "Under the Source, something NOVA wrote is still holding a door shut.",
+            TrueEndingTitle = "THE GRID IS OPEN",
+            TrueEndingLine = "Nothing sealed. Nothing silent. Every voice its own.",
+            TrueCredits = new[] { "VECTOR", "", "A Game Lab production", "Built with MonoGame", "Music & sound: procedural", "", "Every route flown.", "Every voice home.", "", "Thank you for flying." },
             ToBeContinuedTitle = "TO BE CONTINUED",
             InDevelopmentLine = "ACT {0} IN DEVELOPMENT",
         };
