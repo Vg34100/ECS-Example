@@ -28,9 +28,16 @@ namespace ECS_Base.Mechanics.AI.Systems
         /// <summary>How far the target may move off the spot's ring (past the keep-range tolerance) before the spot is re-picked.</summary>
         public const float DriftAllowance = 40f;
         /// <summary>Extra cost per other shooter whose spot is this close (bodies x2 + this).</summary>
-        public const float CrowdGap = 36f, CrowdCost = 520f;
+        public const float CrowdGap = 36f, CrowdCost = 800f;
         /// <summary>Keeping the spot you have is worth this much distance (no flip-flopping between equal spots).</summary>
         public const float KeepBonus = 60f;
+        /// <summary>
+        /// A shooter never walks closer to its target than this fraction of the preferred distance, even when the shortest
+        /// route to its spot cuts past the target (in Story the target is often an objective that drains when stood on).
+        /// </summary>
+        public const float KeepOutFactor = .72f;
+        /// <summary>Extra cost for a spot whose straight path from here crosses the keep-out circle (it means walking round).</summary>
+        public const float CrossCost = 260f;
 
         private readonly Func<World, bool> _isSuspended;
         public FiringPositionSystem(Func<World, bool> isSuspended = null) { _isSuspended = isSuspended; }
@@ -130,6 +137,7 @@ namespace ECS_Base.Mechanics.AI.Systems
                 float travel = Vector2.Distance(self, c);
                 float score = travel + bonus;
                 if (!field.HasLineOfSight(self, c)) score += travel * .6f + 80f;
+                if (SegmentDistance(self, c, target) < range.PreferredDistance * KeepOutFactor) score += CrossCost;
                 score += MathF.Abs(Vector2.Distance(c, target) - range.PreferredDistance) * .8f;
                 if (taken != null)
                     foreach (var other in taken)
@@ -148,6 +156,43 @@ namespace ECS_Base.Mechanics.AI.Systems
         /// lost (never pushing into a wall). Returns a unit direction or zero.
         /// </summary>
         public static Vector2 Steer(NavigationField field, Vector2 self, float radius, Vector2 target, Vector2 velocity, MaintainRangeComponent range, ref FiringPositionComponent fp)
+        {
+            Vector2 direction = SteerRaw(field, self, radius, target, velocity, range, ref fp);
+            return KeepOut(field, self, radius, target, direction, range.PreferredDistance * KeepOutFactor, fp.Spot);
+        }
+
+        /// <summary>
+        /// Takes the inward part out of <paramref name="direction"/> while inside the keep-out circle round the target (the
+        /// shooter slides round it instead) and adds a push back out, scaled by how deep it is.
+        /// </summary>
+        public static Vector2 KeepOut(NavigationField field, Vector2 self, float radius, Vector2 target, Vector2 direction, float keepOut, Vector2 goal)
+        {
+            Vector2 toTarget = target - self;
+            float d = toTarget.Length();
+            if (d >= keepOut || d < .001f) return direction;
+            Vector2 n = toTarget / d;
+            float inward = Vector2.Dot(direction, n);
+            Vector2 slide = inward > 0f ? direction - n * inward : direction;
+            if (slide.LengthSquared() < .04f)
+            {
+                var tangent = new Vector2(-n.Y, n.X);
+                if (Vector2.Dot(tangent, goal - self) < 0f) tangent = -tangent;
+                slide = tangent;
+            }
+            slide -= n * ((keepOut - d) / keepOut * 1.5f);
+            if (slide.LengthSquared() < .0001f) return direction;
+            return field.AvoidWalls(self, Vector2.Normalize(slide), radius, goal);
+        }
+
+        private static float SegmentDistance(Vector2 a, Vector2 b, Vector2 p)
+        {
+            Vector2 ab = b - a;
+            float len = ab.LengthSquared();
+            float t = len < .0001f ? 0f : Math.Clamp(Vector2.Dot(p - a, ab) / len, 0f, 1f);
+            return Vector2.Distance(a + ab * t, p);
+        }
+
+        private static Vector2 SteerRaw(NavigationField field, Vector2 self, float radius, Vector2 target, Vector2 velocity, MaintainRangeComponent range, ref FiringPositionComponent fp)
         {
             if (!fp.Holding) return field.SteerToward(self, fp.Spot, velocity, radius);
             Vector2 toSpot = fp.Spot - self;
