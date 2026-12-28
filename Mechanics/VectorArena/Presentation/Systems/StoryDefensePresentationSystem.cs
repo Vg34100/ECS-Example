@@ -25,8 +25,10 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
 
         public const int RingSegments = 10;
         public const float RingRadius = 56f;
-        /// <summary>Screen-edge marker: distance from the edge, arrow size (screen pixels).</summary>
-        public const float EdgeMargin = 30f, ArrowSize = 15f;
+        /// <summary>Screen-edge marker: distance from the edges (screen pixels; the bottom keeps clear of the loadout cards), arrow size.</summary>
+        public const float EdgeMargin = 38f, BottomMargin = 132f, ArrowSize = 20f;
+        /// <summary>The objective panel's corner (top-left, screen pixels): markers slide out of it.</summary>
+        public static readonly Rectangle PanelCorner = new Rectangle(0, 0, 320, 230);
 
         private readonly SpriteBatch _spriteBatch;
         private readonly Texture2D _pixel;
@@ -46,12 +48,27 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
             _pixel = WhitePixel.For(graphicsDevice);
         }
 
-        /// <summary>Is <paramref name="point"/> outside the camera's view (with the edge margin)? Also gives the clamped edge point.</summary>
-        public static bool OffScreen(Vector2 point, Vector2 cameraTopLeft, Vector2 visibleSize, float margin, out Vector2 edgePoint)
+        /// <summary>Is <paramref name="point"/> outside the camera's view?</summary>
+        public static bool OffScreen(Vector2 point, Vector2 cameraTopLeft, Vector2 visibleSize) =>
+            point.X < cameraTopLeft.X || point.X > cameraTopLeft.X + visibleSize.X || point.Y < cameraTopLeft.Y || point.Y > cameraTopLeft.Y + visibleSize.Y;
+
+        /// <summary>
+        /// Where the edge marker for <paramref name="point"/> sits (world units): clamped inside the view by the margins,
+        /// clear of the loadout cards at the bottom and of the objective panel in the top-left corner.
+        /// </summary>
+        public static Vector2 EdgePoint(Vector2 point, Vector2 cameraTopLeft, Vector2 visibleSize, float pixel)
         {
-            float left = cameraTopLeft.X, top = cameraTopLeft.Y, right = left + visibleSize.X, bottom = top + visibleSize.Y;
-            edgePoint = new Vector2(MathHelper.Clamp(point.X, left + margin, right - margin), MathHelper.Clamp(point.Y, top + margin, bottom - margin));
-            return point.X < left || point.X > right || point.Y < top || point.Y > bottom;
+            float left = cameraTopLeft.X + EdgeMargin * pixel, top = cameraTopLeft.Y + EdgeMargin * pixel;
+            float right = cameraTopLeft.X + visibleSize.X - EdgeMargin * pixel, bottom = cameraTopLeft.Y + visibleSize.Y - BottomMargin * pixel;
+            var edge = new Vector2(MathHelper.Clamp(point.X, left, right), MathHelper.Clamp(point.Y, top, bottom));
+            Vector2 local = (edge - cameraTopLeft) / pixel;
+            if (PanelCorner.Contains(local.ToPoint()))
+            {
+                // Slide out along the edge it is on.
+                if (local.X <= EdgeMargin + 1f) edge.Y = cameraTopLeft.Y + (PanelCorner.Bottom + 10f) * pixel;
+                else edge.X = cameraTopLeft.X + (PanelCorner.Right + 10f) * pixel;
+            }
+            return edge;
         }
 
         public void Draw(World world)
@@ -86,8 +103,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 for (int i = 0; i < RingSegments; i++)
                     DrawSegment(center, RingRadius, i, RingSegments, color * (i < lit ? alpha : .18f), i < lit ? 3f : 2f);
 
-                if (!OffScreen(center, camera.Position, visible, 0f, out _)) continue;
-                OffScreen(center, camera.Position, visible, EdgeMargin * px, out Vector2 edge);
+                if (!OffScreen(center, camera.Position, visible)) continue;
+                Vector2 edge = EdgePoint(center, camera.Position, visible, px);
                 Vector2 dir = center - edge;
                 if (dir.LengthSquared() < .01f) continue;
                 dir.Normalize();
@@ -95,8 +112,8 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
                 float s = ArrowSize * px;
                 Vector2 tip = edge + dir * s, backL = edge - dir * s * .6f + side * s * .8f, backR = edge - dir * s * .6f - side * s * .8f;
                 Color arrow = color * (blinkOn ? 1f : .55f);
-                DrawLine(tip, backL, arrow, 4f * px);
-                DrawLine(tip, backR, arrow, 4f * px);
+                DrawLine(tip, backL, arrow, 5f * px);
+                DrawLine(tip, backR, arrow, 5f * px);
                 DrawLine(backL, backR, arrow * .6f, 2f * px);
                 DrawLabel(edge - dir * s * 1.4f, dir, $"{d.Name} {MathF.Round(d.Fraction * 100f):0}%", color, px);
             }
@@ -108,7 +125,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         {
             var font = Font();
             if (font == null) return;
-            float scale = .62f * px;
+            float scale = .8f * px;
             Vector2 size = UIFonts.Measure(font, text, scale);
             // Push the text away from the edge the arrow points to.
             Vector2 at = anchor - size * .5f - new Vector2(dir.X * size.X * .5f, dir.Y * size.Y * .9f);

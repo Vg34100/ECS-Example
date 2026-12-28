@@ -749,7 +749,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story
             panel.Title = objective?.Title ?? string.Empty;
             var items = objective?.Items ?? new List<MissionObjectiveItem>();
             panel.Items = items.Take(UIObjectivePanelComponent.MaxItems)
-                .Select(i => new UIObjectiveItem(i.Label, i.Value, i.Fraction, i.Color ?? MissionObjective.Calm, i.Done)).ToArray();
+                .Select(i => new UIObjectiveItem(i.Label, i.Value, i.Fraction, i.Color ?? MissionObjective.Calm, i.Done, i.Tint)).ToArray();
             panel.Lives = lives;
             panel.MaxLives = Math.Max(lives, maxLives);
         }

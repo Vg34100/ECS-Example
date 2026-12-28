@@ -23,12 +23,12 @@ namespace ECS_Base.Mechanics.AI.Systems
     {
         /// <summary>Candidate directions round the target per ring.</summary>
         public const int Angles = 32;
-        /// <summary>Rings tried, as fractions of the preferred distance (outer ones first in score, inner ones as a fallback).</summary>
-        public static readonly float[] RingFactors = { 1f, .88f, 1.1f, .72f, .55f };
+        /// <summary>Rings tried, as fractions of the preferred distance. Never much closer than the keep range: a shooter is not a rusher (and in Story, standing on an objective drains it).</summary>
+        public static readonly float[] RingFactors = { 1f, .88f, 1.1f, .78f };
         /// <summary>How far the target may move off the spot's ring (past the keep-range tolerance) before the spot is re-picked.</summary>
         public const float DriftAllowance = 40f;
         /// <summary>Extra cost per other shooter whose spot is this close (bodies x2 + this).</summary>
-        public const float CrowdGap = 36f, CrowdCost = 220f;
+        public const float CrowdGap = 36f, CrowdCost = 520f;
         /// <summary>Keeping the spot you have is worth this much distance (no flip-flopping between equal spots).</summary>
         public const float KeepBonus = 60f;
 

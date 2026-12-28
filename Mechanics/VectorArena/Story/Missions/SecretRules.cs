@@ -25,13 +25,13 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
     internal static class SecretLine
     {
         public static MissionObjectiveItem RouteOpen(string label) =>
-            new() { Label = label, Value = "ROUTE OPEN", Fraction = -1f, Color = MissionObjective.Calm, Done = true };
+            new() { Label = label, Value = "ROUTE OPEN", Fraction = -1f, Color = MissionObjective.Bonus, Done = true, Tint = true };
         public static MissionObjectiveItem Counter(string label, int done, int total) =>
-            new() { Label = label, Value = $"{Math.Min(done, total)} / {total}", Fraction = -1f, Color = MissionObjective.Calm, Done = total > 0 && done >= total };
+            new() { Label = label, Value = $"{Math.Min(done, total)} / {total}", Fraction = -1f, Color = MissionObjective.Bonus, Done = total > 0 && done >= total, Tint = true };
         public static MissionObjectiveItem Note(string label, string value, Color color) =>
-            new() { Label = label, Value = value, Fraction = -1f, Color = color };
+            new() { Label = label, Value = value, Fraction = -1f, Color = color, Tint = true };
         public static MissionObjectiveItem Bar(string label, float fraction) =>
-            new() { Label = label, Value = $"{Math.Clamp(fraction, 0f, 1f) * 100f:0}%", Fraction = Math.Clamp(fraction, 0f, 1f), Color = MissionObjective.Calm };
+            new() { Label = label, Value = $"{Math.Clamp(fraction, 0f, 1f) * 100f:0}%", Fraction = Math.Clamp(fraction, 0f, 1f), Color = MissionObjective.Bonus, Tint = true };
     }
 
     /// <summary>DEBRIS RUN: four dim debris cores sit in the trench's dead corners. Destroy all four.</summary>
@@ -93,7 +93,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 return new[] { SecretLine.Note("REWRITE TWO, LOSE NONE", "ROUTE LOST", MissionObjective.Lost),
                                SecretLine.Note("ALLIES LOST", $"{run.AlliesKilled}", MissionObjective.Danger) };
             return new[] { SecretLine.Counter("REWRITE TWO, LOSE NONE", story.Rewrites, SecretRewrites),
-                           SecretLine.Note("ALLIES LOST", "0", MissionObjective.Calm) };
+                           SecretLine.Note("ALLIES LOST", "0", MissionObjective.Bonus) };
         }
     }
 
@@ -112,7 +112,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             if (run.Objective.Earned) return new[] { SecretLine.RouteOpen("TAKE NO HITS") };
             return new[] { run.Hits > 0
                 ? SecretLine.Note("TAKE NO HITS", "ROUTE LOST", MissionObjective.Danger)
-                : SecretLine.Note("TAKE NO HITS", "CLEAN SO FAR", MissionObjective.Calm) };
+                : SecretLine.Note("TAKE NO HITS", "CLEAN SO FAR", MissionObjective.Bonus) };
         }
     }
 
@@ -137,7 +137,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
             var count = SecretLine.Counter("ALLIES ALIVE AT ONCE", allies, SecretAllies);
             return story.HalfEventSent
                 ? new[] { count }
-                : new[] { count, SecretLine.Note("COUNTS", "WHILE THE INSECT IS OUT", MissionObjective.Calm) };
+                : new[] { count, SecretLine.Note("COUNTS", "WHILE THE INSECT IS OUT", MissionObjective.Bonus) };
         }
     }
 

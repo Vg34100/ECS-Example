@@ -40,9 +40,11 @@ namespace ECS_Base.Mechanics.UI.Components
         public Color Color;
         /// <summary>Done items draw a tick and use the done colour.</summary>
         public bool Done;
+        /// <summary>Label and value drawn in <see cref="Color"/> too (bonus lines, a loss in red), not just the bar.</summary>
+        public bool TintText;
 
-        public UIObjectiveItem(string label, string value, float fraction = -1f, Color? color = null, bool done = false)
-        { Label = label ?? string.Empty; Value = value ?? string.Empty; Fraction = fraction; Color = color ?? new Color(126, 225, 246); Done = done; }
+        public UIObjectiveItem(string label, string value, float fraction = -1f, Color? color = null, bool done = false, bool tintText = false)
+        { Label = label ?? string.Empty; Value = value ?? string.Empty; Fraction = fraction; Color = color ?? new Color(126, 225, 246); Done = done; TintText = tintText; }
     }
 
     /// <summary>

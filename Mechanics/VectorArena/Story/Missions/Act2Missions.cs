@@ -179,7 +179,7 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
                 : new MissionObjective("LIGHT THE BEACONS").Zones(world, "BEACONS");
             // The optional NEEDLE: pointed at once beacon C is lit (one quiet note, gone once it is yours).
             bool beaconC = world.Query<ArenaStoryBeaconComponent, ArenaStoryPylonComponent>().Any(b => world.GetComponent<ArenaStoryPylonComponent>(b).Beat == 2 && world.GetComponent<ArenaStoryPylonComponent>(b).Lit);
-            return beaconC && Needle(world) != null ? objective.Note("BONUS: REWRITE THE SCOUT", "BEACON C", MissionObjective.Calm) : objective;
+            return beaconC && Needle(world) != null ? objective.Add(new MissionObjectiveItem { Label = "BONUS: REWRITE THE SCOUT", Value = "BEACON C", Fraction = -1f, Color = MissionObjective.Bonus, Tint = true }) : objective;
         }
     }
 

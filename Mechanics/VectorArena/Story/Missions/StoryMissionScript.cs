@@ -77,6 +77,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         public float Fraction { get; init; }
         public Color? Color { get; init; }
         public bool Done { get; init; }
+        /// <summary>Draw the label and value in <see cref="Color"/> (bonus lines; losses in red), not only the bar.</summary>
+        public bool Tint { get; init; }
         public override string ToString() => string.IsNullOrEmpty(Value) ? Label : string.IsNullOrEmpty(Label) ? Value : $"{Label} {Value}";
     }
 
@@ -93,6 +95,8 @@ namespace ECS_Base.Mechanics.VectorArena.Story.Missions
         public static readonly Color Warning = new Color(255, 169, 105);
         /// <summary>Lost / failing: red (an ally killed, a relay almost gone).</summary>
         public static readonly Color Danger = new Color(255, 84, 92);
+        /// <summary>Bonus lines (hidden objectives, optional captures): gold, so they read apart from the mission's own lines.</summary>
+        public static readonly Color Bonus = new Color(240, 208, 120);
         /// <summary>A broken optional objective: grey.</summary>
         public static readonly Color Lost = new Color(140, 150, 170);
         public static readonly Color Calm = new Color(126, 225, 246);

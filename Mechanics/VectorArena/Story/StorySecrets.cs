@@ -179,11 +179,11 @@ namespace ECS_Base.Mechanics.VectorArena.Story
         /// <summary>The generic hidden-objective line: ROUTE OPEN, LOST, a counter, or HOLDING.</summary>
         public static MissionObjectiveItem[] DefaultLines(string label, HiddenObjective objective)
         {
-            var color = MissionObjective.Calm;
-            if (objective.Earned) return new[] { new MissionObjectiveItem { Label = label, Value = "ROUTE OPEN", Fraction = -1f, Color = color, Done = true } };
-            if (objective.Failed) return new[] { new MissionObjectiveItem { Label = label, Value = "LOST", Fraction = -1f, Color = MissionObjective.Lost } };
-            if (objective.Target > 0) return new[] { new MissionObjectiveItem { Label = label, Value = $"{objective.Progress} / {objective.Target}", Fraction = -1f, Color = color } };
-            return new[] { new MissionObjectiveItem { Label = label, Value = "HOLDING", Fraction = -1f, Color = color } };
+            var color = MissionObjective.Bonus;
+            if (objective.Earned) return new[] { new MissionObjectiveItem { Label = label, Value = "ROUTE OPEN", Fraction = -1f, Color = color, Done = true, Tint = true } };
+            if (objective.Failed) return new[] { new MissionObjectiveItem { Label = label, Value = "LOST", Fraction = -1f, Color = MissionObjective.Lost, Tint = true } };
+            if (objective.Target > 0) return new[] { new MissionObjectiveItem { Label = label, Value = $"{objective.Progress} / {objective.Target}", Fraction = -1f, Color = color, Tint = true } };
+            return new[] { new MissionObjectiveItem { Label = label, Value = "HOLDING", Fraction = -1f, Color = color, Tint = true } };
         }
 
         private static int ArenaRewriteAllies(World world) => world.Query<ECS_Base.Mechanics.VectorArena.Components.ArenaRewrittenComponent>().Count();
