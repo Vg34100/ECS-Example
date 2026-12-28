@@ -196,7 +196,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         private void DrawBanner(SpriteFont font, in ArenaFinaleRunComponent state)
         {
             float alpha = MathHelper.Clamp(state.BannerTimer / .5f, 0f, 1f) * MathHelper.Clamp((ArenaFinaleRules.BannerSeconds - state.BannerTimer) / .25f + .2f, 0f, 1f);
-            var box = new Rectangle(400, 150, 480, 104);
+            var box = new Rectangle(400, 345, 480, 104); // below the goal and achievement toasts, above the sector card
             _spriteBatch.Draw(_pixel, box, new Color(14, 12, 23) * (.88f * alpha));
             _spriteBatch.Draw(_pixel, new Rectangle(box.X, box.Y, box.Width, 3), state.BannerColor * alpha);
             Text(font, state.Banner ?? "", new Vector2(box.Center.X, box.Y + 18), state.BannerColor * alpha, 1.9f, true);
@@ -206,7 +206,7 @@ namespace ECS_Base.Mechanics.VectorArena.Presentation.Systems
         private void DrawRadio(SpriteFont font, in ArenaFinaleRunComponent state)
         {
             float alpha = MathHelper.Clamp(state.RadioTimer / .5f, 0f, 1f);
-            var box = new Rectangle(300, 588, 680, 64);
+            var box = new Rectangle(300, 516, 680, 64); // clear of the loadout cards along the bottom
             _spriteBatch.Draw(_pixel, box, new Color(14, 12, 23) * (.9f * alpha));
             _spriteBatch.Draw(_pixel, new Rectangle(box.X, box.Y, 4, box.Height), new Color(96, 224, 255) * alpha);
             Text(font, ArenaFinaleRules.HintSpeaker, new Vector2(box.X + 18, box.Y + 9), new Color(96, 224, 255) * alpha, .8f, false);

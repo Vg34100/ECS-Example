@@ -131,6 +131,9 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
         public static string LoopTag(World world, string rest)
         {
             int loops = IsActive(world) ? LoopsCompleted(world) : 0;
+            // Between the final boss's defeat and the pick, the run is still on the loop it just cleared.
+            if (loops > 0 && TryGet(world, out _, out var state) && state.Stage is ArenaFinaleStage.Defeated or ArenaFinaleStage.Victory
+                    or ArenaFinaleStage.Choice or ArenaFinaleStage.Pick or ArenaFinaleStage.CashedOut) loops--;
             if (loops <= 0) return rest;
             string loop = $"LOOP {loops + 1}";
             return string.IsNullOrEmpty(rest) ? loop : $"{loop}  ·  {rest}";

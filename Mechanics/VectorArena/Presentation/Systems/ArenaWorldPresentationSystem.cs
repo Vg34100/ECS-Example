@@ -621,6 +621,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 Color fill = projectile.IsPlayerOwned ? new Color(240, 244, 238) : new Color(238, 72, 82);
                 // PRISM: shots that went through an ally lens are tinted (the fan reads as refracted light).
                 if (projectile.IsPlayerOwned && world.HasComponent<RefractedShotComponent>(entity)) fill = ArenaPrism.ShotTint;
+                if (!projectile.IsPlayerOwned && world.TryGetComponent<ArenaShotTintComponent>(entity, out var tint)) fill = tint.Color; // vr2-finale rainbow shots
                 // Deliberately drawn as a larger vector disc with an offset ink shadow, not a pixel tile.
                 DrawSmoothCircle(center + new Vector2(1.5f, 2f), radius + 1f, new Color(12, 10, 16, 210));
                 DrawSmoothCircle(center, radius, fill);
