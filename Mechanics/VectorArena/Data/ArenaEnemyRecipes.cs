@@ -49,6 +49,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 case ArenaEnemyRole.Shooter:
                     AddNavigation(world, enemy);
                     world.AddComponent(enemy, new MaintainRangeComponent(definition.Speed, definition.PreferredRange, 28f, strafeInRange: true));
+                    world.AddComponent(enemy, new FiringPositionComponent()); // walls: pick a spot that can see the target
                     world.AddComponent(enemy, new TimedTargetedFireComponent(1.28f, 270f, 1f, 135f, Faction.Player));
                     world.AddComponent(enemy, new AttackWindupComponent(.42f));
                     break;
@@ -56,6 +57,7 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 case ArenaEnemyRole.Hunter:
                     AddNavigation(world, enemy);
                     world.AddComponent(enemy, new MaintainRangeComponent(definition.Speed, definition.PreferredRange, 42f, strafeInRange: true));
+                    world.AddComponent(enemy, new FiringPositionComponent());
                     world.AddComponent(enemy, new TimedTargetedFireComponent(1.85f, 450f, 2f, 210f, Faction.Player));
                     world.AddComponent(enemy, new AttackWindupComponent(.55f));
                     break;
