@@ -53,8 +53,17 @@ namespace ECS_Base.Mechanics.VectorArena.Data
                 ArenaUpgradeKind.Knockback => new UIPreviewIcon(UIPreviewShape.Bar, r, UIIconLayout.Bars, leadShape: UIPreviewShape.RoundedSquare),
                 // Execution: a partially filled square; the fill tracks the 15/25/35% threshold (doubled so it reads at a glance).
                 ArenaUpgradeKind.Execution => new UIPreviewIcon(UIPreviewShape.RoundedSquare, 1, UIIconLayout.Single, .9f, fill: ExecutionFill(r)),
-                // Reinforced Hull (a heal, can stack 4 times): plus signs.
+                // Reinforced Hull (+1 max hull per level, 4 levels): plus signs.
                 ArenaUpgradeKind.ReinforcedHull => Row(UIPreviewShape.Plus, r),
+                // vr2: Deflector = a hexagon core with one ring per level; Uplink = a closing ring of three arcs; Loyalty = allies
+                // orbiting a core (one more per level); Sidearm = diamonds; Heavy Rounds = growing octagons; Salvage = magnet rings.
+                ArenaUpgradeKind.Deflector => new UIPreviewIcon(UIPreviewShape.ThinRing, r, UIIconLayout.Concentric, leadShape: UIPreviewShape.Hexagon),
+                ArenaUpgradeKind.Uplink => new UIPreviewIcon(UIPreviewShape.Arc, r, UIIconLayout.Radial, leadShape: UIPreviewShape.Circle, slots: 3),
+                ArenaUpgradeKind.Loyalty => new UIPreviewIcon(UIPreviewShape.Circle, 1 + r, UIIconLayout.Orbit, leadShape: UIPreviewShape.Diamond),
+                ArenaUpgradeKind.Sidearm => Row(UIPreviewShape.Diamond, r),
+                ArenaUpgradeKind.HeavyRounds => new UIPreviewIcon(UIPreviewShape.Octagon, r, UIIconLayout.Growing),
+                ArenaUpgradeKind.Salvage => new UIPreviewIcon(UIPreviewShape.ThinRing, r, UIIconLayout.Concentric, leadShape: UIPreviewShape.Diamond),
+                ArenaUpgradeKind.OverclockPlating => Row(UIPreviewShape.Plus, r),
                 // Rare one-rank upgrades keep their single glyph.
                 _ => UIPreviewIcon.Single(ArenaProgressionSystem.UpgradePreview(upgrade))
             };

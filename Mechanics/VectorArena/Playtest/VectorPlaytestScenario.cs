@@ -67,6 +67,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
     public sealed class VectorPlaytestScenario
     {
         private readonly List<ArenaEnemyRole> _spawns = new List<ArenaEnemyRole>();
+        private bool _maxPool;
         private readonly List<(ArenaUpgradeKind kind, int rank)> _upgrades = new List<(ArenaUpgradeKind, int)>();
         private readonly List<string> _problems = new List<string>();
         private readonly List<ArenaEvolutionKind> _evolve = new List<ArenaEvolutionKind>(), _evolved = new List<ArenaEvolutionKind>();
@@ -145,6 +146,7 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                             else scenario._problems.Add($"unknown evolution {name}");
                         break;
                     case "hp": scenario._health = int.Parse(value, CultureInfo.InvariantCulture); break;
+                    case "maxpool": scenario._maxPool = true; break; // every capped card the loadout can use at its cap (OVERCLOCK footage)
                     case "levelup": scenario._levelUpEvery = float.Parse(value, CultureInfo.InvariantCulture); break;
                     case "wave": scenario._wave = int.Parse(value, CultureInfo.InvariantCulture); break;
                     case "bosshp": scenario._bossHealth = Math.Clamp(float.Parse(value, CultureInfo.InvariantCulture), .001f, 1f); break;
@@ -301,6 +303,16 @@ namespace ECS_Base.Mechanics.VectorArena.Playtest
                 }
                 foreach (var (kind, rank) in _upgrades)
                     for (int i = 0; i < rank; i++) ArenaProgressionSystem.ChangeUpgradeRank(world, player, kind, 1);
+                if (_maxPool)
+                {
+                    for (int guard = 0; guard < 400; guard++)
+                    {
+                        var offers = ArenaProgressionSystem.AvailableUpgrades(world, player, new Random(guard)).Where(k => !ArenaRoundUpgrades.IsExtra(k)).ToList();
+                        if (offers.Count == 0) break;
+                        ArenaProgressionSystem.ApplyUpgrade(world, player, offers[0]);
+                    }
+                    yield return "scenario: capped pool maxed";
+                }
                 foreach (var evolution in _evolve)
                     yield return ArenaEvolutionRules.ForceRecipe(world, player, evolution)
                         ? $"scenario recipe met: {ArenaEvolutions.Get(evolution).Name}" : $"scenario: {evolution} needs a loadout catalyst";

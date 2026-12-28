@@ -689,6 +689,23 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                 DrawSmoothCircle(center, 25f * pulse, new Color((byte)94, (byte)151, (byte)255, (byte)42));
                 DrawPolygon(Octagon(center, 27f * pulse), new Color((byte)158, (byte)205, (byte)255, (byte)215), 2f);
             }
+            // DEFLECTOR (vr2): one thin broken hexagon per charged shield around the ship; nothing while recharging.
+            foreach (var player in world.Query<PlayerComponent, HitShieldRechargeComponent, StatsComponent>())
+            {
+                int shields = world.GetComponent<StatsComponent>(player).HitShields;
+                if (shields <= 0 || !world.TryGetComponent<PositionComponent>(player, out var shieldPosition)) continue;
+                Vector2 center = ArenaWorld.GetCenter(world, player, shieldPosition.Value);
+                for (int ring = 0; ring < Math.Min(2, shields); ring++)
+                {
+                    float radius = 24f + ring * 5f;
+                    for (int side = 0; side < 6; side++)
+                    {
+                        float a0 = side * MathF.Tau / 6f + .08f, a1 = (side + 1) * MathF.Tau / 6f - .08f; // gaps at the corners: segmented, not a solid ring
+                        DrawLine(center + new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * radius, center + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * radius,
+                            new Color((byte)158, (byte)205, (byte)255, (byte)(ring == 0 ? 200 : 150)), 1.6f);
+                    }
+                }
+            }
             // Spawn markers are drawn on the floor layer by ArenaJuicePresentationSystem (under shots and ships).
             foreach (var entity in world.Query<ArenaSandboxCursorComponent, PositionComponent>())
             {

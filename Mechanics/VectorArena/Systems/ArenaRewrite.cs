@@ -43,6 +43,8 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var ship = ArenaShips.Of(world);
             if (ship == ArenaShip.Tether) cap = story ? cap + 1 : ArenaShipTuning.TetherAllyCap;
             if (ship == ArenaShip.Echo) cap -= EchoSlots(world);
+            var pilot = ArenaRoundUpgrades.Player(world); // HIVEMIND evolution (Arcade/sandbox only)
+            if (pilot != null && ArenaEvolutionRules.Has(world, pilot, ArenaEvolutionKind.Hivemind)) cap += ArenaEvolutionTuning.HivemindExtraAllies;
             return System.Math.Max(1, cap);
         }
 
@@ -51,7 +53,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
 
         /// <summary>How long allies last: <see cref="ArenaRewriteTuning.AllySeconds"/>, longer on the TETHER.</summary>
         public static float AllySeconds(World world) =>
-            ArenaRewriteTuning.AllySeconds * (ArenaShips.Is(world, ArenaShip.Tether) ? ArenaShipTuning.TetherAllyLifeMultiplier : 1f);
+            ArenaRewriteTuning.AllySeconds * (ArenaShips.Is(world, ArenaShip.Tether) ? ArenaShipTuning.TetherAllyLifeMultiplier : 1f) * ArenaRoundUpgrades.AllyLifeScale(world);
 
         /// <summary>Rewrites only happen over live play (the hooks' gate: no menus, pause, level-up or game over).</summary>
         public static bool IsSuspended(World world) => ArenaHooks.IsSuspended(world);
@@ -121,6 +123,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             else if (world.HasComponent<ArenaWormSegmentComponent>(target) && world.HasComponent<HealthPoolMemberComponent>(target)) seconds = ArenaRewriteDivider.ChannelSeconds(world, target);
             else seconds = ObjectRewrite.Seconds(world, target,
                 ArenaRewriteTuning.ChannelSeconds(world.TryGetComponent<StatsComponent>(target, out var stats) ? stats.HealthPercentage : 1f));
+            seconds *= ArenaRoundUpgrades.ChannelScale(world); // UPLINK
             return ArenaShips.Is(world, ArenaShip.Tether) ? seconds * ArenaShipTuning.TetherChannelMultiplier : seconds;
         }
 
@@ -279,7 +282,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             if (world.TryGetComponent<LinkedBeamComponent>(entity, out var beam)) { beam.Damage = ArenaRewriteTuning.SweeperAllyBeamDamage; world.AddComponent(entity, beam); }
 
             var stats = world.GetComponent<StatsComponent>(entity);
-            stats.MaxHealth = System.Math.Max(stats.MaxHealth * ArenaRewriteTuning.AllyHealthMultiplier, ArenaRewriteTuning.AllyMinHealth);
+            stats.MaxHealth = System.Math.Max(stats.MaxHealth * ArenaRewriteTuning.AllyHealthMultiplier, ArenaRewriteTuning.AllyMinHealth) * ArenaRoundUpgrades.AllyHealthScale(world);
             stats.Health = stats.MaxHealth;
             stats.IsDead = false;
             stats.IsInvulnerable = false;

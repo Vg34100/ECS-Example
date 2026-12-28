@@ -89,6 +89,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     ? equipped
                     : new ArenaLoadoutComponent(ArenaLoadoutWeapon.SingleShot, ArenaLoadoutWeapon.RayGun, ArenaLoadoutAbility.Bomb);
                 ArenaShotUpgrades.Tick(world, entity, deltaTime);
+                ArenaRoundUpgrades.Tick(world, entity, deltaTime); // SURGE
                 // A Burst Shot trigger pull finishes its burst even if the trigger is released mid-burst.
                 var shotState = ArenaShotUpgrades.State(world, entity);
                 bool primaryBursting = loadout.Primary == ArenaLoadoutWeapon.BurstShot && shotState.PrimaryBurstRemaining > 0;
@@ -106,7 +107,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(entity, shotState);
                     }
                     weapon.FireCooldown = cooldown * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
-                        * (loadout.Primary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f);
+                        * (loadout.Primary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f) * ArenaRoundUpgrades.PrimaryCooldownScale(world, entity);
                 }
                 if ((secondaryHeld || secondaryBursting) && !primaryBursting && aim.HasAim && weapon.SecondaryCooldown <= 0f)
                 {
@@ -121,7 +122,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                         world.AddComponent(entity, shotState);
                     }
                     weapon.SecondaryCooldown = CooldownOverride.Apply(world, cooldown * (world.TryGetComponent<TimedCombatModifierComponent>(entity, out var modifier) ? modifier.FireRateMultiplier : 1f)
-                        * (loadout.Secondary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f), NoCooldownSecondaryGap);
+                        * (loadout.Secondary == ArenaLoadoutWeapon.RayGun ? weapon.RayCooldownScale : 1f) * ArenaRoundUpgrades.SecondaryCooldownScale(world, entity), NoCooldownSecondaryGap);
                 }
                 if (abilityPressed && (weapon.AbilityCooldown <= 0f || (hasCharges && charges.Bank.Ready(false) > 0)))
                 {
@@ -229,6 +230,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
                     }
                     else weapon.AbilityCooldown = recharge;
                     ArenaShotUpgrades.OnAbilityUsed(world, entity);
+                    ArenaRoundUpgrades.OnAbilityUsed(world, entity);
                     Codex.VectorCodex.AbilityUsed(loadout.Ability);
                 }
                 world.AddComponent(entity, weapon);
@@ -303,7 +305,7 @@ namespace ECS_Base.Mechanics.VectorArena.Systems
             var definition = ArenaLoadouts.Weapon(weapon);
             var discharge = ArenaShotUpgrades.BeginDischarge(world, owner);
             // PRISM: its own weapon damage is cut (shots through allies win it back, ArenaPrism).
-            float bonus = discharge.DamageMultiplier * damageScale * ArenaPrism.DirectDamageScale(world, owner);
+            float bonus = discharge.DamageMultiplier * damageScale * ArenaPrism.DirectDamageScale(world, owner) * ArenaRoundUpgrades.DamageScale(world, owner);
             if (weapon == ArenaLoadoutWeapon.Pulse)
             {
                 var pulse = world.CreateEntity();

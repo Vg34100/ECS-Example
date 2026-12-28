@@ -160,6 +160,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new VortexForceSystem());
             systemManager.AddSystem(new TimedCombatModifierSystem());
             systemManager.AddSystem(new ArenaPrismSystem()); // PRISM: allies are lenses; beams/blasts fan out of them (before they resolve)
+            // Endless scaling (vr2-upgrades): new hostile bodies get their wave's health before anything can damage them.
+            systemManager.AddSystem(new ECS_Base.Mechanics.Difficulty.Systems.SpawnScalingSystem(ArenaEndlessScaling.MultiplierFor));
             systemManager.AddSystem(new ArenaRaySystem(statsSystem));
             systemManager.AddSystem(new AreaAttackSystem(statsSystem));
             systemManager.AddSystem(new ArenaAttachedHazardSystem());
@@ -194,6 +196,8 @@ namespace ECS_Base.GameConfigs.Prototypes
             // PRISM REFRACTION: shots crossing an ally lens split into a fan, before hits resolve.
             systemManager.AddSystem(new ProjectileRefractionSystem(ArenaPrism.IsSuspended, ArenaPrism.SpawnSide, ArenaPrism.ScaleParent, ArenaPrism.OnRefracted));
             systemManager.AddSystem(new CombatSystem(statsSystem, new ArenaProjectileHitPolicy()));
+            systemManager.AddSystem(new ECS_Base.Mechanics.Stats.Systems.HitShieldSystem(ArenaEnemyAi.IsSuspended)); // DEFLECTOR shields (vr2-upgrades)
+            systemManager.AddSystem(new ArenaRoundUpgradeSystem());
             // Act III: the Chorus writes your allies back (enemy channel); right after CombatSystem, whose hit events break it.
             systemManager.AddSystem(new ECS_Base.Mechanics.Conversion.Systems.RewriteCasterSystem(ArenaRewriteCasters.IsSuspended,
                 ArenaRewriteCasters.TakeBack, ArenaRewriteCasters.OnBroken));
@@ -208,7 +212,7 @@ namespace ECS_Base.GameConfigs.Prototypes
             systemManager.AddSystem(new ECS_Base.Mechanics.Debris.Systems.DebrisSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots,
                 ArenaFeatures.OnShotBlocked, ArenaFeatures.OnPieceBroken));
             systemManager.AddSystem(new ArenaCritFeedbackSystem());
-            systemManager.AddSystem(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild));
+            systemManager.AddSystem(new ProjectileSplitSystem(ArenaShotUpgrades.SpawnSplitChild, ArenaShotUpgrades.ProjectileBudget));
             systemManager.AddSystem(new ArenaCombatSystem(statsSystem, arena));
             // GRAZE: after ArenaCombatSystem, so shots that hit this frame are gone and never count.
             systemManager.AddSystem(new ECS_Base.Mechanics.Graze.Systems.GrazeSystem(ArenaFeatures.IsSuspended, ArenaFeatures.EnemyShots, ArenaFeatures.CanGraze,

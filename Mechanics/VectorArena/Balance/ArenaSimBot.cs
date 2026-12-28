@@ -357,10 +357,14 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
         private float Score(ArenaUpgradeKind upgrade, StatsComponent stats)
         {
             bool hurt = stats.Health <= stats.MaxHealth * .5f;
-            if (upgrade == ArenaUpgradeKind.ReinforcedHull) return hurt ? 9f : 1f;
+            if (upgrade == ArenaUpgradeKind.ReinforcedHull) return hurt ? 9f : 3f;
+            if (upgrade == ArenaUpgradeKind.Repair) return hurt ? 8f : .5f;
+            if (ArenaRoundUpgrades.IsExtra(upgrade)) return upgrade == ArenaUpgradeKind.OverclockDamage || upgrade == ArenaUpgradeKind.OverclockCycle ? 2.5f : 1.5f;
             float offense = upgrade switch
             {
-                ArenaUpgradeKind.RapidFire or ArenaUpgradeKind.PowerShot or ArenaUpgradeKind.SpreadShot or ArenaUpgradeKind.CriticalShot => 6f,
+                ArenaUpgradeKind.RapidFire or ArenaUpgradeKind.PowerShot or ArenaUpgradeKind.SpreadShot or ArenaUpgradeKind.CriticalShot or ArenaUpgradeKind.HeavyRounds => 6f,
+                ArenaUpgradeKind.GlassCannon => hurt ? 1f : 5f,
+                ArenaUpgradeKind.Redline or ArenaUpgradeKind.Surge or ArenaUpgradeKind.Sidearm => 3.5f,
                 ArenaUpgradeKind.PiercingRounds or ArenaUpgradeKind.ExplosiveShots or ArenaUpgradeKind.HomingShots or ArenaUpgradeKind.SplittingShots => 5f,
                 ArenaUpgradeKind.Execution or ArenaUpgradeKind.LastShot or ArenaUpgradeKind.Momentum or ArenaUpgradeKind.CloseQuarters or ArenaUpgradeKind.PerfectReload => 4f,
                 ArenaUpgradeKind.LargerShots or ArenaUpgradeKind.BouncingShots or ArenaUpgradeKind.LongerRange or ArenaUpgradeKind.SwiftBolts or ArenaUpgradeKind.Crossfire => 3f,
@@ -368,7 +372,8 @@ namespace ECS_Base.Mechanics.VectorArena.Balance
             };
             float defense = upgrade switch
             {
-                ArenaUpgradeKind.DashDrive or ArenaUpgradeKind.AbilityCapacitor => 6f,
+                ArenaUpgradeKind.DashDrive or ArenaUpgradeKind.AbilityCapacitor or ArenaUpgradeKind.Deflector => 6f,
+                ArenaUpgradeKind.ReflectDash or ArenaUpgradeKind.Uplink or ArenaUpgradeKind.Loyalty => 4f,
                 ArenaUpgradeKind.Knockback or ArenaUpgradeKind.BlastRadius or ArenaUpgradeKind.DashShot or ArenaUpgradeKind.Aftershock => 4f,
                 _ => 1.5f,
             };

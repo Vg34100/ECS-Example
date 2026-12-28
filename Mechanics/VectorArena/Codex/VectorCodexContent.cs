@@ -692,7 +692,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
                 ArenaUpgradeKind.RayCapacitor => $"Secondary ray interval -{N(ArenaProgressionSystem.RayCapacitorStep * rank)} s",
                 ArenaUpgradeKind.BlastRadius => $"+{N(ArenaProgressionSystem.BlastRadiusStep * rank)} px bomb and pulse radius",
                 ArenaUpgradeKind.DashDrive => $"Dash recharge -{N(ArenaProgressionSystem.DashDriveStep * rank)} s, longer dash",
-                ArenaUpgradeKind.ReinforcedHull => $"Repairs {N(ArenaProgressionSystem.HullRepair)} hull",
+                ArenaUpgradeKind.ReinforcedHull => $"+{N(ArenaRoundUpgrades.HullPerRank * rank)} max hull",
                 ArenaUpgradeKind.BouncingShots => $"{rank} wall bounce{(rank > 1 ? "s" : "")}",
                 ArenaUpgradeKind.LargerShots => $"+{ArenaShotUpgrades.SizeStepPerRank * rank} px shot size",
                 ArenaUpgradeKind.LongerRange => $"+{N(ArenaShotUpgrades.RangePerRank * 100f * rank)}% range",
@@ -709,6 +709,23 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
                 ArenaUpgradeKind.Aftershock => $"Next shot after an ability deals x{N(ArenaShotUpgrades.AftershockMultiplier)}",
                 ArenaUpgradeKind.DashShot => $"Dashing throws {ArenaShotUpgrades.DashShotCount} bolts of {N(ArenaShotUpgrades.DashShotDamage)} damage",
                 ArenaUpgradeKind.PerfectReload => $"First shot after {Sec(ArenaShotUpgrades.PerfectReloadDelay)} deals x{N(ArenaShotUpgrades.PerfectReloadMultiplier)}",
+                ArenaUpgradeKind.Deflector => $"Blocks one hit, recharges in {Sec(ArenaRoundUpgrades.DeflectorInterval[i])}",
+                ArenaUpgradeKind.ReflectDash => $"Shots within {Px(ArenaRoundUpgrades.ReflectDashRadius)} of a dash turn back",
+                ArenaUpgradeKind.Uplink => $"REWRITE channel -{N(ArenaRoundUpgrades.UplinkChannelPerRank * 100f * rank)}%",
+                ArenaUpgradeKind.Loyalty => $"Allies last +{N(ArenaRoundUpgrades.LoyaltyLifePerRank * 100f * rank)}%, +{N(ArenaRoundUpgrades.LoyaltyHealthPerRank * 100f * rank)}% health",
+                ArenaUpgradeKind.Sidearm => $"Secondary recharge -{N(ArenaRoundUpgrades.SidearmCooldownPerRank * 100f * rank)}%",
+                ArenaUpgradeKind.Surge => $"{Sec(ArenaRoundUpgrades.SurgeSeconds)} of +50% fire rate after an ability",
+                ArenaUpgradeKind.GlassCannon => $"x{N(ArenaRoundUpgrades.GlassCannonDamage)} damage, -{N(ArenaRoundUpgrades.GlassCannonHull)} max hull",
+                ArenaUpgradeKind.HeavyRounds => $"+{N(ArenaRoundUpgrades.HeavyDamagePerRank * 100f * rank)}% damage, +{N(ArenaRoundUpgrades.HeavyCooldownPerRank * 100f * rank)}% primary cooldown",
+                ArenaUpgradeKind.Redline => $"Up to +{N(ArenaRoundUpgrades.RedlineMaxBonus * 100f)}% damage at 1 hull",
+                ArenaUpgradeKind.Salvage => $"+{Px(ArenaRoundUpgrades.SalvageRangePerRank * rank)} XP magnet range",
+                ArenaUpgradeKind.Repair => $"Repairs {N(ArenaRoundUpgrades.RepairAmount)} hull, repeatable",
+                ArenaUpgradeKind.Bounty => $"+{N(ArenaRoundUpgrades.BountyScore * 100f)}% score per pick",
+                ArenaUpgradeKind.Dividend => $"+{N(ArenaRoundUpgrades.DividendCore * 100f)}% CORE per pick",
+                ArenaUpgradeKind.OverclockDamage => $"+{N(ArenaRoundUpgrades.OverclockDamageStep * 100f)}% damage per pick",
+                ArenaUpgradeKind.OverclockCycle => $"Cooldowns x{N(ArenaRoundUpgrades.OverclockCycleStep)} per pick",
+                ArenaUpgradeKind.OverclockThrust => $"+{N(ArenaRoundUpgrades.OverclockThrustStep)} px/s shot speed per pick",
+                ArenaUpgradeKind.OverclockPlating => $"+{N(ArenaRoundUpgrades.OverclockPlatingHull * rank)} max hull",
                 _ => string.Empty,
             };
         }
@@ -737,7 +754,7 @@ namespace ECS_Base.Mechanics.VectorArena.Codex
                         bool rare = ArenaProgressionSystem.IsRareUpgrade(captured);
                         return new UICodexDetail
                         {
-                            Kicker = "ROUND UPGRADE" + (captured == ArenaUpgradeKind.RayCapacitor ? "  RAY GUN ONLY" : string.Empty),
+                            Kicker = (ArenaRoundUpgrades.IsOverclock(captured) ? "OVERCLOCK" : ArenaRoundUpgrades.IsRepeatable(captured) ? "REPEATABLE" : "ROUND UPGRADE") + (captured == ArenaUpgradeKind.RayCapacitor ? "  RAY GUN ONLY" : string.Empty),
                             Name = name, Summary = ArenaProgressionSystem.UpgradeDescription(captured), Badges = rare ? new[] { "RARE" } : Array.Empty<string>(),
                             Shape = ArenaProgressionSystem.UpgradePreview(captured), Color = ArenaProgressionSystem.UpgradeColor(captured), Spin = .35f,
                             Stats = new[]
